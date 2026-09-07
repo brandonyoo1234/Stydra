@@ -15,7 +15,8 @@
  *     schema rather than listed here, and every one of them has to be named by
  *     an `update` in the scrub.
  *  2. **It scrubs too much.** The whole argument for this shape, written out in
- *     the file and again in HANDOFF-CONVERSION.md § 5, is that no row is
+ *     the file and again in the fbclid section of HANDOFF-CONVERSION.md, is
+ *     that no row is
  *     deleted: the funnel rows are the denominator of every rate the ad spend
  *     is judged on, and deleting the pre-sign-in ones makes the conversion rate
  *     climb for a reason no readout can name. A `delete` that arrives here
@@ -28,7 +29,7 @@
  * This reads source rather than running SQL — there is no Postgres in this
  * suite — so it can only hold the shape of the file. What it cannot see is
  * whether the statement does what it says against real rows; that is the check
- * query in § 5, run once by the person who pastes it.
+ * query in that section, run once by the person who pastes it.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -118,15 +119,24 @@ test("the scrub is not an endpoint the browser's keys may call", () => {
 });
 
 test("the window the file uses is the window the handoff tells the owner it is", () => {
-  // The owner reads § 5 and pastes the file. A section that says thirty over a
-  // default of seven is a wrong instruction — and it is wrong in the direction
-  // where the data is already gone by the time anybody reads carefully.
+  // The owner reads that section and pastes the file. A section that says thirty
+  // over a default of seven is a wrong instruction — and it is wrong in the
+  // direction where the data is already gone by the time anybody reads
+  // carefully.
   const declared = withoutSqlComments(SCRUB).match(/older_than\s+interval\s+default\s+interval\s+'(\d+) days'/i);
   assert.ok(declared, "the scrub stopped taking a window");
   const days = Number(declared[1]);
 
-  const section = HANDOFF.slice(HANDOFF.indexOf("## 5. Run `db/fbclid-retention.sql`"));
-  assert.ok(section.startsWith("## 5."), "the handoff stopped having a section 5");
+  // Found by the anchor its table of contents links to, not by a section number
+  // or a title. That document is renumbered as items are finished — this step
+  // was § 5 and is § 1 today — and a guard keyed to the number goes red saying
+  // "the handoff stopped having a section 5" every time an earlier item is
+  // done, which is a failure about nothing and trains a reader to ignore it.
+  const anchor = HANDOFF.indexOf('<a id="fbclid-retention"></a>');
+  assert.notEqual(anchor, -1, "the handoff stopped having an fbclid-retention section");
+  const heading = HANDOFF.indexOf("\n## ", anchor);
+  assert.notEqual(heading, -1, "the fbclid anchor no longer sits above a section");
+  const section = HANDOFF.slice(heading + 1);
   // The document spells the window out — "after thirty days" reads as prose and
   // "after 30 days" reads as a setting, and this section is prose. Only the
   // windows anybody would plausibly choose have a spelling here; any other
@@ -137,7 +147,7 @@ test("the window the file uses is the window the handoff tells the owner it is",
   const spelled = `${SPELLED[days] ?? days} days`;
   assert.ok(
     section.slice(0, section.indexOf("\n## ")).includes(spelled),
-    `the handoff's section 5 never says "${spelled}"`,
+    `the handoff's fbclid section never says "${spelled}"`,
   );
 
   // And the check query the owner runs afterwards, in both places it appears,

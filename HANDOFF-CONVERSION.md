@@ -1,35 +1,40 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-08-25.**
+**Updated 2026-09-07.**
 
 This branch is live. It was [deployed with `npx vercel --prod`](#then-deploy) and
-aliased to `https://stydra.xyz`, and every migration in `db/` has been applied to
-the production database and verified against it, apart from the one added since
-and listed below. For what the branch contains, ask git rather than this file —
+aliased to `https://stydra.xyz`, and every migration in `db/` has now been
+applied to the production database and verified against it — the last two of
+them, both added on this branch, on 2026-09-07. There is no unapplied `.sql`
+file in this repository. For what the branch contains, ask git rather than this file —
 `git log --oneline main..HEAD` is the branch and `git diff --stat main..HEAD` is
 what it touches. Those numbers used to be
 written out here and were wrong within the week, which is worse than not saying:
 a stale count reads as a measured one.
 
 Every commit was landed against the same four gates: `npx tsc --noEmit` clean,
-`npx eslint app components lib tests` clean, `npm test` green, and `npm run
-build` compiling all 56 static pages.
+`npx eslint app components lib scripts tests` clean, `npm test` green, and
+`npm run build` compiling every static page. The counts those last two print are
+in [AGENTS.md](AGENTS.md), which is the file the gates are actually read from —
+they are not repeated here, because a number written in two places is a number
+that ends up disagreeing with itself.
 
 ## Waiting on you
 
+One thing. The six database steps that used to be this list are gone: every one
+of them was pasted into the Supabase SQL editor and checked against production —
+the last two on 2026-09-07 — and each is recorded further down under its own
+**Done** heading, with the query that proved it and what that query answered.
+`ANON_COOKIE_SECRET`, the one item here that was never a paste, went in on
+2026-08-25 and was confirmed live the next day.
+
 | # | What | Why now |
 | --- | --- | --- |
-| **1** | [Run `db/funnel-events.sql`](#funnel-events) — one paste in the Supabase SQL editor | Nothing measures the funnel until this table exists. The code that writes to it is already deployed and already failing soft: it inserts, the database answers `42P01 relation does not exist`, the line goes to the server log and the visitor sees nothing at all. So the site is fine and the numbers are zero, which is the worst combination to discover after paying for traffic — a campaign that looks like it converted nobody and a table that was never asked. Run it before the first advert, not after. |
-| **2** | [Run `db/anon-try-cookie.sql`](#anon-try-cookie) — one paste, and set `ANON_COOKIE_SECRET` | The free demo is capped one-per-visitor, and until this runs "visitor" means "IP address". A mobile carrier puts thousands of phones behind one address, so on paid mobile traffic the second person to tap the advert that day is told they have already used a demo they have never seen. That is the most expensive sentence in the funnel and it is shown to someone whose click was paid for. The column this adds lets the cap count a signed cookie instead, with the address demoted to an hourly ceiling. Nothing changes until both this and the secret are in place; with either missing the route runs today's IP-only cap unchanged. |
-| **3** | [Run `db/profile-attribution.sql`](#profile-attribution) — one paste | This is the only thing in the system that can answer "which campaign produced revenue". The purchase arrives from the Lemon Squeezy webhook with no browser attached, so there is nothing in it to join back to the advert click; the account is the join, and these columns are where the campaign is written at sign-up. Without them the app saves the account, logs a line naming this file, and loses the attribution for good — it is a first touch, and it does not come round again. Run it before the first advert. |
-| **4** | [Run `db/profiles-plan-grant.sql`](#profiles-plan-grant) — one paste | Until this runs, the paywall is writable from the browser. Supabase gives the `authenticated` role UPDATE on every column of every table by default, and the publishable key carrying that role ships inside the JavaScript of every page — so `PATCH /rest/v1/profiles?user_id=eq.<their own id> {"plan":"max"}` is a request any signed-in student is entitled to make against their own row, and it is a Max subscription. Row-level security does not disagree, because the row really is theirs. Nothing downstream notices either: the value is one the app expects and the Lemon Squeezy webhook is the only other writer, so there is no reconciliation to catch it. This is the one step here that is worse after the advert than before it — every click that becomes an account is another browser holding the key. |
-| **5** | [Run `db/fbclid-retention.sql`](#fbclid-retention) — one paste | This is the only column in the database that is a cross-site advertising identifier, and today nothing ever clears it. Meta's longest attribution window is 7-day click, so an `fbclid` older than that can attribute nothing and is kept for no reason but that nobody wrote the line that drops it. The file clears it after thirty days and schedules itself to keep doing so. It deletes nothing: every row stays, every first-party column stays, and the campaign report — which groups by `signup_utm_campaign` and never reads the click id — returns exactly what it returned before. Run it after the advert rather than before, because before it there is nothing older than thirty days to clear and the scheduled job is what actually does the work. |
-| **6** | [Run `db/language-unset.sql`](#language-unset) — one paste | `profiles.language` was created `not null default 'en'`, so an account that has never said anything about language claims English in a voice nothing can tell apart from a student who picked it. Two things act on that claim. The retention emails go out in it — an account made entirely in Sinhala gets English — and, worse, the provider treats the profile as the cross-device preference, so a signed-in Sinhala reader who never opened a picker that was already showing them Sinhala watches the page flip to English a second after every load. This makes the column nullable and clears the rows that can only be the default. It matters most for exactly the audience the first campaign is aimed at, and it is invisible to everyone testing in English. |
+| **1** | [Enable `pg_cron`, then re-run `db/fbclid-retention.sql`](#fbclid-retention) — a checkbox and one paste | The scrub function is installed and has run once. It cleared nothing, which is the correct answer and not a failure: on the day it ran, no `fbclid` in the database was yet thirty days old. What did not happen is the schedule. `pg_cron` is not enabled on this project, so the file's last block took its `else` branch and said so out loud — meaning the clear is currently a thing that happened once rather than a retention policy. Switch the extension on under **Database → Extensions** and run the file again. This is the one item here that is not urgent before the first advert — it has nothing to clear until there are clicks older than a month — and it is therefore the one that gets forgotten, because by the time it matters nobody is reading this file. It is also the only step in this document I could not do for you: `create extension` needs a privilege the SQL editor's session is not given, and the dashboard's toggle is the supported way to grant it. |
 
-All six steps are new since this branch started; everything above them in
-this file that used to be here has been run: `db/invite-owner.sql` and
-`db/friends-owner.sql` both went into production on 2026-08-24 and are recorded
-below as done.
+Everything above it in this file that used to be here has been run:
+`db/invite-owner.sql` and `db/friends-owner.sql` both went into production on
+2026-08-24 and are recorded below as done.
 
 Everything else has been run against production and checked there, including
 the duplicate index on `pack_members`, which was dropped and the table confirmed
@@ -58,9 +63,13 @@ Already done and verified before this: `db/anon-try.sql`, `ANON_IP_SALT`, and
 list until 2026-08-24 and is now the opposite of a done item — see
 [the trial switch stays off](#no-trial).
 `db/language.sql` and `db/reminders.sql` predate this branch — they are on
-`main` and their features are live, so there was nothing to run for those two.
-`db/funnel-events.sql`, `db/anon-try-cookie.sql` and `db/profile-attribution.sql`
-are the three files added since, and they are the three numbered steps above. That accounts for every file in `db/`,
+`main` and their features were already live, so there was nothing to run for
+those two when it started. `db/language.sql` has since been amended in part by
+`db/language-unset.sql`, which is recorded below.
+`db/funnel-events.sql`, `db/anon-try-cookie.sql`, `db/profile-attribution.sql`,
+`db/profiles-plan-grant.sql`, `db/fbclid-retention.sql` and
+`db/language-unset.sql` are the files added since, and all six have now been
+applied. That accounts for every file in `db/`,
 which is the point: a migration nobody writes into this file is a migration
 nobody runs, and the feature it belongs to
 just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
@@ -719,7 +728,13 @@ There is a test suite now (`npm test`) where there wasn't one.
 
 <a id="funnel-events"></a>
 
-## 1. Run `db/funnel-events.sql`
+## Done — `db/funnel-events.sql` (applied 2026-09-07) 📊
+
+**Verified in production.** `select count(*) from funnel_events;` answers, which
+is the table existing; on the day of the check it held rows, and both columns
+added to it after the fact — `locale` and `path` — came back on a
+`select`. Before this ran, every insert from the deployed code was answered
+`42P01 relation does not exist`, logged, and swallowed.
 
 **What it is for.** It creates `funnel_events`, the one table this app keeps its
 own numbers in. Every step of the path a visitor takes — the landing page
@@ -736,8 +751,10 @@ the insert fails, a line naming `42P01` goes to the Vercel log, and the visitor
 is never affected. That is the intended failure and it is also the trap: the
 site looks perfectly healthy and every number is zero.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/funnel-events.sql](db/funnel-events.sql), and press Run. It should say
+**What was done.** The whole contents of
+[db/funnel-events.sql](db/funnel-events.sql) were pasted into the Supabase SQL
+editor and run. If you ever rebuild this database, this is the instruction: open
+the SQL editor, paste, and press Run. It should say
 `Success. No rows returned`. Safe to run twice — every statement in it is
 `if not exists`.
 
@@ -758,7 +775,18 @@ Deleting an account deletes the rows that carry its id.
 
 <a id="anon-try-cookie"></a>
 
-## 2. Run `db/anon-try-cookie.sql` and set `ANON_COOKIE_SECRET`
+## Done — `db/anon-try-cookie.sql` and `ANON_COOKIE_SECRET` (applied 2026-08-25) 📱
+
+**Verified in production, both halves.** `anon_try_usage.anon_id` exists and
+carries its index — the file is safe to run again and changes nothing if you do,
+since both statements are `if not exists`. The secret went into Vercel
+Production on 2026-08-25 and was confirmed live on 2026-08-26 by a real
+`POST /api/try` that came back 200 with a signed `stydra_try` cookie on it. That
+cookie only mints when the secret is present, which makes its existence the
+proof — the check is recorded in [RESUME.md](RESUME.md). So the lifetime cap
+keys on the browser and the IP address is down to an hourly ceiling, which is
+the whole point: the CGNAT refusal that would have eaten the paid mobile traffic
+is closed.
 
 **What it is for.** The free demo at `/try` calls a paid model with no account
 behind it, so it is capped: one demo per visitor, ever. Until this runs,
@@ -781,12 +809,10 @@ so once in the log and falls back to the same path. So the order does not
 matter and neither half can break the site on its own — but neither half does
 anything until both are there.
 
-**What to do.**
+**How it was done, and how to do it again on a new project.**
 
-1. Open the Supabase SQL editor, paste the whole contents of
-   [db/anon-try-cookie.sql](db/anon-try-cookie.sql), and press Run. It should
-   say `Success. No rows returned`. Safe to run twice; both statements are
-   `if not exists`.
+1. Paste [db/anon-try-cookie.sql](db/anon-try-cookie.sql) into the Supabase SQL
+   editor and press Run. It should say `Success. No rows returned`.
 2. Generate a secret and add it to Vercel Production without it passing through
    a browser field:
 
@@ -794,6 +820,8 @@ anything until both are there.
    openssl rand -hex 32 | npx vercel env add ANON_COOKIE_SECRET production
    ```
 
+   Generated this way it never enters a browser field and nothing ever needs to
+   read it back — the route only ever signs and verifies with it.
 3. Redeploy, because an environment variable added after a build is not in it.
 
 **What to check afterwards.** Open `https://stydra.xyz/try` in a fresh private
@@ -822,7 +850,12 @@ about what was generated. Row-level security on `anon_try_usage` is unchanged.
 
 <a id="profile-attribution"></a>
 
-## 3. Run `db/profile-attribution.sql`
+## Done — `db/profile-attribution.sql` (applied 2026-09-07) 💰
+
+**Verified in production.** All eight `signup_` columns answer a `select` on
+`profiles`, and `profiles_signup_campaign_idx` is on the table — checked by
+name against `pg_indexes`, not inferred from the file having run. The campaign
+report the file defines reads `signup_utm_campaign`, and it is one of the eight.
 
 **What it is for.** It adds eight nullable columns to `profiles` recording the
 advert that brought each account: the `utm_*` parameters, Meta's click id, the
@@ -847,8 +880,8 @@ signs up while these columns are missing has no second chance to be attributed:
 the app saves the username, logs a line naming this file, and the campaign is
 gone. So this goes in before the first advert, not after the first purchase.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/profile-attribution.sql](db/profile-attribution.sql), and press Run. It
+**What was done, and what to do on a fresh database.** Open the Supabase
+SQL editor, paste the whole contents of [db/profile-attribution.sql](db/profile-attribution.sql), and press Run. It
 should say `Success. No rows returned`. Safe to run twice — every statement is
 `if not exists`.
 
@@ -870,7 +903,14 @@ would refuse the advert click a week later.
 
 <a id="profiles-plan-grant"></a>
 
-## 4. Run `db/profiles-plan-grant.sql`
+## Done — `db/profiles-plan-grant.sql` (applied 2026-09-07) 🔒
+
+**Verified in production.** `information_schema.column_privileges` was asked
+which columns of `profiles` the `authenticated` role may UPDATE. The answer is
+twelve, and `plan` is not among them, nor `plan_updated_at`,
+`plan_subscription_id` or `customer_portal_url`. Before this, the answer was
+every column — which made a Max subscription a `PATCH` any signed-in browser was
+entitled to send against its own row.
 
 **What it is for.** It takes the blanket UPDATE privilege off `profiles` for
 signed-in users and hands back only the columns a student actually edits — the
@@ -889,8 +929,8 @@ behind and nothing of the row it started from — by the time it looks, "was
 edit your profile, but not the part of it you paid for" is a column privilege
 or it is nothing.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/profiles-plan-grant.sql](db/profiles-plan-grant.sql), and press Run. It
+**What was done, and what to do on a fresh database.** Open the Supabase
+SQL editor, paste the whole contents of [db/profiles-plan-grant.sql](db/profiles-plan-grant.sql), and press Run. It
 should say `Success. No rows returned`. Safe to run twice: revoking a privilege
 that is not held and granting one that is are each a no-op. Reversible in one
 line — `grant update on profiles to authenticated` puts it back exactly as it
@@ -940,7 +980,16 @@ written that is not granted is a save that passes every test here and returns
 
 <a id="fbclid-retention"></a>
 
-## 5. Run `db/fbclid-retention.sql`
+## 1. Enable `pg_cron` and re-run `db/fbclid-retention.sql`
+
+**What has already happened.** The file was pasted into the SQL editor on
+2026-09-07. `public.scrub_fbclid` exists; the three revokes held —
+`information_schema.routine_privileges` returns no row for it granted to `anon`,
+`authenticated` or `PUBLIC`; and the one-off scrub at the bottom of the file
+returned `(0, 0)`, because nothing in the database was yet thirty days old. The
+last block of the file found no `pg_cron` in `pg_extension` and raised its
+notice instead of scheduling anything. So the function is installed and the
+schedule is not, and everything below still applies to the half that is missing.
 
 **What it is for.** `fbclid` is Meta's click id. It arrives on the advert link,
 it identifies that click inside Meta's graph rather than inside this app, and it
@@ -976,22 +1025,28 @@ the campaign is running and being argued about. The function takes an interval,
 so `select public.scrub_fbclid(interval '7 days');` is one line away if you want
 the stricter policy; the schedule is what states the one we have.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/fbclid-retention.sql](db/fbclid-retention.sql), and press Run. It creates
-the function, revokes it from the browser's roles, scrubs once, and then either
-schedules itself or tells you it could not. Read the notice at the bottom of the
-result: if it says `pg_cron is not enabled`, the one-off scrub still ran, and
-turning the extension on under **Database → Extensions** and re-running this
-file is what makes it repeat. Safe to run as many times as you like.
+**What to do.** Open **Database → Extensions** in the Supabase dashboard, find
+`pg_cron`, and switch it on. Then open the SQL editor, paste the whole contents
+of [db/fbclid-retention.sql](db/fbclid-retention.sql) again, and press Run. The
+file is written to be run as many times as you like: it recreates the function,
+re-applies the revokes, scrubs once more, and this time reaches the branch that
+calls `cron.schedule`. Read the notice at the bottom of the result — the same
+place that said `pg_cron is not enabled` last time is where it says what it
+scheduled.
 
-**Run it after the first advert, not before.** Every other step in this list is
-urgent in the other direction. This one has nothing to do until there are clicks
-older than a month, and the value of running it early is that the schedule is in
-place before there is anything to clear — which is worth doing, and is not worth
-delaying step 1 for.
+Enabling the extension is the one thing here I could not do for you. It is a
+`create extension`, which needs a privilege the SQL editor's session is not
+being given, and the dashboard's own toggle is the supported way to grant it.
+
+**It is not urgent, which is the danger.** Every other thing this file has ever
+asked for was urgent before the first advert. This one has nothing to clear
+until there are clicks older than a month, so it can wait — and a month from now
+nobody is reading this document. The value of doing it today is that the
+schedule is in place before there is anything for it to find.
 
 **What to check afterwards.** The first of these should come back `0`, the
-second should show the job, and the third should come back empty:
+second should show the job — this is the one that is currently empty and is the
+whole point of coming back here — and the third should come back empty:
 
 ```
 select count(*) from funnel_events
@@ -1007,15 +1062,17 @@ The third is the one worth understanding. A function in `public` is a PostgREST
 endpoint, and Postgres grants EXECUTE on a new one to `PUBLIC` — so without the
 revokes in the file, `POST /rest/v1/rpc/scrub_fbclid` is a call any browser
 carrying the publishable key may make. Row-level security and the column grants
-from step 4 mean the damage is small today; the revoke is there so that it stays
-small without depending on two other files not changing.
+from [db/profiles-plan-grant.sql](db/profiles-plan-grant.sql) mean the damage is
+small today; the revoke is there so that it stays small without depending on two
+other files not changing. It has been checked: that query returns nothing.
 
 **What this does to the privacy notice.** Nothing yet, deliberately. Privacy § 7
 says of the pre-sign-in measurement rows, in as many words, *"We do not delete
 those on a fixed schedule today"* — which stays true, because this deletes no
 rows. What it does not yet say is that the advertising click id is cleared on a
-schedule, and that sentence is worth adding **after** you have run this and seen
-the job in `cron.job`, not before. A privacy notice that promises a scrub which
+schedule, and that sentence is worth adding **after** you have enabled `pg_cron`
+and seen the job in `cron.job`, not before — which, as of today, has not
+happened. A privacy notice that promises a scrub which
 has not been installed is wrong in the one direction a privacy notice must never
 be wrong in.
 
@@ -1023,7 +1080,14 @@ be wrong in.
 
 <a id="language-unset"></a>
 
-## 6. Run `db/language-unset.sql`
+## Done — `db/language-unset.sql` (applied 2026-09-07) 🗣
+
+**Verified in production.** After it ran, `select language, count(*) from
+profiles group by 1` answered: NULL on sixty-three rows, and `si` on one. The
+second check — `en` on an account created before 2026-09-07 — came back `0`, so
+nothing is left claiming a language it was never told. The single surviving
+non-default value being Sinhala is the point: the one account that had ever said
+anything is the exact reader the default was overriding.
 
 **What it is for.** To make "nobody has told us" a thing this database can say.
 [db/language.sql](db/language.sql) created `profiles.language` as `not null
@@ -1042,8 +1106,8 @@ after every load, because a column default was outranking the language they had
 actually asked for. Neither is visible to anyone testing in English, and the
 audience the first campaign is aimed at is the audience it happens to.
 
-**What to do.** Open the Supabase SQL editor, paste the whole contents of
-[db/language-unset.sql](db/language-unset.sql), and press Run. It drops the
+**What was done, and what to do on a fresh database.** Open the Supabase
+SQL editor, paste the whole contents of [db/language-unset.sql](db/language-unset.sql), and press Run. It drops the
 default and the `not null`, and then clears the `en` rows on accounts created
 before 2026-09-07 — the deploy that made [app/onboarding/page.tsx](app/onboarding/page.tsx)
 write the column, and so the date before which an `en` cannot be evidence of
@@ -1072,10 +1136,10 @@ row of NULLs is the honest state of accounts nobody has asked, and it should
 shrink on its own as those readers come back, because the provider now fills the
 column in the moment it finds it empty.
 
-**Run this one before the first advert.** Unlike step 5 it has work to do the
-day it runs, and every day it waits is another Sinhala reader being told, by
-their own inbox and by the page under their hands, that this product is in
-English.
+**Why it went first.** Unlike the retention scrub, this had work to do the day
+it ran, and every day it waited was another Sinhala reader being told, by their
+own inbox and by the page under their hands, that this product is in English. It
+is done; the paragraph is kept because the reasoning is the record.
 
 ---
 
@@ -1813,8 +1877,14 @@ trial or a free period.
 
 ## Already done: environment variables in Vercel
 
-I compared every `process.env.*` read in the codebase against what's set. Current
-state (`npx vercel env ls`):
+I compared every `process.env.*` read in the codebase against what's set. The
+list below is that comparison as it stood when it was made; the variables added
+since — `ANON_COOKIE_SECRET`, the Meta pixel id and the CAPI token among them —
+are recorded with their dates and their live checks in [RESUME.md](RESUME.md)
+and [META-ADS-RUNBOOK.md](META-ADS-RUNBOOK.md), which are the two files kept
+current on that. `npx vercel env ls` is the answer that cannot go stale.
+
+State when this was written:
 
 **Already set in Production:** `ANTHROPIC_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`,
 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
