@@ -1130,9 +1130,62 @@ is decided by an advert, and an advert needs a Facebook Page.
    piece of state.
 2. **Watch the scrub actually run**, then write the sentence into the privacy
    notice — in ten languages — and only then.
+
+   **Half done, in `a4d9b68`, and the item was wrong twice.** The first error is
+   that there was nothing to watch. `scrubFbclid`'s counts went into the cron
+   route's JSON and nowhere else, and the only caller of `/api/cron/reminders`
+   is Vercel Cron, which keeps the status code and throws the body away — so
+   the nightly run of the one promise in that job that is about personal data
+   left no trace a person could read. That is not a small gap: add
+   `service_role` to the three revokes in `db/fbclid-retention.sql`, which
+   would look like tidiness in a diff, and the RPC answers 42501 for ever while
+   the run still returns 200. A broken scrub and an idle one are the same thing
+   from outside — a 200 and a silence. The success now logs, zeroes included,
+   because zero is the expected reading for weeks and a line that only appears
+   when it cleared something is missing on every night the question is asked.
+   `HANDOFF-CONVERSION.md` said the evidence "arrives on its own"; it did not,
+   and that paragraph now says where to look.
+
+   The second error is "in ten languages". `app/privacy/page.tsx` is a single
+   English `PRIVACY_HTML` template with no dictionary keys in it — the
+   ten-locale rule is about `lib/i18n/dictionaries/`, and the policy has never
+   been in them. The edit § 7 is waiting for is one sentence, in English.
+
+   What is left is the watching: the deploy carrying the log line has to be
+   live before 16:00 UTC, and the line has to be seen in that run's logs.
 3. **`nudge.body` in `es` and `ja` hardcodes `25`** where the other eight take
    it from `PLAN_CARDS.pro`. Same class as item 2, two locales deep, and the
    parity test cannot see it because a literal is a valid sentence.
+
+   **Done, in `140ff93` — and the item was wrong about its own scope.** It was
+   not two locales. All ten spelled the number out and none interpolated:
+   `grep -rn '\${' lib/i18n/dictionaries/` returns nothing, because no
+   dictionary in this app has ever interpolated at authoring time, and the call
+   site was `t("nudge.body")` with no vars for a hole to receive. So the
+   pre-registered defect was real and larger, which is the honest reading of a
+   round finding its own item under-stated: writing it down from a skim named
+   two files, and checking it leaf by leaf named ten. The end state the item
+   asked for is what shipped — `{cards}` in all ten, `PLAN_CARDS.pro` sent once
+   from `components/UpgradeNudge.tsx`.
+
+   What made it invisible is worth keeping. Placeholder parity compares the
+   locales *with each other*, and ten agreeing literals carry exactly the holes
+   English carries — none — so parity is silent by construction. `i18n-vars`
+   reads the call, and the call sent nothing. And `tests/plan-cards.test.ts`
+   asserted the sentence *said* `25`: the copy checked against the original,
+   true until the original moves, at which point it goes red in ten languages
+   at once and the cheapest way past it is ten translations. That assertion was
+   replaced with a strictly stronger one rather than deleted.
+
+   `tests/a-number-is-sent-not-spelled.test.ts` is the rule: wherever a screen
+   sends a number into a sentence from a named constant, the sentence takes it
+   through a hole and no locale also spells it out. A named table asks it of
+   the five sentences that sell a plan, reading both ends out of the tree so a
+   rename fails rather than empties the check; an unnamed sweep asks it of
+   every `t("key", {…})` in `app/`, `components/` and `lib/`, resolving
+   ALL_CAPS arguments back to the `lib/` module they came from. `proF2` on the
+   pricing card stays a literal on purpose — it is a column in a table with no
+   sentence to interpolate into, and the rule is about a number arriving twice.
 4. **`ignoredPaths` in `tests/docs.test.ts` fails open, and one bad path
    disables it for every other.** Found by writing this report: an absolute
    path in a document makes `git check-ignore` fatal, the `catch` returns the
