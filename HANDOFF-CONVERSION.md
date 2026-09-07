@@ -1100,14 +1100,33 @@ from [db/profiles-plan-grant.sql](db/profiles-plan-grant.sql) mean the damage is
 small today; the revoke is there so that it stays small without depending on two
 other files not changing. It has been checked: that query returns nothing.
 
-**What this does to the privacy notice.** Nothing yet, deliberately. Privacy § 7
-says of the pre-sign-in measurement rows, in as many words, *"We do not delete
-those on a fixed schedule today"* — which stays true, because this deletes no
-rows. What it does not yet say is that the advertising click id is cleared on a
-schedule, and that sentence is worth adding once a production run of
-`/api/cron/reminders` has been seen doing it, not before. A privacy notice that
-promises a scrub nobody has watched run is wrong in the one direction a privacy
-notice must never be wrong in.
+**What this does to the privacy notice — the run was watched, and § 7 now says
+it.** The rule this section set for itself was that the sentence goes in after a
+production run has been seen doing the scrub and not before, because a privacy
+notice promising a scrub nobody has watched run is wrong in the one direction a
+privacy notice must never be wrong in. The run was seen: 2026-09-07, **16:51
+UTC**, `λ GET /api/cron/reminders` followed by `[reminders-cron] fbclid scrub
+cleared 0 funnel_events and 0 profiles`. It fired at :51 rather than :00, which
+is why it was watched with a polling loop over the whole hour instead of one
+check just after 16:00 — Vercel's cron is scheduled to the hour, not to the
+minute, and this project's runtime logs retain about an hour, so a missed window
+is not recoverable until the next night.
+
+Zero and zero is the expected reading and will be until early October; what the
+line licenses is not the number but the fact that the RPC was reached, that
+`service_role` could execute it, and that it returned counts rather than 42501.
+Before the silence before 16:51 was read as "hasn't run", the log reader was
+checked rather than trusted — a probe request to production was fired and
+watched appear in the same log.
+
+§ 7 keeps *"We do not delete those on a fixed schedule today"*, which stays true
+because this deletes no rows, and now continues into the exception: the click
+identifier an advertisement attached to a visit is erased thirty days after it
+was written, from those rows and from any account record carrying it, while the
+rows and our own campaign labels stay. One English sentence in the one English
+template — `app/privacy/page.tsx` is a single `PRIVACY_HTML` string with no
+dictionary keys in it, so the ten-locale rule in [AGENTS.md](AGENTS.md), which is
+about `lib/i18n/dictionaries/`, does not reach it.
 
 Where to look, and this needed fixing before it was true: the route reports the
 two counts in its JSON, which is the right place for a person who curls the

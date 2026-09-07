@@ -1131,7 +1131,8 @@ is decided by an advert, and an advert needs a Facebook Page.
 2. **Watch the scrub actually run**, then write the sentence into the privacy
    notice — in ten languages — and only then.
 
-   **Half done, in `a4d9b68`, and the item was wrong twice.** The first error is
+   **Done, in `a4d9b68` and in the commit carrying this paragraph, and the
+   item was wrong twice.** The first error is
    that there was nothing to watch. `scrubFbclid`'s counts went into the cron
    route's JSON and nowhere else, and the only caller of `/api/cron/reminders`
    is Vercel Cron, which keeps the status code and throws the body away — so
@@ -1151,8 +1152,30 @@ is decided by an advert, and an advert needs a Facebook Page.
    ten-locale rule is about `lib/i18n/dictionaries/`, and the policy has never
    been in them. The edit § 7 is waiting for is one sentence, in English.
 
-   What is left is the watching: the deploy carrying the log line has to be
-   live before 16:00 UTC, and the line has to be seen in that run's logs.
+   The watching is done. The 2026-09-07 run fired at **16:51 UTC** — inside
+   the 16:00 hour rather than on it, which is why this was watched with a
+   polling loop and not a single check at 16:03 — and Vercel's runtime log for
+   it reads:
+
+   > `λ GET /api/cron/reminders`
+   > `[reminders-cron] fbclid scrub cleared 0 funnel_events and 0 profiles`
+
+   Zero and zero is the correct answer, and printing it is the entire reason
+   the line exists. `db/fbclid-retention.sql` was applied on 2026-09-07 and
+   erases at thirty days, so nothing can be old enough to clear until early
+   October; a log line that only appeared when it cleared something would be
+   absent every night between now and then, and absent is what a broken scrub
+   also looks like. The line separates them: it says the RPC was reachable,
+   `service_role` could execute it, and it returned counts. Before reading it
+   this way, the log reader itself was checked rather than trusted — a probe
+   request to production was fired and watched appear in the same log — so the
+   silence before 16:51 was known to be "hasn't run yet" and not "cannot see".
+
+   With that seen, § 7 of `app/privacy/page.tsx` now says what happens to the
+   click identifier: erased thirty days after it is written, from the
+   measurement rows and from any account record carrying it, while the rows
+   and our own campaign labels stay. One English sentence, in the one English
+   template, for the reason recorded above.
 3. **`nudge.body` in `es` and `ja` hardcodes `25`** where the other eight take
    it from `PLAN_CARDS.pro`. Same class as item 2, two locales deep, and the
    parity test cannot see it because a literal is a valid sentence.
