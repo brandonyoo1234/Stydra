@@ -6,6 +6,7 @@ import { useI18n } from "@/app/language-provider";
 import { scopedKey } from "@/lib/user-scope";
 import { writtenWithin } from "@/lib/dates";
 import { nudgeApplies, nudgeShows, nudgeThreshold } from "@/lib/upgrade-nudge";
+import { PLAN_CARDS } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { Icon } from "@/components/Icon";
@@ -182,8 +183,13 @@ export default function UpgradeNudge({
           <h3 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
             {t("nudge.heading", { count: packsCount })}
           </h3>
+          {/* The card count is PLAN_CARDS's, not the sentence's. This is the
+              highest-intent moment in the funnel and the number in it is a
+              promise the generator has to keep, so it arrives through a hole
+              rather than being typed into ten translations — see
+              tests/a-number-is-sent-not-spelled.test.ts. */}
           <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
-            {t("nudge.body")}
+            {t("nudge.body", { cards: PLAN_CARDS.pro })}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <CheckoutLink plan="pro" userId={userId} email={email}

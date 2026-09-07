@@ -91,7 +91,7 @@ const en = {
       one: "You’ve built {count} pack — you’re in a groove",
       other: "You’ve built {count} packs — you’re in a groove",
     },
-    body: "Pro takes the monthly cap off the AI tutor and adds deep-dive articles, 25 flashcards per pack, and unlimited packs — everything to study faster.",
+    body: "Pro takes the monthly cap off the AI tutor and adds deep-dive articles, {cards} flashcards per pack, and unlimited packs — everything to study faster.",
     cta: "Upgrade to Pro — $7.99/mo",
     later: "Maybe later",
     lastFreePack: "This is your last free pack this month.",

@@ -69,12 +69,34 @@ test("every language quotes the Pro plan's real card count", () => {
 test("the upgrade nudge sells a number the product delivers", () => {
   // nudge.body is the sentence shown to a free account that has run out of
   // packs — the single highest-intent moment in the funnel, and it names the
-  // Pro card count outright in all nine languages.
+  // Pro card count outright in all ten languages.
+  //
+  // This used to assert the sentence *said* 25, which is the copy checked
+  // against the original: true until PLAN_CARDS.pro moves, at which point it
+  // goes red in ten languages at once and the only way past it is ten
+  // translations — the same edit, ten chances to forget one. The number now
+  // arrives through `{cards}` from components/UpgradeNudge.tsx, so the check
+  // is the stronger one: every locale has somewhere for it to land, none of
+  // them states it as well, and the screen still sends it. See
+  // tests/a-number-is-sent-not-spelled.test.ts for the same rule applied to
+  // every sentence in the app that is handed a number.
+  const nudge = withoutComments(src("components/UpgradeNudge.tsx"));
+  assert.match(
+    nudge,
+    /t\("nudge\.body",\s*\{\s*cards:\s*PLAN_CARDS\.pro\s*\}\)/,
+    "the nudge no longer sends the Pro card count, so the sentence below has nothing to say",
+  );
   for (const [locale, source] of dictionaries()) {
     const i = source.indexOf("nudge: {");
     assert.ok(i > 0, `${locale} has no upgrade-nudge block`);
     const body = entry(source.slice(i), "body");
-    assert.ok(says(body, PLAN_CARDS.pro), `${locale} nudge.body promises something else: ${body}`);
+    assert.ok(body.includes("{cards}"), `${locale} nudge.body has nowhere for the card count to go: ${body}`);
+    assert.equal(
+      says(body, PLAN_CARDS.pro),
+      false,
+      `${locale} nudge.body writes ${PLAN_CARDS.pro} as well as being sent it, so the promise goes stale ` +
+        `the moment PLAN_CARDS.pro moves: ${body}`,
+    );
   }
 });
 

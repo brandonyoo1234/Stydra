@@ -48,7 +48,7 @@ const pt: Dictionary = {
       one: "Você já criou {count} baralho — está embalado",
       other: "Você já criou {count} baralhos — está embalado",
     },
-    body: "O Pro tira o limite mensal do tutor de IA e acrescenta artigos aprofundados, 25 cartões por baralho e packs ilimitados — tudo para estudar mais rápido.",
+    body: "O Pro tira o limite mensal do tutor de IA e acrescenta artigos aprofundados, {cards} cartões por baralho e packs ilimitados — tudo para estudar mais rápido.",
     cta: "Assinar o Pro — US$ 7,99/mês",
     later: "Talvez depois",
     lastFreePack: "Este é o seu último baralho grátis deste mês.",
