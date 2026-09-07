@@ -565,7 +565,7 @@ async function enforcePlanQuota(
   userId: string,
   route: RouteName,
   quotas: Record<string, number>,
-  describe: (plan: string, quota: number) => { error: string; code: string },
+  describe: (plan: string, quota: number) => { error: string; code: string; vars?: Record<string, number> },
   knownPlan?: string | null
 ): Promise<Response | null> {
   const token = bearer(req);
@@ -599,9 +599,13 @@ async function enforcePlanQuota(
       // `code` is what clients branch on and translate; `error` is the English
       // fallback for a caller that isn't our UI. Never match on `error`'s text.
       // `vars` carries the numbers the sentence needs, so the translated string
-      // can say "all 5 free solves" without the client hardcoding 5.
-      const { error, code } = describe(plan, quota);
-      return NextResponse.json({ error, code, vars: { quota } }, { status: 403 });
+      // can say "all 5 free solves" without the client hardcoding 5. `quota` is
+      // the one every refusal has; a sentence that also names the plan being
+      // sold — "Pro gives you 40 a month" — sends that number itself, because
+      // the alternative is ten translations of a figure that goes stale the day
+      // PLAN_SOLVE_QUOTA changes and lies in nine languages nobody here reads.
+      const { error, code, vars } = describe(plan, quota);
+      return NextResponse.json({ error, code, vars: { quota, ...vars } }, { status: 403 });
     }
   } catch {
     return null; // fail open — never block a paying user on a limiter error
@@ -662,8 +666,9 @@ export async function enforceSolveQuota(
   return enforcePlanQuota(req, userId, "solve", PLAN_SOLVE_QUOTA, (plan, quota) =>
     plan === "free"
       ? {
-          error: `You've used all ${quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.`,
+          error: `You've used all ${quota} free problem solves this month. Upgrade to Pro for ${PLAN_SOLVE_QUOTA.pro} a month — your packs and progress stay exactly as they are.`,
           code: "quota_solve_free",
+          vars: { pro: PLAN_SOLVE_QUOTA.pro },
         }
       : {
           error: `You've reached this month's ${quota} problem solves on Pro. Upgrade to Max for unlimited.`,

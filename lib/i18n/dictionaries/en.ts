@@ -788,7 +788,7 @@ const en = {
     // own sentence; the point of the key is that no other locale has to read
     // English at the moments that matter most.
     quotaSolveFree:
-      "You've used all {quota} free problem solves this month. Upgrade to Pro for 40 a month — your packs and progress stay exactly as they are.",
+      "You've used all {quota} free problem solves this month. Upgrade to Pro for {pro} a month — your packs and progress stay exactly as they are.",
     quotaSolvePlan:
       "You've reached this month's {quota} problem solves on Pro. Upgrade to Max for unlimited.",
     quotaChatFree:

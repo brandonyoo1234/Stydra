@@ -693,7 +693,7 @@ const ko: Dictionary = {
     // own sentence; the point of the key is that no other locale has to read
     // English at the moments that matter most.
     quotaSolveFree:
-      "이번 달 무료 사진 문제 풀이 {quota}회를 모두 사용했습니다. Pro로 업그레이드하면 월 40회를 쓸 수 있으며, 팩과 진행 상황은 그대로 유지됩니다.",
+      "이번 달 무료 사진 문제 풀이 {quota}회를 모두 사용했습니다. Pro로 업그레이드하면 월 {pro}회를 쓸 수 있으며, 팩과 진행 상황은 그대로 유지됩니다.",
     quotaSolvePlan:
       "이번 달 Pro의 사진 문제 풀이 {quota}회를 모두 사용했습니다. 무제한으로 쓰려면 Max로 업그레이드하세요.",
     quotaChatFree:

@@ -625,7 +625,7 @@ const pt: Dictionary = {
     offline: "Você parece estar offline. Verifique sua conexão e tente de novo.",
     badRequest: "Isso não foi enviado direito. Tente de novo.",
     failed: "Isso não funcionou. Tente de novo.",
-    quotaSolveFree: "Já usaste as {quota} resoluções de problemas gratuitas deste mês. Muda para Pro e tens 40 por mês — os teus pacotes e o teu progresso ficam exatamente como estão.",
+    quotaSolveFree: "Já usaste as {quota} resoluções de problemas gratuitas deste mês. Muda para Pro e tens {pro} por mês — os teus pacotes e o teu progresso ficam exatamente como estão.",
     quotaSolvePlan: "Já chegaste às {quota} resoluções de problemas deste mês no Pro. Muda para Max e ficam ilimitadas.",
     quotaChatFree:
       "Já usaste as {quota} respostas do tutor gratuitas deste mês. Muda para Pro e tens tutoria ilimitada — os teus pacotes e o teu progresso ficam exatamente como estão.",

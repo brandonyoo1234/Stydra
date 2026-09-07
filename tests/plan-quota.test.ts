@@ -350,18 +350,6 @@ const ALLOWANCES = [
   ),
 ];
 
-/**
- * The one quota sentence allowed to spell a number out, and which number.
- *
- * A free account being refused a solve is told what Pro would give them, and
- * that is a promise rather than a limit — the test below this one is what holds
- * it to Pro's real allowance, so the number is checked rather than merely
- * permitted.
- */
-const PROMISED: Record<string, number> = {
-  "errors.quotaSolveFree": PLAN_SOLVE_QUOTA.pro,
-};
-
 test("the quota sentences are found, and found once each", () => {
   // The lookup below matches on the last segment of the key, so a leaf name
   // that appears twice in en.ts would silently check whichever came first.
@@ -378,11 +366,6 @@ test("the quota sentences are found, and found once each", () => {
     const hits = [...source.matchAll(new RegExp(String.raw`\b${leaf(key)}:\s*\n?\s*"`, "g"))].length;
     assert.equal(hits, 1, `${leaf(key)} is written ${hits} times in en.ts — the lookup is ambiguous`);
   }
-  assert.deepEqual(
-    Object.keys(PROMISED).filter((k) => !QUOTA_SENTENCES.includes(k)),
-    [],
-    "an exemption names a sentence that is no longer handed a quota",
-  );
   assert.ok(ALLOWANCES.length >= 4, `only ${ALLOWANCES.length} finite allowances read off the tables`);
 });
 
@@ -398,7 +381,6 @@ test("every quota sentence is handed its number instead of spelling it", () => {
       const claim = entry(source, leaf(key));
       assert.match(claim, /\{quota\}/, `${locale} ${key} has nowhere to put the number: ${claim}`);
       for (const allowed of ALLOWANCES) {
-        if (PROMISED[key] === allowed) continue;
         assert.ok(
           !says(claim, allowed),
           `${locale} ${key} states a quota as well as being given one — one of the two will rot: ${claim}`,
@@ -408,17 +390,23 @@ test("every quota sentence is handed its number instead of spelling it", () => {
   }
 });
 
-test("the sentence that upsells Pro quotes Pro's real allowance", () => {
+test("the sentence that upsells Pro is handed Pro's allowance too", () => {
   // The one number in these five that is not the quota being enforced: a free
-  // account is told what Pro would give them. It is a promise, not a limit, so
-  // it is written out — and it is the promise the pricing table is checked
-  // against in tests/pricing-truth.test.ts, made somewhere nobody looks.
+  // account is refused a solve and told what Pro would give them instead. It is
+  // a promise rather than a limit, and for six rounds that was the excuse for
+  // writing it out — ten translations each carrying a literal 40, exempted from
+  // the scan above by name.
+  //
+  // The exemption is gone and so is the literal. `enforceSolveQuota` sends
+  // `pro` beside `quota` now, from PLAN_SOLVE_QUOTA itself, which means the day
+  // that table changes the sentence changes in all ten languages at once rather
+  // than lying in the nine nobody here reads. What is left to check is the hole
+  // the number arrives in; that the route fills it is tests/i18n.test.ts's
+  // SENT_VARS, and that Pro's real allowance is what the pricing table promises
+  // is tests/pricing-truth.test.ts.
   for (const [locale, source] of dictionaries()) {
     const claim = entry(source, "quotaSolveFree");
-    assert.ok(
-      says(claim, PLAN_SOLVE_QUOTA.pro),
-      `${locale} offers an upgrade to a number Pro does not give: ${claim}`,
-    );
+    assert.match(claim, /\{pro\}/, `${locale} has nowhere to put Pro's allowance: ${claim}`);
   }
 });
 

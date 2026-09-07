@@ -599,7 +599,7 @@ const zh: Dictionary = {
     offline: "你似乎已离线。请检查网络连接后重试。",
     badRequest: "刚才没能正确发送。请再试一次。",
     failed: "没有成功。请再试一次。",
-    quotaSolveFree: "本月 {quota} 次免费解题已用完。升级到 Pro 每月可用 40 次 — 你的学习包和进度都会原样保留。",
+    quotaSolveFree: "本月 {quota} 次免费解题已用完。升级到 Pro 每月可用 {pro} 次 — 你的学习包和进度都会原样保留。",
     quotaSolvePlan: "本月 Pro 的 {quota} 次解题已用完。升级到 Max 即可无限使用。",
     quotaChatFree: "本月 {quota} 次免费导师回复已用完。升级到 Pro 即可无限辅导 — 你的学习包和进度都会原样保留。",
     quotaPodcast: "本月的 {quota} 次音频回顾已用完，将于 1 号重置。",

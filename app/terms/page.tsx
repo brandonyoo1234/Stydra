@@ -190,7 +190,7 @@ export default function TermsPage() {
           <Section title="16. Termination">
             <p><strong style={{ color: S.text }}>By you:</strong> You may stop using the Service and close your account at any time by contacting us at <CopyEmail style={{ color: S.accent }} />, or from the Danger Zone in Settings. <strong style={{ color: S.text }}>Closing your account does not cancel a paid subscription.</strong> Cancel the subscription first — <strong style={{ color: S.text }}>Manage billing</strong> in Settings opens Lemon Squeezy&rsquo;s cancellation page for it — or email us and we will cancel it for you. Closing the account removes the stored link to that page, so a subscription still running afterwards has to be cancelled through us or through Lemon Squeezy directly, and until it is cancelled it keeps billing.</p>
             <p><strong style={{ color: S.text }}>By us:</strong> We may suspend or terminate your account immediately and without notice if you violate these Terms, engage in fraudulent activity, or if we discontinue the Service. Upon termination, your right to use the Service ceases immediately.</p>
-            <p>Sections 8 (Your Content — deletion provisions), 9, 10, 13, 14, 15, and 17 survive termination.</p>
+            <p>Sections 5 (amounts already due, and the refund window), 8 (Your Content — deletion provisions), 9, 10, 13, 14, 15, and 17 survive termination.</p>
           </Section>
 
           <Section title="17. Governing Law and Disputes">

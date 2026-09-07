@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
+import { PLAN_SOLVE_QUOTA } from "../lib/plan";
 
 /** A stand-in for the app's `t`, with the same interpolation rules. */
 function translator(dict: unknown) {
@@ -62,16 +63,23 @@ test("an HTML error page never throws and gets a message from its status", async
 });
 
 test("a known code beats the server's English sentence", async () => {
+  // Both numbers, because this refusal sends both: the free allowance that has
+  // run out, and Pro's — see `enforceSolveQuota`. `pro` used to be a literal 40
+  // inside all ten translations, so a stub that sent only `quota` was a
+  // faithful copy of the route. It is not one any more, and the assertion at
+  // the bottom is the one that would have gone quiet: a sentence with a hole
+  // nobody fills reads as "{pro}" to a student.
+  const vars = { quota: 5, pro: PLAN_SOLVE_QUOTA.pro };
   const r = await failure(
     json(403, {
-      error: "You've used all 5 free problem solves this month.",
+      error: `You've used all 5 free problem solves this month. Upgrade to Pro for ${PLAN_SOLVE_QUOTA.pro} a month.`,
       code: "quota_solve_free",
-      vars: { quota: 5 },
+      vars,
     })
   );
   const message = apiErrorMessage(r, tSi, "errors.failed");
   assert.notEqual(message, r.error, "should not have used the English sentence");
-  assert.equal(message, tSi("errors.quotaSolveFree", { quota: 5 }));
+  assert.equal(message, tSi("errors.quotaSolveFree", vars));
   assert.ok(message.includes("5"), "the quota should be interpolated, not left as {quota}");
   assert.ok(!message.includes("{"), `unsubstituted placeholder in: ${message}`);
 });

@@ -366,7 +366,10 @@ test("the dashboard's hero line says what the home screen says", () => {
  */
 const SENT_VARS: Record<string, string[]> = {
   quota_packs_free: ["quota"],
-  quota_solve_free: ["quota"],
+  // Two numbers: the free allowance that has just run out, and the Pro one
+  // being sold. See enforceSolveQuota — the second used to be a literal 40 in
+  // all ten dictionaries.
+  quota_solve_free: ["quota", "pro"],
   quota_solve_plan: ["quota"],
   quota_chat_free: ["quota"],
   quota_podcast: ["quota"],

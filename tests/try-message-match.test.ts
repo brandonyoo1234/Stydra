@@ -83,16 +83,34 @@ test("the one free pack is said in the pitch, not first at the refusal", () => {
   // placement this test's own rule 2 asks for.
 });
 
+/**
+ * Every string under a dictionary group, however deeply it is nested.
+ *
+ * This walk used to be two levels of `Object.values` — a string, or the
+ * strings one level under it — which is a guard that reads whatever the
+ * dictionary happens to be shaped like today and says nothing about the rest.
+ * `growth.try` is already two deep in places, and the third level a future
+ * sub-group adds would have been dropped silently: the assertion below would
+ * still pass, on prose it never opened. A test that gets quieter as the thing
+ * it guards gets bigger is worse than no test, because the board stays green.
+ */
+function prose(node: unknown, out: string[] = []): string[] {
+  if (typeof node === "string") out.push(node);
+  else if (node && typeof node === "object") for (const v of Object.values(node)) prose(v, out);
+  return out;
+}
+
 test("no price reaches the page the advert pays for", () => {
   // Every locale, because the cold view is translated and a price only has to
   // appear in one of them to be the first number a visitor sees.
   assert.deepEqual(Object.keys(DICTS).sort(), [...LOCALES].sort(), "a locale ships unchecked here");
   for (const [locale, dict] of Object.entries(DICTS)) {
     const group = (dict.growth as Nested).try as Record<string, unknown>;
-    const prose = Object.values(group)
-      .flatMap((v) => (typeof v === "string" ? [v] : Object.values(v as object).filter((x) => typeof x === "string")))
-      .join(" ");
-    assert.doesNotMatch(prose, /[$€£¥₹]|\bUSD\b|\/\s*(mo|month)\b/i, `${locale} states a price on the demo`);
+    const lines = prose(group);
+    // The walk proves it walked. A recursion that returned nothing — a group
+    // renamed, a shape changed — would satisfy `doesNotMatch` perfectly.
+    assert.ok(lines.length > 20, `${locale}: only ${lines.length} strings read on the demo`);
+    assert.doesNotMatch(lines.join(" "), /[$€£¥₹]|\bUSD\b|\/\s*(mo|month)\b/i, `${locale} states a price on the demo`);
   }
 });
 
@@ -101,9 +119,9 @@ test("no locale offers a trial", () => {
   // and a word that implies an expiring one is a refund request later.
   for (const [locale, dict] of Object.entries(DICTS)) {
     const group = (dict.growth as Nested).try as Record<string, unknown>;
-    const prose = JSON.stringify(group).toLowerCase();
+    const text = JSON.stringify(group).toLowerCase();
     for (const word of ["free trial", "trial period", "essai gratuit", "prueba gratuita"]) {
-      assert.ok(!prose.includes(word), `${locale} calls the free plan a trial`);
+      assert.ok(!text.includes(word), `${locale} calls the free plan a trial`);
     }
   }
 });
