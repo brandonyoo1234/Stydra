@@ -84,34 +84,125 @@ function pathsNamedIn(doc: string): [string, number | null][] {
 }
 
 /**
- * Which of these paths git is under instructions to ignore.
+ * What git says about a set of paths.
+ *
+ * `ignored` is the paths it is under instructions to ignore; `refused` is the
+ * paths it would not judge at all, each with the reason it gave. The two are
+ * separate because "git says no" and "git will not say" are different answers,
+ * and the whole of the defect below was spending one of them as the other.
+ */
+type IgnoreAnswer = {
+  ignored: Set<string>;
+  refused: Map<string, string>;
+};
+
+/** One `git check-ignore` run: an answer, or a refusal to give one. */
+type GitAnswer = { answered: true; ignored: string[] } | { answered: false; reason: string };
+
+/**
+ * One `git check-ignore --stdin` run, and which of four things happened.
+ *
+ * Exit 0 is the matched paths on stdout. Exit 1 is "none of them", which is an
+ * answer and the common one. Any other exit is git declining to answer: it
+ * prints a `fatal:` and stops, which for `check-ignore` means it was handed
+ * something that is not a path in this repository — an absolute one, or one
+ * that climbs out with `..`.
+ *
+ * The fourth is the command not starting at all, and it throws. `status` is a
+ * number only when git ran; ENOENT and a kill signal both leave it null, and
+ * there is no path-shaped answer to give when the question was never asked.
+ * Nor is there anything to fall back to — `the ignore set is read from git`
+ * below already requires git to be on this machine and to call
+ * `.vercel/project.json` ignored, so a quiet "nothing is ignored" here would
+ * not rescue a git-less run. It would only make this one report the wrong
+ * documents as stale on the way to failing anyway.
+ *
+ * `binary` is a parameter for the same reason `exists` is one further down:
+ * that last branch cannot be provoked on a machine that has git, and a branch
+ * no test can reach is a branch that rots.
+ */
+function askGit(paths: string[], binary = "git"): GitAnswer {
+  try {
+    const out = execFileSync(binary, ["check-ignore", "--stdin"], {
+      cwd: ROOT,
+      input: paths.join("\n"),
+      encoding: "utf8",
+      // Spelled out so git's `fatal:` arrives in `stderr` here rather than in
+      // the test runner's output, where it would be a line no test owns and
+      // nothing explains.
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    return { answered: true, ignored: out.split("\n").filter(Boolean) };
+  } catch (e) {
+    const { status, stderr } = e as { status?: number | null; stderr?: string };
+    if (status === 1) return { answered: true, ignored: [] };
+    if (typeof status !== "number") {
+      throw new Error(`${binary} check-ignore could not be run: ${(e as Error).message}`);
+    }
+    const said = (stderr ?? "").split("\n")[0].replace(/^fatal: /, "").trim();
+    return { answered: false, reason: said || `git exited ${status}` };
+  }
+}
+
+/**
+ * Which of these paths git is under instructions to ignore, and which it will
+ * not be asked about.
  *
  * Asked of git rather than parsed out of `.gitignore`, because the answer
  * depends on nested ignore files, negations and the exclude file, and a
  * half-implementation of those rules would be wrong in whichever direction
- * nobody tested.
+ * nobody tested. The same reasoning covers the refusals: which paths git will
+ * read is git's rule as well, so it is asked and not guessed at from the shape
+ * of the string.
  *
- * `--stdin` is one process for the whole set. It exits 1 when it matched
- * nothing, which is a normal answer and not a failure. Any other failure —
- * no git, not a repository — returns the empty set, so the caller checks
- * every path strictly. That is the safe direction: the cost of being wrong
- * here is a test that asks too much, not one that asks nothing.
+ * `--stdin` is one process for the whole set, and that makes the set's answer
+ * all-or-nothing: git stops at the first path it refuses, so the paths after
+ * it are never read and the ones before it may still be sitting in a buffer it
+ * never flushed. What this used to do then was return the empty set, arguing
+ * that the empty set is the safe direction — a test that asks too much rather
+ * than one that asks nothing.
+ *
+ * That argument is about git being absent, and it was being applied to git
+ * being handed something it could not read, which is a different failure with
+ * a much larger blast radius. One absolute path in one document turned the
+ * exemption off for every path in every document, and `.vercel/project.json` —
+ * the one reference the exemption exists for — came back "no such file"
+ * against HANDOFF-CONVERSION.md, which nobody had touched. One stale reference,
+ * three failures, two of them untrue. And a false name is worse than a missing
+ * one: it is the line a reader acts on, and it sends them to the wrong file to
+ * look for a problem that is not there.
+ *
+ * So a refused batch is halved and both halves are put again, down to the
+ * single path that is still refused when there is nothing left to halve. Every
+ * path git can answer about keeps its own answer, and the one it cannot is
+ * named, as itself, in the document that names it. Halving rather than asking
+ * two hundred paths one at a time because this runs while the test is already
+ * red, and a gate that takes fifteen seconds to say which line to fix is one
+ * more reason to stop running it.
  */
-function ignoredPaths(paths: string[]): Set<string> {
-  if (paths.length === 0) return new Set();
-  try {
-    const out = execFileSync("git", ["check-ignore", "--stdin"], {
-      cwd: ROOT,
-      input: paths.join("\n"),
-      encoding: "utf8",
-    });
-    return new Set(out.split("\n").filter(Boolean));
-  } catch (e) {
-    const status = (e as { status?: number }).status;
-    if (status === 1) return new Set();
-    const out = (e as { stdout?: string }).stdout;
-    return new Set(typeof out === "string" ? out.split("\n").filter(Boolean) : []);
+function ignoreVerdicts(paths: string[]): IgnoreAnswer {
+  const answer: IgnoreAnswer = { ignored: new Set(), refused: new Map() };
+  if (paths.length > 0) askInto(paths, answer);
+  return answer;
+}
+
+/** One batch, split in half for as long as git refuses it. */
+function askInto(paths: string[], answer: IgnoreAnswer): void {
+  const batch = askGit(paths);
+  if (batch.answered) {
+    for (const rel of batch.ignored) answer.ignored.add(rel);
+    return;
   }
+  if (paths.length === 1) {
+    answer.refused.set(paths[0], batch.reason);
+    return;
+  }
+  // Both halves, not just the one git stopped in: a second unreadable path
+  // further down the list is a second document to fix, and finding one of them
+  // per run is how the second one gets found by the next person instead.
+  const half = Math.ceil(paths.length / 2);
+  askInto(paths.slice(0, half), answer);
+  askInto(paths.slice(half), answer);
 }
 
 /**
@@ -123,12 +214,24 @@ function ignoredPaths(paths: string[]): Set<string> {
  */
 function brokenReferences(
   entries: [string, string, number | null][],
-  ignored: Set<string>,
+  ignore: IgnoreAnswer,
   exists: (rel: string) => boolean,
   lineCount: (rel: string) => number,
 ): string[] {
   const broken: string[] = [];
   for (const [name, rel, line] of entries) {
+    // A path git would not read is not a path this test can judge either way,
+    // and the honest thing to do with it is say so about that path. It used to
+    // be spent as "nothing is ignored" for the whole run, which is how one
+    // absolute path in one document produced two extra failures naming a file
+    // in a document nobody had edited. Reported before the existence check
+    // because whether `ROOT + this` happens to resolve is beside the point: the
+    // sentence names a path this repository has no opinion about.
+    const refusal = ignore.refused.get(rel);
+    if (refusal !== undefined) {
+      broken.push(`${name}: ${rel} — git cannot say whether this is ignored: ${refusal}`);
+      continue;
+    }
     if (!exists(rel)) {
       // A path git is told to ignore is not in the tree to be found, so its
       // absence says nothing about whether the sentence naming it is stale.
@@ -143,7 +246,7 @@ function brokenReferences(
       // the next real broken reference arrives to an audience already in the
       // habit of waving this one through. So the exemption is exactly as wide
       // as git says it is and no wider.
-      if (!ignored.has(rel)) broken.push(`${name}: ${rel} — no such file`);
+      if (!ignore.ignored.has(rel)) broken.push(`${name}: ${rel} — no such file`);
       continue;
     }
     if (line === null) continue;
@@ -166,7 +269,7 @@ test("every path a document names is a path that exists", () => {
   }
   const broken = brokenReferences(
     entries,
-    ignoredPaths([...new Set(entries.map(([, rel]) => rel))]),
+    ignoreVerdicts([...new Set(entries.map(([, rel]) => rel))]),
     (rel) => existsSync(join(ROOT, rel)),
     // The trailing newline comes off first. Splitting a file that ends in one
     // yields an empty last element, which would make the count one too high
@@ -181,7 +284,7 @@ test("every path a document names is a path that exists", () => {
 });
 
 test("a missing path is excused by git ignoring it, and by nothing else", () => {
-  // The rule, put to the four cases rather than to the one path that found it.
+  // The rule, put to the six cases rather than to the one path that found it.
   // Absence is forgiven only where git says the tree was never going to hold
   // the file; every other absence is the stale reference this test exists for,
   // and being ignored buys a present file nothing at all.
@@ -190,26 +293,45 @@ test("a missing path is excused by git ignoring it, and by nothing else", () => 
   const entry = (rel: string, line: number | null = null): [string, string, number | null][] => [
     ["DOC.md", rel, line],
   ];
+  const verdict = (ignored: string[] = [], refused: [string, string][] = []): IgnoreAnswer =>
+    ({ ignored: new Set(ignored), refused: new Map(refused) });
 
   assert.deepEqual(
-    brokenReferences(entry("gone/stale.ts"), new Set(), never, () => 0),
+    brokenReferences(entry("gone/stale.ts"), verdict(), never, () => 0),
     ["DOC.md: gone/stale.ts — no such file"],
     "a missing path nobody ignores is still a broken reference",
   );
   assert.deepEqual(
-    brokenReferences(entry("gone/stale.ts"), new Set(["gone/stale.ts"]), never, () => 0),
+    brokenReferences(entry("gone/stale.ts"), verdict(["gone/stale.ts"]), never, () => 0),
     [],
     "a missing path git ignores is not a broken reference",
   );
   assert.deepEqual(
-    brokenReferences(entry("here.ts", 99), new Set(["here.ts"]), always, () => 10),
+    brokenReferences(entry("here.ts", 99), verdict(["here.ts"]), always, () => 10),
     ["DOC.md: here.ts:99 — the file has 10 lines"],
     "being ignored does not excuse a line claim the present file cannot meet",
   );
   assert.deepEqual(
-    brokenReferences(entry("other/file.ts"), new Set(["gone/stale.ts"]), never, () => 0),
+    brokenReferences(entry("other/file.ts"), verdict(["gone/stale.ts"]), never, () => 0),
     ["DOC.md: other/file.ts — no such file"],
     "the exemption covers the ignored path and not its neighbours",
+  );
+
+  // And the two the refusal adds. A path git will not read is reported as
+  // itself and in git's own words, rather than as "no such file" — which was
+  // the old message for it and was not true of a file sitting on this disk at
+  // the very path the document spells out.
+  assert.deepEqual(
+    brokenReferences(entry("/tmp/x.ts"), verdict([], [["/tmp/x.ts", "outside repository"]]), never, () => 0),
+    ["DOC.md: /tmp/x.ts — git cannot say whether this is ignored: outside repository"],
+    "a path git refuses is reported as that, by name",
+  );
+  // The defect in one line: the refusal belongs to the path that earned it and
+  // buys nothing, and costs nothing, anywhere else in the run.
+  assert.deepEqual(
+    brokenReferences(entry("gone/stale.ts"), verdict(["gone/stale.ts"], [["/tmp/x.ts", "outside repository"]]), never, () => 0),
+    [],
+    "a refusal elsewhere costs this path nothing, git having answered about it",
   );
 });
 
@@ -218,9 +340,69 @@ test("the ignore set is read from git and is not everything", () => {
   // "ignored" to everything, or by being wired to something that always says
   // yes. A tracked file this repo certainly has must not come back ignored,
   // and the path that forced the exemption must.
-  const answers = ignoredPaths(["tests/docs.test.ts", ".vercel/project.json"]);
-  assert.equal(answers.has("tests/docs.test.ts"), false, "a tracked file is not ignored");
-  assert.equal(answers.has(".vercel/project.json"), true, "the ignored path is reported ignored");
+  const answers = ignoreVerdicts(["tests/docs.test.ts", ".vercel/project.json"]);
+  assert.equal(answers.ignored.has("tests/docs.test.ts"), false, "a tracked file is not ignored");
+  assert.equal(answers.ignored.has(".vercel/project.json"), true, "the ignored path is reported ignored");
+  assert.deepEqual([...answers.refused.keys()], [], "git refused a path it can perfectly well read");
+});
+
+test("a path git will not read costs no other path its answer", () => {
+  // `check-ignore` dies on the first path that is not inside the repository,
+  // so the batch has no answer — and the answer this used to give instead was
+  // the empty set, which does not read as "unknown", it reads as "none of
+  // these are ignored". Every exemption in the run went with it.
+  //
+  // Both ends, because they fail differently: refused first and git has
+  // written nothing at all, refused last and it has already flushed the real
+  // answers for the paths ahead of it. Neither may change what those paths get
+  // told, and the refusal has to land on the path that caused it.
+  const outside = "/nowhere/does/this/live.ts";
+  for (const batch of [
+    [outside, "tests/docs.test.ts", ".vercel/project.json"],
+    ["tests/docs.test.ts", ".vercel/project.json", outside],
+  ]) {
+    const where = batch[0] === outside ? "first" : "last";
+    const answers = ignoreVerdicts(batch);
+    assert.equal(answers.ignored.has(".vercel/project.json"), true,
+      `refused ${where}: the exemption was voided for a path git can read`);
+    assert.equal(answers.ignored.has("tests/docs.test.ts"), false,
+      `refused ${where}: a tracked file came back ignored`);
+    assert.deepEqual([...answers.refused.keys()], [outside],
+      `refused ${where}: the refusal did not land on the path that earned it`);
+    // git's own sentence and not a phrase of ours, which is what carries a
+    // reader from the failure to the document that has to change. It words
+    // this two ways — "is outside repository at" when the directory exists and
+    // "Invalid path" when it does not, and the version in hand decides which —
+    // but both name the path it choked on, and that is the part worth holding.
+    assert.match(answers.refused.get(outside) ?? "", /\/nowhere/,
+      `refused ${where}: the reason is not git's, and does not name the path`);
+  }
+
+  // And two of them, one on either side of the first split, because a search
+  // that stops at the first refusal names one document and quietly leaves the
+  // other for whoever runs this next.
+  const escapes = "../out-of-this-tree.ts";
+  const both = ignoreVerdicts([outside, "tests/docs.test.ts", ".vercel/project.json", escapes]);
+  assert.deepEqual([...both.refused.keys()].sort(), [escapes, outside].sort(),
+    "one refused path in a batch hid the other");
+  assert.equal(both.ignored.has(".vercel/project.json"), true,
+    "two refused paths cost a third path the answer git gave it");
+});
+
+test("git that will not run is not an answer that nothing is ignored", () => {
+  // The other half of failing open, and the half no machine with git installed
+  // will ever reach by accident. A command that cannot start has told us
+  // nothing about any path; returning "none of them are ignored" would dress
+  // that up as a measurement and report `.vercel/project.json` broken in two
+  // documents on the strength of it.
+  assert.throws(
+    () => askGit(["tests/docs.test.ts"], "git-this-machine-does-not-have"),
+    /could not be run/,
+    "a git that never started was read as an answer",
+  );
+  // And the same question through the real binary is answered, so the throw
+  // above is about the binary and not about the question being unanswerable.
+  assert.deepEqual(askGit(["tests/docs.test.ts"]), { answered: true, ignored: [] });
 });
 
 test("every migration in db/ is accounted for in the handoff", () => {
