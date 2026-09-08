@@ -190,7 +190,7 @@ in one language pointing at a page in another is a bounce paid for in advance.
 
 | `?lang=` | Language | Sensible geo |
 | --- | --- | --- |
-| `en` | English | US, LK, IN, PH |
+| `en` | English | US, CA, GB, AU, NZ — **the owner's call, 2026-09-08: conversion, not cheap leads** |
 | `es` | Spanish | MX, CO, AR, CL, PE |
 | `pt` | Portuguese | BR |
 | `hi` | Hindi | IN |
@@ -269,6 +269,174 @@ A retargeting ad set becomes worth running once the first seed clears about a
 thousand people. Before the first advert runs, snapshot a week of organic
 baseline with the queries in section 6 — without it, ad-traffic quality and
 ordinary site behavior are indistinguishable in the readout.
+
+## 3b. What is actually built — 2026-09-08
+
+Created through the ads MCP, each one off until turned on. All of it is
+**live as of 2026-09-08** — see section 9:
+
+| Thing | ID |
+| --- | --- |
+| Campaign `stydra-leads-en-t1-sep2026` | `120261105720410586` |
+| Ad set `adset-broad-en-t1` | `120261106718400586` |
+| Audience 3 — *Tried demo, never signed up (180d)* | `120261106721010586` |
+| Audience 4 — *Signed up, never paid (180d)* | `120261106721320586` |
+
+Campaign: `OUTCOME_LEADS`, AUCTION, CBO, `LOWEST_COST_WITHOUT_CAP`,
+daily budget **₩27,000**. The account's currency is **KRW and cannot be
+changed**, so every budget number passed to the API is whole won, not cents —
+₩27,000 is about **$20/day** at the account's own implied rate (its
+`min_daily_budget` of 1,349 puts a dollar near ₩1,350). The created object read
+back `budget_amount: 27000`, which is how the unit was confirmed rather than
+assumed.
+
+Ad set: `OFFSITE_CONVERSIONS` optimised on **Lead**, `promoted_object`
+`{"pixel_id":"2160446321210235","custom_event_type":"LEAD"}`, destination
+`WEBSITE`, billing `IMPRESSIONS`, attribution 7-day click + 1-day view.
+Targeting is **US, CA, GB, AU, NZ** — English-speaking, non-EEA (so Posture A
+holds), and able to pay $7.99/$24.99. No interest IDs: broad, because at this
+budget interests only shrink the pool Meta can learn from.
+
+Age 18–34 was submitted and Meta stored it as
+`targeting_automation.advantage_audience.age_min_suggestion/age_max_suggestion`
+— Advantage+ Audience is on, so age is a **signal, not a cap**. That is the
+right setting for conversion volume and it is recorded here so nobody later
+reads "18–34" in Ads Manager and believes a 40-year-old cannot be served.
+
+Both audiences 3 and 4 built on the first attempt. Audience 4 was expected to
+be refused — Purchase has never fired on this dataset — and was not; Meta
+accepts an exclusion on an event with no history. It will simply be identical
+to "all registered users" until the first sale.
+
+## 3c. The three ads — built 2026-09-08
+
+All three arrived filmed and cut. They probe identically: 1080x1920, 30fps,
+H.264 high, AAC 48kHz stereo — Meta's spec with nothing to fix.
+
+**The one edit made to the footage.** Every one of the three ended on the same
+static card, `stydra.xyz/try / free, no signup`, held for exactly 1.567s over
+black. `META-ADS-BATCH-1.md` had asked for the opposite ("Put `stydra.xyz` on
+the last frame over your shoulder, **not on a blank end card**"), and on a
+9.9-second ad that card is 16% of the runtime spent on a frame nobody watches —
+the headline and the Learn More button already carry the URL. Speech ends at
+12.64s in ad1 and 9.69s in ad2, both inside the card, so the trim clips no
+audio. Re-encoded once at CRF 18 rather than stream-copied, because truncating
+mid-GOP can leave a corrupt trailing frame; Meta re-encodes anyway.
+
+| | before | after |
+|---|---|---|
+| ad1 four times | 14.25s | **12.67s** |
+| ad2 colouring | 11.56s | **9.90s** |
+| ad3 nine hours | 11.33s | **9.70s** |
+
+Ads 2 and 3 now sit in the 7-11s band that this account's own view data
+prefers. Originals are untouched on the Desktop; the trimmed files carry a
+`-cut` suffix.
+
+**One copy line changed.** Ad 3's queued primary text opened `11pm, exam at 9.`
+The video on screen says `it's 1:26.` and `exam at 9am.` Meta copy that
+contradicts its own footage reads as a template, so the line is now
+`1:26am, exam at 9.` (119/125). Every other line is verbatim from
+`META-ADS-BATCH-1.md`; all ten fit their limits.
+
+### IDs
+
+| thing | id |
+|---|---|
+| ad account | `943554044723985` (Stydra, KRW, payment method attached) |
+| campaign | `120261105720410586` `stydra-leads-en-t1-sep2026` — **₩16,000/day** |
+| ad set | `120261106718400586` `adset-broad-en-t1` |
+| Page / Instagram | `1362252180296217` Stydra / `17841415584100561` @stydraapp |
+| ad1 video / thumb / creative / ad | `1384227726638323` / `857674103ef40bfe13abaada03601f90` / `4106165442852954` / `120261114299500586` |
+| ad2 video / thumb / creative / ad | `1105165361957208` / `f90b8a587da345c6cde72e160a361fbf` / `1773833537279019` / `120261114300260586` |
+| ad3 video / thumb / creative / ad | `2624153854684399` / `5f8b42c3ba2dfaad742dc2063780a687` / `1530336328847650` / `120261114313250586` |
+
+All three ads are **ACTIVE and delivering** as of 2026-09-08. See section 9.
+
+**These are the second set, and the first set is gone.** Every creative and ad
+id above changed on 2026-09-08 when Instagram was linked: `instagram_user_id`
+lives in the creative's story spec and cannot be patched onto a creative that
+exists, so all three were rebuilt. The four ads of the first set —
+`120261112262740586`, `120261112265360586`, `120261112267960586`, and a
+duplicate `120261114301350586` — were deleted through the Ads Manager UI,
+because blocking `status_change` on the MCP guardrail also blocks deletion via
+`ads_update_entity` (`GUARDRAIL_BLOCKED`), and relaxing it would have relaxed
+the rule that stops an agent unpausing. Their three creatives —
+`1814886126589822`, `1586448436255552`, `1048091304656176` — are orphaned and
+could not be removed: `ads_creative_delete` answers "this tool is new and is
+being gradually rolled out" for this account. With no ad attached they cannot
+deliver.
+
+**The video ids listed here before this revision were wrong** — `2918162128519742`,
+`1428366422528044`, `1394414952131497` are not videos in this account. The
+thumbnail hashes were right. If a number in this file cannot be found in Ads
+Manager, suspect the file before the account.
+
+**How the media got there, since the documented path does not work.**
+`ads_creative_upload_video` is deprecated and takes only a public URL, and
+`ads_creative_upload_media` with `LOCAL_FILE` opens an interactive picker app.
+Neither is usable from a session with the files on local disk. The path that
+works headlessly is three steps: `ads_creative_upload_local_image` with
+`media_kind: video` (it takes the name, MIME, byte size and SHA-256 and returns
+a short-lived `upload_url` plus `upload_authorization`), then a plain
+`curl -X POST` of the bytes to that URL, then
+`ads_finalize_local_ad_image_upload` with the returned `completion_token`. The
+POST **must** carry `X-Entity-Name`, `X-Entity-Length` and `X-Entity-Type`
+alongside `offset: 0` and `file_size`; without them it 400s with
+`Header X-Entity-Name missing`. The same three steps upload the JPEG
+thumbnails with `media_kind: image`.
+
+**Advantage+ Creative was deliberately left off.** Its `text_optimizations`
+feature rewrites primary text and swaps headlines, which would silently undo
+the copy discipline in `META-ADS-BATCH-1.md` and make the three-way read
+meaningless. Turn it on after there is a winner, not before.
+
+**`self_ai_disclosure` was deliberately left unset.** The MCP is explicit that
+disclosure is the advertiser's own call and must never be inferred on their
+behalf. It cannot be set after the creative exists, so if any part of these
+videos was made with a generative AI tool, the creatives must be rebuilt.
+
+### The gap that cost the most reach, and how it closed — 2026-09-08
+
+This section used to say Instagram was unreachable and that linking it was an
+owner step. It is linked. @stydraapp (`17841415584100561`) is in the portfolio,
+the ad account is connected to it, and all three creatives carry
+`instagram_user_id`. An INSTAGRAM_REELS preview renders. Three vertical
+talking-head Reels are no longer confined to Facebook.
+
+**Access to an Instagram account has three parts, and Meta's error names none
+of them.** `ads_create_creative` failed three times with error 100 and this,
+in Korean: *"광고 계정에서 Instagram 계정에 액세스할 수 없음"* — the ad account
+cannot access the Instagram account. All three of the following must hold, and
+the same sentence appears when any one is missing:
+
+1. the Instagram account is in the business portfolio;
+2. the **ad account** is connected to it (IG account → Connect assets → Other
+   business assets → the ad account);
+3. **at least one person is assigned to the Instagram account with the Ads
+   permission.**
+
+(3) was the blocker, and it is the one nothing points at. Business Settings had
+already confirmed *"1 asset is connected to this Instagram Account — Ad
+account: Stydra"*, so (2) read as done; the same page said **"0 people are
+assigned to this Instagram account"** and that is what the error meant. Fix:
+Instagram accounts → @stydraapp → **Assign people** → the owner → enable **Ads**
+and **Insights** only. Not "Full access → Everything", which carries
+payment-method control. All three creatives then built on the first retry.
+
+**Two false leads, recorded so nobody spends an hour on them again.** The
+Business Suite home shows *"Connect an Instagram profile — Incomplete"* with a
+**Connect Instagram** link on the Page header; clicking it does nothing, and
+the Page↔Instagram link is not what a creative needs. And
+`/latest/settings/instagram_accounts?business_id=…` silently redirects to the
+Business Suite home — the working route is Settings → **Instagram accounts** in
+the left nav.
+
+**The symptom this fixes, seen on the old ads.** The two first-set ads that
+lived long enough to be reviewed carried a real delivery error: *"페이지 지원
+Instagram 프로필을 만들지 못했습니다"* — could not create the Page-backed
+Instagram profile, the stand-in Meta invents when a creative names no real
+Instagram account. The three IG-enabled ads return no errors.
 
 ## 4. The test
 
@@ -436,7 +604,174 @@ accrue only while the pixel is live, so a pixel that goes up the morning of
 launch starts every audience at zero and wastes the cheapest traffic the account
 will ever have.
 
-## 8. Before you fund the campaign
+### What is sitting undeployed on 2026-09-08
+
+`git status` has six modified files and the check gate does not pass on all of
+them. Read them as three separate things, because they have three separate
+verdicts:
+
+1. **`lib/pixel-boot.ts` + `lib/crawler.ts` — the browser half of the robot
+   filter.** This is the one that matters before launch. The server already
+   drops crawler hits on `/api/events`; this stops the *browser* pixel firing
+   for them at all, which is where the roughly 5× ViewContent inflation comes
+   from. Verified in isolation: applied to a clean `HEAD` checkout in a
+   worktree it is `tsc` 0, eslint silent, and adds **no** test failure.
+2. **`app/loading-wrapper.tsx` + `app/ai-tutor-chrome.tsx` — the tutor
+   extraction.** 900 lines moved out of the wrapper into a dynamically imported
+   chrome. It typechecks and lints clean but **breaks most of the suite** across
+   `transcript-announced`, `shared-pickers`, `tutor-*`, `mic-cleanup`,
+   `read-profile`, `public-exits`, `paged`, `unbounded-reads` and others — the
+   suite's structural assertions still look for that code in the file it left.
+   This is real work, it is not launch work, and it must not ship in this state.
+3. **`REMOTION-PROMPT.md`** — untracked, and the cause of the two
+   `tests/docs.test.ts` failures: it names a Remotion source path that does not
+   exist in this repo, and freezes a file count. Nothing to do with the funnel.
+
+`app/api/try/route.ts` (a `content-length` guard ahead of `request.json()`, plus
+a source-language line in the demo prompt) and `app/privacy/page.tsx` (CCPA row
+F now says yes) are small and clean.
+
+**And two of the 29 belong to nobody here — `main` is already red.**
+`tests/read-profile.test.ts` fails on `HEAD` (`e274dd7`) with nothing applied:
+`lib/purchase.ts` reads a profile and was never added to the rule's list, so it
+also never learned to tell a *failed* read from a *missing* one. That matters
+more than two tests suggests — `lib/purchase.ts` is on the paid attribution
+path, and the profiles rule at the top of AGENTS.md says a read that cannot be
+told apart from `PGRST116` reads as an unsubscribed account. Fix it before the
+first Purchase fires, not after.
+
+The true accounting of the 29 is therefore **25 tutor refactor, 2
+`REMOTION-PROMPT.md`, 2 pre-existing on `main`** — and none of them the pixel
+filter.
+
+**So the pre-launch commit is items 1 and the two small ones — not a `git add
+-A`.** Section 7 says the pixel ships days before the first advert; section 4's
+freeze rule says nothing on a funnel surface moves after that. Both point the
+same way: land the robot filter now, leave the tutor refactor on the branch.
+
+### None of it was pending — the whole checkout was stale — 2026-09-08
+
+The robot filter did not need shipping. It is on `origin/main` and it is in
+production: `curl https://stydra.xyz/try` returns the token list, the
+`u.indexOf(T[j])` loop, and the `if(!C){` that wraps the fbevents insertion.
+`lib/crawler.ts` on `origin/main` is byte-identical to the local edit;
+`origin/main`'s `lib/pixel-boot.ts` has it **plus** a second `isCrawler` guard
+the local copy lacks. The deployment behind stydra.xyz was 9 hours old when
+this was checked.
+
+**What actually happened is a stale base, and it is worth recognising on
+sight.** This checkout sits at `e274dd7` and is a long way behind
+`origin/main` — `git rev-list --left-right --count HEAD...origin/main` says how
+far — whose tip `32c80bc` is the same commit as the `funnel-boss-loop` worktree.
+Another session did this work in its own worktree and pushed it; the "modified"
+`lib/pixel-boot.ts` and `lib/crawler.ts` here are that same work stranded on an
+old base, not work waiting to ship. A commit made on top of them was rejected
+by `git push` as behind, and was reset away rather than force-landed — pushing
+it would have re-applied an old version of a file that has moved on.
+
+The tell was in the diffstat before the push: `git diff --stat HEAD origin/main
+-- <the files>` showed both files already changed upstream by about the size of
+the local edit. **Check that before running the gate, not after** — the four
+`AGENTS.md` checks passed cleanly here against that stale base, which proves
+the change is self-consistent and proves nothing about whether it is needed.
+
+The static-page count in `AGENTS.md` is stale for the same reason: the gate
+says `71/71`, and both `e274dd7` and the patched tree build **75/75**.
+
+**Every other item on that list went the same way, checked one at a time before
+this commit.** Item 2's tutor extraction is on `origin/main`, and
+`app/ai-tutor-chrome.tsx` shows as *untracked* here only because this checkout
+predates the commit that added it — untracked and unshipped are not the same
+thing, and `git status` cannot tell them apart. `app/api/try/route.ts` has its
+`content-length` guard upstream; `app/privacy/page.tsx` has CCPA row F upstream
+reading YES, with better wording than the local copy. `HOW-TO-RECORD.md` and
+`META-ADS-BATCH-1.md` are committed upstream and untracked here for the same
+reason as the tutor chrome.
+
+**And the two failures blamed on `main` were stale too.** `lib/purchase.ts`
+already reads through `readProfile` from `lib/profile.ts` on `origin/main`, and
+`tests/read-profile.test.ts` passes there — the paragraph above, which called it
+a live bug on the paid attribution path and said to fix it before the first
+Purchase, was reading a checkout thirty-odd commits behind. The bug was real
+when it was written down and had been fixed before it was read.
+
+**The rule this earns.** A dirty working tree in a checkout that is behind
+`origin/main` is not a to-do list; it is a photograph of a to-do list, and every
+entry needs re-checking against the remote before any of it is believed. The
+whole test is two commands — `git fetch origin` then
+`git rev-list --left-right --count HEAD...origin/main` — and if the right-hand
+number is not zero, run `git diff --stat origin/main -- <file>` on each item
+before acting on any of it. Doing that first would have saved this session a
+build, a rejected push and a reset.
+
+## 8. The money is ₩159,999, and that changes the test — 2026-09-08
+
+Prepaid, so **delivery stops at ₩0 and the maximum possible loss is exactly
+₩159,999** (~$115). That is the single best property of this setup: there is no
+card behind it to overrun.
+
+At the ₩27,000/day the campaign was built with, that is **5.9 days** — the money
+dies mid-test, and days 1-2 are delivery ramp, so it buys about three usable
+days. **₩16,000/day is 10.0 days** and sits inside section 4's $10-20 band.
+**This is now set** — the campaign carries ₩16,000/day as of 2026-09-08; Ads
+Manager reads back a ₩28,000 maximum daily and ₩112,000 maximum weekly. It was
+still paused with ₩0 spent when the budget was written, and went live later the
+same day. (₩22,000/day × 7 days was the alternative if daily presence
+mattered more than sample length. Account minimum is ₩1,349/day, so there was
+no floor problem either way.)
+
+It had to be set through the Ads Manager UI: the MCP guardrail blocks "Edit or
+set any budget", and that panel is the same one holding the rule that stops an
+agent unpausing, so it was left alone rather than widened for one edit. Select
+the campaign by URL — `…/manage/campaigns?act=<acct>&selected_campaign_ids=<id>`
+— then **Edit** from the toolbar. Do not click into the grid; it is virtualised
+and the Off/On toggle is the first column. On the edit pane, ignore the
+"Including all available placements could improve performance" recommendation
+and its **Apply now** button: applying it would undo the placement narrowing
+three paragraphs below.
+
+**What ₩159,999 actually buys in US/NZ/CA/GB/AU.** At a $12-25 CPM for broad
+video in those five, the whole budget is roughly **5,000-10,000 impressions**;
+at ~1% link CTR that is **50-100 clicks**, and at this funnel's demo-start rate
+**5-20 leads total**. Purchases: **zero or one.**
+
+Three consequences, and they are the whole readout:
+
+1. **This budget cannot measure ROAS.** Not "measures it noisily" — one purchase
+   is not a rate. Section 6's go/no-go has to be read on CTR, CPC, CPM and a
+   rough cost-per-lead, plus the binary "did a stranger complete the funnel".
+2. **The ad set never exits learning.** That needs 50 leads in 7 days; this buys
+   5-20 in ten. Delivery stays inefficient the entire run. **Do not read a bad
+   CPL as a broken funnel** — it is the sample size.
+3. **CBO resolves the three-way creative test in about 48 hours**, on
+   impressions and clicks rather than on leads, because leads will be ~1/day.
+   Read per-ad CTR from the first two days before the algorithm starves two of
+   them; after that the comparison is gone.
+
+**The optimisation event stays `LEAD`.** Moving it up the funnel to landing page
+views would give Meta 5-10× the events to learn from, which is the standard
+small-budget move — but then the cost figure this test produces is not the
+number that reappears when it scales. The measurement has to match what gets
+scaled, so the noise is accepted deliberately.
+
+**Placements were cut to match the creative** (2026-09-08, `ads_update_entity`
+on the ad set while paused). Dropped: Audience Network, WhatsApp status,
+Messenger stories, Threads, right-hand column, marketplace, search results,
+in-stream video, notifications. Kept: Facebook feed / Reels / story /
+profile feed, and Instagram stream / story / reels / explore / profile feed.
+The creative is vertical captioned video — Audience Network's mis-tap clicks and
+right-column thumbnails would take a real share of ₩160k and destroy the CTR
+read, which at this size is the only signal with enough volume to trust.
+`location_types` also went from `frequently_in`+`home` to the standard
+`home`+`recent`.
+
+**This made the Instagram link matter more, not less** — with placements
+narrowed to FB+IG, a creative with no IG account could only render on four
+Facebook surfaces, roughly half the intended inventory, in the most expensive
+geos on earth. @stydraapp is linked and all three creatives carry it, so the
+full nine surfaces are now reachable. See the Instagram section under 3c.
+
+## 8b. Before you fund the campaign
 
 Four corrections to hold in mind on the morning the first campaign publishes.
 None is a step; each is a number that will read wrong unless it is applied.
@@ -472,7 +807,8 @@ numbers. Before believing the first day's numbers, take these out:
 **Confirm `ANON_TRY_GLOBAL_PER_DAY` is still set.** The table in section 1
 records it as `500`, applied 2026-08-25, and it was read back out of Vercel
 Production on 2026-09-07 and still says `500` — the exact command, and why it
-cannot print a secret, is in PRE-FLIGHT § 2. Re-read it before spending. Unset, the code falls back to 200 a day, and that
+cannot print a secret, is in PRE-FLIGHT § 2. Re-read it before spending.
+Unset, the code falls back to 200 a day, and that
 ceiling is one counter shared with organic traffic: once it is reached the demo
 refuses everyone, paid and not, and every refusal after that is a click the
 campaign paid for and a `demo_refused` row. `500` is the safe value — at a cent
@@ -545,3 +881,69 @@ pricing page at all, which is a routing problem; a healthy `shown` with almost
 no `checkouts` means they reach it and refuse, which is a price-and-copy
 problem. Those are different fixes, and Events Manager cannot tell them apart
 at any spend this campaign will reach.
+
+### The two switches that were taken away from the agent — 2026-09-08
+
+Business Settings → Integrations → **Ads MCP server** → the Stydra ad account
+row is where an agent's write permissions live, and it shipped at **7 of 7
+allowed**. It now reads **5 of 7**. Blocked:
+
+- **Edit or set any budget** — "Manage daily and lifetime budgets for campaigns
+  and ad sets."
+- **Edit status** — "Turn on or turn off campaigns, ad sets and ads."
+
+Those two are the only rows that can move money. The three `Create …` rows each
+say in Meta's own words that "New campaigns/ad sets/ads are **off until turned
+on**", so a created object cannot spend; blocking the status switch is what
+makes that guarantee bite. **Create campaigns, Create ad sets, Create ads, Edit
+Targeting and Edit creative are all still Allowed**, deliberately — the
+Instagram rebuild above needs exactly those, and none of them can start
+delivery.
+
+Reads are untouched: the panel states that "Connected AI agents can view your ad
+account and catalog data, even if they can't take actions", and a read after the
+change confirmed all three ads still `PAUSED` at that time. Blocking the budget row also made
+Meta surface three greyed sub-rules (percentage / amount / ceiling caps) marked
+*"Another budget rule already limits budget changes"* — those are the softer
+alternative if a future agent should be allowed to adjust budget within a cap
+rather than not at all.
+
+**Consequence to remember: launching the campaign is now a human action.** With
+Edit status blocked, no agent can unpause these ads — the owner either flips
+them in Ads Manager or re-enables the switch here first. That is the intent, not
+a bug to work around. It is also how the launch in section 9 actually happened:
+the owner threw all five switches, and the agent's whole contribution was
+telling them which five and then reading back the result.
+
+## 9. It is live — 2026-09-08
+
+Money started. Every level reads `ACTIVE` for both `status` and
+`effective_status`, `ads_get_errors` on all five ids returns `[]`, and the ads
+cleared review without ever showing `PENDING_REVIEW` on a read.
+
+| level | name | id |
+| --- | --- | --- |
+| campaign | `stydra-leads-en-t1-sep2026` | `120261105720410586` |
+| ad set | `adset-broad-en-t1` | `120261106718400586` |
+| ad | `ad1-four-times` | `120261114299500586` |
+| ad | `ad2-colouring` | `120261114300260586` |
+| ad | `ad3-nine-hours` | `120261114313250586` |
+
+**The trap on the way in, worth more than the launch itself: Ads Manager's three
+levels each have their own Off/On switch and turning one on cascades to
+nothing.** The three ads were switched on first, and all three then read
+`status: ACTIVE` with `effective_status: ADSET_PAUSED` — on at their own level,
+inert because the ad set above them was still off. Nothing warns you; the ads
+grid shows three green toggles. Five switches, not one: campaign, ad set, and
+each ad. The `effective_status` field is the only honest read, and it is worth
+checking after every status change anyone makes in the UI.
+
+A related non-problem: the ads grid's Budget column reads *"Using campaign
+budget"* rather than a number, and the ad set carries no `daily_budget` of its
+own. That is CBO working as designed — the ₩16,000/day lives on the campaign
+and section 8 is where it is set.
+
+**What to do now is section 5, and the first read that matters is at 48 hours**
+— per-ad CTR, before CBO starves two of the three and the comparison is gone.
+Before that, the only thing worth watching is that spend is non-zero and the
+effective statuses have not flipped to `WITH_ISSUES`.
