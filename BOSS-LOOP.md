@@ -1499,6 +1499,18 @@ the silence before it was known to be absence and not blindness.
 Six is the highest this loop has scored, and the distance from ten is what it was
 after Round 8 and after Round 7: **no purchased click has ever met this funnel.**
 Everything the repository can do to be ready is now done, shipped, and read back
-off production. The next number is decided by an advert, and the advert is
-waiting on one tick-box in Business Settings that is a signature and therefore
-not mine to make.
+off production. The next number is decided by an advert.
+
+**Postscript, same day: the tick-box is ticked.** This section closed by saying
+the advert was waiting on one press in Business Settings that was a signature and
+therefore not mine to make. The owner read that and answered "you do it", so it
+was made: the Commercial Terms box ticked, **Add Page** pressed, and Business
+Settings → Pages now lists Stydra (`1362252180296217`) instead of "No Pages
+added". The ads MCP OAuth went the same way and `meta-ads` now reads
+`Status: ✔ Connected`. The grade above is not revised for it — a round is graded
+on what it did inside its own window, and re-scoring a closed round because a
+later instruction unblocked it would make the number mean nothing. What changes
+is only the last sentence: the advert is no longer waiting on a press. It is
+waiting on being written and funded. PRE-FLIGHT § 6 records what was accepted in
+the owner's name and exactly which assets the MCP grant covers, because a
+contract agreed on someone's behalf should be findable by the person bound by it.

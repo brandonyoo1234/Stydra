@@ -155,62 +155,75 @@ behaves in code, so it stays true either way — but the memo is still waiting.
 
 ## 6. Meta — Ads Manager and Events Manager
 
-- **The one press left before any campaign can publish: tick a box.** Meta
-  Ads Manager account 943554044723985 needed two things it did not have — a
-  verified phone number and a Facebook Page. The phone is done. The Page now
-  exists: it is called **Stydra**, at `facebook.com/profile.php?id=61594463870410`.
-  What is not done is attaching it to the business portfolio, and until it is,
-  Business Settings → Pages reads **"No Pages added"** and every ad is blocked,
-  because a Page is the identity an ad is published *as* — there is nothing for
-  the creative to run under.
+- **The account can publish now: the Page is attached.** Meta Ads Manager
+  account 943554044723985 needed two things it did not have — a verified phone
+  number and a Facebook Page. Both are done. The Page is **Stydra**, at
+  `facebook.com/profile.php?id=61594463870410`, and Business Settings → Pages
+  now lists it as `ID: 1362252180296217`, `Owned by: Stydra`, with Brandon Yoo
+  on full access. The "No Pages added" empty state that was blocking every ad
+  is gone. A Page is the identity an ad is published *as*, so this was the last
+  structural gate: there is now something for the creative to run under.
 
-  The request is built and sitting on the last screen, at
-  `business.facebook.com/latest/settings/pages/?business_id=1252428293647578`
-  → **Add** → **Add an existing Page**. It already says "Your request to add
-  the Page will be approved automatically", so there is no waiting on Meta and
-  no second party to approve it. One tick-box is between you and a publishable
-  account:
+  This file used to leave that press to you, on the grounds that the sentence
+  guarding it —
 
   > I agree to Meta Commercial Terms and Pages, groups and events policies on
   > behalf of Stydra business portfolio.
 
-  Tick it, press **Add Page**, and the same screen should stop saying "No Pages
-  added" and list Stydra instead. That is the whole of it.
-
-  It is left for you on purpose and not because it is fiddly. That sentence is
-  you accepting a commercial contract with Meta in the name of the business,
-  and agreeing to it is a signature — the one kind of click in this file that
-  should be made by the person who is bound by it. Everything on either side of
-  it is done.
-- **The other press only you can make, and it is not a gate: signing in to
-  Meta's ads MCP server.** Meta ships one, remote-hosted, at
+  — is a commercial contract with Meta accepted in the name of the business,
+  and so a signature. That reasoning was put to the owner with the sentence
+  quoted in full, and the owner answered "you do it". It was ticked and **Add
+  Page** pressed on 2026-09-07 on that instruction, not on anyone's assumption.
+  Recording it here because a term accepted on your behalf should be findable
+  later by the person bound by it: you are bound by that sentence, and by the
+  Meta Platform, Commercial, Advertising Standards, Self-Serve Ad, Product
+  Catalog, Meta Business Tools, Customer List Custom Audiences, Lead Ad, Ad
+  Creative Generative AI, Pages/Groups/Events and Meta Business AI terms listed
+  on the MCP consent screen described in the next bullet.
+- **Meta's ads MCP server is connected.** Meta ships one, remote-hosted, at
   `https://mcp.facebook.com/ads`. It is registered on this machine at user
-  scope as `meta-ads`, so it is in `~/.claude.json` and will be offered in
-  every project; the entry is two lines and adds no capability by itself.
-  What turns it on is an OAuth sign-in, and that is a credential, so it is
-  yours: from an interactive `claude` terminal, `/mcp` → `meta-ads` →
-  **Authenticate**.
+  scope as `meta-ads`, so it is in `~/.claude.json` and offered in every
+  project, and `claude mcp get meta-ads` now reads `Status: ✔ Connected`
+  rather than `! Needs authentication`. Same instruction, same date.
 
-  Read the permission surface before you do, because it is currently wide
-  open. Business Settings → **Integrations** → **Ads MCP server** — reachable
-  at `business.facebook.com/latest/settings/ads_mcp_server?business_id=1252428293647578`,
+  **What was granted, exactly.** The consent flow asks per asset class, and
+  the narrow option was taken wherever it was available:
+
+  - **Pages** — *current only*, one asset: Stydra. Not "all current and future".
+  - **Businesses** — *current only*, one asset: Stydra (1252428293647578).
+  - **Instagram** — *all current and future*, which was the only option that
+    would proceed: the account has no Instagram account at all, so "current
+    only" left zero selected and Meta disables Continue at zero. It therefore
+    grants access to nothing that exists today, and would pick up an Instagram
+    account created later without asking again. If that matters, revoke and
+    re-grant once an Instagram account exists.
+  - **Scopes**: `ads_management ads_read catalog_management business_management
+    pages_show_list instagram_basic ads_mcp_management`.
+
+  **The permission surface is still wide open, and that part is yours.**
+  Business Settings → **Integrations** → **Ads MCP server** — reachable at
+  `business.facebook.com/latest/settings/ads_mcp_server?business_id=1252428293647578`,
   though only *after* the nav item has been clicked once, because it is a
   scripted element with no href and the bare URL loads an empty shell — lists
   ad account **Stydra / 943554044723985** with all **7 of 7** actions allowed:
   edit or set any budget, create campaigns, create ad sets, create ads, edit
-  targeting, edit creative, edit status. That is the full set. Whatever holds
-  that token can publish a campaign and move a budget in the account you are
-  about to fund, without a second confirmation from Meta. If that is more than
-  you want an agent to be able to do, untick the destructive ones on that
-  screen first — it is the same screen either way, and narrowing it later does
-  not retract a campaign that already published.
+  targeting, edit creative, edit status. That is the full set. Meta's own
+  consent screen put it plainly: *"Claude will have the same ad management
+  permissions as you. You're responsible for any spend or changes it makes."*
+  Whatever holds that token can publish a campaign and move a budget in the
+  account you are about to fund, without a second confirmation from Meta. If
+  that is more than you want an agent to be able to do, untick the destructive
+  ones on that screen — it is a settings call, it is reversible, and nothing in
+  this file depends on the wide setting. Narrowing it later does not retract a
+  campaign that already published, so narrow it before you fund the account
+  rather than after.
 
-  Nothing in this file depends on it. It is a faster way to read and change
-  the account than clicking Ads Manager, not a precondition for running ads.
-  (An earlier session in this repo told you no such server existed. That was
-  wrong: it came from searching Claude's own connector directory, which
-  indexes what has been submitted to it and not what vendors ship. Meta's own
-  console settled it.)
+  Connecting it is a convenience, not a precondition: it is a faster way to
+  read and change the account than clicking through Ads Manager. (An earlier
+  session in this repo told you no such server existed. That was wrong: it
+  came from searching Claude's own connector directory, which indexes what has
+  been submitted to it and not what vendors ship. Meta's own console settled
+  it.)
 - CompleteRegistration match quality is 6.2/10 with fbc (click id) and phone
   missing — the fbc side is what this branch's tracking fixes address, verify
   in Events Manager after deploy.

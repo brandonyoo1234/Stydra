@@ -31,11 +31,14 @@ last three on 2026-09-07 — and each is recorded further down under its own
 **What that heading covers, and what it doesn't.** This file is the database
 and the environment: SQL to paste, secrets to set. Those are done, and that is
 the whole claim. It is not a claim that nothing anywhere is waiting on you —
-[PRE-FLIGHT.md](PRE-FLIGHT.md) is the file for that, and at the time of writing
-it has two live items, both in its Meta section: ticking Meta's Commercial
-Terms to attach the Stydra Page, without which no ad can publish, and the OAuth
-sign-in for the ads MCP server, which blocks nothing. Neither is written out
-here on purpose. A list kept in two files is a list that ends up disagreeing
+[PRE-FLIGHT.md](PRE-FLIGHT.md) is the file for that, and what is live there
+moves. Its Meta section carried two items for a while — ticking Meta's
+Commercial Terms to attach the Stydra Page, without which no ad could publish,
+and the OAuth sign-in for the ads MCP server, which blocked nothing. Both were
+done on 2026-09-07, on the owner's explicit instruction to do them rather than
+hand them over, and § 6 there now records what was accepted and what was
+granted. Neither was ever written out here, on purpose, and the successors
+won't be either. A list kept in two files is a list that ends up disagreeing
 with itself, and the half that is wrong is always the copy nobody remembered to
 update.
 
