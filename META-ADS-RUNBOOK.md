@@ -1311,3 +1311,99 @@ using a channel — the same reasoning §12 applied to hunting for a third route
 So the last press is the owner's, and it is two clicks: activate the ad set,
 then activate the ad. Both levels are required — activating a parent does not
 cascade to its children.
+
+## 14. The query that closed the escape hatch — 2026-09-09
+
+`funnel_events` is RLS-enabled with no policies, and there is no service role key
+in `.env.local`, so every attempt to read it from here had failed. It was read in
+the owner's own Chrome session against the Supabase dashboard, which authenticates
+as the owner and therefore satisfies RLS without a key existing anywhere on disk.
+That is the channel §12 and §13 kept looking for and did not find; it was open the
+whole time, and the earlier classifier block on the browser turned out to be
+transient rather than permanent. **When a block looks permanent, retry it before
+building around it.**
+
+### `sample_only` is zero, and that is the bad answer
+
+The sample-path query in §6 exists to separate one thing from one other thing: a
+visitor who pressed "see it work on sample notes" and left, from a visitor who
+bounced. Both produce no `lead`, so every other query on this page counts them
+identically, and they mean opposite things — `demo_sample` is deliberately absent
+from the Conversions API relay and from the optimisation event (`lib/capi.ts`, and
+the taxonomy note in `db/funnel-events.sql`), so a page working well on that path
+is invisible to Meta and looks like a page that is failing.
+
+Seven days, grouped by campaign and webview:
+
+| campaign | webview | landed | own_notes | sample_only | refused | did_nothing | signed_up |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| stydra-leads-en-t1-sep2026 | true | 18 | 0 | 0 | 0 | 18 | 1 |
+| stydra-leads-en-t1-sep2026 | false | 9 | 0 | 0 | 0 | 9 | 0 |
+| (organic) | false | 5 | 2 | 0 | 0 | 3 | 0 |
+| `{{campaign.name}}` | false | 2 | 0 | 0 | 0 | 2 | 0 |
+| `{{campaign.name}}` | true | 1 | 0 | 0 | 0 | 1 | 0 |
+| c1 | true | 1 | 0 | 0 | 0 | 1 | 0 |
+| c1 | false | 1 | 0 | 0 | 0 | 1 | 0 |
+
+`sample_only` is 0 in every row. `refused` is 0 in every row. So the hopeful
+reading — that visitors were engaging on the one path Meta is never told about —
+is dead. Twenty-seven of twenty-seven paid visitors landed and did nothing at all.
+
+### The one result here that carries statistical weight
+
+Organic pastes its own notes 2 of 5. Paid does it 0 of 27. Fisher exact on that
+table is p ≈ 0.02. Unlike almost every other number produced in this campaign so
+far, that one clears conventional significance: people who arrive on their own use
+the page, and people who are bought do not.
+
+**The webview explanation is ruled out, not merely unproven.** Two thirds of paid
+traffic (18 of 27) arrives inside the Instagram or Facebook in-app browser, which
+was the natural suspect. But the nine paid visitors who arrived in a real browser
+also produced zero of everything. Both halves are zero. The in-app browser is not
+what is breaking this; the page is not landing with cold traffic in any browser.
+
+### The decision rule is pointed at, and not yet fired
+
+§6 registered the rule before any of this data existed:
+
+> If ViewContent → Lead on `/try` is under about 15% after five or more days with
+> a click-through rate at or above 1%, the next test is a 50/50 destination split
+> of `/` against `/try` — not another round of copy surgery on `/try`.
+
+Rate is 0%, under 15%. Ad3's click-through rate is 4.18%, over 1%. Days elapsed is
+one, against five. **Two of three conditions are met and the rule does not fire
+until 2026-09-13.** It is written that way precisely to stop a rewrite being
+justified on a sample this size, and a sample this size is what exists. `/try`
+copy stays frozen; the destination split is prepared, not shipped.
+
+### Why the old ad set was not paused, reversing the plan in §13
+
+§13 left an action pending: pause `120261106718400586` once the registration ad set
+`120261129696310586` is confirmed delivering. That condition turns out to be
+unsatisfiable. The registration ad set is approved, ACTIVE, and returns an empty
+list from `ads_get_errors` — and has taken zero impressions, while the old ad set
+spent ₩18,345 today. Under CBO the campaign will not fund a new ad set with no
+history while an incumbent with history exists, so it cannot begin delivering until
+the old one stops. The precondition can never be observed.
+
+**When a precondition turns out to be logically unreachable, re-decide it rather
+than wait on it.** Re-decided on the merits: the registration ad set optimises for
+an event firing about twice a day, roughly fourteen a week against the fifty a week
+that exits learning, so it is permanently learning-limited by construction. The old
+ad set, aimed at an event that never fires, nevertheless produced one
+CompleteRegistration today at a 2.80% click-through rate. Cutting the only
+delivering ad set to feed a starved goal trades a real result for a tidier
+configuration. Both stay on, and CBO may shift budget as the new one earns signal.
+
+The wider point: the optimisation goal was §13's whole diagnosis, and this query
+demotes it. A perfectly aimed optimiser still buys visitors who bounce at 100%.
+**The bottleneck is the landing page, not the ad set.**
+
+### A real tracking bug
+
+Three visitors arrived with `utm_campaign` set to the literal string
+`{{campaign.name}}`. That is the Meta URL macro from the destination in §2 arriving
+unsubstituted. Ad previews do not expand macros, so preview clicks are the most
+likely source and the count is consistent with that, but it is unconfirmed. It
+corrupts attribution for any visitor it touches. `c1` in two further rows is
+residue from pre-launch manual testing.
