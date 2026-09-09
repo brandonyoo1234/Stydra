@@ -1261,13 +1261,26 @@ replaces was optimising against an event with no live signal at all, so it was
 never going to leave learning either — this trades an unreachable goal for a
 reachable-but-sparse one.
 
-### The under-delivery is the diagnosis confirming itself
+### RETRACTED: the "under-delivery" was a snapshot read mid-ramp
 
-After ad1 and ad2 were paused, ad3 should have taken the whole ₩16,000/day.
-It has taken **27 impressions and ₩1,047 today**. Meta throttles delivery when
-it cannot find people likely to fire the optimisation event. The budget is not
-being spent because the goal is unreachable — which is the same finding as §10,
-now visible in the spend rather than inferred from the event counts.
+This section first claimed that ad3 taking only 27 impressions and ₩1,047 after
+the ad1/ad2 pause was Meta throttling delivery against an unreachable goal, and
+called it the diagnosis confirming itself in spend. **That was wrong.**
+
+Checked again about fifteen minutes later, same day: ad3 has taken **404
+impressions and ₩7,586**, 17 clicks, 8 landing page views — a 4.21% CTR, in
+line with its lifetime figure. It is not throttled. It is delivering normally
+and ramping hard, which is exactly what CBO does once its competitors for the
+budget are paused.
+
+The first number was read seconds into that reallocation. **A per-ad spend
+figure taken right after a pause is measuring the ramp, not the steady state.**
+Wait for the ad set's daily total to approach its budget before reading
+anything into a single ad's share of it.
+
+The §10 diagnosis is unaffected — it rests on the event counts, where `lead` has
+no live signal at all, and that is unchanged. But it never had this second,
+independent confirmation, and the confidence expressed here was not earned.
 
 ### Built, and stopped at the same line
 
