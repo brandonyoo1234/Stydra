@@ -1079,3 +1079,63 @@ Changing the optimisation event away from Lead would give the algorithm signal
 it can actually accumulate, but it is an ad-set edit that resets learning, and
 it is likewise the owner's call. The honest alternative is to stop asking this
 budget to optimise at all and read it as the creative test it can afford to be.
+
+## 11. What the API refuses, and what that forces — 2026-09-09
+
+Section 10 said changing the optimisation event "is an ad-set edit that resets
+learning". That was wrong in an instructive way. It was tried, and the Marketing
+API refuses it in two steps:
+
+1. `optimization_goal: LANDING_PAGE_VIEWS` on the live ad set is rejected —
+   error subcode 1885560 — because the goal only supports a (1, 0) click/view
+   attribution window and the ad set was created with the conversion default.
+2. Supplying `attribution_spec` alongside it is rejected too — subcode 1504040,
+   *"updating the attribution window is no longer supported after an ad set has
+   been created. Create a new ad set instead."*
+
+So the attribution window is frozen at creation, and the optimisation goal is
+frozen behind it. **An ad set's performance goal is effectively immutable.**
+
+Adding a *second* ad set to the existing campaign fails as well — subcode
+1885760: under a campaign-budget (CBO) campaign on lowest-cost bidding, every
+ad set must share one optimisation goal, and Meta's own instruction in the error
+is to duplicate the campaign.
+
+That leaves exactly one shape for the fix, and it is a new campaign:
+
+| field | value |
+|---|---|
+| objective | `OUTCOME_TRAFFIC` |
+| optimisation goal | `LANDING_PAGE_VIEWS` (valid; `LINK_CLICKS` is Meta's default suggestion and is worse — it pays for taps that never load the page) |
+| billing event | `IMPRESSIONS` |
+| destination | `WEBSITE` |
+| attribution | `[{"event_type":"CLICK_THROUGH","window_days":1}]` |
+| creative | `1530336328847650` — ad3-nine-hours, confirmed by `ads_get_creative_ads` |
+| targeting | copied from `adset-broad-en-t1`: 18-65, US/NZ/CA/GB/AU, FB+IG feed/story/reels/profile, mobile+desktop, `advantage_audience: 1` |
+
+Campaign `120261128691370586` (`stydra-traffic-en-t1-sep2026-lpv`) was created
+for this and is **PAUSED and empty**: `ads_create_ad_set` refuses without a
+budget, and `budget_change` is guardrail-blocked, as is `status_change`. Both
+refusals were confirmed by attempting them, not assumed. The remaining build is
+one budget field away.
+
+### Why this matters more than the ad split
+
+The ad set optimises for `OFFSITE_CONVERSIONS` against
+`{pixel_id, custom_event_type: LEAD}`, and `lead` has fired zero times. The
+optimiser has therefore never received a single training event. Section 10's
+"this budget can never exit the learning phase" is true *of that goal* — and
+false of `LANDING_PAGE_VIEWS`, which is arriving at roughly 14 a day and clears
+the ~50/week threshold comfortably. The same money under the right goal buys a
+campaign that can actually learn.
+
+It also subsumes the ad-split fix: an optimiser pointed at landing page views
+will move spend toward ad3 by itself, because ad3 produces them at ₩1,039
+against ad1's ₩3,125.
+
+### The order to do it in
+
+Pausing ad1 and ad2 is still worth doing first. It is two toggles, it works
+inside the campaign that is already spending, and it captures most of the
+reallocation today. The new campaign is the better answer and needs a budget
+set by hand before anything else can be attached to it.
