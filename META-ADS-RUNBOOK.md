@@ -523,6 +523,47 @@ group by 1, 2
 order by landed desc;
 ```
 
+**What the ones who did not demo actually did.** The query above counts a
+visitor who pressed "see it work on sample notes" exactly like one who bounced:
+neither produces a `lead`. That is the difference between a page that failed and
+a page that worked in a way Meta is never told about, and no other query on this
+list separates them, because `demo_sample` is deliberately absent from both the
+Conversions API relay and the optimisation event (`lib/capi.ts`, and the
+taxonomy note in `db/funnel-events.sql`).
+
+```sql
+with visitor as (
+  select anon_id,
+         min(utm_campaign) as campaign,
+         bool_or(coalesce(webview, false)) as webview,
+         bool_or(event = 'view_content') as landed,
+         bool_or(event = 'demo_sample') as pressed_sample,
+         bool_or(event = 'lead') as own_notes,
+         bool_or(event = 'demo_refused') as refused,
+         bool_or(event = 'complete_registration') as signed_up
+  from funnel_events
+  where anon_id is not null and created_at > now() - interval '7 days'
+  group by anon_id
+)
+select coalesce(campaign, '(organic)') as campaign, webview,
+       count(*) filter (where landed) as landed,
+       count(*) filter (where landed and own_notes) as own_notes,
+       count(*) filter (where landed and pressed_sample and not own_notes) as sample_only,
+       count(*) filter (where landed and refused and not own_notes) as refused,
+       count(*) filter (where landed and not own_notes and not pressed_sample
+                        and not refused) as did_nothing,
+       count(*) filter (where landed and signed_up) as signed_up
+from visitor
+group by 1, 2
+order by landed desc;
+```
+
+`did_nothing` is the only real bounce count on this page, and it is the number
+that decides whether the copy is the problem. A high `sample_only` says the
+opposite of what Meta's zero Leads says: the visitors are engaging, on the one
+path that reports nothing. Read this before concluding anything from a Lead
+count, and read it before the decision rule at the end of this section.
+
 **Demo → signup.** Per browser rather than per row, since the two events happen
 on different pages:
 
@@ -947,3 +988,94 @@ and section 8 is where it is set.
 — per-ad CTR, before CBO starves two of the three and the comparison is gone.
 Before that, the only thing worth watching is that spend is non-zero and the
 effective statuses have not flipped to `WITH_ISSUES`.
+
+## 10. The first read — 2026-09-09
+
+About twenty-four hours in. Spend ₩25,550 of the prepaid ₩159,999, leaving
+₩134,449 — a little over eight days at ₩16,000.
+
+```
+1,389 impressions · 36 clicks · CTR 2.59% · CPC ₩710 · CPM ₩18,395
+22 link clicks · 14 landing page views · 15 ViewContent · 1 CompleteRegistration
+0 Leads
+```
+
+**The top of the funnel beat the plan.** Section 2 assumed about 1% CTR; the
+campaign is running at 2.59%, and CPM (~$13) came in at the cheap end of the
+$12–25 estimate. Buying attention is not this campaign's problem.
+
+### The 48-hour per-ad read, taken early because CBO was already deciding
+
+| | ad1-four-times | ad2-colouring | ad3-nine-hours |
+|---|---|---|---|
+| spend | ₩15,455 (60%) | ₩2,618 | ₩7,477 |
+| CTR | 2.10% | 0.95% | **4.20%** |
+| CPC | ₩813 | ₩2,618 | **₩467** |
+| click → landing page view | 45% | 100% (n=1) | **80%** |
+| cost per landing page view | ₩3,091 | ₩2,618 | **₩935** |
+| video retention to 50% | 14.0% | **26.0%** | 18.9% |
+
+**ad3-nine-hours wins on every leading indicator** and brings a visitor to the
+page 3.3× cheaper than ad1. CBO is nevertheless putting 60% of spend on ad1,
+because ad1 produced the single CompleteRegistration and that one event is the
+only conversion signal the system has ever received. It is optimising on n=1.
+
+ad2-colouring is the interesting failure: worst clicks by a wide margin, **best
+video retention of the three**. It is being watched and not acted on —
+entertaining rather than persuasive — and CBO has already starved it.
+
+### The structural finding: this budget can never exit the learning phase
+
+The ad set optimises on `offsite_conversion.fb_pixel_lead` and needs roughly
+fifty of them per week to leave learning. The remaining ₩134,449 buys, at ad3's
+₩935 per landing page view, about 144 more visits. Even at a generous 20%
+demo-start rate that is under thirty Leads in total, for the whole campaign.
+
+**So the campaign as specified cannot succeed at conversion optimisation, and no
+amount of copy surgery changes that.** The arithmetic, not the funnel, is what
+rules it out. What this budget can buy is a creative test — and that test has
+already returned its answer.
+
+### What the zero Leads does *not* prove
+
+Fourteen landing page views producing no Lead is unremarkable: at a true 8%
+demo-start rate the chance of seeing zero across fourteen visits is about one in
+three. **It is not evidence that the page is broken**, and the decision rule in
+section 6 already forbids copy surgery on `/try` before five or more days.
+Recorded because the temptation on a live campaign is to read a zero as a
+verdict; this one is noise, and the sample-path query added to section 6 is what
+should be read instead.
+
+Four things were checked and are healthy — none of them needs investigating
+again:
+
+- **The beacon works.** `view_content` and `complete_registration` travel the
+  same path through `app/api/events/route.ts` to the Conversions API, and both
+  arrive.
+- **Consent is not gating it.** `consentFrom` in `lib/funnel.ts` returns
+  "granted" outside `CONSENT_REQUIRED_COUNTRIES`; only inside the EEA and the UK
+  is a Lead deferred.
+- **The cap is not refusing anyone.** `DEFAULT_GLOBAL_PER_DAY` is 200 against
+  fourteen arrivals.
+- **The demo itself generates.** A live `POST /api/try` on 09-09 returned 200
+  and a full six-card pack. Use `curl` for that check and never a browser: curl
+  runs no JavaScript, so it fires no pixel and cannot put a fake Lead into the
+  optimisation data. It does spend the caller's address — the route is one demo
+  per IP for good.
+
+`lead` fires only after a generation completes (`reportLead` in
+`app/try/page.tsx`), so zero Leads means nobody pasted, photographed **or** was
+counted for pressing the sample button — and that last one is invisible here by
+design. Run the sample-path query before drawing any conclusion.
+
+### What is owed, and by whom
+
+The budget split is the live money leak and it is an owner action — the MCP is
+narrowed and cannot change status or budget, by design. Moving spend off ad1 and
+onto ad3 is worth roughly a threefold improvement in visits bought per won, and
+it is one toggle per ad in Ads Manager.
+
+Changing the optimisation event away from Lead would give the algorithm signal
+it can actually accumulate, but it is an ad-set edit that resets learning, and
+it is likewise the owner's call. The honest alternative is to stop asking this
+budget to optimise at all and read it as the creative test it can afford to be.
