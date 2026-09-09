@@ -1407,3 +1407,75 @@ unsubstituted. Ad previews do not expand macros, so preview clicks are the most
 likely source and the count is consistent with that, but it is unconfirmed. It
 corrupts attribution for any visitor it touches. `c1` in two further rows is
 residue from pre-launch manual testing.
+
+## 15. There is no paying user, and the one purchase row is ours — 2026-09-09
+
+Run in the owner's Chrome for the same RLS reason as §14. Ninety days, per account:
+
+| accounts | made a pack | saw a price | opened checkout | paid |
+| --- | --- | --- | --- | --- |
+| 14 | 6 | 7 | 2 | 1 |
+
+That `paid` is not a customer. The account's whole history is three rows:
+
+| event | time (2026-08-30) |
+| --- | --- |
+| `complete_registration` | 04:48:32 |
+| `initiate_checkout` | 04:48:49 |
+| `purchase` | 04:51:12 |
+
+**Seventeen seconds from registration to checkout, with no `first_pack` and no
+`upgrade_shown` in the account's entire history.** Nobody evaluates a study tool in
+seventeen seconds, and nobody buys one without having made a single pack or seen a
+price surface. It is the checkout verification from the same window §6 already
+flags as carrying synthetic rows. Ground truth is a real order in Lemon Squeezy on
+that date, which is outside this log; until that is checked the claim is
+near-certain rather than certain.
+
+**Read `paid` counts against the path that produced them.** A purchase with no pack
+and no price view before it is a test, whatever the count says.
+
+### The wall-hitters, which is the whole warm list
+
+Seven accounts saw a price and did not pay, all seven within the last thirty days:
+
+| account | window | packs | saw price | opened checkout | events |
+| --- | --- | --- | --- | --- | --- |
+| `5627749d` | 09-01 | yes | yes | **yes** | 6 |
+| `b7790608` | 09-05 | yes | yes | **yes** | 4 |
+| `b5d45344` | 08-30 → 09-07 | yes | yes | no | **21** |
+| `d20eb6d6` | 08-26 → 08-31 | yes | yes | no | 4 |
+| `d776e2f4` | 09-08 | yes | yes | no | 5 |
+| `6265e795` | 09-01 | no | yes | no | 3 |
+| `5c3a5a3d` | 09-03 | no | yes | no | 1 |
+
+Two opened checkout and walked. `b5d45344` is the most engaged account in the
+database — twenty-one events across nine days, repeated packs, repeated price
+views, and never once opened checkout.
+
+**Correction to §14's closing advice.** It said the first sale was likelier to come
+from the existing database than from the campaign, and called that path "far
+shorter than buying strangers". Shorter, yes; but the pool is seven people, three
+of them genuinely warm, and that was recommended before its size was checked. Size
+the pool before recommending the channel.
+
+### More creatives: build now, do not run before 2026-09-13
+
+The experiment has already been run by accident. Ad3 takes a 4.18% click-through
+and ad1 takes 2.07% — the click rate doubled between creatives, and both produced
+zero on the page. **Doubling the click-through doubled the bounces and moved
+nothing else**, which is the most direct evidence available that creative is not
+the binding constraint today.
+
+Two structural reasons to hold as well. ₩16,000/day buys about 1,035 impressions,
+nearly all currently on one ad; four creatives would take roughly 250 a day each
+and none would reach a readable number. And the destination split on 2026-09-13
+requires creative held constant — changing both axes at once resolves neither.
+
+Build them in the meantime, and build a specific kind. §14 established that paid
+clickers arrive without intent, so the brief is to **pre-qualify rather than
+maximise clicks**: show the mechanic plainly — notes in, cards out, the nine-hours
+claim that is already the best performer — instead of teasing curiosity. A
+curiosity hook buys more of the traffic that just bounced twenty-seven times out of
+twenty-seven. Fewer, better-qualified clicks is the goal, and that will probably
+lower the click-through rate, which is the correct trade.
