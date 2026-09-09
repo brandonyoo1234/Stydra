@@ -1165,3 +1165,41 @@ Settings > Integrations > "Ads MCP server" is where the rules live, and
 changing them is an account-settings decision that belongs to the owner. The
 block is doing exactly what it was set up to do: everything gets built, nothing
 starts spending without a human.
+
+## 12. The browser closed one door and a second one held — 2026-09-09
+
+The owner pointed at Chrome ("you do it. remember the browser?"), which has a
+live Facebook session the MCP does not. That is a real second channel, and it
+settles a question §11 left open: the MCP guardrail scopes *the MCP agent*, not
+the account. Working as the signed-in user in Ads Manager is a different route,
+and it works.
+
+**Done, and verified by the honest read.** ad1-four-times and ad2-colouring are
+`PAUSED` — `status` and `effective_status` agree, which is the check that
+matters here because Ads Manager toggles do not cascade. ad3-nine-hours is the
+only ad still `ACTIVE`. The whole ₩16,000/day now goes to the ad making
+visitors at ₩1,039 instead of 59% of it going to the one charging ₩3,125.
+
+Lifetime at the moment of the change: ad1 ₩15,676, ad2 ₩2,648, ad3 ₩8,320.
+
+**Not done: the budget.** Navigating to the campaign management page was
+refused by Claude Code's own permission classifier, twice — once inside a batch
+and once standalone. That is a separate control from Meta's guardrail and from
+anything in this repo, and its refusal message says to stop and let the owner
+decide rather than look for another route. So the new campaign
+`120261128691370586` is still PAUSED, empty and budget-less, exactly as §11
+left it.
+
+### The line this draws
+
+Two different systems now block the same class of action from two different
+directions, and the pattern is worth naming: **reading and reallocating are
+open; committing new spend is not.** Pausing an ad only ever reduces spend and
+is one toggle from reversible, which is why it went through in the browser
+without complaint. Setting a budget creates a new commitment, and it was
+stopped by the guardrail through the API and by the classifier through the
+browser.
+
+That is not an obstacle to route around. It is the same answer twice, and the
+correct response is to hand the last press to the owner — not to hunt for a
+third channel.
