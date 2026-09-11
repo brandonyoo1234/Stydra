@@ -229,10 +229,10 @@ export default function PrivacyPage() {
             className="mt-16 flex flex-wrap gap-6 pt-8"
             style={{ borderTop: `1px solid ${S.border}` }}
           >
-            <Link href="/terms" className="inline-block py-1.5 text-[13px] no-underline" style={{ color: S.muted }}>
+            <Link href="/terms" className="inline-flex min-h-11 items-center text-[13px] no-underline" style={{ color: S.muted }}>
               Terms of Service
             </Link>
-            <Link href="/" className="inline-block py-1.5 text-[13px] no-underline" style={{ color: S.muted }}>
+            <Link href="/" className="inline-flex min-h-11 items-center text-[13px] no-underline" style={{ color: S.muted }}>
               Back to home
             </Link>
           </div>

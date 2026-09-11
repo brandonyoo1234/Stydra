@@ -1,7 +1,33 @@
 @import "tailwindcss";
 
+/* ── Tailwind theme overrides ─────────────────────────────────
+   These names already exist in Tailwind's own theme, so they belong in @theme
+   and not in :root. A :root copy would still win — the app's rule is emitted
+   after Tailwind's — but only as a cascade accident, with nothing in the
+   source saying the utilities had moved. @theme is the declared version, and
+   it is what makes `ease-out` mean the app's curve rather than Tailwind's.
+
+   --default-transition-timing-function is the line that earns the block.
+   Fifty-one of the app's sixty-one `transition*` utilities carry no easing
+   class at all, so before this "one easing curve" was true of the ten that
+   named one and false everywhere else. Tailwind's default duration is already
+   150ms, which is --dur-fast, so it is left alone.
+
+   @theme static, not @theme: Tailwind emits only the theme variables it can
+   see used, and var(--ease-out) inside a hand-written rule below is not a
+   utility. Dropping it would leave those transitions with no timing function
+   and no error. */
+@theme static {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --default-transition-timing-function: var(--ease-out);
+  --transition-duration-fast: 150ms;
+  --transition-duration-base: 240ms;
+  --transition-duration-slow: 320ms;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* ── Design tokens ────────────────────────────────────────────
-   Three radii, one easing, two durations. Controls (buttons, inputs, chips
+   Three radii, one easing, three durations. Controls (buttons, inputs, chips
    that act) are 8px; a card that is a real container is 12px; a sheet or a
    large panel is 16px. Nothing rounder. `rounded-full` is for avatars, dots
    and progress bars.
@@ -14,6 +40,14 @@
    is seventy real characters, and being an em it tracks whatever size the
    paragraph is set at.
 
+   150ms is a colour or a border changing under the cursor, 240ms is
+   something moving or turning over, 320ms is a whole surface. The three live
+   in @theme under Tailwind's own --transition-duration-* names so that
+   `duration-fast` / `duration-base` / `duration-slow` are real classes; the
+   --dur-* names below are aliases of those, for the handful of places that
+   write a `transition` shorthand by hand and would otherwise carry
+   var(--transition-duration-base) inline. One value each, two spellings.
+
    Keep notes like this one outside the block. A comment sitting between two
    declarations inside :root made Lightning CSS drop every declaration after
    it — silently, and only in the compiled output, which is a bad way to lose
@@ -22,10 +56,10 @@
   --r-control: 8px;
   --r-card: 12px;
   --r-panel: 16px;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-fast: 150ms;
-  --dur-base: 240ms;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --dur-fast: var(--transition-duration-fast);
+  --dur-base: var(--transition-duration-base);
+  --dur-slow: var(--transition-duration-slow);
 
   --measure: 31.5em;
 }

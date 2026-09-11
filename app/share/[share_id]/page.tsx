@@ -73,7 +73,7 @@ export async function generateMetadata({
   // cards in hand, whose page the same link opens straight into. Whether a pack
   // has a title is not evidence about whether it exists. See lib/pack-name.ts.
   if (result.status === "missing") {
-    const gone = "This study pack isn't available";
+    const gone = "This study pack isn’t available";
     const pitch = "The link may have expired. Make your own study pack on Stydra — free, no card.";
     return {
       title: gone,

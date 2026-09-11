@@ -68,7 +68,7 @@ export default function LanguageSelector({
         <GlobeIcon />
         {variant === "full" && <span>{LOCALE_NAMES[locale]}</span>}
         <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden
-          style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .18s" }}>
+          style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform var(--dur-fast) var(--ease-out)" }}>
           <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
@@ -101,7 +101,7 @@ export default function LanguageSelector({
                   setLocale(l);
                   close();
                 }}
-                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors"
+                className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors"
                 style={{
                   background:
                     l === locale

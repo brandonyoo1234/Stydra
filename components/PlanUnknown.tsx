@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+
 import LoadFailed from "@/components/LoadFailed";
+import { backToAppHref } from "@/lib/protected-routes";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 
@@ -42,6 +45,27 @@ export default function PlanUnknown({
         // margin; centred alone on a page it needs a width to wrap inside.
         <div className="w-full max-w-md">
           <LoadFailed onRetry={onRetry} />
+          {/* A way off the screen, not just a way to ask again.
+              Retry re-runs the read that just failed, so when the failure is
+              the connection rather than the moment, this screen answers every
+              press with itself. Nothing around it helps on a desktop: the
+              chrome a signed-in student gets there is the tutor rail and the
+              theme picker, and neither goes anywhere. The mobile bottom nav
+              does — but it draws on `auth === "in"`, and whether we are signed
+              in is precisely what this screen is here to say we could not
+              read. An exit that appears only when the failure was partial is
+              not an exit, so this one does not come from the chrome.
+
+              Home rather than the dashboard, for the same reason crashExit
+              gives: the defining condition here is that we could not read the
+              session, so "signed in" is exactly what this screen does not
+              know, and /dashboard is a route the gate bounces to /auth. `/`
+              works for whoever is reading it. */}
+          <div className="mt-4 flex justify-center">
+            <Link href={backToAppHref(false)} className="btn-ghost inline-flex min-h-11 items-center px-5 text-sm">
+              {t("common.backHome")}
+            </Link>
+          </div>
         </div>
       ) : (
         <p className="text-sm" style={{ color: S.muted }}>{loadingText ?? t("common.loading")}</p>

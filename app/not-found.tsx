@@ -18,7 +18,7 @@ import NotFoundView from "./not-found-view";
 export const metadata: Metadata = failureMeta({
   title: "Page not found",
   description:
-    "This address isn't a page on Stydra. It may have moved, or the link may have been copied short — your packs are where you left them.",
+    "This address isn’t a page on Stydra. It may have moved, or the link may have been copied short — your packs are where you left them.",
 });
 
 export default function NotFound() {

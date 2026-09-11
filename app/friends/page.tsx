@@ -492,7 +492,7 @@ export default function FriendsPage() {
             { key: "search", label: t("friends.findFriends") },
           ] as const).map((tabItem) => (
             <button key={tabItem.key} onClick={() => setTab(tabItem.key)}
-              className="relative tap -mb-px pb-3 text-sm font-medium transition-colors duration-150 ease-[var(--ease-out)]"
+              className="relative tap -mb-px pb-3 text-sm font-medium transition-colors duration-fast ease-out"
               style={tab === tabItem.key
                 ? { color: S.text, borderBottom: `2px solid ${S.primary}` }
                 : { color: S.muted, borderBottom: "2px solid transparent" }}>

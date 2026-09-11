@@ -218,13 +218,13 @@ const en = {
       step2Title: "Your pack builds itself",
       step2Desc: "A step-by-step study guide, key concepts and a full set of flashcards — generated in about eight seconds.",
       step3Title: "Review on schedule",
-      step3Desc: "Spaced repetition resurfaces each card right before you'd forget it. Daily review tells you exactly what's due.",
+      step3Desc: "Spaced repetition resurfaces each card right before you’d forget it. Daily review tells you exactly what’s due.",
     },
     toolkit: {
       demoWrong: "B) Mitochondria stores DNA",
       demoWhyLabel: "Why:",
       demoWhy: "your notes say the nucleus stores DNA — mitochondria make ATP.",
-      demoHint: "💡 Hint: what's the derivative of x²?",
+      demoHint: "💡 Hint: what’s the derivative of x²?",
       eyebrow: "The toolkit",
       title: "Six tools. One system. Built to make things stick.",
       reviewTitle: "Daily review that plans itself",
@@ -252,7 +252,7 @@ const en = {
     difference: {
       eyebrow: "The difference",
       title: "Other apps generate. Stydra teaches.",
-      desc: "Dumping flashcards on you is the easy part. The hard part is making sure you remember them on exam day — that's what the rest of the system is for.",
+      desc: "Dumping flashcards on you is the easy part. The hard part is making sure you remember them on exam day — that’s what the rest of the system is for.",
       row1Title: "Explains every wrong answer",
       row1Body: "Miss a quiz question and Stydra explains why — pulling from your own notes. You leave understanding it, not just knowing you were wrong.",
       row1Them: "Most apps mark you wrong and move on.",
@@ -267,7 +267,7 @@ const en = {
       title: "Watch your notes become a system.",
       step1Title: "Paste anything", step1Desc: "Notes, PDFs, a YouTube lecture — drop it in raw.",
       step2Title: "It becomes a system", step2Desc: "Flashcards, a study guide and a quiz build themselves in seconds.",
-      step3Title: "Review until it sticks", step3Desc: "Spaced repetition resurfaces each card right before you'd forget it.",
+      step3Title: "Review until it sticks", step3Desc: "Spaced repetition resurfaces each card right before you’d forget it.",
       notesFile: "Your notes — bio_lecture_07.txt",
       chipYt: "lecture recording",
       reading: "reading your notes…", building: "building your pack…", scheduled: "review scheduled",
@@ -316,11 +316,11 @@ const en = {
       pricePro: "$7.99",
       priceMax: "$24.99",
       riskTitle: "Try it risk-free.",
-      riskBody: "Not for you? Email us within 7 days of your first payment for a full refund. Cancel any time from your account — your plan runs to the end of the period you've paid for.",
+      riskBody: "Not for you? Email us within 7 days of your first payment for a full refund. Cancel any time from your account — your plan runs to the end of the period you’ve paid for.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
       freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition & recall practice — type it from memory, graded on meaning", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
       proName: "Pro", proDesc: "A tutor that knows your own packs — ask it anything by text, in any browser; out loud in Safari or Chrome.", proCta: "Get Pro",
-      proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — answers from your own packs; text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you've studied",
+      proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — answers from your own packs; text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you’ve studied",
       maxName: "Max", maxDesc: "Every feature, with our highest limits — including 7 audio recaps a month.", maxCta: "Get Max",
       maxF1: "Everything in Pro", maxF2: "Unlimited flashcards per pack", maxF3: "Audio recaps (exclusive) — read aloud by your device’s built-in voice", maxF4: "Highest usage limits on every AI feature", maxF5: "Unlimited photo problem solves", maxF6: "First access to new features", maxF7: "Priority support",
     },
@@ -337,9 +337,9 @@ const en = {
       q3: "Will it work for my subject?",
       a3: "Any subject. Paste your notes, upload a PDF or lecture slides, photograph a page of handwriting, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it.",
       q4: "Can I cancel anytime?",
-      a4: "Any time, and no questions asked. Open Manage subscription in the app and cancel in the customer portal. You keep everything you've made, and your plan stays active until the end of the period you've paid for.",
+      a4: "Any time, and no questions asked. Open Manage subscription in the app and cancel in the customer portal. You keep everything you’ve made, and your plan stays active until the end of the period you’ve paid for.",
       q5: "Is my data private?",
-      a5: "Your notes and packs belong to you. They're never sold and never used to train AI models — they're only sent to the AI provider that builds your pack. Packs you choose to share are visible only to the people you share them with.",
+      a5: "Your notes and packs belong to you. They’re never sold and never used to train AI models — they’re only sent to the AI provider that builds your pack. Packs you choose to share are visible only to the people you share them with.",
     },
     finalCta: {
       titleLine1: "Make this your last",
@@ -393,16 +393,16 @@ const en = {
     hide: "Hide",
     missingFields: "Please enter your email and password.",
     genericError: "Something went wrong",
-    errInvalidLogin: "That email and password don't match an account. Check them, or create an account below.",
+    errInvalidLogin: "That email and password don’t match an account. Check them, or create an account below.",
     errUnconfirmed: "Confirm your email first — we sent you a link when you signed up.",
-    errEmailTaken: "There's already an account with that email. Log in instead.",
+    errEmailTaken: "There’s already an account with that email. Log in instead.",
     errWeakPassword: "That password is too easy to guess. Try a longer one.",
-    errBadEmail: "That doesn't look like an email address.",
+    errBadEmail: "That doesn’t look like an email address.",
     errSignupsOff: "New accounts are paused right now. Please try again later.",
-    errGoogleOff: "Google sign-in isn't available right now. Use your email and password instead.",
-    errBanned: "This account has been suspended. Email us if you think that's a mistake.",
+    errGoogleOff: "Google sign-in isn’t available right now. Use your email and password instead.",
+    errBanned: "This account has been suspended. Email us if you think that’s a mistake.",
     errTooMany: "Too many attempts. Wait a minute, then try again.",
-    errTooManyEmails: "We've sent that address a lot of email already. Wait a few minutes and try again.",
+    errTooManyEmails: "We’ve sent that address a lot of email already. Wait a few minutes and try again.",
     errTimeout: "That took too long. Check your connection and try again.",
     // {terms} and {privacy} are replaced with links; word order can differ per language.
     agree: "By signing up, you agree to our {terms} and {privacy}.",
@@ -423,21 +423,21 @@ const en = {
    */
   reset: {
     title: "Choose a new password",
-    subtitle: "Pick one you'll remember. You'll be signed in as soon as you save it.",
+    subtitle: "Pick one you’ll remember. You’ll be signed in as soon as you save it.",
     checking: "Checking your link…",
-    expired: "That link has expired or has already been used. Ask for a new one — it'll be in your inbox in a minute.",
+    expired: "That link has expired or has already been used. Ask for a new one — it’ll be in your inbox in a minute.",
     askAgain: "Send me a new link",
     // The sentence for a check that never finished — a dropped connection, or
     // a browser that won't say what it has stored. `expired` above is a verdict
     // on the link, and this one is deliberately not: nothing has read it. See
     // lib/recovery-link.ts.
-    unchecked: "We couldn't check your link",
-    uncheckedBody: "Something went wrong before we could read it, so we can't tell you whether it still works. Try again — and check your connection if this keeps happening.",
+    unchecked: "We couldn’t check your link",
+    uncheckedBody: "Something went wrong before we could read it, so we can’t tell you whether it still works. Try again — and check your connection if this keeps happening.",
     save: "Save new password",
-    done: "Password changed. You're signed in.",
+    done: "Password changed. You’re signed in.",
     toDashboard: "Go to my dashboard",
-    alreadySignedIn: "You're already signed in",
-    alreadySignedInBody: "Setting a password without the old one needs the link we email you, and this page didn't arrive on one. You can change it in Settings instead — that asks for your current password, and has a button to email you a fresh link if you don't have it.",
+    alreadySignedIn: "You’re already signed in",
+    alreadySignedInBody: "Setting a password without the old one needs the link we email you, and this page didn’t arrive on one. You can change it in Settings instead — that asks for your current password, and has a button to email you a fresh link if you don’t have it.",
     toSettings: "Go to Settings",
   },
   upload: {
@@ -449,8 +449,8 @@ const en = {
     readySteps: { one: "{count} study step", other: "{count} study steps" },
     readyConcepts: { one: "{count} key concept", other: "{count} key concepts" },
     takeQuiz: "Take a quiz",
-    notSavedTitle: "This pack isn't saved yet",
-    notSavedBody: "It generated fine but didn't save to My Packs. Your pack is still here — tap retry to save it.",
+    notSavedTitle: "This pack isn’t saved yet",
+    notSavedBody: "It generated fine but didn’t save to My Packs. Your pack is still here — tap retry to save it.",
     retrySave: "Retry save",
     streamReading: "Reading your material…",
     streamGuide: "Building your study guide…",
@@ -458,27 +458,27 @@ const en = {
     streamCards: "Writing your flashcards…",
     streamCounts: "{steps} steps · {concepts} concepts · {cards} cards so far",
     errNoContent: "Please add your content first.",
-    errQuotaFree: "You've used all {quota} free packs this month. Upgrade to Pro for unlimited packs — your existing packs are safe.",
-    errSignedOutSave: "You appear to be signed out, so this pack couldn't be saved. Please sign in and try again.",
-    errSignedOutRetry: "You're signed out — please sign in again, then retry.",
+    errQuotaFree: "You’ve used all {quota} free packs this month. Upgrade to Pro for unlimited packs — your existing packs are safe.",
+    errSignedOutSave: "You appear to be signed out, so this pack couldn’t be saved. Please sign in and try again.",
+    errSignedOutRetry: "You’re signed out — please sign in again, then retry.",
     editSaveFailed: "That edit didn’t save. Tap retry — and check your connection if it keeps failing.",
     newPackConfirm: "Start over? This pack isn’t saved yet",
-    errTranscript: "Couldn't get the transcript for that video.",
-    errEmpty: "Generation didn't return any content. Please try again.",
-    errSaveFailed: "Your pack was generated but couldn't be saved.",
+    errTranscript: "Couldn’t get the transcript for that video.",
+    errEmpty: "Generation didn’t return any content. Please try again.",
+    errSaveFailed: "Your pack was generated but couldn’t be saved.",
     // Not an error: the pack that arrived is real and is being kept. It just
     // isn't all of one, and the student would otherwise have no way to tell —
     // a short pack looks exactly like a finished pack. Says what to do next,
     // because the fix is theirs and it works: a second pack from the rest.
     noticeTruncated:
-      "There was more material than fits in one pack, so this one stops early. What's here is saved — upload the rest separately for a second pack.",
+      "There was more material than fits in one pack, so this one stops early. What’s here is saved — upload the rest separately for a second pack.",
     // Says what happened and what to do about it in one breath, because this is
     // the first screen of an account somebody made thirty seconds ago for one
     // reason, and the reason isn't on it. "The cards you copied" is not a
     // guess: /try hands them a copy button the moment it can tell the browser
     // won't hold the pack.
     carryLost:
-      "Your pack didn't make it through signup — this browser didn't keep it. Paste your notes, or the cards you copied, and it rebuilds in a few seconds.",
+      "Your pack didn’t make it through signup — this browser didn’t keep it. Paste your notes, or the cards you copied, and it rebuilds in a few seconds.",
     // The other carry-over story, and deliberately not `carryLost` above:
     // the pack is still in this browser, it just may not be this account's.
     // A stashed pack has nobody's name on it and this may be a shared or a
@@ -486,7 +486,7 @@ const en = {
     // assumed to belong to it. Nothing was lost — the button hands it over.
     carryNotYoursHeading: "That pack was made before you signed in",
     carryNotYours:
-      "It was made in this browser without an account, so we can't confirm it belongs to this one — it wasn't attached. If it's yours, copy the cards below and paste them in; it rebuilds in a few seconds.",
+      "It was made in this browser without an account, so we can’t confirm it belongs to this one — it wasn’t attached. If it’s yours, copy the cards below and paste them in; it rebuilds in a few seconds.",
     carryCopy: "Copy the cards",
     // In the green banner a free pack just saved into, above the upgrade
     // link. PLAN_CARDS.pro is what the generator is instructed to build
@@ -503,16 +503,16 @@ const en = {
     tabNotes: "📝 Paste notes",
     tabYoutube: "▶️ YouTube",
     notesLabel: "Your notes",
-    notesPlaceholder: "Paste your lecture notes, textbook excerpts, or study material here...",
+    notesPlaceholder: "Paste your lecture notes, textbook excerpts, or study material here…",
     generateBtn: "Generate study pack →",
-    extracting: "Extracting text...",
+    extracting: "Extracting text…",
     extractGenerate: "Extract & generate pack →",
     youtubeLabel: "YouTube URL",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "Works with videos that have captions/subtitles enabled.",
-    fetchingTranscript: "Fetching transcript...",
-    readingPdf: "Reading your PDF...",
-    fetchingYoutube: "Fetching YouTube transcript...",
+    fetchingTranscript: "Fetching transcript…",
+    readingPdf: "Reading your PDF…",
+    fetchingYoutube: "Fetching YouTube transcript…",
     save: "Save",
     clickToEdit: "Click to edit",
     question: "Question",
@@ -528,8 +528,8 @@ const en = {
       other: "Add {count} more characters — the more material, the better the cards.",
     },
     tooLong: {
-      one: "That's {count} character too many. Trim it, or split it into a couple of smaller packs — you'll get sharper cards either way.",
-      other: "That's {count} characters too many. Trim it, or split it into a couple of smaller packs — you'll get sharper cards either way.",
+      one: "That’s {count} character too many. Trim it, or split it into a couple of smaller packs — you’ll get sharper cards either way.",
+      other: "That’s {count} characters too many. Trim it, or split it into a couple of smaller packs — you’ll get sharper cards either way.",
     },
   },
   home: {
@@ -541,9 +541,9 @@ const en = {
     today: "Today",
     dueHeading: { one: "{count} card ready for review", other: "{count} cards ready for review" },
     firstPackHeading: "Build your first study pack",
-    allClearHeading: "All clear — you're ahead",
+    allClearHeading: "All clear — you’re ahead",
     dueStreakSub: "Clear them to keep your {streak}-day streak alive — it takes about {mins} minutes.",
-    dueNoStreakSub: "Clear today's queue and start a new streak.",
+    dueNoStreakSub: "Clear today’s queue and start a new streak.",
     firstPackSub: "Paste your notes and watch Stydra turn them into flashcards, a guide and a quiz.",
     aheadStreakSub: "Nothing due right now. Come back tomorrow — or get ahead with a new pack.",
     aheadNoStreakSub: "Nothing due. Study any pack today to light your streak.",
@@ -570,13 +570,13 @@ const en = {
     maxLevel: "Max level reached",
     yourToolkit: "Your toolkit",
     switchToMaxProrated: "Switch to Max — prorated",
-    planBannerTitle: "You're on the Free plan",
+    planBannerTitle: "You’re on the Free plan",
     planBannerSub: "Unlimited AI tutor replies, deep dives and unlimited study packs.",
     onProPrefix: "On Pro · want unlimited?",
     onProLink: "Switch to Max from your customer portal",
     onProSuffix: "— the unused part of your month is credited automatically.",
-    tkPacksTitle: "My packs", tkPacksDesc: "Every pack you've built, ready to review.",
-    tkKnowledgeTitle: "Knowledge map", tkKnowledgeDesc: "Everything you've learned, in one view.",
+    tkPacksTitle: "My packs", tkPacksDesc: "Every pack you’ve built, ready to review.",
+    tkKnowledgeTitle: "Knowledge map", tkKnowledgeDesc: "Everything you’ve learned, in one view.",
     tkNotesTitle: "Live notes", tkNotesDesc: "Record a lecture, get flashcards back.",
     tkTutorTitle: "AI tutor", tkTutorDesc: "A tutor that knows all your packs.",
     tkDeepDiveTitle: "Deep dive", tkDeepDiveDesc: "Expert-level articles on any topic.",
@@ -591,10 +591,10 @@ const en = {
     examDateFailed: "Couldn’t save the exam date. Try again in a moment.",
     // Streak milestone celebration
     milestoneTitle: "{count}-day streak!",
-    milestone100: "You're in the top 1% of learners. Legendary discipline.",
+    milestone100: "You’re in the top 1% of learners. Legendary discipline.",
     milestone30: "A full month of showing up. This is how mastery is built.",
     milestone7: "A whole week strong. The habit is forming.",
-    milestoneDefault: "You're building momentum. Keep it going!",
+    milestoneDefault: "You’re building momentum. Keep it going!",
     milestoneCta: "Keep the streak alive →",
     // Welcome-back hero
     goodMorning: "Good morning",
@@ -611,7 +611,7 @@ const en = {
     // read that would say so didn't arrive. The work still happened either way
     // — this counter is the browser's own — so the first sentence stands.
     goalMetOnly: "Daily goal smashed.",
-    goalMetNotRecorded: "Daily goal smashed — but today isn't on record yet, so it may not count towards your streak.",
+    goalMetNotRecorded: "Daily goal smashed — but today isn’t on record yet, so it may not count towards your streak.",
     // `home.dueHeading` plus what to do about it, and it has to stay that way:
     // both print the same number from `buildReviewQueue`, which is everything
     // scheduled for today AND up to twenty cards the student has never seen.
@@ -619,8 +619,8 @@ const en = {
     // badges below use for scheduled cards alone. tests/i18n.test.ts pins the
     // prefix, so the two screens can't drift apart again in any language.
     dueLine: {
-      one: "{count} card ready for review. Clear it to hit today's goal and protect your streak.",
-      other: "{count} cards ready for review. Clear them to hit today's goal and protect your streak.",
+      one: "{count} card ready for review. Clear it to hit today’s goal and protect your streak.",
+      other: "{count} cards ready for review. Clear them to hit today’s goal and protect your streak.",
     },
     caughtUp: "All caught up — come back tomorrow to keep your streak going.",
     noStreak: "Study any pack today to start your streak.",
@@ -638,10 +638,10 @@ const en = {
     viewAll: "View all →",
     // Study activity calendar
     studyActivity: "Study activity",
-    dontBreakChain: "🔗 Don't break the chain",
+    dontBreakChain: "🔗 Don’t break the chain",
     less: "Less",
     more: "More",
-    studiedOn: { one: "You've studied on {count} day.", other: "You've studied on {count} days." },
+    studiedOn: { one: "You’ve studied on {count} day.", other: "You’ve studied on {count} days." },
     currentStreak: "Current streak: {count} 🔥",
     startNewStreak: "Study today to start a new streak.",
     firstSquare: "Study any pack to light up your first square.",
@@ -652,7 +652,7 @@ const en = {
     totalPacks: "{count} total",
     searchPlaceholder: "Search your packs…",
     // Empty state
-    emptyTitle: "Let's build your first pack",
+    emptyTitle: "Let’s build your first pack",
     emptyBody: "Paste your notes and Stydra turns them into flashcards, a study guide, and a quiz in about 8 seconds.",
     step1: "Paste notes",
     step2: "AI builds your pack",
@@ -662,8 +662,8 @@ const en = {
     // No search results
     noMatch: "No packs match",
     clearSearch: "Clear search",
-    loadIncomplete: "Some of your progress didn't load, so a few readiness bars may read low. Refresh to try again.",
-    loadFailed: "We couldn't load your dashboard. Check your connection and refresh.",
+    loadIncomplete: "Some of your progress didn’t load, so a few readiness bars may read low. Refresh to try again.",
+    loadFailed: "We couldn’t load your dashboard. Check your connection and refresh.",
     // Pack card
     flashcardsCount: { one: "{count} flashcard", other: "{count} flashcards" },
     dueBadge: "{count} due",
@@ -753,8 +753,8 @@ const en = {
   // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:
   // this copy has to work when the rest of the page tree has already failed.
   notFound: {
-    title: "This page didn't stick.",
-    body: "The page you're looking for doesn't exist or has moved. Your packs are safe — head back and keep studying.",
+    title: "This page didn’t stick.",
+    body: "The page you’re looking for doesn’t exist or has moved. Your packs are safe — head back and keep studying.",
     myPacks: "My packs",
   },
 
@@ -775,28 +775,28 @@ const en = {
     reference: "Reference",
     // Failures the server never got to describe — the request died in transit,
     // at the platform edge, or before a route ran. See lib/api-response.ts.
-    tooLarge: "That's too big to send in one go. Split it into smaller files — a chapter or a lecture each.",
+    tooLarge: "That’s too big to send in one go. Split it into smaller files — a chapter or a lecture each.",
     timeout: "That took too long and timed out. Try a smaller file, or try again in a moment.",
     busy: "Too many requests at once. Wait a minute and try again.",
-    serverDown: "Stydra couldn't be reached just then. Try again in a moment.",
+    serverDown: "Stydra couldn’t be reached just then. Try again in a moment.",
     offline: "You look offline. Check your connection and try again.",
-    badRequest: "That didn't send properly. Try again.",
+    badRequest: "That didn’t send properly. Try again.",
     // Last-resort fallback for a call that failed with nothing to say about it.
-    failed: "That didn't work. Please try again.",
+    failed: "That didn’t work. Please try again.",
     // Failures the server DID describe, matched by the `code` it sends — see
     // CODE_KEYS in lib/api-response.ts. The English here restates the route's
     // own sentence; the point of the key is that no other locale has to read
     // English at the moments that matter most.
     quotaSolveFree:
-      "You've used all {quota} free problem solves this month. Upgrade to Pro for {pro} a month — your packs and progress stay exactly as they are.",
+      "You’ve used all {quota} free problem solves this month. Upgrade to Pro for {pro} a month — your packs and progress stay exactly as they are.",
     quotaSolvePlan:
-      "You've reached this month's {quota} problem solves on Pro. Upgrade to Max for unlimited.",
+      "You’ve reached this month’s {quota} problem solves on Pro. Upgrade to Max for unlimited.",
     quotaChatFree:
       "You’ve used all {quota} free tutor replies this month. Upgrade to Pro for unlimited tutoring — your packs and progress stay exactly as they are.",
-    quotaPodcast: "You've used all {quota} audio recaps for this month. Resets on the 1st.",
-    rateBurst: "You're going a bit fast — wait a few seconds and try again.",
+    quotaPodcast: "You’ve used all {quota} audio recaps for this month. Resets on the 1st.",
+    rateBurst: "You’re going a bit fast — wait a few seconds and try again.",
     rateMonth:
-      "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
+      "You’ve reached this month’s fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
     // The AI call itself failed. Deliberately says nothing about the provider
     // or our account with it — see lib/ai-error.ts.
     aiBusy: "The AI is at capacity right now. Give it a minute and try again.",
@@ -825,37 +825,37 @@ const en = {
     tooManyPhotos: "Up to {max} photos at a time, please.",
     unsupportedImage: "Unsupported image format: {format}. Please use JPG, PNG, GIF or WebP.",
     unsupportedDoc:
-      "Unsupported file. Upload a .pptx or .docx — older .ppt and .doc files aren't supported, so re-save them from PowerPoint or Word.",
+      "Unsupported file. Upload a .pptx or .docx — older .ppt and .doc files aren’t supported, so re-save them from PowerPoint or Word.",
     photoUnreadable:
-      "We couldn't read enough text from that photo. Try better lighting, or get closer to the page.",
+      "We couldn’t read enough text from that photo. Try better lighting, or get closer to the page.",
     pdfTooLarge:
-      "That PDF is {size} MB — too large to read in one go. Split it by chapter, or upload the pages you're actually studying.",
+      "That PDF is {size} MB — too large to read in one go. Split it by chapter, or upload the pages you’re actually studying.",
     pdfScanTooLarge:
-      "This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under {limit} MB, or upload the pages as photos.",
+      "This PDF has no selectable text, so we’d need to read it as images — but it’s too large for that. Keep scans under {limit} MB, or upload the pages as photos.",
     pdfNoText:
-      "We couldn't find any readable text in that PDF. If it's a scan, try a clearer copy or paste the text directly.",
+      "We couldn’t find any readable text in that PDF. If it’s a scan, try a clearer copy or paste the text directly.",
     pdfUnreadable:
-      "This PDF has no selectable text and we couldn't read it as images. Please try again, or paste the text directly.",
+      "This PDF has no selectable text and we couldn’t read it as images. Please try again, or paste the text directly.",
     docUnreadable:
-      "We couldn't read that file. If it was renamed from an older .ppt or .doc, open it and re-save as .pptx or .docx.",
+      "We couldn’t read that file. If it was renamed from an older .ppt or .doc, open it and re-save as .pptx or .docx.",
     docNoText:
-      "There's almost no text in that file — if the slides are mostly images, screenshot them and upload as photos instead.",
+      "There’s almost no text in that file — if the slides are mostly images, screenshot them and upload as photos instead.",
     transcriptFailed:
-      "Couldn't fetch the transcript. The video may be private, have captions disabled, or YouTube may be rate limiting. Try another video, or paste the transcript manually.",
+      "Couldn’t fetch the transcript. The video may be private, have captions disabled, or YouTube may be rate limiting. Try another video, or paste the transcript manually.",
     // 401 — the session went away mid-session. The refresh token was revoked,
     // or a sign-out on another device landed. Nothing the student did.
-    signedOut: "You've been signed out. Sign in again to pick up where you left off.",
-    textMissing: "There's nothing to work with yet — add your material and try again.",
+    signedOut: "You’ve been signed out. Sign in again to pick up where you left off.",
+    textMissing: "There’s nothing to work with yet — add your material and try again.",
     textTooLong:
-      "That's a lot of material — {size} characters, and the limit is {limit}. Split it into a few smaller uploads and you'll get better packs anyway.",
+      "That’s a lot of material — {size} characters, and the limit is {limit}. Split it into a few smaller uploads and you’ll get better packs anyway.",
     noFile: "No file came through. Pick it again and retry.",
     noImage: "No photo came through. Take or pick it again and retry.",
     badYoutubeUrl:
-      "That doesn't look like a YouTube link. Copy the URL straight from the address bar or the Share button.",
+      "That doesn’t look like a YouTube link. Copy the URL straight from the address bar or the Share button.",
     docTooComplex:
-      "That file unpacks to far more data than a study pack can use. If it's a real document rather than a corrupt one, split it into smaller files.",
+      "That file unpacks to far more data than a study pack can use. If it’s a real document rather than a corrupt one, split it into smaller files.",
     deleteFailed:
-      "Your account couldn't be deleted just then. Try again in a moment — nothing was removed.",
+      "Your account couldn’t be deleted just then. Try again in a moment — nothing was removed.",
   },
   settings: {
     title: "Settings",
@@ -869,7 +869,7 @@ const en = {
     photoHint: "JPG, PNG, WebP or GIF, up to {mb}MB",
     username: "Username",
     save: "Save",
-    saving: "Saving...",
+    saving: "Saving…",
     // Account
     account: "Account",
     emailAddress: "Email address",
@@ -894,8 +894,8 @@ const en = {
     upgradeBlurb: "Upgrade to unlock more packs, flashcards, deep dives and priority AI.",
     upgradePro: "Upgrade to Pro — $7.99/mo",
     upgradeMax: "Upgrade to Max — $24.99/mo",
-    onPro: "You're on Pro. Switch to Max, update your card, or cancel from your billing portal — plan changes are prorated automatically.",
-    onMax: "You're on Max — every feature unlocked. Manage your card or cancel anytime from your billing portal.",
+    onPro: "You’re on Pro. Switch to Max, update your card, or cancel from your billing portal — plan changes are prorated automatically.",
+    onMax: "You’re on Max — every feature unlocked. Manage your card or cancel anytime from your billing portal.",
     manageBilling: "Manage billing",
     billingHint: "On the billing page, enter the email you paid with to get a secure sign-in link.",
     // Feedback
@@ -914,20 +914,20 @@ const en = {
     dataPartial: "Part of your data couldn’t be read, so this copy is incomplete. Try again in a moment.",
     dangerZone: "Danger Zone",
     dangerBlurb: "Permanently delete your account and all your data. This cannot be undone.",
-    cancelBillingFirst: "Deleting your account does not cancel a Stydra subscription — and once it's gone, you can't reach the billing page from here. If you have one, cancel it first:",
+    cancelBillingFirst: "Deleting your account does not cancel a Stydra subscription — and once it’s gone, you can’t reach the billing page from here. If you have one, cancel it first:",
     deleteMyAccount: "Delete my account",
-    leaveReasonPrompt: "Before you go — anything we could've done better?",
+    leaveReasonPrompt: "Before you go — anything we could’ve done better?",
     optional: "(optional)",
     leaveReasonPlaceholder: "What made you leave?",
     typeDeletePrompt: "Type {word} to confirm",
     typeDeletePlaceholder: "Type DELETE",
-    deleting: "Deleting...",
+    deleting: "Deleting…",
     confirmDelete: "Yes, delete everything",
     // Toasts / validation
     emailConfirmSent: "Confirmation sent to your new email. Check your inbox!",
     enterCurrentPassword: "Please enter your current password.",
     enterNewPassword: "Please enter a new password.",
-    passwordsNoMatch: "Passwords don't match.",
+    passwordsNoMatch: "Passwords don’t match.",
     passwordMin: "Password must be at least 6 characters.",
     passwordMustDiffer: "New password must be different from current.",
     currentPasswordWrong: "Current password is incorrect.",
@@ -943,7 +943,7 @@ const en = {
     avatarTooBig: "That picture is over {mb}MB. Pick a smaller one.",
     avatarWrongType: "That’s not a picture we can use. Try a JPG, PNG, WebP or GIF.",
     avatarFailed: "Couldn’t upload that picture. Please try again.",
-    deleteFailed: "Couldn't delete your account. Please try again or contact support.",
+    deleteFailed: "Couldn’t delete your account. Please try again or contact support.",
   },
   voiceTutor: {
     noPacksYet: "No packs yet — create one to study with your tutor.",
@@ -951,20 +951,20 @@ const en = {
     generalNoPack: "General — no specific pack",
     title: "Voice Tutor",
     needsBrowser: "Voice Tutor needs Safari or Chrome",
-    needsBrowserBody: "This browser can't do live speech recognition. Open Stydra in Safari or Chrome to talk to your tutor.",
+    needsBrowserBody: "This browser can’t do live speech recognition. Open Stydra in Safari or Chrome to talk to your tutor.",
     textTutorHere: "The text AI tutor works here.",
     openTextTutor: "Open the text AI tutor",
     lectureMode: "📖 Lecture Mode",
     generalPack: "General — no specific pack",
     tapToStart: "Tap the orb to start",
-    speakAnytime: "Speak anytime to ask a question or say 'next'",
+    speakAnytime: "Speak anytime to ask a question or say “next”",
     tapToInterrupt: "Tap orb or speak to interrupt",
     tapToStopSpeaking: "Tap the orb to stop the reply",
     tapToRetry: "Tap the orb to open the microphone again",
     tapToEndSession: "Tap the orb to end the session",
-    waitingForAnswer: "Waiting for the tutor's answer",
+    waitingForAnswer: "Waiting for the tutor’s answer",
     noVoice: "No voice available for this language — read the reply above.",
-    noResponse: "Sorry, I couldn't get a response.",
+    noResponse: "Sorry, I couldn’t get a response.",
     wentWrong: "Something went wrong. Tap to try again.",
     notSupported: "Speech recognition not supported in this browser",
     micError: "Mic error — tap to retry",
@@ -972,7 +972,7 @@ const en = {
     startTalking: "Start talking",
     tutorLabel: "Tutor",
     startingLecture: "Starting lecture…",
-    lectureUnavailable: "That lecture couldn't start — pick a pack above, then tap the orb.",
+    lectureUnavailable: "That lecture couldn’t start — pick a pack above, then tap the orb.",
     thinking: "Thinking…",
     listening: "Listening…",
   },
@@ -990,8 +990,8 @@ const en = {
     noPacks: "No packs yet.",
     createPackFirst: "Create a pack first",
     packRecapMeta: { one: "{count} flashcard · ~2 min recap", other: "{count} flashcards · ~2 min recap" },
-    generating: "Generating your podcast...",
-    writingScript: "Writing your recap script...",
+    generating: "Generating your podcast…",
+    writingScript: "Writing your recap script…",
     goBack: "Go back",
     nowPlaying: "Now playing",
     paused: "Paused",
@@ -999,12 +999,12 @@ const en = {
     minRange: "~2-3 min",
     betaVoiceChip: "🎧 Beta voice",
     betaTitle: "Voice quality is in beta.",
-    betaBody: "Right now recaps use your device's built-in voice. We're rolling out a premium, human-like AI voice soon — it'll only get better.",
+    betaBody: "Right now recaps use your device’s built-in voice. We’re rolling out a premium, human-like AI voice soon — it’ll only get better.",
     scriptLabel: "Script",
     chooseAnother: "← Choose another pack",
     studyThisPack: "Study this pack",
-    noAudio: "Your browser doesn't support audio playback.",
-    noVoice: "Your browser has no voice for this language, so the recap can't be read aloud. The script below is the full recap.",
+    noAudio: "Your browser doesn’t support audio playback.",
+    noVoice: "Your browser has no voice for this language, so the recap can’t be read aloud. The script below is the full recap.",
   },
   notes: {
     myPacks: "My packs",
@@ -1012,7 +1012,7 @@ const en = {
     subtitle: "Record your lecture. Stydra transcribes it and turns it into flashcards automatically.",
     notSupported: "Browser not supported",
     notSupportedSub: "Live Notes requires Chrome or Edge. Please open Stydra in Chrome to use this feature.",
-    recordingInProgress: "Recording in progress...",
+    recordingInProgress: "Recording in progress…",
     stopRecording: "⏹ Stop recording",
     recordingStopped: "Recording stopped",
     readyToRecord: "Ready to record",
@@ -1020,7 +1020,7 @@ const en = {
     clickToStart: "Click to start recording your lecture",
     startRecording: "🎙️ Start recording",
     liveTranscript: "Live transcript",
-    generatingPack: "Generating study pack...",
+    generatingPack: "Generating study pack…",
     generatePack: "✨ Generate study pack",
     clear: "Clear",
     savedToLibrary: "Saved to your library",
@@ -1040,7 +1040,7 @@ const en = {
     solvesMeter: "Photo solves",
     myPacks: "My packs",
     title: "Problem Solver",
-    subtitle: "Upload a photo of any problem. Get a hint first — then reveal the full solution when you're ready.",
+    subtitle: "Upload a photo of any problem. Get a hint first — then reveal the full solution when you’re ready.",
     dropPhoto: "Drop your photo here",
     orBrowse: "or click to browse your files",
     supports: "Supports {formats}",
@@ -1048,7 +1048,7 @@ const en = {
     worksWith: "Works with:",
     w1: "Math equations", w2: "Science problems", w3: "History questions", w4: "Biology diagrams",
     w5: "Chemistry formulas", w6: "Essay prompts", w7: "Physics problems", w8: "Any subject",
-    analyzing: "Analyzing...",
+    analyzing: "Analyzing…",
     analyzeProblem: "Analyze problem →",
     clear: "Clear",
     yourHint: "Your hint",
@@ -1061,10 +1061,10 @@ const en = {
   },
   deepdive: {
     loadFailed: "We couldn’t load your subjects just now. Check your connection and try again.",
-    loading: "Loading...",
+    loading: "Loading…",
     myPacks: "My packs",
     wallFeature: "Deep Dives",
-    wallDesc: "Get expert-level AI articles on any topic you've studied. Available on Pro and Max plans.",
+    wallDesc: "Get expert-level AI articles on any topic you’ve studied. Available on Pro and Max plans.",
     title: "Deep dive",
     fallbackTitle: "Deep dive: {title}",
     notSaved: "This deep dive couldn’t be saved to your library. You can read it now, but it won’t be here after a reload.",
@@ -1077,7 +1077,7 @@ const en = {
     readSaved: "Read saved dive →",
     deepDiveArrow: "Deep dive →",
     noSaved: "No saved dives yet.",
-    writing: "Writing your deep dive on {name}...",
+    writing: "Writing your deep dive on {name}…",
     backToSubjects: "← Back to subjects",
     regenerate: "Regenerate",
     failed: "Couldn’t write that deep dive. Please try again in a moment.",
@@ -1091,9 +1091,9 @@ const en = {
     typeLove: "💚 Love it",
     typeOther: "💬 Other",
     writeFirst: "Please write a message first.",
-    notSetUp: "Feedback isn't set up yet on the server.",
-    couldntSend: "Couldn't send that. Check your connection and try again.",
-    typeLabel: "What's this about?",
+    notSetUp: "Feedback isn’t set up yet on the server.",
+    couldntSend: "Couldn’t send that. Check your connection and try again.",
+    typeLabel: "What’s this about?",
     messageLabel: "Your feedback",
     emailLabel: "Your email (optional)",
     thankYou: "Thank you",
@@ -1102,8 +1102,8 @@ const en = {
     sendAnother: "Send another",
     title: "Send us feedback",
     subtitle: "Found a bug, want a feature, or just have a thought? Tell us — it goes straight to the team.",
-    placeholder: "What's on your mind?",
-    emailPlaceholder: "Your email (optional, if you'd like a reply)",
+    placeholder: "What’s on your mind?",
+    emailPlaceholder: "Your email (optional, if you’d like a reply)",
     sending: "Sending…",
     send: "Send feedback",
   },
@@ -1112,7 +1112,7 @@ const en = {
     profile: "Profile",
     title: "Everything I know",
     subtitle: "Your entire learning journey in one place.",
-    loading: "Loading...",
+    loading: "Loading…",
     levelStat: "Level · {name}",
     progressTo: "Progress to {name}",
     maxLevel: "Max level",
@@ -1126,7 +1126,7 @@ const en = {
     friends: "Friends",
     title: "Leaderboard",
     subtitle: "You and your friends, ranked by XP.",
-    loading: "Loading leaderboard...",
+    loading: "Loading leaderboard…",
     noFriends: "No friends yet",
     noFriendsSub: "Add friends to see how you rank against each other.",
     findFriends: "Find friends",
@@ -1138,7 +1138,7 @@ const en = {
   upgradeWall: {
     isFeature: "{feature} is a {plan} feature",
     switchMax: "Switch to Max — prorated",
-    proPortalBlurb: "You're on Pro, so don't buy a second subscription — open your customer portal, choose “Change plan” and pick Max. The unused part of your Pro month is credited automatically.",
+    proPortalBlurb: "You’re on Pro, so don’t buy a second subscription — open your customer portal, choose “Change plan” and pick Max. The unused part of your Pro month is credited automatically.",
     upgradePro: "Upgrade to Pro — $7.99/mo",
     upgradeMax: "Upgrade to Max — $24.99/mo",
     backToHome: "Back to home",
@@ -1148,7 +1148,7 @@ const en = {
   // only the strings the signed-in framing needs.
   upgrade: {
     title: "Unlock the full study system",
-    subtitle: "Cancel any time from your account — everything you've built stays.",
+    subtitle: "Cancel any time from your account — everything you’ve built stays.",
     currentPlan: "Your current plan",
     anchor: "Pro is unlimited study packs, {cards} flashcards each, plus an AI tutor with no monthly cap — text anywhere, live voice in Safari or Chrome. {price} a month, less than one hour with a tutor.",
     trustShort: "7-day refund on your first payment. Cancel any time from your account.",
@@ -1164,7 +1164,7 @@ const en = {
     // moves. tests/price-truth.test.ts holds the computation to both tables.
     firstMonth: "First month {first} — {percent}% off, applied automatically at checkout.",
     discountLine: "First month {percent}% off — applied automatically at checkout.",
-    freeStrip: "You're on Free: {packs} study packs a month, {cards} flashcards each.",
+    freeStrip: "You’re on Free: {packs} study packs a month, {cards} flashcards each.",
     payer: {
       copy: "Copy the payment link",
       copied: "Payment link copied",
@@ -1184,7 +1184,7 @@ const en = {
     findFriends: "Find friends",
     requestFailed: "Couldn’t send that friend request. Try again in a moment.",
     actionFailed: "That didn’t go through. Try again in a moment.",
-    loading: "Loading...",
+    loading: "Loading…",
     noFriends: "No friends yet.",
     remove: "Remove",
     pendingSent: "Pending requests sent",
@@ -1192,8 +1192,8 @@ const en = {
     noRequests: "No pending requests.",
     accept: "Accept",
     decline: "Decline",
-    searchPlaceholder: "Search by username...",
-    searching: "Searching...",
+    searchPlaceholder: "Search by username…",
+    searching: "Searching…",
     search: "Search",
     friendsStatus: "Friends",
     addFriend: "Add friend",
@@ -1203,7 +1203,7 @@ const en = {
   profile: {
     settings: "⚙️ Settings",
     myPacks: "My packs",
-    loading: "Loading profile...",
+    loading: "Loading profile…",
     clickToChangePhoto: "Click to change photo",
     usernamePlaceholder: "Enter username",
     usernameMin: "Username must be at least 3 characters.",
@@ -1212,7 +1212,7 @@ const en = {
     usernameTaken: "That username is already taken.",
     usernameFailed: "Couldn’t save your username. Please try again.",
     enterUsername: "Please enter a username.",
-    saving: "Saving...",
+    saving: "Saving…",
     avatarTooBig: "That picture is over {mb}MB. Pick a smaller one.",
     avatarWrongType: "That’s not a picture we can use. Try a JPG, PNG, WebP or GIF.",
     avatarFailed: "Couldn’t upload that photo. Try a smaller image or check your connection.",
@@ -1256,9 +1256,9 @@ const en = {
     usernameCharset: "Only letters, numbers and underscores allowed.",
     usernameTaken: "That username is already taken. Try another.",
     saveFailed: "Couldn’t save your username just now. Check your connection and try again.",
-    demoFailed: "Couldn't open the sample pack. Try creating your own instead.",
+    demoFailed: "Couldn’t open the sample pack. Try creating your own instead.",
     accountCreated: "Account created",
-    youreIn: "You're in, {name}.",
+    youreIn: "You’re in, {name}.",
     youreInSub: "Paste your notes. Get flashcards, a study guide, quizzes, and a study plan — in seconds.",
     whatHappens: "What happens when you generate your first pack",
     feat1Title: "Flashcards generated", feat1Desc: "Smart cards that test understanding, not memorisation",
@@ -1273,11 +1273,11 @@ const en = {
     chooseUsername: "Choose your username",
     chooseUsernameSub: "This is how friends will find you on Stydra. Just one quick step.",
     packSavedHeading: "Your pack is saved",
-    packSavedSub: "One last step — pick a username and you'll land straight on your cards.",
+    packSavedSub: "One last step — pick a username and you’ll land straight on your cards.",
     username: "Username",
     usernamePlaceholder: "yourusername",
     usernameRule: "Letters, numbers and underscores only. 3-20 characters.",
-    saving: "Saving...",
+    saving: "Saving…",
     continue: "Continue →",
   },
   /**
@@ -1294,21 +1294,21 @@ const en = {
    */
   weakSpots: {
     noWeakSpots: "No weak spots right now",
-    noWeakSpotsSub: "Every card you rate {hard} while studying lands here automatically, so you can drill exactly what you keep missing. Nothing's tripping you up yet — keep it that way.",
+    noWeakSpotsSub: "Every card you rate {hard} while studying lands here automatically, so you can drill exactly what you keep missing. Nothing’s tripping you up yet — keep it that way.",
     hard: "Hard",
     goToReview: "Go to Daily Review",
     backToDashboard: "Back to dashboard",
     mistakeJournal: "Mistake Journal",
     journalSub: {
-      one: "{count} card you've marked Hard, pulled from every pack. It leaves this list as soon as you stop rating it Hard.",
-      other: "{count} cards you've marked Hard, pulled from every pack. Each one leaves as soon as you stop rating it Hard.",
+      one: "{count} card you’ve marked Hard, pulled from every pack. It leaves this list as soon as you stop rating it Hard.",
+      other: "{count} cards you’ve marked Hard, pulled from every pack. Each one leaves as soon as you stop rating it Hard.",
     },
     crushed: "Weak spots crushed",
-    crushedSub: "You drilled {rated} tough cards and retired {retired} from your weak spots. That's where real progress happens.",
+    crushedSub: "You drilled {rated} tough cards and retired {retired} from your weak spots. That’s where real progress happens.",
   },
   review: {
     dashboardNav: "← Dashboard",
-    allCaughtUp: "You're all caught up",
+    allCaughtUp: "You’re all caught up",
     allCaughtUpSub: "No cards are due for review right now. Come back tomorrow to keep your streak going — or study a pack ahead of schedule.",
     backToDashboard: "Back to dashboard",
     newPack: "+ New pack",
@@ -1353,7 +1353,7 @@ const en = {
     hiw3: "See your score at the end — and the day counts towards your streak",
     hiw4: "Review which questions you got wrong",
     startQuiz: "Start quiz →",
-    generating: "Generating your quiz questions...",
+    generating: "Generating your quiz questions…",
     questionOf: "Question {current} of {total}",
     answered: "{count} answered",
     questionN: "Question {n}",
@@ -1361,7 +1361,7 @@ const en = {
     // buttons, so this is the only thing a screen reader hears.
     answerCorrect: "Correct",
     answerWrong: "Incorrect",
-    explaining: "Explaining why...",
+    explaining: "Explaining why…",
     explainFailed: "Couldn’t write an explanation this time. The correct answer is highlighted above.",
     generateFailed: "Couldn’t build the quiz just now. Your flashcards are safe — try again in a moment.",
     nextQuestion: "Next question →",
@@ -1393,7 +1393,7 @@ const en = {
     unseen: "Unseen",
     almostThere: "Almost there",
     notQuite: "Not quite",
-    gradeFailed: "Couldn't grade that — compare with the model answer below.",
+    gradeFailed: "Couldn’t grade that — compare with the model answer below.",
     planFailed: "Could not generate plan. Please try again.",
     planNeedsHistory: "We couldn’t load your progress for this pack, so a plan made now would treat every card as unstudied. Retry the load above first.",
     saveFailed: "Couldn’t save your changes. They’re still here — check your connection and press Save again.",
@@ -1432,10 +1432,10 @@ const en = {
     dueTodayLabel: { one: "📅 Due today — {count} card", other: "📅 Due today — {count} cards" },
     rated: "{done}/{total} rated",
     sessionComplete: "Session complete",
-    reviewedAll: "You reviewed all {total} cards. Here's how it went:",
+    reviewedAll: "You reviewed all {total} cards. Here’s how it went:",
     focusNext: {
-      one: "{count} card to focus on next — spaced repetition will resurface it when it's due.",
-      other: "{count} cards to focus on next — spaced repetition will resurface them when they're due.",
+      one: "{count} card to focus on next — spaced repetition will resurface it when it’s due.",
+      other: "{count} cards to focus on next — spaced repetition will resurface them when they’re due.",
     },
     perfectRun: "Perfect run — you knew every card. 🔥",
     studyAgain: "Study again",
@@ -1466,13 +1466,13 @@ const en = {
     nextCard: "Next card →",
     seeResults: "See results →",
     cmdEnterNext: "⌘/Ctrl + Enter for next",
-    dontPeek: "Don't peek — ⌘/Ctrl + Enter to check",
+    dontPeek: "Don’t peek — ⌘/Ctrl + Enter to check",
     // Header
-    loadingPack: "Loading pack...",
+    loadingPack: "Loading pack…",
     packNotFound: "Pack not found.",
     myPacks: "← My packs",
     save: "Save",
-    saving: "Saving...",
+    saving: "Saving…",
     statsLine: "{cards} flashcards · {easy} easy · {medium} medium · ",
     hardStat: "{count} hard",
     edit: "Edit",
@@ -1492,8 +1492,8 @@ const en = {
     almost: "Almost",
     missed: "Missed",
     cardsToRevisit: {
-      one: "{count} card to revisit — it's marked for spaced repetition.",
-      other: "{count} cards to revisit — they're marked for spaced repetition.",
+      one: "{count} card to revisit — it’s marked for spaced repetition.",
+      other: "{count} cards to revisit — they’re marked for spaced repetition.",
     },
     flawlessRecall: "Flawless recall — you knew every card cold. 🔥",
     // Answers that reached the end of the session with no verdict on them:
@@ -1501,8 +1501,8 @@ const en = {
     // themselves. They are in neither of the three tiles, so without this the
     // summary is three numbers that quietly don't add up to the deck.
     recallUngraded: {
-      one: "{count} answer wasn't graded, so it isn't counted here.",
-      other: "{count} answers weren't graded, so they aren't counted here.",
+      one: "{count} answer wasn’t graded, so it isn’t counted here.",
+      other: "{count} answers weren’t graded, so they aren’t counted here.",
     },
     recallAgain: "Recall again",
     recallThis: "Recall this",
@@ -1529,7 +1529,7 @@ const en = {
     membersStudying: { one: "{count} member studying this pack", other: "{count} members studying this pack" },
     joinedCount: "{count} joined",
     membersUnavailable: "Couldn’t check who has joined. Nobody’s access has changed.",
-    generating: "Generating...",
+    generating: "Generating…",
     // The accessible name of the read-only field the invite link is drawn
     // in on /pack/[id]. The heading above it says "Invite collaborators",
     // which names the panel rather than the thing in the box.
@@ -1552,7 +1552,7 @@ const en = {
     linkExpiresDays: { one: "Link expires in {count} day", other: "Link expires in {count} days" },
     linkExpiresHours: { one: "Link expires in {count} hour", other: "Link expires in {count} hours" },
     linkExpired: "This link has expired",
-    creatingPlan: "Creating your personalised plan...",
+    creatingPlan: "Creating your personalised plan…",
     regenerate: "↺ Regenerate",
     noStudyGuide: "This pack was created before study guides were added.",
     createNewPack: "Create new pack",
@@ -1570,22 +1570,22 @@ const en = {
   // Optional namespace — see the note on `growth` below.
   live: {
     reconnecting: "Mic dropped — reconnecting, keep talking.",
-    micDenied: "Microphone access is blocked. Allow it from the icon in your browser's address bar, then start again.",
-    noMic: "We can't find a microphone. Check it's plugged in and not in use by another app.",
+    micDenied: "Microphone access is blocked. Allow it from the icon in your browser’s address bar, then start again.",
+    noMic: "We can’t find a microphone. Check it’s plugged in and not in use by another app.",
     restored: "We recovered the transcript from your last session — it was saved on this device.",
     discard: "Discard",
-    autosaved: "Saved on this device as you speak, so a refresh won't lose it.",
+    autosaved: "Saved on this device as you speak, so a refresh won’t lose it.",
     notAutosaved: "Not saved on this device — if you close this tab, this transcript is gone. Copy it somewhere safe.",
     copyTranscript: "Copy the transcript",
     roomLeft: "Nearly at the length limit for one pack. Stop and generate now — you can start a new recording straight after.",
     overLength: "This recording is past the length limit for one pack. Trim the transcript once you stop, then generate.",
     tooShort: {
-      one: "Add {count} more character — there isn't enough here to build a pack from.",
-      other: "Add {count} more characters — there isn't enough here to build a pack from.",
+      one: "Add {count} more character — there isn’t enough here to build a pack from.",
+      other: "Add {count} more characters — there isn’t enough here to build a pack from.",
     },
     tooLong: {
-      one: "That's {count} character too many. Trim the transcript above, then generate.",
-      other: "That's {count} characters too many. Trim the transcript above, then generate.",
+      one: "That’s {count} character too many. Trim the transcript above, then generate.",
+      other: "That’s {count} characters too many. Trim the transcript above, then generate.",
     },
   },
 
@@ -1602,10 +1602,10 @@ const en = {
     ignoredKind: "Not read: {names}. This screen takes a PDF, .pptx, .docx or a photo.",
     tooMany: "Up to {n} photos at a time.",
     unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, or a photo ({formats}).",
-    failed: "Couldn't read that file.",
-    tooBig: "That file is {size} and uploads are capped at {limit}. Split it into smaller files — a chapter or a lecture each — and you'll get better cards anyway.",
+    failed: "Couldn’t read that file.",
+    tooBig: "That file is {size} and uploads are capped at {limit}. Split it into smaller files — a chapter or a lecture each — and you’ll get better cards anyway.",
     photosTooBig: "Those photos come to {size} and uploads are capped at {limit}. Send fewer at a time.",
-    photoTooBig: "{name} is {size}, and one photo has to be under {limit}. Retake it at a lower resolution, or crop it to the part you're studying.",
+    photoTooBig: "{name} is {size}, and one photo has to be under {limit}. Retake it at a lower resolution, or crop it to the part you’re studying.",
     partial: "That was too long to read in one go, so the text below stops partway through. Upload the remaining pages as a separate file to cover the rest.",
   },
 
@@ -1650,8 +1650,8 @@ const en = {
     // phone and naming the wrong one is worse than naming none.
     webview: {
       heading: "Open this in your browser",
-      body: "You're in an app's built-in browser. An account made here stays signed in only inside this app — open {host} in your normal browser later and you'll be signed out. Open it there now and it stays signed in.",
-      how: "Easiest: this browser's ⋯ menu has an option to open the page in your normal browser. Or copy the link below and paste it there — it keeps your language and the page you're on:",
+      body: "You’re in an app’s built-in browser. An account made here stays signed in only inside this app — open {host} in your normal browser later and you’ll be signed out. Open it there now and it stays signed in.",
+      how: "Easiest: this browser’s ⋯ menu has an option to open the page in your normal browser. Or copy the link below and paste it there — it keeps your language and the page you’re on:",
       copyLink: "Copy link",
     },
     try: {
@@ -1662,7 +1662,7 @@ const en = {
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
       cta: "Get my 6 flashcards",
       building: "Building…",
-      trustLine: "We don't keep what you paste here — it only goes to the AI that builds your cards. {privacy}",
+      trustLine: "We don’t keep what you paste here — it only goes to the AI that builds your cards. {privacy}",
       sampleCta: "No notes on you? See it work on sample notes",
       photoCta: "Notes on paper? Use a photo instead",
       photoReading: "Reading your photo…",
@@ -1677,17 +1677,17 @@ const en = {
       willTrim: "The demo reads up to {limit} characters: the start, part of the middle, and the end. Create a free account to use all of it.",
       // The 413. `errors.tooLarge` is uploader copy and says to split the
       // file, which lands here under a textarea with no file in it.
-      pasteTooLong: "That's more than the demo can read in one go. Trim it to about {limit} characters — one section or one lecture — and press again.",
+      pasteTooLong: "That’s more than the demo can read in one go. Trim it to about {limit} characters — one section or one lecture — and press again.",
       // A photo, a PDF or a file on the clipboard, pasted into a box that
       // takes text and drops everything else without a word. See the paste
       // handler in app/try/page.tsx: the visitor whose notes are a screenshot
       // had no way to learn that from the page except by failing at it.
-      pasteIsFile: "That's a file, not text. If it's a photo of your notes, use the photo button below — otherwise paste the words from it.",
+      pasteIsFile: "That’s a file, not text. If it’s a photo of your notes, use the photo button below — otherwise paste the words from it.",
       errEmpty: "Paste some notes first.",
-      errIpUsed: "You've already used your free demo pack. Create a free account to keep building — it's still free, no card needed.",
-      errDayGlobal: "The free demo has hit today's limit. Create a free account to keep going — it's still free.",
+      errIpUsed: "You’ve already used your free demo pack. Create a free account to keep building — it’s still free, no card needed.",
+      errDayGlobal: "The free demo has hit today’s limit. Create a free account to keep going — it’s still free.",
       errUnavailable: "The demo is temporarily unavailable. Create a free account to build a pack.",
-      failed: "That didn't work. Please try again in a moment.",
+      failed: "That didn’t work. Please try again in a moment.",
       createAccount: "Create a free account",
       saveHeading: {
         one: "Save my {count} card — free.",
@@ -1737,24 +1737,24 @@ const en = {
       // it says what went wrong, because the visitor is one tap from leaving
       // this page and the cards go with them.
       carryBlocked:
-        "Copy your cards first — this browser won't hold them through signup. Create your free account, then paste them straight in.",
+        "Copy your cards first — this browser won’t hold them through signup. Create your free account, then paste them straight in.",
       copyCards: "Copy my cards",
       // Said to a student who is already signed in. The demo is a public page
       // that four marketing pages link to, so this is not a rare visitor.
       signedInNav: "Go to the app",
       signedInNotice:
-        "You're already signed in. In the app the same notes make a fuller pack — more cards, a study guide and key concepts — and it saves itself.",
+        "You’re already signed in. In the app the same notes make a fuller pack — more cards, a study guide and key concepts — and it saves itself.",
       signedInNoticeCta: "Open the app",
       signedInHeading: "Keep this pack.",
       signedInBody:
         "It goes straight into your library — spaced repetition, quizzes, and an AI tutor that answers questions about it.",
       signedInCta: "Save to my library",
       signedInSaving: "Saving…",
-      signedInFailed: "We couldn't save that pack. Please try again.",
+      signedInFailed: "We couldn’t save that pack. Please try again.",
       again: "Try other notes",
       // The pack on screen came back out of this browser's stash rather
       // than out of the press just made. A caption, not an alert.
-      fromStash: "Here's the pack you built earlier — it's still yours to save.",
+      fromStash: "Here’s the pack you built earlier — it’s still yours to save.",
       uploadNudge: "The demo reads text you type, paste or photograph. Notes in a PDF, slides or a lecture video? The full app reads those — {signup}.",
       uploadNudgeCta: "create a free account",
       // The 6 was hard-coded, directly under the cards it was counting.
@@ -1767,8 +1767,8 @@ const en = {
     claim: {
       saving: "Saving your pack…",
       savingSub: "One moment — putting it in your library.",
-      failed: "We couldn't save that pack.",
-      failedHeading: "That didn't save",
+      failed: "We couldn’t save that pack.",
+      failedHeading: "That didn’t save",
       buildInstead: "Build a new pack",
     },
     pending: {
@@ -1781,8 +1781,8 @@ const en = {
     },
     proof: {
       eyebrow: "Why it works",
-      title: "Reading your notes again isn't studying.",
-      statement: "Recognition feels like knowing. It isn't. The thing that reliably moves a grade is pulling the answer out of your own head, being told exactly where you went wrong, and meeting that same gap again a few days later. That loop is the whole product — everything else here exists to serve it.",
+      title: "Reading your notes again isn’t studying.",
+      statement: "Recognition feels like knowing. It isn’t. The thing that reliably moves a grade is pulling the answer out of your own head, being told exactly where you went wrong, and meeting that same gap again a few days later. That loop is the whole product — everything else here exists to serve it.",
       attribution: "The method — not a marketing claim",
       attributionSub: "Retrieval practice and spaced repetition, built in",
       c1Title: "Say it from memory",
@@ -1791,7 +1791,7 @@ const en = {
       c2Body: "Miss a quiz question and Stydra explains the specific misconception using your own material, not a generic definition.",
       c3Title: "Meet your weak spots again",
       c3Body: "Every rating feeds spaced repetition, so the cards you fumbled come back on schedule — and weak-spots sessions drill only those.",
-      honest: "Stydra is new, so you won't find invented five-star reviews on this page. Try it on your own notes and judge it yourself.",
+      honest: "Stydra is new, so you won’t find invented five-star reviews on this page. Try it on your own notes and judge it yourself.",
       honestCta: "Try it free — no account",
     },
   },
@@ -1807,17 +1807,17 @@ const en = {
    * doesn't land in the same inbox every morning.
    */
   email: {
-    subjectStreak: "Don't break your {streak}-day streak — {due} cards due",
+    subjectStreak: "Don’t break your {streak}-day streak — {due} cards due",
     subjectStreakNext: "{due} cards between you and a {next}-day streak",
     subjectStreakShort: "Your {streak}-day streak needs {due} quick reviews today",
     subjectDue: "{due} cards are due — five minutes to lock them in",
-    subjectForget: "You'll forget these {due} cards unless you review today",
+    subjectForget: "You’ll forget these {due} cards unless you review today",
     subjectReady: "{due} cards ready for review on Stydra",
     greeting: "Hi {name},",
     cardsDue: "cards due today",
     cardDue: "card due today",
-    streakLine: "You're on a {streak}-day streak — clear today's cards to keep it alive.",
-    freshLine: "Review them now while they're still fresh. That's the whole point of spaced repetition.",
+    streakLine: "You’re on a {streak}-day streak — clear today’s cards to keep it alive.",
+    freshLine: "Review them now while they’re still fresh. That’s the whole point of spaced repetition.",
     cta: "Study now →",
     why: "You get these because you have reviews waiting on Stydra.",
     unsubscribe: "Turn off reminders",
@@ -1833,10 +1833,10 @@ const en = {
     // last_reminder_sent is null, and nothing ever sets it back.
     subjectActivation: "Your flashcards are waiting on Stydra",
     activationHeadline: "Your flashcards are waiting",
-    activationPack: "They're in your pack: {title}",
-    activationLine: "Rate a few cards and Stydra starts scheduling them for you — that's how the daily review builds up.",
+    activationPack: "They’re in your pack: {title}",
+    activationLine: "Rate a few cards and Stydra starts scheduling them for you — that’s how the daily review builds up.",
     activationCta: "Start reviewing →",
-    activationWhy: "You get this once, because you have a pack on Stydra you haven't started reviewing.",
+    activationWhy: "You get this once, because you have a pack on Stydra you haven’t started reviewing.",
   },
   /**
    * The unsubscribe page — the last screen the reminder email leads to.
@@ -1854,13 +1854,13 @@ const en = {
     invalidTitle: "Invalid link",
     invalidBody: "This unsubscribe link is invalid or expired.",
     unavailableTitle: "Unavailable",
-    unavailableBody: "Reminders aren't configured right now. Try again in a few minutes.",
+    unavailableBody: "Reminders aren’t configured right now. Try again in a few minutes.",
     failedTitle: "Something went wrong",
-    failedBody: "Couldn't update your preferences. Try again later.",
+    failedBody: "Couldn’t update your preferences. Try again later.",
     offTitle: "Reminders off",
-    offBody: "You won't get study reminder emails anymore.",
+    offBody: "You won’t get study reminder emails anymore.",
     confirmTitle: "Turn off study reminders?",
-    confirmBody: "You'll stop getting emails about cards that are due. You can turn them back on any time in Settings.",
+    confirmBody: "You’ll stop getting emails about cards that are due. You can turn them back on any time in Settings.",
     back: "Back to Stydra →",
   },
   // Badge names and goals for lib/achievements.ts, keyed by achievement id.
@@ -1892,7 +1892,7 @@ export default en;
 //
 // A `Plural` passes through as itself rather than being walked: which forms a
 // language needs is a fact about that language, so the shape a locale must
-// match here is "a set of plural forms", not "en's set of plural forms".
+// match here is "a set of plural forms", not "en’s set of plural forms".
 type DeepStringify<T> = T extends Plural
   ? Plural
   : { [K in keyof T]: T[K] extends string ? string : DeepStringify<T[K]> };

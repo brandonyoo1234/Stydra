@@ -238,7 +238,7 @@ export default function KnowledgePage() {
                     );
                   })}
                   <Link href="/upload"
-                    className="flex items-center gap-4 py-3 text-sm font-medium transition-colors duration-150 ease-[var(--ease-out)]"
+                    className="flex items-center gap-4 py-3 text-sm font-medium transition-colors duration-fast ease-out"
                     style={{ color: S.primary }}
                     onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>

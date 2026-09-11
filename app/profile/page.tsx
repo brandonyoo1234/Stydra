@@ -410,7 +410,7 @@ export default function ProfilePage() {
                   if (file) { setSaveError(null); void uploadAvatar(file); }
                 }} />
               <label htmlFor="profile-avatar"
-                className="transition-colors duration-150 ease-[var(--ease-out)] mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full overflow-hidden hover:opacity-80"
+                className="transition-colors duration-fast ease-out mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full overflow-hidden hover:opacity-80"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 {/* The hiding goes on the fallback, not on the <label>: this
                     label is one of the two that name the file input, and a
@@ -466,7 +466,7 @@ export default function ProfilePage() {
                 <div className="mt-2">
                   <h1 className="font-display text-3xl sm:text-4xl font-semibold" style={{ color: S.text }}>{displayName}</h1>
                   <button onClick={() => { setNewUsername(username); setUsernameMsg(null); setEditingUsername(true); }}
-                    className="transition-colors duration-150 ease-[var(--ease-out)] relative tap mt-1 text-xs" style={{ color: S.muted }}>
+                    className="transition-colors duration-fast ease-out relative tap mt-1 text-xs" style={{ color: S.muted }}>
                     {username && username.trim() !== "" ? t("profile.editUsername") : t("profile.setUsername")}
                   </button>
                 </div>

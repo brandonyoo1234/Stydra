@@ -963,7 +963,7 @@ export default function Home() {
 
       <footer className="mx-auto max-w-6xl px-6 pb-10 pt-14" style={{ borderTop: LINE }}>
         <div className="grid gap-10 md:grid-cols-12">
-          <div className="md:col-span-6">
+          <div className="md:col-span-4">
             <div className="flex items-center gap-2">
               <NavLogo size={26} />
               <span className="font-display text-lg font-bold" style={{ color: S.text }}>
@@ -974,94 +974,109 @@ export default function Home() {
               {t("landing.footer.tagline")}
             </p>
           </div>
-          {/* inline-block py-1.5 on every link in these two lists, and
-              space-y-0.5 rather than space-y-2 to pay for it.
+          {/* min-h-11 on every link in these lists, and no gap between the
+              rows to pay for it.
 
               A bare inline <a> at text-sm is a 17px-tall box. That is under
               the 24x24 CSS pixels WCAG 2.2 asks of a pointer target (2.5.8,
               and the inline-in-a-sentence exception does not cover a link
               that is a row of its own in a nav list), and on a phone it is a
-              row you hit by aiming. Padding grows the target to 29px without
-              moving the text a pixel; the list's own gap drops from 8px to
-              2px so the rhythm lands within 6px of where it was. */}
-          <nav aria-label={t("landing.footer.product")} className="md:col-span-3">
+              row you hit by aiming. 44px is the AAA size (2.5.5) and what
+              both phone platforms ask for; min-h-11 is how the rest of the
+              app spells it. The rows have to be 44px apart as well as 44px
+              tall — a target that overlaps its neighbour is aimed at just as
+              carefully as a small one — so the list's own gap goes to zero
+              and the padding is the whole rhythm.
+
+              Three columns rather than two: at ten rows the product list ran
+              longer than the brand block beside it, which left the left half
+              of the footer empty on a wide screen. The guides were already a
+              group of their own. */}
+          <div
+            className={`md:col-span-8 grid gap-10 ${locale === "en" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+          >
+          <nav aria-label={t("landing.footer.product")}>
             <p className="label">{t("landing.footer.product")}</p>
-            <ul className="mt-3 space-y-0.5 text-sm" style={{ color: S.prose }}>
+            <ul className="mt-3 text-sm" style={{ color: S.prose }}>
               <li>
-                <Link href="/try" className="inline-block py-1.5 hover:underline">
+                <Link href="/try" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.nav.tryFree")}
                 </Link>
               </li>
               <li>
-                <a href="#how" className="inline-block py-1.5 hover:underline">
+                <a href="#how" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.nav.howItWorks")}
                 </a>
               </li>
               <li>
-                <a href="#toolkit" className="inline-block py-1.5 hover:underline">
+                <a href="#toolkit" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.nav.toolkit")}
                 </a>
               </li>
               <li>
-                <a href="#pricing" className="inline-block py-1.5 hover:underline">
+                <a href="#pricing" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.nav.pricing")}
                 </a>
               </li>
               <li>
-                <a href="#faq" className="inline-block py-1.5 hover:underline">
+                <a href="#faq" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.nav.faq")}
                 </a>
               </li>
               <li>
-                <Link href="/feedback" className="inline-block py-1.5 hover:underline">
+                <Link href="/feedback" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.footer.feedback")}
                 </Link>
               </li>
-              {/* Guides target English search intent, so — like the /vs link
-                  above — they stay English rather than going through the
-                  dictionaries. Linking them from the homepage is also how a
-                  crawler discovers them without relying on the sitemap. */}
-              {locale === "en" && (
-                <>
-                  <li>
-                    <Link href="/free-flashcard-maker" className="inline-block py-1.5 hover:underline">
-                      Free flashcard maker
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/pdf-to-flashcards" className="inline-block py-1.5 hover:underline">
-                      PDF to flashcards
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/youtube-to-notes" className="inline-block py-1.5 hover:underline">
-                      YouTube to notes
-                    </Link>
-                  </li>
-                </>
-              )}
             </ul>
           </nav>
-          <nav aria-label={t("landing.footer.accountLegal")} className="md:col-span-3">
+          {/* Guides target English search intent, so — like the /vs link
+              above — they stay English rather than going through the
+              dictionaries, heading included. Linking them from the homepage
+              is also how a crawler discovers them without relying on the
+              sitemap. */}
+          {locale === "en" && (
+            <nav aria-label="Guides">
+              <p className="label">Guides</p>
+              <ul className="mt-3 text-sm" style={{ color: S.prose }}>
+                <li>
+                  <Link href="/free-flashcard-maker" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
+                    Free flashcard maker
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/pdf-to-flashcards" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
+                    PDF to flashcards
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/youtube-to-notes" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
+                    YouTube to notes
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+          )}
+          <nav aria-label={t("landing.footer.accountLegal")}>
             <p className="label">{t("landing.footer.accountLegal")}</p>
-            <ul className="mt-3 space-y-0.5 text-sm" style={{ color: S.prose }}>
+            <ul className="mt-3 text-sm" style={{ color: S.prose }}>
               <li>
-                <Link href={loginPath()} className="inline-block py-1.5 hover:underline">
+                <Link href={loginPath()} className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.nav.login")}
                 </Link>
               </li>
               <li>
-                <Link href={signupPath()} className="inline-block py-1.5 hover:underline">
+                <Link href={signupPath()} className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.nav.getStarted")}
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="inline-block py-1.5 hover:underline">
+                <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.footer.privacy")}
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="inline-block py-1.5 hover:underline">
+                <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.footer.terms")}
                 </Link>
               </li>
@@ -1070,12 +1085,13 @@ export default function Home() {
                   answered it. components/PrivacyChoices.tsx is what the anchor
                   lands on; /try's micro-footer carries the same key. */}
               <li>
-                <Link href="/privacy#choices" className="inline-block py-1.5 hover:underline">
+                <Link href="/privacy#choices" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("common.privacyChoices")}
                 </Link>
               </li>
             </ul>
           </nav>
+          </div>
         </div>
         <div
           className="mt-12 flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between"

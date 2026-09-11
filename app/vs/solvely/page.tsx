@@ -38,7 +38,7 @@ export const metadata = {
     path: "/vs/solvely",
     title: "Stydra vs Solvely — an honest comparison",
     description:
-      "Solvely does most of what Stydra does. Here is the short list of what it doesn't, checked against their own pages.",
+      "Solvely does most of what Stydra does. Here is the short list of what it doesn’t, checked against their own pages.",
   }),
 };
 
@@ -58,27 +58,27 @@ const SAME = SOLVELY.parity.map((p) => p.text);
 const DIFFERENT: { title: string; body: string }[] = [
   {
     title: "It grades what you recall, not what you recognise",
-    body: "Recall Mode hides the card, asks for the answer in your own words, and marks what you wrote against the source: which parts you had, which you missed, and what you said that isn't right. Solvely generates short-answer questions too, so the distinction is what happens after you type — a multiple-choice option you can recognise, or a paragraph you had to produce. Producing it is the thing the exam asks for, and it is the only way to find out you can't.",
+    body: "Recall Mode hides the card, asks for the answer in your own words, and marks what you wrote against the source: which parts you had, which you missed, and what you said that isn’t right. Solvely generates short-answer questions too, so the distinction is what happens after you type — a multiple-choice option you can recognise, or a paragraph you had to produce. Producing it is the thing the exam asks for, and it is the only way to find out you can’t.",
   },
   {
     title: "You can talk to it out loud",
-    body: "A live voice tutor with your pack in front of it — you explain a topic, it pushes back where you're vague. Solvely has voice explanations on its topic breakdowns, which is narration; this is a conversation, and explaining something aloud is how you find the parts you only half have.",
+    body: "A live voice tutor with your pack in front of it — you explain a topic, it pushes back where you’re vague. Solvely has voice explanations on its topic breakdowns, which is narration; this is a conversation, and explaining something aloud is how you find the parts you only half have.",
   },
   {
     title: "Your cards leave with you",
-    body: "Every pack exports as a CSV written with Anki's own import header, which Quizlet and Excel also read. We couldn't find an export anywhere on Solvely's site. This matters less than it sounds until the term you want to keep something, and then it matters a lot.",
+    body: "Every pack exports as a CSV written with Anki’s own import header, which Quizlet and Excel also read. We couldn’t find an export anywhere on Solvely’s site. This matters less than it sounds until the term you want to keep something, and then it matters a lot.",
   },
   {
-    title: "It's a memory tool, not a homework service",
-    body: "Solvely's own front page leads with a multi-model homework solver, a mock exam and a cheat sheet — it is very good at getting you an answer. Stydra's photo solver deliberately hints before it solves, and the quiz explains a misconception rather than handing over the option to submit. If what you want is the answer to tonight's problem set, be honest with yourself and use theirs.",
+    title: "It’s a memory tool, not a homework service",
+    body: "Solvely’s own front page leads with a multi-model homework solver, a mock exam and a cheat sheet — it is very good at getting you an answer. Stydra’s photo solver deliberately hints before it solves, and the quiz explains a misconception rather than handing over the option to submit. If what you want is the answer to tonight’s problem set, be honest with yourself and use theirs.",
   },
   {
     title: "It speaks ten languages, not four",
-    body: "The whole interface is translated into English, Spanish, French, Brazilian Portuguese, German, Hindi, Simplified Chinese, Japanese, Korean and Sinhala, and it generates study material in the language your notes are in. Solvely's site publishes English, Spanish, German and Italian. If you study in a language outside that four, this is not a small difference.",
+    body: "The whole interface is translated into English, Spanish, French, Brazilian Portuguese, German, Hindi, Simplified Chinese, Japanese, Korean and Sinhala, and it generates study material in the language your notes are in. Solvely’s site publishes English, Spanish, German and Italian. If you study in a language outside that four, this is not a small difference.",
   },
   {
     title: "You can see all of it before you have an account",
-    body: "Paste something you're studying into the demo and get real cards back with no sign-up, no email and no card. The free plan afterwards is a plan and not a trial — it doesn't expire and there is nothing to cancel.",
+    body: "Paste something you’re studying into the demo and get real cards back with no sign-up, no email and no card. The free plan afterwards is a plan and not a trial — it doesn’t expire and there is nothing to cancel.",
   },
 ];
 
@@ -88,28 +88,28 @@ const DIFFERENT: { title: string; body: string }[] = [
 // markup, one copy of the text.
 const QA: { q: string; a: string }[] = [
   {
-    q: "What does Stydra do that Solvely doesn't?",
-    a: "Two things, and the honest answer is that it's a short list: Recall Mode, which makes you produce the answer from memory and grades the meaning of what you wrote against your material, and a live voice tutor you can actually talk to. Alongside those, Stydra exports your cards to a file Anki and Quizlet read, and its interface is in ten languages rather than four.",
+    q: "What does Stydra do that Solvely doesn’t?",
+    a: "Two things, and the honest answer is that it’s a short list: Recall Mode, which makes you produce the answer from memory and grades the meaning of what you wrote against your material, and a live voice tutor you can actually talk to. Alongside those, Stydra exports your cards to a file Anki and Quizlet read, and its interface is in ten languages rather than four.",
   },
   {
-    q: "What does Solvely do that Stydra doesn't?",
-    a: "A multi-model cross-check that runs your homework past several models at once, browser extensions for Chrome and Edge, and a mock-exam generator with a predicted-topics angle. Their photo solver is also built to get you to the answer, where ours is built to make you try first — whether that's a feature depends entirely on what you're using it for.",
+    q: "What does Solvely do that Stydra doesn’t?",
+    a: "A multi-model cross-check that runs your homework past several models at once, browser extensions for Chrome and Edge, and a mock-exam generator with a predicted-topics angle. Their photo solver is also built to get you to the answer, where ours is built to make you try first — whether that’s a feature depends entirely on what you’re using it for.",
   },
   {
     q: "Is Stydra free?",
-    a: "There is a free plan and it isn't a trial — it doesn't expire. Three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, and the social side in full: shared packs, study groups, friends and the leaderboard. The AI tutor — typed or spoken — and deep-dive articles are on Pro; the audio recap is on Max. The demo needs no account at all.",
+    a: "There is a free plan and it isn’t a trial — it doesn’t expire. Three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, and the social side in full: shared packs, study groups, friends and the leaderboard. The AI tutor — typed or spoken — and deep-dive articles are on Pro; the audio recap is on Max. The demo needs no account at all.",
   },
   {
     q: "Can I move my Solvely material into Stydra?",
-    a: "Not directly — there's no importer between the two, and we'd rather say so than imply one. Re-upload the source instead: the PDF, the slide deck, the lecture recording or the notes you made the original from. It takes a couple of minutes a subject and produces a cleaner pack than a conversion would.",
+    a: "Not directly — there’s no importer between the two, and we’d rather say so than imply one. Re-upload the source instead: the PDF, the slide deck, the lecture recording or the notes you made the original from. It takes a couple of minutes a subject and produces a cleaner pack than a conversion would.",
   },
   {
     q: "Is Stydra affiliated with Solvely?",
-    a: "No. We make Stydra, Solvely is a separate company, and there is no partnership between them. Nothing here is written or approved by Solvely — it's our reading of their public product pages as of August 2026, and we'll correct anything out of date if you tell us. Two rows on our own comparison table moved in Solvely's favour at that check, which is the direction corrections usually run.",
+    a: "No. We make Stydra, Solvely is a separate company, and there is no partnership between them. Nothing here is written or approved by Solvely — it’s our reading of their public product pages as of August 2026, and we’ll correct anything out of date if you tell us. Two rows on our own comparison table moved in Solvely’s favour at that check, which is the direction corrections usually run.",
   },
   {
     q: "Which one should I actually pick?",
-    a: "If your problem is getting through a problem set tonight, Solvely is built for that and it's good at it. If your problem is that you understood it in the lecture and couldn't produce it in the exam, that's a retrieval problem rather than an explanation problem, and it's the one Stydra is built around. Run the free demo on a topic you already revised and see whether you can actually recall it — that answer is more useful than this page.",
+    a: "If your problem is getting through a problem set tonight, Solvely is built for that and it’s good at it. If your problem is that you understood it in the lecture and couldn’t produce it in the exam, that’s a retrieval problem rather than an explanation problem, and it’s the one Stydra is built around. Run the free demo on a topic you already revised and see whether you can actually recall it — that answer is more useful than this page.",
   },
 ];
 
@@ -162,11 +162,11 @@ export default function VsSolvelyPage() {
           </h1>
           <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             We make one of these two, so read this with that in mind — and then read the
-            next sentence, because it&apos;s the one that costs us something. Of the ten
+            next sentence, because it&rsquo;s the one that costs us something. Of the ten
             things we compare study tools on, Solvely advertises eight. Two of those
-            eight we used to claim it didn&apos;t have, until we re-read their site in
+            eight we used to claim it didn&rsquo;t have, until we re-read their site in
             August and corrected our own table. This is a close comparison, and the
-            useful question isn&apos;t which list is longer. It&apos;s whether you want a tool
+            useful question isn&rsquo;t which list is longer. It&rsquo;s whether you want a tool
             that gets you the answer or one that makes you produce it.
           </p>
         </div>
@@ -201,7 +201,7 @@ export default function VsSolvelyPage() {
               </h2>
               <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
                 Shorter than the list above, which is the honest shape of this comparison.
-                Every line was checked against Solvely&apos;s own pages in August 2026.
+                Every line was checked against Solvely&rsquo;s own pages in August 2026.
               </p>
             </div>
             <div className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
@@ -231,7 +231,7 @@ export default function VsSolvelyPage() {
               <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.prose }}>
                 <li>Most of your week is problem sets you need worked through.</li>
                 <li>You want the browser extension in the tab where the homework already is.</li>
-                <li>You&apos;re happy with it. Switching tools mid-term costs time you don&apos;t have.</li>
+                <li>You&rsquo;re happy with it. Switching tools mid-term costs time you don&rsquo;t have.</li>
               </ul>
             </div>
             <div className="panel p-6 sm:p-7 lg:col-span-7" style={{ borderColor: TINT_BORDER }}>
@@ -239,9 +239,9 @@ export default function VsSolvelyPage() {
                 Try Stydra if…
               </h2>
               <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.text }}>
-                <li>You understand it while you read it and can&apos;t produce it in the exam.</li>
+                <li>You understand it while you read it and can&rsquo;t produce it in the exam.</li>
                 <li>You want to be graded on what you wrote, not on which option you clicked.</li>
-                <li>You study in a language that isn&apos;t English, Spanish, German or Italian.</li>
+                <li>You study in a language that isn&rsquo;t English, Spanish, German or Italian.</li>
               </ul>
             </div>
           </div>
@@ -292,12 +292,12 @@ export default function VsSolvelyPage() {
 
           <p className="mt-12 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
             Written August 2026, based on features each product lists publicly. Both tools
-            ship often — check Solvely&apos;s own site for their current feature set. Stydra
+            ship often — check Solvely&rsquo;s own site for their current feature set. Stydra
             is not affiliated with, endorsed by, or connected to Solvely; product names and
             trademarks belong to their respective owners. Something out of date or unfair
             here? Tell us at{" "}
             <a href="mailto:brandonyoo3147@gmail.com" className="underline underline-offset-4" style={{ color: S.text }}>brandonyoo3147@gmail.com</a>{" "}
-            and we&apos;ll correct it.
+            and we&rsquo;ll correct it.
           </p>
 
           <SiblingLinks currentPath="/vs/solvely" />

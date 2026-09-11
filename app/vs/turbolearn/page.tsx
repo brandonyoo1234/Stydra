@@ -85,23 +85,23 @@ const DIFFERENT: { title: string; body: string }[] = [
 const QA: { q: string; a: string }[] = [
   {
     q: "Is Stydra free?",
-    a: "There is a free plan, and it isn't a trial — it doesn't expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, and the social side in full: shared packs, study groups, friends and the XP leaderboard. The AI tutor — typed or spoken — and deep-dive articles are on Pro; the audio recap of your notes is on Max. The demo needs no account at all.",
+    a: "There is a free plan, and it isn’t a trial — it doesn’t expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, and the social side in full: shared packs, study groups, friends and the XP leaderboard. The AI tutor — typed or spoken — and deep-dive articles are on Pro; the audio recap of your notes is on Max. The demo needs no account at all.",
   },
   {
     q: "Can I move my TurboLearn notes into Stydra?",
-    a: "Not directly — there's no importer between the two. What you do instead is re-upload the source material: the PDF, slide deck, lecture recording or notes you made the original from. That takes a couple of minutes per subject and gives you a cleaner pack than a converted one would.",
+    a: "Not directly — there’s no importer between the two. What you do instead is re-upload the source material: the PDF, slide deck, lecture recording or notes you made the original from. That takes a couple of minutes per subject and gives you a cleaner pack than a converted one would.",
   },
   {
-    q: "What does Stydra do that TurboLearn doesn't?",
+    q: "What does Stydra do that TurboLearn doesn’t?",
     a: "The short version: Stydra tests you rather than only producing material. Recall Mode makes you type the answer from memory and grades what you wrote, wrong quiz answers come back with an explanation of the specific misconception, a weak-spots pool builds sessions from just the cards you keep missing, the photo solver hints before it solves, and a study plan works backwards from your exam date.",
   },
   {
     q: "Is Stydra affiliated with TurboLearn AI?",
-    a: "No. We make Stydra, TurboLearn is a separate company, and there is no partnership between them. Nothing on this page is written or approved by TurboLearn — it's our reading of their public product pages as of July 2026, and we'll correct anything that's out of date if you tell us.",
+    a: "No. We make Stydra, TurboLearn is a separate company, and there is no partnership between them. Nothing on this page is written or approved by TurboLearn — it’s our reading of their public product pages as of July 2026, and we’ll correct anything that’s out of date if you tell us.",
   },
   {
     q: "Which one should I actually pick?",
-    a: "If your problem is that turning lectures into usable notes takes you too long, both tools solve it and you should pick on price and interface. If your problem is that you revise for hours and still blank in the exam, that's a testing problem rather than a materials problem, and it's the one Stydra is built around. Try the free demo on a topic you already studied and see whether you can actually recall it.",
+    a: "If your problem is that turning lectures into usable notes takes you too long, both tools solve it and you should pick on price and interface. If your problem is that you revise for hours and still blank in the exam, that’s a testing problem rather than a materials problem, and it’s the one Stydra is built around. Try the free demo on a topic you already studied and see whether you can actually recall it.",
   },
 ];
 
@@ -154,10 +154,10 @@ export default function VsTurbolearnPage() {
           </h1>
           <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             We make one of these two, so read this with that in mind. What follows is
-            still the comparison we&apos;d want to read: TurboLearn is a good product and
-            most of what it does, Stydra does too. The honest question isn&apos;t which
-            one has more features — it&apos;s whether you want a tool that turns your
-            notes into study material, or one that also forces you to prove you&apos;ve
+            still the comparison we&rsquo;d want to read: TurboLearn is a good product and
+            most of what it does, Stydra does too. The honest question isn&rsquo;t which
+            one has more features — it&rsquo;s whether you want a tool that turns your
+            notes into study material, or one that also forces you to prove you&rsquo;ve
             learned it.
           </p>
         </div>
@@ -191,7 +191,7 @@ export default function VsTurbolearnPage() {
                 Where Stydra is actually different
               </h2>
               <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
-                These are the parts TurboLearn doesn&apos;t advertise. They all come from the
+                These are the parts TurboLearn doesn&rsquo;t advertise. They all come from the
                 same idea: generating material is the easy half, and testing yourself
                 against it is the half that moves a grade.
               </p>
@@ -223,7 +223,7 @@ export default function VsTurbolearnPage() {
               <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.prose }}>
                 <li>You mainly want clean notes and summaries out of long lectures.</li>
                 <li>You already have a revision routine and just need the material produced.</li>
-                <li>You&apos;re happy with it. Switching tools mid-term costs you time you don&apos;t have.</li>
+                <li>You&rsquo;re happy with it. Switching tools mid-term costs you time you don&rsquo;t have.</li>
               </ul>
             </div>
             <div className="panel p-6 sm:p-7 lg:col-span-7" style={{ borderColor: TINT_BORDER }}>
@@ -232,7 +232,7 @@ export default function VsTurbolearnPage() {
               </h2>
               <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.text }}>
                 <li>You revise for hours and still freeze when the question is phrased differently.</li>
-                <li>You want to be told where you&apos;re weak instead of guessing.</li>
+                <li>You want to be told where you&rsquo;re weak instead of guessing.</li>
                 <li>You have an exam date and no plan for the weeks between now and it.</li>
               </ul>
             </div>
@@ -269,7 +269,7 @@ export default function VsTurbolearnPage() {
             See it on your own notes
           </h2>
           <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
-            Paste anything you&apos;re studying and watch it become flashcards. No account,
+            Paste anything you&rsquo;re studying and watch it become flashcards. No account,
             no card, nothing to cancel — then judge for yourself.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -284,12 +284,12 @@ export default function VsTurbolearnPage() {
 
           <p className="mt-12 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
             Written July 2026, based on features each product lists publicly. Both tools
-            ship often — check TurboLearn&apos;s own site for their current feature set. Stydra
+            ship often — check TurboLearn&rsquo;s own site for their current feature set. Stydra
             is not affiliated with, endorsed by, or connected to TurboLearn AI; product
             names and trademarks belong to their respective owners. Something out of date
             or unfair here? Tell us at{" "}
             <a href="mailto:brandonyoo3147@gmail.com" className="underline underline-offset-4" style={{ color: S.text }}>brandonyoo3147@gmail.com</a>{" "}
-            and we&apos;ll correct it.
+            and we&rsquo;ll correct it.
           </p>
 
           <SiblingLinks currentPath="/vs/turbolearn" />

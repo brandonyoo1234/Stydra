@@ -413,7 +413,7 @@ export function ReviewSession({
           screen reader reads the answer straight after the question and the
           card stops being a flashcard at all. */}
       <button type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full [perspective:1200px] text-left">
-        <div className={`transition-transform duration-[240ms] ease-[var(--ease-out)] relative h-72 sm:h-80 w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
+        <div className={`transition-transform duration-base ease-out relative h-72 sm:h-80 w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 sm:p-7 [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <span className="label" style={{ color: S.primary }}>{t("review.question")}</span>

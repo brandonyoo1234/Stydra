@@ -57,10 +57,10 @@ const TEXT = {
   },
   fr: {
     title: "Une erreur est survenue.",
-    body: "Stydra a rencontré une erreur inattendue. Ce qui a fini d'être enregistré est toujours sur le serveur.",
+    body: "Stydra a rencontré une erreur inattendue. Ce qui a fini d’être enregistré est toujours sur le serveur.",
     retry: "Réessayer",
     reference: "Référence",
-    home: "Retour à l'accueil",
+    home: "Retour à l’accueil",
   },
   pt: {
     title: "Algo deu errado.",

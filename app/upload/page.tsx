@@ -1183,7 +1183,7 @@ function UploadForm() {
                     e.target.value = "";
                   }} />
                 <label htmlFor="upload-file"
-                  className="transition-colors duration-150 ease-[var(--ease-out)] block rounded-xl p-10 text-center cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
+                  className="transition-colors duration-fast ease-out block rounded-xl p-10 text-center cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
                   style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { e.preventDefault(); acceptFiles(e.dataTransfer.files); }}>

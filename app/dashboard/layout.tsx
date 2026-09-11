@@ -11,7 +11,7 @@ import type { Metadata } from "next";
  */
 export const metadata: Metadata = {
   title: "Your packs",
-  description: "Every study pack you've made, your streak and what's due for review today.",
+  description: "Every study pack you’ve made, your streak and what’s due for review today.",
   robots: { index: false, follow: false },
 };
 

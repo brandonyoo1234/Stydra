@@ -146,7 +146,7 @@ export const RIVALS: readonly Rival[] = [
     parity: [
       {
         capability: "srs",
-        text: "Spaced repetition scheduling — Anki's FSRS scheduler is the best in the category, and you can set the retention you want",
+        text: "Spaced repetition scheduling — Anki’s FSRS scheduler is the best in the category, and you can set the retention you want",
       },
       {
         capability: "weakSpots",

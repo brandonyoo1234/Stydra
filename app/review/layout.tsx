@@ -11,7 +11,7 @@ import type { Metadata } from "next";
  */
 export const metadata: Metadata = {
   title: "Review",
-  description: "Today's spaced-repetition queue — the cards you're about to forget.",
+  description: "Today’s spaced-repetition queue — the cards you’re about to forget.",
   robots: { index: false, follow: false },
 };
 

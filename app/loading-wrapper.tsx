@@ -50,7 +50,7 @@ function LoadingScreen({ exiting }: { exiting: boolean }) {
       style={{
         background: S.bg,
         opacity: exiting ? 0 : 1,
-        transition: "opacity 0.45s ease",
+        transition: "opacity var(--dur-slow) var(--ease-out)",
         pointerEvents: exiting ? "none" : "auto",
       }}
       aria-hidden={exiting}
@@ -522,7 +522,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         style={{
           // Content fades in underneath the splash while it fades out (crossfade)
           opacity: splash === "show" ? 0 : 1,
-          transition: "opacity 0.4s ease",
+          transition: "opacity var(--dur-slow) var(--ease-out)",
           marginRight: railReserve(showSidebar, collapsed),
         }}>
         {children}

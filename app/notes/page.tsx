@@ -829,7 +829,7 @@ export default function LiveNotesPage() {
                     </p>
                   </div>
                   <button onClick={stopRecording}
-                    className="mt-5 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors duration-150 ease-[var(--ease-out)]"
+                    className="mt-5 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors duration-fast ease-out"
                     style={{ background: "#F87171", color: "#fff" }}>
                     {t("notes.stopRecording")}
                   </button>

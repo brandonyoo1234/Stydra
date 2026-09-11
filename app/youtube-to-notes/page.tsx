@@ -32,15 +32,15 @@ const content: UseCaseContent = {
   steps: [
     {
       title: "Paste the video link",
-      body: "Any YouTube video that has captions — auto-generated ones count. Recorded lectures, conference talks, exam-board revision channels, a course playlist one video at a time. Nothing to install, and you don't need to download the video.",
+      body: "Any YouTube video that has captions — auto-generated ones count. Recorded lectures, conference talks, exam-board revision channels, a course playlist one video at a time. Nothing to install, and you don’t need to download the video.",
     },
     {
       title: "The transcript becomes structured notes",
-      body: "Not a wall of transcript. Stydra reorders it into numbered steps that follow the argument of the talk, lifts out the terms that got defined, and drops the filler — the bit where the lecturer talks about the room booking doesn't become a flashcard.",
+      body: "Not a wall of transcript. Stydra reorders it into numbered steps that follow the argument of the talk, lifts out the terms that got defined, and drops the filler — the bit where the lecturer talks about the room booking doesn’t become a flashcard.",
     },
     {
       title: "Revise from it, out loud if you want",
-      body: "Go straight into the deck, take the quiz, or open the voice tutor (a Pro feature) and talk the topic through with something that has the lecture in front of it. Explaining it back is how you find out which ten minutes you weren't following.",
+      body: "Go straight into the deck, take the quiz, or open the voice tutor (a Pro feature) and talk the topic through with something that has the lecture in front of it. Explaining it back is how you find out which ten minutes you weren’t following.",
     },
   ],
   outputs: [
@@ -49,18 +49,18 @@ const content: UseCaseContent = {
     { text: "Flashcards covering the whole video, not just the intro" },
     { text: "A quiz that explains what your wrong answer got confused with" },
     { text: "Spaced repetition, so the deck resurfaces what you keep missing" },
-    { text: "A live voice tutor that knows the lecture's content", plan: "Pro" },
+    { text: "A live voice tutor that knows the lecture’s content", plan: "Pro" },
     { text: "An audio recap — the ninety-minute video as a few minutes of review", plan: "Max" },
   ],
   why: {
-    heading: "Why re-watching at 2× doesn't stick",
+    heading: "Why re-watching at 2× doesn’t stick",
     body:
-      "A lecture is delivered at the speaker's pace, not yours, and following along feels like learning because it's effortless — the ideas arrive already assembled. Nothing about that requires you to retrieve anything, which is why you can watch a lecture twice and still stall on the first exam question about it. Converting the video into questions forces the retrieval that watching skips.",
+      "A lecture is delivered at the speaker’s pace, not yours, and following along feels like learning because it’s effortless — the ideas arrive already assembled. Nothing about that requires you to retrieve anything, which is why you can watch a lecture twice and still stall on the first exam question about it. Converting the video into questions forces the retrieval that watching skips.",
   },
   faqs: [
     {
       q: "Does it work on any YouTube video?",
-      a: "It needs captions or a transcript to read. Almost all lecture, course and educational content has them, including auto-generated ones. A video with captions disabled can't be processed — in that case, paste your own notes on it instead.",
+      a: "It needs captions or a transcript to read. Almost all lecture, course and educational content has them, including auto-generated ones. A video with captions disabled can’t be processed — in that case, paste your own notes on it instead.",
     },
     {
       q: "How long a video can it handle?",
@@ -80,7 +80,7 @@ const content: UseCaseContent = {
     },
   ],
   cta: {
-    heading: "Try it on the lecture you didn't follow",
+    heading: "Try it on the lecture you didn’t follow",
     body:
       "Paste the link and the lecture comes back as an ordered study guide with flashcards — a free account, no card. Or paste some text into the demo first, which needs no account at all.",
   },

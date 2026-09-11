@@ -63,15 +63,39 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
       >
         {/* From CSS, not from THEMES: --primary hangs off the same data-theme
             the head script settled before the first paint, so this dot is the
-            page's own colour from the first frame and never has to wait. */}
-        <span
-          className="h-3 w-3 rounded-full shrink-0 transition-colors duration-200"
-          style={{ background: "var(--primary)" }}
-        />
-        {/* The label is hidden on a phone, where the dot is the whole control.
-            It used to be the dot plus the theme's emoji, which is two marks for
-            one thing and the second was drawn by the phone rather than by us. */}
+            page's own colour from the first frame and never has to wait.
+
+            The dot is 12px inside a 16px slot so that this pill and the
+            language pill beside it are the same height. Measured, not guessed:
+            the globe next door is 16px, and without the slot this trigger came
+            out 26px against its neighbour's 30px on a phone — two controls in
+            one row, four pixels apart, which is the kind of thing that reads as
+            careless without ever being noticed as a bug. */}
+        <span className="grid h-4 w-4 shrink-0 place-items-center">
+          <span
+            className="h-3 w-3 rounded-full transition-colors"
+            style={{ background: "var(--primary)", transitionDuration: "var(--dur-base)" }}
+          />
+        </span>
+        {/* The label is hidden on a phone, where the dot and the caret are the
+            whole control. It used to be the dot plus the theme's emoji, which is
+            two marks for one thing and the second was drawn by the phone
+            rather than by us. */}
         <span className="hidden sm:inline">{t("themes.label")}</span>
+        {/* Without this the phone gets a coloured dot and nothing else, which
+            reads as a status light rather than a control — a thing telling you
+            the app is fine, not a thing you can press. The caret is the same
+            one the language pill uses, and it turns over on open for the same
+            reason. */}
+        <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden
+          className="shrink-0"
+          style={{
+            transform: open ? "rotate(180deg)" : "none",
+            transition: "transform var(--dur-fast) var(--ease-out)",
+          }}>
+          <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.5"
+            strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
 
       {/* Backdrop — mouse dismissal only; the keyboard is handled by the hook. */}
@@ -102,10 +126,17 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
                     setTheme(key);
                     close();
                   }}
-                  className="w-full flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition cursor-pointer"
+                  className="w-full flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition cursor-pointer"
+                  // --text, not --muted, for the four that are not on. They
+                  // are the choices; --muted is the colour this app uses for
+                  // supporting text, and four theme names in it read as four
+                  // options that are unavailable. The one that is on is already
+                  // marked three times over — its own hue, a filled background,
+                  // a ring and a tick — so the others do not have to be dimmed
+                  // to make it findable.
                   style={{
                     background: active ? "var(--bg)" : "transparent",
-                    color: active ? def.primary : "var(--muted)",
+                    color: active ? def.primary : "var(--text)",
                   }}
                 >
                   {/* Color dot with active ring */}

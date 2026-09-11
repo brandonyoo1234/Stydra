@@ -50,7 +50,10 @@ const DICTS: Record<Locale, Node> = {
 
 /**
  * How each language says the cards were written before the visitor arrived.
- * Substrings, matched case-insensitively.
+ * Substrings, matched case-insensitively and with the apostrophe folded: French
+ * writes `à l’avance` with a typographic apostrophe and this table writes it
+ * with a straight one, and which glyph a locale file happens to use is not what
+ * this test is asking about.
  */
 const WRITTEN_AHEAD: Record<Locale, readonly string[]> = {
   en: ["written in advance"],
@@ -64,6 +67,8 @@ const WRITTEN_AHEAD: Record<Locale, readonly string[]> = {
   si: ["කලින්ම ලියා"],
   zh: ["预先写好"],
 };
+
+const folded = (s: string): string => s.toLowerCase().replace(/[‘’ʼ]/g, "'");
 
 const sampleBody = (locale: Locale): string => {
   const growth = DICTS[locale].growth as Node | undefined;
@@ -98,8 +103,8 @@ test("every language discloses that the sample cards were not generated", () => 
   let checked = 0;
   const silent: string[] = [];
   for (const locale of LOCALES) {
-    const body = sampleBody(locale).toLowerCase();
-    if (!WRITTEN_AHEAD[locale].some((w) => body.includes(w.toLowerCase()))) silent.push(locale);
+    const body = folded(sampleBody(locale));
+    if (!WRITTEN_AHEAD[locale].some((w) => body.includes(folded(w)))) silent.push(locale);
     checked += 1;
   }
   assert.deepEqual(

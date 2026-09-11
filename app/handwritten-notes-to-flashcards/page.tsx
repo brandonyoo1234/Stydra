@@ -40,7 +40,7 @@ const content: UseCaseContent = {
   // `/upload`'s file tab takes photos as well as documents; only the noun in
   // the button changes. See `heroLabel` in components/UseCasePage.tsx.
   input: "pdf",
-  heroLabel: "Photograph a page — it's free",
+  heroLabel: "Photograph a page — it’s free",
   eyebrow: "Handwritten notes to flashcards",
   h1: "Turn your handwritten notes into flashcards",
   intro:
@@ -48,15 +48,15 @@ const content: UseCaseContent = {
   steps: [
     {
       title: "Photograph the pages",
-      body: "Up to five at a time, straight from your phone's camera roll. They're read in the order you picked them, so a spread stays in order. A scan or a PDF of the same pages works identically — you don't have to know which kind you have.",
+      body: "Up to five at a time, straight from your phone’s camera roll. They’re read in the order you picked them, so a spread stays in order. A scan or a PDF of the same pages works identically — you don’t have to know which kind you have.",
     },
     {
-      title: "They're read with vision, not OCR guesswork",
+      title: "They’re read with vision, not OCR guesswork",
       body: "The pages go to a vision model rather than through character recognition, so a diagram with labels around it, an arrow between two boxes, and a line squeezed into the margin are all things it can use. Legibility matters more than neatness: if you can read it back, it usually can too.",
     },
     {
-      title: "Study it in a way that shows what you don't know",
-      body: "Cards stream in as they're written, one idea each, spread across the whole set of pages rather than clustering on the first one. Flip through them, or use Recall Mode: the card stays hidden, you type the answer in your own words, and it tells you which parts you actually had.",
+      title: "Study it in a way that shows what you don’t know",
+      body: "Cards stream in as they’re written, one idea each, spread across the whole set of pages rather than clustering on the first one. Flip through them, or use Recall Mode: the card stays hidden, you type the answer in your own words, and it tells you which parts you actually had.",
     },
   ],
   outputs: [
@@ -76,7 +76,7 @@ const content: UseCaseContent = {
   faqs: [
     {
       q: "Will it read my handwriting?",
-      a: "Usually, and the honest way to find out is one photo — it takes about a minute. It's read with a vision model rather than by character recognition, which handles slanted lines, arrows, marginal notes and diagram labels far better than OCR does. Legibility matters more than neatness: if you can read it back, it usually can too. Very faint pencil and heavy shorthand are where it struggles.",
+      a: "Usually, and the honest way to find out is one photo — it takes about a minute. It’s read with a vision model rather than by character recognition, which handles slanted lines, arrows, marginal notes and diagram labels far better than OCR does. Legibility matters more than neatness: if you can read it back, it usually can too. Very faint pencil and heavy shorthand are where it struggles.",
     },
     {
       q: "How many pages at once?",
@@ -84,11 +84,11 @@ const content: UseCaseContent = {
     },
     {
       q: "Do the pages stay in order?",
-      a: "Yes — they're read in the order you picked them, so select them in page order. One thing the screen won't do is mix kinds: photos and a document can't go into the same upload, so scan-then-upload and photograph-then-upload are two separate passes.",
+      a: "Yes — they’re read in the order you picked them, so select them in page order. One thing the screen won’t do is mix kinds: photos and a document can’t go into the same upload, so scan-then-upload and photograph-then-upload are two separate passes.",
     },
     {
       q: "What about diagrams?",
-      a: "They're looked at rather than skipped, and labelled diagrams work well — a labelled cycle usually becomes several cards about the steps. A drawing with nothing written on it has less to go on, the same as it would for a classmate borrowing your notes.",
+      a: "They’re looked at rather than skipped, and labelled diagrams work well — a labelled cycle usually becomes several cards about the steps. A drawing with nothing written on it has less to go on, the same as it would for a classmate borrowing your notes.",
     },
     {
       q: "Do I need an account?",
@@ -96,7 +96,7 @@ const content: UseCaseContent = {
     },
     {
       q: "Does it work on a phone?",
-      a: "Yes, and that's the intended way to use this one: it runs in the mobile browser, installs to your home screen, and the photos are already there.",
+      a: "Yes, and that’s the intended way to use this one: it runs in the mobile browser, installs to your home screen, and the photos are already there.",
     },
   ],
   cta: {

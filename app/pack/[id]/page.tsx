@@ -191,7 +191,7 @@ function FlashcardItem({
           card stops being a flashcard at all. */}
       <button type="button" onClick={() => setFlipped((p) => !p)} aria-expanded={flipped}
         className="h-48 w-full [perspective:1000px] text-left">
-        <div className={`transition-transform duration-[240ms] ease-[var(--ease-out)] relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+        <div className={`transition-transform duration-base ease-out relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
           style={{ border: `1px solid ${S.border}` }}>
           <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden]"
             style={{ background: S.surface }}>
@@ -387,7 +387,7 @@ function StudyMode({
           <>
             <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
               className="w-full max-w-xl h-56 sm:h-72 [perspective:1200px] text-left">
-              <div className={`transition-transform duration-[240ms] ease-[var(--ease-out)] relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+              <div className={`transition-transform duration-base ease-out relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
                 style={{ border: `1px solid ${S.border}` }}>
                 <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-5 sm:p-8 [backface-visibility:hidden]"
                   style={{ background: S.surface }}>
@@ -2275,7 +2275,7 @@ function PackScreen({ id }: { id: string }) {
                         ) : (
                           <button onClick={generateShareLink} disabled={sharing}
                             className="btn-ghost px-4 py-2 text-sm disabled:opacity-50">
-                            {sharing ? "..." : t("pack.share")}
+                            {sharing ? "…" : t("pack.share")}
                           </button>
                         )}
                       </>

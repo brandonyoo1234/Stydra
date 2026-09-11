@@ -11,7 +11,7 @@ import type { Metadata } from "next";
  */
 export const metadata: Metadata = {
   title: "Study group invite",
-  description: "You've been invited to join a study group on Stydra.",
+  description: "You’ve been invited to join a study group on Stydra.",
   robots: { index: false, follow: false },
 };
 

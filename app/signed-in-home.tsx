@@ -378,7 +378,7 @@ export default function SignedInHome({
           WebkitBackdropFilter: scrolled ? "blur(16px)" : "none",
           background: scrolled ? "color-mix(in srgb, var(--bg) 82%, transparent)" : "transparent",
           borderBottom: `1px solid ${scrolled ? S.border : "transparent"}`,
-          transition: "background 0.3s ease, border-color 0.3s ease",
+          transition: "background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)",
         }}>
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         <div className="flex items-center gap-3">
@@ -682,7 +682,7 @@ export default function SignedInHome({
               <span className="text-xs" style={{ color: S.muted, fontVariantNumeric: "tabular-nums" }}>{formatNumber(locale, xpFromCards(totalCards))} XP</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ background: S.border }}>
-              <div className="h-full rounded-full" style={{ width: `${level.progress}%`, background: S.primary, transition: "width 0.9s cubic-bezier(0.22,1,0.36,1)" }} />
+              <div className="h-full rounded-full" style={{ width: `${level.progress}%`, background: S.primary, transition: "width 900ms var(--ease-out)" }} />
             </div>
             <p className="mt-2 text-xs" style={{ color: S.muted }}>
               {/* No emoji in the interpolation — inside a translated sentence

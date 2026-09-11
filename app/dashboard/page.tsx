@@ -1256,7 +1256,7 @@ export default function Dashboard() {
                       onClick={() => setExamEditor((s) => openEditor(s, pack.id, dayKey(exam?.exam_date)))}
                       onMouseEnter={() => setHoveredExam(pack.id)}
                       onMouseLeave={() => setHoveredExam(null)}
-                      className="transition-colors duration-150 ease-[var(--ease-out)] w-full rounded-lg px-3 py-2 text-left text-xs font-medium"
+                      className="transition-colors duration-fast ease-out w-full rounded-lg px-3 py-2 text-left text-xs font-medium"
                       style={{
                         background: hoveredExam === pack.id ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : "transparent",
                         color: hoveredExam === pack.id ? S.accent : S.muted,

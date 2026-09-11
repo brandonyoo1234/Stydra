@@ -801,7 +801,7 @@ export default function SettingsPage() {
             </div>
 
             <button type="button" onClick={() => void forgotPassword()}
-              className="transition-colors duration-150 ease-[var(--ease-out)] relative tap mt-3 text-xs hover:underline"
+              className="transition-colors duration-fast ease-out relative tap mt-3 text-xs hover:underline"
               style={{ color: S.muted }}>
               {t("settings.forgotLink")}
             </button>
@@ -851,7 +851,7 @@ export default function SettingsPage() {
                   width: 46,
                   height: 28,
                   background: remindersEnabled ? S.primary : S.border,
-                  transition: "background-color 250ms ease",
+                  transition: "background-color var(--dur-base) var(--ease-out)",
                 }}>
                 <span
                   className="absolute top-1 left-1 rounded-full"
@@ -861,7 +861,7 @@ export default function SettingsPage() {
                     background: remindersEnabled ? S.primaryDark : S.bg,
                     transform: remindersEnabled ? "translateX(18px)" : "translateX(0)",
                     // Springy slide: slight overshoot on the knob, quick color fade.
-                    transition: "transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 200ms ease",
+                    transition: "transform var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out)",
                   }} />
               </button>
             )}
@@ -1059,7 +1059,7 @@ export default function SettingsPage() {
               <div className="flex gap-3">
                 <button onClick={deleteAccount}
                   disabled={deleteInput !== "DELETE" || deletingAccount}
-                  className="transition-colors duration-150 ease-[var(--ease-out)] rounded-lg px-5 py-2.5 text-sm font-medium disabled:opacity-40"
+                  className="transition-colors duration-fast ease-out rounded-lg px-5 py-2.5 text-sm font-medium disabled:opacity-40"
                   style={{ background: "#F87171", color: "#fff" }}>
                   {deletingAccount ? t("settings.deleting") : t("settings.confirmDelete")}
                 </button>

@@ -121,7 +121,7 @@ function SoundWave({ active }: { active: boolean }) {
             width: 3,
             height: active ? `${h * 2}px` : "4px",
             background: `color-mix(in srgb, var(--primary) ${active ? 80 : 30}%, transparent)`,
-            transition: "height 0.15s ease",
+            transition: "height var(--dur-fast) var(--ease-out)",
             animation: active ? `soundBar 0.6s ease-in-out ${i * 0.05}s infinite alternate` : "none",
           }}
         />
@@ -1262,7 +1262,7 @@ Cover these, in order: ${topics.join(", ")}`;
                 {subjectLabel}
               </span>
             </span>
-            <span aria-hidden style={{ color: S.muted, transition: "transform 0.2s", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>
+            <span aria-hidden style={{ color: S.muted, transition: "transform var(--dur-fast) var(--ease-out)", transform: packMenuOpen ? "rotate(180deg)" : "none" }}>▾</span>
           </button>
 
           {packMenuOpen && (
@@ -1398,7 +1398,7 @@ Cover these, in order: ${topics.join(", ")}`;
             voice, and a live region on that list would say all of it a second
             time, over the top of itself. */}
         <div className="text-center space-y-2 max-w-xs">
-          <p role="status" className="text-sm font-medium" style={{ color: phase === "listening" ? S.primary : S.muted, transition: "color 0.3s" }}>
+          <p role="status" className="text-sm font-medium" style={{ color: phase === "listening" ? S.primary : S.muted, transition: "color var(--dur-base) var(--ease-out)" }}>
             {statusText}
           </p>
           {transcript && (

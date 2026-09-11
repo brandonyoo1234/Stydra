@@ -610,7 +610,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
   const bottomRef = useScrollAnchor(messages, !collapsed);
 
   return (
-    <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-300 hidden md:flex safe-top safe-right"
+    <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-slow hidden md:flex safe-top safe-right"
       style={{ width: railBand(collapsed), background: S.surface, borderLeft: `1px solid ${S.border}` }}>
 
       {/* The triangle is the whole of this button. Without a name it is
@@ -910,7 +910,7 @@ function MobileAISheet({ tutor, open, onClose }: {
         aria-modal="true"
         aria-label={t("tutor.title")}
         inert={!open}
-        className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col transition-transform duration-300 rounded-t-2xl overflow-hidden safe-sides"
+        className="fixed bottom-0 left-0 right-0 z-50 md:hidden flex flex-col transition-transform duration-slow rounded-t-2xl overflow-hidden safe-sides"
         style={{
           transform: open ? "translateY(0)" : "translateY(100%)",
           background: S.surface,

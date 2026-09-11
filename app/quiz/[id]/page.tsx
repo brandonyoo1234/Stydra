@@ -585,7 +585,7 @@ function QuizScreen({ id }: { id: string }) {
 
                 return (
                   <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null}
-                    className="transition-colors duration-150 ease-[var(--ease-out)] w-full rounded-lg px-4 py-3 text-left"
+                    className="transition-colors duration-fast ease-out w-full rounded-lg px-4 py-3 text-left"
                     style={{ background: bgColor, border: `1px solid ${borderColor}`, color: textColor, cursor: selected !== null ? "default" : "pointer" }}>
                     <div className="flex items-center gap-3">
                       <div className="mono h-6 w-6 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0"

@@ -2290,7 +2290,7 @@ export default function TryPage() {
           and these exist so a stranger who wonders can find them, not so
           anyone scrolls past them. */}
       <footer
-        className="relative mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 sm:px-6 pb-8 text-xs"
+        className="relative mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-1 gap-y-1 px-4 sm:px-6 pb-8 text-xs"
         style={{ color: S.muted }}
       >
         {/* The one way from this page to a price. /upgrade is behind the
@@ -2303,15 +2303,15 @@ export default function TryPage() {
             and in the footer's voice, deliberately — the signup under the
             cards is what the campaign optimises on and nothing here is allowed
             to compete with it. */}
-        <Link href="/#pricing" prefetch={false} className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
+        <Link href="/#pricing" prefetch={false} className="inline-flex min-h-11 items-center px-2 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("landing.nav.pricing")}
         </Link>
         <span aria-hidden>·</span>
-        <Link href="/privacy" prefetch={false} className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
+        <Link href="/privacy" prefetch={false} className="inline-flex min-h-11 items-center px-2 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("landing.footer.privacy")}
         </Link>
         <span aria-hidden>·</span>
-        <Link href="/terms" prefetch={false} className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
+        <Link href="/terms" prefetch={false} className="inline-flex min-h-11 items-center px-2 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("landing.footer.terms")}
         </Link>
         <span aria-hidden>·</span>
@@ -2320,7 +2320,7 @@ export default function TryPage() {
             honouring the hash. The advert's traffic is the traffic whose
             pixel data this section is about, so the way to it is one tap
             from the screen they land on. */}
-        <a href="/privacy#choices" className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
+        <a href="/privacy#choices" className="inline-flex min-h-11 items-center px-2 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("common.privacyChoices")}
         </a>
       </footer>

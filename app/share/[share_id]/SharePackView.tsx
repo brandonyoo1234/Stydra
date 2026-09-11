@@ -33,7 +33,7 @@ function FlashcardItem({ question, answer }: Flashcard) {
     // being a flashcard at all.
     <button type="button" onClick={() => setFlipped((prev) => !prev)} aria-expanded={flipped}
       className="h-48 w-full [perspective:1000px] text-left">
-      <div className={`relative h-full w-full rounded-xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+      <div className={`relative h-full w-full rounded-xl transition-transform duration-base ease-out [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
         style={{ border: LINE }}>
         <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>

@@ -16,7 +16,7 @@ import type { Metadata } from "next";
  */
 export const metadata: Metadata = {
   title: "Quiz yourself",
-  description: "Pick a pack and get quizzed on what's in it.",
+  description: "Pick a pack and get quizzed on what’s in it.",
   robots: { index: false, follow: false },
 };
 

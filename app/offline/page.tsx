@@ -16,7 +16,7 @@ export const metadata = {
   ...failureMeta({
     title: "Page unavailable",
     description:
-      "Stydra couldn't reach the network for this page. Check your connection and try again — work that finished saving is still on the server.",
+      "Stydra couldn’t reach the network for this page. Check your connection and try again — work that finished saving is still on the server.",
   }),
   robots: { index: false, follow: false },
 };

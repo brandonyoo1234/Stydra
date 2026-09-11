@@ -588,7 +588,7 @@ export default function PodcastPage() {
                 {!audioBlocked && (
                 <>
                 <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
-                  <div className="h-1.5 rounded-full transition-all duration-300"
+                  <div className="h-1.5 rounded-full transition-[width] duration-base"
                     style={{ width: `${progress}%`, background: S.primary }} />
                 </div>
                 <div className="flex justify-between text-xs mt-1 tnum" style={{ color: S.muted }}>
