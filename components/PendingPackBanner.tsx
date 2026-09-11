@@ -52,44 +52,17 @@ export default function PendingPackBanner({ accountCreated }: { accountCreated: 
   if (!pack) return null;
 
   return (
-    <div
-      className="relative mb-8 rounded-2xl p-5 sm:p-6 overflow-hidden"
-      style={{
-        background: "color-mix(in srgb, var(--primary) 8%, var(--surface))",
-        border: "1px solid color-mix(in srgb, var(--primary) 35%, transparent)",
-      }}
-    >
-      <div
-        className="pointer-events-none absolute inset-0"
-        aria-hidden
-        style={{ background: "radial-gradient(420px 200px at 100% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }}
-      />
-      <div className="relative flex items-start gap-4">
-        <div
-          className="hidden sm:flex h-11 w-11 rounded-xl items-center justify-center shrink-0"
-          style={{
-            background: "color-mix(in srgb, var(--primary) 14%, transparent)",
-            border: "1px solid color-mix(in srgb, var(--primary) 35%, transparent)",
-          }}
-        >
-          <Icon name="book" aria-hidden size={20} color="var(--primary)" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <h2 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
-            {t("growth.pending.heading")}
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
-            {t("growth.pending.body", { title: pack.title, count: pack.count })}
-          </p>
-          <Link
-            href="/claim"
-            className="btn-glow mt-4 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
-            style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
-          >
-            {t("growth.pending.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
-          </Link>
-        </div>
-      </div>
+    <div className="panel-quiet mb-8 p-5 sm:p-6">
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold" style={{ color: S.text }}>
+        <Icon name="book" size={16} weight={2} aria-hidden style={{ color: S.primary }} />
+        {t("growth.pending.heading")}
+      </h2>
+      <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.prose }}>
+        {t("growth.pending.body", { title: pack.title, count: pack.count })}
+      </p>
+      <Link href="/claim" className="btn-glow mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm">
+        {t("growth.pending.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
+      </Link>
     </div>
   );
 }

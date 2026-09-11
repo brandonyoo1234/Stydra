@@ -290,7 +290,7 @@ test("every allowance the app meters is one the contract states", () => {
 
 test("the Terms render the rows instead of writing them down", () => {
   const page = withoutComments(src(TERMS));
-  assert.ok(page.includes("Subscriptions and Payments"), "section 5 is gone");
+  assert.ok(page.includes("Subscriptions and payments"), "section 5 is gone");
   assert.match(page, /import \{[^}]*\bPLAN_CONTRACT\b[^}]*\} from "@\/lib\/plan"/);
   assert.ok(page.includes("PLAN_CONTRACT.map("), "the plan rows are not rendered from the table");
   assert.deepEqual(

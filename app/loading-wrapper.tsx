@@ -55,50 +55,29 @@ function LoadingScreen({ exiting }: { exiting: boolean }) {
       }}
       aria-hidden={exiting}
     >
-      {/* Theme-tinted aurora glow */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        aria-hidden
-        style={{
-          background: `radial-gradient(440px 440px at 32% 36%, color-mix(in srgb, var(--primary) 13%, transparent), transparent 70%),
-            radial-gradient(400px 400px at 68% 64%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%)`,
-          animation: "splashAurora 3s ease-in-out infinite",
-        }}
-      />
-
-      <div className="relative flex flex-col items-center">
-        {/* Logo + expanding pulse rings */}
-        <div className="relative">
-          {[0, 0.55].map((delay) => (
-            <span
-              key={delay}
-              className="absolute inset-0 rounded-3xl"
-              aria-hidden
-              style={{
-                border: "1.5px solid color-mix(in srgb, var(--primary) 50%, transparent)",
-                animation: `splashRing 1.7s cubic-bezier(0.22,1,0.36,1) ${delay}s infinite`,
-              }}
-            />
-          ))}
-          <div
-            role="img"
-            aria-label="Stydra"
-            className="rounded-3xl"
-            style={{
-              width: 140,
-              height: 140,
-              backgroundImage: "var(--logo)",
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              boxShadow: "0 24px 80px -20px color-mix(in srgb, var(--primary) 55%, transparent)",
-              animation: "splashLogoIn 0.7s cubic-bezier(0.22,1,0.36,1) both",
-            }}
-          />
-        </div>
+      <div className="flex flex-col items-center">
+        {/* The logo, at rest. It used to sit inside two expanding rings under
+            a tinted aurora, with a coloured glow under it: four animations and
+            a decorative wash for a screen that is on for under a second, and
+            the single loudest thing in the app. What is left is the mark, the
+            name and the bar that says something is still loading. */}
+        <div
+          role="img"
+          aria-label="Stydra"
+          className="rounded-2xl"
+          style={{
+            width: 112,
+            height: 112,
+            backgroundImage: "var(--logo)",
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            animation: "splashLogoIn 0.5s var(--ease-out) both",
+          }}
+        />
 
         <p
-          className="font-display mt-7 text-2xl font-bold tracking-tight"
-          style={{ color: S.text, animation: "splashRise 0.6s cubic-bezier(0.22,1,0.36,1) 0.25s both" }}
+          className="font-display mt-6 text-xl font-bold tracking-tight"
+          style={{ color: S.text, animation: "splashRise 0.45s var(--ease-out) 0.15s both" }}
         >
           Stydra
         </p>
@@ -109,7 +88,7 @@ function LoadingScreen({ exiting }: { exiting: boolean }) {
           aria-hidden
           style={{
             background: "color-mix(in srgb, var(--primary) 18%, transparent)",
-            animation: "splashRise 0.6s cubic-bezier(0.22,1,0.36,1) 0.4s both",
+            animation: "splashRise 0.45s var(--ease-out) 0.3s both",
           }}
         >
           <span
@@ -520,7 +499,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
           so the next Tab resumes at the top of the nav: exactly the block this
           exists to bypass. */}
       <a href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] rounded-full px-4 py-2 text-sm font-medium"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] rounded-lg px-4 py-2 text-sm font-medium"
         style={{ background: S.primary, color: S.primaryDark }}>
         {t("common.skipToContent")}
       </a>

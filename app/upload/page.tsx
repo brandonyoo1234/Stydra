@@ -1043,10 +1043,9 @@ function UploadForm() {
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-xl font-semibold">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
           {t("upload.myPacks")}
         </Link>
       </nav>
@@ -1057,8 +1056,8 @@ function UploadForm() {
         {!hasContent && !streaming && (
           <>
             <div className="mb-8">
-              <h1 className="text-3xl font-semibold tracking-tight">{t("upload.heading")}</h1>
-              <p className="mt-2 text-sm" style={{ color: S.muted }}>
+              <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("upload.heading")}</h1>
+              <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
                 {t("upload.headingSub")}
               </p>
               {usage && (
@@ -1077,7 +1076,7 @@ function UploadForm() {
                 the answer to "why am I looking at this", which is the question
                 they have before they have any other. */}
             {carryLost && (
-              <div className="mb-6 rounded-2xl px-4 py-3" style={CARRY_NOTICE}>
+              <div className="mb-6 rounded-xl px-4 py-3" style={CARRY_NOTICE}>
                 <p role="status" className="text-sm" style={CARRY_TEXT}>{t("upload.carryLost")}</p>
                 {/* The same offer as the last screen of signup, and the same
                     component so it stays the same offer. They came here for a
@@ -1099,11 +1098,11 @@ function UploadForm() {
                 a browser that dropped it. No ready-made pack either — they
                 came holding cards, and the box is right below. */}
             {carryNotYours && (
-              <div className="mb-6 rounded-2xl px-4 py-3" style={CARRY_NOTICE}>
+              <div className="mb-6 rounded-xl px-4 py-3" style={CARRY_NOTICE}>
                 <p className="text-sm font-semibold" style={CARRY_TEXT}>{t("upload.carryNotYoursHeading")}</p>
                 <p role="status" className="mt-1 text-sm" style={CARRY_TEXT}>{t("upload.carryNotYours")}</p>
-                <button onClick={() => void copyStashedCards()} style={{ background: S.primary, color: S.primaryDark }}
-                  className="btn-glow mt-3 rounded-full px-5 py-2 text-sm font-semibold">{carryCopyLabel}</button>
+                <button onClick={() => void copyStashedCards()}
+                  className="btn-glow px-5 py-2.5 mt-3 text-sm">{carryCopyLabel}</button>
               </div>
             )}
 
@@ -1114,10 +1113,7 @@ function UploadForm() {
                 { key: "youtube", label: t("upload.tabYoutube") },
               ] as const).map((m) => (
                 <button key={m.key} onClick={() => { setMode(m.key); setError(null); }}
-                  className="rounded-full px-4 py-2 text-sm font-medium transition"
-                  style={mode === m.key
-                    ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
-                    : { border: `1px solid ${S.border}`, color: S.accent }}>
+                  className={`${mode === m.key ? "btn-glow" : "btn-ghost"} px-4 py-2 text-sm`}>
                   {m.label}
                 </button>
               ))}
@@ -1134,7 +1130,7 @@ function UploadForm() {
                 <textarea id="upload-notes" value={notes} onChange={(e) => setNotes(e.target.value)}
                   placeholder={t("upload.notesPlaceholder")}
                   aria-describedby="upload-notes-hint"
-                  className="min-h-64 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none"
+                  className="min-h-64 w-full resize-y rounded-lg p-4 text-base leading-relaxed outline-none"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
                 {/* Stacked on phones: side by side, the primary CTA in this app
                     got squeezed into two wrapped lines at 375px, and longer
@@ -1155,8 +1151,7 @@ function UploadForm() {
                           : t("upload.minChars", { min: NOTES_MIN_CHARS })}
                   </p>
                   <button onClick={handleGenerate} disabled={streaming || !canGenerate(notes)}
-                    className="btn-glow w-full sm:w-auto rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    className="btn-glow px-5 py-2.5 w-full sm:w-auto text-sm disabled:opacity-60">
                     {t("upload.generateBtn")}
                   </button>
                 </div>
@@ -1188,7 +1183,7 @@ function UploadForm() {
                     e.target.value = "";
                   }} />
                 <label htmlFor="upload-file"
-                  className="block rounded-2xl p-12 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
+                  className="transition-colors duration-150 ease-[var(--ease-out)] block rounded-xl p-10 text-center cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
                   style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { e.preventDefault(); acceptFiles(e.dataTransfer.files); }}>
@@ -1197,7 +1192,7 @@ function UploadForm() {
                       was a third spelling of it, and it answers yes for formats
                       the vision route will not take and no for the `image/jpg`
                       a great many phones report. */}
-                  <Icon name={uploadFileKind(docFiles) === "photos" ? "image" : "doc"} size={38} weight={1.4} className="mb-3 mx-auto" style={{ color: S.primary }} />
+                  <Icon name={uploadFileKind(docFiles) === "photos" ? "image" : "doc"} size={28} weight={1.5} className="mb-3 mx-auto" style={{ color: S.muted }} />
                   {docFiles.length === 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
@@ -1225,7 +1220,7 @@ function UploadForm() {
                     two reasons have different answers: upload the other decks
                     separately, versus this screen cannot read that at all. */}
                 {ignored.length > 0 && (
-                  <div className="mt-4 rounded-2xl px-4 py-3 text-left"
+                  <div className="mt-4 rounded-xl px-4 py-3 text-left"
                     style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                     {(["extra", "kind"] as const).map((why) => {
                       const names = ignoredFor(ignored, why).map((f) => f.name);
@@ -1252,8 +1247,7 @@ function UploadForm() {
                 )}
                 {docFiles.length > 0 && (
                   <button onClick={extractFromFiles} disabled={extracting}
-                    className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    className="btn-glow px-5 py-2.5 mt-4 text-sm disabled:opacity-60">
                     {extracting ? t("upload.extracting") : t("upload.extractGenerate")}
                   </button>
                 )}
@@ -1262,21 +1256,20 @@ function UploadForm() {
 
             {mode === "youtube" && (
               <div>
-                <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <label htmlFor="upload-youtube-url" className="block text-sm font-medium mb-2" style={{ color: S.accent }}>{t("upload.youtubeLabel")}</label>
+                <div className="panel p-5">
+                  <label htmlFor="upload-youtube-url" className="label mb-2 block">{t("upload.youtubeLabel")}</label>
                   <input type="text" id="upload-youtube-url" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)}
                     inputMode="url"
                     {...NOT_A_SENTENCE}
                     enterKeyHint="go"
                     onKeyDown={(e) => { if (isSubmitEnter(e)) void extractFromYoutube(); }}
                     placeholder={t("upload.youtubePlaceholder")}
-                    className="w-full rounded-xl px-4 py-3 text-sm outline-none"
+                    className="w-full rounded-lg px-4 py-2.5 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
                   <p className="mt-2 text-xs" style={{ color: S.muted }}>{t("upload.youtubeHint")}</p>
                 </div>
                 <button onClick={extractFromYoutube} disabled={extracting || !youtubeUrl.trim()}
-                  className="mt-4 rounded-full px-8 py-3.5 text-base font-medium transition disabled:opacity-60"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  className="btn-glow px-5 py-2.5 mt-4 text-sm disabled:opacity-60">
                   {extracting ? t("upload.fetchingTranscript") : t("upload.extractGenerate")}
                 </button>
               </div>
@@ -1288,7 +1281,7 @@ function UploadForm() {
                 will not notice the transcription stops mid-sentence until
                 they've already made a pack out of it. */}
             {cutShort && (
-              <div className="mt-4 rounded-2xl px-4 py-3"
+              <div className="mt-4 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{t("uploads.partial")}</p>
               </div>
@@ -1307,7 +1300,7 @@ function UploadForm() {
                 set by the same call that wrote the words, so the amber box
                 cannot outlive the sentence that earned it. */}
             {error && quota && (
-              <div className="mt-4 rounded-2xl px-4 py-3"
+              <div className="mt-4 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
                 {/* Unchanged, and still the only place `upgrade_shown` is
@@ -1317,7 +1310,7 @@ function UploadForm() {
               </div>
             )}
             {error && !quota && (
-              <div className="mt-4 rounded-2xl px-4 py-3"
+              <div className="mt-4 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               </div>
@@ -1347,13 +1340,10 @@ function UploadForm() {
           <>
             {/* Live streaming banner — cards appear underneath as the AI writes them */}
             {streaming && (
-              <div className="mb-8 rounded-2xl p-5 flex items-center gap-4 relative overflow-hidden"
+              <div className="mb-8 flex items-center gap-3 rounded-xl px-4 py-3.5"
                 style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <div className="h-10 w-10 rounded-full flex items-center justify-center shrink-0"
-                  style={{ background: "color-mix(in srgb, var(--primary) 22%, var(--bg))" }}>
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
-                    style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
-                </div>
+                <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-t-transparent"
+                  style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold" style={{ color: S.text }}>
                     {flashcards.length > 0
@@ -1364,7 +1354,7 @@ function UploadForm() {
                           ? t("upload.streamGuide")
                           : t("upload.streamReading")}
                   </p>
-                  <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+                  <p className="label tnum mt-0.5">
                     {t("upload.streamCounts", {
                       steps: studyGuide.length,
                       concepts: keyConcepts.length,
@@ -1377,57 +1367,46 @@ function UploadForm() {
 
             {/* Celebration banner */}
             {saved && packId && !streaming && (
-              <div className="mb-8 rounded-2xl p-6 relative overflow-hidden"
+              <div className="mb-8 rounded-xl p-5"
                 style={{ background: "color-mix(in srgb, var(--primary) 14%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                {/* Subtle glow */}
-                <div className="absolute -top-10 -right-10 h-32 w-32 rounded-full pointer-events-none"
-                  style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 20%, transparent), transparent 70%)" }} />
+                <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>
+                  {t("upload.readyTitle")}
+                </h2>
+                <p className="tnum mt-1 mb-5 text-sm" style={{ color: S.prose }}>
+                  <span style={{ color: S.primary }}>{t("upload.readyCards", { count: flashcards.length })}</span>
+                  {" · "}
+                  <span style={{ color: S.primary }}>{t("upload.readySteps", { count: studyGuide.length })}</span>
+                  {" · "}
+                  <span style={{ color: S.primary }}>{t("upload.readyConcepts", { count: keyConcepts.length })}</span>
+                </p>
 
-                <div className="relative">
-                  <div className="flex items-center gap-3 mb-1">
-                    <Icon name="burst" size={25} />
-                    <h2 className="text-lg font-semibold" style={{ color: S.text }}>
-                      {t("upload.readyTitle")}
-                    </h2>
-                  </div>
-                  <p className="text-sm mb-5 ml-9" style={{ color: S.muted }}>
-                    <span style={{ color: S.primary }}>{t("upload.readyCards", { count: flashcards.length })}</span>
-                    {" · "}
-                    <span style={{ color: S.primary }}>{t("upload.readySteps", { count: studyGuide.length })}</span>
-                    {" · "}
-                    <span style={{ color: S.primary }}>{t("upload.readyConcepts", { count: keyConcepts.length })}</span>
+                {/* Under the counts, not over the buttons: the pack is still
+                    the thing they came for and "Start studying" stays the
+                    loudest control on the screen. The number is PLAN_CARDS's
+                    because the generator's own instruction is, word for word,
+                    "build exactly ${target} flashcards" with target =
+                    cardTarget(plan) — so this is what the same notes on Pro
+                    would have produced, not an estimate of it. */}
+                {offersUpgrade && (
+                  <p className="mb-5 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
+                    {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
+                    <CheckoutLink plan="pro" userId={userId} email={userEmail}
+                      className="relative tap underline underline-offset-4"
+                      style={{ color: S.primary }}>
+                      {t("common.upgradePro")}
+                    </CheckoutLink>
                   </p>
+                )}
 
-                  {/* Under the counts, not over the buttons: the pack is still
-                      the thing they came for and "Start studying" stays the
-                      loudest control on the screen. The number is PLAN_CARDS's
-                      because the generator's own instruction is, word for word,
-                      "build exactly ${target} flashcards" with target =
-                      cardTarget(plan) — so this is what the same notes on Pro
-                      would have produced, not an estimate of it. */}
-                  {offersUpgrade && (
-                    <p className="text-sm mb-5 ml-9" style={{ color: S.muted }}>
-                      {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
-                      <CheckoutLink plan="pro" userId={userId} email={userEmail}
-                        className="relative tap font-medium underline underline-offset-2"
-                        style={{ color: S.primary }}>
-                        {t("common.upgradePro")}
-                      </CheckoutLink>
-                    </p>
-                  )}
-
-                  <div className="flex gap-3 flex-wrap ml-9">
-                    <Link href={`/pack/${packId}`}
-                      className="btn-glow rounded-full px-5 py-2.5 text-sm font-semibold transition"
-                      style={{ background: S.primary, color: S.primaryDark }}>
-                      {t("pack.startStudying")} →
-                    </Link>
-                    <Link href={`/quiz/${packId}`}
-                      className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                      {t("upload.takeQuiz")}
-                    </Link>
-                  </div>
+                <div className="flex gap-3 flex-wrap">
+                  <Link href={`/pack/${packId}`}
+                    className="btn-glow px-5 py-2.5 text-sm">
+                    {t("pack.startStudying")}
+                  </Link>
+                  <Link href={`/quiz/${packId}`}
+                    className="btn-ghost px-5 py-2.5 text-sm">
+                    {t("upload.takeQuiz")}
+                  </Link>
                 </div>
               </div>
             )}
@@ -1439,7 +1418,7 @@ function UploadForm() {
                 first thing to say. Waits for the stream to end so it doesn't
                 appear beside a spinner still claiming to be writing. */}
             {truncated && !streaming && (
-              <div className="mb-8 rounded-2xl px-4 py-3"
+              <div className="mb-8 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
                   {t("upload.noticeTruncated")}
@@ -1451,19 +1430,17 @@ function UploadForm() {
                 save is never silent. One tap retries the insert. Hidden while
                 streaming (the pack only saves once generation finishes). */}
             {!saved && !streaming && (
-              <div className="mb-8 rounded-2xl p-5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
+              <div className="mb-8 rounded-xl px-4 py-3.5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <div className="flex items-start gap-3">
-                  <span className="text-xl shrink-0" aria-hidden>⚠️</span>
                   <div className="flex-1">
                     <p className="text-sm font-semibold" style={{ color: "#F87171" }}>
                       {t("upload.notSavedTitle")}
                     </p>
-                    <p className="text-xs mt-1" style={{ color: S.muted }}>
+                    <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
                       {error ?? t("upload.notSavedBody")}
                     </p>
                     <button onClick={retrySave} disabled={retrying}
-                      className="mt-3 rounded-full px-4 py-2 text-xs font-semibold transition disabled:opacity-60"
-                      style={{ background: S.primary, color: S.primaryDark }}>
+                      className="btn-glow px-3 py-1.5 mt-3 text-xs disabled:opacity-60">
                       {retrying ? t("common.saving") : t("upload.retrySave")}
                     </button>
                   </div>
@@ -1490,23 +1467,22 @@ function UploadForm() {
                 first looked like nothing happened is the bug this panel is
                 here to stop. */}
             {editFailed && (
-              <div className="mb-8 rounded-2xl px-4 py-3"
+              <div className="mb-8 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>
                   {t("upload.editSaveFailed")}
                 </p>
                 <button onClick={saveEdits}
-                  className="mt-3 rounded-full px-4 py-2 text-xs font-semibold transition"
-                  style={{ background: S.primary, color: S.primaryDark }}>
+                  className="btn-glow px-3 py-1.5 mt-3 text-xs">
                   {t("upload.retrySave")}
                 </button>
               </div>
             )}
 
-            <div className="flex items-center justify-between mb-8">
-              <div>
+            <div className="mb-8 flex items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
                 <input value={title} onChange={(e) => setTitle(e.target.value)} onBlur={saveEdits} aria-label={t("common.packTitle")}
-                  className="field-display text-3xl font-semibold tracking-tight bg-transparent border-none outline-none w-full"
+                  className="field-display font-display text-3xl sm:text-4xl font-bold bg-transparent border-none outline-none w-full"
                   style={{ color: S.text }} />
               </div>
               <button
@@ -1521,17 +1497,16 @@ function UploadForm() {
                   setConfirmNew(false);
                   setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
                 }}
-                className="rounded-full px-4 py-2 text-sm transition shrink-0 ml-4"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                className="btn-ghost px-4 py-2 text-sm shrink-0">
                 {asking && confirmNew ? t("upload.newPackConfirm") : t("dashboard.newPack")}
               </button>
             </div>
 
             <section className="mb-10">
-              <h2 className="text-xl font-semibold mb-4">{t("upload.stepByStepHeading")}</h2>
-              <div className="space-y-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.stepByStepHeading")}</h2>
+              <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                 {studyGuide.map((step, i) => (
-                  <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
+                  <div key={i} className="py-4">
                     {editingStep === i ? (
                       <div className="space-y-2">
                         <input value={step.heading} aria-label={t("common.stepHeading")}
@@ -1540,11 +1515,11 @@ function UploadForm() {
                           style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                         <textarea value={step.content} aria-label={t("common.stepContent")}
                           onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], content: e.target.value }; setStudyGuide(u); }}
-                          className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
+                          className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={3} />
                         <button onClick={() => { setEditingStep(null); saveEdits(); }}
-                          className="rounded-full px-3 py-1 text-xs font-medium"
-                          style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
+                          className="btn-glow px-3 py-1.5 text-xs"
+                          >{t("upload.save")}</button>
                       </div>
                     ) : (
                       // A real <button>, not a clickable <div>: this is the only
@@ -1553,10 +1528,10 @@ function UploadForm() {
                       // Children are <span className="block"> because <p> is not
                       // valid content inside a button.
                       <button type="button" onClick={() => setEditingStep(i)} className="w-full text-left cursor-pointer">
-                        <span className="block text-xs font-medium" style={{ color: S.primary }}>{t("upload.stepLabel", { n: step.step })}</span>
-                        <span className="block font-semibold mt-1" style={{ color: S.text }}>{step.heading}</span>
-                        <span className="block mt-1 text-sm" style={{ color: S.muted }}>{step.content}</span>
-                        <span className="block mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</span>
+                        <span className="label mono block" style={{ color: S.muted }}>{t("upload.stepLabel", { n: step.step })}</span>
+                        <span className="block text-lg font-semibold mt-1" style={{ color: S.text }}>{step.heading}</span>
+                        <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{step.content}</span>
+                        <span className="label block mt-2">{t("upload.clickToEdit")}</span>
                       </button>
                     )}
                   </div>
@@ -1565,10 +1540,10 @@ function UploadForm() {
             </section>
 
             <section className="mb-10">
-              <h2 className="text-xl font-semibold mb-4">{t("upload.keyConceptsHeading")}</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.keyConceptsHeading")}</h2>
+              <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                 {keyConcepts.map((concept, i) => (
-                  <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
+                  <div key={i} className="py-3">
                     {editingConcept === i ? (
                       <div className="space-y-2">
                         <input value={concept.term} aria-label={t("common.conceptTerm")}
@@ -1577,17 +1552,17 @@ function UploadForm() {
                           style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                         <textarea value={concept.definition} aria-label={t("common.conceptDefinition")}
                           onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], definition: e.target.value }; setKeyConcepts(u); }}
-                          className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
+                          className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                         <button onClick={() => { setEditingConcept(null); saveEdits(); }}
-                          className="rounded-full px-3 py-1 text-xs font-medium"
-                          style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
+                          className="btn-glow px-3 py-1.5 text-xs"
+                          >{t("upload.save")}</button>
                       </div>
                     ) : (
                       <button type="button" onClick={() => setEditingConcept(i)} className="w-full text-left cursor-pointer">
                         <span className="block font-semibold" style={{ color: S.text }}>{concept.term}</span>
-                        <span className="block mt-1 text-sm" style={{ color: S.muted }}>{concept.definition}</span>
-                        <span className="block mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</span>
+                        <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{concept.definition}</span>
+                        <span className="label block mt-2">{t("upload.clickToEdit")}</span>
                       </button>
                     )}
                   </div>
@@ -1596,33 +1571,33 @@ function UploadForm() {
             </section>
 
             <section>
-              <h2 className="text-xl font-semibold mb-4">{t("upload.flashcardsHeading")}</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.flashcardsHeading")}</h2>
+              <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                 {flashcards.map((card, i) => (
-                  <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}`, animation: "splashRise 0.35s ease both" }}>
+                  <div key={i} className="py-3">
                     {editingCard === i ? (
                       <div className="space-y-2">
                         <textarea value={card.question} aria-label={t("upload.question")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
                           placeholder={t("upload.question")}
-                          className="w-full text-sm font-medium bg-transparent rounded-xl p-2 outline-none resize-none"
+                          className="w-full text-sm font-medium bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
                         <textarea value={card.answer} aria-label={t("upload.answer")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
                           placeholder={t("upload.answer")}
-                          className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
+                          className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                         <button onClick={() => { setEditingCard(null); saveEdits(); }}
-                          className="rounded-full px-3 py-1 text-xs font-medium"
-                          style={{ background: S.primary, color: S.primaryDark }}>{t("upload.save")}</button>
+                          className="btn-glow px-3 py-1.5 text-xs"
+                          >{t("upload.save")}</button>
                       </div>
                     ) : (
                       <button type="button" onClick={() => setEditingCard(i)} className="w-full text-left cursor-pointer">
-                        <span className="block text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>{t("upload.question")}</span>
-                        <span className="block text-sm font-medium" style={{ color: S.text }}>{card.question}</span>
-                        <span className="block text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</span>
-                        <span className="block text-sm" style={{ color: S.muted }}>{card.answer}</span>
-                        <span className="block mt-2 text-xs" style={{ color: S.border }}>{t("upload.clickToEdit")}</span>
+                        <span className="label block mb-1" style={{ color: S.primary }}>{t("upload.question")}</span>
+                        <span className="block max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}>{card.question}</span>
+                        <span className="label block mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</span>
+                        <span className="block max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{card.answer}</span>
+                        <span className="label block mt-2">{t("upload.clickToEdit")}</span>
                       </button>
                     )}
                   </div>
@@ -1632,11 +1607,10 @@ function UploadForm() {
 
             {/* Bottom CTA */}
             {packId && (
-              <div className="mt-12 flex gap-3 justify-center">
+              <div className="mt-12 flex flex-wrap gap-3">
                 <Link href={`/pack/${packId}`}
-                  className="btn-glow rounded-full px-8 py-3.5 text-base font-semibold"
-                  style={{ background: S.primary, color: S.primaryDark }}>
-                  {t("pack.startStudying")} →
+                  className="btn-glow px-5 py-2.5 text-sm">
+                  {t("pack.startStudying")}
                 </Link>
               </div>
             )}

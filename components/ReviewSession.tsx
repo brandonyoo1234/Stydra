@@ -16,6 +16,9 @@ import { START, flipCard, rateCard, sessionProgress, type SessionState } from "@
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 import { Icon, type IconName } from "@/components/Icon";
 
+const LINE = `1px solid ${S.border}`;
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
 /** Named here because this is the component that consumes it. */
 export type SessionCard = QueuedCard;
@@ -263,7 +266,7 @@ export function ReviewSession({
   const notice = raised.writeFailed && (
     <p
       role="status"
-      className="mb-4 rounded-2xl px-4 py-3 text-sm"
+      className="mb-4 rounded-lg px-4 py-3 text-sm"
       style={{
         background: "color-mix(in srgb, #F87171 12%, var(--bg))",
         border: "1px solid #F87171",
@@ -304,7 +307,7 @@ export function ReviewSession({
    */
   const shortQueue = queueIncomplete && (
     <p
-      className="mb-4 rounded-2xl px-4 py-3 text-sm"
+      className="mb-4 rounded-lg px-4 py-3 text-sm"
       style={{
         background: "color-mix(in srgb, #F59E0B 12%, var(--bg))",
         border: "1px solid #F59E0B",
@@ -319,62 +322,56 @@ export function ReviewSession({
     return (
       <>
         <Confetti fire={confetti} onDone={() => setConfetti(false)} />
-        <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
-          style={{ background: S.surface, border: `1px solid ${S.primary}` }}>
-          <div className="absolute inset-0 pointer-events-none"
-            style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
-          <div className="relative">
-            <Icon name={completionIcon} size={56} weight={1.5} className="mx-auto mb-4" style={{ color: S.primary }} />
-            <h1 ref={doneRef} tabIndex={-1} className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>{completionTitle}</h1>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              {completionSubtitle
-                ? completionSubtitle(session)
-                : t("review.completeSub", { rated: session.rated, easy: session.easy })}
+        <div className="panel mt-12 p-8 text-center sm:p-10" style={{ borderColor: TINT_BORDER }}>
+          <Icon name={completionIcon} aria-hidden size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
+          <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{completionTitle}</h1>
+          <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+            {completionSubtitle
+              ? completionSubtitle(session)
+              : t("review.completeSub", { rated: session.rated, easy: session.easy })}
+          </p>
+          {/* The streak sentence, drawn here rather than left inside the
+              subtitle each page hands down. It used to be the tail of
+              `review.completeSub` — "Your streak is safe. 🔥" — printed
+              whatever the study-day write did, and a write that failed leaves
+              today's row missing while the streak the student is being
+              congratulated on is the one that breaks tomorrow.
+
+              Out here it can be answered. It is also the one claim on this
+              panel that belongs to the session rather than to the screen: the
+              weak-spots summary keeps the same day alive by the same write,
+              and had no way to say so at all.
+
+              Gated on having heard back, and not only on having an account.
+              A session of one card reaches this panel in the same tick the
+              write leaves, so drawing the line here unconditionally is
+              drawing whichever sentence the flags happen to read as before
+              anything has answered — and it defaulted to the congratulation.
+              Nothing at all is the honest thing to show for the half-second
+              the answer is outstanding; the line appears when there is one. */}
+          {userId && dayKnown && (
+            <p className="mt-1 text-sm" style={{ color: dayRecorded ? S.primary : "#F59E0B" }}>
+              {dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}
             </p>
-            {/* The streak sentence, drawn here rather than left inside the
-                subtitle each page hands down. It used to be the tail of
-                `review.completeSub` — "Your streak is safe. 🔥" — printed
-                whatever the study-day write did, and a write that failed leaves
-                today's row missing while the streak the student is being
-                congratulated on is the one that breaks tomorrow.
-
-                Out here it can be answered. It is also the one claim on this
-                panel that belongs to the session rather than to the screen: the
-                weak-spots summary keeps the same day alive by the same write,
-                and had no way to say so at all.
-
-                Gated on having heard back, and not only on having an account.
-                A session of one card reaches this panel in the same tick the
-                write leaves, so drawing the line here unconditionally is
-                drawing whichever sentence the flags happen to read as before
-                anything has answered — and it defaulted to the congratulation.
-                Nothing at all is the honest thing to show for the half-second
-                the answer is outstanding; the line appears when there is one. */}
-            {userId && dayKnown && (
-              <p className="mt-1 text-sm" style={{ color: dayRecorded ? S.primary : "#F59E0B" }}>
-                {dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}
-              </p>
-            )}
-            {/* Above the two tiles, not below them. `session.rated` counts what
-                this screen advanced past, not what Postgres kept, so the tiles
-                are the numbers this sentence is contradicting — reading it
-                afterwards is reading it too late. */}
-            <div className="mt-6 text-left">{shortQueue}{notice}</div>
-            <div className="mt-6 grid grid-cols-2 gap-3 max-w-xs mx-auto">
-              <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <p className="text-2xl font-bold" style={{ color: S.primary }}>{session.rated}</p>
-                <p className="text-xs" style={{ color: S.muted }}>{t("review.reviewed")}</p>
-              </div>
-              <div className="rounded-2xl p-4" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <p className="text-2xl font-bold" style={{ color: S.primary }}>{session.easy}</p>
-                <p className="text-xs" style={{ color: S.muted }}>{t("review.mastered")}</p>
-              </div>
+          )}
+          {/* Above the two tiles, not below them. `session.rated` counts what
+              this screen advanced past, not what Postgres kept, so the tiles
+              are the numbers this sentence is contradicting — reading it
+              afterwards is reading it too late. */}
+          <div className="mt-6 text-left">{shortQueue}{notice}</div>
+          <div className="mx-auto mt-6 grid max-w-xs grid-cols-2" style={{ borderTop: LINE, borderBottom: LINE }}>
+            <div className="py-3">
+              <p className="font-display tnum text-2xl font-bold" style={{ color: S.text }}>{session.rated}</p>
+              <p className="label mt-0.5">{t("review.reviewed")}</p>
             </div>
-            <a href="/dashboard" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
-              style={{ background: S.primary, color: S.primaryDark }}>
-              {t("review.backToDashboardArrow")}
-            </a>
+            <div className="py-3" style={{ borderLeft: LINE }}>
+              <p className="font-display tnum text-2xl font-bold" style={{ color: S.text }}>{session.easy}</p>
+              <p className="label mt-0.5">{t("review.mastered")}</p>
+            </div>
           </div>
+          <a href="/dashboard" className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
+            {t("review.backToDashboardArrow")}
+          </a>
         </div>
       </>
     );
@@ -387,24 +384,24 @@ export function ReviewSession({
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">{title}</h1>
             <p className="text-xs mt-0.5 flex flex-wrap items-center gap-2" style={{ color: S.muted }}>
               <span>{t("review.from")} <span style={{ color: S.accent }}>{card.packTitle}</span></span>
               {/* Said out loud, because otherwise the three rating buttons ask
                   how well you remembered something nobody has shown you yet,
                   and getting it wrong looks like your own failure. */}
               {card.isNew && (
-                <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide"
-                  style={{ background: "color-mix(in srgb, var(--primary) 14%, transparent)", border: `1px solid ${S.primary}`, color: S.primary }}>
+                <span className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                   {t("review.newCard")}
                 </span>
               )}
             </p>
           </div>
-          <span className="text-sm font-medium" style={{ color: S.primary }}>{current + 1} / {total}</span>
+          <span className="mono text-sm" style={{ color: S.muted }}>{current + 1} / {total}</span>
         </div>
-        <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
-          <div className="h-2 rounded-full transition-all duration-300"
+        <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
+          <div className="h-1.5 rounded-full"
             style={{ width: `${percent}%`, background: S.primary }} />
         </div>
       </div>
@@ -416,16 +413,16 @@ export function ReviewSession({
           screen reader reads the answer straight after the question and the
           card stops being a flashcard at all. */}
       <button type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full [perspective:1200px] text-left">
-        <div className={`relative h-72 sm:h-80 w-full rounded-3xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
-          <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden]"
+        <div className={`transition-transform duration-[240ms] ease-[var(--ease-out)] relative h-72 sm:h-80 w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
+          <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 sm:p-7 [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("review.question")}</span>
+            <span className="label" style={{ color: S.primary }}>{t("review.question")}</span>
             <p className="text-xl sm:text-2xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
             <span className="text-xs" style={{ color: S.muted }}>{t("review.flipHint")}</span>
           </div>
-          <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-3xl p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 sm:p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("review.answer")}</span>
+            <span className="label" style={{ color: S.primary }}>{t("review.answer")}</span>
             <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}>{card.answer}</p>
             <span className="text-xs" style={{ color: S.muted }}>{t("review.ratePrompt")}</span>
           </div>
@@ -443,28 +440,24 @@ export function ReviewSession({
       <div className="mt-6">
         {flipped ? (
           <div className="flex gap-3">
-            <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
-              style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
+            <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">
               {t("review.hard")} <span className="text-xs" aria-hidden>1</span>
             </button>
-            <button onClick={() => rate("medium")} aria-keyshortcuts="2" className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
-              style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>
+            <button onClick={() => rate("medium")} aria-keyshortcuts="2" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">
               {t("review.medium")} <span className="text-xs" aria-hidden>2</span>
             </button>
-            <button onClick={() => rate("easy")} aria-keyshortcuts="3" className="flex-1 rounded-2xl py-4 text-sm font-semibold transition"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+            <button onClick={() => rate("easy")} aria-keyshortcuts="3" className="btn-glow min-h-11 flex-1 px-4 py-2.5 text-sm">
               {t("review.easy")} <span className="text-xs" aria-hidden>3</span>
             </button>
           </div>
         ) : (
-          <button onClick={() => setSession(flipCard)} className="w-full rounded-2xl py-4 text-sm font-semibold transition"
-            style={{ background: S.primary, color: S.primaryDark }}>
+          <button onClick={() => setSession(flipCard)} className="btn-glow min-h-11 w-full px-5 py-2.5 text-sm">
             {t("review.showAnswer")}
           </button>
         )}
       </div>
 
-      <p className="mt-5 text-center text-xs" style={{ color: S.muted }}>
+      <p className="tnum mt-5 text-center text-xs" style={{ color: S.muted }}>
         {t("review.sessionFooter", { reviewed: session.rated, left })}
       </p>
     </div>

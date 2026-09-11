@@ -1,5 +1,35 @@
 @import "tailwindcss";
 
+/* ── Design tokens ────────────────────────────────────────────
+   Three radii, one easing, two durations. Controls (buttons, inputs, chips
+   that act) are 8px; a card that is a real container is 12px; a sheet or a
+   large panel is 16px. Nothing rounder. `rounded-full` is for avatars, dots
+   and progress bars.
+
+   --measure is one line length, and deliberately not in `ch`. A `ch` is the
+   advance of the digit zero, and in Geist the zero is 0.663em against an
+   average letter of 0.4513em, measured over 3,817 characters of this app's
+   own prose. So `max-w-[62ch]` reads as sixty-two characters and sets
+   ninety-two of them, a third past where line length stops helping. 31.5em
+   is seventy real characters, and being an em it tracks whatever size the
+   paragraph is set at.
+
+   Keep notes like this one outside the block. A comment sitting between two
+   declarations inside :root made Lightning CSS drop every declaration after
+   it — silently, and only in the compiled output, which is a bad way to lose
+   a token. */
+:root {
+  --r-control: 8px;
+  --r-card: 12px;
+  --r-panel: 16px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --measure: 31.5em;
+}
+
 /* ── Theme CSS custom properties ─────────────────────────────── */
 /* Default (Forest) — overridden by [data-theme="x"] on <html>   */
 /* These duplicate lib/themes.ts on purpose: the vars have to exist before any
@@ -224,7 +254,7 @@ html[data-lang="hi"] body {
 /* Display typeface for headlines */
 .font-display {
   font-family: var(--font-display), var(--font-geist-sans), var(--font-jp), var(--font-sc), var(--font-kr), system-ui, sans-serif;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
 /* Headlines, same reasoning as the body rules above. Bricolage has no Sinhala
@@ -297,12 +327,8 @@ html[data-lang="hi"] .font-display {
 
 /* ── Splash screen (theme-aware) ──────────────────────────── */
 @keyframes splashLogoIn {
-  0% { opacity: 0; transform: scale(0.72); filter: blur(10px); }
-  100% { opacity: 1; transform: scale(1); filter: blur(0); }
-}
-@keyframes splashRing {
-  0% { transform: scale(1); opacity: 0.5; }
-  85%, 100% { transform: scale(1.45); opacity: 0; }
+  0% { opacity: 0; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
 }
 @keyframes splashRise {
   0% { opacity: 0; transform: translateY(10px); }
@@ -312,60 +338,123 @@ html[data-lang="hi"] .font-display {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(310%); }
 }
-@keyframes splashAurora {
-  0%, 100% { opacity: 0.65; }
-  50% { opacity: 1; }
-}
 
-/* Gradient text — theme-aware, static (no animation = less "AI template") */
+/* Emphasis is a solid colour. The class name survives for the call sites;
+   the gradient did not: a gradient through display text is the most
+   recognisable template tell there is. */
 .text-gradient {
-  background: linear-gradient(100deg, var(--primary) 0%, var(--accent) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: var(--primary);
 }
 
-/* Primary button — a filled pill with a restrained lift on hover.
-   The fill, the label colour and the weight are declared here rather than left
-   to each caller. They used to be: the class carried only the shadow and the
-   transition, and every button that wanted to look like a button also passed
-   `style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}`.
-   Six call sites did. Six did not, and rendered as page-coloured text with a
-   faint glow behind it — including "Try it on your own notes" and "Try the free
-   demo", which are the only thing the five marketing pages are asking anyone to
-   do. Inline styles still win, so the callers that pass those values are
-   unaffected; the ones that don't now get the same button as everyone else. */
+/* ── Buttons ──────────────────────────────────────────────────
+   Two buttons, both rectangular, neither glowing. The fill, the label colour
+   and the weight are declared here rather than left to each caller (they used
+   to be, and six call sites forgot). The primary has a one-pixel highlight
+   along its top edge and a one-pixel shadow under it, which is what makes it
+   read as a control rather than a coloured rectangle; hover brightens the
+   fill, pressing sinks it a pixel. The secondary is a tinted surface with a
+   tinted border, in the text colour, so it reads as "also a button" and not
+   as a link in a box. Both keep !important on the hover fill because callers
+   that still set the colour inline would otherwise out-specify it. */
+.btn-glow,
+.btn-ghost {
+  border-radius: var(--r-control);
+  font-weight: 600;
+  line-height: 1.2;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
 .btn-glow {
+  border: 1px solid transparent;
   background: var(--primary);
   color: var(--primary-dark);
-  font-weight: 600;
-  box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--primary) 50%, transparent);
-  transition: box-shadow 0.25s ease, transform 0.2s ease, opacity 0.2s ease;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 24%, transparent),
+    0 1px 2px color-mix(in srgb, black 30%, transparent);
 }
 .btn-glow:hover {
-  box-shadow: 0 12px 32px -10px color-mix(in srgb, var(--primary) 65%, transparent);
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--primary) 86%, white) !important;
 }
 .btn-glow:active {
-  transform: translateY(0) scale(0.99);
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 transparent;
 }
-
-/* Ghost / outline button — the secondary CTA next to .btn-glow. Same story: the
-   border and the label colour are the button, so they live with the class. The
-   hover rule keeps its !important because a caller that sets the border inline
-   would otherwise out-specify it. */
 .btn-ghost {
-  border: 1px solid var(--border);
-  color: var(--accent);
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  color: var(--text);
 }
 .btn-ghost:hover {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--border)) !important;
-  background-color: color-mix(in srgb, var(--primary) 7%, transparent);
+  background: color-mix(in srgb, var(--text) 8%, transparent) !important;
+  border-color: color-mix(in srgb, var(--text) 24%, transparent) !important;
 }
 .btn-ghost:active {
-  transform: scale(0.98);
+  transform: translateY(1px);
+}
+
+/* ── Surfaces, rows, labels ───────────────────────────────────
+   A .panel is a real container: a form, a pack, a question. A list of like
+   things is .rows: hairlines between them, no boxes. Never a panel inside a
+   panel. */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+}
+/* A floating list: the popover's own surface, a hairline and a short,
+   defined shadow so it separates from the page without glowing. */
+.pop {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: 0 4px 8px -2px color-mix(in srgb, black 25%, transparent);
+}
+.panel-quiet {
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+}
+.rows > * + * {
+  border-top: 1px solid var(--border);
+}
+.label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+/* ── Scroll reveal ────────────────────────────────────────────
+   Visible by default: the animation only exists where the browser can drive
+   it from the scroll position, and only for people who have not asked for
+   reduced motion. Nothing is ever hidden waiting for an observer. */
+.rise {
+  opacity: 1;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 200px;
+    }
+  }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ── Hit area ─────────────────────────────────────────────────

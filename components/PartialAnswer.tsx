@@ -23,7 +23,7 @@ import { useI18n } from "@/app/language-provider";
 export function PartialAnswer() {
   const { t } = useI18n();
   return (
-    <p className="text-xs leading-relaxed mt-3" style={{ color: S.muted }}>
+    <p className="mt-3 text-sm leading-relaxed" style={{ color: S.prose }}>
       {t("errors.partialAnswer")}
     </p>
   );

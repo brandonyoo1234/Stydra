@@ -14,6 +14,9 @@ import { authCheckResult } from "@/lib/auth-screen";
 import { Icon } from "@/components/Icon";
 
 
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
 const TYPES = [
   { key: "idea", labelKey: "feedback.typeIdea" },
   { key: "bug", labelKey: "feedback.typeBug" },
@@ -210,45 +213,37 @@ export default function FeedbackPage() {
             straight at /dashboard, and the gate bounces that to /auth — so the
             back button out of the app's one support channel was a sign-in form.
             See lib/protected-routes.ts. */}
-        <Link href={backToAppHref(Boolean(userId))} className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href={backToAppHref(Boolean(userId))} className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
           {t("feedback.back")}
         </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-6 pb-24 pt-6">
         {sent ? (
-          <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.primary}` }}>
-            <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 60%)" }} />
-            <div className="relative">
-              <Icon name="burst" size={48} weight={1.3} className="mb-4 mx-auto" style={{ color: S.primary }} />
-              <h1 ref={thanksRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
-                {t("feedback.thankYou")}
-              </h1>
-              <p className="mt-2 text-sm max-w-sm mx-auto" style={{ color: S.muted }}>
-                {t("feedback.thankYouSub")}
-              </p>
-              <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
-                {/* The label moves with the destination. "Back to studying" is
-                    a promise to somebody who has material to go back to; for a
-                    stranger who wrote in from the footer it named a place they
-                    have never been and delivered a sign-in wall instead. */}
-                <Link href={backToAppHref(Boolean(userId))} className="rounded-full px-6 py-3 text-sm font-semibold"
-                  style={{ background: S.primary, color: S.primaryDark }}>
-                  {userId ? t("feedback.backToStudying") : t("common.backHome")}
-                </Link>
-                <button onClick={() => { setSent(false); setMessage(""); }}
-                  className="rounded-full px-6 py-3 text-sm font-medium"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("feedback.sendAnother")}</button>
-              </div>
+          <div className="panel mt-12 p-8 text-center sm:p-10">
+            <Icon name="burst" size={28} weight={2} className="mb-4 mx-auto" style={{ color: S.primary }} />
+            <h1 ref={thanksRef} tabIndex={-1} className="font-display text-2xl sm:text-3xl font-bold">
+              {t("feedback.thankYou")}
+            </h1>
+            <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+              {t("feedback.thankYouSub")}
+            </p>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              {/* The label moves with the destination. "Back to studying" is
+                  a promise to somebody who has material to go back to; for a
+                  stranger who wrote in from the footer it named a place they
+                  have never been and delivered a sign-in wall instead. */}
+              <Link href={backToAppHref(Boolean(userId))} className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
+                {userId ? t("feedback.backToStudying") : t("common.backHome")}
+              </Link>
+              <button onClick={() => { setSent(false); setMessage(""); }}
+                className="btn-ghost px-5 py-2.5 text-sm">{t("feedback.sendAnother")}</button>
             </div>
           </div>
         ) : (
           <>
-            <h1 className="text-3xl font-semibold tracking-tight font-display">{t("feedback.title")}</h1>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("feedback.title")}</h1>
+            <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
               {t("feedback.subtitle")}
             </p>
 
@@ -262,10 +257,10 @@ export default function FeedbackPage() {
                 <legend className="sr-only">{t("feedback.typeLabel")}</legend>
                 {TYPES.map((typeItem) => (
                   <label key={typeItem.key}
-                    className="cursor-pointer rounded-full px-4 py-2 text-sm font-medium transition focus-within:[outline:2px_solid_var(--primary)] focus-within:[outline-offset:2px]"
+                    className="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium transition focus-within:[outline:2px_solid_var(--primary)] focus-within:[outline-offset:2px]"
                     style={type === typeItem.key
-                      ? { background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: `1px solid var(--primary)`, color: S.primary }
-                      : { background: S.surface, border: `1px solid ${S.border}`, color: S.accent }}>
+                      ? { background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.text }
+                      : { background: S.surface, border: `1px solid ${S.border}`, color: S.muted }}>
                     <input type="radio" name="feedback-type" className="sr-only"
                       value={typeItem.key}
                       checked={type === typeItem.key}
@@ -281,7 +276,7 @@ export default function FeedbackPage() {
                 maxLength={MAX_MESSAGE}
                 placeholder={t("feedback.placeholder")}
                 rows={6}
-                className="mt-4 w-full rounded-2xl px-4 py-3 text-sm outline-none resize-none transition"
+                className="mt-5 w-full rounded-lg px-4 py-3 text-sm outline-none resize-none transition"
                 style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
 
               {/* Only near the cap. A counter on an empty box is noise; a box
@@ -300,20 +295,19 @@ export default function FeedbackPage() {
                   {...NOT_A_SENTENCE}
                   enterKeyHint="send"
                   placeholder={t("feedback.emailPlaceholder")}
-                  className="mt-3 w-full rounded-2xl px-4 py-3 text-sm outline-none transition"
+                  className="mt-3 w-full rounded-lg px-4 py-3 text-sm outline-none transition"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
               )}
 
               {error && (
                 // role="alert" — the message appears without focus moving, so
                 // otherwise a failed send is silent to a screen reader.
-                <p role="alert" className="mt-3 rounded-xl px-4 py-3 text-sm"
+                <p role="alert" className="mt-3 rounded-lg px-4 py-3 text-sm"
                   style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>{error}</p>
               )}
 
               <button type="submit" disabled={sending || !message.trim()}
-                className="btn-glow mt-5 w-full rounded-full py-3.5 text-sm font-semibold transition disabled:opacity-50"
-                style={{ background: S.primary, color: S.primaryDark }}>
+                className="btn-glow mt-5 w-full py-3 text-sm disabled:opacity-50">
                 {sending ? t("feedback.sending") : t("feedback.send")}
               </button>
             </form>

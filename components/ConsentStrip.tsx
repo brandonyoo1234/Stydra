@@ -133,7 +133,7 @@ export default function ConsentStrip() {
   // Identical, deliberately. The two answers are worth the same to us at the
   // moment of asking, and any difference in fill, size or weight between them
   // is the thing regulators call a dark pattern and students call a trick.
-  const button = "rounded-full px-4 text-sm font-semibold transition hover:opacity-80 w-full sm:w-auto";
+  const button = "rounded-lg px-4 text-sm font-semibold transition hover:opacity-80 w-full sm:w-auto";
   const buttonStyle = {
     background: S.bg,
     color: S.text,

@@ -88,7 +88,15 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
   "app/signed-in-home.tsx": {
     // /upgrade twice: the desktop nav button and the mobile banner row, both
     // rendered only when plan === "free" — a plan nobody has without a session.
-    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upgrade", "/upgrade", "/upload", "/upload"],
+    //
+    // /upload three times, all inside the one hero button row and all mutually
+    // exclusive at run time. dueCount > 0 renders the quiet "+ New pack" beside
+    // "Start review"; the else branch renders one loud button that is either
+    // "Create your first pack" (packsCount === 0 && !loadFailed) or the same
+    // "+ New pack" again. A reader sees one of them, the walk sees all three,
+    // and every one of them hangs off dueCount and packsCount — two counts read
+    // from the session's own library.
+    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upgrade", "/upgrade", "/upload", "/upload", "/upload"],
     why: "the signed-in home, which app/landing-page.tsx renders only when there is a session",
   },
 };

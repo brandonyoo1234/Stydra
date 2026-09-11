@@ -62,14 +62,10 @@ export function UpgradePrompt({
   if (kind === "plan") {
     return (
       <div className="mt-3 flex items-center gap-2 flex-wrap">
-        <NewTabLink
-          href={managePlanUrl(portalUrl)}
-          className="rounded-full px-4 py-2 text-xs"
-          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
-        >
+        <NewTabLink href={managePlanUrl(portalUrl)} className="btn-glow px-3 py-1.5 text-xs">
           {t("upload.switchToMax")}
         </NewTabLink>
-        <span className="text-xs" style={{ color: S.muted }}>
+        <span className="text-xs" style={{ color: S.prose }}>
           {t("upload.switchToMaxHint")}
         </span>
       </div>
@@ -78,22 +74,16 @@ export function UpgradePrompt({
 
   return (
     <>
-      <div className="mt-3 flex gap-2 flex-wrap">
-        <CheckoutLink
-          plan="pro"
-          userId={userId}
-          email={email}
-          className="rounded-full px-4 py-2 text-xs"
-          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
-        >
+      <div className="mt-3 flex items-center gap-3 flex-wrap">
+        <CheckoutLink plan="pro" userId={userId} email={email} className="btn-glow px-3 py-1.5 text-xs">
           {t("common.upgradePro")}
         </CheckoutLink>
         <CheckoutLink
           plan="max"
           userId={userId}
           email={email}
-          className="rounded-full px-4 py-2 text-xs font-medium"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}
+          className="relative tap text-xs underline underline-offset-4"
+          style={{ color: S.accent }}
         >
           {t("common.upgradeMax")}
         </CheckoutLink>

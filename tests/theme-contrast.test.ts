@@ -555,26 +555,49 @@ test("a fade is a fade however its value is spelled", () => {
   ], "a fade this app actually writes is being read as no fade — or an entrance as one");
 });
 
-test("the scan still allows the decoration that legitimately fades", () => {
-  // The counterpart to the test above, and the reason it can be trusted: a rule
-  // that flagged every opacity would pass just as green once the five sites
-  // were fixed, and would then be a rule nobody could keep. These are the
-  // gradient washes, ping rings, heat-map cells and progress fills — every one
-  // self-closing, painting a background and nothing else — that must stay
-  // legal, or the next person deletes the guard instead of the fade.
+test("the scan still reaches the tree it is supposed to scan", () => {
+  // The counterpart to "nothing legible is faded", and the reason it can be
+  // trusted. Two different things would turn that test green without a single
+  // fade having been fixed: `carriesContent` could start answering true for
+  // everything, so nothing is ever flagged; or `sources()` could stop yielding
+  // files, and a scan of nothing reports nothing.
+  //
+  // The first is covered by the fixture two tests above, which pins two named
+  // flags on a string this file owns — so it keeps holding no matter what the
+  // app contains. This is the second, and it is stated in the terms that
+  // actually hold still: how many files were opened, how many tags were walked
+  // inside them, and that at least one fade still survives the discriminator
+  // rather than every one of them being swallowed.
+  //
+  // It used to be a count of decoration — eleven, then eight, then six. That
+  // was the wrong shape. The 2026-09 design pass deleted the things it was
+  // counting: the landing page's scroll-progress hairline and its demo bars,
+  // the splash aurora and its two pulse rings, the radial washes behind the
+  // signed-in hero and /try, and most of the ping rings on the study screens.
+  // Every one of those deletions made the number fall without making the rule
+  // any weaker, and a guard that has to be lowered each time the app improves
+  // is a guard on its way to being deleted outright. The two floors below were
+  // measured at 344 files and 4594 tags and set well under both, so ordinary
+  // work moves them and only a broken scan trips them.
+  let files = 0;
+  let tags = 0;
   const decorative: string[] = [];
   for (const [rel, raw] of sources()) {
+    files += 1;
     const s = withoutComments(raw);
     for (const m of s.matchAll(/<[A-Za-z][\w.]*/g)) {
+      tags += 1;
       const openTag = tag(s, m.index);
       if (fade(s, openTag) !== null && !carriesContent(openTag)) decorative.push(rel);
     }
   }
-  // A floor rather than a census: decoration comes and goes, and the thing
-  // being asserted is that `carriesContent` still discriminates. Eleven today.
-  assert.ok(decorative.length >= 8,
-    `only ${decorative.length} decorative fades left — the scan is flagging everything, ` +
-    `or it stopped finding tags`);
+  assert.ok(files > 200,
+    `the scan opened only ${files} files — sources() has stopped finding the app`);
+  assert.ok(tags > 3000,
+    `the scan walked only ${tags} tags across ${files} files — the tag pattern has stopped matching`);
+  assert.ok(decorative.length >= 1,
+    "every faded element in the tree now reads as content-carrying: either the app has no " +
+    "decoration left at all, which is worth being told, or `carriesContent` has stopped discriminating");
 });
 
 test("no fade is written in a way this scan cannot read", () => {

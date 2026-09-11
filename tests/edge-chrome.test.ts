@@ -142,12 +142,6 @@ const EDGE_TO_EDGE: { file: string; marker: string; edges: Edge[]; why: string }
     edges: EDGES,
     why: "a full-bleed scroll panel whose contents are centred by its own alignment",
   },
-  {
-    file: "app/landing-page.tsx",
-    marker: "h-[2px]",
-    edges: ["left", "right"],
-    why: "a hairline that measures how far down the page you are — inset it and it reports less scroll than there is. Its top is paid for; its width is the screen's.",
-  },
 ];
 const exempt = (rel: string, t: string, e: Edge) =>
   EDGE_TO_EDGE.some((x) => x.file === rel && t.includes(x.marker) && x.edges.includes(e));

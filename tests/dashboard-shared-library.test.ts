@@ -71,7 +71,7 @@ test("the hero and the empty state are exact complements", () => {
   // panels or neither, and "Let's build your first pack" over three packs
   // somebody shared is the screen telling a student their library is empty
   // while listing it further down.
-  const hero = [...DASH.matchAll(/\{!loading && (\w+)\.length > 0 && \(\n\s*<div className="mb-6 rounded-3xl/g)];
+  const hero = [...DASH.matchAll(/\{!loading && (\w+)\.length > 0 && \(\n\s*<div className="mb-6 panel/g)];
   assert.equal(hero.length, 1, `${hero.length} panels look like the hero`);
   const empty = [...DASH.matchAll(/\{!loading && (\w+)\.length === 0 && \(/g)];
   assert.equal(empty.length, 1, `${empty.length} panels are gated on an empty library`);

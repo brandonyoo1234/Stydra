@@ -586,7 +586,7 @@ function TutorMeter({ usage, userId, email }: {
           the screen above it. This is the one moment in the funnel where the
           price is quoted to somebody who has just watched the thing work. */}
       {usage.used >= usage.quota && (
-        <div className="mt-2 rounded-xl p-3" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
+        <div className="mt-2 rounded-lg p-3" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
           <p role="status" className="text-xs leading-relaxed" style={{ color: "#F59E0B" }}>
             {t("errors.quotaChatFree", { quota: usage.quota })}
           </p>
@@ -619,18 +619,16 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
       <button onClick={() => setCollapsed(!collapsed)}
         aria-label={collapsed ? t("tutor.expand") : t("tutor.collapse")}
         aria-expanded={!collapsed}
-        className="absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full flex items-center justify-center z-10 text-xs transition"
-        style={{ background: S.primary, color: S.primaryDark, border: `1px solid ${S.primaryDark}` }}>
+        className="absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-lg flex items-center justify-center z-10 text-xs transition"
+        style={{ background: S.surface, color: S.muted, border: `1px solid ${S.border}` }}>
         <span aria-hidden>{collapsed ? "◀" : "▶"}</span>
       </button>
 
       {!collapsed && (
         <>
           <div className="flex items-center gap-2 px-4 py-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
-            <div className="h-7 w-7 rounded-full flex items-center justify-center shrink-0" aria-hidden
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}><Icon name="cap" size={14} style={{ color: S.primary }} /></div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold truncate" style={{ color: S.text }}>{t("tutor.title")}</p>
+              <p className="font-display text-sm font-semibold truncate" style={{ color: S.text }}>{t("tutor.title")}</p>
               {/* The tutor answering without the student's material is the one
                   thing this header has to say, and it used to swap itself in
                   silently — a red line where a grey one was, which is nothing
@@ -649,14 +647,13 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                 )}
               </div>
               {!packsFailed && (
-                <p className="text-xs truncate" style={{ color: S.muted }}>
+                <p className="label truncate">
                   {packs.length === 0 ? t("tutor.askMeAnything") : t("tutor.packsLoaded", { count: packs.length })}
                 </p>
               )}
             </div>
             <Link href="/voice-tutor" aria-label={t("nav.voiceTutor")} title={t("nav.voiceTutor")}
-              className="h-7 w-7 rounded-full flex items-center justify-center text-sm shrink-0 transition"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
+              className="btn-ghost h-7 w-7 flex items-center justify-center text-sm shrink-0">
               <Icon name="mic" size={16} />
             </Link>
           </div>
@@ -676,7 +673,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
             <div className="flex justify-start">
               <div className="max-w-[90%] rounded-2xl px-3 py-2"
                 style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
-                <p className="text-xs">{t("tutor.greeting")}</p>
+                <p className="text-sm">{t("tutor.greeting")}</p>
               </div>
             </div>
             {messages.map((msg, i) => (
@@ -687,7 +684,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                     color: msg.role === "user" ? S.primaryDark : S.text,
                     border: msg.role === "assistant" ? `1px solid ${S.border}` : "none",
                   }}>
-                  {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-xs">{msg.content}</p>}
+                  {msg.role === "assistant" ? renderAssistantMessage(msg.content) : <p className="text-sm">{msg.content}</p>}
                   {msg.truncated && <PartialAnswer />}
                 </div>
               </div>
@@ -702,7 +699,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                   <span className="sr-only">{t("tutor.thinking")}</span>
                   <div className="flex gap-1 items-center h-3" aria-hidden>
                     {[0, 150, 300].map((d) => (
-                      <div key={d} className="h-1.5 w-1.5 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: `${d}ms` }} />
+                      <div key={d} className="h-1.5 w-1.5 rounded-full" style={{ background: S.primary, animation: "waveBar 1.2s var(--ease-out) infinite", animationDelay: `${d}ms` }} />
                     ))}
                   </div>
                 </div>
@@ -715,8 +712,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
             <div className="px-3 pb-2 flex gap-1.5 flex-wrap">
               {[t("tutor.suggestQuiz"), t("tutor.suggestSummarize"), t("tutor.suggestFocus")].map((s) => (
                 <button key={s} onClick={() => setInput(s)}
-                  className="rounded-full px-2.5 py-1 text-xs transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{s}</button>
+                  className="btn-ghost px-3 py-1.5 text-xs">{s}</button>
               ))}
             </div>
           )}
@@ -727,11 +723,11 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
               <div className="flex items-center gap-1.5 mb-2 px-1">
                 <div className="flex gap-0.5 items-end h-3">
                   {[0, 80, 160].map((d) => (
-                    <div key={d} className="w-0.5 rounded-full animate-bounce" style={{ height: "8px", background: S.primary, animationDelay: `${d}ms` }} />
+                    <div key={d} className="w-0.5 rounded-full origin-bottom" style={{ height: "8px", background: S.primary, animation: "waveBar 0.9s var(--ease-out) infinite", animationDelay: `${d}ms` }} />
                   ))}
                 </div>
                 <span className="text-xs" style={{ color: S.muted }}>{t("tutor.speaking")}</span>
-                <button onClick={stopSpeaking} className="relative tap ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
+                <button onClick={stopSpeaking} className="relative tap ml-auto text-xs underline underline-offset-4" style={{ color: S.accent }}>■ {t("tutor.stopSpeaking")}</button>
               </div>
             )}
             <div className="flex gap-2">
@@ -745,20 +741,19 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                 enterKeyHint="send"
                 aria-label={t("tutor.askAnything")}
                 placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
-                className="flex-1 rounded-xl px-3 py-2 text-xs outline-none"
+                className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
                 style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
               <button
                 onClick={listening ? stopListening : startListening}
                 disabled={!canHear}
                 aria-label={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
                 title={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
-                className="rounded-xl px-2.5 py-2 text-sm transition disabled:opacity-50"
+                className="rounded-lg px-2.5 py-2 text-sm transition disabled:opacity-50"
                 style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
                 <Icon name="mic" size={16} />
               </button>
               <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
-                className="rounded-xl px-3 py-2 text-xs font-medium disabled:opacity-50 transition"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>→</button>
+                className="btn-glow px-3 py-2 text-xs disabled:opacity-50"><Icon name="arrowRight" size={14} weight={2} /></button>
             </div>
           </div>
         </>
@@ -939,10 +934,8 @@ function MobileAISheet({ tutor, open, onClose }: {
         {/* Handle + header */}
         <div className="flex items-center gap-3 px-4 pt-3 pb-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
           <div className="mx-auto w-8 h-1 rounded-full absolute top-2 left-1/2 -translate-x-1/2" style={{ background: S.border }} />
-          <div className="h-8 w-8 rounded-full flex items-center justify-center shrink-0 mt-2" aria-hidden
-            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}><Icon name="cap" size={16} style={{ color: S.primary }} /></div>
           <div className="flex-1 min-w-0 mt-2">
-            <p className="text-sm font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
+            <p className="font-display text-base font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
             <div role="status">
               {packsFailed && (
                 <button onClick={retryPacks}
@@ -952,8 +945,7 @@ function MobileAISheet({ tutor, open, onClose }: {
               )}
             </div>
           </div>
-          <button onClick={onClose} aria-label={t("common.close")} className="mt-2 h-8 w-8 flex items-center justify-center rounded-full text-sm"
-            style={{ background: S.bg, color: S.muted }}><Icon name="x" size={16} weight={2} /></button>
+          <button onClick={onClose} aria-label={t("common.close")} className="btn-ghost mt-2 h-8 w-8 flex items-center justify-center text-sm"><Icon name="x" size={16} weight={2} /></button>
         </div>
 
         {/* Messages. See the sidebar's copy for why this is a log. `inert`
@@ -987,7 +979,7 @@ function MobileAISheet({ tutor, open, onClose }: {
                 <span className="sr-only">{t("tutor.thinking")}</span>
                 <div className="flex gap-1 items-center h-4" aria-hidden>
                   {[0, 150, 300].map((d) => (
-                    <div key={d} className="h-2 w-2 rounded-full animate-bounce" style={{ background: S.primary, animationDelay: `${d}ms` }} />
+                    <div key={d} className="h-2 w-2 rounded-full" style={{ background: S.primary, animation: "waveBar 1.2s var(--ease-out) infinite", animationDelay: `${d}ms` }} />
                   ))}
                 </div>
               </div>
@@ -1001,8 +993,7 @@ function MobileAISheet({ tutor, open, onClose }: {
           <div className="px-3 pb-2 flex gap-1.5 flex-wrap shrink-0">
             {[t("tutor.suggestQuiz"), t("tutor.suggestSummarize"), t("tutor.suggestFocus")].map((s) => (
               <button key={s} onClick={() => setInput(s)}
-                className="rounded-full px-3 py-1.5 text-xs"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>{s}</button>
+                className="btn-ghost px-3 py-1.5 text-xs">{s}</button>
             ))}
           </div>
         )}
@@ -1014,11 +1005,11 @@ function MobileAISheet({ tutor, open, onClose }: {
             <div className="flex items-center gap-1.5 mb-2 px-1">
               <div className="flex gap-0.5 items-end h-4">
                 {[0, 80, 160].map((d) => (
-                  <div key={d} className="w-0.5 rounded-full animate-bounce" style={{ height: "10px", background: S.primary, animationDelay: `${d}ms` }} />
+                  <div key={d} className="w-0.5 rounded-full origin-bottom" style={{ height: "10px", background: S.primary, animation: "waveBar 0.9s var(--ease-out) infinite", animationDelay: `${d}ms` }} />
                 ))}
               </div>
               <span className="text-xs" style={{ color: S.muted }}>{t("tutor.speaking")}</span>
-              <button onClick={stopSpeaking} className="relative tap ml-auto text-xs" style={{ color: S.muted }}>■ {t("tutor.stopSpeaking")}</button>
+              <button onClick={stopSpeaking} className="relative tap ml-auto text-xs underline underline-offset-4" style={{ color: S.accent }}>■ {t("tutor.stopSpeaking")}</button>
             </div>
           )}
           <div className="flex gap-2">
@@ -1028,20 +1019,19 @@ function MobileAISheet({ tutor, open, onClose }: {
               enterKeyHint="send"
               aria-label={t("tutor.askAnything")}
               placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
-              className="flex-1 rounded-xl px-3 py-3 text-sm outline-none"
+              className="flex-1 rounded-lg px-3 py-3 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
             <button
               onClick={listening ? stopListening : startListening}
               disabled={!canHear}
               aria-label={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
               title={!canHear ? t("tutor.micNotSupported") : listening ? t("tutor.stopListening") : t("tutor.speakQuestion")}
-              className="rounded-xl px-3 py-3 text-base transition disabled:opacity-50"
+              className="rounded-lg px-3 py-3 text-base transition disabled:opacity-50"
               style={{ background: listening ? "color-mix(in srgb, var(--primary) 20%, var(--bg))" : S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}` }}>
               <Icon name="mic" size={16} />
             </button>
             <button onClick={sendMessage} disabled={loading || !input.trim()} aria-label={t("common.send")}
-              className="rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-50 transition"
-              style={{ background: S.primary, color: S.primaryDark }}>→</button>
+              className="btn-glow px-4 py-3 text-sm disabled:opacity-50"><Icon name="arrowRight" size={16} weight={2} /></button>
           </div>
         </div>
       </div>

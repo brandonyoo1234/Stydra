@@ -45,8 +45,8 @@ export const metadata = {
   }),
 };
 
-const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
-const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
+const LINE = `1px solid ${S.border}`;
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
 const ANKI = rivalNamed("Anki");
 
@@ -149,143 +149,155 @@ export default function VsAnkiPage() {
 
       <MarketingNav />
 
-      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
-        <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em]" style={{ color: S.primary }}>
-          Comparison · August 2026
-        </p>
-        <h1 className="font-display text-3xl font-bold leading-tight sm:text-4xl" style={{ color: S.text }}>
-          Stydra vs Anki
-        </h1>
-        <p className="mt-5 text-base leading-relaxed" style={{ color: S.muted }}>
-          We make one of these two, so read this with that in mind. Here is the part
-          most pages like this won&apos;t say: Anki is better than us at the thing Anki
-          does. Its scheduler is the best in the category, it&apos;s free software, it
-          works offline, and your collection is a file you own rather than an account
-          you rent. Nothing below asks you to give that up. The question this page is
-          actually about is who types the cards — and what happens when you flip one
-          over and think &ldquo;yeah, I knew that&rdquo;.
-        </p>
-
-        <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            What both tools do
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-            Anki got here first on all three, and on the first one it is still ahead.
+      <main id="main" tabIndex={-1}>
+        <div className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-20 sm:pt-20">
+          <p className="label">Comparison · August 2026</p>
+          <h1
+            className="font-display mt-3 max-w-[14.5em] text-[2.5rem] font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
+            style={{ color: S.text }}
+          >
+            Stydra vs Anki
+          </h1>
+          <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
+            We make one of these two, so read this with that in mind. Here is the part
+            most pages like this won&apos;t say: Anki is better than us at the thing Anki
+            does. Its scheduler is the best in the category, it&apos;s free software, it
+            works offline, and your collection is a file you own rather than an account
+            you rent. Nothing below asks you to give that up. The question this page is
+            actually about is who types the cards — and what happens when you flip one
+            over and think &ldquo;yeah, I knew that&rdquo;.
           </p>
-          <ul className="mt-6 space-y-3">
-            {SAME.map((item) => (
-              <li key={item} className="flex items-start gap-3 text-sm leading-relaxed" style={{ color: S.text }}>
-                <Icon name="check" size={16} weight={2.25} className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold" />
-                {item}
-              </li>
-            ))}
-          </ul>
+        </div>
+
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-4">
+              <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+                What both tools do
+              </h2>
+              <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
+                Anki got here first on all three, and on the first one it is still ahead.
+              </p>
+            </div>
+            <ul className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
+              {SAME.map((item) => (
+                <li key={item} className="flex max-w-[var(--measure)] items-start gap-3 py-3.5 text-[15px] leading-relaxed" style={{ color: S.text }}>
+                  <Icon name="check" size={16} weight={2.25} color="var(--primary)" className="mt-1 shrink-0" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            Where Stydra is actually different
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-            All of it comes off one observation: Anki assumes the deck already exists,
-            and for most students it never does.
-          </p>
-          <div className="mt-7 space-y-4">
-            {DIFFERENT.map((item, i) => (
-              <div
-                key={item.title}
-                className="rounded-2xl p-6"
-                style={{ background: S.surface, border: `1px solid ${S.border}` }}
-              >
-                <div className="flex items-baseline gap-3">
-                  {/* --accent, not --primary: 14px text on --surface, where
-                      --primary drops to 4.37:1 in dusk. See the note in
-                      tests/theme-contrast.test.ts. */}
-                  <span className="font-display text-sm font-bold" style={{ color: S.accent }}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-4">
+              <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+                Where Stydra is actually different
+              </h2>
+              <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
+                All of it comes off one observation: Anki assumes the deck already exists,
+                and for most students it never does.
+              </p>
+            </div>
+            <div className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
+              {DIFFERENT.map((item) => (
+                <div key={item.title} className="py-6">
+                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>
                     {item.title}
                   </h3>
+                  <p className="mt-2 max-w-[var(--measure)] text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                    {item.body}
+                  </p>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-                  {item.body}
-                </p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="mt-16 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <h2 className="font-display text-base font-semibold" style={{ color: S.text }}>
-              Stick with Anki if…
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm leading-relaxed" style={{ color: S.muted }}>
-              <li>You already have decks you maintain and a review habit that holds.</li>
-              <li>You need it offline, free forever, and stored as a file you control.</li>
-              <li>You want the scheduler tuned exactly your way — FSRS parameters, retention, the lot.</li>
-            </ul>
-          </div>
-          <div className="rounded-2xl p-6" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
-            <h2 className="font-display text-base font-semibold" style={{ color: S.text }}>
-              Try Stydra if…
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm leading-relaxed" style={{ color: S.text }}>
-              <li>You&apos;ve installed Anki twice and never got past making the cards.</li>
-              <li>You want to type the answer from memory and be told what you actually missed.</li>
-              <li>You&apos;d happily keep Anki — you just want something else to write the deck first.</li>
-            </ul>
-          </div>
-        </section>
-
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            Questions
-          </h2>
-          <div className="mt-6 space-y-5">
-            {QA.map((f) => (
-              <div key={f.q}>
-                <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
-                  {f.q}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>
-                  {f.a}
-                </p>
-              </div>
-            ))}
+        {/* One featured panel and one hairline column, the way the pricing
+            cards on the landing page are laid out: the recommendation is the
+            panel, and the honest alternative is not dressed down into a card. */}
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="pt-5 lg:col-span-5" style={{ borderTop: LINE }}>
+              <h2 className="text-lg font-semibold" style={{ color: S.text }}>
+                Stick with Anki if…
+              </h2>
+              <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                <li>You already have decks you maintain and a review habit that holds.</li>
+                <li>You need it offline, free forever, and stored as a file you control.</li>
+                <li>You want the scheduler tuned exactly your way — FSRS parameters, retention, the lot.</li>
+              </ul>
+            </div>
+            <div className="panel p-6 sm:p-7 lg:col-span-7" style={{ borderColor: TINT_BORDER }}>
+              <h2 className="text-lg font-semibold" style={{ color: S.text }}>
+                Try Stydra if…
+              </h2>
+              <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.text }}>
+                <li>You&apos;ve installed Anki twice and never got past making the cards.</li>
+                <li>You want to type the answer from memory and be told what you actually missed.</li>
+                <li>You&apos;d happily keep Anki — you just want something else to write the deck first.</li>
+              </ul>
+            </div>
           </div>
         </section>
 
-        <section className="mt-16 rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-display text-xl font-bold" style={{ color: S.text }}>
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-4">
+              <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+                Questions
+              </h2>
+            </div>
+            <dl className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
+              {QA.map((f) => (
+                <div key={f.q} className="grid gap-2 py-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
+                  <dt className="text-base font-semibold" style={{ color: S.text }}>
+                    {f.q}
+                  </dt>
+                  <dd className="text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                    {f.a}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section className="rise mx-auto max-w-6xl px-6 pb-16 pt-20 sm:pt-28" style={{ borderTop: LINE }}>
+          <h2
+            className="font-display max-w-[13em] text-4xl font-bold leading-[1.04] sm:text-5xl"
+            style={{ color: S.text }}
+          >
             Let something else write the deck
           </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             Paste a chapter and watch it become cards. No account, no card, nothing to
             cancel — and if you like them, export them straight into Anki.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/try" className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/try" className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base no-underline">
               Try the free demo
+              <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
             </Link>
-            <Link href="/#pricing" className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
+            <Link href="/#pricing" className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base no-underline">
               See pricing
             </Link>
           </div>
+
+          <p className="mt-12 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
+            Written August 2026, from Anki&apos;s own manual and download page. Anki is
+            independent open-source software; Stydra is not affiliated with, endorsed by,
+            or connected to it, and product names and trademarks belong to their
+            respective owners. Something out of date or unfair here? Tell us at{" "}
+            <a href="mailto:brandonyoo3147@gmail.com" className="underline underline-offset-4" style={{ color: S.text }}>brandonyoo3147@gmail.com</a>{" "}
+            and we&apos;ll correct it.
+          </p>
+
+          <SiblingLinks currentPath="/vs/anki" />
         </section>
-
-        <p className="mt-12 text-xs leading-relaxed" style={{ color: S.muted }}>
-          Written August 2026, from Anki&apos;s own manual and download page. Anki is
-          independent open-source software; Stydra is not affiliated with, endorsed by,
-          or connected to it, and product names and trademarks belong to their
-          respective owners. Something out of date or unfair here? Tell us at{" "}
-          <a href="mailto:brandonyoo3147@gmail.com" style={{ color: S.primary }}>brandonyoo3147@gmail.com</a>{" "}
-          and we&apos;ll correct it.
-        </p>
-
-        <SiblingLinks currentPath="/vs/anki" />
       </main>
     </div>
   );

@@ -62,28 +62,22 @@ function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }
         role="dialog"
         aria-modal="true"
         aria-label={t("dashboard.milestoneTitle", { count: days })}
-        className="rounded-3xl p-8 max-w-sm w-full text-center relative overflow-hidden"
-        style={{ background: S.surface, border: `1px solid ${S.primary}` }}
+        className="rounded-xl p-8 max-w-sm w-full text-center"
+        style={{ background: S.surface, border: `1px solid ${S.border}` }}
         onClick={(e) => e.stopPropagation()}>
-        <div className="absolute inset-0 pointer-events-none"
-          style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 25%, transparent), transparent 65%)" }} />
-        <div className="relative">
-          <Icon name="flame" size={56} weight={1.2} className="mx-auto mb-3" style={{ color: S.primary }} />
-          <h2 className="text-2xl font-bold tracking-tight" style={{ color: S.text }}>
-            {t("dashboard.milestoneTitle", { count: days })}
-          </h2>
-          <p className="mt-2 text-sm" style={{ color: S.muted }}>
-            {days >= 100 ? t("dashboard.milestone100") :
-             days >= 30 ? t("dashboard.milestone30") :
-             days >= 7 ? t("dashboard.milestone7") :
-             t("dashboard.milestoneDefault")}
-          </p>
-          <button onClick={onClose}
-            className="btn-glow mt-6 w-full rounded-full py-3 text-sm font-semibold"
-            style={{ background: S.primary, color: S.primaryDark }}>
-            {t("dashboard.milestoneCta")}
-          </button>
-        </div>
+        <Icon name="flame" size={40} weight={1.5} className="mx-auto mb-3" style={{ color: S.primary }} />
+        <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
+          {t("dashboard.milestoneTitle", { count: days })}
+        </h2>
+        <p className="mx-auto mt-2 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+          {days >= 100 ? t("dashboard.milestone100") :
+           days >= 30 ? t("dashboard.milestone30") :
+           days >= 7 ? t("dashboard.milestone7") :
+           t("dashboard.milestoneDefault")}
+        </p>
+        <button onClick={onClose} className="btn-glow mt-6 w-full px-5 py-2.5 text-sm">
+          {t("dashboard.milestoneCta")}
+        </button>
       </div>
     </div>
   );
@@ -697,7 +691,7 @@ export default function Dashboard() {
 
       {loadError && (
         <div role="alert" className="fixed inset-x-0 top-0 z-[80] flex items-start justify-center px-4 pt-4 safe-top">
-          <div className="flex max-w-md items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-lg" style={{
+          <div className="flex max-w-md items-start gap-3 rounded-xl px-4 py-3 text-sm" style={{
             background: "color-mix(in srgb, #F87171 14%, var(--surface))",
             border: "1px solid color-mix(in srgb, #F87171 45%, var(--surface))",
             color: "#F87171",
@@ -718,10 +712,9 @@ export default function Dashboard() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={36} />
-          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="font-display text-lg font-bold">Stydra</span>
         </Link>
-        <Link href="/upload" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+        <Link href="/upload" className="btn-glow px-4 py-2 text-sm">
           {t("dashboard.newPack")}
         </Link>
       </nav>
@@ -729,16 +722,16 @@ export default function Dashboard() {
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
         {/* Skeleton hero while loading */}
         {loading && (
-          <div className="mb-6 rounded-3xl p-5 sm:p-7 skeleton" style={{ height: 220 }}>
-            <div className="flex flex-col lg:flex-row gap-6">
+          <div className="mb-6 rounded-xl p-5 sm:p-7 skeleton" style={{ height: 220 }}>
+            <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
               <div className="h-32 w-32 rounded-full shrink-0" style={{ background: S.border }} />
               <div className="flex-1 space-y-3">
-                <div className="h-3 w-32 rounded-md" style={{ background: S.border }} />
-                <div className="h-8 w-40 rounded-md" style={{ background: S.border }} />
-                <div className="h-3 w-3/4 rounded-md" style={{ background: S.border }} />
-                <div className="h-10 w-44 rounded-full mt-2" style={{ background: S.border }} />
+                <div className="h-3 w-32 rounded" style={{ background: S.border }} />
+                <div className="h-8 w-40 rounded" style={{ background: S.border }} />
+                <div className="h-3 w-3/4 rounded" style={{ background: S.border }} />
+                <div className="mt-2 h-10 w-44 rounded-lg" style={{ background: S.border }} />
               </div>
-              <div className="lg:w-60 h-24 rounded-2xl" style={{ background: S.border }} />
+              <div className="h-24 w-full rounded-lg lg:w-56" style={{ background: S.border }} />
             </div>
           </div>
         )}
@@ -753,20 +746,16 @@ export default function Dashboard() {
             The complement below draws the "build your first pack" panel, and
             the two have to be asking the same question or they both appear. */}
         {!loading && studyPacks.length > 0 && (
-          <div className="mb-6 rounded-3xl p-5 sm:p-7 relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 55%)" }} />
-
-            <div className="relative flex flex-col lg:flex-row gap-6 lg:gap-8">
+          <div className="mb-6 panel p-5 sm:p-7">
+            <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
               {/* Daily goal ring */}
               <div className="flex items-center gap-5 lg:flex-col lg:items-center lg:justify-center shrink-0">
                 <ProgressRing progress={goalProgress} size={128} stroke={11}>
                   <Icon name={goalMet ? "burst" : "target"} size={28} weight={1.6} style={{ color: goalMet ? S.primary : S.muted }} />
-                  <p className="text-lg font-bold leading-tight mt-1" style={{ color: S.text }}>
+                  <p className="mono tnum mt-1 text-lg font-semibold leading-tight" style={{ color: S.text }}>
                     {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
                   </p>
-                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("dashboard.todayLabel")}</p>
+                  <p className="label text-[10px]">{t("dashboard.todayLabel")}</p>
                 </ProgressRing>
               </div>
 
@@ -778,9 +767,9 @@ export default function Dashboard() {
                     : t("dashboard.greetingPlain", { greeting })}
                 </p>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <Icon name="flame" size={32} weight={1.6} className="sm:h-9 sm:w-9"
+                  <Icon name="flame" size={24} weight={1.8}
                     style={{ color: streak !== null && streak > 0 ? S.primary : S.muted }} />
-                  <p className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
+                  <p className="tnum font-display text-2xl sm:text-3xl font-bold leading-none" style={{ color: S.text }}>
                     {/* A dash, not a zero. This is the largest number on the
                         screen, and rendering an unknown streak as `0 days` next
                         to a dead flame tells a student on a long streak that
@@ -793,7 +782,7 @@ export default function Dashboard() {
                     </>}
                   </p>
                 </div>
-                <p className="mt-3 text-sm max-w-md" style={{
+                <p className="mt-3 max-w-[var(--measure)] text-sm" style={{
                   color: goalMet
                     ? todayOnRecord === false ? "#F59E0B" : S.primary
                     : totalDue > 0 ? S.accent : S.muted,
@@ -819,31 +808,24 @@ export default function Dashboard() {
                 </p>
 
                 {/* CTAs */}
-                <div className="mt-4 flex flex-wrap gap-2.5">
+                <div className="mt-5 flex flex-wrap items-center gap-3">
                   {totalDue > 0 ? (
-                    <Link href="/review"
-                      className="btn-glow rounded-full px-6 py-3 text-sm font-semibold transition"
-                      style={{ background: S.primary, color: S.primaryDark }}>
+                    <Link href="/review" className="btn-glow inline-flex items-center px-5 py-2.5 text-sm">
                       {t("dashboard.dailyReview", { count: totalDue })}
                     </Link>
                   ) : (
-                    <Link href="/upload"
-                      className="rounded-full px-6 py-3 text-sm font-semibold transition"
-                      style={{ background: S.primary, color: S.primaryDark }}>
+                    <Link href="/upload" className="btn-glow inline-flex items-center px-5 py-2.5 text-sm">
                       {t("dashboard.newPack")}
                     </Link>
                   )}
                   {weakCount > 0 && (
-                    <Link href="/weak-spots"
-                      className="rounded-full px-5 py-3 text-sm font-medium transition flex items-center gap-1.5"
-                      style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
+                    <Link href="/weak-spots" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm"
+                      style={{ color: "#F87171" }}>
                       {t("dashboard.weakSpotsCta", { count: weakCount })}
                     </Link>
                   )}
                   {weakCount === 0 && nextDuePack && (
-                    <Link href={`/pack/${nextDuePack.id}`}
-                      className="rounded-full px-5 py-3 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                    <Link href={`/pack/${nextDuePack.id}`} className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
                       {t("dashboard.jumpToPack")}
                     </Link>
                   )}
@@ -861,15 +843,15 @@ export default function Dashboard() {
                   The signed-in home drops its copy of this block on the same
                   condition and says so in the same words. */}
               {libraryWhole && (
-                <div className="lg:w-60 shrink-0 rounded-2xl p-4 self-center w-full" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: S.text }}>
+                <div className="w-full shrink-0 self-center lg:w-56 lg:border-l lg:pl-6" style={{ borderColor: S.border }}>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-1.5 text-sm font-medium" style={{ color: S.text }}>
                       <Icon name={level.icon} size={15} /> {levelName(t, level)}
                     </span>
-                    <span className="text-xs font-medium" style={{ color: S.primary }}>{formatNumber(locale, xp)} XP</span>
+                    <span className="mono tnum text-xs" style={{ color: S.muted }}>{formatNumber(locale, xp)} XP</span>
                   </div>
-                  <div className="h-2 w-full rounded-full overflow-hidden" style={{ background: S.border }}>
-                    <div className="h-full rounded-full transition-all duration-700"
+                  <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: S.border }}>
+                    <div className="h-full rounded-full"
                       style={{ width: `${level.progress}%`, background: S.primary }} />
                   </div>
                   <p className="mt-2 text-xs" style={{ color: S.muted }}>
@@ -903,16 +885,16 @@ export default function Dashboard() {
                 `achStats` is built: an unlocked badge cannot be taken back, so
                 an unknown one waits for the next load rather than being
                 guessed. Under-claiming there is the fix, not the defect. */}
-            <div className="relative mt-5 pt-4 grid grid-cols-4 gap-3" style={{ borderTop: `1px solid ${S.border}` }}>
+            <div className="mt-6 flex flex-wrap gap-x-8 gap-y-2 pt-4" style={{ borderTop: `1px solid ${S.border}` }}>
               {[
                 { label: t("dashboard.statPacks"), value: libraryWhole ? formatNumber(locale, studyPacks.length) : "—" },
                 { label: t("dashboard.statMastered"), value: queueWhole ? formatNumber(locale, libraryMastered) : "—" },
                 { label: t("dashboard.statTotalCards"), value: libraryWhole ? formatNumber(locale, libraryCards) : "—" },
                 { label: t("dashboard.statBadges"), value: `${achUnlocked}/${ACHIEVEMENTS.length}` },
               ].map((stat) => (
-                <div key={stat.label} className="text-center">
-                  <p className="text-lg sm:text-2xl font-bold" style={{ color: S.text }}>{stat.value}</p>
-                  <p className="text-[11px] sm:text-xs" style={{ color: S.muted }}>{stat.label}</p>
+                <div key={stat.label} className="flex items-baseline gap-2">
+                  <span className="label">{stat.label}</span>
+                  <span className="mono tnum text-sm font-medium" style={{ color: S.text }}>{stat.value}</span>
                 </div>
               ))}
             </div>
@@ -937,17 +919,15 @@ export default function Dashboard() {
             `achStats`, where the inputs stay owned-only on purpose. This is
             about whether the student is shown the strip at all. */}
         {!loading && studyPacks.length > 0 && (
-          <div className="mb-8 rounded-3xl p-5 relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold" style={{ color: S.text }}>{t("dashboard.achievements")}</h2>
-                <span className="rounded-full px-2 py-0.5 text-xs font-medium"
-                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+          <div className="mb-8 panel p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2">
+                <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("dashboard.achievements")}</h2>
+                <span className="label tnum">
                   {achUnlocked}/{ACHIEVEMENTS.length}
                 </span>
               </div>
-              <Link href="/profile" className="relative tap text-xs font-medium transition" style={{ color: S.accent }}>
+              <Link href="/profile" className="relative tap text-sm underline underline-offset-4" style={{ color: S.accent }}>
                 {t("dashboard.viewAll")}
               </Link>
             </div>
@@ -974,7 +954,7 @@ export default function Dashboard() {
                   // thing a student has not done yet.
                   <div key={a.id}
                     title={`${title} — ${desc}`}
-                    className="shrink-0 w-16 sm:w-20 rounded-2xl p-2.5 flex flex-col items-center gap-1 text-center transition"
+                    className="shrink-0 w-16 sm:w-20 rounded-lg p-2.5 flex flex-col items-center gap-1 text-center"
                     style={{
                       background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                       border: `1px solid ${unlocked ? S.primary : S.border}`,
@@ -1008,14 +988,13 @@ export default function Dashboard() {
             students whose whole streak was earned in shared packs — a "🔥 12
             days" with nowhere to see the twelve. */}
         {!loading && studyPacks.length > 0 && (
-          <div className="mb-8 rounded-3xl p-5 relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold" style={{ color: S.text }}>{t("dashboard.studyActivity")}</h2>
-                <span className="text-xs" style={{ color: S.muted }}>{t("dashboard.dontBreakChain")}</span>
+          <div className="mb-8 panel p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2">
+                <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("dashboard.studyActivity")}</h2>
+                <span className="label">{t("dashboard.dontBreakChain")}</span>
               </div>
-              <div className="flex items-center gap-2 text-xs" style={{ color: S.muted }}>
+              <div className="label flex items-center gap-2">
                 <span>{t("dashboard.less")}</span>
                 <span className="rounded-[3px]" style={{ width: 11, height: 11, background: S.border, opacity: 0.5, display: "inline-block" }} />
                 <span className="rounded-[3px]" style={{ width: 11, height: 11, background: S.primary, display: "inline-block" }} />
@@ -1030,7 +1009,7 @@ export default function Dashboard() {
                 is about — the streak line beside it has held its tongue on the
                 same condition since it started answering null. */}
             {studiedDates !== null && (
-            <p className="mt-4 text-sm" style={{ color: S.muted }}>
+            <p className="mt-4 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
               {studiedDates.size > 0
                 ? <>
                     {/* The sentence arrives translated and pluralised with the number
@@ -1073,16 +1052,13 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3 mb-5">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{t("dashboard.myPacks")}</h1>
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
+        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("dashboard.myPacks")}</h1>
+          <div className="flex items-center gap-3 flex-wrap justify-end">
             {packsDue > 0 && (
-              <div className="flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1 text-xs font-medium"
+              <div className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
                 style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
-                  <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
-                </span>
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#38BDF8" }} />
                 <span className="hidden sm:inline">{t("dashboard.dueTodayLong", { count: packsDue })}</span>
                 <span className="sm:hidden">{t("dashboard.dueTodayShort", { count: packsDue })}</span>
               </div>
@@ -1092,13 +1068,13 @@ export default function Dashboard() {
                 one that came back short, and the skeleton below is already
                 saying the list is on its way. */}
             {packTotal !== null && (
-              <span className="text-xs sm:text-sm" style={{ color: S.muted }}>{t("dashboard.totalPacks", { count: packTotal })}</span>
+              <span className="label tnum">{t("dashboard.totalPacks", { count: packTotal })}</span>
             )}
           </div>
         </div>
 
-        <div className="relative mb-8">
-          <Icon name="search" size={19} className="absolute left-4 top-1/2 -translate-y-1/2" />
+        <div className="relative mb-6 max-w-md">
+          <Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: S.muted }} />
           {/* The placeholder is the only thing that says what this box is,
               and a placeholder is not a name: it is gone the moment there is
               anything in the box. Same string, so the name matches what a
@@ -1112,7 +1088,7 @@ export default function Dashboard() {
             {...NOT_MISSPELLED} enterKeyHint="done"
             aria-label={t("dashboard.searchPlaceholder")}
             placeholder={t("dashboard.searchPlaceholder")}
-            className="w-full rounded-2xl pl-11 pr-4 py-3 text-sm outline-none transition"
+            className="w-full rounded-lg py-2.5 pl-11 pr-10 text-sm outline-none"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
           {search && (
             <button onClick={() => setSearch("")} aria-label={t("dashboard.clearSearch")}
@@ -1122,12 +1098,14 @@ export default function Dashboard() {
         </div>
 
         {loading && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
             {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="rounded-2xl p-5 flex flex-col gap-3 skeleton" style={{ height: 168 }}>
-                <div className="h-4 w-2/3 rounded-md" style={{ background: S.border }} />
-                <div className="h-3 w-1/3 rounded-md" style={{ background: S.border }} />
-                <div className="mt-auto h-8 w-full rounded-xl" style={{ background: S.border }} />
+              <div key={i} className="flex items-center justify-between gap-6 py-4">
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="skeleton h-4 w-2/3 rounded" style={{ background: S.border }} />
+                  <div className="skeleton h-3 w-1/3 rounded" style={{ background: S.border }} />
+                </div>
+                <div className="skeleton h-8 w-28 rounded-lg" style={{ background: S.border }} />
               </div>
             ))}
           </div>
@@ -1151,40 +1129,32 @@ export default function Dashboard() {
           loadError === "loadFailed" ? (
             <LoadFailed onRetry={retry} />
           ) : (
-            <div className="mt-8 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden"
-              style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="absolute inset-0 pointer-events-none"
-                style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
-              <div className="relative">
-                <Icon name="book" size={48} weight={1.3} className="mx-auto mb-4" style={{ color: S.primary }} />
-                <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
-                  {t("dashboard.emptyTitle")}
-                </h2>
-                <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
-                  {t("dashboard.emptyBody")}
-                </p>
-                <div className="mt-6 grid sm:grid-cols-3 gap-3 max-w-xl mx-auto text-left">
-                  {/* `label` not `t` — the i18n `t` is in scope and must not be shadowed. */}
-                  {[
-                    { icon: "doc" as IconName, label: t("dashboard.step1") },
-                    { icon: "bolt" as IconName, label: t("dashboard.step2") },
-                    { icon: "target" as IconName, label: t("dashboard.step3") },
-                  ].map((s, i) => (
-                    <div key={s.label} className="rounded-2xl p-3 flex items-center gap-2"
-                      style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                      <Icon name={s.icon} size={18} style={{ color: S.primary }} />
-                      <span className="text-xs font-medium" style={{ color: S.accent }}>
-                        <span style={{ color: S.muted }}>{i + 1}. </span>{s.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <Link href="/upload" className="btn-glow mt-7 inline-flex rounded-full px-8 py-3.5 text-sm font-semibold"
-                  style={{ background: S.primary, color: S.primaryDark }}>
-                  {t("dashboard.emptyCta")}
-                </Link>
-                <p className="mt-3 text-xs" style={{ color: S.muted }}>{t("dashboard.emptyTime")}</p>
+            <div className="mt-8 panel p-6 sm:p-8">
+              <Icon name="book" size={24} weight={1.3} className="mb-3" style={{ color: S.muted }} />
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold" style={{ color: S.text }}>
+                {t("dashboard.emptyTitle")}
+              </h2>
+              <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
+                {t("dashboard.emptyBody")}
+              </p>
+              <div className="rows mt-6 max-w-xl">
+                {/* `label` not `t` — the i18n `t` is in scope and must not be shadowed. */}
+                {[
+                  { icon: "doc" as IconName, label: t("dashboard.step1") },
+                  { icon: "bolt" as IconName, label: t("dashboard.step2") },
+                  { icon: "target" as IconName, label: t("dashboard.step3") },
+                ].map((s, i) => (
+                  <div key={s.label} className="flex items-center gap-3 py-3">
+                    <span className="mono text-xs" style={{ color: S.muted }}>{i + 1}</span>
+                    <Icon name={s.icon} size={16} style={{ color: S.muted }} />
+                    <span className="text-sm" style={{ color: S.prose }}>{s.label}</span>
+                  </div>
+                ))}
               </div>
+              <Link href="/upload" className="btn-glow mt-6 inline-flex items-center px-5 py-2.5 text-sm">
+                {t("dashboard.emptyCta")}
+              </Link>
+              <p className="label mt-3">{t("dashboard.emptyTime")}</p>
             </div>
           )
         )}
@@ -1200,15 +1170,15 @@ export default function Dashboard() {
             other. With an empty box both lists are their whole selves, so this
             cannot fire over a library that simply hasn't been searched. */}
         {!loading && studyPacks.length > 0 && sortedFiltered.length === 0 && sharedFiltered.length === 0 && (
-          <div className="mt-16 text-center">
-            <p style={{ color: S.muted }}>{t("dashboard.noMatch")} &ldquo;<span style={{ color: S.text }}>{search}</span>&rdquo;</p>
-            <button onClick={() => setSearch("")} className="relative tap mt-3 text-sm" style={{ color: S.primary }}>
+          <div className="mt-12 text-center">
+            <p className="text-sm" style={{ color: S.prose }}>{t("dashboard.noMatch")} &ldquo;<span style={{ color: S.text }}>{search}</span>&rdquo;</p>
+            <button onClick={() => setSearch("")} className="relative tap mt-3 text-sm underline underline-offset-4" style={{ color: S.accent }}>
               {t("dashboard.clearSearch")}
             </button>
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
           {sortedFiltered.map((pack) => {
             const exam = getExamForPack(pack.id);
             const daysLeft = daysLeftFor(pack.id);
@@ -1217,52 +1187,48 @@ export default function Dashboard() {
 
             return (
               <div key={pack.id}
-                className="rounded-2xl p-5 flex flex-col gap-3"
-                style={{
-                  background: S.surface,
-                  border: `1px solid ${isUrgent ? "#F59E0B" : S.border}`,
-                }}>
+                className="flex flex-col gap-3 py-4 pl-3 sm:flex-row sm:items-center sm:gap-6"
+                style={{ borderLeft: `2px solid ${isUrgent ? "#F59E0B" : "transparent"}` }}>
 
-                <ExamPill daysLeft={daysLeft} />
-
-                <Link href={`/pack/${pack.id}`} className="block group">
-                  <h2 className="font-semibold truncate group-hover:text-emerald-400 transition"
-                    style={{ color: S.text }}>
-                    {pack.title}
-                  </h2>
-                  <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <p className="text-sm" style={{ color: S.muted }}>{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</p>
+                <div className="min-w-0 flex-1">
+                  <Link href={`/pack/${pack.id}`} className="group block">
+                    <h2 className="truncate font-display text-lg font-semibold underline-offset-4 group-hover:underline"
+                      style={{ color: S.text }}>
+                      {pack.title}
+                    </h2>
+                  </Link>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <span className="label tnum">{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</span>
+                    <span className="label tnum">{formatDate(locale, pack.created_at)}</span>
+                    <ExamPill daysLeft={daysLeft} />
                     {getDueCount(pack.id) > 0 && (
-                      <span className="rounded-full px-2 py-0.5 text-xs font-medium"
+                      <span className="tnum rounded-full px-2 py-0.5 text-xs font-medium"
                         style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
                         {t("dashboard.dueBadge", { count: getDueCount(pack.id) })}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-xs" style={{ color: S.muted }}>
-                    {formatDate(locale, pack.created_at)}
-                  </p>
-                </Link>
+                </div>
 
-                {exam && (
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5" style={{ color: S.muted }}>
-                      <span>{t("dashboard.readiness")}</span>
-                      <span style={{ color: readiness >= 70 ? S.primary : readiness >= 40 ? "#F59E0B" : "#F87171" }}>
-                        {readiness}%
-                      </span>
+                <div className="w-full shrink-0 sm:w-64">
+                  {exam && (
+                    <div className="mb-2">
+                      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+                        <span className="label">{t("dashboard.readiness")}</span>
+                        <span className="mono tnum text-xs" style={{ color: readiness >= 70 ? S.primary : readiness >= 40 ? "#F59E0B" : "#F87171" }}>
+                          {readiness}%
+                        </span>
+                      </div>
+                      <div className="h-1 w-full rounded-full" style={{ background: S.border }}>
+                        <div className="h-1 rounded-full"
+                          style={{
+                            width: `${readiness}%`,
+                            background: readiness >= 70 ? S.primary : readiness >= 40 ? "#F59E0B" : "#F87171",
+                          }} />
+                      </div>
                     </div>
-                    <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
-                      <div className="h-1.5 rounded-full transition-all"
-                        style={{
-                          width: `${readiness}%`,
-                          background: readiness >= 70 ? S.primary : readiness >= 40 ? "#F59E0B" : "#F87171",
-                        }} />
-                    </div>
-                  </div>
-                )}
+                  )}
 
-                <div className="pt-2" style={{ borderTop: `1px solid ${S.border}` }}>
                   {isOpen(examEditor, pack.id) ? (
                     <div>
                     {showsFailure(examEditor, pack.id) && (
@@ -1271,16 +1237,16 @@ export default function Dashboard() {
                     <div className="flex gap-2">
                       <input type="date" value={examEditor.date} aria-label={t("common.examDate")}
                         onChange={(e) => { const typed = e.target.value; setExamEditor((s) => typeDate(s, typed)); }}
-                        className="flex-1 rounded-xl px-3 py-1.5 text-xs outline-none"
+                        className="min-w-0 flex-1 rounded-lg px-3 py-1.5 text-xs outline-none"
                         style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
                       <button onClick={() => saveExamDate(pack.id)}
-                        className="rounded-xl px-3 py-1.5 text-xs font-medium"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        className="btn-glow px-3 py-1.5 text-xs"
+                        >
                         {t("common.save")}
                       </button>
                       <button onClick={() => setExamEditor(closeEditor)} aria-label={t("common.cancel")}
-                        className="rounded-xl px-3 py-1.5 text-xs"
-                        style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                        className="btn-ghost px-3 py-1.5 text-xs"
+                        >
                         <Icon name="x" size={16} weight={2} />
                       </button>
                     </div>
@@ -1290,11 +1256,11 @@ export default function Dashboard() {
                       onClick={() => setExamEditor((s) => openEditor(s, pack.id, dayKey(exam?.exam_date)))}
                       onMouseEnter={() => setHoveredExam(pack.id)}
                       onMouseLeave={() => setHoveredExam(null)}
-                      className="w-full rounded-xl px-3 py-2 text-xs font-medium text-left transition-all"
+                      className="transition-colors duration-150 ease-[var(--ease-out)] w-full rounded-lg px-3 py-2 text-left text-xs font-medium"
                       style={{
                         background: hoveredExam === pack.id ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : "transparent",
                         color: hoveredExam === pack.id ? S.accent : S.muted,
-                        border: `1px solid ${hoveredExam === pack.id ? S.primary : "transparent"}`,
+                        border: `1px solid ${hoveredExam === pack.id ? S.primary : S.border}`,
                       }}>
                       {exam ? t("dashboard.changeExam") : t("dashboard.setExam")}
                     </button>
@@ -1313,30 +1279,26 @@ export default function Dashboard() {
             about anything but what is drawn underneath. */}
         {sharedFiltered.length > 0 && (
           <div className="mt-12">
-            <div className="flex items-center gap-2 mb-5">
-              <h2 className="text-xl font-semibold tracking-tight">{t("dashboard.sharedWithMe")}</h2>
-              <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+            <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold">{t("dashboard.sharedWithMe")}</h2>
+              <span className="label tnum">
                 {formatNumber(locale, sharedFiltered.length)}
               </span>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
               {sharedFiltered.map((pack) => (
                 <Link key={pack.id} href={`/pack/${pack.id}`}
-                  className="rounded-2xl p-5 flex flex-col gap-2 transition group"
-                  style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                  <div className="flex items-center gap-2">
-                    <Icon name="users" size={19} />
-                    <span className="text-xs font-medium rounded-full px-2 py-0.5"
-                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", color: S.primary, border: `1px solid ${S.primary}` }}>
-                      {t("dashboard.sharedBadge")}
-                    </span>
+                  className="group flex items-center gap-4 py-4">
+                  <Icon name="users" size={16} style={{ color: S.muted }} />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate font-display text-lg font-semibold underline-offset-4 group-hover:underline"
+                      style={{ color: S.text }}>{pack.title}</h3>
+                    <p className="label tnum">{t("dashboard.flashcardsCount", { count: cardCount(pack) })}</p>
                   </div>
-                  <h3 className="font-semibold truncate group-hover:text-emerald-400 transition"
-                    style={{ color: S.text }}>{pack.title}</h3>
-                  <p className="text-sm" style={{ color: S.muted }}>{t("dashboard.flashcardsCount", { count: cardCount(pack) })}</p>
+                  <span className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                    style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", color: S.primary, border: `1px solid ${S.primary}` }}>
+                    {t("dashboard.sharedBadge")}
+                  </span>
                 </Link>
               ))}
             </div>

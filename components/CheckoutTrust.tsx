@@ -35,9 +35,9 @@ export function CheckoutTrust({ className = "mt-4" }: { className?: string }) {
   // from the surfaces below.
   const trustLine = t("upgrade.paymentTrust").split(/(\{terms\}|\{privacy\})/).map((part, i) =>
     part === "{terms}" ? (
-      <Link key={i} href="/terms" className="underline transition hover:opacity-70" style={{ color: S.muted }}>{t("auth.termsOfService")}</Link>
+      <Link key={i} href="/terms" className="underline underline-offset-4" style={{ color: S.accent }}>{t("auth.termsOfService")}</Link>
     ) : part === "{privacy}" ? (
-      <Link key={i} href="/privacy" className="underline transition hover:opacity-70" style={{ color: S.muted }}>{t("auth.privacyPolicy")}</Link>
+      <Link key={i} href="/privacy" className="underline underline-offset-4" style={{ color: S.accent }}>{t("auth.privacyPolicy")}</Link>
     ) : (
       <span key={i}>{part}</span>
     ),
@@ -45,8 +45,8 @@ export function CheckoutTrust({ className = "mt-4" }: { className?: string }) {
 
   return (
     <div className={className}>
-      <p className="text-xs leading-relaxed" style={{ color: S.muted }}>{t("upgrade.trustShort")}</p>
-      <p className="mt-1.5 text-xs leading-relaxed" style={{ color: S.muted }}>{trustLine}</p>
+      <p className="text-xs leading-relaxed" style={{ color: S.prose }}>{t("upgrade.trustShort")}</p>
+      <p className="mt-1.5 text-xs leading-relaxed" style={{ color: S.prose }}>{trustLine}</p>
       {DISCOUNT_PERCENT > 0 && (
         <p className="mt-1.5 text-xs" style={{ color: S.primary }}>{t("upgrade.discountLine", { percent: DISCOUNT_PERCENT })}</p>
       )}

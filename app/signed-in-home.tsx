@@ -392,8 +392,7 @@ export default function SignedInHome({
               only — on a phone this bar has no room left, and the bottom nav's
               crown tab is the mobile answer. */}
           {plan === "free" && (
-            <Link href="/upgrade" className="hidden sm:inline-flex btn-glow rounded-full px-4 py-2 text-sm transition"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+            <Link href="/upgrade" className="hidden sm:inline-flex btn-glow px-4 py-2 text-sm">
               {t("nav.upgrade")}
             </Link>
           )}
@@ -407,19 +406,16 @@ export default function SignedInHome({
               {plan === "free" ? t("common.free") : plan === "pro" ? "Pro" : "Max"}
             </div>
           )}
-          <Link href="/profile" className="hidden sm:block btn-ghost rounded-full px-4 py-2 text-sm font-medium"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.profile")}</Link>
+          <Link href="/profile" className="hidden sm:block btn-ghost px-4 py-2 text-sm">{t("home.profile")}</Link>
           <LanguageSelector />
-          <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost rounded-full p-2.5 flex items-center justify-center"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost p-2.5 flex items-center justify-center">
             <GearSix aria-hidden size={16} />
           </Link>
           {/* Was `signOut()` then `setLoggedIn(false)` in the parent: a state
               change, so a sign-out the server never confirmed left the session
               in storage AND the client holding it in memory. See lib/sign-out.ts. */}
           <button onClick={() => void signOutOfThisDevice(loadSupabase())}
-            className="btn-ghost rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("home.signOut")}</button>
+            className="btn-ghost px-4 py-2 text-sm whitespace-nowrap">{t("home.signOut")}</button>
         </div>
       </div>
       </nav>
@@ -439,14 +435,14 @@ export default function SignedInHome({
             gate, same keys as the banner so there is one sentence to keep true. */}
         {plan === "free" && (
           <Link href="/upgrade"
-            className="sm:hidden mb-6 rounded-2xl p-4 flex items-center gap-3"
+            className="sm:hidden mb-6 rounded-xl p-4 flex items-center gap-3"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
             <Icon name="crown" aria-hidden size={20} color="var(--primary)" className="shrink-0" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</span>
               <span className="block text-xs mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</span>
             </span>
-            <span aria-hidden className="text-lg" style={{ color: S.primary }}>→</span>
+            <Icon name="arrowRight" aria-hidden size={16} color="var(--primary)" className="shrink-0" />
           </Link>
         )}
 
@@ -458,13 +454,11 @@ export default function SignedInHome({
         <div className="min-w-0 flex flex-col gap-5">
 
         {/* Today hero */}
-        <div className="rounded-3xl p-7 sm:p-9 relative overflow-hidden"
+        <div className="rounded-xl p-6 sm:p-8"
           style={{ background: S.surface, border: `1px solid ${dueCount > 0 ? TINT_BORDER : S.border}` }}>
-          <div className="pointer-events-none absolute inset-0" aria-hidden
-            style={{ background: "radial-gradient(560px 300px at 8% 0%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%)" }} />
-          <div className="relative grid lg:grid-cols-[1fr_auto] gap-8 items-center">
+          <div className="grid lg:grid-cols-[1fr_auto] gap-8 items-center">
             <div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("home.today")}</p>
+              <p className="label mb-2.5">{t("home.today")}</p>
               {/* Every claim in this hero is computed from reads that come
                   back empty when the connection drops, and the two things it
                   then says are the worst two available: "you're all clear"
@@ -487,7 +481,7 @@ export default function SignedInHome({
                         ? t("home.firstPackHeading")
                         : t("home.allClearHeading")}
                   </h2>
-                  <p className="mt-3 text-sm sm:text-base max-w-md leading-relaxed" style={{ color: S.muted }}>
+                  <p className="mt-3 max-w-[var(--measure)] text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
                     {dueCount > 0
                       ? streak !== null && streak > 0
                         ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
@@ -503,28 +497,37 @@ export default function SignedInHome({
               <div className="mt-6 flex flex-wrap gap-3">
                 {dueCount > 0 ? (
                   <>
-                    <Link href="/review" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    <Link href="/review" className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
                       {t("home.startReview")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
                     </Link>
-                    <Link href="/upload" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                    <Link href="/upload" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
                       {t("home.newPackPlus")}
                     </Link>
                   </>
                 ) : (
                   <>
-                    <Link href="/upload" className="btn-glow inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
-                    </Link>
+                    {/* The arrow belongs to "Create your first pack" and not
+                        to "+ New pack". That second label opens with a typed
+                        plus — lib/i18n/dictionaries/en.ts spells it `+ New
+                        pack` — so a ternary inside one button put a glyph
+                        meaning *make one* and a glyph meaning *go somewhere*
+                        on the same 40 pixels, in two weights, from two
+                        different fonts. One affordance each. */}
+                    {packsCount === 0 && !loadFailed ? (
+                      <Link href="/upload" className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
+                        {t("home.createFirstPack")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
+                      </Link>
+                    ) : (
+                      <Link href="/upload" className="btn-glow inline-flex items-center px-5 py-2.5 text-sm">
+                        {t("home.newPackPlus")}
+                      </Link>
+                    )}
                     {/* `packsCount === null` is the failed read, which is the
                         case `loadFailed` already covers — the link stays,
                         because a library we could not count is not a library
                         with nothing in it to browse. */}
                     {(packsCount === null || packsCount > 0 || loadFailed) && (
-                      <Link href="/dashboard" className="btn-ghost inline-flex items-center rounded-full px-5 py-3 text-sm font-medium"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      <Link href="/dashboard" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
                         {t("home.browsePacks")}
                       </Link>
                     )}
@@ -536,12 +539,24 @@ export default function SignedInHome({
                 the ring: someone who reviewed four cards is shown 4/4 done. */}
             {!loadFailed && (
               <div className="hidden sm:flex justify-center">
-                <ProgressRing progress={goalProgress} size={132} stroke={11}>
-                  <p className="text-xl font-bold leading-tight" style={{ color: S.text }}>
-                    {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
-                  </p>
-                  <p className="text-[10px] uppercase tracking-wide" style={{ color: S.muted }}>{t("home.reviewedToday")}</p>
-                </ProgressRing>
+                {/* 132px of ring at an 11px stroke was the loudest object on a
+                    screen whose job is to send someone into a review, and the
+                    two buttons that actually do that sat beside it looking
+                    smaller than the decoration. Same reading, less shouting. */}
+                {/* The caption sits under the ring, not inside it. The ring's
+                    children are absolutely centred in its box, so "reviewed
+                    today" — 98px of it at the label size — was painting across
+                    the 8px stroke on both sides at every ring diameter this
+                    screen has ever used. Below it, the fraction gets the whole
+                    interior and the words get as much width as they need. */}
+                <div className="flex flex-col items-center gap-2.5">
+                  <ProgressRing progress={goalProgress} size={108} stroke={8}>
+                    <p className="text-lg font-bold leading-tight" style={{ color: S.text }}>
+                      {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
+                    </p>
+                  </ProgressRing>
+                  <p className="label">{t("home.reviewedToday")}</p>
+                </div>
               </div>
             )}
           </div>
@@ -551,16 +566,13 @@ export default function SignedInHome({
             label names creation order rather than promising a resumed session. */}
         {newestPack && (
           <Link href={`/pack/${newestPack.id}`}
-            className="group flex items-center gap-4 rounded-2xl p-4 sm:p-5 transition-colors"
+            className="group flex items-center gap-4 rounded-xl p-4 sm:p-5 transition-colors"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}
             onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
             onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-            <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: TINT, border: `1px solid ${S.border}` }}>
-              <Icon name="book" aria-hidden size={20} color="var(--primary)" />
-            </div>
+            <Icon name="book" aria-hidden size={22} color="var(--primary)" className="shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: S.muted }}>{t("home.newestPack")}</p>
+              <p className="label">{t("home.newestPack")}</p>
               <p className="text-sm sm:text-base font-semibold truncate" style={{ color: S.text }}>{newestPack.title}</p>
             </div>
             <div className="flex items-center gap-3 shrink-0">
@@ -572,19 +584,16 @@ export default function SignedInHome({
 
         {/* Quick actions */}
         <div>
-        <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4 mt-1" style={{ color: S.muted }}>{t("home.quickActions")}</p>
+        <p className="label mb-3 mt-1">{t("home.quickActions")}</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {quickActions.map((q) => {
             return (
               <Link key={q.href} href={q.href}
-                className="flex items-center gap-3 rounded-2xl p-4 transition-colors"
+                className="flex items-center gap-3 rounded-xl p-3.5 transition-colors"
                 style={{ background: S.surface, border: `1px solid ${S.border}` }}
                 onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
                 onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-                <div className="h-9 w-9 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: TINT }}>
-                  <Icon name={q.icon} aria-hidden size={17} color="var(--primary)" />
-                </div>
+                <Icon name={q.icon} aria-hidden size={18} color="var(--primary)" className="shrink-0" />
                 <span className="text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
               </Link>
             );
@@ -604,11 +613,11 @@ export default function SignedInHome({
         </div>{/* end left column */}
 
         {/* Momentum rail */}
-        <aside className="rounded-3xl p-6 flex flex-col gap-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+        <aside className="rounded-xl p-6 flex flex-col gap-6 lg:row-span-2" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
           <div>
-            <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.muted }}>{t("home.momentum")}</p>
+            <p className="label mb-2.5">{t("home.momentum")}</p>
             <div className="flex items-baseline gap-2">
-              <span className="font-display text-5xl font-bold leading-none" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>
+              <span className="font-display tnum text-4xl font-bold leading-none" style={{ color: S.text }}>
                 {/* This rail sits outside the hero's failure branch, so it is
                     the one place a dropped read could still print a streak of
                     zero in 3rem type. A dash is the honest width. */}
@@ -623,25 +632,31 @@ export default function SignedInHome({
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            {/* Rendered before the pair goes into the list, so each tile's dash
-                is next to the count it stands in for. Through `formatNumber`
-                too: these were the last two bare numbers on the screen, so the
-                library totals were the one place still counting in ASCII
-                digits under a heading that wasn't. */}
+          {/* Two facts, not two trophies. These were bordered tiles with the
+              number set large above its caption — the stat-card template, run
+              twice, in a 340px rail that already opens with a streak figure.
+              A label and its number on one line says exactly as much and
+              stops competing with the number above it.
+
+              Rendered before the pair goes into the list, so each row's dash
+              is next to the count it stands in for. Through `formatNumber`
+              too: these were the last two bare numbers on the screen, so the
+              library totals were the one place still counting in ASCII
+              digits under a heading that wasn't. */}
+          <div className="rows">
             {([
               [packsCount === null ? "—" : formatNumber(locale, packsCount), t("home.packsBuilt")],
               [totalCards === null ? "—" : formatNumber(locale, totalCards), t("home.cardsCreated")],
             ] as [string, string][]).map(([n, label]) => (
-              <div key={label} className="rounded-xl px-3.5 py-3" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                <p className="font-display text-xl font-bold leading-tight" style={{ color: S.text, fontVariantNumeric: "tabular-nums" }}>{n}</p>
-                <p className="text-[11px] mt-0.5" style={{ color: S.muted }}>{label}</p>
+              <div key={label} className="flex items-baseline justify-between gap-3 py-2.5">
+                <span className="text-sm" style={{ color: S.prose }}>{label}</span>
+                <span className="tnum text-sm font-semibold" style={{ color: S.text }}>{n}</span>
               </div>
             ))}
           </div>
 
           <div className="pt-5" style={{ borderTop: `1px solid ${S.border}` }}>
-            <p className="text-[11px] font-medium uppercase tracking-wider mb-3" style={{ color: S.muted }}>{t("home.studyActivity")}</p>
+            <p className="label mb-3">{t("home.studyActivity")}</p>
             <StudyHeatmap studiedDates={studiedDates} weeks={12} />
           </div>
 
@@ -678,117 +693,192 @@ export default function SignedInHome({
           </div>
           )}
         </aside>
-        </div>{/* end action zone grid */}
 
-        {/* Toolkit */}
-        <p className="text-xs font-medium uppercase tracking-[0.2em] mb-4" style={{ color: S.muted }}>{t("home.yourToolkit")}</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-10">
+        {/* Second row of the same grid rather than a full-width band below it.
+            Four-across under the grid left the hero column stopping a hundred
+            and forty pixels short of the rail beside it, and a column that
+            ends early next to one that keeps going reads as a layout that
+            broke, not as breathing room. Here the toolkit starts exactly where
+            the hero column stops; the rail spans both rows and is allowed to
+            finish first, which is what a sidebar is supposed to do — on a paid
+            account the rail outruns the hero by about ninety pixels, and those
+            ninety pixels sit beside the top of the list rather than beside
+            nothing. Full width under the whole grid is the other option and it
+            is the one that reopens this: the list would have to start below
+            the rail, which puts the gap back where it was. */}
+        <div className="min-w-0 lg:col-start-1">
+        {/* Toolkit — a list, not a grid of eight identical boxes.
+
+            Eight cards of one size, each an icon above a heading above two
+            lines of grey, is the same card drawn eight times; and because grid
+            rows equalise, the shortest of them — Leaderboard — carried ninety
+            pixels of nothing so that it could match the Podcast card's badge
+            and checkout button beside it. Rows are as tall as their own
+            sentence, and there is nothing to equalise.
+
+            `.rows` is the hairline list app/landing-page.tsx already uses for
+            its comparison table, its difference rows and its FAQ, and the one
+            the momentum rail beside this uses for the two library totals. The
+            product and the page selling it now spell a list the same way.
+
+            A <ul> of <li> rather than eight <h3>s: this is an index of eight
+            destinations, and "list, 8 items" is what a screen reader should
+            hear. It also makes the tutor entry valid for the first time — a
+            <button> may hold phrasing content only, and that one held an <h3>
+            and a <p>. */}
+        <p className="label mb-3">{t("home.yourToolkit")}</p>
+        <ul className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
           {TOOLKIT.map((item) => {
             const accessible = canAccess(item.access);
             const badge = item.access === "pro" ? "Pro" : item.access === "max" ? "Max" : null;
             const inner = (
               <>
-                <div className="h-10 w-10 rounded-xl flex items-center justify-center mb-3.5"
-                  style={{ background: TINT, border: `1px solid ${S.border}` }}>
-                  <Icon name={item.icon} aria-hidden size={19} color="var(--primary)" />
-                </div>
-                <h3 className="text-sm font-semibold" style={{ color: accessible ? S.text : S.muted }}>{item.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed" style={{ color: S.muted }}>{item.desc}</p>
+                <Icon name={item.icon} aria-hidden size={18} className="mt-px shrink-0 sm:mt-0"
+                  color={accessible ? "var(--primary)" : "var(--muted)"} />
+                {/* Name and sentence side by side from `sm` up, stacked below
+                    it. Stacked at every width was a 20px name with 490px of
+                    nothing to its right and its own sentence underneath — the
+                    card's inside, unpacked into a row and still shaped like a
+                    card. Read across instead, the column of names becomes an
+                    index and each row is one line tall.
+
+                    `w-60` and not a grid column: the width has to hold ten
+                    translations, and the one it is cut for is German —
+                    "Podcast-Zusammenfassung" beside its Max badge measures
+                    about 219px, so 240 is the first step of the scale that
+                    holds it on one line. A name that outruns it wraps inside
+                    its own column rather than pushing every sentence below it
+                    out of line, which is what a `1fr` first column would
+                    do. */}
+                <span className="flex min-w-0 flex-1 flex-col gap-y-0.5 sm:flex-row sm:items-baseline sm:gap-x-4 sm:gap-y-0">
+                  <span className="flex items-center gap-2 sm:w-60 sm:shrink-0">
+                    {/* `decoration-1`, because the default underline under a
+                        14px semibold line lands two pixels thick and reads as
+                        a border rather than as a link. */}
+                    <span className="text-sm font-semibold underline-offset-4 decoration-1 group-hover:underline"
+                      style={{ color: accessible ? S.text : S.muted }}>{item.title}</span>
+                    {!accessible && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
+                        <Icon name="lock" weight={2.25} aria-hidden size={10} /> {badge}
+                      </span>
+                    )}
+                  </span>
+                  {/* No dimming. The name beside it is painted `--muted`
+                      instead of `--text` when the row is locked, which is all
+                      the saying-so it needs — and the pitch for a paid feature
+                      is the copy that has to convince somebody to pay for it.
+                      Fading it to 2.5:1 made the one thing on this screen
+                      asking for money the hardest thing on it to read. */}
+                  <span className="min-w-0 flex-1 text-xs leading-relaxed" style={{ color: S.muted }}>{item.desc}</span>
+                </span>
               </>
+            );
+            // The right-hand end of a row says one of two things, and the
+            // difference is the one the padlock badge used to draw by floating
+            // over a card corner: an arrow means this goes somewhere, a price
+            // means it costs something.
+            const arrow = (
+              <Icon name="arrowRight" aria-hidden size={14} weight={2} color="var(--muted)"
+                className="mt-1 shrink-0 transition-transform group-hover:translate-x-0.5 sm:mt-0" />
             );
             if (accessible) {
               if (item.href === "#ai-tutor") {
-                // The one card here that isn't a destination — the tutor is
-                // already on this page, so this opens it rather than navigating.
-                // It still has to be a real <button>: a <div onClick> takes no
-                // focus and answers no key, which made the single card only
-                // paying students can see the single card a keyboard couldn't
-                // reach. As a button it gets Enter, Space and the focus ring in
-                // globals.css for free; `text-left` because a button centres its
-                // text and the <Link> siblings beside it don't.
+                // The one entry here that isn't a destination — the tutor is
+                // already on this page, so this opens it rather than
+                // navigating. It still has to be a real <button>: a <div
+                // onClick> takes no focus and answers no key, which made the
+                // one feature only paying students could see the one feature a
+                // keyboard couldn't reach. As a button it gets Enter, Space
+                // and the focus ring in globals.css for free; `text-left`
+                // because a button centres its text and the <Link> rows beside
+                // it don't.
                 return (
-                  <button key={item.href} type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
-                    className="w-full text-left rounded-2xl p-5 transition-colors"
-                    style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                    onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-                    {inner}
-                  </button>
+                  <li key={item.href}>
+                    <button type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
+                      className="group flex w-full items-start gap-3.5 py-3.5 text-left sm:items-center">
+                      {inner}
+                      {arrow}
+                    </button>
+                  </li>
                 );
               }
               return (
-                <Link key={item.href} href={item.href}
-                  className="rounded-2xl p-5 transition-colors"
-                  style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
-                  {inner}
-                </Link>
+                <li key={item.href}>
+                  <Link href={item.href} className="group flex items-start gap-3.5 py-3.5 sm:items-center">
+                    {inner}
+                    {arrow}
+                  </Link>
+                </li>
               );
             }
             return (
-              <div key={item.href} className="rounded-2xl p-5 relative" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
-                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                  <Icon name="lock" weight={2.25} aria-hidden size={10} /> {badge}
-                </div>
-                {/* No dimming. `inner` already says locked — its heading is
-                    painted `--muted` instead of `--text` when `accessible` is
-                    false — and the pitch for a feature is the copy that has to
-                    convince somebody to pay for it. Fading it to 2.5:1 made the
-                    one thing on this screen asking for money the hardest thing
-                    on it to read. */}
+              <li key={item.href} className="flex flex-wrap items-start gap-x-3.5 gap-y-3 py-3.5 sm:flex-nowrap sm:items-center sm:gap-y-0">
                 {inner}
-                {/* Anybody already paying who reaches for Max goes through the
-                    portal, which prorates what they've already paid. A second
-                    checkout would charge them twice for overlapping months —
-                    and `plan === "pro"` was the wrong way to ask who is paying,
-                    because a tier this build doesn't recognise fell to the
-                    checkout branch and was sold a plan it may already outrank.
-                    `planRank` of an unread plan is -1, so null still buys. */}
-                {badge === "Max" && planRank(plan) > planRank("free") ? (
-                  <NewTabLink href={managePlanUrl(portalUrl)}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {t("home.switchToMaxProrated")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
-                  </NewTabLink>
-                ) : (
-                  <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] transition"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                    {/* The shared label, price and all. This card had a `home.`
-                        label of its own that said "Upgrade to {badge}" with the
-                        number nowhere on the button — the last place in the app
-                        that asked for money without naming it; see the note over
-                        `common.upgradePro`. Split on `badge` the same way the
-                        `plan` prop above it is, so the label and the checkout it
-                        opens cannot name different tiers. */}
-                    {t(badge === "Pro" ? "common.upgradePro" : "common.upgradeMax")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
-                  </CheckoutLink>
-                )}
-              </div>
+                {/* On its own line under the name until `sm`, and the wrapper is
+                    what puts it there. `flex-wrap` on the row was not enough:
+                    the sentence beside this is `flex-1 min-w-0`, so the row
+                    could always find the space by crushing that column instead
+                    of moving anything down, and at 390px it did — measured, the
+                    two locked rows gave their text about sixty pixels, broke
+                    "Podcast recap" across two lines and set its sentence a word
+                    to a line. `w-full` is a width the row cannot satisfy
+                    alongside anything else, which is what actually forces the
+                    wrap. The button keeps its own width inside it; stretching a
+                    price across the full row would make the one thing nobody
+                    asked for the heaviest object among eight destinations.
+                    `ml-8` is 32px, the 18px icon plus the 14px `gap-x-3.5`, so
+                    it begins under the name and not under the icon. */}
+                <span className="ml-8 w-full sm:ml-0 sm:w-auto sm:shrink-0">
+                  {/* Anybody already paying who reaches for Max goes through the
+                      portal, which prorates what they've already paid. A second
+                      checkout would charge them twice for overlapping months —
+                      and `plan === "pro"` was the wrong way to ask who is paying,
+                      because a tier this build doesn't recognise fell to the
+                      checkout branch and was sold a plan it may already outrank.
+                      `planRank` of an unread plan is -1, so null still buys. */}
+                  {badge === "Max" && planRank(plan) > planRank("free") ? (
+                    <NewTabLink href={managePlanUrl(portalUrl)}
+                      className="btn-glow inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                      {t("home.switchToMaxProrated")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
+                    </NewTabLink>
+                  ) : (
+                    <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
+                      className="btn-glow inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                      {/* The shared label, price and all. This card had a `home.`
+                          label of its own that said "Upgrade to {badge}" with the
+                          number nowhere on the button — the last place in the app
+                          that asked for money without naming it; see the note over
+                          `common.upgradePro`. Split on `badge` the same way the
+                          `plan` prop above it is, so the label and the checkout it
+                          opens cannot name different tiers. */}
+                      {t(badge === "Pro" ? "common.upgradePro" : "common.upgradeMax")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
+                    </CheckoutLink>
+                  )}
+                </span>
+              </li>
             );
           })}
-        </div>
+        </ul>
+        </div>{/* end toolkit column */}
+        </div>{/* end action zone grid */}
 
         {/* Plan banner */}
         {plan === "free" && (
-          <div className="rounded-2xl p-5 flex items-center justify-between gap-4 flex-wrap"
+          <div className="rounded-xl p-5 flex items-center justify-between gap-4 flex-wrap"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
             <div>
               <p className="font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</p>
-              <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("home.planBannerSub")}</p>
+              <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>{t("home.planBannerSub")}</p>
             </div>
             <div className="flex gap-3 flex-wrap">
               <CheckoutLink plan="pro" userId={userId} email={userEmail}
-                className="rounded-full px-4 py-2 text-sm transition"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                className="btn-glow px-4 py-2 text-sm">
                 {t("common.upgradePro")}
               </CheckoutLink>
               <CheckoutLink plan="max" userId={userId} email={userEmail}
-                className="btn-ghost rounded-full px-4 py-2 text-sm font-medium"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                className="btn-ghost px-4 py-2 text-sm">
                 {t("common.upgradeMax")}
               </CheckoutLink>
             </div>

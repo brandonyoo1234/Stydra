@@ -24,6 +24,10 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { articleBlocks, articleOpening } from "@/lib/article-blocks";
 
+const LINE = `1px solid ${S.border}`;
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
 
 
 /**
@@ -357,8 +361,7 @@ export default function DeepDivePage() {
           <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/dashboard" className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
           {t("deepdive.myPacks")}
         </Link>
       </nav>
@@ -373,34 +376,32 @@ export default function DeepDivePage() {
         />
       ) : (
         <main id="main" tabIndex={-1} className="mx-auto max-w-4xl px-6 pb-24 pt-8">
-          <h1 id="deepdive-title" className="text-3xl font-semibold tracking-tight">{t("deepdive.title")}</h1>
-          <p className="mt-2" style={{ color: S.muted }}>
+          <h1 id="deepdive-title" className="font-display text-3xl sm:text-4xl font-bold">{t("deepdive.title")}</h1>
+          <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
             {t("deepdive.subtitle")}
           </p>
 
           {loadingPacks ? (
             <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("deepdive.loading")}</p>
           ) : loadFailed ? (
-            <div className="mt-16 text-center">
-              <p style={{ color: S.muted }}>{t("deepdive.loadFailed")}</p>
+            <div className="panel mt-12 p-8 text-center sm:p-10">
+              <p className="mx-auto max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("deepdive.loadFailed")}</p>
               <button onClick={retry}
-                className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
                 {t("common.retry")}
               </button>
             </div>
           ) : packs.length === 0 && savedDives.length === 0 ? (
-            <div className="mt-16 text-center">
-              <p style={{ color: S.muted }}>{t("deepdive.noSubjects")}</p>
-              <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+            <div className="panel mt-12 p-8 text-center sm:p-10">
+              <p className="mx-auto max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("deepdive.noSubjects")}</p>
+              <Link href="/upload" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
                 {t("deepdive.createFirstPack")}
               </Link>
             </div>
           ) : (
             <>
               {error && (
-                <div role="alert" className="mt-8 rounded-2xl px-4 py-3 text-sm" style={{
+                <div role="alert" className="mt-8 rounded-lg px-4 py-3 text-sm" style={{
                   background: "color-mix(in srgb, #F87171 10%, var(--bg))",
                   border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
                   color: "#F87171",
@@ -413,10 +414,10 @@ export default function DeepDivePage() {
                   <div className="mt-8 flex gap-2">
                     {(["explore", "saved"] as const).map((tabKey) => (
                       <button key={tabKey} onClick={() => setTab(tabKey)}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition"
+                        className="rounded-lg px-4 py-2 text-sm font-medium transition"
                         style={tab === tabKey
-                          ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
-                          : { border: `1px solid ${S.border}`, color: S.accent }}>
+                          ? { background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }
+                          : { border: LINE, color: S.muted }}>
                         {tabKey === "explore" ? t("deepdive.exploreSubjects") : t("deepdive.savedDives", { count: savedDives.length })}
                       </button>
                     ))}
@@ -427,18 +428,17 @@ export default function DeepDivePage() {
                   )}
 
                   {tab === "explore" && packs.length > 0 && (
-                    <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="rows mt-6" style={{ borderTop: LINE, borderBottom: LINE }}>
                       {packs.map((pack) => {
                         const alreadySaved = savedDives.find((d) => d.pack_id === pack.id);
                         return (
                           <button key={pack.id} onClick={() => generateDeepDive(pack)}
-                            className="rounded-2xl p-6 text-left transition"
-                            style={{ background: S.surface, border: `1px solid ${S.border}` }}
+                            className="w-full py-4 text-left transition"
                             onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                             onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                            <h3 className="font-semibold truncate" style={{ color: S.text }}>{pack.title}</h3>
-                            <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("deepdive.conceptsCount", { count: cardCount(pack) })}</p>
-                            <p className="mt-3 text-xs font-medium" style={{ color: S.primary }}>
+                            <h3 className="font-medium truncate" style={{ color: S.text }}>{pack.title}</h3>
+                            <p className="mt-1 text-sm tnum" style={{ color: S.muted }}>{t("deepdive.conceptsCount", { count: cardCount(pack) })}</p>
+                            <p className="mt-1 text-xs font-medium" style={{ color: S.primary }}>
                               {alreadySaved ? t("deepdive.readSaved") : t("deepdive.deepDiveArrow")}
                             </p>
                           </button>
@@ -448,19 +448,18 @@ export default function DeepDivePage() {
                   )}
 
                   {tab === "saved" && (
-                    <div className="mt-6 space-y-4">
+                    <div className="rows mt-6">
                       {savedDives.length === 0 ? (
                         <p className="text-sm" style={{ color: S.muted }}>{t("deepdive.noSaved")}</p>
                       ) : savedDives.map((dive) => (
                         <button key={dive.id}
                           onClick={() => { setArticle(dive); setSelectedPack(packs.find((p) => p.id === dive.pack_id) ?? null); }}
-                          className="w-full rounded-2xl p-6 text-left transition"
-                          style={{ background: S.surface, border: `1px solid ${S.border}` }}
+                          className="w-full py-4 text-left transition"
                           onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                           onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                          {dive.packTitle && <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{dive.packTitle}</p>}
-                          <h3 className="font-semibold" style={{ color: S.text }}>{dive.title}</h3>
-                          <p className="mt-2 text-sm line-clamp-2" style={{ color: S.muted }}>{articleOpening(dive.content)}</p>
+                          {dive.packTitle && <p className="label mb-1">{dive.packTitle}</p>}
+                          <h3 className="font-medium" style={{ color: S.text }}>{dive.title}</h3>
+                          <p className="mt-1 text-sm line-clamp-2 leading-relaxed" style={{ color: S.prose }}>{articleOpening(dive.content)}</p>
                         </button>
                       ))}
                     </div>
@@ -481,18 +480,18 @@ export default function DeepDivePage() {
               {article && !loading && (
                 <div className="mt-10">
                   <button onClick={() => { setArticle(null); setSelectedPack(null); }}
-                    className="relative tap mb-6 text-sm transition" style={{ color: S.muted }}>
+                    className="relative tap mb-6 text-sm underline underline-offset-4 transition" style={{ color: S.accent }}>
                     {t("deepdive.backToSubjects")}
                   </button>
                   <section ref={articleRef} tabIndex={-1} aria-labelledby="deepdive-article-title"
-                    className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                    className="panel p-8">
                     {article.packTitle && (
                       <div className="mb-4 inline-block rounded-full px-3 py-1 text-xs font-medium"
-                        style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                        style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                         {article.packTitle}
                       </div>
                     )}
-                    <h2 id="deepdive-article-title" className="text-2xl font-semibold" style={{ color: S.text }}>{article.title}</h2>
+                    <h2 id="deepdive-article-title" className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{article.title}</h2>
                     {/* Read as blocks rather than split on blank lines: a
                         single newline is a line the model meant to be a line,
                         and HTML collapses it to a space — so a list came out
@@ -502,15 +501,15 @@ export default function DeepDivePage() {
                       {articleBlocks(article.content).map((block, i) => {
                         if (block.kind === "heading") {
                           return (
-                            <h3 key={i} className="text-lg font-semibold pt-2" style={{ color: S.text }}>{block.text}</h3>
+                            <h3 key={i} className="font-display text-lg font-semibold pt-2" style={{ color: S.text }}>{block.text}</h3>
                           );
                         }
                         if (block.kind === "list") {
                           const Items = block.ordered ? "ol" : "ul";
                           return (
-                            <Items key={i} className="space-y-1.5 pl-1">
+                            <Items key={i} className="max-w-[var(--measure)] space-y-1.5 pl-1">
                               {block.items.map((item, j) => (
-                                <li key={j} className="text-base leading-relaxed" style={{ color: S.accent }}>
+                                <li key={j} className="text-base leading-relaxed" style={{ color: S.prose }}>
                                   {/* The model's own numbering stays in the
                                       item's text, so an ordered list must not
                                       grow a second set of numbers beside it. */}
@@ -521,7 +520,7 @@ export default function DeepDivePage() {
                           );
                         }
                         return (
-                          <p key={i} className="text-base leading-relaxed whitespace-pre-wrap" style={{ color: S.accent }}>{block.text}</p>
+                          <p key={i} className="max-w-[var(--measure)] text-base leading-relaxed whitespace-pre-wrap" style={{ color: S.prose }}>{block.text}</p>
                         );
                       })}
                     </div>
@@ -531,8 +530,7 @@ export default function DeepDivePage() {
                           pack isn't in the list this button did nothing at all
                           — no article, no error, no clue. */}
                       <button onClick={regenerate} disabled={!selectedPack}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                        className="btn-ghost px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40">
                         {t("deepdive.regenerate")}
                       </button>
                       {/* The dive knows its own pack; `selectedPack` only
@@ -541,8 +539,7 @@ export default function DeepDivePage() {
                           query came back short — it used to interpolate
                           `undefined` and land on "Pack not found". */}
                       <Link href={`/pack/${article.pack_id}`}
-                        className="rounded-full px-4 py-2 text-sm font-medium transition"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        className="btn-glow inline-flex items-center px-4 py-2 text-sm">
                         {t("deepdive.studyFlashcards")}
                       </Link>
                     </div>

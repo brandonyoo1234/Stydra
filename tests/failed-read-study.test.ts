@@ -160,7 +160,16 @@ test("the home hero says what happened instead of guessing from nothing", () => 
 });
 
 test("a student with a full library is not told to create their first pack", () => {
-  assert.match(HOME, /packsCount === 0 && !loadFailed \? t\("home\.createFirstPack"\)/);
+  // The label used to be the whole consequent, so the condition and the key
+  // sat on one line. It is a `<Link>` of its own now — the branch it shares
+  // with "+ New pack" needed one arrow and not the other, and a ternary
+  // inside the button could not give it one — which put a tag between them.
+  // What is being asserted has not moved: `createFirstPack` appears once in
+  // the file, and the condition immediately above it is still this one. The
+  // 200-character window is the same bounded lookahead the retry assertions
+  // above use, and it is short enough that a second branch cannot hide in it.
+  assert.match(HOME, /packsCount === 0 && !loadFailed \? \([\s\S]{0,200}?t\("home\.createFirstPack"\)/);
+  assert.equal((HOME.match(/createFirstPack/g) ?? []).length, 1);
 });
 
 test("the way back to those packs is not hidden by the read that lost them", () => {

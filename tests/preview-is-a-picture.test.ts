@@ -244,7 +244,9 @@ test("the sentences that say what Stydra does are still read", () => {
   const stage = elementAt(story, story.lastIndexOf("<", story.indexOf("col-span-8")));
   const rail = [...story.matchAll(/t\(\s*[`"]landing\.[\w.$}{+ ]*/g)]
     .filter((m) => !(m.index >= stage[0] && m.index < stage[1]));
-  assert.ok(rail.length >= 5, `the rail draws ${rail.length} strings — this is reading the wrong half`);
+  // Four since the restyle: the rail used to open with an uppercase eyebrow
+  // as well, and that kicker was retired with the rest of the section chrome.
+  assert.ok(rail.length >= 4, `the rail draws ${rail.length} strings — this is reading the wrong half`);
   for (const m of rail) {
     assert.ok(!inside(storyHidden, m.index), `${m[0].trim()} is beside the picture, not in it`);
   }

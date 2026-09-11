@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { demoPack } from "@/lib/demo-pack";
 import { useSingleFlight } from "@/lib/single-flight";
@@ -94,12 +93,12 @@ export function DemoPackOffer({ userId }: { userId: string | null }) {
       <button
         onClick={() => void openDemoPack()}
         disabled={opening || !userId}
-        className="w-full rounded-full py-3.5 text-sm font-medium transition flex items-center justify-center gap-2 disabled:opacity-50"
-        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        className="btn-ghost w-full px-4 py-2 text-sm disabled:opacity-50"
+      >
         {opening ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
       </button>
       {failed && (
-        <p role="alert" className="mt-3 text-xs" style={{ color: "#F87171" }}>{t("onboarding.demoFailed")}</p>
+        <p role="alert" className="mt-3 text-sm" style={{ color: "#F87171" }}>{t("onboarding.demoFailed")}</p>
       )}
     </>
   );

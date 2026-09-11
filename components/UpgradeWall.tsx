@@ -71,21 +71,21 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6">
-      <div className="max-w-md w-full text-center">
-        <Icon name="lock" size={44} weight={1.35} className="mb-4 mx-auto" style={{ color: S.primary }} />
-        <h2 className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>
+      <div className="max-w-md w-full">
+        <Icon name="lock" size={24} weight={1.75} className="mb-4" style={{ color: S.primary }} />
+        <h2 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>
           {t("upgradeWall.isFeature", { feature, plan: requiredPlan === "max" ? "Max" : "Pro" })}
         </h2>
-        <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>{description}</p>
-        <div className="mt-8 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+        <p className="mt-3 text-base leading-relaxed max-w-[var(--measure)]" style={{ color: S.prose }}>{description}</p>
+        <div className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
           {alreadyPaying ? (
             <div className="space-y-3">
               <NewTabLink href={managePlanUrl(portalUrl)}
-                className="block w-full rounded-full py-3 text-sm transition"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                className="btn-glow block w-full text-center px-5 py-2.5 text-sm"
+                >
                 {t("upgradeWall.switchMax")}
               </NewTabLink>
-              <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
+              <p className="text-xs leading-relaxed" style={{ color: S.prose }}>
                 {t("upgradeWall.proPortalBlurb")}
               </p>
             </div>
@@ -98,19 +98,17 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
             <div className="space-y-3">
               {requiredPlan === "pro" && (
                 <CheckoutLink plan="pro" userId={userId ?? null} email={email}
-                  className="block w-full rounded-full py-3 text-sm transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  className="btn-glow block w-full text-center px-5 py-2.5 text-sm"
+                  >
                   {t("upgradeWall.upgradePro")}
                 </CheckoutLink>
               )}
+              {/* The one filled button on the wall is the plan it asks for;
+                  the other tier is offered, not pushed. */}
               <CheckoutLink plan="max" userId={userId ?? null} email={email}
-                className="block w-full rounded-full py-3 text-sm transition"
-                style={{
-                  background: requiredPlan === "max" ? S.primary : "transparent",
-                  color: requiredPlan === "max" ? S.primaryDark : S.accent,
-                  border: requiredPlan === "max" ? "none" : `1px solid ${S.border}`,
-                  fontWeight: requiredPlan === "max" ? 600 : 400,
-                }}>
+                className={requiredPlan === "max"
+                  ? "btn-glow block w-full text-center px-5 py-2.5 text-sm"
+                  : "btn-ghost block w-full text-center px-5 py-2.5 text-sm"}>
                 {t("upgradeWall.upgradeMax")}
               </CheckoutLink>
               {/* `pt-1` and not a margin: the stack's own `space-y-3` already
@@ -120,7 +118,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
             </div>
           )}
         </div>
-        <Link href="/" className="relative tap mt-4 inline-block text-sm" style={{ color: S.muted }}>{t("upgradeWall.backToHome")}</Link>
+        <Link href="/" className="relative tap mt-4 inline-block text-sm underline underline-offset-4" style={{ color: S.accent }}>{t("upgradeWall.backToHome")}</Link>
       </div>
     </div>
   );

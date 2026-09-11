@@ -17,7 +17,10 @@ import { coerceStoredCards, type Flashcard } from "@/lib/pack-shape";
 import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
-import { Icon } from "@/components/Icon";
+const LINE = `1px solid ${S.border}`;
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
 type Gate = { title: string; cardCount: number };
 
@@ -30,19 +33,19 @@ function FlashcardItem({ question, answer }: Flashcard) {
     // being a flashcard at all.
     <button type="button" onClick={() => setFlipped((prev) => !prev)} aria-expanded={flipped}
       className="h-48 w-full [perspective:1000px] text-left">
-      <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
-        style={{ border: `1px solid ${S.border}` }}>
-        <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
+      <div className={`relative h-full w-full rounded-xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+        style={{ border: LINE }}>
+        <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>
-          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.question")}</span>
+          <span className="label">{t("pack.question")}</span>
           <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
-          <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
+          <span className="label">{t("pack.clickToReveal")}</span>
         </div>
-        <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
-          style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-          <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
+        <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
+          <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
           <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
-          <span className="text-xs" style={{ color: S.muted }}>{t("share.clickToSeeQuestion")}</span>
+          <span className="label">{t("share.clickToSeeQuestion")}</span>
         </div>
       </div>
     </button>
@@ -307,8 +310,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         {signedIn !== null && (
-          <Link href={signedIn ? "/dashboard" : signUpHref} className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+          <Link href={signedIn ? "/dashboard" : signUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
             {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
           </Link>
         )}
@@ -319,10 +321,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
 
         {!loading && !pack && !gate && loadError && (
           <div className="text-center mt-16">
-            <p style={{ color: S.muted }}>{t("share.loadError")}</p>
+            <p className="mx-auto max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("share.loadError")}</p>
             <button onClick={() => window.location.reload()}
-              className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
               {t("common.retry")}
             </button>
           </div>
@@ -330,9 +331,8 @@ export default function SharePackView({ share_id }: { share_id: string }) {
 
         {!loading && !pack && !gate && !loadError && (
           <div className="text-center mt-16">
-            <p style={{ color: S.muted }}>{t("share.notFound")}</p>
-            <Link href="/" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+            <p className="mx-auto max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("share.notFound")}</p>
+            <Link href="/" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
               {t("share.goToStydra")}
             </Link>
           </div>
@@ -340,37 +340,30 @@ export default function SharePackView({ share_id }: { share_id: string }) {
 
         {/* Signed-out gate: the pack exists — sign in (free) to view it */}
         {!loading && gate && (
-          <div className="mt-12 rounded-3xl px-6 py-12 sm:px-12 text-center relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="pointer-events-none absolute inset-0" aria-hidden
-              style={{ background: "radial-gradient(420px 240px at 50% 0%, color-mix(in srgb, var(--primary) 11%, transparent), transparent 70%)" }} />
-            <div className="relative">
-              <div className="mx-auto h-12 w-12 rounded-2xl flex items-center justify-center text-xl mb-5"
-                style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)", border: `1px solid ${S.border}` }} aria-hidden>
-                <Icon name="lock" size={40} weight={1.3} className="mx-auto" />
-              </div>
-              <p className="text-xs font-medium uppercase tracking-[0.2em] mb-3" style={{ color: S.primary }}>{t("share.sharedPack")}</p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-balance" style={{ color: S.text }}>
-                {packName(gate.title, t("upload.untitledPack"))}
-              </h1>
-              <p className="mt-2 text-sm" style={{ color: S.muted }}>
-                {t("share.gateMeta", { count: gate.cardCount })}
-              </p>
-              <p className="mx-auto mt-5 max-w-sm text-sm leading-relaxed" style={{ color: S.muted }}>
-                {t("share.gateBlurb")}
-              </p>
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <Link href={signUpHref}
-                  className="btn-glow rounded-full px-7 py-3 text-sm"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                  {t("share.createFreeAccount")}
-                </Link>
-                <Link href={logInHref}
-                  className="btn-ghost rounded-full px-7 py-3 text-sm font-medium"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
-                  {t("share.logIn")}
-                </Link>
-              </div>
+          <div className="panel mt-12 p-8 text-center sm:p-10">
+            <p className="label">{t("share.sharedPack")}</p>
+            <h1 className="font-display mt-2 text-3xl sm:text-4xl font-bold text-balance" style={{ color: S.text }}>
+              {packName(gate.title, t("upload.untitledPack"))}
+            </h1>
+            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+              {t("share.gateMeta", { count: gate.cardCount })}
+            </p>
+            <p className="mx-auto mt-4 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
+              {t("share.gateBlurb")}
+            </p>
+            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                href={signUpHref}
+                className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm"
+              >
+                {t("share.createFreeAccount")}
+              </Link>
+              <Link
+                href={logInHref}
+                className="btn-ghost inline-flex items-center justify-center px-5 py-2.5 text-sm"
+              >
+                {t("share.logIn")}
+              </Link>
             </div>
           </div>
         )}
@@ -379,12 +372,11 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           <>
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{t("share.sharedPack")}</p>
-                <h1 className="text-3xl font-semibold tracking-tight">{packName(pack.title, t("upload.untitledPack"))}</h1>
-                <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
+                <p className="label mb-1">{t("share.sharedPack")}</p>
+                <h1 className="font-display text-3xl sm:text-4xl font-bold">{packName(pack.title, t("upload.untitledPack"))}</h1>
+                <p className="mt-2 text-sm tnum" style={{ color: S.muted }}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
               </div>
-              <button onClick={() => void copyLink()} className="rounded-full px-4 py-2 text-sm font-medium transition shrink-0"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+              <button onClick={() => void copyLink()} className="btn-ghost px-4 py-2 text-sm shrink-0">
                 {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
               </button>
             </div>
@@ -418,34 +410,31 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 pack came from, and the docblock on `runSavePack` weighs that.
                 Ownership needs no migration — the row is already there. */}
             {ownPack ? (
-              <div className="mt-4 rounded-2xl p-4"
-                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+              <div className="mt-6 rounded-xl p-4"
+                style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.ownPack")}</p>
+                  <p className="text-sm font-medium" style={{ color: S.text }}>{t("invite.ownPack")}</p>
                   {/* The original, by its own id — the point of the panel is
                       that there is nothing here to create. */}
-                  <Link href={`/pack/${pack.id}`} className="rounded-full px-4 py-2 text-sm shrink-0"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  <Link href={`/pack/${pack.id}`} className="btn-glow inline-flex items-center px-4 py-2 text-sm shrink-0">
                     {t("invite.openPack")}
                   </Link>
                 </div>
               </div>
             ) : (
-            <div className="mt-4 rounded-2xl p-4"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+            <div className="mt-6 rounded-xl p-4"
+              style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm" style={{ color: S.accent }}>
+                <p className="text-sm leading-relaxed" style={{ color: S.prose }}>
                   {t("share.saveIntro")}
                 </p>
                 {savedId === null ? (
                   <button onClick={() => void savePack()} disabled={savingPack}
-                    className="btn-glow rounded-full px-4 py-2 text-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    className="btn-glow px-4 py-2 text-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60">
                     {savingPack ? t("common.saving") : t("share.saveToMyPacks")}
                   </button>
                 ) : (
-                  <Link href={`/pack/${savedId}`} className="rounded-full px-4 py-2 text-sm shrink-0"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  <Link href={`/pack/${savedId}`} className="btn-glow inline-flex items-center px-4 py-2 text-sm shrink-0">
                     {t("share.openMyCopy")}
                   </Link>
                 )}
@@ -469,17 +458,15 @@ export default function SharePackView({ share_id }: { share_id: string }) {
 
             {/* Closing conversion CTA — the reader just got value from someone
                 else's notes; offer them the same for their own material. */}
-            <div className="mt-10 rounded-2xl p-6 text-center"
-              style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-              <p className="text-lg font-semibold" style={{ color: S.text }}>
+            <div className="panel mt-10 p-6 text-center sm:p-8">
+              <p className="font-display text-lg font-bold" style={{ color: S.text }}>
                 {t("share.ctaTitle")}
               </p>
-              <p className="mt-1 text-sm" style={{ color: S.muted }}>
+              <p className="mx-auto mt-2 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
                 {t("share.ctaBody")}
               </p>
               {/* /upload, not /auth: whoever is reading this is signed in. */}
-              <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>
+              <Link href="/upload" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
                 {t("share.ctaButton")}
               </Link>
             </div>

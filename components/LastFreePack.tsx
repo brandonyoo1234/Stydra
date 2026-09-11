@@ -50,10 +50,10 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
 
   return (
     <>
-      <p className="mt-2 text-xs leading-relaxed" style={{ color: S.muted }}>
+      <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
         {t("nudge.lastFreePack")}{" "}
         <CheckoutLink plan="pro" userId={userId} email={email}
-          className="relative tap font-medium underline underline-offset-2"
+          className="relative tap font-medium underline underline-offset-4"
           style={{ color: S.primary }}>
           {t("nudge.cta")}
         </CheckoutLink>

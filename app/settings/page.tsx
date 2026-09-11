@@ -622,32 +622,32 @@ export default function SettingsPage() {
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-xl font-semibold">Stydra</span>
         </Link>
-        <Link href="/profile" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/profile" className="px-4 py-2 btn-ghost text-sm"
+          >
           {t("settings.backToProfile")}
         </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8 space-y-6">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("settings.title")}</h1>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold">{t("settings.title")}</h1>
         {/* Above everything, because a failed read leaves the fields below
             empty and the emptiness is not the answer. */}
         {loadFailed && <LoadFailed onRetry={retry} />}
 
         {/* Language */}
-        <div className="rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+        <div className="panel p-6 flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.language")}</h2>
-            <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("settings.languageHint")}</p>
+            <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("settings.language")}</h2>
+            <p className="text-sm mt-0.5 max-w-[var(--measure)]" style={{ color: S.prose }}>{t("settings.languageHint")}</p>
           </div>
           <LanguageSelector variant="full" />
         </div>
 
         {/* Profile */}
-        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.profile")}</h2>
+        <div className="panel p-6">
+          <h2 className="font-display text-lg font-semibold mb-4" style={{ color: S.text }}>{t("settings.profile")}</h2>
 
           <div className="flex items-center gap-4 mb-6">
             {/* A label rather than a div with a click handler: this screen
@@ -661,7 +661,7 @@ export default function SettingsPage() {
                 hand cursor would be the last thing on this row still claiming
                 otherwise. */}
             <label htmlFor="settings-avatar"
-              className={`h-16 w-16 rounded-full overflow-hidden flex items-center justify-center text-2xl ${savingAvatar ? "cursor-default opacity-60" : "cursor-pointer"}`}
+              className={`h-16 w-16 rounded-full overflow-hidden flex items-center justify-center ${savingAvatar ? "cursor-default opacity-60" : "cursor-pointer"}`}
               style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
               {/* Hidden on the fallback rather than on the <label>, which
                   names the file input — see /profile for the same shape. */}
@@ -677,8 +677,8 @@ export default function SettingsPage() {
                   live would be a control that opens nothing — and until the
                   flag existed it opened a second upload instead. */}
               <button onClick={() => fileRef.current?.click()} disabled={savingAvatar}
-                className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-50"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                className="px-4 py-2 btn-ghost text-sm disabled:opacity-50"
+                >
                 {savingAvatar ? t("settings.saving") : t("settings.changePhoto")}
               </button>
               <p className="text-xs mt-1" style={{ color: S.muted }}>{t("settings.photoHint", { mb: MAX_AVATAR_MB })}</p>
@@ -700,9 +700,9 @@ export default function SettingsPage() {
               }} />
           </div>
 
-          <label htmlFor="settings-username" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.username")}</label>
+          <label htmlFor="settings-username" className="label mb-1.5 block">{t("settings.username")}</label>
           <div className="flex gap-2">
-            <div className="flex items-center flex-1 rounded-xl overflow-hidden"
+            <div className="flex items-center flex-1 rounded-lg overflow-hidden"
               style={{ background: S.bg, border: `1px solid ${S.border}` }}>
               <span className="px-3 text-sm" style={{ color: S.muted }}>@</span>
               <input type="text" id="settings-username" value={newUsername}
@@ -716,8 +716,8 @@ export default function SettingsPage() {
                 style={{ color: S.text }} />
             </div>
             <button onClick={() => void updateUsername()} disabled={savingUsername || newUsername === username}
-              className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              className="px-4 py-2 btn-glow text-sm disabled:opacity-50"
+              >
               {savingUsername ? t("settings.saving") : t("settings.save")}
             </button>
           </div>
@@ -736,10 +736,10 @@ export default function SettingsPage() {
         </div>
 
         {/* Account */}
-        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.account")}</h2>
+        <div className="panel p-6">
+          <h2 className="font-display text-lg font-semibold mb-4" style={{ color: S.text }}>{t("settings.account")}</h2>
 
-          <label htmlFor="settings-email" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.emailAddress")}</label>
+          <label htmlFor="settings-email" className="label mb-1.5 block">{t("settings.emailAddress")}</label>
           <div className="flex gap-2 mb-2">
             <input type="email" id="settings-email" autoComplete="email" value={newEmail}
               {...NOT_A_SENTENCE}
@@ -747,11 +747,11 @@ export default function SettingsPage() {
               {...soleFieldError(emailMsg, "settings-email", "settings-email-msg")}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
               onKeyDown={(e) => { if (isSubmitEnter(e)) void updateEmail(); }}
-              className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
+              className="flex-1 rounded-lg px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
             <button onClick={() => void updateEmail()} disabled={savingEmail || newEmail === email}
-              className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              className="px-4 py-2 btn-glow text-sm disabled:opacity-50"
+              >
               {savingEmail ? t("settings.saving") : t("settings.update")}
             </button>
           </div>
@@ -763,27 +763,27 @@ export default function SettingsPage() {
 
           <form onSubmit={(e) => { e.preventDefault(); void updatePassword(); }}
             className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
-            <label htmlFor="settings-current-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.currentPassword")}</label>
+            <label htmlFor="settings-current-password" className="label mb-1.5 block">{t("settings.currentPassword")}</label>
             <input type="password" id="settings-current-password" autoComplete="current-password" value={currentPassword}
               {...groupFieldError(passwordMsg, "settings-current-password", "settings-password-msg")}
               {...NOT_A_SENTENCE}
               enterKeyHint="next"
               onChange={(e) => { setCurrentPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.currentPasswordPlaceholder")}
-              className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
+              className="w-full rounded-lg px-3 py-2.5 text-sm outline-none mb-3"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
 
-            <label htmlFor="settings-new-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.newPassword")}</label>
+            <label htmlFor="settings-new-password" className="label mb-1.5 block">{t("settings.newPassword")}</label>
             <input type="password" id="settings-new-password" autoComplete="new-password" value={newPassword}
               {...groupFieldError(passwordMsg, "settings-new-password", "settings-password-msg")}
               {...NOT_A_SENTENCE}
               enterKeyHint="next"
               onChange={(e) => { setNewPassword(e.target.value); setPasswordMsg(null); }}
               placeholder={t("settings.newPasswordPlaceholder")}
-              className="w-full rounded-xl px-3 py-2.5 text-sm outline-none mb-3"
+              className="w-full rounded-lg px-3 py-2.5 text-sm outline-none mb-3"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
 
-            <label htmlFor="settings-confirm-password" className="block text-sm font-medium mb-1.5" style={{ color: S.accent }}>{t("settings.confirmPassword")}</label>
+            <label htmlFor="settings-confirm-password" className="label mb-1.5 block">{t("settings.confirmPassword")}</label>
             <div className="flex gap-2">
               <input type="password" id="settings-confirm-password" autoComplete="new-password" value={confirmPassword}
                 {...groupFieldError(passwordMsg, "settings-confirm-password", "settings-password-msg")}
@@ -791,17 +791,17 @@ export default function SettingsPage() {
               enterKeyHint="go"
                 onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMsg(null); }}
                 placeholder={t("settings.confirmPasswordPlaceholder")}
-                className="flex-1 rounded-xl px-3 py-2.5 text-sm outline-none"
+                className="flex-1 rounded-lg px-3 py-2.5 text-sm outline-none"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
               <button type="submit" disabled={savingPassword || !newPassword || !currentPassword}
-                className="rounded-xl px-4 py-2.5 text-sm font-medium disabled:opacity-50 transition"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                className="px-4 py-2 btn-glow text-sm disabled:opacity-50"
+                >
                 {savingPassword ? t("settings.saving") : t("settings.update")}
               </button>
             </div>
 
             <button type="button" onClick={() => void forgotPassword()}
-              className="relative tap mt-3 text-xs transition hover:underline"
+              className="transition-colors duration-150 ease-[var(--ease-out)] relative tap mt-3 text-xs hover:underline"
               style={{ color: S.muted }}>
               {t("settings.forgotLink")}
             </button>
@@ -815,12 +815,12 @@ export default function SettingsPage() {
         </div>
 
         {/* Notifications */}
-        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("settings.notifications")}</h2>
+        <div className="panel p-6">
+          <h2 className="font-display text-lg font-semibold mb-4" style={{ color: S.text }}>{t("settings.notifications")}</h2>
           <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium" style={{ color: S.text }}>{t("settings.studyReminders")}</p>
-              <p className="text-sm mt-0.5" style={{ color: S.muted }}>
+              <p className="text-sm mt-0.5 max-w-[var(--measure)]" style={{ color: S.prose }}>
                 {t("settings.studyRemindersHint")}
               </p>
               {remindersMsg && (
@@ -869,16 +869,16 @@ export default function SettingsPage() {
         </div>
 
         {/* Subscription */}
-        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+        <div className="panel p-6">
           <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
-            <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.subscription")}</h2>
+            <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("settings.subscription")}</h2>
             {/* `isPlan` as well as the read: the ternary ends in "Max plan",
                 so a tier this build hasn't heard of was labelled Max here and
                 billed under whatever it actually is. The Manage billing button
                 below still works — the portal knows. */}
             {!loadFailed && isPlan(plan) && (
-              <span className="rounded-full px-3 py-1 text-xs font-medium"
-                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+              <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
+                style={{ background: "color-mix(in srgb, var(--primary) 16%, transparent)", color: S.primary }}>
                 {plan === "free" ? t("settings.freePlan") : plan === "pro" ? t("settings.proPlan") : t("settings.maxPlan")}
               </span>
             )}
@@ -891,18 +891,16 @@ export default function SettingsPage() {
             <p className="text-sm" style={{ color: S.muted }}>{t("common.loadFailed")}</p>
           ) : plan === "free" ? (
             <>
-              <p className="text-sm mb-4" style={{ color: S.muted }}>
+              <p className="text-sm mb-4 max-w-[var(--measure)]" style={{ color: S.prose }}>
                 {t("settings.upgradeBlurb")}
               </p>
               <div className="flex flex-wrap gap-3">
                 <CheckoutLink plan="pro" userId={userId} email={email}
-                  className="rounded-full px-5 py-2.5 text-sm transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  className="px-5 py-2.5 btn-glow text-sm">
                   {t("settings.upgradePro")}
                 </CheckoutLink>
                 <CheckoutLink plan="max" userId={userId} email={email}
-                  className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  className="px-5 py-2.5 btn-ghost text-sm">
                   {t("settings.upgradeMax")}
                 </CheckoutLink>
               </div>
@@ -916,8 +914,7 @@ export default function SettingsPage() {
               )}
               <div className="flex flex-wrap gap-3">
                 <NewTabLink href={managePlanUrl(portalUrl)}
-                  className="rounded-full px-5 py-2.5 text-sm transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  className="px-5 py-2.5 btn-glow text-sm">
                   {t("settings.manageBilling")}
                 </NewTabLink>
               </div>
@@ -931,13 +928,13 @@ export default function SettingsPage() {
         </div>
 
         {/* Feedback */}
-        <div className="rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+        <div className="panel p-6 flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.feedbackTitle")}</h2>
-            <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("settings.feedbackHint")}</p>
+            <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("settings.feedbackTitle")}</h2>
+            <p className="text-sm mt-0.5 max-w-[var(--measure)]" style={{ color: S.prose }}>{t("settings.feedbackHint")}</p>
           </div>
-          <Link href="/feedback" className="rounded-full px-5 py-2.5 text-sm font-medium transition shrink-0"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          <Link href="/feedback" className="px-5 py-2.5 btn-ghost text-sm shrink-0"
+            >
             {t("settings.sendFeedback")}
           </Link>
         </div>
@@ -947,12 +944,12 @@ export default function SettingsPage() {
             and points them at this page, where the only thing that had ever
             acted on their data destroyed it. Built in the browser under RLS,
             so it costs nothing to run and adds no route holding a key. */}
-        <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-semibold" style={{ color: S.text }}>{t("settings.dataTitle")}</h2>
-          <p className="text-sm mt-0.5 mb-4" style={{ color: S.muted }}>{t("settings.dataBlurb")}</p>
+        <div className="panel p-6">
+          <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("settings.dataTitle")}</h2>
+          <p className="text-sm mt-0.5 mb-4 max-w-[var(--measure)]" style={{ color: S.prose }}>{t("settings.dataBlurb")}</p>
           <button onClick={downloadData} disabled={exportState === "working"}
-            className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-40"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+            className="px-5 py-2.5 btn-ghost text-sm disabled:opacity-40"
+            >
             {exportState === "working" ? t("settings.preparingData") : t("settings.downloadData")}
           </button>
           {/* Announced, like every other answer on this page. These three were
@@ -988,9 +985,9 @@ export default function SettingsPage() {
         </div>
 
         {/* Danger Zone */}
-        <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
-          <h2 className="font-semibold mb-2" style={{ color: "#F87171" }}>{t("settings.dangerZone")}</h2>
-          <p className="text-sm mb-4" style={{ color: S.muted }}>
+        <div className="rounded-xl p-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
+          <h2 className="font-display text-lg font-semibold mb-2" style={{ color: "#F87171" }}>{t("settings.dangerZone")}</h2>
+          <p className="text-sm mb-4 max-w-[var(--measure)]" style={{ color: S.prose }}>
             {t("settings.dangerBlurb")}
           </p>
 
@@ -1012,7 +1009,7 @@ export default function SettingsPage() {
           {billingOutlivesDeletion(loadFailed ? null : plan) && (
             <p className="text-sm mb-4" style={{ color: S.text }}>
               {t("settings.cancelBillingFirst")}{" "}
-              <NewTabLink href={managePlanUrl(portalUrl)} style={{ color: S.accent, fontWeight: 600 }}>
+              <NewTabLink href={managePlanUrl(portalUrl)} className="underline underline-offset-4" style={{ color: S.accent }}>
                 {t("settings.manageBilling")}
               </NewTabLink>
             </p>
@@ -1020,7 +1017,7 @@ export default function SettingsPage() {
 
           {!showDeleteConfirm ? (
             <button onClick={() => setShowDeleteConfirm(true)}
-              className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+              className="px-5 py-2.5 btn-ghost text-sm"
               style={{ border: "1px solid #F87171", color: "#F87171" }}>
               {t("settings.deleteMyAccount")}
             </button>
@@ -1040,7 +1037,7 @@ export default function SettingsPage() {
                 onChange={(e) => setDeleteReason(e.target.value)}
                 placeholder={t("settings.leaveReasonPlaceholder")}
                 rows={2}
-                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none resize-none disabled:opacity-60"
+                className="w-full rounded-lg px-3 py-2.5 text-sm outline-none resize-none disabled:opacity-60"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
               <p id="settings-delete-confirm" className="text-sm font-medium pt-1" style={{ color: "#F87171" }}>
                 {t("settings.typeDeletePrompt")
@@ -1057,13 +1054,13 @@ export default function SettingsPage() {
                 disabled={deletingAccount}
                 onChange={(e) => setDeleteInput(e.target.value)}
                 placeholder={t("settings.typeDeletePlaceholder")}
-                className="w-full rounded-xl px-3 py-2.5 text-sm outline-none disabled:opacity-60"
+                className="w-full rounded-lg px-3 py-2.5 text-sm outline-none disabled:opacity-60"
                 style={{ background: S.bg, border: "1px solid #F87171", color: S.text }} />
               <div className="flex gap-3">
                 <button onClick={deleteAccount}
                   disabled={deleteInput !== "DELETE" || deletingAccount}
-                  className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-40 transition"
-                  style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
+                  className="transition-colors duration-150 ease-[var(--ease-out)] rounded-lg px-5 py-2.5 text-sm font-medium disabled:opacity-40"
+                  style={{ background: "#F87171", color: "#fff" }}>
                   {deletingAccount ? t("settings.deleting") : t("settings.confirmDelete")}
                 </button>
                 {/* Off once the request is away, like everything else in here.
@@ -1082,8 +1079,8 @@ export default function SettingsPage() {
                     offering to. */}
                 <button onClick={() => { setShowDeleteConfirm(false); setDeleteInput(""); setDeleteMsg(null); }}
                   disabled={deletingAccount}
-                  className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-40 transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                  className="px-5 py-2.5 btn-ghost text-sm disabled:opacity-40"
+                  >
                   {t("common.cancel")}
                 </button>
               </div>

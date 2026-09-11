@@ -6,7 +6,6 @@
 // No value as a search result either — it only renders after a navigation
 // request fails before producing a response.
 import { failureMeta } from "@/lib/public-pages";
-import { Icon } from "@/components/Icon";
 
 // A title and nothing else is how this page came to carry the homepage's
 // description and the homepage's preview card — see `failureMeta`. `robots`
@@ -28,17 +27,10 @@ export default function OfflinePage() {
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
       style={{ background: "var(--bg)", color: "var(--text)" }}
     >
-      <div
-        className="h-14 w-14 rounded-2xl flex items-center justify-center mb-6 text-2xl"
-        style={{ background: "color-mix(in srgb, var(--primary) 10%, transparent)", border: "1px solid var(--border)" }}
-        aria-hidden
-      >
-        <Icon name="offline" size={36} weight={1.4} />
-      </div>
-      <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: "var(--text)" }}>
+      <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: "var(--text)" }}>
         Stydra couldn&rsquo;t load this page.
       </h1>
-      <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+      <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: "var(--prose)" }}>
         We couldn&rsquo;t reach Stydra. Check your connection and try again. Work that finished
         saving is still on the server.
       </p>
@@ -60,8 +52,7 @@ export default function OfflinePage() {
           again" has to issue a request. */}
       <a
         href=""
-        className="btn-glow rounded-full px-6 py-3 text-sm mt-8"
-        style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
+        className="btn-glow px-5 py-2.5 text-sm mt-8"
       >
         Try again
       </a>

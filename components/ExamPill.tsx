@@ -42,10 +42,10 @@ export function ExamPill({ daysLeft }: { daysLeft: number | null }) {
 
   return (
     <div
-      className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+      className="tnum inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
       style={{
         background: `color-mix(in srgb, ${accent} 12%, var(--bg))`,
-        border: `1px solid ${accent}`,
+        border: `1px solid color-mix(in srgb, ${accent} 40%, var(--bg))`,
         color: accent,
       }}
     >

@@ -359,12 +359,12 @@ export function CopyCheckoutLink({
       <button
         type="button"
         onClick={() => void copy()}
-        className="relative mt-3 w-full rounded-full px-4 py-2 text-xs font-medium transition tap"
-        style={{ background: "none", border: `1px solid ${S.border}`, color: S.text, minHeight: 40 }}
+        className="btn-ghost relative tap mt-3 w-full px-3 py-1.5 text-xs"
+        style={{ minHeight: 40 }}
       >
         {state === "ok" ? copied : state === "failed" ? failed : label}
       </button>
-      <p className="mt-1.5 text-xs leading-relaxed" style={{ color: S.muted }}>{note}</p>
+      <p className="mt-1.5 text-xs leading-relaxed" style={{ color: S.prose }}>{note}</p>
       {state === "failed" && refused !== null && (
         // Read-only and selected on focus, which is the manual copy the
         // message above just asked for. `inputMode="none"` so a phone does not
@@ -382,8 +382,8 @@ export function CopyCheckoutLink({
           aria-label={label}
           value={refused}
           onFocus={(e) => e.currentTarget.select()}
-          className="mt-1.5 w-full rounded-lg px-2 py-1.5 text-xs"
-          style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.muted }}
+          className="mono mt-1.5 w-full rounded-lg px-2 py-1.5 text-xs"
+          style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
         />
       )}
     </div>

@@ -20,6 +20,7 @@ import { Icon } from "@/components/Icon";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+const LINE = `1px solid ${S.border}`;
 
 /**
  * What the buyer's first payment actually comes to, written the way this
@@ -155,7 +156,7 @@ export default function UpgradePage() {
 
   /** The pill a card wears instead of a buy button, when the viewer owns it. */
   const currentPill = (
-    <div className="mt-5 sm:mt-7 rounded-full px-6 py-3 text-sm text-center font-medium"
+    <div className="mt-5 sm:mt-7 rounded-lg px-4 py-2.5 text-center text-sm font-medium"
       style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
       {t("upgrade.currentPlan")}
     </div>
@@ -166,11 +167,9 @@ export default function UpgradePage() {
   // identical glowing buttons made Max look like a coin-flip rather than the
   // bigger plan, so Max wears the outline the landing page gives its secondary
   // actions and keeps the same size and position.
-  const ctaBase = "mt-5 sm:mt-7 rounded-full px-6 py-3 text-sm text-center block transition";
+  const ctaBase = "mt-5 sm:mt-7 flex items-center justify-center px-4 py-2.5 text-sm";
   const primaryClass = `${ctaBase} btn-glow`;
-  const primaryStyle = { background: S.primary, color: S.primaryDark, fontWeight: 600 } as const;
   const ghostClass = `${ctaBase} btn-ghost`;
-  const ghostStyle = { fontWeight: 600 } as const;
 
   /**
    * The button's silhouette while the plan is still being read.
@@ -186,8 +185,7 @@ export default function UpgradePage() {
    */
   const skeleton = (cta: string, price: string, primary: boolean) => (
     <span role="button" aria-disabled="true" aria-busy={!planFailed || undefined}
-      className={`${ctaBase} opacity-60 select-none`}
-      style={primary ? primaryStyle : { border: `1px solid ${S.border}`, color: S.accent, ...ghostStyle }}>
+      className={`${primary ? primaryClass : ghostClass} opacity-60 select-none`}>
       {cta} · {price} {t("landing.pricing.perMonth")}
     </span>
   );
@@ -209,9 +207,9 @@ export default function UpgradePage() {
   // final number appears without claiming which direction it moves.
   const trustLine = t("upgrade.paymentTrust").split(/(\{terms\}|\{privacy\})/).map((part, i) =>
     part === "{terms}" ? (
-      <Link key={i} href="/terms" className="underline transition hover:opacity-70" style={{ color: S.muted }}>{t("auth.termsOfService")}</Link>
+      <Link key={i} href="/terms" className="underline underline-offset-4" style={{ color: S.muted }}>{t("auth.termsOfService")}</Link>
     ) : part === "{privacy}" ? (
-      <Link key={i} href="/privacy" className="underline transition hover:opacity-70" style={{ color: S.muted }}>{t("auth.privacyPolicy")}</Link>
+      <Link key={i} href="/privacy" className="underline underline-offset-4" style={{ color: S.muted }}>{t("auth.privacyPolicy")}</Link>
     ) : (
       <span key={i}>{part}</span>
     ),
@@ -228,7 +226,7 @@ export default function UpgradePage() {
   const objections = (
     <>
       <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
-        <span style={{ color: S.text, fontWeight: 600 }}>{t("landing.pricing.riskTitle")}</span>{" "}
+        <span className="font-semibold" style={{ color: S.text }}>{t("landing.pricing.riskTitle")}</span>{" "}
         {t("landing.pricing.riskBody")}{" "}
         <CopyEmail className="relative tap text-xs" style={{ color: S.accent }} />
       </p>
@@ -258,7 +256,7 @@ export default function UpgradePage() {
     const first = firstPayment(usd, price);
     if (!first) return null;
     return (
-      <p className="mt-1.5 text-xs" style={{ color: S.primary }}>
+      <p className="tnum mt-1.5 text-xs" style={{ color: S.primary }}>
         {t("upgrade.firstMonth", { first, percent: DISCOUNT_PERCENT })}
       </p>
     );
@@ -300,7 +298,7 @@ export default function UpgradePage() {
           {plan === null && skeleton(t("landing.pricing.proCta"), t("landing.pricing.pricePro"), true)}
           {plan === "free" && (
             <>
-              <CheckoutLink plan="pro" userId={userId} email={email} className={primaryClass} style={primaryStyle}>
+              <CheckoutLink plan="pro" userId={userId} email={email} className={primaryClass}>
                 {t("landing.pricing.proCta")}
               </CheckoutLink>
               {/* The student under 18 and the person holding the card are
@@ -337,7 +335,7 @@ export default function UpgradePage() {
           {plan === null && skeleton(t("landing.pricing.maxCta"), t("landing.pricing.priceMax"), false)}
           {plan === "free" && (
             <>
-              <CheckoutLink plan="max" userId={userId} email={email} className={ghostClass} style={ghostStyle}>
+              <CheckoutLink plan="max" userId={userId} email={email} className={ghostClass}>
                 {t("landing.pricing.maxCta")}
               </CheckoutLink>
               {/* The student under 18 and the person holding the card are
@@ -363,7 +361,7 @@ export default function UpgradePage() {
               `planRank(plan) < planRank("max")` is false for an unrecognised
               tier too: Infinity outranks Max on purpose, so nothing is offered. */}
           {paying && plan !== null && planRank(plan) < planRank("max") && (
-            <NewTabLink href={managePlanUrl(portalUrl)} className={ghostClass} style={ghostStyle}>
+            <NewTabLink href={managePlanUrl(portalUrl)} className={ghostClass}>
               {t("upgradeWall.switchMax")}
             </NewTabLink>
           )}
@@ -378,20 +376,20 @@ export default function UpgradePage() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={36} />
-          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="font-display text-lg font-bold">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.dashboardNav")}</Link>
+        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
+          {t("review.dashboardNav")}
+        </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-3 sm:pt-8">
-        <div className="text-center mb-4">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] mb-2 sm:mb-4" style={{ color: S.primary }}>{t("landing.pricing.eyebrow")}</p>
-          <h1 className="font-display text-3xl sm:text-5xl font-bold text-balance" style={{ color: S.text }}>{t("upgrade.title")}</h1>
+        <div className="max-w-[var(--measure)]">
+          <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>{t("upgrade.title")}</h1>
           {/* The subtitle's promise — one click either way — is repeated under
               every buy button now, so on a phone it gives its rows to the
               button it was delaying. */}
-          <p className="hidden sm:block mt-4 text-sm sm:text-base max-w-xl mx-auto leading-relaxed" style={{ color: S.muted }}>{t("upgrade.subtitle")}</p>
+          <p className="hidden sm:block mt-4 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("upgrade.subtitle")}</p>
           {/* The anchor. The heading says what the money buys and the
               subtitle says who it is for, and nothing said what the price is
               measured against — a number with nothing beside it reads as a
@@ -400,7 +398,7 @@ export default function UpgradePage() {
               Pro price, the string tests/price-truth.test.ts already holds to
               PRICE_USD — so the sentence cannot say something the cards below
               it do not. */}
-          <p className="mt-3 text-sm max-w-xl mx-auto" style={{ color: S.accent }}>
+          <p className="tnum mt-3 text-sm font-medium" style={{ color: S.text }}>
             {t("upgrade.anchor", { cards: PLAN_CARDS.pro, price: t("landing.pricing.pricePro") })}
           </p>
         </div>
@@ -412,33 +410,31 @@ export default function UpgradePage() {
           <LoadFailed onRetry={() => { setPlanFailed(false); setReloadKey((k) => k + 1); }} />
         )}
 
-        <div className="mt-6 sm:mt-10 grid gap-5 sm:grid-cols-3 items-stretch">
+        <div className="mt-8 grid items-stretch gap-6 sm:mt-12 sm:grid-cols-3 lg:gap-8">
           {cards.map((p) => (
-            <div key={p.key} className={`rounded-2xl p-5 sm:p-7 ${p.display} flex-col h-full relative ${p.order}`}
-              style={{
-                background: S.surface,
-                border: `1px solid ${p.highlight ? "var(--primary)" : S.border}`,
-                boxShadow: p.highlight ? "0 0 56px -18px color-mix(in srgb, var(--primary) 45%, transparent)" : undefined,
-              }}>
-              {p.highlight && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs whitespace-nowrap"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("landing.pricing.mostPopular")}</div>
-              )}
+            <div key={p.key} className={`${p.highlight ? "panel " : ""}p-6 sm:p-7 ${p.display} h-full flex-col ${p.order}`}
+              style={p.highlight ? { borderColor: TINT_BORDER } : { borderTop: LINE }}>
               {/* Fixed-height header block so feature lists start at the same Y across cards */}
               <div className="order-1 sm:min-h-[10.5rem]">
-                <h2 className="text-base font-semibold" style={{ color: S.text }}>{p.name}</h2>
-                <div className="mt-3 flex items-end gap-1.5">
-                  <span className="font-display text-4xl font-bold" style={{ color: p.highlight ? S.primary : S.text }}>{p.price}</span>
-                  <span className="text-sm mb-1 whitespace-nowrap" style={{ color: S.muted }}>{p.period}</span>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-lg font-semibold" style={{ color: S.text }}>{p.name}</h2>
+                  {p.highlight && (
+                    <span className="label" style={{ color: S.primary }}>{t("landing.pricing.mostPopular")}</span>
+                  )}
                 </div>
+                <p className="mt-4 flex items-baseline gap-1.5">
+                  <span className="font-display tnum text-3xl font-bold" style={{ color: S.text }}>{p.price}</span>
+                  <span className="text-sm whitespace-nowrap" style={{ color: S.muted }}>{p.period}</span>
+                </p>
                 {p.paid && offering && discountLine(p.usd, p.price)}
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>{p.desc}</p>
+                <p className="mt-3 text-sm leading-relaxed" style={{ color: S.prose }}>{p.desc}</p>
               </div>
               {/* On a phone the list comes after the button — see the docblock. */}
-              <ul className="order-3 sm:order-2 mt-5 sm:mt-6 space-y-2.5 flex-1">
+              <ul className="order-3 sm:order-2 mt-5 flex-1 space-y-2.5 text-sm sm:mt-6" style={{ color: S.text }}>
                 {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2.5 text-sm" style={{ color: S.accent }}>
-                    <Icon name="check" weight={2.25} aria-hidden size={15} color="var(--primary)" className="mt-0.5 shrink-0" /> {f}
+                  <li key={f} className="flex gap-2.5">
+                    <Icon name="check" aria-hidden size={15} weight={2.25} color="var(--primary)" className="mt-0.5 shrink-0" />
+                    {f}
                   </li>
                 ))}
               </ul>
@@ -452,7 +448,7 @@ export default function UpgradePage() {
               end; what the line has to say is the quota they are up against,
               in the plan tables' own numbers. */}
           {plan === "free" && (
-            <p className="sm:hidden order-3 rounded-2xl px-5 py-3 text-sm text-center" style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+            <p className="tnum sm:hidden order-3 rounded-lg px-4 py-3 text-center text-sm" style={{ border: LINE, color: S.muted }}>
               {t("upgrade.freeStrip", { packs: PLAN_PACK_QUOTA.free, cards: PLAN_CARDS.free })}
             </p>
           )}
@@ -460,7 +456,7 @@ export default function UpgradePage() {
 
         {paying && (
           <p className="mt-6 text-center text-sm" style={{ color: S.muted }}>
-            <NewTabLink href={managePlanUrl(portalUrl)} className="underline" style={{ color: S.accent }}>
+            <NewTabLink href={managePlanUrl(portalUrl)} className="font-medium underline underline-offset-4" style={{ color: S.text }}>
               {t("profile.manageSub")}
             </NewTabLink>
           </p>

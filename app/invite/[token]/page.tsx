@@ -17,6 +17,9 @@ import { type Standing } from "@/lib/invite-standing";
 import { packName } from "@/lib/pack-name";
 import { Icon } from "@/components/Icon";
 
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
 /**
  * What /api/invite/[token] answers with.
  *
@@ -231,9 +234,9 @@ function InviteScreen({ token }: { token: string }) {
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-lg px-6 pb-24 pt-8">
         {errorKey && failure ? (
-          <div className="text-center mt-16">
-            <Icon name="link" size={46} weight={1.35} className="mb-5 mx-auto" style={{ color: S.primary }} />
-            <h1 className="text-2xl font-semibold" style={{ color: S.text }}>
+          <div className="panel mt-16 p-8 text-center sm:p-10">
+            <Icon name="link" size={28} weight={2} className="mb-4 mx-auto" style={{ color: S.primary }} />
+            <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>
               {/* "Invalid invite" over "something went wrong" sends someone
                   back to whoever invited them to argue about a link that's
                   fine. The heading has to agree with the sentence under it, so
@@ -245,16 +248,15 @@ function InviteScreen({ token }: { token: string }) {
                 the same screen can be replaced in place by the same sentence a
                 second time, and without a live region a reader hears nothing
                 back from the press. */}
-            <p role="alert" className="mt-3 text-sm" style={{ color: S.muted }}>{t(errorKey)}</p>
-            <div className="mt-8 flex flex-col items-center gap-3">
+            <p role="alert" className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t(errorKey)}</p>
+            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               {/* First, and the primary of the two, whenever the link isn't
                   what went wrong. Everything this screen can fail at except an
                   expired or malformed token is a second request away from
                   working, and there was nothing here to make one with. */}
               {failure.retryable && (
                 <button onClick={retryLoad}
-                  className="inline-flex rounded-full px-6 py-3 text-sm font-medium transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
                   {t("common.retry")}
                 </button>
               )}
@@ -265,31 +267,28 @@ function InviteScreen({ token }: { token: string }) {
                   as the sole way out — and `signedIn` was sitting right here,
                   already read, unasked. Outlined once there is a retry above
                   it, so the two controls don't ask for the same press. */}
-              <Link href={backToAppHref(signedIn)} className="inline-flex rounded-full px-6 py-3 text-sm font-medium"
-                style={failure.retryable
-                  ? { border: `1px solid ${S.border}`, color: S.accent }
-                  : { background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              <Link href={backToAppHref(signedIn)}
+                className={`${failure.retryable ? "btn-ghost" : "btn-glow"} inline-flex items-center justify-center px-5 py-2.5 text-sm`}>
                 {signedIn ? t("invite.goToDashboard") : t("common.backHome")}
               </Link>
             </div>
           </div>
         ) : invite ? (
-          <div className="text-center mt-8">
-            <Icon name="book" size={46} weight={1.35} className="mb-5 mx-auto" style={{ color: S.primary }} />
-            <p className="text-sm font-medium mb-2" style={{ color: S.muted }}>{t("invite.invitedToStudy")}</p>
-            <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
+          <div className="mt-8 text-center">
+            <Icon name="book" size={28} weight={2} className="mb-4 mx-auto" style={{ color: S.primary }} />
+            <p className="label mb-2">{t("invite.invitedToStudy")}</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>
               {packName(invite.title, t("upload.untitledPack"))}
             </h1>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+            <p className="mt-2 text-sm tnum" style={{ color: S.muted }}>
               {t("invite.meta", { count: invite.cardCount })}
             </p>
 
-            <div className="mt-8 rounded-2xl p-5 text-left space-y-3"
-              style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <p className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("invite.whatYouGet")}</p>
+            <div className="panel rows mt-8 p-5 text-left">
+              <p className="label pb-3">{t("invite.whatYouGet")}</p>
               {["perkAccess", "perkProgress", "perkQuiz", "perkSync"].map((key) => (
                 // `key` not `t` — the i18n `t` is in scope here and must not be shadowed.
-                <div key={key} className="flex items-start gap-3 text-sm" style={{ color: S.accent }}>
+                <div key={key} className="flex items-start gap-3 py-2.5 text-sm" style={{ color: S.prose }}>
                   <Icon name="check" size={16} weight={2.25} style={{ color: S.primary, marginTop: 1 }} />
                   {t(`invite.${key}`)}
                 </div>
@@ -297,7 +296,7 @@ function InviteScreen({ token }: { token: string }) {
             </div>
 
             {invite.standing === "owner" ? (
-              <div className="mt-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+              <div className="mt-6 rounded-xl p-4" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
                 <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.ownPack")}</p>
                 <Link href={`/pack/${invite.packId}`} className="relative tap mt-2 inline-flex text-sm underline" style={{ color: S.accent }}>
                   {t("invite.openPack")}
@@ -305,12 +304,11 @@ function InviteScreen({ token }: { token: string }) {
               </div>
             ) : invite.standing === "member" ? (
               <div className="mt-6 space-y-3">
-                <div className="rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <div className="rounded-xl p-4" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
                   <p className="text-sm font-medium" style={{ color: S.primary }}>{t("invite.alreadyAccess")}</p>
                 </div>
                 <Link href={`/pack/${invite.packId}`}
-                  className="flex items-center justify-center rounded-full py-3.5 text-base font-semibold"
-                  style={{ background: S.primary, color: S.primaryDark }}>
+                  className="btn-glow flex items-center justify-center px-5 py-3 text-sm">
                   {t("invite.openPack")}
                 </Link>
               </div>
@@ -324,8 +322,7 @@ function InviteScreen({ token }: { token: string }) {
                     lands on the unique violation the route already reads as
                     success for a member — and then opens the pack either way. */}
                 <button onClick={joinPack} disabled={joining}
-                  className="w-full rounded-full py-3.5 text-base font-semibold transition disabled:opacity-60"
-                  style={{ background: S.primary, color: S.primaryDark }}>
+                  className="btn-glow w-full px-5 py-3 text-sm disabled:opacity-60">
                   {joining
                     ? t("invite.joining")
                     : !signedIn

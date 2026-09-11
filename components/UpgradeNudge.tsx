@@ -159,26 +159,20 @@ export default function UpgradeNudge({
   if (!shows) return null;
 
   return (
-    <div className="relative rounded-2xl p-5 sm:p-6 overflow-hidden"
+    <div className="relative rounded-xl p-5 sm:p-6 overflow-hidden"
       style={{
         background: "color-mix(in srgb, var(--primary) 8%, var(--surface))",
-        border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)`,
+        border: `1px solid color-mix(in srgb, var(--primary) 25%, transparent)`,
       }}>
-      <div className="pointer-events-none absolute inset-0" aria-hidden
-        style={{ background: "radial-gradient(420px 200px at 100% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 70%)" }} />
       {/* Full opacity. `opacity-60` on a `--muted` glyph is under the 3:1
           WCAG 1.4.11 asks of a control's icon, and this is the dismiss. */}
       <button onClick={dismiss} aria-label={t("common.dismiss")}
-        className="absolute top-3 right-3 rounded-full p-1.5"
+        className="absolute top-3 right-3 rounded-lg p-1.5"
         style={{ color: S.muted }}>
         <Icon name="x" weight={2.25} aria-hidden size={15} />
       </button>
 
       <div className="relative flex items-start gap-4">
-        <div className="hidden sm:flex h-11 w-11 rounded-xl items-center justify-center shrink-0"
-          style={{ background: "color-mix(in srgb, var(--primary) 14%, transparent)", border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)` }}>
-          <Icon name="spark" weight={2.5} aria-hidden size={20} color="var(--primary)" />
-        </div>
         <div className="flex-1 min-w-0 pr-6">
           <h3 className="font-display text-lg font-bold tracking-tight" style={{ color: S.text }}>
             {t("nudge.heading", { count: packsCount })}
@@ -188,13 +182,12 @@ export default function UpgradeNudge({
               promise the generator has to keep, so it arrives through a hole
               rather than being typed into ten translations — see
               tests/a-number-is-sent-not-spelled.test.ts. */}
-          <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <p className="mt-1.5 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
             {t("nudge.body", { cards: PLAN_CARDS.pro })}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <CheckoutLink plan="pro" userId={userId} email={email}
-              className="btn-glow inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              className="btn-glow inline-flex items-center gap-2 px-4 py-2 text-sm">
               {t("nudge.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
             </CheckoutLink>
             <button onClick={dismiss} className="relative tap text-sm font-medium transition hover:underline"

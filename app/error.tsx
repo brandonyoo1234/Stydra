@@ -88,18 +88,7 @@ export default function Error({
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
       style={{ background: "var(--bg)", color: "var(--text)" }}
     >
-      <div
-        className="h-14 w-14 rounded-2xl flex items-center justify-center mb-6 text-2xl"
-        style={{
-          background: "color-mix(in srgb, var(--primary) 10%, transparent)",
-          border: "1px solid var(--border)",
-        }}
-        aria-hidden
-      >
-        ⚠️
-      </div>
-
-      <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: "var(--text)" }}>
+      <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: "var(--text)" }}>
         {t("errors.title")}
       </h1>
       {/* One sentence, and everything it may claim is bounded by what stood
@@ -108,22 +97,18 @@ export default function Error({
           say "your packs and progress are saved — nothing was lost", which a
           student read straight after a session whose ratings had failed to
           save. tests/crash-claim.test.ts. */}
-      <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+      <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: "var(--prose)" }}>
         {t("errors.body")}
       </p>
 
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <button
-          onClick={() => unstable_retry()}
-          className="btn-glow rounded-full px-6 py-3 text-sm"
-          style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
-        >
+      <div className="mt-8 flex flex-col items-center gap-4">
+        <button onClick={() => unstable_retry()} className="btn-glow px-5 py-2.5 text-sm">
           {t("errors.retry")}
         </button>
         <Link
           href={exit.href}
-          className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
-          style={{ border: "1px solid var(--border)", color: "var(--accent)" }}
+          className="relative tap text-sm font-medium underline underline-offset-4"
+          style={{ color: "var(--text)" }}
         >
           {t(exit.labelKey)}
         </Link>
@@ -135,7 +120,7 @@ export default function Error({
           app, and it carried `opacity: 0.7` on top of `--muted`, putting it at
           3.3:1 where 11px needs 4.5:1. */}
       {error.digest && (
-        <p className="mt-8 text-[11px] font-mono" style={{ color: "var(--muted)" }}>
+        <p className="mono mt-8 text-xs" style={{ color: "var(--muted)" }}>
           {t("errors.reference")}: {error.digest}
         </p>
       )}

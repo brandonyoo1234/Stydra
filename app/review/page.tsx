@@ -15,8 +15,6 @@ import { useI18n } from "@/app/language-provider";
 
 import { buildReviewQueue, type QueueProgress } from "@/lib/review-queue";
 import { readStudyPacks } from "@/lib/study-packs";
-import { Icon } from "@/components/Icon";
-
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -152,22 +150,18 @@ export default function ReviewPage() {
   };
 
   const emptyState = (
-    <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
-      style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
-      <div className="relative">
-        <Icon name="burst" size={56} weight={1.2} className="mx-auto mb-4" style={{ color: S.primary }} />
-        <h1 className="text-2xl font-semibold tracking-tight">{t("review.allCaughtUp")}</h1>
-        <p className="mt-2 text-sm" style={{ color: S.muted }}>
-          {t("review.allCaughtUpSub")}
-        </p>
-        <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
-          <Link href="/dashboard" className="rounded-full px-6 py-3 text-sm font-semibold"
-            style={{ background: S.primary, color: S.primaryDark }}>{t("review.backToDashboard")}</Link>
-          <Link href="/upload" className="rounded-full px-6 py-3 text-sm font-medium"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.newPack")}</Link>
-        </div>
+    <div className="panel mt-12 p-8 text-center sm:p-10">
+      <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{t("review.allCaughtUp")}</h1>
+      <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+        {t("review.allCaughtUpSub")}
+      </p>
+      <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+        <Link href="/dashboard" className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
+          {t("review.backToDashboard")}
+        </Link>
+        <Link href="/upload" className="btn-ghost inline-flex items-center justify-center px-5 py-2.5 text-sm">
+          {t("review.newPack")}
+        </Link>
       </div>
     </div>
   );
@@ -193,10 +187,11 @@ export default function ReviewPage() {
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={36} />
-          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="font-display text-lg font-bold">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.dashboardNav")}</Link>
+        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
+          {t("review.dashboardNav")}
+        </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">

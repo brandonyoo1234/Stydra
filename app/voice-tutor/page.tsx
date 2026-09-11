@@ -81,61 +81,25 @@ type OrbAction = { labelKey: string; press: OrbPress | null };
 // Animated orb — reacts to phase
 // ---------------------------------------------------------------------------
 function TutorOrb({ phase }: { phase: Phase }) {
-  const rings = phase === "speaking" ? [0, 0.3, 0.6, 0.9] : phase === "listening" ? [0, 0.5] : [0];
+  const lit = phase !== "idle";
   return (
     <div className="relative flex items-center justify-center" style={{ width: 180, height: 180 }}>
-      {/* Rotating dashed tech ring */}
-      <div className="absolute" style={{
-        width: 168, height: 168, borderRadius: "50%",
-        border: `1.5px dashed color-mix(in srgb, var(--primary) ${phase === "idle" ? 25 : 45}%, transparent)`,
-        animation: `ringRotate ${phase === "thinking" ? 4 : 18}s linear infinite`,
-      }} />
-      {/* Counter-rotating inner ring */}
-      <div className="absolute" style={{
-        width: 144, height: 144, borderRadius: "50%",
-        border: `1px solid color-mix(in srgb, var(--accent) 30%, transparent)`,
-        borderTopColor: "color-mix(in srgb, var(--primary) 60%, transparent)",
-        animation: `ringRotate ${phase === "thinking" ? 3 : 12}s linear infinite reverse`,
-      }} />
-
-      {/* Outer pulse rings */}
-      {rings.map((delay, i) => (
-        <span
-          key={i}
-          className="absolute inset-0 rounded-full"
-          style={{
-            border: `1.5px solid color-mix(in srgb, var(--primary) ${phase === "speaking" ? 60 : 40}%, transparent)`,
-            animation: `orbRing 1.8s cubic-bezier(0.22,1,0.36,1) ${delay}s infinite`,
-            borderRadius: "50%",
-          }}
-        />
-      ))}
-
       {/* Core orb */}
       <div
         className="relative rounded-full flex items-center justify-center"
         style={{
           width: 120,
           height: 120,
-          background: phase === "thinking"
-            ? `conic-gradient(from 0deg, var(--primary), var(--accent), var(--primary))`
-            : `radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--primary) 80%, white), color-mix(in srgb, var(--primary) 30%, var(--bg)))`,
-          boxShadow: phase === "idle"
-            ? `0 0 30px color-mix(in srgb, var(--primary) 20%, transparent)`
-            : phase === "listening"
-            ? `0 0 60px color-mix(in srgb, var(--primary) 50%, transparent), 0 0 120px color-mix(in srgb, var(--primary) 20%, transparent)`
-            : phase === "thinking"
-            ? `0 0 40px color-mix(in srgb, var(--accent) 40%, transparent)`
-            : `0 0 80px color-mix(in srgb, var(--primary) 60%, transparent), 0 0 160px color-mix(in srgb, var(--primary) 25%, transparent)`,
-          animation: phase === "thinking" ? "orbSpin 1.2s linear infinite" : phase === "speaking" ? "orbPulse 0.8s ease-in-out infinite" : "none",
-          transition: "box-shadow 0.4s ease, background 0.4s ease",
+          background: `color-mix(in srgb, var(--primary) ${lit ? 16 : 8}%, var(--bg))`,
+          border: `1px solid color-mix(in srgb, var(--primary) ${lit ? 55 : 30}%, transparent)`,
+          transition: "background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)",
         }}
       >
         {/* Inner icon */}
         {/* The phase this glyph stands for is announced by the status text
             under the orb, which is a live region. This is the picture of it. */}
         <Icon size={36} weight={1.5}
-          style={{ filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.4))" }}
+          style={{ color: lit ? S.primary : S.muted }}
           name={phase === "idle" ? "cap" : phase === "listening" ? "mic" : phase === "thinking" ? "chat" : "volume"} />
       </div>
     </div>
@@ -162,81 +126,6 @@ function SoundWave({ active }: { active: boolean }) {
           }}
         />
       ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Aurora animated background
-// ---------------------------------------------------------------------------
-function AuroraBackground() {
-  // Stable pseudo-random star field
-  const stars = Array.from({ length: 36 }, (_, i) => ({
-    x: (i * 53 % 100),
-    y: (i * 37 % 100),
-    size: (i % 3) + 1,
-    delay: (i % 7) * 0.4,
-  }));
-  return (
-    <div className="fixed inset-0 pointer-events-none overflow-hidden" style={{ zIndex: 0 }}>
-      {/* Deep base vignette */}
-      <div className="absolute inset-0" style={{
-        background: `radial-gradient(ellipse 90% 80% at 50% 40%, color-mix(in srgb, var(--primary) 7%, var(--bg)), var(--bg) 75%)`,
-      }} />
-
-      {/* Drifting aurora glows */}
-      <div className="absolute inset-0" style={{
-        background: `radial-gradient(ellipse 60% 50% at 18% 22%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%),
-                     radial-gradient(ellipse 55% 45% at 82% 75%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%)`,
-        animation: "auroraShift 10s ease-in-out infinite",
-      }} />
-
-      {/* Twinkling star field */}
-      {stars.map((s, i) => (
-        <div key={i} className="absolute rounded-full" style={{
-          left: `${s.x}%`, top: `${s.y}%`,
-          width: s.size, height: s.size,
-          background: "color-mix(in srgb, var(--primary) 70%, white)",
-          animation: `twinkle ${2 + (i % 4)}s ease-in-out ${s.delay}s infinite`,
-        }} />
-      ))}
-
-      {/* Sweeping light beams */}
-      {[0, 4].map((delay, i) => (
-        <div key={i} className="absolute top-0 bottom-0" style={{
-          left: 0, width: "35%",
-          background: `linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 8%, transparent), transparent)`,
-          filter: "blur(20px)",
-          animation: `beamSweep 9s ease-in-out ${delay}s infinite`,
-        }} />
-      ))}
-
-      {/* Futuristic perspective grid (floor) */}
-      <div className="absolute left-0 right-0" style={{
-        bottom: 0, height: "45%",
-        transformOrigin: "bottom",
-        backgroundImage: `linear-gradient(color-mix(in srgb, var(--primary) 30%, transparent) 1px, transparent 1px),
-                          linear-gradient(90deg, color-mix(in srgb, var(--primary) 30%, transparent) 1px, transparent 1px)`,
-        backgroundSize: "60px 60px",
-        animation: "gridScroll 3s linear infinite",
-        maskImage: "linear-gradient(to top, black, transparent)",
-        WebkitMaskImage: "linear-gradient(to top, black, transparent)",
-        opacity: 0.5,
-      }} />
-
-      {/* Slow scanline */}
-      <div className="absolute left-0 right-0" style={{
-        height: 120,
-        background: `linear-gradient(to bottom, transparent, color-mix(in srgb, var(--primary) 6%, transparent), transparent)`,
-        animation: "scanline 7s linear infinite",
-      }} />
-
-      {/* Subtle grain/noise overlay via dotted texture */}
-      <div className="absolute inset-0" style={{
-        backgroundImage: `radial-gradient(circle, color-mix(in srgb, var(--primary) 10%, transparent) 0.5px, transparent 0.5px)`,
-        backgroundSize: "22px 22px",
-        opacity: 0.25,
-      }} />
     </div>
   );
 }
@@ -1288,7 +1177,6 @@ Cover these, in order: ${topics.join(", ")}`;
   if (!speechSupported) {
     return (
       <main id="main" tabIndex={-1} className="min-h-screen flex items-center justify-center px-6" style={{ background: S.bg }}>
-        <AuroraBackground />
         <div className="relative z-10 w-full max-w-md">
           {/* Under an explicit condition even though the strip gates itself on
               the same hook. Everywhere else it is an aside above a page that
@@ -1298,9 +1186,9 @@ Cover these, in order: ${topics.join(", ")}`;
               visible is what stops the strip being moved out of this panel
               later without anyone noticing the instruction goes with it. */}
           {inAppBrowser && <BrowserHint />}
-          <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
-            <p className="font-medium mb-1" style={{ color: "#F87171" }}>{t("voiceTutor.needsBrowser")}</p>
-            <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
+          <div className="rounded-xl p-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
+            <p className="font-display text-lg font-semibold mb-1" style={{ color: "#F87171" }}>{t("voiceTutor.needsBrowser")}</p>
+            <p className="max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
               {t("voiceTutor.needsBrowserBody")}
             </p>
             {/* The consolation prize, and since 2026-09-07 it is offered to
@@ -1311,9 +1199,9 @@ Cover these, in order: ${topics.join(", ")}`;
                 give them. Both gates are gone: the tutor is metered rather
                 than withheld, so the sentence is true for every account that
                 can read it. */}
-            <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+            <p className="mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
               {t("voiceTutor.textTutorHere")}{" "}
-              <Link href="/" className="relative tap font-medium underline underline-offset-2" style={{ color: S.primary }}>
+              <Link href="/" className="relative tap font-medium underline underline-offset-4" style={{ color: S.accent }}>
                 {t("voiceTutor.openTextTutor")}
               </Link>
             </p>
@@ -1325,58 +1213,15 @@ Cover these, in order: ${topics.join(", ")}`;
 
   return (
     <main id="main" tabIndex={-1} className="min-h-screen flex flex-col" style={{ background: S.bg, position: "relative" }}>
-      <AuroraBackground />
-
       {/* Keyframes */}
       <style>{`
-        @keyframes orbRing {
-          0% { transform: scale(1); opacity: 0.7; }
-          100% { transform: scale(2.2); opacity: 0; }
-        }
-        @keyframes orbSpin {
-          from { filter: hue-rotate(0deg); }
-          to { filter: hue-rotate(360deg); }
-        }
-        @keyframes orbPulse {
-          0%, 100% { transform: scale(1); }
-          50% { transform: scale(1.06); }
-        }
         @keyframes soundBar {
           from { transform: scaleY(0.3); }
           to { transform: scaleY(1); }
         }
-        @keyframes auroraShift {
-          0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
-          50% { opacity: 0.7; transform: scale(1.05) rotate(1deg); }
-        }
-        @keyframes floatOrb {
-          from { transform: translate(-50%, -50%) scale(1); opacity: 0.6; }
-          to { transform: translate(-50%, -48%) scale(1.1); opacity: 1; }
-        }
         @keyframes fadeUp {
           from { opacity: 0; transform: translateY(8px); }
           to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes gridScroll {
-          from { transform: perspective(500px) rotateX(60deg) translateY(0); }
-          to { transform: perspective(500px) rotateX(60deg) translateY(60px); }
-        }
-        @keyframes beamSweep {
-          0% { transform: translateX(-30%) rotate(8deg); opacity: 0; }
-          50% { opacity: 0.5; }
-          100% { transform: translateX(130%) rotate(8deg); opacity: 0; }
-        }
-        @keyframes scanline {
-          0% { transform: translateY(-100%); }
-          100% { transform: translateY(100vh); }
-        }
-        @keyframes twinkle {
-          0%, 100% { opacity: 0.15; transform: scale(1); }
-          50% { opacity: 0.8; transform: scale(1.4); }
-        }
-        @keyframes ringRotate {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
         }
       `}</style>
 
@@ -1405,12 +1250,11 @@ Cover these, in order: ${topics.join(", ")}`;
             // replaces the visible text rather than adding to it — so this said
             // "Choose a pack" and never which one was already chosen.
             aria-label={`${t("voiceTutor.packPickerAria")}: ${subjectLabel}`}
-            className="w-full flex items-center justify-between gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all"
+            className="w-full flex items-center justify-between gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
             style={{
-              background: "color-mix(in srgb, var(--primary) 10%, var(--bg))",
+              background: "color-mix(in srgb, var(--primary) 10%, transparent)",
               color: S.text,
               border: `1px solid color-mix(in srgb, var(--primary) 35%, transparent)`,
-              backdropFilter: "blur(8px)",
             }}>
             <span className="flex items-center gap-1.5 min-w-0">
               <Icon name={selectedPack ? "book" : "chat"} size={14} />
@@ -1430,12 +1274,12 @@ Cover these, in order: ${topics.join(", ")}`;
                 id={packMenuId}
                 role="listbox"
                 aria-label={t("voiceTutor.packPickerAria")}
-                className="absolute left-0 right-0 mt-2 rounded-2xl overflow-hidden no-scrollbar"
+                className="absolute left-0 right-0 mt-2 rounded-xl overflow-hidden no-scrollbar"
                 style={{
                   zIndex: 30,
                   background: S.surface,
                   border: `1px solid ${S.border}`,
-                  boxShadow: "0 12px 40px rgba(0,0,0,0.4)",
+                  boxShadow: "0 4px 8px -2px color-mix(in srgb, black 25%, transparent)",
                   maxHeight: 280,
                   overflowY: "auto",
                   animation: "fadeUp 0.18s ease",
@@ -1444,7 +1288,7 @@ Cover these, in order: ${topics.join(", ")}`;
                   role="option"
                   aria-selected={selectedPackId === null}
                   onClick={() => { setSelectedPackId(null); closePackMenu(); }}
-                  className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
+                  className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2"
                   style={{
                     background: selectedPackId === null ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
                     color: selectedPackId === null ? S.primary : S.text,
@@ -1461,7 +1305,7 @@ Cover these, in order: ${topics.join(", ")}`;
                     role="option"
                     aria-selected={selectedPackId === p.id}
                     onClick={() => { setSelectedPackId(p.id); closePackMenu(); }}
-                    className="w-full text-left px-4 py-2.5 text-xs transition flex items-center gap-2"
+                    className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center gap-2"
                     style={{
                       background: selectedPackId === p.id ? "color-mix(in srgb, var(--primary) 14%, var(--bg))" : "transparent",
                       color: selectedPackId === p.id ? S.primary : S.text,
@@ -1516,7 +1360,7 @@ Cover these, in order: ${topics.join(", ")}`;
               twice, over the top of itself — the rule the phase text owns
               alone. See tests/transcript-announced.test.ts. */}
           {usage.used >= usage.quota && (
-            <div className="mt-3 rounded-2xl p-4" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
+            <div className="mt-3 rounded-lg p-4" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
               <p className="text-sm leading-relaxed" style={{ color: "#F59E0B" }}>
                 {t("errors.quotaChatFree", { quota: usage.quota })}
               </p>
@@ -1558,7 +1402,7 @@ Cover these, in order: ${topics.join(", ")}`;
             {statusText}
           </p>
           {transcript && (
-            <p className="text-xs italic" style={{ color: S.muted, animation: "fadeUp 0.2s ease" }}>
+            <p className="text-sm italic" style={{ color: S.prose }}>
               &ldquo;{transcript}&rdquo;
             </p>
           )}
@@ -1567,12 +1411,12 @@ Cover these, in order: ${topics.join(", ")}`;
         {/* Session toggle label */}
         <button
           onClick={toggleSession}
-          className="rounded-full px-6 py-2.5 text-sm font-semibold transition-all"
-          style={{
-            background: active ? "color-mix(in srgb, #F87171 15%, var(--bg))" : S.primary,
-            color: active ? "#F87171" : S.primaryDark,
-            border: active ? "1px solid color-mix(in srgb, #F87171 40%, transparent)" : "none",
-          }}>
+          className={`${active ? "btn-ghost" : "btn-glow"} px-5 py-2.5 text-sm`}
+          style={active ? {
+            background: "color-mix(in srgb, #F87171 15%, var(--bg))",
+            color: "#F87171",
+            border: "1px solid color-mix(in srgb, #F87171 40%, transparent)",
+          } : undefined}>
           {active ? t("voiceTutor.endSession") : t("voiceTutor.startTalking")}
         </button>
 
@@ -1588,10 +1432,9 @@ Cover these, in order: ${topics.join(", ")}`;
                     ? "color-mix(in srgb, var(--primary) 10%, var(--bg))"
                     : S.surface,
                   border: `1px solid ${m.role === "user" ? "color-mix(in srgb, var(--primary) 25%, transparent)" : S.border}`,
-                  animation: "fadeUp 0.3s ease",
                   textAlign: m.role === "user" ? "right" : "left",
                 }}>
-                <p className="text-xs" style={{ color: S.muted, marginBottom: 2 }}>
+                <p className="label" style={{ marginBottom: 2 }}>
                   {m.role === "user" ? t("leaderboard.you") : t("voiceTutor.tutorLabel")}
                 </p>
                 <p className="text-sm" style={{ color: S.text, lineHeight: 1.5 }}>{m.content}</p>

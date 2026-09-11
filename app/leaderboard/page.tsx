@@ -165,15 +165,15 @@ export default function LeaderboardPage() {
           <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/friends" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/friends" className="btn-ghost text-sm px-4 py-2"
+          >
           {t("leaderboard.friends")}
         </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("leaderboard.title")}</h1>
-        <p className="mt-2" style={{ color: S.muted }}>
+        <h1 className="font-semibold font-display text-3xl sm:text-4xl">{t("leaderboard.title")}</h1>
+        <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
           {t("leaderboard.subtitle")}
         </p>
 
@@ -186,33 +186,26 @@ export default function LeaderboardPage() {
         )}
 
         {!loading && entries.length === 1 && (
-          <div className="mt-16 text-center">
-            <Icon name="users" size={42} weight={1.35} className="mb-4 mx-auto" style={{ color: S.primary }} />
+          <div className="mt-10 max-w-[var(--measure)]">
             <p className="font-medium" style={{ color: S.text }}>{t("leaderboard.noFriends")}</p>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+            <p className="mt-2 text-sm" style={{ color: S.prose }}>
               {t("leaderboard.noFriendsSub")}
             </p>
             <Link href="/friends"
-              className="mt-6 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              className="btn-glow mt-6 inline-flex text-sm px-4 py-2"
+              >
               {t("leaderboard.findFriends")}
             </Link>
           </div>
         )}
 
         {!loading && entries.length > 1 && (
-          <div className="mt-8 space-y-3">
+          <div className="rows mt-8" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
             {entries.map((entry) => {
               const rank = entry.rank;
-              const isTop3 = rank <= 3;
 
               return (
-                <div key={entry.user_id}
-                  className="rounded-2xl p-5 flex items-center gap-4 transition"
-                  style={{
-                    background: entry.isYou ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
-                    border: `1px solid ${entry.isYou ? S.primary : isTop3 ? S.border : S.border}`,
-                  }}>
+                <div key={entry.user_id} className="flex items-center gap-4 py-3">
 
                   {/* Rank. The medal replaces the number rather than joining
                       it, so for the top three the position was announced as
@@ -220,10 +213,10 @@ export default function LeaderboardPage() {
                       that is otherwise translated — and for everyone else as
                       "number 4". One spoken form for all of them, and the
                       medal is decoration on top of it. */}
-                  <div className="text-2xl w-10 text-center shrink-0">
+                  <div className="mono tnum w-8 shrink-0 text-sm" style={{ color: S.muted }}>
                     {rank <= 3
-                      ? <Icon name="medal" size={26} weight={1.6} className="mx-auto" style={{ color: MEDAL[rank - 1] }} />
-                      : <span style={{ fontVariantNumeric: "tabular-nums" }}>{`#${rank}`}</span>}
+                      ? <Icon name="medal" size={18} weight={1.6} style={{ color: MEDAL[rank - 1] }} />
+                      : <span>{`#${rank}`}</span>}
                     <span className="sr-only">
                       {t("leaderboard.rank", { rank })}
                     </span>
@@ -232,12 +225,12 @@ export default function LeaderboardPage() {
                   {/* Avatar */}
                   {/* Hidden for the same reason as the friends list's: the
                       username is the very next element. */}
-                  <div className="h-12 w-12 rounded-full flex items-center justify-center overflow-hidden shrink-0 text-xl" aria-hidden
+                  <div className="h-9 w-9 rounded-full flex items-center justify-center overflow-hidden shrink-0" aria-hidden
                     style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${entry.isYou ? S.primary : S.border}` }}>
                     {entry.avatar_url
                       // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; next/image would need remotePatterns and would hard-fail (400) on any unlisted host, breaking the avatar entirely.
                       ? <img src={entry.avatar_url} alt="" className="h-full w-full object-cover" />
-                      : <Icon name="cap" size={22} style={{ color: S.primary }} />}
+                      : <Icon name="cap" size={16} style={{ color: S.primary }} />}
                   </div>
 
                   {/* Info */}
@@ -247,23 +240,23 @@ export default function LeaderboardPage() {
                         {entry.username || t("friends.noUsername")}
                       </p>
                       {entry.isYou && (
-                        <span className="text-xs px-2 py-0.5 rounded-full shrink-0"
-                          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        <span className="text-xs font-medium px-2 py-0.5 rounded-full shrink-0"
+                          style={{ background: "color-mix(in srgb, var(--primary) 16%, transparent)", color: S.primary }}>
                           {t("leaderboard.you")}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+                    <p className="text-xs mt-0.5 tnum" style={{ color: S.muted }}>
                       {t("leaderboard.levelPacks", { level: lvlName(entry.xp), count: entry.packs })}
                     </p>
                   </div>
 
                   {/* XP */}
-                  <div className="text-right shrink-0">
-                    <p className="font-semibold" style={{ color: entry.isYou ? S.primary : S.text }}>
+                  <div className="flex shrink-0 items-baseline gap-1.5">
+                    <p className="mono tnum text-sm font-medium" style={{ color: entry.isYou ? S.primary : S.text }}>
                       {formatNumber(locale, entry.xp)}
                     </p>
-                    <p className="text-xs" style={{ color: S.muted }}>XP</p>
+                    <p className="label">XP</p>
                   </div>
                 </div>
               );
@@ -278,7 +271,7 @@ export default function LeaderboardPage() {
             function rather than a "10" written into nine dictionaries, so the
             sentence can't outlive the arithmetic. */}
         {!loading && entries.length > 1 && (
-          <p className="mt-8 text-center text-xs" style={{ color: S.muted }}>
+          <p className="mt-6 text-xs tnum" style={{ color: S.muted }}>
             {t("leaderboard.footer", { xp: xpFromCards(1) })}
           </p>
         )}

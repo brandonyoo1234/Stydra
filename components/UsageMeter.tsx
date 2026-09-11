@@ -50,13 +50,13 @@ export default function UsageMeter({
     // Sinhala are not English's width. The bar drops to its own line; the label
     // and the count it belongs to stay in one <p> and travel together.
     <div className="flex items-center gap-2 flex-wrap">
-      <p className="text-xs" style={{ color: spent ? "#F87171" : S.muted }}>
+      <p className="text-xs tnum" style={{ color: spent ? "#F87171" : S.muted }}>
         {label && <span style={{ color: S.muted }}>{label} </span>}
         {t("common.usedThisMonth", { used, quota })}
       </p>
       <div aria-hidden="true" className="h-1.5 w-20 rounded-full" style={{ background: S.border }}>
         <div
-          className="h-1.5 rounded-full transition-all"
+          className="h-1.5 rounded-full"
           style={{
             width: `${Math.min(1, used / quota) * 100}%`,
             background: spent ? "#F87171" : nearly ? "#F59E0B" : S.primary,

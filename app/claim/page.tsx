@@ -406,20 +406,19 @@ export default function ClaimPage() {
         // screen of a new account goes from "saving" to "didn't save" in
         // silence.
         <div role="alert">
-          <h1 className="mt-6 font-display text-xl font-bold tracking-tight">
+          <h1 className="mt-6 font-display text-2xl sm:text-3xl font-bold">
             {t("growth.claim.failedHeading")}
           </h1>
-          <p className="mt-2 text-sm max-w-sm" style={{ color: S.muted }}>
+          <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
             {t("growth.claim.failed")}
           </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             {/* First, because the pack is still in this browser and one tap
                 saves it. "Build a new pack" throws away the one they came
                 here with, and for a long time it was the only way out. */}
             <button
               onClick={() => { const who = claimedBy.current; if (who) void claim(who.id, who.created); }}
-              className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ background: S.primary, color: S.primaryDark }}
+              className="btn-glow px-5 py-2.5 text-sm"
             >
               {t("common.retry")}
             </button>
@@ -442,8 +441,7 @@ export default function ClaimPage() {
                 if (who) void land(who.id, "/upload");
                 else router.replace(landingFor(null, "/upload"));
               }}
-              className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
-              style={{ color: S.accent }}
+              className="btn-ghost px-5 py-2.5 text-sm"
             >
               {t("growth.claim.buildInstead")}
             </button>
@@ -451,10 +449,10 @@ export default function ClaimPage() {
         </div>
       ) : (
         <div role="status">
-          <h1 className="mt-6 font-display text-xl font-bold tracking-tight">
+          <h1 className="mt-6 font-display text-2xl sm:text-3xl font-bold">
             {t("growth.claim.saving")}
           </h1>
-          <p className="mt-2 text-sm" style={{ color: S.muted }}>
+          <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
             {t("growth.claim.savingSub")}
           </p>
         </div>

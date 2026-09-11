@@ -12,6 +12,8 @@ import { readOwnedAndShared } from "@/lib/study-packs";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { Icon } from "@/components/Icon";
 
+const LINE = `1px solid ${S.border}`;
+
 /**
  * Which pack to be quizzed on.
  *
@@ -123,15 +125,16 @@ export default function QuizPickerPage() {
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={36} />
-          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="font-display text-lg font-bold">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.dashboardNav")}</Link>
+        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
+          {t("review.dashboardNav")}
+        </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
-        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{t("quiz.pickTitle")}</h1>
-        <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("quiz.pickSub")}</p>
+        <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("quiz.pickTitle")}</h1>
+        <p className="mt-2 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("quiz.pickSub")}</p>
 
         {/* Above the packs that did arrive; in place of the empty state when
             none did, because "you have no packs" is a claim about data we
@@ -139,51 +142,47 @@ export default function QuizPickerPage() {
         {loadFailed && <LoadFailed onRetry={retry} />}
 
         {!loadFailed && packs.length === 0 && (
-          <div className="mt-10 text-center rounded-3xl p-10 relative overflow-hidden"
-            style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <div className="absolute inset-0 pointer-events-none"
-              style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
-            <div className="relative">
-              <Icon name="brain" size={56} weight={1.2} className="mx-auto mb-4" style={{ color: S.primary }} />
-              <h2 className="text-xl font-semibold tracking-tight">{t("quiz.noPacks")}</h2>
-              <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>{t("quiz.noPacksSub")}</p>
-              <Link href="/upload" className="mt-7 inline-flex rounded-full px-6 py-3 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>{t("quiz.noPacksCta")}</Link>
-            </div>
+          <div className="panel mt-10 p-8 text-center sm:p-10">
+            <h2 className="font-display text-xl font-semibold" style={{ color: S.text }}>{t("quiz.noPacks")}</h2>
+            <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("quiz.noPacksSub")}</p>
+            <Link href="/upload" className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
+              {t("quiz.noPacksCta")}
+            </Link>
           </div>
         )}
 
         {packs.length > 0 && (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          <ul className="rows mt-8" style={{ borderTop: LINE, borderBottom: LINE }}>
             {packs.map((pack) => {
               const count = cardCount(pack);
               const card = (
-                <>
-                  <h2 className="font-semibold truncate" style={{ color: S.text }}>{pack.title}</h2>
-                  <p className="mt-1 text-sm" style={{ color: S.muted }}>
+                <div className="min-w-0">
+                  <h2 className="truncate text-base font-medium" style={{ color: S.text }}>{pack.title}</h2>
+                  <p className="tnum mt-0.5 text-sm" style={{ color: S.muted }}>
                     {count > 0 ? t("quiz.pickCards", { count }) : t("quiz.noCards")}
                   </p>
-                </>
+                </div>
               );
               // An empty pack stays on the list — it is theirs and hiding it
-              // would read as lost work — but as a card, not a link. A link
+              // would read as lost work — but as a row, not a link. A link
               // that opens a quiz with nothing in it is worse than no link.
               return count === 0 ? (
-                <div key={pack.id} className="rounded-2xl p-5"
-                  style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                <li key={pack.id} className="py-4">
                   {card}
-                </div>
+                </li>
               ) : (
-                <Link key={pack.id} href={`/quiz/${pack.id}`} className="rounded-2xl p-5 no-underline transition block"
-                  style={{ background: S.surface, border: `1px solid ${S.border}` }}
-                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
-                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                  {card}
-                  <p className="mt-3 text-xs font-medium" style={{ color: S.primary }}>{t("quiz.startQuiz")}</p>
-                </Link>
+                <li key={pack.id}>
+                  <Link href={`/quiz/${pack.id}`} className="group flex items-center justify-between gap-4 py-4 no-underline">
+                    {card}
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium underline-offset-4 group-hover:underline" style={{ color: S.primary }}>
+                      {t("quiz.startQuiz")}
+                      <Icon name="arrowRight" aria-hidden size={14} weight={2.25} />
+                    </span>
+                  </Link>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </main>
     </div>

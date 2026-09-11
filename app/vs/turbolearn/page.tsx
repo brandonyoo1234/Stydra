@@ -39,8 +39,8 @@ export const metadata = {
   }),
 };
 
-const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
-const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
+const LINE = `1px solid ${S.border}`;
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
 // Things both products genuinely do. Saying so out loud is what makes the
 // second table believable — and it lives in lib/comparison.ts next to the
@@ -143,146 +143,157 @@ export default function VsTurbolearnPage() {
 
       <MarketingNav />
 
-      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
-        <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em]" style={{ color: S.primary }}>
-          Comparison · July 2026
-        </p>
-        <h1 className="font-display text-3xl font-bold leading-tight sm:text-4xl" style={{ color: S.text }}>
-          Stydra vs TurboLearn AI
-        </h1>
-        <p className="mt-5 text-base leading-relaxed" style={{ color: S.muted }}>
-          We make one of these two, so read this with that in mind. What follows is
-          still the comparison we&apos;d want to read: TurboLearn is a good product and
-          most of what it does, Stydra does too. The honest question isn&apos;t which
-          one has more features — it&apos;s whether you want a tool that turns your
-          notes into study material, or one that also forces you to prove you&apos;ve
-          learned it.
-        </p>
-
-        <section className="mt-14">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            What both tools do
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-            If you only need the following, either tool will serve you — pick on price
-            and on which interface you prefer.
+      <main id="main" tabIndex={-1}>
+        <div className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-20 sm:pt-20">
+          <p className="label">Comparison · July 2026</p>
+          <h1
+            className="font-display mt-3 max-w-[14.5em] text-[2.5rem] font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
+            style={{ color: S.text }}
+          >
+            Stydra vs TurboLearn AI
+          </h1>
+          <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
+            We make one of these two, so read this with that in mind. What follows is
+            still the comparison we&apos;d want to read: TurboLearn is a good product and
+            most of what it does, Stydra does too. The honest question isn&apos;t which
+            one has more features — it&apos;s whether you want a tool that turns your
+            notes into study material, or one that also forces you to prove you&apos;ve
+            learned it.
           </p>
-          <ul className="mt-6 space-y-3">
-            {SAME.map((item) => (
-              <li key={item} className="flex items-start gap-3 text-sm leading-relaxed" style={{ color: S.text }}>
-                <Icon name="check" size={16} weight={2.25} className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold" />
-                {item}
-              </li>
-            ))}
-          </ul>
+        </div>
+
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-4">
+              <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+                What both tools do
+              </h2>
+              <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
+                If you only need the following, either tool will serve you — pick on price
+                and on which interface you prefer.
+              </p>
+            </div>
+            <ul className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
+              {SAME.map((item) => (
+                <li key={item} className="flex max-w-[var(--measure)] items-start gap-3 py-3.5 text-[15px] leading-relaxed" style={{ color: S.text }}>
+                  <Icon name="check" size={16} weight={2.25} color="var(--primary)" className="mt-1 shrink-0" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            Where Stydra is actually different
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-            These are the parts TurboLearn doesn&apos;t advertise. They all come from the
-            same idea: generating material is the easy half, and testing yourself
-            against it is the half that moves a grade.
-          </p>
-          <div className="mt-7 space-y-4">
-            {DIFFERENT.map((item, i) => (
-              <div
-                key={item.title}
-                className="rounded-2xl p-6"
-                style={{ background: S.surface, border: `1px solid ${S.border}` }}
-              >
-                <div className="flex items-baseline gap-3">
-                  {/* --accent, not --primary: this is 14px text on a card, and
-                      --primary only clears 4.5:1 against the page background —
-                      on the lighter --surface it drops to 4.37:1 in dusk. See
-                      the note in tests/theme-contrast.test.ts. */}
-                  <span className="font-display text-sm font-bold" style={{ color: S.accent }}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-4">
+              <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+                Where Stydra is actually different
+              </h2>
+              <p className="mt-4 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
+                These are the parts TurboLearn doesn&apos;t advertise. They all come from the
+                same idea: generating material is the easy half, and testing yourself
+                against it is the half that moves a grade.
+              </p>
+            </div>
+            <div className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
+              {DIFFERENT.map((item) => (
+                <div key={item.title} className="py-6">
+                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>
                     {item.title}
                   </h3>
+                  <p className="mt-2 max-w-[var(--measure)] text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                    {item.body}
+                  </p>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-                  {item.body}
-                </p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="mt-16 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <h2 className="font-display text-base font-semibold" style={{ color: S.text }}>
-              Stick with TurboLearn if…
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm leading-relaxed" style={{ color: S.muted }}>
-              <li>You mainly want clean notes and summaries out of long lectures.</li>
-              <li>You already have a revision routine and just need the material produced.</li>
-              <li>You&apos;re happy with it. Switching tools mid-term costs you time you don&apos;t have.</li>
-            </ul>
-          </div>
-          <div className="rounded-2xl p-6" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
-            <h2 className="font-display text-base font-semibold" style={{ color: S.text }}>
-              Try Stydra if…
-            </h2>
-            <ul className="mt-4 space-y-2.5 text-sm leading-relaxed" style={{ color: S.text }}>
-              <li>You revise for hours and still freeze when the question is phrased differently.</li>
-              <li>You want to be told where you&apos;re weak instead of guessing.</li>
-              <li>You have an exam date and no plan for the weeks between now and it.</li>
-            </ul>
-          </div>
-        </section>
-
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            Questions
-          </h2>
-          <div className="mt-6 space-y-5">
-            {QA.map((f) => (
-              <div key={f.q}>
-                <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
-                  {f.q}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>
-                  {f.a}
-                </p>
-              </div>
-            ))}
+        {/* One featured panel and one hairline column, the way the pricing
+            cards on the landing page are laid out: the recommendation is the
+            panel, and the honest alternative is not dressed down into a card. */}
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="pt-5 lg:col-span-5" style={{ borderTop: LINE }}>
+              <h2 className="text-lg font-semibold" style={{ color: S.text }}>
+                Stick with TurboLearn if…
+              </h2>
+              <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                <li>You mainly want clean notes and summaries out of long lectures.</li>
+                <li>You already have a revision routine and just need the material produced.</li>
+                <li>You&apos;re happy with it. Switching tools mid-term costs you time you don&apos;t have.</li>
+              </ul>
+            </div>
+            <div className="panel p-6 sm:p-7 lg:col-span-7" style={{ borderColor: TINT_BORDER }}>
+              <h2 className="text-lg font-semibold" style={{ color: S.text }}>
+                Try Stydra if…
+              </h2>
+              <ul className="mt-4 space-y-2.5 text-[15px] leading-relaxed" style={{ color: S.text }}>
+                <li>You revise for hours and still freeze when the question is phrased differently.</li>
+                <li>You want to be told where you&apos;re weak instead of guessing.</li>
+                <li>You have an exam date and no plan for the weeks between now and it.</li>
+              </ul>
+            </div>
           </div>
         </section>
 
-        <section className="mt-16 rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-          <h2 className="font-display text-xl font-bold" style={{ color: S.text }}>
+        <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+          <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-4">
+              <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+                Questions
+              </h2>
+            </div>
+            <dl className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
+              {QA.map((f) => (
+                <div key={f.q} className="grid gap-2 py-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
+                  <dt className="text-base font-semibold" style={{ color: S.text }}>
+                    {f.q}
+                  </dt>
+                  <dd className="text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                    {f.a}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section className="rise mx-auto max-w-6xl px-6 pb-16 pt-20 sm:pt-28" style={{ borderTop: LINE }}>
+          <h2
+            className="font-display max-w-[13em] text-4xl font-bold leading-[1.04] sm:text-5xl"
+            style={{ color: S.text }}
+          >
             See it on your own notes
           </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             Paste anything you&apos;re studying and watch it become flashcards. No account,
             no card, nothing to cancel — then judge for yourself.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/try" className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link href="/try" className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base no-underline">
               Try the free demo
+              <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
             </Link>
-            <Link href="/#pricing" className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
+            <Link href="/#pricing" className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base no-underline">
               See pricing
             </Link>
           </div>
+
+          <p className="mt-12 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
+            Written July 2026, based on features each product lists publicly. Both tools
+            ship often — check TurboLearn&apos;s own site for their current feature set. Stydra
+            is not affiliated with, endorsed by, or connected to TurboLearn AI; product
+            names and trademarks belong to their respective owners. Something out of date
+            or unfair here? Tell us at{" "}
+            <a href="mailto:brandonyoo3147@gmail.com" className="underline underline-offset-4" style={{ color: S.text }}>brandonyoo3147@gmail.com</a>{" "}
+            and we&apos;ll correct it.
+          </p>
+
+          <SiblingLinks currentPath="/vs/turbolearn" />
         </section>
-
-        <p className="mt-12 text-xs leading-relaxed" style={{ color: S.muted }}>
-          Written July 2026, based on features each product lists publicly. Both tools
-          ship often — check TurboLearn&apos;s own site for their current feature set. Stydra
-          is not affiliated with, endorsed by, or connected to TurboLearn AI; product
-          names and trademarks belong to their respective owners. Something out of date
-          or unfair here? Tell us at{" "}
-          <a href="mailto:brandonyoo3147@gmail.com" style={{ color: S.primary }}>brandonyoo3147@gmail.com</a>{" "}
-          and we&apos;ll correct it.
-        </p>
-
-        <SiblingLinks currentPath="/vs/turbolearn" />
       </main>
     </div>
   );

@@ -781,16 +781,16 @@ export default function LiveNotesPage() {
           <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/dashboard" className="btn-ghost text-sm px-4 py-2"
+          >
           {t("notes.myPacks")}
         </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-semibold tracking-tight">{t("notes.title")}</h1>
-          <p className="mt-2" style={{ color: S.muted }}>
+          <h1 className="font-semibold font-display text-3xl sm:text-4xl">{t("notes.title")}</h1>
+          <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
             {t("notes.subtitle")}
           </p>
           {/* The pack quota's own words, which have lived under `upload.` since
@@ -806,9 +806,9 @@ export default function LiveNotesPage() {
         </div>
 
         {!supported && (
-          <div className="rounded-2xl p-6 mb-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
+          <div className="rounded-xl p-6 mb-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p className="font-medium mb-1" style={{ color: "#F87171" }}>{t("notes.notSupported")}</p>
-            <p className="text-sm" style={{ color: S.muted }}>
+            <p className="max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
               {t("notes.notSupportedSub")}
             </p>
           </div>
@@ -817,50 +817,34 @@ export default function LiveNotesPage() {
         {!hasResults && (
           <>
             {/* Recording controls */}
-            <div className="rounded-2xl p-8 text-center mb-6"
-              style={{ background: S.surface, border: `1px solid ${recording ? S.primary : S.border}` }}>
-
-              {/* Animated mic */}
-              <div className="relative mx-auto mb-6 h-24 w-24">
-                <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl" aria-hidden
-                  style={{ background: recording ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg, border: `2px solid ${recording ? S.primary : S.border}` }}>
-                  <Icon name="mic" size={30} weight={1.4} />
-                </div>
-                {recording && (
-                  <>
-                    <div className="absolute inset-0 rounded-full animate-ping opacity-20"
-                      style={{ background: S.primary }} />
-                    <div className="absolute -inset-2 rounded-full animate-ping opacity-10"
-                      style={{ background: S.primary, animationDelay: "0.5s" }} />
-                  </>
-                )}
-              </div>
-
+            <div className="panel mb-6 p-6" style={recording ? { borderColor: S.primary } : undefined}>
               {recording ? (
                 <>
-                  <p className="text-2xl font-semibold mb-1" style={{ color: S.primary }}>
-                    {formatTime(timer)}
-                  </p>
-                  <p className="text-sm mb-6" style={{ color: reconnecting ? "#F59E0B" : S.muted }}>
-                    {reconnecting ? t("live.reconnecting") : t("notes.recordingInProgress")}
-                  </p>
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <p className="mono tnum text-xl font-semibold" style={{ color: S.primary }}>
+                      {formatTime(timer)}
+                    </p>
+                    <p className="text-sm" style={{ color: reconnecting ? "#F59E0B" : S.muted }}>
+                      {reconnecting ? t("live.reconnecting") : t("notes.recordingInProgress")}
+                    </p>
+                  </div>
                   <button onClick={stopRecording}
-                    className="rounded-full px-8 py-3.5 text-sm font-medium transition"
-                    style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
+                    className="mt-5 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors duration-150 ease-[var(--ease-out)]"
+                    style={{ background: "#F87171", color: "#fff" }}>
                     {t("notes.stopRecording")}
                   </button>
                 </>
               ) : (
                 <>
-                  <p className="font-medium mb-1" style={{ color: S.text }}>
+                  <p className="font-medium" style={{ color: S.text }}>
                     {transcript ? t("notes.recordingStopped") : t("notes.readyToRecord")}
                   </p>
-                  <p className="text-sm mb-6" style={{ color: S.muted }}>
+                  <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
                     {transcript ? t("notes.generateOrContinue") : t("notes.clickToStart")}
                   </p>
                   <button onClick={startRecording} disabled={!supported}
-                    className="rounded-full px-8 py-3.5 text-sm font-medium transition disabled:opacity-50"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+                    className="btn-glow mt-5 text-sm disabled:opacity-50 px-5 py-2.5"
+                    >
                     {t("notes.startRecording")}
                   </button>
                 </>
@@ -869,11 +853,11 @@ export default function LiveNotesPage() {
 
             {/* Recovered draft notice */}
             {restored && !recording && (
-              <div className="rounded-2xl px-5 py-4 mb-6 flex flex-wrap items-center gap-3"
+              <div className="rounded-xl px-5 py-4 mb-6 flex flex-wrap items-center gap-3"
                 style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: "1px solid color-mix(in srgb, var(--primary) 25%, var(--bg))" }}>
                 <p className="text-sm flex-1" style={{ color: S.text }}>{t("live.restored")}</p>
-                <button onClick={reset} className="rounded-full px-4 py-2 text-xs font-medium"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                <button onClick={reset} className="btn-ghost text-xs px-3 py-1.5"
+                  >
                   {t("live.discard")}
                 </button>
               </div>
@@ -881,8 +865,8 @@ export default function LiveNotesPage() {
 
             {/* Live transcript */}
             {(transcript || interimTranscript) && (
-              <div className="rounded-2xl p-5 mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <p id="notes-transcript-heading" className="text-xs font-medium uppercase tracking-wide mb-3" style={{ color: S.primary }}>
+              <div className="panel mb-6 p-5">
+                <p id="notes-transcript-heading" className="label mb-3">
                   {t("notes.liveTranscript")}
                 </p>
                 {recording ? (
@@ -905,7 +889,7 @@ export default function LiveNotesPage() {
                     onChange={(e) => editTranscript(e.target.value)}
                     aria-labelledby="notes-transcript-heading"
                     aria-describedby="notes-transcript-hint"
-                    className="min-h-48 w-full resize-y rounded-xl p-3 text-sm leading-relaxed outline-none"
+                    className="min-h-48 w-full resize-y rounded-lg p-3 text-sm leading-relaxed outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
                   />
                 )}
@@ -945,8 +929,8 @@ export default function LiveNotesPage() {
                       {t("live.notAutosaved")}
                     </p>
                     <button onClick={copyTranscript}
-                      className="mt-2 rounded-full px-4 py-2 text-xs font-semibold transition"
-                      style={{ background: S.primary, color: S.primaryDark }}>
+                      className="btn-glow mt-2 text-xs px-3 py-1.5"
+                      >
                       {copied === "ok"
                         ? t("pack.copied")
                         : copied === "failed"
@@ -986,7 +970,7 @@ export default function LiveNotesPage() {
                 "upgrade to Pro" and has nothing to press is the refusal
                 twice. See components/UpgradePrompt.tsx. */}
             {error && quota && (
-              <div className="rounded-2xl px-4 py-3 mb-4"
+              <div className="rounded-xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
                 {/* Still the only `upgrade_shown` on this screen — the event
@@ -996,7 +980,7 @@ export default function LiveNotesPage() {
               </div>
             )}
             {error && !quota && (
-              <div className="rounded-2xl px-4 py-3 mb-4"
+              <div className="rounded-xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               </div>
@@ -1005,8 +989,8 @@ export default function LiveNotesPage() {
             {transcript && !recording && (
               <div className="flex gap-3">
                 <button onClick={generateFromTranscript} disabled={generating || !canGenerate(transcript)}
-                  className="flex-1 rounded-full py-3.5 text-sm font-medium transition disabled:opacity-60"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+                  className="btn-glow flex-1 text-sm disabled:opacity-60 px-5 py-2.5"
+                  >
                   {generating ? (
                     <span className="flex items-center justify-center gap-2">
                       <span className="h-4 w-4 rounded-full border-2 animate-spin"
@@ -1016,8 +1000,8 @@ export default function LiveNotesPage() {
                   ) : t("notes.generatePack")}
                 </button>
                 <button onClick={discard}
-                  className="rounded-full px-5 py-3.5 text-sm font-medium transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                  className="btn-ghost text-sm px-5 py-2.5"
+                  >
                   {asking && confirmDiscard
                     ? t("notes.discardConfirm")
                     : <><Icon name="x" size={16} weight={2} /> {t("notes.clear")}</>}
@@ -1035,7 +1019,7 @@ export default function LiveNotesPage() {
                 there, and a student who has started reading the study guide
                 has stopped looking at the top of the screen. */}
             {saveFailed && (
-              <div className="mb-6 rounded-2xl px-4 py-3"
+              <div className="mb-6 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>
                   {t("notes.notSaved")}
@@ -1048,7 +1032,7 @@ export default function LiveNotesPage() {
                 isn't all of one. Same sentence, same rule — TRUNCATED_T is one
                 line and this key already exists in all ten locales. */}
             {truncated && (
-              <div className="mb-6 rounded-2xl px-4 py-3"
+              <div className="mb-6 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
                   {t("upload.noticeTruncated")}
@@ -1058,7 +1042,7 @@ export default function LiveNotesPage() {
 
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+                <h2 className="font-semibold font-display text-2xl">{title}</h2>
                 {saved && (
                   <p className="text-sm mt-1" style={{ color: S.primary }}><Icon name="check" size={16} weight={2.25} /> {t("notes.savedToLibrary")}</p>
                 )}
@@ -1066,21 +1050,21 @@ export default function LiveNotesPage() {
               <div className="flex gap-2">
                 {!saved && (
                   <button onClick={retrySave} disabled={savingPack}
-                    className="rounded-full px-4 py-2 text-sm font-medium transition disabled:opacity-60"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    className="btn-glow text-sm disabled:opacity-60 px-4 py-2"
+                    >
                     {savingPack ? t("notes.saving") : t("notes.saveAgain")}
                   </button>
                 )}
                 {packId && (
                   <Link href={`/pack/${packId}`}
-                    className="rounded-full px-4 py-2 text-sm font-medium transition"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    className="btn-glow text-sm px-4 py-2"
+                    >
                     {t("notes.openPack")}
                   </Link>
                 )}
                 <button onClick={discard}
-                  className="rounded-full px-4 py-2 text-sm font-medium transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                  className="btn-ghost text-sm px-4 py-2"
+                  >
                   {asking && confirmDiscard ? t("notes.discardConfirm") : t("notes.newRecording")}
                 </button>
               </div>
@@ -1088,13 +1072,13 @@ export default function LiveNotesPage() {
 
             {studyGuide.length > 0 && (
               <section className="mb-8">
-                <h3 className="text-lg font-semibold mb-3">{t("notes.studyGuide")}</h3>
-                <div className="space-y-3">
+                <h3 className="font-semibold mb-3 font-display text-lg">{t("notes.studyGuide")}</h3>
+                <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                   {studyGuide.map((step, i) => (
-                    <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                      <span className="text-xs font-medium" style={{ color: S.primary }}>{t("notes.step", { n: step.step })}</span>
-                      <p className="font-semibold mt-1" style={{ color: S.text }}>{step.heading}</p>
-                      <p className="mt-1 text-sm" style={{ color: S.muted }}>{step.content}</p>
+                    <div key={i} className="py-3">
+                      <span className="label mono">{t("notes.step", { n: step.step })}</span>
+                      <p className="font-medium mt-1" style={{ color: S.text }}>{step.heading}</p>
+                      <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>{step.content}</p>
                     </div>
                   ))}
                 </div>
@@ -1103,12 +1087,12 @@ export default function LiveNotesPage() {
 
             {keyConcepts.length > 0 && (
               <section className="mb-8">
-                <h3 className="text-lg font-semibold mb-3">{t("notes.keyConcepts")}</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <h3 className="font-semibold mb-3 font-display text-lg">{t("notes.keyConcepts")}</h3>
+                <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                   {keyConcepts.map((concept, i) => (
-                    <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                      <p className="font-semibold" style={{ color: S.text }}>{concept.term}</p>
-                      <p className="mt-1 text-sm" style={{ color: S.muted }}>{concept.definition}</p>
+                    <div key={i} className="py-3">
+                      <p className="font-medium" style={{ color: S.text }}>{concept.term}</p>
+                      <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>{concept.definition}</p>
                     </div>
                   ))}
                 </div>
@@ -1117,14 +1101,14 @@ export default function LiveNotesPage() {
 
             {flashcards.length > 0 && (
               <section>
-                <h3 className="text-lg font-semibold mb-3">{t("notes.flashcards", { count: flashcards.length })}</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <h3 className="font-semibold mb-3 font-display text-lg">{t("notes.flashcards", { count: flashcards.length })}</h3>
+                <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                   {flashcards.map((card, i) => (
-                    <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                      <p className="text-xs font-medium uppercase tracking-wide mb-1" style={{ color: S.primary }}>{t("pack.question")}</p>
-                      <p className="text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
-                      <p className="text-xs font-medium uppercase tracking-wide mt-3 mb-1" style={{ color: S.primary }}>{t("pack.answer")}</p>
-                      <p className="text-sm" style={{ color: S.muted }}>{card.answer}</p>
+                    <div key={i} className="py-3">
+                      <p className="label mb-1">{t("pack.question")}</p>
+                      <p className="max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
+                      <p className="label mb-1 mt-3">{t("pack.answer")}</p>
+                      <p className="max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>{card.answer}</p>
                     </div>
                   ))}
                 </div>

@@ -378,13 +378,13 @@ export default function ProfilePage() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-xl font-semibold">Stydra</span>
         </Link>
         <div className="flex items-center gap-3">
-          <Link href="/settings" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("profile.settings")}</Link>
-          <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("profile.myPacks")}</Link>
+          <Link href="/settings" className="px-4 py-2 btn-ghost text-sm"
+            >{t("profile.settings")}</Link>
+          <Link href="/dashboard" className="px-4 py-2 btn-ghost text-sm"
+            >{t("profile.myPacks")}</Link>
         </div>
       </nav>
 
@@ -395,7 +395,7 @@ export default function ProfilePage() {
           <LoadFailed onRetry={() => { setLoadFailed(false); setLoading(true); setReloadKey((k) => k + 1); }} />
         ) : (
           <>
-            <div className="rounded-2xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="panel p-6">
               {/* `sr-only` rather than `hidden`, because display:none takes the
                   input out of the tab order and the only two ways to reach the
                   picker were onClick handlers on a div and a p — neither of
@@ -410,7 +410,7 @@ export default function ProfilePage() {
                   if (file) { setSaveError(null); void uploadAvatar(file); }
                 }} />
               <label htmlFor="profile-avatar"
-                className="mx-auto mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full text-3xl overflow-hidden hover:opacity-80 transition"
+                className="transition-colors duration-150 ease-[var(--ease-out)] mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full overflow-hidden hover:opacity-80"
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 {/* The hiding goes on the fallback, not on the <label>: this
                     label is one of the two that name the file input, and a
@@ -430,7 +430,7 @@ export default function ProfilePage() {
 
               {editingUsername ? (
                 <>
-                <div className="flex items-center justify-center gap-2 mt-2">
+                <div className="flex flex-wrap items-center gap-2 mt-2">
                   <input type="text" id="profile-username" value={newUsername}
                     maxLength={USERNAME_MAX}
                     {...NOT_A_SENTENCE}
@@ -440,16 +440,16 @@ export default function ProfilePage() {
                     onKeyDown={(e) => { if (isSubmitEnter(e)) void saveUsername(); }}
                     aria-label={t("profile.usernamePlaceholder")}
                     placeholder={t("profile.usernamePlaceholder")}
-                    className="rounded-full px-4 py-2 text-sm outline-none"
+                    className="rounded-lg px-4 py-2 text-sm outline-none"
                     style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
                   <button onClick={() => void saveUsername()} disabled={saving}
-                    className="rounded-full px-4 py-2 text-sm font-medium disabled:opacity-50"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    className="px-4 py-2 btn-glow text-sm disabled:opacity-50"
+                    >
                     {saving ? t("profile.saving") : t("profile.save")}
                   </button>
                   <button onClick={() => { setEditingUsername(false); setUsernameMsg(null); }}
-                    className="rounded-full px-4 py-2 text-sm"
-                    style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("common.cancel")}</button>
+                    className="px-4 py-2 btn-ghost text-sm"
+                    >{t("common.cancel")}</button>
                 </div>
                 {/* Always an alert, never a status: a rename that works closes
                     the editor and the new name is on screen, so the only thing
@@ -464,16 +464,16 @@ export default function ProfilePage() {
                 </>
               ) : (
                 <div className="mt-2">
-                  <h1 className="text-xl font-semibold" style={{ color: S.text }}>{displayName}</h1>
+                  <h1 className="font-display text-3xl sm:text-4xl font-semibold" style={{ color: S.text }}>{displayName}</h1>
                   <button onClick={() => { setNewUsername(username); setUsernameMsg(null); setEditingUsername(true); }}
-                    className="relative tap mt-1 text-xs transition" style={{ color: S.muted }}>
+                    className="transition-colors duration-150 ease-[var(--ease-out)] relative tap mt-1 text-xs" style={{ color: S.muted }}>
                     {username && username.trim() !== "" ? t("profile.editUsername") : t("profile.setUsername")}
                   </button>
                 </div>
               )}
 
-              <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
-                <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
+              <div className="mt-3 flex items-center gap-2 flex-wrap">
+                <div className="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                   {t("profile.levelBadge", { n: level.index + 1, name: levelName(t, level) })}
                 </div>
@@ -482,7 +482,7 @@ export default function ProfilePage() {
                     wore the Free badge on the profile of somebody paying for
                     it. See isPlan in lib/plan.ts. */}
                 {isPlan(plan) && (
-                <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
+                <div className="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium"
                   style={{
                     background: plan === "max" ? "color-mix(in srgb, #6366F1 12%, var(--bg))" : plan === "pro" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
                     border: `1px solid ${plan === "max" ? "#6366F1" : plan === "pro" ? S.primary : S.border}`,
@@ -493,7 +493,7 @@ export default function ProfilePage() {
                 </div>
                 )}
                 {streak !== null && streak > 0 && (
-                  <div className="inline-block rounded-full px-3 py-1 text-sm font-medium"
+                  <div className="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium"
                     style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>
                     {t("profile.dayStreakBadge", { count: streak })}
                   </div>
@@ -501,7 +501,7 @@ export default function ProfilePage() {
               </div>
 
               <div className="mt-6">
-                <div className="mb-1 flex justify-between text-xs" style={{ color: S.muted }}>
+                <div className="mb-1 flex justify-between text-xs tnum" style={{ color: S.muted }}>
                   <span>{formatNumber(locale, xp)} XP</span>
                   {/* `remaining`, not `next.min`: the string is "{xp} XP to
                       {name}", and this passed the next rung's threshold — so a
@@ -510,12 +510,12 @@ export default function ProfilePage() {
                   <span>{level.next ? t("profile.xpToNext", { xp: level.remaining, name: levelName(t, level.next) }) : t("profile.maxLevelShort")}</span>
                 </div>
                 <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
-                  <div className="h-2 rounded-full transition-all" style={{ width: `${level.progress}%`, background: S.primary }} />
+                  <div className="h-2 rounded-full" style={{ width: `${level.progress}%`, background: S.primary }} />
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="rows mt-6" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
               {[
                 { value: formatNumber(locale, packs), label: t("profile.packsCreated") },
                 { value: formatNumber(locale, totalCards), label: t("profile.totalFlashcards") },
@@ -525,29 +525,28 @@ export default function ProfilePage() {
                 // number came out as "12 fire".
                 { value: streak === null ? "—" : formatNumber(locale, streak), icon: "flame" as const, label: t("profile.dayStreak") },
               ].map((stat) => (
-                <div key={stat.label} className="rounded-2xl p-6 text-center"
-                  style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <p className="text-3xl font-semibold" style={{ color: S.primary }}>
-                    {stat.value}{stat.icon && <span aria-hidden>{stat.icon}</span>}
+                <div key={stat.label} className="flex items-baseline justify-between gap-4 py-2.5">
+                  <p className="label">{stat.label}</p>
+                  <p className="mono tnum inline-flex items-baseline gap-1.5 text-sm" style={{ color: S.text }}>
+                    {stat.value}{stat.icon && <Icon name={stat.icon} size={13} aria-hidden style={{ color: S.primary }} />}
                   </p>
-                  <p className="mt-1 text-sm" style={{ color: S.muted }}>{stat.label}</p>
                 </div>
               ))}
             </div>
 
-            <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <h2 className="font-semibold mb-4" style={{ color: S.text }}>{t("profile.yourLevels")}</h2>
-              <div className="space-y-3">
+            <div className="panel mt-6 p-6">
+              <h2 className="font-display text-lg font-semibold mb-4" style={{ color: S.text }}>{t("profile.yourLevels")}</h2>
+              <div className="rows">
                 {LEVELS.map((l, i) => (
-                  <div key={l.min} className="flex items-center gap-3">
-                    <div className="h-3 w-3 rounded-full" style={{ background: xp >= l.min ? S.primary : S.border }} />
+                  <div key={l.min} className="flex items-center gap-3 py-2.5">
+                    <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: xp >= l.min ? S.primary : S.border }} />
                     <span className="text-sm font-medium" style={{ color: xp >= l.min ? S.text : S.muted }}>
                       {t("profile.levelBadge", { n: i + 1, name: levelName(t, l) })}
                     </span>
                     {/* Through formatNumber like every other number on this
                         page — this one was bare, so the ladder read "1000 XP"
                         under a header that said "١٬٠٠٠". */}
-                    <span className="ml-auto text-xs" style={{ color: S.muted }}>{formatNumber(locale, l.min)} XP</span>
+                    <span className="mono tnum ml-auto text-xs" style={{ color: S.muted }}>{formatNumber(locale, l.min)} XP</span>
                   </div>
                 ))}
               </div>
@@ -562,15 +561,14 @@ export default function ProfilePage() {
               const stats: AchievementStats = { packs, totalCards, mastered, streak: streak ?? 0, xp, sharedJoined };
               const unlocked = unlockedCount(stats);
               return (
-                <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="font-semibold" style={{ color: S.text }}>{t("profile.achievements")}</h2>
-                    <span className="rounded-full px-2.5 py-0.5 text-xs font-medium"
-                      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                <div className="panel mt-6 p-6">
+                  <div className="flex items-baseline justify-between gap-3 mb-4">
+                    <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("profile.achievements")}</h2>
+                    <span className="label tnum shrink-0">
                       {t("profile.unlocked", { n: unlocked, total: ACHIEVEMENTS.length })}
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="rows">
                     {ACHIEVEMENTS.map((a) => {
                       const done = isUnlocked(a, stats);
                       const prog = achievementProgress(a, stats);
@@ -581,33 +579,29 @@ export default function ProfilePage() {
                         // to fade to 0.7 when locked, which put its name and
                         // description at 3.31:1. Background, border and the
                         // greyed icon already say locked.
-                        <div key={a.id} className="rounded-2xl p-4 flex flex-col gap-2"
-                          style={{
-                            background: done ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
-                            border: `1px solid ${done ? S.primary : S.border}`,
-                          }}>
-                          <div className="flex items-center gap-2">
-                            <Icon name={done ? a.icon : "lock"} size={22} weight={done ? 1.7 : 1.5}
-                              style={{ color: done ? S.primary : S.muted }} />
-                            {/* See the dashboard's strip: the padlock, the grey
-                                and the tick are three visual cues and no words. */}
-                            <span className="sr-only">
-                              {done ? t("common.unlocked") : t("common.locked")}
-                            </span>
-                            {done && <Icon name="check" size={14} weight={2.25} className="ml-auto font-medium" style={{ color: S.primary }} />}
-                          </div>
-                          <div>
-                            <p className="text-sm font-semibold leading-tight" style={{ color: done ? S.text : S.muted }}>{title}</p>
-                            <p className="text-xs mt-0.5 leading-tight" style={{ color: S.muted }}>{desc}</p>
-                          </div>
-                          {!done && (
-                            <div className="mt-auto">
-                              <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
-                                <div className="h-1.5 rounded-full transition-all" style={{ width: `${prog}%`, background: S.primary }} />
-                              </div>
-                              <p className="text-[10px] mt-1" style={{ color: S.muted }}>{prog}%</p>
+                        <div key={a.id} className="flex items-start gap-3 py-3">
+                          <Icon name={done ? a.icon : "lock"} size={18} weight={done ? 1.7 : 1.5}
+                            className="mt-0.5 shrink-0" style={{ color: done ? S.primary : S.muted }} />
+                          {/* See the dashboard's strip: the padlock, the grey
+                              and the tick are three visual cues and no words. */}
+                          <span className="sr-only">
+                            {done ? t("common.unlocked") : t("common.locked")}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <p className="text-sm font-medium leading-tight" style={{ color: done ? S.text : S.muted }}>{title}</p>
+                              {done && <Icon name="check" size={14} weight={2.25} className="shrink-0" style={{ color: S.primary }} />}
                             </div>
-                          )}
+                            <p className="text-xs mt-0.5 leading-tight" style={{ color: S.muted }}>{desc}</p>
+                            {!done && (
+                              <div className="mt-2 flex items-center gap-2">
+                                <div className="h-1 flex-1 rounded-full" style={{ background: S.border }}>
+                                  <div className="h-1 rounded-full" style={{ width: `${prog}%`, background: S.primary }} />
+                                </div>
+                                <span className="mono tnum text-xs" style={{ color: S.muted }}>{prog}%</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -619,13 +613,13 @@ export default function ProfilePage() {
             {/* By rank: `plan !== "max"` offered a tier above Max a card
                 headed "Upgrade your plan" with a switch-to-Max button on it. */}
             {planRank(plan) < planRank("max") && (
-              <div className="mt-6 rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+              <div className="mt-6 rounded-xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <div className="flex items-center justify-between flex-wrap gap-4">
                   <div>
-                    <h2 className="font-semibold" style={{ color: S.text }}>
+                    <h2 className="font-display text-lg font-semibold" style={{ color: S.text }}>
                       {paying ? t("profile.goMax") : t("profile.upgradePlan")}
                     </h2>
-                    <p className="text-sm mt-1" style={{ color: S.muted }}>
+                    <p className="text-sm mt-1 max-w-[var(--measure)]" style={{ color: S.prose }}>
                       {paying ? t("profile.goMaxSub") : t("profile.upgradePlanSub")}
                     </p>
                   </div>
@@ -633,20 +627,17 @@ export default function ProfilePage() {
                     {plan === "free" ? (
                       <>
                         <CheckoutLink plan="pro" userId={userId} email={email}
-                          className="rounded-full px-5 py-2.5 text-sm transition"
-                          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                          className="px-5 py-2.5 btn-glow text-sm">
                           {t("profile.upgradePro")}
                         </CheckoutLink>
                         <CheckoutLink plan="max" userId={userId} email={email}
-                          className="rounded-full px-5 py-2.5 text-sm font-medium transition"
-                          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                          className="px-5 py-2.5 btn-ghost text-sm">
                           {t("profile.upgradeMax")}
                         </CheckoutLink>
                       </>
                     ) : (
                       <NewTabLink href={managePlanUrl(portalUrl)}
-                        className="rounded-full px-5 py-2.5 text-sm transition"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        className="px-5 py-2.5 btn-glow text-sm">
                         {t("profile.switchMax")}
                       </NewTabLink>
                     )}
@@ -654,15 +645,15 @@ export default function ProfilePage() {
                 </div>
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
                   <NewTabLink href={managePlanUrl(portalUrl)}
-                    className="underline" style={{ color: S.muted }}>{t("profile.manageSub")}</NewTabLink>
+                    className="underline underline-offset-4" style={{ color: S.accent }}>{t("profile.manageSub")}</NewTabLink>
                 </p>
               </div>
             )}
 
-            <div className="mt-6 text-center">
+            <div className="mt-6">
               <button onClick={() => void signOutOfThisDevice(supabase)}
-                className="rounded-full px-6 py-2.5 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                className="px-5 py-2.5 btn-ghost text-sm"
+                >
                 {t("profile.signOut")}
               </button>
             </div>

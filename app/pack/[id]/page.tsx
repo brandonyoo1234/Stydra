@@ -93,25 +93,24 @@ function ProOffer({ userId, email, className }: {
   const { t } = useI18n();
   const price = t("landing.pricing.pricePro");
   return (
-    <section className={`rounded-2xl p-5 sm:p-6 ${className ?? ""}`}
+    <section className={`rounded-xl p-5 sm:p-6 ${className ?? ""}`}
       style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--bg))", border: `1px solid ${TINT_BORDER}` }}>
-      <h2 className="text-base font-semibold flex items-center gap-2" style={{ color: S.text }}>
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold" style={{ color: S.text }}>
         <Icon name="spark" size={16} aria-hidden style={{ color: S.primary }} /> {t("pack.offer.title")}
       </h2>
-      <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>
+      <p className="mt-1.5 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
         {t("pack.offer.body", { packs: PLAN_PACK_QUOTA.free, price })}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <CheckoutLink plan="pro" userId={userId} email={email}
-          className="btn-glow inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm"
-          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+          className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
           {t("pack.offer.cta", { price })}
         </CheckoutLink>
         {/* The other two plans, and the free row's own numbers, are on
             /upgrade. A reader who wants to compare before paying should not
             have to press the buy button to find the comparison. */}
-        <Link href="/upgrade" className="relative tap text-sm font-medium transition hover:underline"
-          style={{ color: S.muted }}>
+        <Link href="/upgrade" className="relative tap text-sm underline underline-offset-4"
+          style={{ color: S.accent }}>
           {t("pack.offer.compare")}
         </Link>
       </div>
@@ -192,17 +191,17 @@ function FlashcardItem({
           card stops being a flashcard at all. */}
       <button type="button" onClick={() => setFlipped((p) => !p)} aria-expanded={flipped}
         className="h-48 w-full [perspective:1000px] text-left">
-        <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+        <div className={`transition-transform duration-[240ms] ease-[var(--ease-out)] relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
           style={{ border: `1px solid ${S.border}` }}>
-          <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden]"
+          <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden]"
             style={{ background: S.surface }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.question")}</span>
+            <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
             <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
             <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
           </div>
-          <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-            <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
+            <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
             <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
             {/* The invitation goes with the buttons it is inviting a press on.
                 Left standing over a half-card it read "Rate how well you knew
@@ -214,13 +213,13 @@ function FlashcardItem({
       {flipped && ratable && (
         <div className="flex gap-2">
           <button onClick={() => { onRate(index, "hard"); setFlipped(false); }}
-            className="flex-1 rounded-xl py-2 text-xs font-medium transition"
+            className="rounded-lg px-3 py-1.5 flex-1 text-xs font-semibold"
             style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")}</button>
           <button onClick={() => { onRate(index, "medium"); setFlipped(false); }}
-            className="flex-1 rounded-xl py-2 text-xs font-medium transition"
+            className="rounded-lg px-3 py-1.5 flex-1 text-xs font-semibold"
             style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")}</button>
           <button onClick={() => { onRate(index, "easy"); setFlipped(false); }}
-            className="flex-1 rounded-xl py-2 text-xs font-medium transition"
+            className="rounded-lg px-3 py-1.5 flex-1 text-xs font-semibold"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")}</button>
         </div>
       )}
@@ -336,8 +335,7 @@ function StudyMode({
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
       className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
-        <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
+        <button onClick={onExit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{current + 1} / {total}</span>
@@ -346,29 +344,29 @@ function StudyMode({
       </div>
 
       <div className="h-1 w-full" style={{ background: S.border }}>
-        <div className="h-full transition-all duration-300"
+        <div className="h-full"
           style={{ width: `${deck.percent}%`, background: S.primary }} />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 gap-5 sm:gap-6">
         {allDone ? (
           /* ── Session complete summary ───────────────────────────── */
-          <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
+          <div className="w-full max-w-md text-center" >
             <Icon name="burst" size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
-            <h2 ref={doneRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.reviewedAll", { total })}</p>
-            <div className="mt-6 grid grid-cols-3 gap-3">
-              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <p className="text-2xl font-bold" style={{ color: S.primary }}>{tally.easy}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.easy")}</p>
+            <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
+            <p className="mt-2 text-sm" style={{ color: S.prose }}>{t("pack.reviewedAll", { total })}</p>
+            <div className="rows mt-6 text-left" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
+              <div className="flex items-baseline justify-between py-2.5">
+                <span className="text-sm" style={{ color: S.text }}>{t("pack.easy")}</span>
+                <span className="mono tnum text-sm" style={{ color: S.primary }}>{tally.easy}</span>
               </div>
-              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-                <p className="text-2xl font-bold" style={{ color: "#F59E0B" }}>{tally.medium}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.medium")}</p>
+              <div className="flex items-baseline justify-between py-2.5">
+                <span className="text-sm" style={{ color: S.text }}>{t("pack.medium")}</span>
+                <span className="mono tnum text-sm" style={{ color: "#F59E0B" }}>{tally.medium}</span>
               </div>
-              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
-                <p className="text-2xl font-bold" style={{ color: "#F87171" }}>{tally.hard}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.hard")}</p>
+              <div className="flex items-baseline justify-between py-2.5">
+                <span className="text-sm" style={{ color: S.text }}>{t("pack.hard")}</span>
+                <span className="mono tnum text-sm" style={{ color: "#F87171" }}>{tally.hard}</span>
               </div>
             </div>
             {tally.hard + tally.medium > 0 ? (
@@ -380,29 +378,26 @@ function StudyMode({
             )}
             <div className="mt-7 flex gap-3 justify-center">
               <button onClick={restart}
-                className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>{t("pack.studyAgain")}</button>
+                className="btn-glow px-5 py-2.5 text-sm">{t("pack.studyAgain")}</button>
               <button onClick={onExit}
-                className="rounded-full px-6 py-3 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.done")}</button>
+                className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
           </div>
         ) : (
           <>
             <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
-              className="w-full max-w-xl h-56 sm:h-72 [perspective:1200px] text-left"
-              style={{ animation: "splashRise 0.28s ease both" }}>
-              <div className={`relative h-full w-full rounded-2xl transition-transform duration-500 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+              className="w-full max-w-xl h-56 sm:h-72 [perspective:1200px] text-left">
+              <div className={`transition-transform duration-[240ms] ease-[var(--ease-out)] relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
                 style={{ border: `1px solid ${S.border}` }}>
-                <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden]"
+                <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-5 sm:p-8 [backface-visibility:hidden]"
                   style={{ background: S.surface }}>
-                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.question")}</span>
+                  <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
                   <p className="text-base sm:text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
                   <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.tapToFlip")}</span>
                 </div>
-                <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-2xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                  <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.answer")}</span>
+                  <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
                   <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
                   <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.rateHowWell")}</span>
                 </div>
@@ -423,28 +418,26 @@ function StudyMode({
               // same thing to the student who can't see the glyph.
               <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
                 <button onClick={() => handleRate("hard")} aria-keyshortcuts="1"
-                  className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
+                  className="rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="text-xs" aria-hidden>1</span></button>
                 <button onClick={() => handleRate("medium")} aria-keyshortcuts="2"
-                  className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
+                  className="rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")} <span className="text-xs" aria-hidden>2</span></button>
                 <button onClick={() => handleRate("easy")} aria-keyshortcuts="3"
-                  className="flex-1 rounded-full py-4 sm:py-3 text-sm font-semibold transition"
+                  className="rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="text-xs" aria-hidden>3</span></button>
               </div>
             ) : (
               <div className="flex items-center gap-6 w-full max-w-xl justify-between">
                 <button onClick={goPrev} disabled={current === 0}
-                  className="rounded-full px-5 py-3 text-sm font-medium transition disabled:opacity-30"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.prev")}</button>
+                  className="btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.prev")}</button>
                 {lastRated && (
                   <span className="text-xs" style={{ color: S.muted }}>
                     {t("pack.last")} <span style={{ color: lastRated.color }}>{t(lastRated.key)}</span>
                   </span>
                 )}
                 <button onClick={goNext} disabled={current === total - 1}
-                  className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-30"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.nextArrow")}</button>
+                  className="btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.nextArrow")}</button>
               </div>
             )}
 
@@ -626,8 +619,7 @@ function RecallMode({
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}
       className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
-        <button onClick={onExit} className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.exit")}</button>
+        <button onClick={onExit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}><Icon name="pencil" size={16} /> {t("pack.recallMode")}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
@@ -640,29 +632,29 @@ function RecallMode({
       </div>
 
       <div className="h-1 w-full" style={{ background: S.border }}>
-        <div className="h-full transition-all duration-300"
+        <div className="h-full"
           style={{ width: `${((current + (result ? 1 : 0)) / total) * 100}%`, background: S.primary }} />
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 py-8 overflow-y-auto">
         {done ? (
           /* ── Recall summary ── */
-          <div className="w-full max-w-md text-center" style={{ animation: "splashRise 0.4s ease both" }}>
+          <div className="w-full max-w-md text-center" >
             <Icon name="brain" size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
-            <h2 ref={doneRef} tabIndex={-1} className="text-2xl font-semibold tracking-tight" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("pack.recalledFromMemory", { correct: tally.correct, total })}</p>
-            <div className="mt-6 grid grid-cols-3 gap-3">
-              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <p className="text-2xl font-bold" style={{ color: S.primary }}>{tally.correct}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.correct")}</p>
+            <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
+            <p className="mt-2 text-sm" style={{ color: S.prose }}>{t("pack.recalledFromMemory", { correct: tally.correct, total })}</p>
+            <div className="rows mt-6 text-left" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
+              <div className="flex items-baseline justify-between py-2.5">
+                <span className="text-sm" style={{ color: S.text }}>{t("pack.correct")}</span>
+                <span className="mono tnum text-sm" style={{ color: S.primary }}>{tally.correct}</span>
               </div>
-              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-                <p className="text-2xl font-bold" style={{ color: "#F59E0B" }}>{tally.partial}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.almost")}</p>
+              <div className="flex items-baseline justify-between py-2.5">
+                <span className="text-sm" style={{ color: S.text }}>{t("pack.almost")}</span>
+                <span className="mono tnum text-sm" style={{ color: "#F59E0B" }}>{tally.partial}</span>
               </div>
-              <div className="rounded-2xl py-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
-                <p className="text-2xl font-bold" style={{ color: "#F87171" }}>{tally.incorrect}</p>
-                <p className="text-xs mt-1" style={{ color: S.muted }}>{t("pack.missed")}</p>
+              <div className="flex items-baseline justify-between py-2.5">
+                <span className="text-sm" style={{ color: S.text }}>{t("pack.missed")}</span>
+                <span className="mono tnum text-sm" style={{ color: "#F87171" }}>{tally.incorrect}</span>
               </div>
             </div>
             {/* "Flawless" used to be everything that wasn't "cards to
@@ -687,10 +679,8 @@ function RecallMode({
               </p>
             )}
             <div className="mt-7 flex gap-3 justify-center">
-              <button onClick={restart} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}>{t("pack.recallAgain")}</button>
-              <button onClick={onExit} className="rounded-full px-6 py-3 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.done")}</button>
+              <button onClick={restart} className="btn-glow px-5 py-2.5 text-sm">{t("pack.recallAgain")}</button>
+              <button onClick={onExit} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
             {/* Under the two study buttons, never over them: the reader who
                 wants another round should reach that before they reach a
@@ -703,9 +693,9 @@ function RecallMode({
             )}
           </div>
         ) : (
-          <div key={current} className="w-full max-w-xl" style={{ animation: "splashRise 0.3s ease both" }}>
-            <div className="rounded-2xl p-6 sm:p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>{t("pack.recallThis")}</span>
+          <div key={current} className="w-full max-w-xl" >
+            <div className="panel p-6 sm:p-8">
+              <span className="label" style={{ color: S.primary }}>{t("pack.recallThis")}</span>
               <p className="mt-2 text-lg sm:text-xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
             </div>
 
@@ -722,7 +712,7 @@ function RecallMode({
               disabled={!!result || grading}
               autoFocus
               placeholder={t("pack.recallPlaceholder")}
-              className="mt-4 min-h-28 w-full resize-y rounded-2xl p-4 text-base leading-relaxed outline-none disabled:opacity-70"
+              className="mt-4 min-h-28 w-full resize-y rounded-lg p-4 text-base leading-relaxed outline-none disabled:opacity-70"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
             />
 
@@ -737,7 +727,7 @@ function RecallMode({
             {result && (() => {
               const vs = verdictStyle(result.verdict);
               return (
-                <div className="mt-4 rounded-2xl p-5" style={{ background: vs.tint, border: `1px solid ${vs.border}`, animation: "splashRise 0.3s ease both" }}>
+                <div className="mt-4 rounded-xl p-5" style={{ background: vs.tint, border: `1px solid ${vs.border}` }}>
                   {vs.label && (
                     <div className="flex items-center gap-2">
                       <Icon name={vs.icon} size={17} weight={2.25} style={{ color: vs.color }} />
@@ -751,7 +741,7 @@ function RecallMode({
                     <p className={`${vs.label ? "mt-2 " : ""}text-sm leading-relaxed`} style={{ color: S.text }}>{result.feedback}</p>
                   )}
                   <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
-                    <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("pack.modelAnswer")}</span>
+                    <span className="label" style={{ color: S.muted }}>{t("pack.modelAnswer")}</span>
                     <p className="mt-1 text-sm leading-relaxed" style={{ color: S.muted }}>{card.answer}</p>
                   </div>
                   {/* Nothing graded it, so the student does — which is what the
@@ -760,13 +750,13 @@ function RecallMode({
                       ungraded answer is not the same as an unanswered one. */}
                   {result.verdict === null && (
                     <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
-                      <span className="text-xs font-medium uppercase tracking-wide" style={{ color: S.muted }}>{t("pack.howDidYouDo")}</span>
+                      <span className="label" style={{ color: S.muted }}>{t("pack.howDidYouDo")}</span>
                       <div className="mt-2 flex gap-2">
                         {VERDICTS.map((v) => {
                           const own = verdictStyle(v);
                           return (
                             <button key={v} onClick={() => { record(v); setResult({ verdict: v, feedback: result.feedback }); }}
-                              className="flex-1 rounded-full px-3 py-2.5 text-xs font-semibold transition"
+                              className="rounded-lg px-3 py-1.5 flex-1 text-xs font-semibold"
                               style={{ border: `1px solid ${own.border}`, color: own.color }}>
                               {v === "correct" ? t("pack.correct") : v === "partial" ? t("pack.almost") : t("pack.missed")}
                             </button>
@@ -783,14 +773,12 @@ function RecallMode({
             <div className="mt-4 flex gap-3">
               {!result ? (
                 <button onClick={check} disabled={!answer.trim() || grading}
-                  className="btn-glow flex-1 rounded-full py-3.5 text-sm font-semibold transition disabled:opacity-50"
-                  style={{ background: S.primary, color: S.primaryDark }}>
+                  className="btn-glow px-5 py-2.5 flex-1 text-sm disabled:opacity-50">
                   {grading ? t("pack.checking") : t("pack.checkAnswer")}
                 </button>
               ) : (
                 <button onClick={next}
-                  className="btn-glow flex-1 rounded-full py-3.5 text-sm font-semibold transition"
-                  style={{ background: S.primary, color: S.primaryDark }}>
+                  className="btn-glow px-5 py-2.5 flex-1 text-sm">
                   {current < total - 1 ? t("pack.nextCard") : t("pack.seeResults")}
                 </button>
               )}
@@ -2001,7 +1989,7 @@ function PackScreen({ id }: { id: string }) {
           above them rather than inside <main id="main" tabIndex={-1}>. */}
       {writeError && (
         <div role="alert" className="fixed inset-x-0 top-0 z-[60] flex items-start justify-center px-4 pt-4 safe-top">
-          <div className="flex max-w-md items-start gap-3 rounded-2xl px-4 py-3 text-sm shadow-lg" style={{
+          <div className="pop flex max-w-md items-start gap-3 px-4 py-3 text-sm" style={{
             background: "color-mix(in srgb, #F87171 14%, var(--surface))",
             border: "1px solid color-mix(in srgb, #F87171 45%, var(--surface))",
             color: "#F87171",
@@ -2054,10 +2042,9 @@ function PackScreen({ id }: { id: string }) {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={36} />
-          <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-lg sm:text-xl font-semibold">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
           {t("pack.myPacks")}
         </Link>
       </nav>
@@ -2066,11 +2053,10 @@ function PackScreen({ id }: { id: string }) {
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadingPack")}</p>}
         {!loading && !pack && !loadFailed && <p className="text-sm" style={{ color: S.muted }}>{t("pack.packNotFound")}</p>}
         {!loading && !pack && loadFailed && (
-          <div className="text-center mt-16">
-            <p className="text-sm" style={{ color: S.muted }}>{t("pack.loadFailed")}</p>
+          <div className="mt-12">
+            <p className="text-base" style={{ color: S.prose }}>{t("pack.loadFailed")}</p>
             <button onClick={retry}
-              className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              className="btn-glow px-5 py-2.5 mt-4 inline-flex text-sm">
               {t("common.retry")}
             </button>
           </div>
@@ -2085,15 +2071,14 @@ function PackScreen({ id }: { id: string }) {
                 empty array, and a rating made now is refused rather than
                 written as a first sighting. */}
             {historyFailed && (
-              <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm"
+              <div role="alert" className="mb-6 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm"
                 style={{
                   background: "color-mix(in srgb, #F87171 12%, var(--bg))",
                   border: "1px solid color-mix(in srgb, #F87171 40%, var(--bg))",
                   color: "#F87171",
                 }}>
                 <span className="flex-1 min-w-[12rem]">{t("pack.historyFailed")}</span>
-                <button onClick={retry} className="shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                <button onClick={retry} className="btn-ghost px-4 py-2 shrink-0 text-sm">
                   {t("common.retry")}
                 </button>
               </div>
@@ -2105,10 +2090,10 @@ function PackScreen({ id }: { id: string }) {
                 <div className="flex-1 min-w-0">
                   {editMode ? (
                     <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("common.packTitle")}
-                      className="field-display font-display text-2xl sm:text-3xl font-bold tracking-tight bg-transparent outline-none w-full pb-1"
+                      className="field-display w-full bg-transparent font-display text-3xl sm:text-4xl font-bold outline-none pb-1"
                       style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                   ) : (
-                    <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight line-clamp-2 text-balance">{title}</h1>
+                    <h1 className="font-display text-3xl sm:text-4xl font-bold line-clamp-2 text-balance">{title}</h1>
                   )}
                   <p className="text-sm mt-2" style={{ color: S.muted }}>
                     {t("pack.statsLine", {
@@ -2124,13 +2109,11 @@ function PackScreen({ id }: { id: string }) {
                 {editMode && (
                   <div className="flex gap-2 shrink-0">
                     <button onClick={cancelEdits}
-                      className="rounded-full px-3 py-2 text-sm font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      className="btn-ghost px-4 py-2 text-sm">
                       {confirmCancel ? t("pack.cancelConfirm") : t("common.cancel")}
                     </button>
                     <button onClick={saveEdits} disabled={saving}
-                      className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                      className="btn-glow px-4 py-2 text-sm disabled:opacity-50">
                       {saving ? t("pack.saving") : t("pack.save")}
                     </button>
                   </div>
@@ -2141,15 +2124,13 @@ function PackScreen({ id }: { id: string }) {
                 <div className="flex gap-2 flex-wrap mt-4">
                     {studyPairs.length > 0 && (
                       <button onClick={() => setStudyMode(true)}
-                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-                        style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                        className="btn-glow px-4 py-2 text-sm">
                         {t("pack.study")}
                       </button>
                     )}
                     {studyPairs.length > 0 && (
                       <button onClick={() => setRecallMode(true)}
-                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-                        style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
+                        className="btn-ghost px-4 py-2 text-sm">
                         <Icon name="pencil" size={16} /> {t("pack.recall")}
                       </button>
                     )}
@@ -2172,7 +2153,7 @@ function PackScreen({ id }: { id: string }) {
                         the muted colours are what makes it not look like
                         one. */}
                     {flashcards.length > 0 && !speechSupported && (
-                      <span className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium flex items-center gap-1.5"
+                      <span className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold"
                         style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.muted }}>
                         <Icon name="mic" size={16} aria-hidden /> {t("pack.studyWithTutor")}
                         <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
@@ -2183,7 +2164,7 @@ function PackScreen({ id }: { id: string }) {
                     )}
                     {flashcards.length > 0 && speechSupported && (
                       <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
-                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition flex items-center gap-1.5"
+                        className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
                         <Icon name="mic" size={16} /> {t("pack.studyWithTutor")}
                         {/* Said here, before the click. The button read the
@@ -2211,8 +2192,7 @@ function PackScreen({ id }: { id: string }) {
                         to ask the model about nothing. */}
                     {flashcards.length > 0 && (
                       <Link href={`/quiz/${id}`}
-                        className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                        className="btn-ghost px-4 py-2 text-sm">
                         {t("pack.quiz")}
                       </Link>
                     )}
@@ -2224,8 +2204,7 @@ function PackScreen({ id }: { id: string }) {
                     {isOwner && (
                       <>
                         <button onClick={startEdits}
-                          className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
-                          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("pack.edit")}</button>
+                          className="btn-ghost px-4 py-2 text-sm hidden sm:block">{t("pack.edit")}</button>
                         {/* Once anyone joins, the label is a bare number beside a
                             silhouette — "3", with nothing saying three of what.
                             Three answers, not two: "Invite" is the pitch for a
@@ -2265,8 +2244,7 @@ function PackScreen({ id }: { id: string }) {
                           // and at 320px this one wraps onto a line instead of
                           // squeezing anything; the panel it opens is built
                           // full-width already.
-                          className="rounded-full px-3 py-2 text-sm font-medium transition flex items-center gap-1.5"
-                          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                          className="btn-ghost px-4 py-2 text-sm flex items-center gap-1.5">
                           <Icon name="users" size={16} /> {badge.kind === "count"
                             ? badge.count
                             : badge.kind === "none" ? t("pack.invite") : "—"}
@@ -2291,14 +2269,12 @@ function PackScreen({ id }: { id: string }) {
                             what the branch above being hidden is for. */}
                         {shareUrl ? (
                           <button onClick={() => void copyLink()}
-                            className="rounded-full px-3 py-2 text-sm font-medium transition hidden sm:block"
-                            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                            className="btn-ghost px-4 py-2 text-sm hidden sm:block">
                             {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.share")}
                           </button>
                         ) : (
                           <button onClick={generateShareLink} disabled={sharing}
-                            className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
-                            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                            className="btn-ghost px-4 py-2 text-sm disabled:opacity-50">
                             {sharing ? "..." : t("pack.share")}
                           </button>
                         )}
@@ -2317,7 +2293,7 @@ function PackScreen({ id }: { id: string }) {
                             if (press.act) void leavePack();
                           }}
                           disabled={leaving}
-                          className="rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50"
+                          className="rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50"
                           style={{ border: `1px solid ${S.border}`, color: isArmed(confirmLeave, "leave") ? "#F87171" : S.muted }}>
                           {leaving ? t("common.loading") : isArmed(confirmLeave, "leave") ? t("pack.leaveConfirm") : t("pack.leavePack")}
                         </button>
@@ -2327,8 +2303,7 @@ function PackScreen({ id }: { id: string }) {
                             there is beside the delete-pack button. */}
                         {isArmed(confirmLeave, "leave") && !leaving && (
                           <button onClick={() => setConfirmLeave(null)}
-                            className="rounded-full px-3 py-2 text-sm font-medium transition"
-                            style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                            className="btn-ghost px-4 py-2 text-sm">
                             {t("common.cancel")}
                           </button>
                         )}
@@ -2343,18 +2318,15 @@ function PackScreen({ id }: { id: string }) {
               <div className="mb-6 flex flex-wrap gap-2">
                 {dueCardPairs.length > 0 && (
                   <button onClick={() => { setDuePairs([...dueCardPairs]); setDueMode(true); }}
-                    className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
+                    className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
                     style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping" style={{ background: "#38BDF8" }} />
-                      <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: "#38BDF8" }} />
-                    </span>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "#38BDF8" }} />
                     {t("pack.dueForReview", { count: dueCardPairs.length })}
                   </button>
                 )}
                 {hardCardPairs.length > 0 && (
                   <button onClick={() => { setWeakSpotsPairs([...hardCardPairs]); setWeakSpotsMode(true); }}
-                    className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition"
+                    className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
                     style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>
                     <Icon name="target" size={16} /> {t("pack.weakSpotsCount", { count: hardCardPairs.length })}
                   </button>
@@ -2363,8 +2335,8 @@ function PackScreen({ id }: { id: string }) {
             )}
 
             {shareUrl && !editMode && (
-              <div className="mb-6 rounded-2xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                <p className="text-xs font-medium mb-1" style={{ color: S.primary }}>{t("pack.shareLink")}</p>
+              <div className="mb-6 rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <p className="label mb-1" style={{ color: S.primary }}>{t("pack.shareLink")}</p>
                 {/* A field rather than a paragraph, and a copy button that a
                     phone can see.
 
@@ -2394,8 +2366,7 @@ function PackScreen({ id }: { id: string }) {
                     style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}
                   />
                   <button onClick={() => void copyLink()}
-                    className="shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition"
-                    style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
+                    className="btn-ghost px-3 py-1.5 shrink-0 text-xs">
                     {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
                   </button>
                 </div>
@@ -2407,8 +2378,7 @@ function PackScreen({ id }: { id: string }) {
                 {isOwner && (
                   <>
                     <button onClick={() => void stopSharing()} disabled={unsharing}
-                      className="mt-3 rounded-full px-3 py-1.5 text-xs font-medium transition disabled:opacity-50"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      className="btn-ghost px-3 py-1.5 mt-3 text-xs disabled:opacity-50">
                       {unsharing ? t("common.loading") : t("pack.stopSharing")}
                     </button>
                     <p className="mt-2 text-xs" style={{ color: S.muted }}>{t("pack.stopSharingBlurb")}</p>
@@ -2419,7 +2389,7 @@ function PackScreen({ id }: { id: string }) {
 
             {/* Invite collaborators panel */}
             {isOwner && showInvite && !editMode && (
-              <div className="mb-6 rounded-2xl p-5 space-y-3" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <div className="panel mb-6 p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pack.inviteCollaborators")}</p>
@@ -2455,8 +2425,7 @@ function PackScreen({ id }: { id: string }) {
                       <p className="text-xs" style={{ color: S.muted }}>{t("pack.membersUnavailable")}</p>
                     )}
                     <button onClick={() => void retryMembers()} disabled={membersLoading}
-                      className="ml-auto shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition disabled:opacity-50"
-                      style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                      className="btn-ghost px-3 py-1.5 ml-auto shrink-0 text-xs disabled:opacity-50">
                       {membersLoading ? t("common.loading") : t("common.retry")}
                     </button>
                   </div>
@@ -2485,7 +2454,7 @@ function PackScreen({ id }: { id: string }) {
                                 if (press.act) void removeMember(m.userId);
                               }}
                               disabled={removingId !== null}
-                              className="rounded-full px-3 py-1 text-xs transition disabled:opacity-50"
+                              className="rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
                               style={{ border: `1px solid ${S.border}`, color: isArmed(confirmRemove, m.userId) ? "#F87171" : S.muted }}>
                               {removingId === m.userId
                                 ? t("common.loading")
@@ -2499,8 +2468,7 @@ function PackScreen({ id }: { id: string }) {
                                 screen by the time it happens. */}
                             {isArmed(confirmRemove, m.userId) && removingId === null && (
                               <button onClick={() => setConfirmRemove(null)}
-                                className="rounded-full px-3 py-1 text-xs transition"
-                                style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                                className="btn-ghost px-3 py-1.5 text-xs">
                                 {t("common.cancel")}
                               </button>
                             )}
@@ -2523,8 +2491,7 @@ function PackScreen({ id }: { id: string }) {
                       <p className="text-xs" style={{ color: S.muted }}>{t("pack.inviteUnavailable")}</p>
                     )}
                     <button onClick={generateInviteLink} disabled={inviteLoading}
-                      className="w-full rounded-xl py-2.5 text-sm font-medium transition disabled:opacity-50"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                      className="btn-glow px-4 py-2 w-full text-sm disabled:opacity-50">
                       {inviteLoading ? t("pack.generating") : t("pack.generateInviteLink")}
                     </button>
                   </>
@@ -2541,19 +2508,17 @@ function PackScreen({ id }: { id: string }) {
                       aria-label={t("pack.inviteLink")}
                       value={inviteLink.url}
                       onFocus={(e) => e.currentTarget.select()}
-                      className="w-full rounded-xl px-3 py-2.5 text-sm"
+                      className="w-full rounded-lg px-3 py-2.5 text-sm"
                       style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}
                     />
                     <div className="flex gap-2">
                       <button onClick={() => void copyInviteLink()}
-                        className="flex-1 rounded-xl py-2.5 text-sm font-medium transition"
-                        style={{ background: inviteCopied === "ok" ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.primary, color: inviteCopied === "ok" ? S.primary : S.primaryDark, border: inviteCopied === "ok" ? `1px solid ${S.primary}` : "none", fontWeight: 600 }}>
+                        className={`${inviteCopied === "ok" ? "btn-ghost" : "btn-glow"} flex-1 py-2.5 text-sm`}>
                         {inviteCopied === "ok" && <Icon name="check" size={16} weight={2.25} />}
                         {inviteCopied === "ok" ? t("pack.copied") : inviteCopied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
                       </button>
                       <button onClick={generateInviteLink} disabled={inviteLoading || revoking}
-                        className="rounded-xl px-4 py-2.5 text-sm transition disabled:opacity-50"
-                        style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                        className="btn-ghost px-4 py-2 text-sm disabled:opacity-50">
                         {t("pack.newLink")}
                       </button>
                     </div>
@@ -2561,8 +2526,7 @@ function PackScreen({ id }: { id: string }) {
                         asked two ways: this link should stop working, and I do
                         or don't want another one in its place. */}
                     <button onClick={() => void revokeInviteLink()} disabled={revoking || inviteLoading}
-                      className="w-full rounded-xl py-2.5 text-sm transition disabled:opacity-50"
-                      style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                      className="btn-ghost px-4 py-2 w-full text-sm disabled:opacity-50">
                       {revoking ? t("common.loading") : t("pack.revokeInvite")}
                     </button>
                     {/* Read off the row this link came from, so the sentence
@@ -2614,16 +2578,15 @@ function PackScreen({ id }: { id: string }) {
                 keep. The wording now leads with the cards they already have
                 and offers "a full pack", which is what the press produces. */}
             {isOwner && !editMode && studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length > 0 && (
-              <section className="mb-10 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4"
+              <section className="mb-10 flex flex-col gap-4 rounded-xl p-5 sm:flex-row sm:items-center sm:p-6"
                 style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--bg))", border: "1px solid color-mix(in srgb, var(--primary) 30%, transparent)" }}>
                 <div className="flex-1">
-                  <h2 className="text-base font-semibold flex items-center gap-2" style={{ color: S.text }}>
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold" style={{ color: S.text }}>
                     <Icon name="spark" size={16} aria-hidden style={{ color: S.primary }} /> {t("pack.demoBridgeTitle")}
                   </h2>
-                  <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.muted }}>{t("pack.demoBridgeBody")}</p>
+                  <p className="mt-1.5 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("pack.demoBridgeBody")}</p>
                 </div>
-                <Link href="/upload" className="shrink-0 inline-flex justify-center rounded-full px-5 py-2.5 text-sm font-medium transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                <Link href="/upload" className="btn-glow px-5 py-2.5 shrink-0 inline-flex justify-center text-sm">
                   {t("pack.demoBridgeCta")}
                 </Link>
               </section>
@@ -2632,10 +2595,10 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Study Guide ────────────────────────────────────── */}
             {studyGuide.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2.5"><span className="inline-grid h-7 w-7 place-items-center rounded-lg align-[-0.45em]" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 28%, transparent)", color: S.primary }}><Icon name="book" size={16} /></span>{t("pack.stepByStep")}</h2>
-                <div className="space-y-3">
+                <h2 className="mb-4 font-display text-2xl sm:text-3xl font-semibold">{t("pack.stepByStep")}</h2>
+                <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                   {studyGuide.map((step, i) => (
-                    <div key={i} className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                    <div key={i} className="py-4">
                       {editMode ? (
                         <div className="space-y-2">
                           <input value={step.heading} aria-label={t("common.stepHeading")}
@@ -2644,14 +2607,14 @@ function PackScreen({ id }: { id: string }) {
                             style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                           <textarea value={step.content} aria-label={t("common.stepContent")}
                             onChange={(e) => { const u = [...studyGuide]; u[i] = { ...u[i], content: e.target.value }; setStudyGuide(u); }}
-                            className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
+                            className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                             style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={3} />
                         </div>
                       ) : (
                         <>
-                          <span className="text-xs font-medium" style={{ color: S.primary }}>{t("upload.stepLabel", { n: step.step })}</span>
-                          <p className="font-semibold mt-1" style={{ color: S.text }}>{step.heading}</p>
-                          <p className="mt-1 text-sm" style={{ color: S.muted }}>{step.content}</p>
+                          <span className="label mono" style={{ color: S.muted }}>{t("upload.stepLabel", { n: step.step })}</span>
+                          <p className="mt-1 text-lg font-semibold" style={{ color: S.text }}>{step.heading}</p>
+                          <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{step.content}</p>
                         </>
                       )}
                     </div>
@@ -2663,10 +2626,10 @@ function PackScreen({ id }: { id: string }) {
             {/* ── Key Concepts ───────────────────────────────────── */}
             {keyConcepts.length > 0 && (
               <section className="mb-10">
-                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2.5"><span className="inline-grid h-7 w-7 place-items-center rounded-lg align-[-0.45em]" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 28%, transparent)", color: S.primary }}><Icon name="key" size={16} /></span>{t("pack.concepts")}</h2>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <h2 className="mb-4 font-display text-2xl sm:text-3xl font-semibold">{t("pack.concepts")}</h2>
+                <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                   {keyConcepts.map((concept, i) => (
-                    <div key={i} className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                    <div key={i} className="py-3">
                       {editMode ? (
                         <div className="space-y-2">
                           <input value={concept.term} aria-label={t("common.conceptTerm")}
@@ -2675,13 +2638,13 @@ function PackScreen({ id }: { id: string }) {
                             style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
                           <textarea value={concept.definition} aria-label={t("common.conceptDefinition")}
                             onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], definition: e.target.value }; setKeyConcepts(u); }}
-                            className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
+                            className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                             style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                         </div>
                       ) : (
                         <>
                           <p className="font-semibold" style={{ color: S.text }}>{concept.term}</p>
-                          <p className="mt-1 text-sm" style={{ color: S.muted }}>{concept.definition}</p>
+                          <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{concept.definition}</p>
                         </>
                       )}
                     </div>
@@ -2694,7 +2657,7 @@ function PackScreen({ id }: { id: string }) {
             {flashcards.length > 0 && (
               <section>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                  <h2 className="text-xl font-semibold"><span aria-hidden>🃏</span> {t("pack.flashcards")}</h2>
+                  <h2 className="font-display text-2xl sm:text-3xl font-semibold">{t("pack.flashcards")}</h2>
                   {!editMode && (
                     // Three pills beside a heading is already tight on a phone,
                     // and "Export cards" is "Karten exportieren" in German and
@@ -2707,8 +2670,7 @@ function PackScreen({ id }: { id: string }) {
                         before typing anything in. Not owner-only: a classmate
                         studying a shared pack is revising from these cards too. */}
                     <button onClick={exportCards}
-                      className="rounded-full px-4 py-1.5 text-xs font-medium transition"
-                      style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                      className="btn-ghost px-3 py-1.5 text-xs">
                       {t("pack.exportCards")}
                     </button>
                     {/* Hidden, not disabled, when every card in the deck has
@@ -2719,14 +2681,13 @@ function PackScreen({ id }: { id: string }) {
                     {studyPairs.length > 0 && (
                       <>
                         <button onClick={() => setRecallMode(true)}
-                          className="rounded-full px-4 py-1.5 text-xs font-medium transition"
+                          className="rounded-lg px-3 py-1.5 text-xs font-semibold"
                           style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                           <Icon name="pencil" size={16} /> {t("pack.recall")}
                         </button>
                         <button onClick={() => setStudyMode(true)}
-                          className="rounded-full px-4 py-1.5 text-xs font-medium transition"
-                          style={{ border: `1px solid ${S.primary}`, color: S.primary }}>
-                          {t("pack.studyMode")} <span aria-hidden>→</span>
+                          className="btn-ghost px-3 py-1.5 text-xs">
+                          {t("pack.studyMode")}
                         </button>
                       </>
                     )}
@@ -2736,19 +2697,19 @@ function PackScreen({ id }: { id: string }) {
                 <div className="grid gap-6 sm:grid-cols-2">
                   {flashcards.map((card, i) =>
                     editMode ? (
-                      <div key={i} className="rounded-2xl p-4 space-y-2" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                      <div key={i} className="panel p-4 space-y-2">
                         {/* The step and concept editors beside these got
                             names; the cards were missed. Same keys as the
                             headings the read-only card shows. */}
                         <textarea value={card.question} aria-label={t("pack.question")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
                           placeholder={t("pack.question")}
-                          className="w-full text-sm font-medium bg-transparent rounded-xl p-2 outline-none resize-none"
+                          className="w-full text-sm font-medium bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
                         <textarea value={card.answer} aria-label={t("pack.answer")}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
                           placeholder={t("pack.answer")}
-                          className="w-full text-sm bg-transparent rounded-xl p-2 outline-none resize-none"
+                          className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
                           style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
                       </div>
                     ) : (
@@ -2771,15 +2732,15 @@ function PackScreen({ id }: { id: string }) {
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h2 id="pack-study-plan-title" className="text-xl font-semibold flex items-center gap-2.5"><span className="inline-grid h-7 w-7 place-items-center rounded-lg align-[-0.45em]" style={{ background: "color-mix(in srgb, var(--primary) 12%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 28%, transparent)", color: S.primary }}><Icon name="doc" size={16} /></span>{t("pack.studyPlan")}</h2>
+                    <h2 id="pack-study-plan-title" className="font-display text-2xl sm:text-3xl font-semibold">{t("pack.studyPlan")}</h2>
                     <p className="text-sm mt-0.5" style={{ color: S.muted }}>
                       {t("pack.studyPlanBlurb")}
                     </p>
                   </div>
                   {examDate && !settingExamHere && (
                     <button onClick={() => { setSettingExamHere(true); setExamInputHere(examDate); }}
-                      className="relative tap text-xs transition"
-                      style={{ color: S.muted }}>
+                      className="relative tap flex items-center gap-1.5 text-sm"
+                      style={{ color: S.accent }}>
                       <Icon name="pencil" size={16} /> {t("pack.changeDate")}
                     </button>
                   )}
@@ -2788,8 +2749,7 @@ function PackScreen({ id }: { id: string }) {
                 {/* Exam date input */}
                 {!examDate && !settingExamHere && (
                   <button onClick={() => setSettingExamHere(true)}
-                    className="flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-medium transition"
-                    style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                    className="btn-ghost px-5 py-2.5 flex items-center gap-2 text-sm">
                     <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
                   </button>
                 )}
@@ -2797,20 +2757,18 @@ function PackScreen({ id }: { id: string }) {
                 {settingExamHere && (
                   <div className="flex gap-2 mb-4">
                     <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}
-                      className="flex-1 rounded-xl px-3 py-2 text-sm outline-none"
+                      className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
                       style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
                     <button onClick={saveExamDateHere}
-                      className="rounded-xl px-4 py-2 text-sm font-medium"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>{t("common.save")}</button>
+                      className="btn-glow px-4 py-2 text-sm">{t("common.save")}</button>
                     <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
-                      className="rounded-xl px-3 py-2 text-sm"
-                      style={{ border: `1px solid ${S.border}`, color: S.muted }}><Icon name="x" size={16} weight={2} /></button>
+                      className="btn-ghost px-4 py-2 text-sm"><Icon name="x" size={16} weight={2} /></button>
                   </div>
                 )}
 
                 {/* Exam set — show info + generate */}
                 {examDate && !settingExamHere && (
-                  <div className="rounded-2xl p-5" style={{ background: S.surface, border: `1px solid ${isUrgent ? "#F59E0B" : S.border}` }}>
+                  <div className="rounded-xl p-5" style={{ background: S.surface, border: `1px solid ${isUrgent ? "#F59E0B" : S.border}` }}>
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
                         <ExamPill daysLeft={daysLeft} />
@@ -2837,30 +2795,29 @@ function PackScreen({ id }: { id: string }) {
                           kept on purpose, so they count. */}
                       {studyPairs.length > 0 && !studyPlan && !generatingPlan && !examOver && (
                         <button onClick={generateStudyPlan}
-                          className="rounded-full px-4 py-2 text-sm font-medium transition"
-                          style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
-                          {t("pack.generatePlan")} →
+                          className="btn-glow px-4 py-2 text-sm">
+                          {t("pack.generatePlan")}
                         </button>
                       )}
                       {studyPlan && (
                         <button onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
-                          className="relative tap text-xs transition" style={{ color: S.muted }}>
+                          className="relative tap text-sm underline underline-offset-4" style={{ color: S.accent }}>
                           {showPlan ? t("pack.hidePlan") : t("pack.showPlan")}
                         </button>
                       )}
                     </div>
 
                     {/* Progress summary */}
-                    <div className="grid grid-cols-4 gap-3 mb-4">
+                    <div className="rows mb-4" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                       {[
                         { label: t("pack.easy"), count: easyCount, color: S.primary },
                         { label: t("pack.medium"), count: mediumCount, color: "#F59E0B" },
                         { label: t("pack.hard"), count: hardCardPairs.length, color: "#F87171" },
                         { label: t("pack.unseen"), count: unseenCount, color: S.muted },
                       ].map(({ label, count, color }) => (
-                        <div key={label} className="rounded-xl p-3 text-center" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
-                          <p className="text-lg font-bold" style={{ color }}>{count}</p>
-                          <p className="text-xs mt-0.5" style={{ color: S.muted }}>{label}</p>
+                        <div key={label} className="flex items-baseline justify-between py-2">
+                          <span className="text-sm" style={{ color: S.text }}>{label}</span>
+                          <span className="mono tnum text-sm" style={{ color }}>{count}</span>
                         </div>
                       ))}
                     </div>
@@ -2889,8 +2846,8 @@ function PackScreen({ id }: { id: string }) {
                             one goes with the cards it would be about. */}
                         {studyPairs.length > 0 && !examOver && (
                           <button onClick={generateStudyPlan}
-                            className="relative tap mt-4 text-xs transition"
-                            style={{ color: S.muted }}>
+                            className="relative tap mt-4 text-sm underline underline-offset-4"
+                            style={{ color: S.accent }}>
                             {t("pack.regenerate")}
                           </button>
                         )}
@@ -2902,10 +2859,9 @@ function PackScreen({ id }: { id: string }) {
             )}
 
             {studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length === 0 && (
-              <div className="text-center mt-16">
-                <p style={{ color: S.muted }}>{t("pack.noStudyGuide")}</p>
-                <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              <div className="mt-12">
+                <p className="text-base" style={{ color: S.prose }}>{t("pack.noStudyGuide")}</p>
+                <Link href="/upload" className="btn-glow px-5 py-2.5 mt-4 inline-flex text-sm">
                   {t("pack.createNewPack")}
                 </Link>
               </div>
@@ -2932,13 +2888,13 @@ function PackScreen({ id }: { id: string }) {
                 is not somewhere a thumb lands by accident. Hidden in
                 edit mode, where every other press saves something. */}
             {isOwner && !editMode && (
-              <div className="mt-12 rounded-2xl p-5" style={{
+              <div className="mt-12 rounded-xl p-5" style={{
                 background: "color-mix(in srgb, #F87171 10%, var(--bg))",
                 border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
               }}>
                 {!confirmDeletePack ? (
                   <button onClick={() => setConfirmDeletePack(true)}
-                    className="rounded-full px-5 py-2.5 text-sm font-medium transition"
+                    className="rounded-lg px-5 py-2.5 text-sm font-semibold"
                     style={{ border: "1px solid #F87171", color: "#F87171" }}>
                     {t("pack.deletePack")}
                   </button>
@@ -2948,16 +2904,14 @@ function PackScreen({ id }: { id: string }) {
                         student should learn that this takes their card
                         progress and their deep dives with it while they can
                         still change their mind for free. */}
-                    <p className="text-sm" style={{ color: S.muted }}>{t("pack.deletePackBlurb")}</p>
+                    <p className="max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>{t("pack.deletePackBlurb")}</p>
                     <div className="flex flex-wrap gap-3">
                       <button onClick={() => void deleteThisPack()} disabled={deletingPack}
-                        className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-40"
-                        style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
+                        className="rounded-lg px-5 py-2.5 text-sm disabled:opacity-40" style={{ background: "#F87171", color: "#fff", fontWeight: 700 }}>
                         {deletingPack ? t("common.loading") : t("pack.deletePackConfirm")}
                       </button>
                       <button onClick={() => setConfirmDeletePack(false)} disabled={deletingPack}
-                        className="rounded-full px-5 py-2.5 text-sm font-medium transition disabled:opacity-40"
-                        style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                        className="btn-ghost px-5 py-2.5 text-sm disabled:opacity-40">
                         {t("common.cancel")}
                       </button>
                     </div>

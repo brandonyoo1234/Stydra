@@ -33,6 +33,9 @@ import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon, type IconName } from "@/components/Icon";
 
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
 /**
  * The local part of an address, in the shape a username has to be in — or
  * nothing, when no shape of it would pass `checkUsername`.
@@ -322,44 +325,41 @@ function Onboarding() {
             <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
             <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
           </div>
-          {/* Glow orb */}
-          <div className="relative flex justify-center mb-8">
-            <div className="absolute h-32 w-32 rounded-full"
-              style={{ background: "radial-gradient(circle, color-mix(in srgb, var(--primary) 25%, transparent), transparent 70%)", filter: "blur(20px)" }} />
-            <Icon name="cap" size={48} weight={1.3} className="relative" style={{ color: S.primary }} />
+          <div className="flex justify-center mb-8">
+            <Icon name="cap" size={28} weight={2} style={{ color: S.primary }} />
           </div>
 
           <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
-            style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+            style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
             <Icon name="check" size={16} weight={2.25} /> {t("onboarding.accountCreated")}
           </div>
 
-          <h1 className="text-3xl font-semibold tracking-tight mb-2" style={{ color: S.text }}>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold mb-2" style={{ color: S.text }}>
             {t("onboarding.youreIn", { name: "@@USERNAME@@" })
               .split("@@USERNAME@@")
               .map((part, i) => (i === 0 ? <span key={i}>{part}</span> : <span key={i}><span style={{ color: S.primary }}>@{username}</span>{part}</span>))}
           </h1>
-          <p className="text-base mb-8" style={{ color: S.muted }}>
+          <p className="mx-auto mb-8 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
             {t("onboarding.youreInSub")}
           </p>
 
           {/* What happens next */}
-          <div className="rounded-2xl p-5 text-left mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <p className="text-xs font-semibold uppercase tracking-wide mb-4" style={{ color: S.muted }}>
+          <div className="panel mb-6 p-5 text-left">
+            <p className="label mb-3">
               {t("onboarding.whatHappens")}
             </p>
-            <div className="space-y-4">
+            <div className="rows">
               {[
                 { icon: "cards" as IconName, title: t("onboarding.feat1Title"), desc: t("onboarding.feat1Desc") },
                 { icon: "book" as IconName, title: t("onboarding.feat2Title"), desc: t("onboarding.feat2Desc") },
                 { icon: "brain" as IconName, title: t("onboarding.feat3Title"), desc: t("onboarding.feat3Desc") },
                 { icon: "target" as IconName, title: t("onboarding.feat4Title"), desc: t("onboarding.feat4Desc") },
               ].map((item) => (
-                <div key={item.title} className="flex items-start gap-3">
-                  <Icon name={item.icon} size={20} className="mt-0.5" style={{ color: S.primary }} />
+                <div key={item.title} className="flex items-start gap-3 py-3 first:pt-0">
+                  <Icon name={item.icon} size={16} weight={2} className="mt-1 shrink-0" style={{ color: S.primary }} />
                   <div>
                     <p className="text-sm font-medium" style={{ color: S.text }}>{item.title}</p>
-                    <p className="text-xs mt-0.5" style={{ color: S.muted }}>{item.desc}</p>
+                    <p className="text-sm mt-0.5 leading-relaxed" style={{ color: S.prose }}>{item.desc}</p>
                   </div>
                 </div>
               ))}
@@ -368,19 +368,18 @@ function Onboarding() {
 
           <button
             onClick={() => router.push("/upload")}
-            className="w-full rounded-full py-4 text-base font-medium transition"
-            style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+            className="btn-glow w-full px-5 py-3 text-sm">
             {t("onboarding.createFirst")}
           </button>
 
           <div className="my-4 flex items-center gap-3">
             <div className="h-px flex-1" style={{ background: S.border }} />
-            <span className="text-xs" style={{ color: S.muted }}>{t("onboarding.or")}</span>
+            <span className="label">{t("onboarding.or")}</span>
             <div className="h-px flex-1" style={{ background: S.border }} />
           </div>
 
           <DemoPackOffer userId={userId} />
-          <p className="mt-3 text-xs" style={{ color: S.muted }}>
+          <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
             {t("onboarding.noNotesHint")}
           </p>
         </div>
@@ -399,19 +398,19 @@ function Onboarding() {
         </div>
         <div className="text-center mb-8">
           <div className="flex justify-center mb-2"><NavLogo size={56} /></div>
-          <h1 className="text-3xl font-semibold tracking-tight" style={{ color: S.text }}>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>
             {packSaved ? t("onboarding.packSavedHeading") : t("onboarding.chooseUsername")}
           </h1>
-          <p className="mt-2 text-sm" style={{ color: S.muted }}>
+          <p className="mx-auto mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
             {packSaved ? t("onboarding.packSavedSub") : t("onboarding.chooseUsernameSub")}
           </p>
         </div>
 
-        <div className="rounded-2xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+        <div className="panel p-8">
           <label htmlFor="onboarding-username" className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
             {t("onboarding.username")}
           </label>
-          <div className="flex items-center rounded-2xl overflow-hidden mb-2"
+          <div className="flex items-center rounded-lg overflow-hidden mb-2"
             style={{ background: S.bg, border: `1px solid ${S.border}` }}>
             <span className="px-4 text-sm" style={{ color: S.muted }}>@</span>
             <input
@@ -436,7 +435,7 @@ function Onboarding() {
           </p>
 
           {error && (
-            <p id="onboarding-username-msg" role="alert" className="mb-4 rounded-xl px-4 py-3 text-sm"
+            <p id="onboarding-username-msg" role="alert" className="mb-4 rounded-lg px-4 py-3 text-sm"
               style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
               {t(error.key, error.vars)}
             </p>
@@ -445,8 +444,7 @@ function Onboarding() {
           <button
             onClick={() => void saveUsername()}
             disabled={saving || !username.trim()}
-            className="w-full rounded-full py-3.5 text-sm font-medium transition disabled:opacity-50"
-            style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+            className="btn-glow w-full px-5 py-3 text-sm disabled:opacity-50">
             {saving ? t("onboarding.saving") : t("onboarding.continue")}
           </button>
         </div>

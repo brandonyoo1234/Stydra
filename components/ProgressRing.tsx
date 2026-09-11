@@ -66,10 +66,10 @@ export function ProgressRing({
           strokeDasharray={c}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          style={{ transition: "stroke-dashoffset 0.9s cubic-bezier(0.22,1,0.36,1)" }}
+          style={{ transition: "stroke-dashoffset var(--dur-base) var(--ease-out)" }}
         />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+      <div className="tnum absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
     </div>
   );
 }

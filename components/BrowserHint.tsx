@@ -111,21 +111,20 @@ export function BrowserHint() {
     <div
       role="region"
       aria-label={t("growth.webview.heading")}
-      className="mx-auto mb-4 max-w-3xl rounded-2xl px-4 py-3"
-      style={{ background: S.surface, border: `1px solid ${S.border}` }}
+      className="panel mx-auto mb-4 max-w-3xl px-4 py-3"
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold" style={{ color: S.text }}>
             {t("growth.webview.heading")}
           </p>
-          <p className="mt-1 text-xs leading-snug" style={{ color: S.muted }}>
+          <p className="mt-1 text-sm leading-snug" style={{ color: S.prose }}>
             {t("growth.webview.body", { host: SITE_HOST })}
           </p>
           {/* The easy route first — each of these webviews has a menu item
               that opens the page in the real browser — and the copy as the
               fallback for anyone who cannot find it. */}
-          <p className="mt-2 text-xs leading-snug" style={{ color: S.muted }}>
+          <p className="mt-2 text-sm leading-snug" style={{ color: S.prose }}>
             {t("growth.webview.how")}
           </p>
           {/* The fallback's fallback, and the reason the copy button is
@@ -133,23 +132,21 @@ export function BrowserHint() {
               being offered is named on screen. Shortened for reading, whole
               in `title` for anything that can show it — `shownLink` above
               says why. */}
-          <p className="mt-2 break-all text-xs" title={href} style={{ color: S.accent }}>
+          <p className="mono mt-2 break-all text-xs" title={href} style={{ color: S.accent }}>
             {shownLink(href)}
           </p>
         </div>
         <button
           onClick={dismiss}
           aria-label={t("common.dismiss")}
-          className="h-7 w-7 shrink-0 rounded-full flex items-center justify-center"
-          style={{ color: S.muted, border: `1px solid ${S.border}` }}
+          className="btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
         >
           <Icon name="x" size={16} weight={2} />
         </button>
       </div>
       <button
         onClick={() => void copyLink()}
-        className="btn-glow mt-3 w-full rounded-full px-5 py-2 text-xs font-semibold sm:w-auto"
-        style={{ background: S.primary, color: S.primaryDark }}
+        className="btn-glow mt-3 w-full sm:w-auto px-3 py-1.5 text-xs"
       >
         {copied === "ok"
           ? t("pack.copied")

@@ -12,6 +12,7 @@ import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { levelStanding, levelName, xpFromCards } from "@/lib/gamification";
+import { Icon } from "@/components/Icon";
 
 /**
  * A subject, as this screen draws it: a name, a date and a size. The cards are
@@ -46,6 +47,8 @@ const ACCENT_COLORS = [
   { border: "#EC4899", text: "#F9A8D4", bar: "#EC4899", bg: "color-mix(in srgb, #EC4899 12%, var(--bg))" },
   { border: "#14B8A6", text: "#5EEAD4", bar: "#14B8A6", bg: "color-mix(in srgb, #14B8A6 12%, var(--bg))" },
 ];
+
+const LINE = `1px solid ${S.border}`;
 
 export default function KnowledgePage() {
   const { t, locale } = useI18n();
@@ -130,23 +133,21 @@ export default function KnowledgePage() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-xl font-semibold">Stydra</span>
         </Link>
         <div className="flex items-center gap-3">
-          <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
             {t("knowledge.myPacks")}
           </Link>
-          <Link href="/profile" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          <Link href="/profile" className="btn-ghost px-4 py-2 text-sm">
             {t("knowledge.profile")}
           </Link>
         </div>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-6 pb-24 pt-8">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("knowledge.title")}</h1>
-        <p className="mt-2" style={{ color: S.muted }}>{t("knowledge.subtitle")}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("knowledge.title")}</h1>
+        <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>{t("knowledge.subtitle")}</p>
 
         {loading ? (
           <p className="mt-8 text-sm" style={{ color: S.muted }}>{t("knowledge.loading")}</p>
@@ -154,7 +155,7 @@ export default function KnowledgePage() {
           <LoadFailed onRetry={() => { setLoadFailed(false); setLoading(true); setReloadKey((k) => k + 1); }} />
         ) : (
           <>
-            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <div className="rows mt-8" style={{ borderTop: LINE, borderBottom: LINE }}>
               {/* The same three numbers /profile shows, so they are named with
                   the same three strings. This screen used to have its own set —
                   "Concepts mastered", "Subjects studied", "Total XP earned" —
@@ -170,27 +171,21 @@ export default function KnowledgePage() {
                 { value: xp, label: t("profile.totalXp") },
                 { value: level.index + 1, label: t("knowledge.levelStat", { name: levelName(t, level) }), highlight: true },
               ].map((stat) => (
-                <div key={stat.label} className="rounded-2xl p-6 text-center"
-                  style={{
-                    background: stat.highlight ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.surface,
-                    border: `1px solid ${stat.highlight ? S.primary : S.border}`,
-                  }}>
-                  <p className="text-4xl font-semibold" style={{ color: stat.highlight ? S.primary : S.text }}>
+                <div key={stat.label} className="flex items-baseline justify-between gap-4 py-2.5">
+                  <p className="label">{stat.label}</p>
+                  <p className="mono tnum text-sm" style={{ color: stat.highlight ? S.primary : S.text }}>
                     {formatNumber(locale, stat.value)}
-                  </p>
-                  <p className="mt-1 text-sm" style={{ color: stat.highlight ? S.accent : S.muted }}>
-                    {stat.label}
                   </p>
                 </div>
               ))}
             </div>
 
-            <div className="mt-6 rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <div className="flex items-center justify-between mb-3">
+            <div className="mt-6">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <span className="text-sm font-medium" style={{ color: S.text }}>
                   {t("knowledge.progressTo", { name: level.next ? levelName(t, level.next) : t("knowledge.maxLevel") })}
                 </span>
-                <span className="text-sm" style={{ color: S.muted }}>
+                <span className="text-sm tnum" style={{ color: S.muted }}>
                   {/* The rung's own numbers, not the ladder's. This printed
                       `xp / next.min` — 650 / 1000, which reads as nearly
                       two-thirds — beside a bar drawn from `progress`, which is
@@ -203,52 +198,52 @@ export default function KnowledgePage() {
                     : `${formatNumber(locale, xp)} XP`}
                 </span>
               </div>
-              <div className="h-3 w-full rounded-full" style={{ background: S.border }}>
-                <div className="h-3 rounded-full transition-all" style={{ width: `${level.progress}%`, background: S.primary }} />
+              <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
+                <div className="h-1.5 rounded-full" style={{ width: `${level.progress}%`, background: S.primary }} />
               </div>
             </div>
 
             {packs.length === 0 ? (
-              <div className="mt-16 text-center">
-                <p style={{ color: S.muted }}>{t("knowledge.noSubjects")}</p>
-                <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              <div className="mt-12">
+                <p className="max-w-[var(--measure)] text-base" style={{ color: S.prose }}>{t("knowledge.noSubjects")}</p>
+                <Link href="/upload" className="btn-glow mt-4 inline-flex px-4 py-2 text-sm">
                   {t("knowledge.createFirstPack")}
                 </Link>
               </div>
             ) : (
               <>
-                <h2 className="mt-10 text-xl font-semibold">{t("knowledge.yourSubjects")}</h2>
-                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <h2 className="mt-10 font-display text-2xl font-semibold sm:text-3xl">{t("knowledge.yourSubjects")}</h2>
+                <div className="rows mt-4" style={{ borderTop: LINE, borderBottom: LINE }}>
                   {packs.map((pack, i) => {
                     const packXp = xpFromCards(cardCount(pack));
                     const packLevel = levelStanding(packXp);
                     const accent = ACCENT_COLORS[i % ACCENT_COLORS.length];
                     return (
-                      <Link key={pack.id} href={`/pack/${pack.id}`}
-                        className="rounded-2xl p-6 hover:opacity-80 transition"
-                        style={{ background: accent.bg, border: `1px solid ${accent.border}` }}>
-                        <div className="flex items-start justify-between">
-                          <h3 className="font-semibold truncate pr-2" style={{ color: S.text }}>{pack.title}</h3>
-                          <span className="text-xs font-medium shrink-0" style={{ color: accent.text }}>{levelName(t, packLevel)}</span>
+                      <Link key={pack.id} href={`/pack/${pack.id}`} className="flex items-center gap-4 py-3">
+                        <span className="h-2 w-2 shrink-0 rounded-full" aria-hidden style={{ background: accent.bar }} />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <h3 className="truncate font-medium" style={{ color: S.text }}>{pack.title}</h3>
+                            <span className="text-xs font-medium shrink-0" style={{ color: accent.text }}>{levelName(t, packLevel)}</span>
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs tnum" style={{ color: S.muted }}>
+                            <span>{t("knowledge.conceptsCount", { count: cardCount(pack) })}</span>
+                            <span>{formatDate(locale, pack.created_at)}</span>
+                          </div>
+                          <div className="mt-2 h-1 w-full rounded-full" style={{ background: S.border }}>
+                            <div className="h-1 rounded-full" style={{ width: `${packLevel.progress}%`, background: accent.bar }} />
+                          </div>
                         </div>
-                        <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("knowledge.conceptsCount", { count: cardCount(pack) })}</p>
-                        <div className="mt-4 h-1.5 w-full rounded-full" style={{ background: S.border }}>
-                          <div className="h-1.5 rounded-full" style={{ width: `${packLevel.progress}%`, background: accent.bar }} />
-                        </div>
-                        <p className="mt-2 text-xs" style={{ color: S.muted }}>
-                          {formatDate(locale, pack.created_at)}
-                        </p>
                       </Link>
                     );
                   })}
                   <Link href="/upload"
-                    className="rounded-2xl p-6 flex flex-col items-center justify-center text-center transition min-h-[140px]"
-                    style={{ border: `1px dashed ${S.border}` }}
+                    className="flex items-center gap-4 py-3 text-sm font-medium transition-colors duration-150 ease-[var(--ease-out)]"
+                    style={{ color: S.primary }}
                     onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                    <span className="text-2xl mb-2" style={{ color: S.muted }}>+</span>
-                    <p className="text-sm font-medium" style={{ color: S.muted }}>{t("knowledge.addNewSubject")}</p>
+                    <Icon name="plus" size={16} weight={2} aria-hidden />
+                    <span>{t("knowledge.addNewSubject")}</span>
                   </Link>
                 </div>
               </>

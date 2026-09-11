@@ -28,6 +28,9 @@ import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
 import { Icon } from "@/components/Icon";
 
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
 
 
 /**
@@ -458,8 +461,7 @@ export default function PodcastPage() {
           <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/dashboard" className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
           {t("podcast.myPacks")}
         </Link>
       </nav>
@@ -481,8 +483,8 @@ export default function PodcastPage() {
       ) : (
         <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
           <div className="mb-8">
-            <h1 className="text-3xl font-semibold tracking-tight">{t("podcast.title")}</h1>
-            <p className="mt-2" style={{ color: S.muted }}>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("podcast.title")}</h1>
+            <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
               {t("podcast.subtitle")}
             </p>
           </div>
@@ -492,14 +494,14 @@ export default function PodcastPage() {
           {!selectedPack && !generating && !loadFailed && (
             <div>
               <div className="flex items-center justify-between mb-4">
-                <p className="text-sm font-medium" style={{ color: S.accent }}>
+                <p className="label">
                   {t("podcast.choosePack")}
                 </p>
                 {podcastsUsed !== null && <UsageMeter used={podcastsUsed} quota={RECAP_QUOTA} />}
               </div>
 
               {spent && (
-                <div className="rounded-2xl p-4 mb-4"
+                <div className="rounded-lg p-4 mb-4"
                   style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                   <p className="text-sm" style={{ color: "#F87171" }}>
                     {t("errors.quotaPodcast", { quota: RECAP_QUOTA })}
@@ -510,29 +512,30 @@ export default function PodcastPage() {
               {loadingPacks ? (
                 <p className="text-center mt-16 text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>
               ) : packs.length === 0 && (
-                <div className="text-center mt-16">
-                  <p style={{ color: S.muted }}>{t("podcast.noPacks")}</p>
-                  <Link href="/upload" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                <div className="panel mt-12 p-8 text-center sm:p-10">
+                  <p className="mx-auto max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("podcast.noPacks")}</p>
+                  <Link href="/upload" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
                     {t("podcast.createPackFirst")}
                   </Link>
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rows">
                 {packs.map((pack) => (
                   <button key={pack.id}
                     onClick={() => !spent && generateScript(pack)}
                     disabled={spent}
-                    className="rounded-2xl p-5 text-left transition disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ background: S.surface, border: `1px solid ${S.border}` }}
+                    className="flex w-full items-center gap-3 py-4 text-left transition disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ borderColor: S.border }}
                     onMouseEnter={(e) => { if (!spent) e.currentTarget.style.borderColor = S.primary; }}
                     onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                    <Icon name="headphones" size={26} className="mb-2" />
-                    <p className="font-semibold" style={{ color: S.text }}>{pack.title}</p>
-                    <p className="text-xs mt-1" style={{ color: S.muted }}>
-                      {t("podcast.packRecapMeta", { count: cardCount(pack) })}
-                    </p>
+                    <Icon name="headphones" size={16} weight={2} className="shrink-0" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium truncate" style={{ color: S.text }}>{pack.title}</span>
+                      <span className="mt-1 block text-sm tnum" style={{ color: S.muted }}>
+                        {t("podcast.packRecapMeta", { count: cardCount(pack) })}
+                      </span>
+                    </span>
                   </button>
                 ))}
               </div>
@@ -541,24 +544,18 @@ export default function PodcastPage() {
 
           {generating && (
             <div className="text-center mt-16">
-              <div className="relative mx-auto mb-6 h-24 w-24">
-                <div className="h-24 w-24 rounded-full flex items-center justify-center text-4xl" aria-hidden
-                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `2px solid ${S.primary}` }}>
-                  <Icon name="mic" size={30} weight={1.4} />
-                </div>
-                <div className="absolute inset-0 rounded-full animate-ping opacity-20"
-                  style={{ background: S.primary }} />
-              </div>
+              <div className="mx-auto mb-5 h-6 w-6 animate-spin rounded-full border-2" aria-hidden
+                style={{ borderColor: S.border, borderTopColor: S.primary }} />
               <p className="font-medium" style={{ color: S.text }}>{t("podcast.generating")}</p>
-              <p className="text-sm mt-1" style={{ color: S.muted }}>{t("podcast.writingScript")}</p>
+              <p className="mt-1 text-sm" style={{ color: S.muted }}>{t("podcast.writingScript")}</p>
             </div>
           )}
 
           {error && !generating && (
-            <div className="mt-4 rounded-2xl px-4 py-3"
+            <div className="mt-4 rounded-lg px-4 py-3"
               style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
               <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
-              <button onClick={resetAll} className="relative tap mt-2 text-xs underline" style={{ color: S.muted }}>
+              <button onClick={resetAll} className="relative tap mt-2 text-xs underline underline-offset-4" style={{ color: S.accent }}>
                 {t("podcast.goBack")}
               </button>
             </div>
@@ -566,17 +563,17 @@ export default function PodcastPage() {
 
           {script && selectedPack && !generating && (
             <div className="space-y-4">
-              <div className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+              <div className="rounded-xl p-6" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
                 {playbackStarted && (
                   <div className="flex items-center gap-2 mb-1">
-                    <div className="h-2 w-2 rounded-full animate-pulse"
+                    <div className="h-2 w-2 rounded-full"
                       style={{ background: playing ? S.primary : S.muted }} />
-                    <p className="text-xs font-medium uppercase tracking-wide" style={{ color: S.primary }}>
+                    <p className="label">
                       {playing ? t("podcast.nowPlaying") : t("podcast.paused")}
                     </p>
                   </div>
                 )}
-                <h2 className="text-xl font-semibold mt-1" style={{ color: S.text }}>{selectedPack.title}</h2>
+                <h2 className="font-display text-2xl font-bold mt-1" style={{ color: S.text }}>{selectedPack.title}</h2>
                 {!audioBlocked && (
                   <p className="text-sm mt-0.5" style={{ color: S.muted }}>{t("podcast.betaVoiceMeta")}</p>
                 )}
@@ -594,7 +591,7 @@ export default function PodcastPage() {
                   <div className="h-1.5 rounded-full transition-all duration-300"
                     style={{ width: `${progress}%`, background: S.primary }} />
                 </div>
-                <div className="flex justify-between text-xs mt-1" style={{ color: S.muted }}>
+                <div className="flex justify-between text-xs mt-1 tnum" style={{ color: S.muted }}>
                   <span>{progress}%</span>
                   <span>{t("podcast.minRange")}</span>
                 </div>
@@ -608,21 +605,21 @@ export default function PodcastPage() {
                       rather than pausing a silence. */}
                   {!playbackStarted || !playing ? (
                     <button onClick={playScript}
-                      className="rounded-full h-14 w-14 flex items-center justify-center text-2xl transition hover:scale-105"
-                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.play")}><span aria-hidden>▶</span></button>
+                      className="btn-glow h-14 w-14 flex items-center justify-center text-2xl"
+                      aria-label={t("podcast.play")}><span aria-hidden>▶</span></button>
                   ) : (
                     <button onClick={pauseScript}
-                      className="rounded-full h-14 w-14 flex items-center justify-center text-2xl transition hover:scale-105"
-                      style={{ background: S.primary, color: S.primaryDark }} aria-label={t("podcast.pause")}><span aria-hidden>⏸</span></button>
+                      className="btn-glow h-14 w-14 flex items-center justify-center text-2xl"
+                      aria-label={t("podcast.pause")}><span aria-hidden>⏸</span></button>
                   )}
                   <button onClick={stopScript}
-                    className="rounded-full h-10 w-10 flex items-center justify-center text-lg transition"
-                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.stop")}><span aria-hidden>⏹</span></button>
+                    className="btn-ghost h-10 w-10 flex items-center justify-center text-lg"
+                    aria-label={t("podcast.stop")}><span aria-hidden>⏹</span></button>
                   <button onClick={() => { stopScript(); setTimeout(playScript, 100); }}
-                    className="rounded-full h-10 w-10 flex items-center justify-center text-lg transition"
-                    style={{ border: `1px solid ${S.border}`, color: S.muted }} aria-label={t("podcast.restart")}><span aria-hidden>↩</span></button>
+                    className="btn-ghost h-10 w-10 flex items-center justify-center text-lg"
+                    aria-label={t("podcast.restart")}><span aria-hidden>↩</span></button>
                   <span className="ml-auto text-xs px-3 py-1.5 rounded-full"
-                    style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                    style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                     {t("podcast.betaVoiceChip")}
                   </span>
                 </div>
@@ -632,29 +629,27 @@ export default function PodcastPage() {
 
               {/* Beta voice note — sets expectation + teases the upgrade */}
               {!audioBlocked && (
-              <div className="rounded-2xl p-4 flex items-start gap-3"
-                style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.border}` }}>
-                <Icon name="warn" size={19} className="shrink-0" />
+              <div className="rounded-xl p-4 flex items-start gap-3"
+                style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
+                <Icon name="warn" size={16} weight={2} className="mt-0.5 shrink-0" />
                 <p className="text-xs leading-relaxed" style={{ color: S.muted }}>
                   <span style={{ color: S.accent, fontWeight: 600 }}>{t("podcast.betaTitle")}</span> {t("podcast.betaBody")}
                 </p>
               </div>
               )}
 
-              <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-                <p className="text-xs font-medium uppercase tracking-wide mb-3" style={{ color: S.muted }}>{t("podcast.scriptLabel")}</p>
-                <p className="text-sm leading-relaxed" style={{ color: S.text }}>{script}</p>
+              <div className="panel p-6">
+                <p className="label mb-3">{t("podcast.scriptLabel")}</p>
+                <p className="max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{script}</p>
               </div>
 
               <div className="flex gap-3">
                 <button onClick={resetAll}
-                  className="flex-1 rounded-full py-3 text-sm font-medium transition"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                  className="btn-ghost flex-1 px-5 py-3 text-sm">
                   {t("podcast.chooseAnother")}
                 </button>
                 <Link href={`/pack/${selectedPack.id}`}
-                  className="flex-1 rounded-full py-3 text-sm font-medium text-center transition"
-                  style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  className="btn-glow flex-1 px-5 py-3 text-sm text-center">
                   {t("podcast.studyThisPack")}
                 </Link>
               </div>

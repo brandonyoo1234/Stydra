@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Bricolage_Grotesque, Noto_Sans_Sinhala, Noto_Sans_Devanagari } from "next/font/google";
+import { Geist, Geist_Mono, Bricolage_Grotesque, Noto_Sans_Sinhala, Noto_Sans_Devanagari } from "next/font/google";
 import "./globals.css";
 import LoadingWrapper from "./loading-wrapper";
 import { ThemeProvider } from "./theme-provider";
@@ -15,6 +15,11 @@ import { SITE_CARD, SITE_NAME, SITE_ORIGIN } from "@/lib/public-pages";
 
 const geist = Geist({
   variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
@@ -211,7 +216,7 @@ export default function RootLayout({
   // for it. Computed once so the two readings cannot differ.
   const pixelScript = preHydrationPixelScript();
   return (
-    <html lang="en" className={`${geist.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} h-full antialiased`} suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${bricolage.variable} ${notoSinhala.variable} ${notoDevanagari.variable} h-full antialiased`} suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         {/*
           Settle the theme before hydration: the data-theme attribute the CSS

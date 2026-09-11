@@ -5,6 +5,7 @@ import { S } from "@/lib/theme-tokens";
 import { uploadHref, type UploadMode } from "@/lib/upload-mode";
 import { signupPath } from "@/lib/auth-intent";
 import { Icon } from "@/components/Icon";
+import type { ReactNode } from "react";
 
 /**
  * Shared layout for the non-branded search landing pages (`/pdf-to-flashcards`,
@@ -42,6 +43,9 @@ const SIBLINGS = [
   { href: "/vs/solvely", label: "Stydra vs Solvely" },
 ];
 
+const LINE = `1px solid ${S.border}`;
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+
 /**
  * Internal links for the bottom of any landing page, including `/vs/turbolearn`,
  * which doesn't use this layout but belongs to the same cluster. Exported rather
@@ -57,12 +61,15 @@ export function SiblingLinks({ currentPath }: { currentPath: string }) {
     // target, and the padding turns each one into a 32px row that still can't
     // overlap its neighbour above. Spacing, not padding, because overlapping hit
     // areas would mean a thumb aimed at one row landing on another.
-    <nav className="mt-14 flex flex-wrap gap-x-6 text-sm" aria-label="More about Stydra">
-      {SIBLINGS.filter((l) => l.href !== currentPath).map((l) => (
-        <Link key={l.href} href={l.href} className="py-1.5 no-underline" style={{ color: S.primary }}>
-          {l.label}
-        </Link>
-      ))}
+    <nav className="mt-16 pt-6" aria-label="More about Stydra" style={{ borderTop: LINE }}>
+      <p className="label">More about Stydra</p>
+      <div className="mt-2 flex flex-wrap gap-x-6 text-sm">
+        {SIBLINGS.filter((l) => l.href !== currentPath).map((l) => (
+          <Link key={l.href} href={l.href} className="py-1.5 no-underline hover:underline" style={{ color: S.prose }}>
+            {l.label}
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -75,38 +82,31 @@ export function SiblingLinks({ currentPath }: { currentPath: string }) {
  * thing you want two of: a fix to the one link that asks for the sale lands on
  * one page, not the other, and nothing says so.
  *
- * The padding on the two links is hit area, not spacing. At phone width "Try it
- * free" was an 80x20 target — the single conversion action these pages exist to
- * offer, at under half the 44px both mobile platforms ask for and under WCAG
- * 2.2's 24px floor in the vertical. Both links are now 44px tall, and the row's
- * own padding drops from `py-5` to `py-3.5` to absorb it, so the bar is the same
- * height and everything in it sits on the same pixel it did before; the only
- * thing that changed is how much of it you can hit.
+ * "Try it free" is the single conversion action these pages exist to offer,
+ * and at phone width it was once an 80x20 target — under half the 44px both
+ * mobile platforms ask for. The button's own padding gets it to 33px and `tap`
+ * extends the hit area 6px past each edge, so the target is 44px tall without
+ * the bar growing; the logo link's `py-2` does the same for the way home.
  */
 export function MarketingNav() {
   return (
-    <nav style={{ borderBottom: `1px solid ${S.border}` }}>
-      <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3.5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5 py-1.5 no-underline">
-          <NavLogo size={32} />
-          <span className="text-lg font-semibold" style={{ color: S.text }}>Stydra</span>
+    <nav style={{ borderBottom: LINE }}>
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6 sm:h-16">
+        <Link href="/" className="flex items-center gap-2 py-2 no-underline">
+          <NavLogo size={30} />
+          <span className="font-display text-lg font-bold" style={{ color: S.text }}>Stydra</span>
         </Link>
-        {/* `-mr-3` puts the added padding back into the container's gutter, so
-            the label stays flush with the body copy below it. */}
         <Link
           href="/try"
-          className="-mr-3 px-3 py-3 text-sm font-medium no-underline"
-          style={{ color: S.primary }}
+          className="btn-glow tap relative inline-flex items-center gap-2 px-4 py-2 text-sm no-underline"
         >
-          Try it free →
+          Try it free
+          <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
         </Link>
       </div>
     </nav>
   );
 }
-
-const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
-const TINT_BORDER = "color-mix(in srgb, var(--primary) 25%, transparent)";
 
 /**
  * What this page's headline promises you can hand over.
@@ -272,6 +272,26 @@ export function jsonLdForUseCase(c: UseCaseContent) {
   };
 }
 
+/**
+ * One section of the page, in the landing page's shape: a 4/8 split with the
+ * heading on the left and the material on the right, a hairline above. The
+ * heading is the label — no kicker, no numeral, no icon in a box.
+ */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="rise mx-auto max-w-6xl px-6 py-16 sm:py-20" style={{ borderTop: LINE }}>
+      <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
+        <div className="lg:col-span-4">
+          <h2 className="font-display text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
+            {title}
+          </h2>
+        </div>
+        <div className="lg:col-span-8">{children}</div>
+      </div>
+    </section>
+  );
+}
+
 export default function UseCasePage({ content }: { content: UseCaseContent }) {
   const c = content;
   const hero = HERO[c.input];
@@ -289,78 +309,78 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
 
       <MarketingNav />
 
-      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-5 pb-24 pt-14 sm:px-6">
-        <p className="mb-4 text-xs font-medium uppercase tracking-[0.2em]" style={{ color: S.primary }}>
-          {c.eyebrow}
-        </p>
-        <h1 className="font-display text-3xl font-bold leading-tight sm:text-4xl" style={{ color: S.text }}>
-          {c.h1}
-        </h1>
-        <p className="mt-5 text-base leading-relaxed" style={{ color: S.muted }}>
-          {c.intro}
-        </p>
+      <main id="main" tabIndex={-1}>
+        <div className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-20 sm:pt-20">
+          <p className="label">{c.eyebrow}</p>
+          <h1
+            className="font-display mt-3 max-w-[14.5em] text-[2.5rem] font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
+            style={{ color: S.text }}
+          >
+            {c.h1}
+          </h1>
+          <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
+            {c.intro}
+          </p>
 
-        <div className="mt-8 flex flex-wrap gap-3">
-          <Link href={hero.primary.href} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
-            {primaryLabel}
-          </Link>
-          <Link href={hero.secondary.href} className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
-            {hero.secondary.label}
-          </Link>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href={hero.primary.href}
+              className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base no-underline"
+            >
+              {primaryLabel}
+              <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
+            </Link>
+            <Link
+              href={hero.secondary.href}
+              className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base no-underline"
+            >
+              {hero.secondary.label}
+            </Link>
+          </div>
+          <p className="mt-4 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
+            {hero.note}
+          </p>
         </div>
-        <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
-          {hero.note}
-        </p>
 
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            How it works
-          </h2>
-          <ol className="mt-7 space-y-4">
+        <Section title="How it works">
+          <ol className="rows" style={{ borderTop: LINE, borderBottom: LINE }}>
             {c.steps.map((s, i) => (
-              <li
-                key={s.title}
-                className="rounded-2xl p-6"
-                style={{ background: S.surface, border: `1px solid ${S.border}` }}
-              >
-                <div className="flex items-baseline gap-3">
-                  {/* --accent, not --primary: this is 14px text on a card, and
-                      --primary only clears 4.5:1 against the page background —
-                      on the lighter --surface it drops to 4.37:1 in dusk. See
-                      the note in tests/theme-contrast.test.ts. */}
-                  <span className="font-display text-sm font-bold" style={{ color: S.accent }}>
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
+              <li key={s.title} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4 py-6">
+                {/* --primary on the page background clears 4.5:1 in every
+                    theme; it is the lighter --surface it fell short on, and
+                    these rows no longer sit on a card. See the note in
+                    tests/theme-contrast.test.ts. */}
+                <span className="mono tnum pt-1.5 text-xs" style={{ color: S.primary }}>
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <h3 className="text-lg font-semibold" style={{ color: S.text }}>
                     {s.title}
                   </h3>
+                  <p className="mt-2 max-w-[var(--measure)] text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                    {s.body}
+                  </p>
                 </div>
-                <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
-                  {s.body}
-                </p>
               </li>
             ))}
           </ol>
-        </section>
+        </Section>
 
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            What you get
-          </h2>
-          <ul className="mt-6 space-y-3">
+        <Section title="What you get">
+          <ul className="rows" style={{ borderTop: LINE, borderBottom: LINE }}>
             {c.outputs.map((item) => (
               <li
                 key={item.text}
-                className="flex items-start gap-3 text-sm leading-relaxed"
+                className="flex max-w-[var(--measure)] items-start gap-3 py-3.5 text-[15px] leading-relaxed"
                 style={{ color: S.text }}
               >
-                <Icon name="check" size={16} weight={2.25} className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold" />
+                <Icon name="check" size={16} weight={2.25} color="var(--primary)" className="mt-1 shrink-0" />
                 <span>
                   {item.text}
                   {item.plan && (
                     <span
-                      className="ml-2 whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide"
-                      style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}
+                      className="ml-2 inline-block rounded px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none"
+                      style={{ background: TINT, color: S.primary }}
                     >
                       {item.plan} plan
                     </span>
@@ -370,51 +390,45 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
             ))}
           </ul>
           {c.outputs.some((o) => o.plan) && (
-            <p className="mt-5 text-xs leading-relaxed" style={{ color: S.muted }}>
+            <p className="mt-5 text-sm leading-relaxed" style={{ color: S.muted }}>
               Everything without a tag is on the free plan. See{" "}
-              <Link href="/#pricing" className="no-underline" style={{ color: S.primary }}>
+              <Link href="/#pricing" className="font-medium underline underline-offset-4" style={{ color: S.text }}>
                 pricing
               </Link>{" "}
               for what the paid ones cost.
             </p>
           )}
-        </section>
+        </Section>
 
-        <section className="mt-16 rounded-2xl p-6 sm:p-8" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
-          <h2 className="font-display text-xl font-bold" style={{ color: S.text }}>
-            {c.why.heading}
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.text }}>
+        <Section title={c.why.heading}>
+          <p className="max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             {c.why.body}
           </p>
-        </section>
+        </Section>
 
-        <section className="mt-16">
-          <h2 className="font-display text-2xl font-bold" style={{ color: S.text }}>
-            Questions
-          </h2>
-          <div className="mt-6 space-y-5">
+        <Section title="Questions">
+          <dl className="rows" style={{ borderTop: LINE, borderBottom: LINE }}>
             {c.faqs.map((f) => (
-              <div key={f.q}>
-                <h3 className="font-display text-base font-semibold" style={{ color: S.text }}>
+              <div key={f.q} className="grid gap-2 py-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
+                <dt className="text-base font-semibold" style={{ color: S.text }}>
                   {f.q}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.muted }}>
+                </dt>
+                <dd className="text-[15px] leading-relaxed" style={{ color: S.prose }}>
                   {f.a}
-                </p>
+                </dd>
               </div>
             ))}
-          </div>
-        </section>
+          </dl>
+        </Section>
 
-        <section
-          className="mt-16 rounded-2xl p-6 sm:p-8"
-          style={{ background: S.surface, border: `1px solid ${S.border}` }}
-        >
-          <h2 className="font-display text-xl font-bold" style={{ color: S.text }}>
+        <section className="rise mx-auto max-w-6xl px-6 pb-16 pt-20 sm:pt-28" style={{ borderTop: LINE }}>
+          <h2
+            className="font-display max-w-[13em] text-4xl font-bold leading-[1.04] sm:text-5xl"
+            style={{ color: S.text }}
+          >
             {c.cta.heading}
           </h2>
-          <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             {c.cta.body}
           </p>
           {/* The same pair as the hero. This used to offer the demo and a
@@ -422,25 +436,32 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
               after the FAQ has answered "does it work on scans" — was still the
               one screen that can't open a file. Pricing keeps its link below,
               quieter: someone who reads this far wants to start, not compare. */}
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href={hero.primary.href} className="btn-glow rounded-full px-6 py-3 text-sm font-semibold no-underline">
+          <div className="mt-8 flex flex-wrap gap-3">
+            <Link
+              href={hero.primary.href}
+              className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base no-underline"
+            >
               {primaryLabel}
+              <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
             </Link>
-            <Link href={hero.secondary.href} className="btn-ghost rounded-full px-6 py-3 text-sm font-semibold no-underline">
+            <Link
+              href={hero.secondary.href}
+              className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base no-underline"
+            >
               {hero.secondary.label}
             </Link>
           </div>
-          <p className="mt-4 text-xs" style={{ color: S.muted }}>
-            <Link href="/#pricing" className="no-underline" style={{ color: S.primary }}>
+          <p className="mt-4 text-sm" style={{ color: S.muted }}>
+            <Link href="/#pricing" className="font-medium underline underline-offset-4" style={{ color: S.text }}>
               See pricing
             </Link>{" "}
             for what the paid plans add.
           </p>
-        </section>
 
-        {/* Internal links: these pages are entry points, so they have to offer a
-            next step other than the back button. */}
-        <SiblingLinks currentPath={c.path} />
+          {/* Internal links: these pages are entry points, so they have to offer a
+              next step other than the back button. */}
+          <SiblingLinks currentPath={c.path} />
+        </section>
       </main>
     </div>
   );

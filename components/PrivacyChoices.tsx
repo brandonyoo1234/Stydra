@@ -84,12 +84,7 @@ export function PrivacyChoices() {
       <button
         type="button"
         onClick={flip}
-        className="rounded-full px-4 py-3 text-sm font-semibold transition hover:opacity-80"
-        style={{
-          background: S.bg,
-          color: S.text,
-          border: `1px solid ${S.border}`,
-        }}
+        className="btn-ghost px-4 py-2 text-sm"
       >
         {on ? t("consent.optOut") : t("consent.allow")}
       </button>

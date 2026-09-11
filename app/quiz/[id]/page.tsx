@@ -443,10 +443,9 @@ function QuizScreen({ id }: { id: string }) {
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-xl font-semibold">Stydra</span>
         </Link>
-        <Link href={`/pack/${id}`} className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href={`/pack/${id}`} className="btn-ghost px-4 py-2 text-sm">
           {t("quiz.backToPack")}
         </Link>
       </nav>
@@ -455,19 +454,17 @@ function QuizScreen({ id }: { id: string }) {
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("common.loading")}</p>}
 
         {!loading && !pack && (
-          <div className="text-center mt-16">
-            <p className="text-sm" style={{ color: S.muted }}>
+          <div className="mt-12">
+            <p className="max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
               {loadFailed ? t("quiz.loadFailed") : t("quiz.notFound")}
             </p>
             {loadFailed ? (
               <button onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }}
-                className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                className="btn-glow px-5 py-2.5 mt-4 inline-flex text-sm">
                 {t("common.retry")}
               </button>
             ) : (
-              <Link href="/dashboard" className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+              <Link href="/dashboard" className="btn-glow px-5 py-2.5 mt-4 inline-flex text-sm">
                 {t("quiz.myPacks")}
               </Link>
             )}
@@ -483,11 +480,10 @@ function QuizScreen({ id }: { id: string }) {
             `checkText` accepts, the limiter charges for, and the model cannot
             write a question from. Say so instead of offering the button. */}
         {!loading && pack && !source && questions.length === 0 && !generating && (
-          <div className="text-center mt-16">
-            <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
-            <p className="mt-3 text-sm" style={{ color: S.muted }}>{t("quiz.noCards")}</p>
-            <Link href={`/pack/${id}`} className="mt-6 inline-flex rounded-full px-6 py-2.5 text-sm"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+          <div className="mt-12">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold">{pack.title}</h1>
+            <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>{t("quiz.noCards")}</p>
+            <Link href={`/pack/${id}`} className="btn-glow px-5 py-2.5 mt-6 inline-flex text-sm">
               {t("quiz.backToPackBtn")}
             </Link>
           </div>
@@ -495,14 +491,13 @@ function QuizScreen({ id }: { id: string }) {
 
         {/* Start screen */}
         {!loading && pack && source && questions.length === 0 && !generating && (
-          <div className="text-center mt-16">
-            <Icon name="brain" size={48} weight={1.3} className="mx-auto mb-6" style={{ color: S.primary }} />
-            <h1 className="text-3xl font-semibold tracking-tight">{pack.title}</h1>
-            <p className="mt-3 text-lg" style={{ color: S.muted }}>
+          <div className="mt-12">
+            <h1 className="font-display text-3xl sm:text-4xl font-bold">{pack.title}</h1>
+            <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
               {t("quiz.subtitle")}
             </p>
-            <div className="mt-8 rounded-2xl p-6 text-left" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <h2 className="font-semibold mb-3" style={{ color: S.text }}>{t("quiz.howItWorks")}</h2>
+            <div className="panel mt-8 p-5 text-left">
+              <h2 className="font-display text-lg font-semibold mb-3" style={{ color: S.text }}>{t("quiz.howItWorks")}</h2>
               <ul className="space-y-2">
                 {[
                   t("quiz.hiw1"),
@@ -510,14 +505,14 @@ function QuizScreen({ id }: { id: string }) {
                   t("quiz.hiw3"),
                   t("quiz.hiw4"),
                 ].map((item) => (
-                  <li key={item} className="flex items-center gap-2 text-sm" style={{ color: S.accent }}>
+                  <li key={item} className="flex items-start gap-2 text-sm leading-relaxed" style={{ color: S.prose }}>
                     <Icon name="check" size={16} weight={2.25} style={{ color: S.primary }} /> {item}
                   </li>
                 ))}
               </ul>
             </div>
             {genError && (
-              <p role="alert" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{
+              <p role="alert" className="mt-6 rounded-xl px-4 py-3 text-sm" style={{
                 background: "color-mix(in srgb, #F87171 10%, var(--bg))",
                 border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
                 color: "#F87171",
@@ -526,8 +521,7 @@ function QuizScreen({ id }: { id: string }) {
               </p>
             )}
             <button onClick={startQuiz}
-              className="mt-8 rounded-full px-10 py-4 text-base font-medium transition"
-              style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+              className="btn-glow px-5 py-2.5 mt-8 text-sm">
               {genError ? t("common.retry") : t("quiz.startQuiz")}
             </button>
           </div>
@@ -535,8 +529,8 @@ function QuizScreen({ id }: { id: string }) {
 
         {/* Generating */}
         {generating && (
-          <div className="mt-16 text-center">
-            <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
+          <div className="mt-12 flex items-center gap-3">
+            <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-t-transparent"
               style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
             <p className="text-sm" style={{ color: S.muted }}>{t("quiz.generating")}</p>
           </div>
@@ -547,26 +541,26 @@ function QuizScreen({ id }: { id: string }) {
           <div>
             {/* Progress */}
             <div className="mb-8">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium" style={{ color: S.muted }}>
+              <div className="flex items-baseline justify-between mb-2 gap-3">
+                <span className="mono text-sm" style={{ color: S.muted }}>
                   {t("quiz.questionOf", { current: current + 1, total: questions.length })}
                 </span>
-                <span className="text-sm" style={{ color: S.primary }}>
+                <span className="label tnum" style={{ color: S.primary }}>
                   {t("quiz.answered", { count: progress.answered })}
                 </span>
               </div>
-              <div className="h-2 w-full rounded-full" style={{ background: S.border }}>
-                <div className="h-2 rounded-full transition-all"
+              <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
+                <div className="h-1.5 rounded-full"
                   style={{ width: `${progress.percent}%`, background: S.primary }} />
               </div>
             </div>
 
             {/* Question */}
-            <div className="rounded-2xl p-8 mb-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <p className="text-xs font-medium uppercase tracking-wide mb-4" style={{ color: S.primary }}>
+            <div className="panel mb-6 p-6 sm:p-7">
+              <p className="label mb-3" style={{ color: S.primary }}>
                 {t("quiz.questionN", { n: current + 1 })}
               </p>
-              <h2 className="text-xl font-semibold leading-relaxed" style={{ color: S.text }}>
+              <h2 className="font-display text-xl sm:text-2xl font-semibold leading-relaxed" style={{ color: S.text }}>
                 {questions[current].question}
               </h2>
             </div>
@@ -591,17 +585,17 @@ function QuizScreen({ id }: { id: string }) {
 
                 return (
                   <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null}
-                    className="w-full rounded-2xl p-4 text-left transition"
+                    className="transition-colors duration-150 ease-[var(--ease-out)] w-full rounded-lg px-4 py-3 text-left"
                     style={{ background: bgColor, border: `1px solid ${borderColor}`, color: textColor, cursor: selected !== null ? "default" : "pointer" }}>
                     <div className="flex items-center gap-3">
-                      <div className="h-7 w-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
+                      <div className="mono h-6 w-6 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0"
                         style={{
                           background: showResult && isCorrect ? S.primary : showResult && isSelected && !isCorrect ? "#F87171" : S.border,
                           color: showResult && (isCorrect || (isSelected && !isCorrect)) ? S.primaryDark : S.muted
                         }}>
                         {String.fromCharCode(65 + i)}
                       </div>
-                      <span className="text-sm font-medium">{option}</span>
+                      <span className="text-sm leading-relaxed">{option}</span>
                       {showResult && isCorrect && <Icon name="check" size={19} weight={2.25} className="ml-auto" />}
                       {showResult && isSelected && !isCorrect && <Icon name="x" size={19} weight={2.25} className="ml-auto" />}
                     </div>
@@ -656,7 +650,7 @@ function QuizScreen({ id }: { id: string }) {
                 returns to an empty red box. Every live path sets one or the
                 other, which is why this was never reachable before. */}
             {selected !== null && selected !== questions[current].correct && (loadingExplanation || explanation) && (
-              <div className="mb-4 rounded-2xl p-5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
+              <div className="mb-4 rounded-xl p-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 {loadingExplanation ? (
                   <div className="flex items-center gap-3">
                     <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent shrink-0"
@@ -667,7 +661,7 @@ function QuizScreen({ id }: { id: string }) {
                   <div className="flex gap-3">
                     <Icon name="bulb" size={17} className="shrink-0" style={{ color: S.primary }} />
                     <div>
-                      <p className="text-sm leading-relaxed" style={{ color: S.accent }}>{explanation}</p>
+                      <p className="max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{explanation}</p>
                       {explanationTruncated && <PartialAnswer />}
                     </div>
                   </div>
@@ -679,8 +673,7 @@ function QuizScreen({ id }: { id: string }) {
             {/* Next button */}
             {selected !== null && (
               <button ref={nextRef} onClick={handleNext} disabled={loadingExplanation}
-                className="w-full rounded-full py-4 text-base font-medium transition disabled:opacity-50"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+                className="btn-glow px-5 py-2.5 w-full text-sm disabled:opacity-50">
                 {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}
               </button>
             )}
@@ -690,12 +683,12 @@ function QuizScreen({ id }: { id: string }) {
         {/* Results */}
         {finished && (
           <div className="text-center mt-8">
-            <Icon name={result.icon} size={56} weight={1.5} className="mx-auto mb-4" style={{ color: S.primary }} />
-            <h1 ref={scoreRef} tabIndex={-1} className="text-4xl font-semibold tracking-tight" style={{ color: S.primary }}>
+            <Icon name={result.icon} size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
+            <h1 ref={scoreRef} tabIndex={-1} className="font-display tnum text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>
               {result.score}/{result.total}
             </h1>
-            <p className="text-xl mt-2" style={{ color: S.text }}>{t("quiz.percentCorrect", { percent: result.percent })}</p>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>
+            <p className="tnum mt-2 text-base" style={{ color: S.prose }}>{t("quiz.percentCorrect", { percent: result.percent })}</p>
+            <p className="mx-auto mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
               {t(`quiz.${bandKey(result.band)}`)}
             </p>
 
@@ -713,7 +706,7 @@ function QuizScreen({ id }: { id: string }) {
                 tomorrow. Same number, different sentence, and the amber says
                 there is something to do about it. */}
             {streak !== null && streak > 0 && (
-              <div className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-2.5"
+              <div className="mt-6 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm"
                 style={dayRecorded
                   ? { background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }
                   : { background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
@@ -749,53 +742,49 @@ function QuizScreen({ id }: { id: string }) {
             )}
 
             {/* Question review */}
-            <div className="mt-10 text-left space-y-4">
-              <h2 className="text-lg font-semibold" style={{ color: S.text }}>{t("quiz.review")}</h2>
-              {questions.map((q, i) => {
-                const userAnswer = answers[i];
-                const isCorrect = userAnswer === q.correct;
-                return (
-                  <div key={i} className="rounded-2xl p-5"
-                    style={{
-                      background: S.surface,
-                      border: `1px solid ${isCorrect ? S.primary : "#F87171"}`,
-                    }}>
-                    <div className="flex items-start gap-3">
-                      {/* Right and wrong, said in words. "Your answer: Kepler"
-                          doesn't say which it was, and the border colour and
-                          this glyph — read aloud as "check mark" — were the
-                          only other things that did. */}
-                      <Icon name={isCorrect ? "check" : "x"} size={18} weight={2.25} />
-                      <span className="sr-only">{isCorrect ? t("quiz.answerCorrect") : t("quiz.answerWrong")}</span>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium mb-2" style={{ color: S.text }}>{q.question}</p>
-                        <p className="text-xs" style={{ color: isCorrect ? S.primary : "#F87171" }}>
-                          {t("quiz.yourAnswer", { answer: userAnswer !== null ? q.options[userAnswer] : t("quiz.notAnswered") })}
-                        </p>
-                        {!isCorrect && (
-                          <p className="text-xs mt-1" style={{ color: S.accent }}>
-                            {t("quiz.correctLabel", { answer: q.options[q.correct] })}
+            <div className="mt-10 text-left">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold" style={{ color: S.text }}>{t("quiz.review")}</h2>
+              <div className="rows mt-4" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
+                {questions.map((q, i) => {
+                  const userAnswer = answers[i];
+                  const isCorrect = userAnswer === q.correct;
+                  return (
+                    <div key={i} className="py-4">
+                      <div className="flex items-start gap-3">
+                        {/* Right and wrong, said in words. "Your answer: Kepler"
+                            doesn't say which it was, and the border colour and
+                            this glyph — read aloud as "check mark" — were the
+                            only other things that did. */}
+                        <Icon name={isCorrect ? "check" : "x"} size={16} weight={2.25} className="mt-0.5" style={{ color: isCorrect ? S.primary : "#F87171" }} />
+                        <span className="sr-only">{isCorrect ? t("quiz.answerCorrect") : t("quiz.answerWrong")}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="mb-1.5 max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}>{q.question}</p>
+                          <p className="text-sm" style={{ color: isCorrect ? S.primary : "#F87171" }}>
+                            {t("quiz.yourAnswer", { answer: userAnswer !== null ? q.options[userAnswer] : t("quiz.notAnswered") })}
                           </p>
-                        )}
+                          {!isCorrect && (
+                            <p className="mt-1 text-sm" style={{ color: S.prose }}>
+                              {t("quiz.correctLabel", { answer: q.options[q.correct] })}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="mt-8 flex gap-3 justify-center">
+            <div className="mt-8 flex flex-wrap gap-3 justify-center">
               {/* Retake buys a new quiz, so the old run has to go with the old
                   questions — otherwise the load effect restores it over the
                   start screen the moment this page is opened again. */}
               <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); clearQuizRun(userId, packId); }}
-                className="rounded-full px-6 py-3 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                className="btn-ghost px-5 py-2.5 text-sm">
                 {t("quiz.retakeQuiz")}
               </button>
               <Link href={`/pack/${id}`}
-                className="rounded-full px-6 py-3 text-sm font-medium transition"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                className="btn-glow px-5 py-2.5 text-sm">
                 {t("quiz.backToPackBtn")}
               </Link>
             </div>

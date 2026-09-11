@@ -135,8 +135,15 @@ export function StudyHeatmap({
           {columns.map((_, w) => {
             const lbl = monthLabels.find((m) => m.col === w);
             return (
-              <div key={w} className="text-[9px]" style={{ width: 13, color: "var(--muted)" }}>
-                {lbl?.label ?? ""}
+              // The label is absolutely placed inside a fixed 13px column so a
+              // three-letter month cannot wrap: "Sep" in a 13px box wrapped to
+              // three stacked letters and made the strip three lines tall.
+              <div key={w} className="relative h-3 shrink-0" style={{ width: 13 }}>
+                {lbl ? (
+                  <span className="mono absolute left-0 top-0 whitespace-nowrap text-[9px] leading-3" style={{ color: "var(--muted)" }}>
+                    {lbl.label}
+                  </span>
+                ) : null}
               </div>
             );
           })}

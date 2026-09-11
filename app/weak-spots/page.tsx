@@ -145,24 +145,18 @@ export default function WeakSpotsPage() {
   };
 
   const emptyState = (
-    <div className="mt-12 text-center rounded-3xl p-10 relative overflow-hidden"
-      style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 60%)" }} />
-      <div className="relative">
-        <Icon name="target" size={56} weight={1.2} className="mx-auto mb-4" style={{ color: S.primary }} />
-        <h1 className="text-2xl font-semibold tracking-tight">{t("weakSpots.noWeakSpots")}</h1>
-        <p className="mt-2 text-sm max-w-md mx-auto" style={{ color: S.muted }}>
-          {t("weakSpots.noWeakSpotsSub")
-            .split(/(\{hard\})/)
-            .map((part, i) => (part === "{hard}" ? <span key={i} style={{ color: "#F87171" }}>{t("weakSpots.hard")}</span> : <span key={i}>{part}</span>))}
-        </p>
-        <div className="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
-          <Link href="/review" className="rounded-full px-6 py-3 text-sm font-semibold"
-            style={{ background: S.primary, color: S.primaryDark }}>{t("weakSpots.goToReview")}</Link>
-          <Link href="/dashboard" className="rounded-full px-6 py-3 text-sm font-medium"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("weakSpots.backToDashboard")}</Link>
-        </div>
+    <div className="panel mt-12 p-6">
+      <h1 className="font-semibold font-display text-2xl sm:text-3xl">{t("weakSpots.noWeakSpots")}</h1>
+      <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
+        {t("weakSpots.noWeakSpotsSub")
+          .split(/(\{hard\})/)
+          .map((part, i) => (part === "{hard}" ? <span key={i} style={{ color: "#F87171" }}>{t("weakSpots.hard")}</span> : <span key={i}>{part}</span>))}
+      </p>
+      <div className="mt-6 flex flex-col sm:flex-row gap-3">
+        <Link href="/review" className="btn-glow text-sm px-5 py-2.5"
+          >{t("weakSpots.goToReview")}</Link>
+        <Link href="/dashboard" className="btn-ghost text-sm px-5 py-2.5"
+          >{t("weakSpots.backToDashboard")}</Link>
       </div>
     </div>
   );
@@ -179,12 +173,12 @@ export default function WeakSpotsPage() {
    * contradict.
    */
   const journalBanner = (
-    <div className="mb-5 rounded-2xl p-4 flex items-start gap-3"
+    <div className="mb-5 rounded-xl p-4 flex items-start gap-3"
       style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
       <Icon name="target" size={20} className="shrink-0" style={{ color: S.primary }} />
       <div>
         <p className="text-sm font-semibold" style={{ color: "#F87171" }}>{t("weakSpots.mistakeJournal")}</p>
-        <p className="text-xs mt-0.5" style={{ color: S.muted }}>
+        <p className="text-xs mt-0.5 tnum" style={{ color: S.muted }}>
           {t("weakSpots.journalSub", { count: queue.length })}
         </p>
       </div>
@@ -218,8 +212,8 @@ export default function WeakSpotsPage() {
           <NavLogo size={36} />
           <span className="text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>{t("review.dashboardNav")}</Link>
+        <Link href="/dashboard" className="btn-ghost text-sm px-4 py-2"
+          >{t("review.dashboardNav")}</Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">

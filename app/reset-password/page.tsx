@@ -185,17 +185,16 @@ export default function ResetPasswordPage() {
         )}
 
         {phase === "expired" && (
-          <div className="mt-12 rounded-3xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <h1 className="font-display text-2xl font-bold tracking-tight">{t("reset.title")}</h1>
-            <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <div className="panel mt-12 p-8">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("reset.title")}</h1>
+            <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
               {t("reset.expired")}
             </p>
             {/* /auth is where the "forgot password" control lives, so this is
                 one tap from a fresh link rather than a dead end. */}
             <Link
               href={loginPath()}
-              className="mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ background: S.primary, color: S.primaryDark }}
+              className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm"
             >
               {t("reset.askAgain")}
             </Link>
@@ -203,9 +202,9 @@ export default function ResetPasswordPage() {
         )}
 
         {phase === "unchecked" && (
-          <div className="mt-12 rounded-3xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <h1 className="font-display text-2xl font-bold tracking-tight">{t("reset.unchecked")}</h1>
-            <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <div className="panel mt-12 p-8">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("reset.unchecked")}</h1>
+            <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
               {t("reset.uncheckedBody")}
             </p>
             {/* The check again, not a fresh link. The one in their inbox is
@@ -216,8 +215,7 @@ export default function ResetPasswordPage() {
             <button
               type="button"
               onClick={() => { setPhase("checking"); setAttempt((n) => n + 1); }}
-              className="mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ background: S.primary, color: S.primaryDark }}
+              className="btn-glow mt-6 px-5 py-2.5 text-sm"
             >
               {t("common.retry")}
             </button>
@@ -225,9 +223,9 @@ export default function ResetPasswordPage() {
         )}
 
         {phase === "signedIn" && (
-          <div className="mt-12 rounded-3xl p-8" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-            <h1 className="font-display text-2xl font-bold tracking-tight">{t("reset.alreadySignedIn")}</h1>
-            <p className="mt-3 text-sm leading-relaxed" style={{ color: S.muted }}>
+          <div className="panel mt-12 p-8">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("reset.alreadySignedIn")}</h1>
+            <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
               {t("reset.alreadySignedInBody")}
             </p>
             {/* /settings, not /auth: /auth sends anyone already signed in
@@ -236,8 +234,7 @@ export default function ResetPasswordPage() {
                 emails a fresh link when they don't have the current one. */}
             <Link
               href="/settings"
-              className="mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ background: S.primary, color: S.primaryDark }}
+              className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm"
             >
               {t("reset.toSettings")}
             </Link>
@@ -245,15 +242,14 @@ export default function ResetPasswordPage() {
         )}
 
         {phase === "done" && (
-          <div className="mt-12 rounded-3xl p-8 text-center" style={{ background: S.surface, border: `1px solid ${S.primary}` }}>
-            <Icon name="unlock" size={40} weight={1.35} className="mb-3 mx-auto" style={{ color: S.primary }} />
-            <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
+          <div className="panel mt-12 p-8 text-center">
+            <Icon name="unlock" size={28} weight={2} className="mb-4 mx-auto" style={{ color: S.primary }} />
+            <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl sm:text-3xl font-bold">
               {t("reset.done")}
             </h1>
             <Link
               href="/dashboard"
-              className="mt-6 inline-block rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ background: S.primary, color: S.primaryDark }}
+              className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm"
             >
               {t("reset.toDashboard")}
             </Link>
@@ -262,8 +258,8 @@ export default function ResetPasswordPage() {
 
         {phase === "ready" && (
           <>
-            <h1 className="font-display text-3xl font-bold tracking-tight">{t("reset.title")}</h1>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>{t("reset.subtitle")}</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("reset.title")}</h1>
+            <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("reset.subtitle")}</p>
 
             <form className="mt-8 space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
               <div>
@@ -284,7 +280,7 @@ export default function ResetPasswordPage() {
                     {...NOT_A_SENTENCE}
                     enterKeyHint="next"
                     placeholder={t("settings.newPasswordPlaceholder")}
-                    className="w-full rounded-2xl py-3 pl-4 pr-20 text-base outline-none transition-colors"
+                    className="w-full rounded-lg py-3 pl-4 pr-20 text-base outline-none transition-colors"
                     style={field}
                   />
                   <button
@@ -314,7 +310,7 @@ export default function ResetPasswordPage() {
                   {...NOT_A_SENTENCE}
                   enterKeyHint="go"
                   placeholder={t("settings.confirmPasswordPlaceholder")}
-                  className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
+                  className="w-full rounded-lg px-4 py-3 text-base outline-none transition-colors"
                   style={field}
                 />
               </div>
@@ -325,7 +321,7 @@ export default function ResetPasswordPage() {
                 <p
                   id="reset-password-msg"
                   role="alert"
-                  className="rounded-2xl px-4 py-3 text-sm"
+                  className="rounded-lg px-4 py-3 text-sm"
                   style={{
                     background: "color-mix(in srgb, #F87171 10%, var(--bg))",
                     border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
@@ -339,8 +335,7 @@ export default function ResetPasswordPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="btn-glow w-full rounded-full px-6 py-3.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60"
-                style={{ background: S.primary, color: S.primaryDark }}
+                className="btn-glow w-full px-5 py-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving ? t("settings.saving") : t("reset.save")}
               </button>

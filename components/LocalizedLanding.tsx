@@ -122,17 +122,20 @@ function Band({
 }) {
   return (
     <section id={id} className="mx-auto max-w-3xl px-5 py-14 sm:px-6">
-      <p
-        className="mb-2 text-sm font-semibold uppercase tracking-wide"
-        style={{ color: S.primary }}
-      >
-        {eyebrow}
-      </p>
-      <h2 className="text-2xl font-bold sm:text-3xl" style={{ color: S.text }}>
+      {/* Five bands, five all-caps tracked kickers in the brand colour, one
+          above every heading on the page. It is the most-reproduced landing
+          grammar there is, and it is why a reader clocks a page as generated
+          before reading a word of it. `.label` is the same word at the same
+          place in `--muted`: it names the section and then gets out of the
+          way of the heading under it, which is the whole job of an eyebrow.
+          The copy itself is untouched — ten translations of it are frozen
+          until the destination split reads out. */}
+      <p className="label mb-2">{eyebrow}</p>
+      <h2 className="font-display text-2xl font-bold text-balance sm:text-3xl" style={{ color: S.text }}>
         {title}
       </h2>
       {desc ? (
-        <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
+        <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
           {desc}
         </p>
       ) : null}
@@ -144,23 +147,21 @@ function Band({
 /** One numbered step. */
 function Step({ n, title, body }: { n: number; title: string; body: string }) {
   return (
-    <li className="flex gap-4">
-      <span
-        aria-hidden
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold"
-        style={{
-          background: TINT,
-          border: `1px solid ${TINT_BORDER}`,
-          color: S.primary,
-        }}
-      >
+    <li className="flex gap-3.5">
+      {/* The numeral stays: three steps in order is a real sequence and the
+          order is information the reader needs, which is the one case a
+          number on a section earns its place. The 32px tinted disc around it
+          does not — it made each step's index the heaviest object in its row,
+          heavier than the step's own title. A mono figure at the title's size
+          in `--muted` counts without competing. */}
+      <span aria-hidden className="mono w-4 shrink-0 text-sm leading-6" style={{ color: S.muted }}>
         {n}
       </span>
       <div>
         <h3 className="font-semibold" style={{ color: S.text }}>
           {title}
         </h3>
-        <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>
+        <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
           {body}
         </p>
       </div>
@@ -191,8 +192,18 @@ function Plan({
   featured?: boolean;
 }) {
   return (
+    // A subgrid from `sm` up, so the three columns line up row for row.
+    // Free, Pro and Max are sold in a sentence each and the sentences are
+    // two, five and four lines long in Spanish — different again in each of
+    // the ten locales — so the prices sat at three different heights and the
+    // tick lists began at three more. Every fix that hard-codes a height is
+    // a fix for one translation. Handing the rows to the parent grid instead
+    // means the name, the sentence, the price, the list and the button each
+    // get one track shared across all three plans, whatever a translator
+    // writes. `gap-0` because the tracks keep their own `mt-` spacing and
+    // would otherwise also inherit the 20px gutter between the columns.
     <div
-      className="flex flex-col rounded-2xl p-6"
+      className="flex flex-col rounded-xl p-6 sm:grid sm:grid-rows-subgrid sm:row-span-5 sm:gap-0"
       style={{
         background: featured ? TINT : S.surface,
         border: `1px solid ${featured ? TINT_BORDER : S.border}`,
@@ -204,26 +215,39 @@ function Plan({
       <p className="mt-1 text-sm" style={{ color: S.muted }}>
         {desc}
       </p>
-      <p className="mt-4 text-3xl font-bold" style={{ color: S.text }}>
+      <p className="font-display tnum mt-4 text-3xl font-bold" style={{ color: S.text }}>
         {price}
         <span className="text-base font-normal" style={{ color: S.muted }}>
           {" "}
           {per}
         </span>
       </p>
-      <ul className="mt-5 flex flex-col gap-2 text-sm" style={{ color: S.prose }}>
+      {/* `flex-1` so the three CTAs below land on one line: the plans carry
+          six, six and seven features and a locale is free to be mid-
+          translation, so the buttons sat at three different heights in every
+          language. The tick comes down to 16px — at the default 20 it was
+          larger than the 14px feature it marks — and takes the brand colour,
+          which is the one place on this page a tint reads as confirmation
+          rather than as decoration. */}
+      <ul className="mt-5 flex flex-1 flex-col gap-2 text-sm" style={{ color: S.prose }}>
         {features.map((f) => (
           <li key={f} className="flex gap-2">
-            <Icon name="check" />
+            <Icon name="check" size={16} className="mt-0.5" style={{ color: S.primary }} />
             <span>{f}</span>
           </li>
         ))}
       </ul>
+      {/* Three towers, and until now three identical filled buttons on top of
+          them, so the recommended plan was signalled only by a background
+          tint the reader has to compare across columns to notice. The filled
+          control goes to the featured column and the other two take the quiet
+          variant: the emphasis is now in the thing being chosen between. Both
+          classes bring the hover, the press and the focus ring that a
+          hand-rolled button carries none of. */}
       <LangLink
         href={href}
         locale={locale}
-        className="mt-6 rounded-xl px-4 py-3 text-center text-sm font-semibold no-underline"
-        style={{ background: S.primary, color: S.bg }}
+        className={`${featured ? "btn-glow" : "btn-ghost"} mt-6 px-4 py-3 text-center text-sm no-underline`}
       >
         {cta}
       </LangLink>
@@ -406,10 +430,14 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
           <LangLink
             href="/try"
             locale={locale}
-            className="-mr-3 px-3 py-3 text-sm font-medium no-underline"
+            className="-mr-3 inline-flex items-center gap-1.5 px-3 py-3 text-sm font-medium no-underline"
             style={{ color: S.primary }}
           >
-            {L.nav.tryFree} →
+            {/* A typed arrow character, set in whatever the body face has for
+                it, next to a word set in Geist. The icon is the same stroke
+                weight as the rest of the app and scales with the text. */}
+            {L.nav.tryFree}
+            <Icon name="arrowRight" size={14} weight={2} />
           </LangLink>
         </div>
       </nav>
@@ -428,11 +456,9 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
       */}
       <main id="main" tabIndex={-1}>
         <header className="mx-auto max-w-3xl px-5 pt-14 pb-6 sm:px-6">
-          <p className="text-sm font-semibold uppercase tracking-wide" style={{ color: S.primary }}>
-            {L.hero.eyebrow}
-          </p>
+          <p className="label">{L.hero.eyebrow}</p>
           <h1
-            className="mt-3 text-3xl font-bold leading-tight sm:text-5xl"
+            className="font-display mt-3 text-3xl font-bold leading-tight text-balance sm:text-5xl"
             style={{ color: S.text }}
           >
             {L.hero.titleLine1}{" "}
@@ -441,23 +467,26 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               {L.hero.titleHighlight}
             </span>
           </h1>
-          <p className="mt-5 text-lg leading-relaxed" style={{ color: S.prose }}>
+          <p className="mt-5 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
             {L.hero.subtitle}
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
+            {/* Two buttons rolled by hand — a filled one and an outlined one,
+                at a radius and a weight nothing else in the app uses, with no
+                hover, no press and no focus ring between them. The app owns
+                that pair already. Using it is what makes the ten localized
+                pages look like the product they are selling. */}
             <LangLink
               href="/try"
               locale={locale}
-              className="rounded-xl px-5 py-3.5 text-sm font-semibold no-underline"
-              style={{ background: S.primary, color: S.bg }}
+              className="btn-glow px-5 py-3 text-sm no-underline"
             >
               {L.hero.ctaSecondary}
             </LangLink>
             <LangLink
               href={signUpHref}
               locale={locale}
-              className="rounded-xl px-5 py-3.5 text-sm font-semibold no-underline"
-              style={{ border: `1px solid ${S.border}`, color: S.text }}
+              className="btn-ghost px-5 py-3 text-sm no-underline"
             >
               {L.hero.ctaPrimary}
             </LangLink>
@@ -476,7 +505,13 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
         </Band>
 
         <Band eyebrow={L.toolkit.eyebrow} title={L.toolkit.title}>
-          <div className="grid gap-5 sm:grid-cols-2">
+          {/* Six identically sized bordered cards in a 2x3 grid, each a title
+              over two lines of prose: the card grid by name, and a shape that
+              says nothing about the six tools it holds beyond "there are
+              six". A hairline list reads top to bottom at any width, needs no
+              breakpoint, and gives the eye a column to scan instead of a
+              field to sweep. */}
+          <div className="rows">
             {[
               { t: L.toolkit.reviewTitle, d: L.toolkit.reviewDesc },
               { t: L.toolkit.tutorTitle, d: L.toolkit.tutorDesc },
@@ -485,18 +520,11 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               { t: L.toolkit.audioTitle, d: L.toolkit.audioDesc },
               { t: L.toolkit.weakspotsTitle, d: L.toolkit.weakspotsDesc },
             ].map((tool) => (
-              <div
-                key={tool.t}
-                className="rounded-2xl p-5"
-                style={{
-                  background: S.surface,
-                  border: `1px solid ${S.border}`,
-                }}
-              >
+              <div key={tool.t} className="py-4 first:pt-0 last:pb-0">
                 <h3 className="font-semibold" style={{ color: S.text }}>
                   {tool.t}
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
+                <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
                   {tool.d}
                 </p>
               </div>
@@ -527,7 +555,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
                 <h3 className="font-semibold" style={{ color: S.text }}>
                   {row.t}
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>
+                <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
                   {row.b}
                 </p>
                 <p className="mt-1 text-sm italic" style={{ color: S.muted }}>
@@ -544,7 +572,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
           desc={L.pricing.riskBody}
           id="pricing"
         >
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-3 sm:grid-rows-[auto_auto_auto_1fr_auto]">
             <Plan
               name={L.pricing.freeName}
               desc={L.pricing.freeDesc}
@@ -586,7 +614,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
                 <h3 className="font-semibold" style={{ color: S.text }}>
                   {f.q}
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>
+                <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
                   {f.a}
                 </p>
               </div>
@@ -596,10 +624,10 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
 
         <section className="mx-auto max-w-3xl px-5 py-14 sm:px-6">
           <div
-            className="rounded-2xl p-8 text-center"
+            className="rounded-xl p-8 text-center"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}
           >
-            <h2 className="text-2xl font-bold sm:text-3xl" style={{ color: S.text }}>
+            <h2 className="font-display text-2xl font-bold text-balance sm:text-3xl" style={{ color: S.text }}>
               {L.finalCta.titleLine1}{" "}
               <span style={{ color: S.primary }}>{L.finalCta.titleHighlight}</span>
             </h2>
@@ -612,8 +640,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
             <LangLink
               href="/try"
               locale={locale}
-              className="mt-6 inline-block rounded-xl px-6 py-3.5 text-sm font-semibold no-underline"
-              style={{ background: S.primary, color: S.bg }}
+              className="btn-glow mt-6 inline-block px-5 py-3 text-sm no-underline"
             >
               {L.finalCta.button}
             </LangLink>

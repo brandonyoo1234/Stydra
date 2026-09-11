@@ -374,7 +374,7 @@ test("a resumed answer is not given a paid explanation nobody asked for", () => 
   // Anchored on the panel's own opening div, not on the guard shape alone:
   // that shape now also fits the `sr-only` line naming the right answer, which
   // sits above this in the same live region and has nothing to wait for.
-  const box = QUIZ_PAGE.match(/selected !== questions\[current\]\.correct &&[^\n]*\n\s*<div className="mb-4 rounded-2xl p-5"/);
+  const box = QUIZ_PAGE.match(/selected !== questions\[current\]\.correct &&[^\n]*\n\s*<div className="mb-4 rounded-xl p-4"/);
   assert.ok(box, "found the wrong-answer panel");
   assert.match(box[0], /loadingExplanation \|\| explanation/);
 });

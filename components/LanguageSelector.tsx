@@ -58,10 +58,10 @@ export default function LanguageSelector({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        className="flex items-center gap-2 rounded-full px-3 py-2 text-sm font-medium transition-colors"
+        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors"
         style={{
-          background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
-          border: "1px solid color-mix(in srgb, var(--primary) 18%, transparent)",
+          background: "var(--surface)",
+          border: "1px solid var(--border)",
           color: "var(--text)",
         }}
       >
@@ -79,11 +79,9 @@ export default function LanguageSelector({
           id={listId}
           role="listbox"
           aria-label={t("nav.language")}
-          className="absolute z-50 mt-2 min-w-[9rem] overflow-hidden rounded-2xl py-1 shadow-xl"
+          className="pop absolute z-50 mt-2 min-w-[9rem] overflow-hidden py-1"
           style={{
             [align === "end" ? "right" : "left"]: 0,
-            background: "var(--surface)",
-            border: "1px solid color-mix(in srgb, var(--primary) 16%, transparent)",
           } as React.CSSProperties}
         >
           {LOCALES.map((l) => (
@@ -103,7 +101,7 @@ export default function LanguageSelector({
                   setLocale(l);
                   close();
                 }}
-                className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors"
+                className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors"
                 style={{
                   background:
                     l === locale

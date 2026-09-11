@@ -54,11 +54,11 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition cursor-pointer"
+        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition cursor-pointer"
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          color: "var(--accent)",
+          color: "var(--text)",
         }}
       >
         {/* From CSS, not from THEMES: --primary hangs off the same data-theme
@@ -86,11 +86,7 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
           id={listId}
           role="listbox"
           aria-label={t("themes.switchAria")}
-          className={`absolute right-0 z-50 w-44 rounded-2xl p-1.5 shadow-xl ${dropUp ? "bottom-12" : "top-10"}`}
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-          }}
+          className={`pop absolute right-0 z-50 w-44 p-1 ${dropUp ? "bottom-12" : "top-10"}`}
         >
           {/* `def` not `t` — the i18n `t` is in scope here and must not be shadowed. */}
           {(Object.entries(THEMES) as [ThemeName, (typeof THEMES)[ThemeName]][]).map(
@@ -106,7 +102,7 @@ export function ThemePicker({ dropUp = false }: { dropUp?: boolean }) {
                     setTheme(key);
                     close();
                   }}
-                  className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition cursor-pointer"
+                  className="w-full flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition cursor-pointer"
                   style={{
                     background: active ? "var(--bg)" : "transparent",
                     color: active ? def.primary : "var(--muted)",

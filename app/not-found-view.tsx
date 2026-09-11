@@ -20,27 +20,19 @@ export default function NotFoundView() {
       className="min-h-screen flex flex-col items-center justify-center px-6 text-center"
       style={{ background: "var(--bg)", color: "var(--text)" }}
     >
-      <p
-        className="font-display font-bold leading-none select-none"
-        style={{
-          fontSize: "clamp(6rem, 20vw, 11rem)",
-          color: "transparent",
-          WebkitTextStroke: "1.5px color-mix(in srgb, var(--primary) 55%, transparent)",
-        }}
-      >
+      <p className="mono text-sm" style={{ color: "var(--muted)" }}>
         404
       </p>
-      <h1 className="font-display text-2xl sm:text-3xl font-bold mt-2" style={{ color: "var(--text)" }}>
+      <h1 className="font-display text-3xl sm:text-4xl font-bold mt-3" style={{ color: "var(--text)" }}>
         {t("notFound.title")}
       </h1>
-      <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
+      <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--prose)" }}>
         {t("notFound.body")}
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/"
-          className="btn-glow rounded-full px-6 py-3 text-sm"
-          style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
+          className="btn-glow px-5 py-2.5 text-sm"
         >
           {t("common.backHome")}
         </Link>
@@ -51,8 +43,7 @@ export default function NotFoundView() {
             asked for. The button beside it goes home for everyone. */}
         <Link
           href="/dashboard"
-          className="btn-ghost rounded-full px-6 py-3 text-sm font-medium"
-          style={{ border: "1px solid var(--border)", color: "var(--accent)" }}
+          className="btn-ghost px-5 py-2.5 text-sm"
         >
           {t("notFound.myPacks")}
         </Link>

@@ -21,7 +21,7 @@ import { answerFor, type SearchAnswer } from "@/lib/search-answer";
 import { planUserSearch } from "@/lib/user-search";
 import { Icon } from "@/components/Icon";
 
-
+const LINE = `1px solid ${S.border}`;
 
 /** One profile the username search found. */
 type Found = {
@@ -426,7 +426,7 @@ export default function FriendsPage() {
   // as one: "Sam, graduation cap, Sam".
   const Avatar = ({ url }: { url: string }) => (
     <div className="h-10 w-10 rounded-full flex items-center justify-center overflow-hidden text-lg shrink-0" aria-hidden
-      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+      style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: LINE }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-set avatar host; see leaderboard for rationale. */}
       {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <Icon name="cap" size={18} />}
     </div>
@@ -439,13 +439,13 @@ export default function FriendsPage() {
   }) => {
     const [hovered, setHovered] = useState(false);
     const styles = {
-      primary: { background: hovered ? "var(--primary-hover)" : S.primary, color: S.primaryDark, border: "none", fontWeight: 600, cursor: "pointer" },
-      outline: { background: hovered ? S.surface : "transparent", color: S.accent, border: `1px solid ${hovered ? S.primary : S.border}`, cursor: "pointer" },
-      danger: { background: "transparent", color: hovered ? "#F87171" : S.muted, border: hovered ? "1px solid #F87171" : `1px solid transparent`, cursor: "pointer" },
+      primary: {},
+      outline: {},
+      danger: { color: hovered ? "#F87171" : S.muted },
     };
     return (
       <button onClick={onClick} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-        className="rounded-full px-3 py-1.5 text-xs font-medium transition-all" style={styles[variant]}>
+        className={`${variant === "primary" ? "btn-glow" : "btn-ghost"} px-3 py-1.5 text-xs`} style={styles[variant]}>
         {children}
       </button>
     );
@@ -456,35 +456,33 @@ export default function FriendsPage() {
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="text-xl font-semibold">Stydra</span>
         </Link>
         <div className="flex items-center gap-3">
-          <Link href="/leaderboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          <Link href="/leaderboard" className="btn-ghost px-4 py-2 text-sm">
             {t("friends.leaderboard")}
           </Link>
-          <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+          <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
             {t("friends.myPacks")}
           </Link>
         </div>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-        <h1 className="text-3xl font-semibold tracking-tight">{t("friends.title")}</h1>
-        <p className="mt-2" style={{ color: S.muted }}>{t("friends.subtitle")}</p>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("friends.title")}</h1>
+        <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>{t("friends.subtitle")}</p>
 
         {loadFailed && <LoadFailed onRetry={retry} />}
 
         {actionError && (
-          <p role="alert" className="mt-4 rounded-2xl px-4 py-3 text-sm" style={{
+          <p role="alert" className="mt-4 rounded-lg px-4 py-3 text-sm" style={{
             background: "color-mix(in srgb, #F87171 10%, var(--bg))",
             border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
             color: "#F87171",
           }}>{t(actionError === "request" ? "friends.requestFailed" : "friends.actionFailed")}</p>
         )}
 
-        <div className="mt-8 flex gap-2">
+        <div className="mt-8 flex gap-6" style={{ borderBottom: LINE }}>
           {([
             // "Friends (0)" is a number, and a number is a claim. With nothing
             // read there is no number to print, so the tab is just its name —
@@ -494,10 +492,10 @@ export default function FriendsPage() {
             { key: "search", label: t("friends.findFriends") },
           ] as const).map((tabItem) => (
             <button key={tabItem.key} onClick={() => setTab(tabItem.key)}
-              className="rounded-full px-4 py-2 text-sm font-medium transition"
+              className="relative tap -mb-px pb-3 text-sm font-medium transition-colors duration-150 ease-[var(--ease-out)]"
               style={tab === tabItem.key
-                ? { background: S.primary, color: S.primaryDark, fontWeight: 600 }
-                : { border: `1px solid ${S.border}`, color: S.accent }}>
+                ? { color: S.text, borderBottom: `2px solid ${S.primary}` }
+                : { color: S.muted, borderBottom: "2px solid transparent" }}>
               {tabItem.label}
             </button>
           ))}
@@ -515,19 +513,16 @@ export default function FriendsPage() {
                     have one — a student with thirty friends should not have to
                     work out which of the two the screen means. */}
                 {friends !== null && acceptedFriends.length === 0 ? (
-                  <div className="text-center mt-12">
-                    <p style={{ color: S.muted }}>{t("friends.noFriends")}</p>
-                    <button onClick={() => setTab("search")}
-                      className="mt-4 inline-flex rounded-full px-6 py-2.5 text-sm font-medium"
-                      style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                  <div className="mt-10">
+                    <p className="max-w-[var(--measure)] text-base" style={{ color: S.prose }}>{t("friends.noFriends")}</p>
+                    <button onClick={() => setTab("search")} className="btn-glow mt-4 inline-flex px-4 py-2 text-sm">
                       {t("friends.findFriends")}
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="rows" style={acceptedFriends.length > 0 ? { borderTop: LINE, borderBottom: LINE } : undefined}>
                     {acceptedFriends.map((f) => (
-                      <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
-                        style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                      <div key={f.id} className="flex items-center justify-between gap-3 py-3">
                         <div className="flex items-center gap-3">
                           <Avatar url={f.avatar_url} />
                           <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
@@ -539,17 +534,15 @@ export default function FriendsPage() {
                 )}
                 {pendingSent.length > 0 && (
                   <div className="mt-8">
-                    <h2 className="text-sm font-medium mb-3" style={{ color: S.muted }}>{t("friends.pendingSent")}</h2>
-                    <div className="space-y-3">
+                    <h2 className="label mb-2">{t("friends.pendingSent")}</h2>
+                    <div className="rows" style={{ borderTop: LINE, borderBottom: LINE }}>
                       {pendingSent.map((f) => (
-                        <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
-                          style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                        <div key={f.id} className="flex items-center justify-between gap-3 py-3">
                           <div className="flex items-center gap-3">
                             <Avatar url={f.avatar_url} />
                             <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
-                          <span className="text-xs px-3 py-1.5 rounded-full"
-                            style={{ border: `1px solid ${S.border}`, color: S.muted }}>{t("friends.pending")}</span>
+                          <span className="label shrink-0">{t("friends.pending")}</span>
                         </div>
                       ))}
                     </div>
@@ -564,12 +557,11 @@ export default function FriendsPage() {
                     requests" over a failed read hides an invitation somebody
                     is waiting on an answer to. */}
                 {friends !== null && pendingReceived.length === 0 ? (
-                  <p className="text-sm" style={{ color: S.muted }}>{t("friends.noRequests")}</p>
+                  <p className="max-w-[var(--measure)] text-base" style={{ color: S.prose }}>{t("friends.noRequests")}</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="rows" style={pendingReceived.length > 0 ? { borderTop: LINE, borderBottom: LINE } : undefined}>
                     {pendingReceived.map((f) => (
-                      <div key={f.id} className="flex items-center justify-between rounded-2xl p-4"
-                        style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                      <div key={f.id} className="flex items-center justify-between gap-3 py-3">
                         <div className="flex items-center gap-3">
                           <Avatar url={f.avatar_url} />
                           <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
@@ -595,25 +587,24 @@ export default function FriendsPage() {
                     onKeyDown={(e) => { if (isSubmitEnter(e)) void searchUsers(); }}
                     aria-label={t("friends.searchPlaceholder")}
                     placeholder={t("friends.searchPlaceholder")}
-                    className="flex-1 rounded-full px-4 py-2.5 text-sm outline-none"
-                    style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
+                    className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
+                    style={{ background: S.surface, border: LINE, color: S.text }} />
                   <button onClick={() => void searchUsers()} disabled={searching}
-                    className="rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-50"
-                    style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}>
+                    className="btn-glow px-4 py-2 text-sm disabled:opacity-50">
                     {searching ? t("friends.searching") : t("friends.search")}
                   </button>
                 </div>
                 {searchOutcome.kind === "failed" && (
-                  <p role="alert" className="mt-4 text-sm" style={{ color: S.muted }}>
+                  <p role="alert" className="mt-4 text-sm" style={{ color: S.prose }}>
                     {t("friends.searchFailed")}
                   </p>
                 )}
                 {searchOutcome.kind === "none" && (
-                  <p className="mt-4 text-sm" style={{ color: S.muted }}>
+                  <p className="mt-4 text-sm" style={{ color: S.prose }}>
                     {t("friends.noResults")}
                   </p>
                 )}
-                <div className="mt-4 space-y-3">
+                <div className="rows mt-4" style={searchResults.length > 0 ? { borderTop: LINE, borderBottom: LINE } : undefined}>
                   {searchResults.map((user) => {
                     // `friends`, not `known`. Whether these two are already
                     // connected is a fact about the friends table, and `known`
@@ -622,8 +613,7 @@ export default function FriendsPage() {
                     // lib/friend-request.ts for what that put on the screen.
                     const control = planSearchRow(friends, user.user_id);
                     return (
-                      <div key={user.user_id} className="flex items-center justify-between rounded-2xl p-4"
-                        style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                      <div key={user.user_id} className="flex items-center justify-between gap-3 py-3">
                         <div className="flex items-center gap-3">
                           <Avatar url={user.avatar_url} />
                           <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
@@ -641,8 +631,7 @@ export default function FriendsPage() {
                           // where the student is looking for them.
                           <HoverButton onClick={() => void acceptRequest(control.rowId)} variant="primary">{t("friends.accept")}</HoverButton>
                         ) : control.kind === "status" ? (
-                          <span className="text-xs px-3 py-1.5 rounded-full"
-                            style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                          <span className="label shrink-0">
                             {control.status === "accepted" ? t("friends.friendsStatus") : t("friends.pending")}
                           </span>
                         ) : (

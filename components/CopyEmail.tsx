@@ -99,7 +99,7 @@ export function CopyEmail({ className, style }: { className?: string; style?: Re
         padding: 0,
         cursor: "pointer",
         textDecoration: "underline",
-        textUnderlineOffset: 3,
+        textUnderlineOffset: 4,
         ...style,
       }}
     >

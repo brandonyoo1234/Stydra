@@ -29,6 +29,9 @@ import { Icon } from "@/components/Icon";
 
 const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
 
+const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
+const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+
 /**
  * A model's own words, as the student should read them.
  *
@@ -151,9 +154,9 @@ function renderText(content: string) {
         if (line.startsWith("## "))
           return <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.accent }}>{clean(line.replace("## ", ""))}</p>;
         if (line.match(/^\d+\./))
-          return <p key={j} className="text-sm pl-2 mt-1" style={{ color: S.text }}>{clean(line)}</p>;
+          return <p key={j} className="text-base pl-2 mt-1 leading-relaxed" style={{ color: S.prose }}>{clean(line)}</p>;
         if (line.startsWith("- ") || line.startsWith("* "))
-          return <p key={j} className="text-sm pl-2" style={{ color: S.text }}>• {clean(line.replace(/^[-*] /, ""))}</p>;
+          return <p key={j} className="text-base pl-2 leading-relaxed" style={{ color: S.prose }}>• {clean(line.replace(/^[-*] /, ""))}</p>;
         if (line.trim() === "")
           return <div key={j} className="h-1" />;
         // The shape of the line decides how it is drawn; what it *says* comes
@@ -167,7 +170,7 @@ function renderText(content: string) {
         const fullBold = line.match(/^\*\*(.*)\*\*$/);
         if (fullBold)
           return <p key={j} className="font-semibold text-sm mt-1" style={{ color: S.primary }}>{clean(line)}</p>;
-        return <p key={j} className="text-sm leading-relaxed" style={{ color: S.text }}>{clean(line)}</p>;
+        return <p key={j} className="max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{clean(line)}</p>;
       })}
     </div>
   );
@@ -543,16 +546,15 @@ export default function SolvePage() {
           <NavLogo size={40} />
           <span className="text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="rounded-full px-4 py-2 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <Link href="/dashboard" className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
           {t("solve.myPacks")}
         </Link>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-semibold tracking-tight">{t("solve.title")}</h1>
-          <p className="mt-2" style={{ color: S.muted }}>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("solve.title")}</h1>
+          <p className="mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
             {t("solve.subtitle")}
           </p>
           {usage && (
@@ -586,8 +588,8 @@ export default function SolvePage() {
               }} />
             <label
               htmlFor="solve-photo"
-              className="block rounded-2xl p-12 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
-              style={{ background: S.surface, border: `2px dashed ${S.border}` }}
+              className="block rounded-xl p-10 text-center cursor-pointer transition peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
+              style={{ background: S.surface, border: `1px dashed ${S.border}` }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
@@ -596,10 +598,10 @@ export default function SolvePage() {
               }}
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = S.primary)}
               onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-              <Icon name="camera" size={48} weight={1.3} className="mx-auto mb-4" style={{ color: S.primary }} />
-              <p className="font-medium text-lg" style={{ color: S.text }}>{t("solve.dropPhoto")}</p>
-              <p className="text-sm mt-1" style={{ color: S.muted }}>{t("solve.orBrowse")}</p>
-              <p className="text-xs mt-3" style={{ color: S.muted }}>{t("solve.supports", { formats: imageFormats(locale) })}</p>
+              <Icon name="camera" size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
+              <p className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("solve.dropPhoto")}</p>
+              <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>{t("solve.orBrowse")}</p>
+              <p className="label mt-3">{t("solve.supports", { formats: imageFormats(locale) })}</p>
             </label>
 
             <input ref={cameraRef} id="solve-camera" type="file" accept="image/*" capture="environment" className="hidden"
@@ -614,13 +616,12 @@ export default function SolvePage() {
 
             <button
                 onClick={() => cameraRef.current?.click()}
-                className="w-full rounded-2xl py-4 text-sm font-medium transition sm:hidden"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+                className="btn-ghost w-full px-5 py-3 text-sm sm:hidden">
                 {t("solve.takePhoto")}
             </button>
 
-            <div className="rounded-2xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
-              <p className="text-sm font-medium mb-2" style={{ color: S.accent }}>{t("solve.worksWith")}</p>
+            <div className="panel p-4">
+              <p className="label mb-2">{t("solve.worksWith")}</p>
               <div className="grid grid-cols-2 gap-2">
                 {[t("solve.w1"), t("solve.w2"), t("solve.w3"), t("solve.w4"), t("solve.w5"), t("solve.w6"), t("solve.w7"), t("solve.w8")].map((s) => (
                   <div key={s} className="flex items-center gap-2 text-sm" style={{ color: S.muted }}>
@@ -635,14 +636,13 @@ export default function SolvePage() {
         {/* Image preview */}
         {image && !hint && (
           <div className="space-y-4">
-            <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${S.border}` }}>
+            <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${S.border}` }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL from the user's camera; next/image cannot optimize data URLs. */}
               <img src={`data:${mimeType};base64,${image}`} alt={t("solve.problemImageAlt")} className="w-full object-contain max-h-96" />
             </div>
             <div className="flex gap-3">
               <button onClick={analyze} disabled={loading}
-                className="flex-1 rounded-full py-3.5 text-sm font-medium transition disabled:opacity-60"
-                style={{ background: S.primary, color: S.primaryDark, fontWeight: 700 }}>
+                className="btn-glow flex-1 px-5 py-3 text-sm disabled:opacity-60">
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
                     <span className="h-4 w-4 rounded-full border-2 border-t-transparent animate-spin"
@@ -652,8 +652,7 @@ export default function SolvePage() {
                 ) : t("solve.analyzeProblem")}
               </button>
               <button onClick={reset}
-                className="rounded-full px-5 py-3.5 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+                className="btn-ghost inline-flex items-center gap-2 px-5 py-3 text-sm">
                 <Icon name="x" size={16} weight={2} /> {t("solve.clear")}
               </button>
             </div>
@@ -667,7 +666,7 @@ export default function SolvePage() {
             as a failure. Both branches of `upsell` are quotas — free out of
             its five, Pro out of its forty — so both are amber. */}
         {error && upsell && (
-          <div className="mt-4 rounded-2xl px-4 py-3"
+          <div className="mt-4 rounded-lg px-4 py-3"
             style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
             <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
             {/* Unmoved: `upgrade_shown` fires from in here, once, and it is
@@ -676,7 +675,7 @@ export default function SolvePage() {
           </div>
         )}
         {error && !upsell && (
-          <div className="mt-4 rounded-2xl px-4 py-3"
+          <div className="mt-4 rounded-lg px-4 py-3"
             style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
           </div>
@@ -690,7 +689,7 @@ export default function SolvePage() {
                 an <img> with an empty data URL is a broken-image icon with the
                 alt text beside it, which is a worse answer than no thumbnail. */}
             {image && (
-              <div className="rounded-2xl overflow-hidden h-32" style={{ border: `1px solid ${S.border}` }}>
+              <div className="rounded-xl overflow-hidden h-32" style={{ border: `1px solid ${S.border}` }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL; see above. */}
                 <img src={`data:${mimeType};base64,${image}`} alt={t("solve.problemImageAlt")} className="w-full h-full object-cover" />
               </div>
@@ -700,7 +699,7 @@ export default function SolvePage() {
             {subject && (
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="rounded-full px-3 py-1 text-xs font-medium"
-                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                  style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                   {plain(subject)}
                 </span>
                 {problem && <p className="text-sm" style={{ color: S.muted }}>{plain(problem)}</p>}
@@ -708,17 +707,17 @@ export default function SolvePage() {
             )}
 
             {/* Hint */}
-            <div className="rounded-2xl p-6" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+            <div className="panel p-6">
               <div className="flex items-center gap-2 mb-3">
-                <Icon name="bulb" size={20} style={{ color: S.primary }} />
-                <h2 id="solve-hint-title" className="font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
+                <Icon name="bulb" size={16} weight={2} style={{ color: S.primary }} />
+                <h2 id="solve-hint-title" className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
               </div>
               {/* `whitespace-pre-line`: a hint can be more than one line now
                   that the parser stops throwing the rest away, and a plain <p>
                   would run them together into one paragraph. */}
-              <p className="text-sm leading-relaxed whitespace-pre-line" style={{ color: S.accent }}>{plain(hint)}</p>
+              <p className="max-w-[var(--measure)] text-base leading-relaxed whitespace-pre-line" style={{ color: S.prose }}>{plain(hint)}</p>
               {hintTruncated && <PartialAnswer />}
-              <p className="text-xs mt-3" style={{ color: S.muted }}>
+              <p className="mt-4 text-sm leading-relaxed" style={{ color: S.prose }}>
                 {t("solve.thinkFirst")}
               </p>
             </div>
@@ -727,18 +726,17 @@ export default function SolvePage() {
             {!showSolution ? (
               <button
                 onClick={() => { setShowSolution(true); setArrivedThisVisit(true); }}
-                className="w-full rounded-2xl py-4 text-sm font-medium transition"
-                style={{ border: `1px solid ${S.border}`, color: S.muted }}
+                className="btn-ghost w-full px-5 py-3 text-sm"
                 onMouseEnter={(e) => { e.currentTarget.style.borderColor = S.primary; e.currentTarget.style.color = S.accent; }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = S.border; e.currentTarget.style.color = S.muted; }}>
+                onMouseLeave={(e) => { e.currentTarget.style.borderColor = ""; e.currentTarget.style.color = ""; }}>
                 {t("solve.seeSolution")}
               </button>
             ) : (
               <section ref={solutionRef} tabIndex={-1} aria-labelledby="solve-solution-title"
-                className="rounded-2xl p-6" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                className="rounded-xl p-6" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
                 <div className="flex items-center gap-2 mb-4">
-                  <Icon name="check" size={20} weight={2.25} style={{ color: S.primary }} />
-                  <h2 id="solve-solution-title" className="font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
+                  <Icon name="check" size={16} weight={2.25} style={{ color: S.primary }} />
+                  <h2 id="solve-solution-title" className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("solve.fullSolution")}</h2>
                 </div>
                 {renderText(solution ?? "")}
                 {solutionTruncated && <PartialAnswer />}
@@ -747,8 +745,7 @@ export default function SolvePage() {
 
             {/* Try another */}
             <button onClick={reset}
-              className="w-full rounded-2xl py-3 text-sm font-medium transition"
-              style={{ border: `1px solid ${S.border}`, color: S.muted }}>
+              className="btn-ghost w-full px-5 py-3 text-sm">
               {t("solve.tryAnother")}
             </button>
           </section>

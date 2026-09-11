@@ -90,9 +90,6 @@ const DEMO_CARDS = 6;
 function AuthChrome({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
-      {/* Theme-tinted backdrop glow, matches the landing hero */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px]" aria-hidden
-        style={{ background: "radial-gradient(480px 320px at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)" }} />
       <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
           <NavLogo size={40} />
@@ -543,7 +540,7 @@ function AuthForm() {
               type="button"
               disabled={loading !== null}
               onClick={() => void handleGoogle()}
-              className="mt-8 flex w-full items-center justify-center gap-3 rounded-full px-6 py-3.5 text-sm font-semibold transition disabled:opacity-60 disabled:cursor-not-allowed"
+              className="mt-8 flex w-full items-center justify-center gap-3 rounded-lg px-5 py-3 text-sm font-semibold transition disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ background: "var(--text)", color: "var(--bg)" }}
             >
               {/* Google's mark keeps its brand colours on every theme, by design. */}
@@ -582,7 +579,7 @@ function AuthForm() {
               {...NOT_A_SENTENCE}
               enterKeyHint="next"
               placeholder={t("auth.emailPlaceholder")}
-              className="w-full rounded-2xl px-4 py-3 text-base outline-none transition-colors"
+              className="w-full rounded-lg px-4 py-3 text-base outline-none transition-colors"
               style={{
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
@@ -610,7 +607,7 @@ function AuthForm() {
               // get from the label above and the masking in the box, and this
               // is the front door: every other field on it is translated.
               placeholder={t("auth.passwordPlaceholder")}
-              className="w-full rounded-2xl py-3 pl-4 pr-20 text-base outline-none transition-colors"
+              className="w-full rounded-lg py-3 pl-4 pr-20 text-base outline-none transition-colors"
               style={{
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
@@ -648,8 +645,7 @@ function AuthForm() {
             <button
               type="submit"
               disabled={loading !== null}
-              className="btn-glow flex-1 rounded-full px-6 py-3 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{ background: "var(--primary)", color: "var(--primary-dark)", fontWeight: 600 }}
+              className="btn-glow flex-1 px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {actionLabel(intent)}
             </button>
@@ -662,8 +658,7 @@ function AuthForm() {
                 type="button"
                 disabled={loading !== null}
                 onClick={handleOtherClick}
-                className="flex-1 rounded-full px-6 py-3 text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
-                style={{ border: "1px solid var(--primary)", color: "var(--primary)", background: "transparent" }}
+                className="btn-ghost flex-1 px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {actionLabel(other)}
               </button>
@@ -713,19 +708,19 @@ function AuthForm() {
         )}
 
         {error && (
-          <p id="auth-error" role="alert" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
+          <p id="auth-error" role="alert" className="mt-6 rounded-lg px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
             {error.text}
           </p>
         )}
 
         {message && (
-          <p role="status" className="mt-6 rounded-2xl px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
+          <p role="status" className="mt-6 rounded-lg px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
             {message}
           </p>
         )}
           </>
         ) : sessionState === "failed" ? (
-          <div className="mt-12 rounded-3xl p-8" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
+          <div className="panel mt-12 p-6 sm:p-8">
             <p role="alert" className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
               {t("common.loadFailed")}
             </p>
@@ -735,8 +730,7 @@ function AuthForm() {
                 setSessionState("checking");
                 setSessionAttempt((attempt) => attempt + 1);
               }}
-              className="mt-6 rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ background: "var(--primary)", color: "var(--primary-dark)" }}
+              className="btn-glow mt-6 px-5 py-2.5 text-sm"
             >
               {t("common.retry")}
             </button>

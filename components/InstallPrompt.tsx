@@ -158,17 +158,17 @@ export function InstallPrompt() {
           and Escape does not close it. Calling it a dialog told a screen reader to
           expect all three. */}
       <div
-        className="pointer-events-auto rounded-2xl p-4 flex items-center gap-3 shadow-xl"
+        className="pointer-events-auto rounded-xl p-4 flex items-center gap-3"
         style={{
           background: S.surface,
           border: `1px solid ${S.border}`,
-          animation: "splashRise 0.4s cubic-bezier(0.22,1,0.36,1) both",
+          animation: "splashRise 0.3s var(--ease-out) both",
         }}
         role="region"
         aria-label={t("pwa.installStydra")}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
-        <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl shrink-0" />
+        <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-lg shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pwa.getTheApp")}</p>
           <p className="text-xs leading-snug" style={{ color: S.muted }}>
@@ -180,8 +180,7 @@ export function InstallPrompt() {
         {!isIOS && (
           <button
             onClick={install}
-            className="btn-glow rounded-full px-4 py-2 text-xs shrink-0"
-            style={{ background: S.primary, color: S.primaryDark, fontWeight: 600 }}
+            className="btn-glow px-4 py-2 text-xs shrink-0"
           >
             {t("pwa.install")}
           </button>
@@ -189,7 +188,7 @@ export function InstallPrompt() {
         <button
           onClick={dismiss}
           aria-label={t("common.dismiss")}
-          className="shrink-0 h-7 w-7 rounded-full flex items-center justify-center text-sm"
+          className="shrink-0 h-7 w-7 rounded-lg flex items-center justify-center text-sm"
           style={{ color: S.muted, border: `1px solid ${S.border}` }}
         >
           <Icon name="x" size={16} weight={2} />

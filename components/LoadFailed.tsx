@@ -1,6 +1,5 @@
 "use client";
 
-import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 
 /**
@@ -26,7 +25,7 @@ import { useI18n } from "@/app/language-provider";
 export default function LoadFailed({ onRetry }: { onRetry?: () => void }) {
   const { t } = useI18n();
   return (
-    <div role="alert" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm"
+    <div role="alert" className="mt-6 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm"
       style={{
         background: "color-mix(in srgb, #F87171 12%, var(--bg))",
         border: "1px solid color-mix(in srgb, #F87171 40%, var(--bg))",
@@ -38,8 +37,7 @@ export default function LoadFailed({ onRetry }: { onRetry?: () => void }) {
           wrapped lines of a one-line message. */}
       <span className="flex-1 min-w-[12rem]">{t("common.loadFailed")}</span>
       {onRetry && (
-        <button onClick={onRetry} className="shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition"
-          style={{ border: `1px solid ${S.border}`, color: S.accent }}>
+        <button onClick={onRetry} className="btn-ghost shrink-0 px-3 py-1.5 text-xs">
           {t("common.retry")}
         </button>
       )}

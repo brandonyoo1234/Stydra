@@ -309,25 +309,19 @@ function DemoCard({
     <button
       onClick={() => setTapped(!flipped)}
       aria-expanded={flipped}
-      className="w-full text-left rounded-2xl p-5 transition"
+      className="flex w-full flex-col text-left rounded-xl p-5 transition"
       style={{
         background: S.surface,
         border: `1px solid ${flipped ? S.primary : S.border}`,
-        animation: "splashRise 420ms cubic-bezier(0.16, 1, 0.3, 1) both",
-        animationDelay: `${Math.min(index * 70, 500)}ms`,
+        animation: "splashRise var(--dur-base) var(--ease-out) both",
+        animationDelay: `${Math.min(index * 45, 270)}ms`,
       }}
     >
       <div className="flex items-start justify-between gap-4">
         <p className="text-sm font-medium leading-relaxed" style={{ color: S.text }}>
           {card.question}
         </p>
-        <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider"
-          style={{
-            background: "color-mix(in srgb, var(--primary) 12%, var(--bg))",
-            color: S.primary,
-          }}
-        >
+        <span className="mono shrink-0 text-xs leading-6" style={{ color: S.muted }}>
           {index + 1}
         </span>
       </div>
@@ -1508,16 +1502,6 @@ export default function TryPage() {
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-      {/* Theme-tinted backdrop, matching the landing hero */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
-        aria-hidden
-        style={{
-          background:
-            "radial-gradient(560px 340px at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%)",
-        }}
-      />
-
       {/* Tighter on a phone: the ad's traffic is a 375-wide webview with about
           700px of usable height, and everything above the textarea is a tax
           on the one thing the visitor came to do. `prefetch={false}` on the
@@ -1533,8 +1517,7 @@ export default function TryPage() {
           {/* "Log in" is the wrong thing to offer somebody who already is. */}
           <Link
             href={accountId ? "/dashboard" : carry(loginPath())}
-            className="rounded-full px-4 py-2 text-sm font-medium transition"
-            style={{ border: `1px solid ${S.border}`, color: S.accent }}
+            className="btn-ghost px-4 py-2 text-sm"
           >
             {accountId ? t("growth.try.signedInNav") : t("growth.try.login")}
           </Link>
@@ -1543,12 +1526,7 @@ export default function TryPage() {
 
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-24">
         <div className="pt-4 sm:pt-8">
-          <p
-            className="text-xs font-medium uppercase tracking-[0.2em] mb-3"
-            style={{ color: S.primary }}
-          >
-            {t("growth.try.eyebrow")}
-          </p>
+          <p className="label mb-2.5">{t("growth.try.eyebrow")}</p>
           {/* Two lines at 375 instead of three: this heading is the tax every
               ad click pays before it can reach the button, and text-3xl put
               36px of it on screen three times over. A laptop still gets the
@@ -1561,7 +1539,7 @@ export default function TryPage() {
               watch" is the same promise as "paste your notes, 6 real
               flashcards" — and a restatement is not worth 35px of a 600px
               webview. */}
-          <p className="mt-3 hidden sm:block text-sm sm:text-base leading-relaxed" style={{ color: S.muted }}>
+          <p className="mt-3 hidden max-w-[var(--measure)] sm:block text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
             {t("growth.try.sub")}
           </p>
           {/* Said before the demo runs, not after. This one costs a slot of the
@@ -1572,16 +1550,15 @@ export default function TryPage() {
               just know there's a shorter way round. */}
           {accountId && (
             <div
-              className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl px-4 py-3"
+              className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl px-4 py-3"
               style={{ background: S.surface, border: `1px solid ${S.border}` }}
             >
-              <p className="text-sm leading-relaxed" style={{ color: S.muted }}>
+              <p className="text-sm leading-relaxed" style={{ color: S.prose }}>
                 {t("growth.try.signedInNotice")}
               </p>
               <Link
                 href="/upload"
-                className="shrink-0 rounded-full px-5 py-2 text-sm font-semibold no-underline text-center"
-                style={{ background: S.primary, color: S.primaryDark }}
+                className="btn-glow shrink-0 px-4 py-2 text-sm no-underline text-center"
               >
                 {t("growth.try.signedInNoticeCta")}
               </Link>
@@ -1598,7 +1575,7 @@ export default function TryPage() {
               minutes ago. */}
           {fromStash === "load" && (
             <div
-              className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl px-4 py-3"
+              className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl px-4 py-3"
               style={{
                 background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
                 border: `1px solid color-mix(in srgb, var(--primary) 30%, var(--bg))`,
@@ -1615,8 +1592,7 @@ export default function TryPage() {
                   revealed.current = false;
                   revealResult();
                 }}
-                className="shrink-0 rounded-full px-5 py-2 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}
+                className="btn-glow shrink-0 px-4 py-2 text-sm"
               >
                 {t("growth.pending.cta")}
               </button>
@@ -1689,7 +1665,7 @@ export default function TryPage() {
             disabled={streaming}
             aria-describedby={hint ? "try-notes-hint" : undefined}
             placeholder={t("growth.try.placeholder")}
-            className="w-full rounded-2xl px-4 py-3 text-sm leading-relaxed outline-none transition-colors disabled:opacity-60 sm:min-h-[224px]"
+            className="w-full rounded-lg px-4 py-3 text-sm leading-relaxed outline-none transition-colors disabled:opacity-60 sm:min-h-[224px]"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
           />
           {/* Not a live region: React rerenders this on every keystroke, and a
@@ -1724,8 +1700,7 @@ export default function TryPage() {
                  rather than from first paint, when `notes` is empty because
                  nothing has run yet rather than because the box is. */
               disabled={streaming || reading || (mounted && notes.trim().length === 0)}
-              className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{ background: S.primary, color: S.primaryDark }}
+              className="btn-glow w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
@@ -1789,8 +1764,7 @@ export default function TryPage() {
                   type="button"
                   onClick={() => photoRef.current?.click()}
                   disabled={streaming || reading}
-                  className="btn-ghost mt-2 w-full sm:w-auto rounded-full px-7 py-2 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-                  style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                  className="btn-ghost mt-2 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {reading ? t("growth.try.photoReading") : t("growth.try.photoCta")}
                 </button>
@@ -1815,8 +1789,7 @@ export default function TryPage() {
                   })();
                 }}
                 disabled={streaming || reading}
-                className="btn-ghost mt-2 w-full sm:w-auto rounded-full px-7 py-2 text-sm font-medium disabled:opacity-60 disabled:cursor-not-allowed"
-                style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                className="btn-ghost mt-2 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {t("growth.try.sampleCta")}
               </button>
@@ -1825,7 +1798,7 @@ export default function TryPage() {
                 there are cards on screen, where the copy under the pack says
                 the same thing to the same reader and two of it is noise. */}
             {!accountId && !hasResult && (
-              <UploadNudge className="mt-3 text-xs leading-relaxed" />
+              <UploadNudge className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" />
             )}
           </div>
           {/* Said on this screen rather than in a footer nobody scrolls to.
@@ -1835,7 +1808,7 @@ export default function TryPage() {
               Under the buttons, not over them: it is the answer to a question
               they ask while deciding, not the thing that makes them decide.
               Split on the hole the way /auth does its terms line. */}
-          <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
+          <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
             {t("growth.try.trustLine")
               .split(/(\{privacy\})/)
               .map((part, i) =>
@@ -1871,7 +1844,7 @@ export default function TryPage() {
                screen. */
             ref={errorRef}
             role="alert"
-            className="mt-6 rounded-2xl px-4 py-3 text-sm"
+            className="mt-6 rounded-xl px-4 py-3 text-sm"
             style={{
               background: "color-mix(in srgb, #F87171 10%, var(--bg))",
               border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))",
@@ -1903,8 +1876,7 @@ export default function TryPage() {
                    py-2 this was 38px tall, under the 44px a thumb is aimed
                    at, and it is the only way forward on the screen a refused
                    visitor is left holding. */
-                className="mt-3 inline-flex rounded-full px-6 py-3 text-sm font-semibold"
-                style={{ background: S.primary, color: S.primaryDark }}
+                className="btn-glow mt-3 inline-flex px-5 py-3 text-sm"
               >
                 {accountId ? t("growth.try.signedInNoticeCta") : t("growth.try.createAccount")}
               </Link>
@@ -1970,7 +1942,7 @@ export default function TryPage() {
               ))}
               {streaming && (
                 <div
-                  className="skeleton rounded-2xl"
+                  className="skeleton rounded-xl"
                   style={{ height: 92, border: `1px solid ${S.border}` }}
                 />
               )}
@@ -1979,7 +1951,7 @@ export default function TryPage() {
             {hasPack && (
               <div
                 ref={panelRef}
-                className="mt-8 rounded-2xl p-6 text-center"
+                className="mt-8 rounded-xl p-6 text-center"
                 style={{
                   background: "color-mix(in srgb, var(--primary) 8%, var(--bg))",
                   border: `1px solid color-mix(in srgb, var(--primary) 30%, var(--bg))`,
@@ -2038,8 +2010,7 @@ export default function TryPage() {
                     <button
                       onClick={() => void save()}
                       disabled={saving}
-                      className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
-                      style={{ background: S.primary, color: S.primaryDark }}
+                      className="btn-glow w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {saving ? t("growth.try.signedInSaving") : t("growth.try.signedInCta")}
                     </button>
@@ -2061,8 +2032,7 @@ export default function TryPage() {
                     <div className="flex w-full flex-col items-center gap-2">
                       <Link
                         href={carry(UPLOAD_SIGNUP)}
-                        className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
-                        style={{ background: S.primary, color: S.primaryDark }}
+                        className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
                       >
                         {t("growth.try.createAccount")}
                       </Link>
@@ -2097,8 +2067,7 @@ export default function TryPage() {
                           window.scrollTo({ top: 0, behavior: scrollBehavior() });
                           notesRef.current?.focus({ preventScroll: true });
                         }}
-                        className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                        className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
                       >
                         {t("growth.try.sampleUseMine")}
                       </button>
@@ -2118,8 +2087,7 @@ export default function TryPage() {
                     <>
                       <button
                         onClick={() => void copyCards()}
-                        className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
-                        style={{ background: S.primary, color: S.primaryDark }}
+                        className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
                       >
                         {copied === "ok"
                           ? t("pack.copied")
@@ -2129,8 +2097,7 @@ export default function TryPage() {
                       </button>
                       <Link
                         href={carry(CARRY_LOST_SIGNUP)}
-                        className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
-                        style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                        className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
                       >
                         {t("growth.try.createAccount")}
                       </Link>
@@ -2138,8 +2105,7 @@ export default function TryPage() {
                   ) : (
                     <Link
                       href={carry(signupPath("/claim"))}
-                      className="btn-glow w-full sm:w-auto rounded-full px-7 py-3 text-sm font-semibold"
-                      style={{ background: S.primary, color: S.primaryDark }}
+                      className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
                     >
                       {t("growth.try.saveCta")}
                     </Link>
@@ -2191,8 +2157,7 @@ export default function TryPage() {
                       clearPendingPack();
                       window.scrollTo({ top: 0, behavior: scrollBehavior() });
                     }}
-                    className="btn-ghost w-full sm:w-auto rounded-full px-6 py-3 text-sm font-medium"
-                    style={{ border: `1px solid ${S.border}`, color: S.accent }}
+                    className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
                   >
                     {t("growth.try.again")}
                   </button>
@@ -2204,7 +2169,7 @@ export default function TryPage() {
                     lib/plan.ts defines it — no card is taken anywhere in this
                     flow, and the account is an email or a Google press. */}
                 {!accountId && !sampleShown && !carryBlocked && (
-                  <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
+                  <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
                     {t("growth.try.saveReassure")}
                   </p>
                 )}
@@ -2258,7 +2223,7 @@ export default function TryPage() {
                     advertised into is the one that cannot have it. Text works
                     everywhere, and text is all this sentence claims. */}
                 {!accountId && (
-                  <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
+                  <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
                     {t("growth.try.planNote", {
                       packs: PLAN_PACK_QUOTA.free,
                       freeCards: PLAN_CARDS.free,
@@ -2338,15 +2303,15 @@ export default function TryPage() {
             and in the footer's voice, deliberately — the signup under the
             cards is what the campaign optimises on and nothing here is allowed
             to compete with it. */}
-        <Link href="/#pricing" prefetch={false} className="transition hover:opacity-70" style={{ color: S.muted }}>
+        <Link href="/#pricing" prefetch={false} className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("landing.nav.pricing")}
         </Link>
         <span aria-hidden>·</span>
-        <Link href="/privacy" prefetch={false} className="transition hover:opacity-70" style={{ color: S.muted }}>
+        <Link href="/privacy" prefetch={false} className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("landing.footer.privacy")}
         </Link>
         <span aria-hidden>·</span>
-        <Link href="/terms" prefetch={false} className="transition hover:opacity-70" style={{ color: S.muted }}>
+        <Link href="/terms" prefetch={false} className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("landing.footer.terms")}
         </Link>
         <span aria-hidden>·</span>
@@ -2355,7 +2320,7 @@ export default function TryPage() {
             honouring the hash. The advert's traffic is the traffic whose
             pixel data this section is about, so the way to it is one tap
             from the screen they land on. */}
-        <a href="/privacy#choices" className="transition hover:opacity-70" style={{ color: S.muted }}>
+        <a href="/privacy#choices" className="inline-block py-1.5 transition hover:opacity-70" style={{ color: S.muted }}>
           {t("common.privacyChoices")}
         </a>
       </footer>
