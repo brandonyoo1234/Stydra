@@ -12,9 +12,10 @@
  * declared inside the same `max-width: 767px` the `md:` prefix means. This is
  * the route half.
  */
+import { OWNS_SCREEN } from "@/lib/owns-screen";
 
 /** Screens the bottom nav stays off: the marketing page, and the two flows that own the whole screen. */
-export const NO_BOTTOM_NAV: readonly string[] = ["/", "/auth", "/onboarding"];
+export const NO_BOTTOM_NAV: readonly string[] = ["/", ...OWNS_SCREEN];
 
 /** Whether the bottom nav renders on this screen, at a width narrow enough to show it. */
 export function showsBottomNav(loggedIn: boolean, pathname: string | null): boolean {

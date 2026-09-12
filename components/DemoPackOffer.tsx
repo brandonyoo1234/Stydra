@@ -93,7 +93,7 @@ export function DemoPackOffer({ userId }: { userId: string | null }) {
       <button
         onClick={() => void openDemoPack()}
         disabled={opening || !userId}
-        className="btn-ghost w-full px-4 py-2 text-sm disabled:opacity-50"
+        className="btn-ghost w-full min-h-11 px-4 py-2 text-sm disabled:opacity-50"
       >
         {opening ? t("onboarding.openingSample") : t("onboarding.studyReadyMade")}
       </button>

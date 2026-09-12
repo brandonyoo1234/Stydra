@@ -7,6 +7,7 @@ import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
 import { authHint } from "@/lib/auth-hint";
 import { showsBottomNav } from "@/lib/bottom-nav";
+import { ownsScreen } from "@/lib/owns-screen";
 import { holdBottomReserve } from "@/lib/bottom-reserve";
 import {
   canOfferInstall,
@@ -104,13 +105,19 @@ export function InstallPrompt() {
     return () => narrow.removeEventListener("change", sync);
   }, [pathname]);
 
+  // An offer is not the same thing as a place to make it. /auth and
+  // /onboarding are one decision each and this banner is a second one beside
+  // it — on the username screen it drew an Install button next to Continue.
+  // See lib/owns-screen.ts.
+  const visible = show && !ownsScreen(pathname);
+
   // Above the `return null` below, so the hook order is the same on every
   // render; `barRef.current` is null on the renders that draw nothing.
   useEffect(() => {
-    const bar = show ? barRef.current : null;
+    const bar = visible ? barRef.current : null;
     if (!bar) return;
     return holdBottomReserve("install", bar);
-  }, [show]);
+  }, [visible]);
 
   function dismiss() {
     setShow(false);
@@ -133,7 +140,7 @@ export function InstallPrompt() {
     if (outcome === "dismissed") rememberInstallDismissed();
   }
 
-  if (!show) return null;
+  if (!visible) return null;
 
   return (
     // The outer box is the banner's footprint — the card plus the gap around

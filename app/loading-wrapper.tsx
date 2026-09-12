@@ -18,6 +18,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { needsSession } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
 import { railReserve, clearOfRail } from "@/lib/tutor-rail";
+import { ownsScreen } from "@/lib/owns-screen";
 import { showsBottomNav } from "@/lib/bottom-nav";
 
 /**
@@ -478,7 +479,9 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   // above. `plan` still decides the fifth tab in BottomNav, which is a nudge
   // rather than a gate: free gets a crown that opens /upgrade where paid gets
   // the mic, and both reach this same tutor through the home card.
-  const showSidebar = loggedIn;
+  // Not on /auth or /onboarding: lib/owns-screen.ts is where the argument is,
+  // and it is the same one lib/bottom-nav.ts already made about the nav.
+  const showSidebar = loggedIn && !ownsScreen(pathname);
 
   return (
     <>
@@ -542,7 +545,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
       {splash === "done" && <InstallPrompt />}
       {/* Desktop: floating theme picker, top-right */}
-      {splash !== "show" && loggedIn && (
+      {splash !== "show" && loggedIn && !ownsScreen(pathname) && (
         <div className="fixed top-4 z-50 hidden md:block"
           style={{ right: clearOfRail(showSidebar, collapsed) }}>
           <ThemePicker />

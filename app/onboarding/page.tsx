@@ -368,7 +368,7 @@ function Onboarding() {
 
           <button
             onClick={() => router.push("/upload")}
-            className="btn-glow w-full px-5 py-3 text-sm">
+            className="btn-glow w-full min-h-11 px-5 py-3 text-sm">
             {t("onboarding.createFirst")}
           </button>
 
@@ -444,7 +444,7 @@ function Onboarding() {
           <button
             onClick={() => void saveUsername()}
             disabled={saving || !username.trim()}
-            className="btn-glow w-full px-5 py-3 text-sm disabled:opacity-50">
+            className="btn-glow w-full min-h-11 px-5 py-3 text-sm disabled:opacity-50">
             {saving ? t("onboarding.saving") : t("onboarding.continue")}
           </button>
         </div>
