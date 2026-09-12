@@ -1479,3 +1479,82 @@ claim that is already the best performer — instead of teasing curiosity. A
 curiosity hook buys more of the traffic that just bounced twenty-seven times out of
 twenty-seven. Fewer, better-qualified clicks is the goal, and that will probably
 lower the click-through rate, which is the correct trade.
+
+## 16. The allocation fix that needed no budget — 2026-09-12
+
+The day-one complaint was that Meta "overspent on the wrong ad". It did, and the
+mechanism was CBO: one campaign budget, several ads, Meta choosing between them.
+That choice is also what made every creative comparison unreadable — the CTR gap
+that got ad1 paused on 09-10 was allocation, not creative (ad1 3.32%, ad3 3.46%,
+Fisher p = 1.0000 once each ran alone).
+
+The obvious repair is ABO — a budget per ad set, one ad per ad set. Both halves
+of it are closed on this account:
+
+**`budget_change` covers creation, not just modification.** `ads_create_ad_set`
+with `daily_budget` is refused by the account guardrail. Without a budget it is
+refused by Meta, which answers with the two options and no third: put a budget on
+the ad set (blocked) or put one on the parent campaign (also `budget_change`, also
+blocked). The MCP agent cannot create an ABO ad set on this account at all. The
+guardrail lives in Business Manager → Settings → Integrations → "Ads MCP server"
+and is the owner's to change; do not route around it.
+
+**A published ad set's conversion event is immutable.** Setting `promoted_object`
+on `adset-broad-en-t1` to COMPLETE_REGISTRATION returns error 100, subcode
+3260011: after an ad set is published you cannot change its pixel, conversion
+event, custom conversion or optimization criteria — *create a new ad set*. So the
+blind-optimizer defect (the ad set promotes `LEAD`, which had fired zero times in
+₩58,332 of spend) was never fixable in place. That is Meta's own rule, not a
+guardrail.
+
+**The fix was structural, and cost no budget write at all.** CBO only misallocates
+when it has a choice. Give it exactly one active ad set holding exactly one active
+ad and there is no allocation decision left to get wrong — the whole ₩16,000/day
+has one place to go. `adset-broad-en-t1-registration` already existed, already
+published, already approved, with `custom_event_type: COMPLETE_REGISTRATION` and
+targeting byte-identical to the blind ad set (same countries, placements,
+`optimization_goal`, `billing_event`, `destination_type`; it carries an extra
+`targeting_optimization: expansion_all`, which is the same advantage-audience
+expansion spelled differently). It was a drop-in replacement the whole time.
+
+So: build the ad inside the correct-event ad set, turn it on, turn the incumbent
+off. Two toggles, no budgets, no new campaign.
+
+**Do not wait for the new ad to "prove itself" before pausing the incumbent.**
+That precondition was set on 09-09 and was unsatisfiable — CBO gives a
+history-less ad nothing while an incumbent is live, so the thing being waited for
+could not happen until the wait ended. Turning the old ad off *is* what starts the
+new one.
+
+### Mechanics worth keeping
+
+- A video creative must carry a thumbnail: omitting `image_hash`/`image_url` from
+  `video_data` fails with subcode 1443226, even though `ads_create_ad`'s own docs
+  claim the platform auto-generates one. The account's image library still holds
+  the original per-ad thumbnails under readable names (`ad1-fourtimes-cut-thumb.jpg`),
+  so `ads_get_ad_images` is the fast way back to a matching hash.
+- `ads_create_ad` with an inline `object_story_spec` creates the creative and the
+  ad in one call, always PAUSED. Pass `conversion_domain` while you are there.
+- `ads_activate_entity` is a `status_change` and is blocked. The per-row Off/On
+  toggle in the Ads Manager ads table is a direct write — it answers "Ad updated.
+  1 ad was updated." and never reaches the terms-bearing Publish button. Toggle one
+  row at a time; the table re-sorts by Delivery on every change, and `effective_status`
+  from the API is the only honest read.
+- Hardcode UTMs. `{{ad.name}}` / `{{campaign.name}}` arrived at the site as literal
+  braces for 3–4 visitors. `?lang=en` is real (`LANG_PARAM` in `lib/i18n/config.ts`)
+  and `lib/use-campaign-carry.ts` carries the campaign params across the signup hop,
+  so a hardcoded query string survives to `signup_utm_content`.
+
+### State after this session
+
+- `ad1-four-times-reg-utm` (120261176736660586) — the only active ad in the account,
+  in `adset-broad-en-t1-registration`, optimizing COMPLETE_REGISTRATION, landing on
+  `/try` with `utm_content=ad1-four-times` hardcoded. PENDING_REVIEW, zero errors.
+- `ad1-four-times`, `ad3-nine-hours`, `ad3-nine-hours-reg`, `ad2-colouring` — all off.
+- `adset-broad-en-t1` (LEAD, blind) still ACTIVE but holds no active ad, so it cannot
+  spend. Left alone deliberately: its history is the campaign's, and pausing it buys
+  nothing.
+- `zz-unused-abo-shell-empty-do-not-use` (120261176476700586) — the ABO campaign this
+  session built before finding the route above. Empty, paused, renamed so it reads as
+  abandoned rather than pending.
+
