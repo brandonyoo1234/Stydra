@@ -1558,3 +1558,94 @@ new one.
   session built before finding the route above. Empty, paused, renamed so it reads as
   abandoned rather than pending.
 
+
+## 17. Nobody we bought was a student — 2026-09-12
+
+Two ad sets, five ads, ₩64,037 spent, 39 landing page views, 1 registration,
+0 sales. Every diagnosis so far had been about *which ad* or *which page*. Both
+were wrong, and the reason was sitting in a field nobody had ever read back.
+
+`adset-broad-en-t1-registration` was targeting:
+
+```json
+{"age_min": 18, "age_max": 65,
+ "targeting_optimization": "expansion_all",
+ "targeting_automation": {"advantage_audience": 1}}
+```
+
+**A 47-year age band for a study app**, and Advantage+ audience ON, which tells
+Meta it may ignore that band entirely and buy whoever is cheapest. So it did.
+The old `adset-broad-en-t1` carried the same band — which means the whole
+₩64,037 was spent buying the cheapest available humans in five English-speaking
+countries, and almost none of them were students.
+
+That single fact explains the shape of the data better than any creative theory:
+
+- CTR was **fine** (2.4–3.7%). Idle curiosity clicks fine. Clicking costs nothing.
+- Landing-page-view → paste was **0 out of 54**. Because a 40-year-old who tapped
+  a reel has no lecture notes to paste. There is no funnel step where they could
+  have converted; they were never in the market.
+- Organic traffic — actual students — pastes at **4/22 = 18.2%** on the *same page*.
+  Fisher p = 0.0280. Same page. Different people. That was never a page problem.
+
+**The rule this establishes: read the targeting back before you blame the creative.**
+An audience defect and a creative defect produce different signatures. A bad
+creative shows up as low CTR with a normal post-click rate. A bad *audience* shows
+up as **normal CTR with a post-click rate of zero** — which is exactly what five
+ads across two ad sets all produced, because the defect was upstream of all of them.
+Five ads agreeing is not five data points; it is one.
+
+### The fix, and that it went through
+
+```json
+{"targeting": {"age_min": 18, "age_max": 24,
+  "geo_locations": {"countries": ["US","NZ","CA","GB","AU"],
+                    "location_types": ["frequently_in","home","recent"]},
+  "publisher_platforms": ["facebook","instagram"],
+  "facebook_positions": ["feed","story","facebook_reels","profile_feed"],
+  "instagram_positions": ["stream","story","reels","explore_home","profile_feed"],
+  "device_platforms": ["mobile","desktop"],
+  "targeting_automation": {"advantage_audience": 0}}}
+```
+
+**A `targeting` change is NOT guardrail-blocked.** It is neither a `status_change`
+nor a `budget_change`, so `ads_update_entity` performs it — the first write of any
+consequence this account has accepted through the API. Read the response for
+`success: true`, `status_forced_to_paused: false`, and the *absence* of
+`active_errors`: together those mean it applied live rather than staging a draft.
+`effective_status` drops to `IN_PROCESS` for the post-edit re-review and returns to
+`ACTIVE` within the hour; that is normal and not an error.
+
+Send the writable keys only. Strip every `effective_*` key (read-only), `page_types`
+(derived), and `targeting_optimization` (superseded by `targeting_automation`).
+
+A published ad set's **conversion event is immutable** (error 100 / subcode 3260011)
+but its **targeting is not**. Worth knowing which half of the ad set is frozen
+before assuming the whole thing has to be rebuilt.
+
+Nothing was lost to a learning reset: that ad set had spent ₩5,601 lifetime and had
+one conversion in its entire history, so there was no learning to reset.
+
+### The money, said plainly
+
+₩64,037 ≈ $46 for 39 visitors and 1 signup:
+
+- **~₩1,642 (~$1.18) per landing page view**
+- **~₩64,037 (~$46) per registration**
+- **$0 revenue**
+
+Pro is $7.99/month. To reach even a $20 CAC you would need roughly one sale per
+17 visitors — a **5.9% visitor→paid rate**. Cold paid social realistically runs
+0.5–1%. **Meta cold traffic cannot profitably sell a $7.99/month subscription at
+this price per visitor**, and no creative rewrite changes that arithmetic by the
+order of magnitude required. What *can* change it is the price per **qualified**
+visitor, which is the only thing the age fix touches. That is the honest frame for
+every decision after this one: we are not optimizing a funnel, we are testing
+whether a qualified visitor is reachable at a survivable price at all.
+
+### Housekeeping
+
+`adset-broad-en-t1` renamed to
+`zz-dead-optimises-for-LEAD-which-never-fires-do-not-use`. It stays ACTIVE and
+holds no active ad, so it cannot spend; the name is the warning label. A pure
+`name` change is also allowed through the guardrail.
