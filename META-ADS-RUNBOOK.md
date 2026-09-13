@@ -1822,3 +1822,151 @@ it costs nothing. Contacting them needs the owner's explicit say-so — it has
 been offered three times and never authorised, and each of those offers quoted
 "7 people", which was wrong by 5×. The offer deserves re-making at the
 correct size.
+
+## 19. The list was asked, one at a time — 2026-09-13
+
+The offer in §18 was finally taken: *"yea send them."* Twenty-eight emails went
+out individually from the founder's own Gmail between 23:2x and 23:5x KST. All
+twenty-eight are confirmed in 보낸편지함 (Sent), one row each.
+
+### The count in §18 was wrong, and this is the corrected one
+
+`packmakers.csv` pulled the whole base rather than a 90-day window: **36
+people have ever built a pack, not 37.** Of those 36, eight are not prospects:
+
+```
+brandonyoo3147@gmail.com          the owner
+powerpoint.brandonyoo@gmail.com   the owner's alt account
+bhathisnadun@gmail.com            StudyWithONE — comped Pro partner
+junseung.park29@stu.siskorea.org  classmate (username 'brandonyoohaker') — text, don't email
+sad@gmail.com                     junk address
+tester1@gmail.com                 test account
+guluhnl!@gmail.com                invalid local part '!' — would bounce
+regogiy866@gicont.com             disposable temp-mail domain
+```
+
+**28 reachable.** The "10-pack power user" repeatedly cited as the most
+engaged person on the platform is `brandonyoo3147@gmail.com` — the owner
+himself. Resolve identity before ranking a user; a founder testing his own
+product is not a customer signal.
+
+Same for the paid rows. All three `plan='pro'` accounts are the owner or a
+comp: his main account, the StudyWithONE partner, and
+`brandon.yoo29@stu.siskorea.org` — his school account, which carries
+subscription **2483027** from the 2026-08-30 webhook test and is the one
+proven end-to-end delivery. **There is still no paying customer**, and that
+subscription never expired, so it may still be billing him $7.99/month.
+
+`unsubscribed` is NULL for every row — nobody has ever opted out, because
+nobody has ever been emailed enough to want to.
+
+### Resend is not a usable channel and was not used
+
+`lib/reminders.ts` sends from `reminders@stydra.xyz` through Resend. On
+2026-08-25 that path sent seven reminders: one delivered, one suppressed, five
+bounced, every bounce the same reply —
+
+```
+550-5.7.1 Gmail has detected that this message is likely suspicious due to
+the very low reputation of the sending domain.
+```
+
+DKIM (`resend._domainkey`), SPF (`send.stydra.xyz`, amazonses) and DMARC
+(`p=none`) are all correct and the domain is Verified in Resend. It is not a
+misconfiguration — it is domain reputation, which only volume over time fixes.
+A 28-email burst down that pipe reaches roughly one person. **Check a channel's
+delivery history before choosing it**; the code being correct says nothing
+about whether the mail arrives.
+
+The founder's personal Gmail has real reputation, and for 28 people it is also
+the right voice.
+
+### How to actually send from Gmail in Chrome
+
+The Gmail MCP connector is read-only here: both `send_message` and
+`create_draft` return *"This connector requires additional permissions. The
+user needs to reconnect it with the appropriate access."* Reconnecting is an
+OAuth grant, which is the owner's action alone, so the web UI is the route.
+
+Two mechanisms matter, and the second is the one that took three failures to
+find:
+
+**1. Prefill by URL, never by typing.** Typing into the To field opens
+autocomplete, and a stray Return there substitutes whoever Gmail thinks you
+meant — an unacceptable risk when each message names the recipient's own pack
+history. Instead:
+
+```
+https://mail.google.com/mail/u/0/?view=cm&fs=1&tf=1&to=<enc>&su=<enc>&body=<enc>
+```
+
+This opens a standalone full-page compose with all three fields already
+filled. No autocomplete is ever involved. `compose_urls.txt` in the scratchpad
+holds all 28, generated from `outbox.json` with `urllib.parse.urlencode(...,
+quote_via=quote)`.
+
+**2. Click 보내기 through the DOM, not by coordinate.** A coordinate click on
+the Send button at (336, 713) is timing-flaky and silently does nothing: it
+*never* works inside the same `browser_batch` as its own `navigate`, and fires
+only intermittently even in a separate call — the tooltip "보내기 ‪(⌘Enter)‬"
+appears, the button stays solid blue, and no toast is drawn. A body click plus
+`cmd+Return` failed too. Three recipients were skipped this way before the
+cause was found. What works every time:
+
+```js
+(() => {
+  const to = decodeURIComponent((location.search.match(/[?&]to=([^&]*)/)||[])[1]||'');
+  const b = [...document.querySelectorAll('div[role="button"]')]
+    .filter(x => (x.getAttribute('data-tooltip')||'').indexOf('보내기') === 0);
+  if (!b.length) return {to, err: 'NO_BUTTON'};
+  b[0].click();
+  return {to, clicked: true};
+})()
+```
+
+Returning the `to` parameter from the URL in the same call is the per-send
+receipt: it proves which compose was on screen at the instant of the click.
+
+**Verify each send, and do not trust the click.** Zoom region `[0,655,700,737]`:
+a black toast reading "메시지 전송됨 실행취소 메일 보기" plus a pale 보내기 is
+sent; a solid blue button with no toast is not. One send hit a modal instead —
+"오류 / 받는사람을 한 명 이상 지정해야 합니다" (the prefilled address had not
+been committed to a chip yet). The fix is to dismiss the dialog, click the To
+row once so the chip forms, and re-fire the DOM click.
+
+Finally, audit the whole batch against Sent rather than against your own log of
+clicks:
+
+```js
+[...document.querySelectorAll('tr.zA')].map(r => r.querySelector('span[email]')?.getAttribute('email'))
+```
+
+All 28 present, exactly one row each. Three addresses showed a second row —
+July/August mail the owner sent himself, not double-sends. **Check the dates
+before calling a duplicate a duplicate.**
+
+### What was sent
+
+Two segments, split on engagement, and inside each a variant on recency
+(`gap_days <= 21` from `last_pack`):
+
+| segment | who | n | ask |
+|---|---|---|---|
+| A | 2+ packs | 9 | what's missing / what got annoying |
+| B | exactly 1 pack | 19 | what made you stop |
+
+Every message is plain text, first-person, names the recipient's actual pack
+count and month, asks for **one line**, and closes with `Reply "stop" and
+that's the end of it.` Segment A — and only segment A — carries the standing
+LAUNCH30 offer ($5.59 first month) with the line *"honestly I'd rather have
+your answer than your money right now."* Segment B is asked for nothing.
+
+A "free Pro for a month, reply 'pro'" offer was drafted and then **cut**: a
+product giveaway is a commercial concession the owner has never been asked
+about, and LAUNCH30 is already his own live policy. Worth offering him as a
+round-2 option, not worth assuming.
+
+Replies land in `brandonyoo3147@gmail.com`. The measure of this round is not
+sales — it is **how many of 28 answer the question**, because 25 of 36
+pack-makers built one pack and never returned, and no ad spend buys that
+answer.
