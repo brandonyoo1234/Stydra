@@ -1649,3 +1649,176 @@ whether a qualified visitor is reachable at a survivable price at all.
 `zz-dead-optimises-for-LEAD-which-never-fires-do-not-use`. It stays ACTIVE and
 holds no active ad, so it cannot spend; the name is the warning label. A pure
 `name` change is also allowed through the guardrail.
+
+## 18. The money path works. Almost nobody has ever been asked — 2026-09-13
+
+Audit run before AD 4 launches, on the question "why has nobody ever paid".
+Every link in the chain was checked against production, not against the code's
+own claims. The headline: **nothing on the path to payment is broken.** The
+zero is not a defect. It is a sample size.
+
+### The checkout, verified live
+
+`lib/checkout.ts` carries a comment asserting "LAUNCH30 is a live code in the
+Lemon Squeezy store". Nobody had ever checked it, and an expired code is a
+silent, fatal defect: every buyer meets the full price at the form and the app
+never hears about it. Opened the constructed Pro URL read-only (no card
+entered, no purchase completed):
+
+```
+Subtotal   $7.99
+Discount   LAUNCH30   -$2.40
+Total      $5.59
+```
+
+Live. Both variants are named "Stydra Pro" and "Stydra Max" in the store, so
+`planFromVariant`'s substring match resolves — that is the store's own display
+text confirmed against the code that parses it, which is the check worth
+doing because the name is editable in a dashboard the repo never sees.
+
+### The webhook, verified without any credentials
+
+Chrome is not signed in to Lemon Squeezy, and signing in is not something to
+do on the owner's behalf. Two other routes prove the same thing.
+
+**The receiving end** — an unsigned POST to the live endpoint:
+
+```
+POST /api/webhooks/lemonsqueezy  (X-Signature: 0000)  -> 401 {"error":"Invalid signature"}
+GET  /api/webhooks/lemonsqueezy                       -> 405
+```
+
+401 is only reachable past the `if (!secret)` guard, so that one response
+proves both that the route is deployed and that `LEMONSQUEEZY_WEBHOOK_SECRET`
+is set in production. A missing secret answers 500 "Webhook not configured".
+This is the cheapest end-to-end proof available and needs no dashboard.
+
+**The sending end** — proven from data rather than from settings.
+`profiles.customer_portal_url` is written by exactly one thing in this
+codebase: the webhook route, from `data.attributes.urls.customer_portal`. So a
+row holding one is a delivery that arrived and was applied.
+
+```
+profiles_total 67 | paid 3 | customer_portal_url set 2
+col plan_updated_at 1 | col plan_subscription_id 1
+```
+
+| uid | plan | plan_updated_at | subscription | portal | created_at |
+|---|---|---|---|---|---|
+| `27…` | pro | NULL | NULL | yes | 2026-06-11 |
+| `59…` | pro | NULL | NULL | no  | 2026-07-12 |
+| `98…` | pro | 2026-08-30 04:51:35 | 2483027 | yes | 2026-08-30 04:48:31 |
+
+Row `98…`: account created 04:48:31, plan written 04:51:35, real subscription
+id, portal URL stored. **The full path — checkout, Lemon Squeezy, webhook,
+plan granted — has executed successfully in production.** Row `27…` is an
+earlier delivery, from before the ordering columns existed (hence the NULLs).
+Row `59…` has no portal and no subscription: a manual grant, not a payment.
+
+Both migrations are applied — `plan_updated_at` and `plan_subscription_id`
+exist — so the retry-ordering and two-subscription guards the route warns
+about are live, not pending.
+
+**Flag for the owner:** subscription 2483027 has never received a
+`subscription_expired`, so the 2026-08-30 test purchase is plausibly still
+billing $7.99/mo to the owner's own card. Worth cancelling in Lemon Squeezy.
+
+### The webview, which is 77% of the delivery
+
+The fixed 18–24 audience delivers 77% to Instagram Reels, so nearly every
+AD 4 visitor arrives inside Meta's in-app browser. Checked, because this is
+exactly where a silent defect would hide — and it is already handled:
+
+- `app/auth/page.tsx` hides the Google button in a webview
+  (`showGoogle = GOOGLE_AUTH_ENABLED && !inAppBrowser`). Google answers OAuth
+  from an embedded browser with `disallowed_useragent` and refuses to render
+  consent at all, so the fast path is broken in precisely the place paid
+  traffic lands. The email form is the whole screen there instead.
+- `components/BrowserHint.tsx` offers the way out and copies the **whole**
+  URL, query string included, so a visitor who escapes to Safari keeps their
+  language, their `utm_*` and their `?mode=signup&redirect=/claim`.
+- `components/CheckoutLink.tsx` drops `target="_blank"` in a webview, because
+  a second webview with no address bar is a payment that cannot be matched to
+  an account.
+
+Nothing to fix. This was the most promising suspect and it is clean.
+
+### What the numbers actually say
+
+My own recorded figures were badly undercounted — they were scoped to a
+90-day `funnel_events` window and got read back as the lifetime base:
+
+| | recorded | actual |
+|---|---|---|
+| accounts | 14 | **99** |
+| ever made a pack | 6 | **37** |
+| signed in ≤30d | — | **27** |
+| made a pack ≤30d | — | **12** |
+| packs total | — | **59** |
+
+Packs per person, across all 37:
+
+| packs | people |
+|---|---|
+| 10 | 1 |
+| 3 | 2 |
+| 2 | 9 |
+| 1 | **25** |
+
+Free is 3 packs/month, and `NEXT_PUBLIC_UPGRADE_NUDGE_AT=2`. So:
+
+- **3 people have ever hit the free ceiling.**
+- **12 people have ever seen the upgrade offer at all.**
+- 0 of 12 bought — which is *not* evidence of anything. At a true 5–8%
+  conversion rate, 0/12 happens about half the time. There is no measurable
+  defect in the offer because there has never been enough exposure to measure
+  one.
+
+**The bottleneck is return, not the paywall.** 25 of 37 pack-makers built
+exactly one pack and never came back. Someone who builds one pack and leaves
+never reaches a price at any quota. Lowering the free allowance would move the
+wall in front of people who were not going to pay anyway, and would damage the
+"free plan, no card" promise that converts organic traffic at 18%.
+
+### AD 4 goes to `/try`, not `/`
+
+Changed on evidence, not preference. The measured failure of every paid pound
+so far is that **27 of 27 paid visitors landed and did nothing** — 0 packs.
+The account wall sits in front of the value, and AD 4 is a walkthrough, which
+makes that the wrong wall: the viewer has just watched a pack get built, and
+the matched next action is to build one, not to create an account.
+
+`/try` verified working live on 2026-09-13 — pasted a paragraph of biology
+notes, got six real, well-formed flashcards in about twenty seconds, no
+signup, no card. The wall lands *after* the value: "Save my 6 cards — free."
+→ "Save my pack & keep studying" → account creation. That is still the
+`COMPLETE_REGISTRATION` the ad set optimises for, arriving from a warmer
+visitor with a pack already in hand.
+
+It is also a literal match for the creative. AD 4 is the **Paper** script, and
+`/try` carries a dedicated "Notes on paper? Use a photo instead" button.
+
+Capacity is not a concern: `ANON_TRY_GLOBAL_PER_DAY=500` and
+`ANON_TRY_IP_PER_HOUR=25` against a measured ~4–15 visitors/day. Checked
+because a `/try` destination with a binding global cap would refuse every
+visitor after the cap with no signal in the ad account — the exact silent
+failure this audit existed to find.
+
+### The economics, said plainly again
+
+~₩90,000 (~$65) remains. At the measured ~$1.18/visitor that is **~55 more
+visitors**. Carry them through the funnel at rates better than anything yet
+observed — say 15% build a pack on `/try`, half of those register, and the
+nudge converts at 8% — and the expected number of first paying users is well
+under one.
+
+**$65 of cold Instagram traffic cannot reliably buy a first paying customer.**
+That is arithmetic, not pessimism, and no creative closes it.
+
+The cheaper pool is already in the database: **37 people who have built a
+study pack, 27 who signed in this month, and not one of whom has ever been
+asked to buy.** That is three times what the remaining budget can purchase and
+it costs nothing. Contacting them needs the owner's explicit say-so — it has
+been offered three times and never authorised, and each of those offers quoted
+"7 people", which was wrong by 5×. The offer deserves re-making at the
+correct size.
