@@ -1,6 +1,5 @@
 import {
   CONSENT_COOKIE,
-  currentPath,
   newEventId,
   readConsent,
   redactPath,
@@ -300,6 +299,43 @@ export function bootPixel(): void {
   }
 }
 
+/**
+ * This page's address as the pixel would state it: the location itself, with
+ * nothing replaced.
+ *
+ * `track` used to ask this question of `currentPath()`, which is
+ * `redactPath(location.pathname)` — and `redactPath` is idempotent, so
+ * `/pack/<id>` reached the gate already spelled `/pack/*` and
+ * `pixelMaySee("/pack/*")` is true for the same reason `pixelMaySee("/try")`
+ * is. The guard could not refuse anything: every path it was ever handed had
+ * already been made acceptable on the way in.
+ *
+ * What that defeated is the rule at the top of this file, which is the one
+ * rule here that is absolute. `fbq` posts the browser's real URL to
+ * facebook.com as `dl` whatever arguments it is given, so the id can only be
+ * kept out by not firing from a page that has one — and
+ * components/CheckoutLink.tsx fires `initiate_checkout` from the upgrade offer
+ * on app/pack/[id]/page.tsx. A free owner pressing Upgrade on their own pack
+ * sent Meta that pack's id, in a field the pixel fills in for itself. It is
+ * invisible from everywhere else in this app: the first-party row carries the
+ * redacted path exactly as intended, and tests/pixel-disclosure.test.ts checks
+ * `pixelMaySee` directly, where it has always answered correctly. Only the
+ * wiring was wrong, and the privacy notice makes the promise it broke —
+ * "never sent from a page whose address identifies one of your packs".
+ *
+ * Undefined rather than "" when there is no location to read, because
+ * undefined is what the caller treats as "do not fire" and a document that
+ * will not hand over its own pathname is not one to guess about.
+ */
+function pixelPath(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    return window.location.pathname;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The queueing stub the script above installs, as much of it as we call. */
 type Fbq = (...args: unknown[]) => void;
 
@@ -418,9 +454,11 @@ export function track(
   // has an `fbq` some other way. `navigator` is absent in a server render and
   // in the test harness, and absent reads as a person.
   if (isCrawler(typeof navigator === "undefined" ? null : navigator.userAgent)) return eventId;
-  const path = currentPath();
-  // No path means no window, which means no pixel; an id-bearing one means the
-  // request Meta would build carries somebody's pack in its `dl`.
+  // The page as Meta's own request would spell it — see `pixelPath`, and note
+  // that this deliberately is not `currentPath()`. No path means no window,
+  // which means no pixel; an id-bearing one means the request Meta would build
+  // carries somebody's pack in its `dl`.
+  const path = pixelPath();
   if (path === undefined || !pixelMaySee(path)) return eventId;
 
   if (extra.email || extra.userId) {

@@ -34,12 +34,17 @@ export async function POST(req: Request) {
   // Everything we can refuse ourselves runs before the counter moves. Seven
   // recaps a month is the cap even on Max, so a body we were never going to
   // send shouldn't take one of them.
-  let body: { notes?: unknown; title?: unknown; language?: unknown };
+  let body: { notes?: unknown; title?: unknown; language?: unknown } | null;
   try {
     body = await req.json();
   } catch {
     return unreadableBody("podcast");
   }
+  // A body of literal `null` parses fine, so the `catch` above never runs and
+  // the destructure below throws a bare 500 instead of the `{ error, code }`
+  // envelope. Its own statement, not folded into the `await`, so this route is
+  // still seen by tests/input-limits.test.ts. See app/api/chat/route.ts.
+  body ??= {};
   const { notes, language } = body;
 
   const oversize = checkText(notes, MAX_PACK_TEXT_CHARS, "notes");

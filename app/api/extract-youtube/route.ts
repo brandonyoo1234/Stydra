@@ -123,18 +123,35 @@ export async function POST(req: Request) {
 
   // A URL we can't even parse never reaches a transcript provider, so it is
   // checked before the limiter logs a usage row.
-  let body;
+  let body: { url?: unknown; language?: unknown } | null;
   try {
     body = await req.json();
   } catch {
     return unreadableBody("youtube");
   }
-  const { url, language } = body;
+  const { url, language } = body ?? {};
   // The language the answer is for. Every other call /upload makes carries it;
   // this one didn't, so the transcript was fetched for nobody in particular
   // and English got the benefit of the doubt.
   const locale = coerceLocale(language);
-  if (!url) return NextResponse.json({ error: "No URL provided", code: "bad_request" }, { status: 400 });
+  // Typed, not just truthy. `extractVideoId` calls `url.match`, so anything
+  // truthy that isn't a string — `{}`, `["…"]`, a number — walked past `!url`
+  // and threw a TypeError out of POST, which the platform answers with a bare
+  // 500 instead of the `{ error, code }` this route is supposed to speak. This
+  // was the one field in the API that reached a String method without being
+  // proved a string first; every other route gets there through `checkText` in
+  // lib/input-limits.ts, which takes `unknown` precisely so it can refuse a
+  // non-string rather than trust one. A body of literal `null` parses to `null`
+  // and used to throw on the destructure a line above, for the same reason and
+  // with the same result, so it is read through `?? {}`.
+  //
+  // Both reuse the `bad_request` a missing URL already answered rather than
+  // adding a code: `errors.badRequest` is "the route couldn't parse the body",
+  // which is what a URL that isn't a string is, and no real client can send
+  // one — /upload posts `youtubeUrl` from a text input.
+  if (typeof url !== "string" || !url.trim()) {
+    return NextResponse.json({ error: "No URL provided", code: "bad_request" }, { status: 400 });
+  }
 
   const videoId = extractVideoId(url);
   if (!videoId) return NextResponse.json({ error: "Invalid YouTube URL", code: "bad_youtube_url" }, { status: 400 });

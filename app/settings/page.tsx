@@ -701,8 +701,23 @@ export default function SettingsPage() {
           </div>
 
           <label htmlFor="settings-username" className="label mb-1.5 block">{t("settings.username")}</label>
+          {/* `min-w-0` on the three field-and-button rows in this screen, here
+              and twice below, is the thing that keeps the button inside the
+              panel. A flex item's `min-width` is `auto`, which means `flex-1`
+              buys it a share of the *spare* space but never permission to go
+              under its own min-content width — and a text input's min-content
+              width is the browser's default `size` of about twenty characters,
+              201px here. Add an eight-pixel gap and a button, and the row needs
+              more than the 277px the panel gives it: the button is laid out
+              past the row's right edge, painted across the panel's border and
+              54px into the margin beside it, with five of those off the side of
+              a 375px phone. Which button depends on the word in it, so this was
+              invisible in English ("Save", "Update") and broke in German
+              ("Aktualisieren"). Every other flex-1 input in the app already
+              carries this — see app/dashboard/page.tsx:1266 — these three were
+              the ones that missed it. */}
           <div className="flex gap-2">
-            <div className="flex items-center flex-1 rounded-lg overflow-hidden"
+            <div className="min-w-0 flex items-center flex-1 rounded-lg overflow-hidden"
               style={{ background: S.bg, border: `1px solid ${S.border}` }}>
               <span className="px-3 text-sm" style={{ color: S.muted }}>@</span>
               <input type="text" id="settings-username" value={newUsername}
@@ -712,7 +727,7 @@ export default function SettingsPage() {
                 {...soleFieldError(usernameMsg, "settings-username", "settings-username-msg")}
                 onChange={(e) => { setNewUsername(e.target.value.toLowerCase()); setUsernameMsg(null); }}
                 onKeyDown={(e) => { if (isSubmitEnter(e)) void updateUsername(); }}
-                className="flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
+                className="min-w-0 flex-1 py-2.5 pr-3 text-sm bg-transparent outline-none"
                 style={{ color: S.text }} />
             </div>
             <button onClick={() => void updateUsername()} disabled={savingUsername || newUsername === username}
@@ -747,7 +762,7 @@ export default function SettingsPage() {
               {...soleFieldError(emailMsg, "settings-email", "settings-email-msg")}
               onChange={(e) => { setNewEmail(e.target.value); setEmailMsg(null); }}
               onKeyDown={(e) => { if (isSubmitEnter(e)) void updateEmail(); }}
-              className="flex-1 rounded-lg px-3 py-2.5 text-sm outline-none"
+              className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
             <button onClick={() => void updateEmail()} disabled={savingEmail || newEmail === email}
               className="px-4 py-2 btn-glow text-sm disabled:opacity-50"
@@ -791,7 +806,7 @@ export default function SettingsPage() {
               enterKeyHint="go"
                 onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMsg(null); }}
                 placeholder={t("settings.confirmPasswordPlaceholder")}
-                className="flex-1 rounded-lg px-3 py-2.5 text-sm outline-none"
+                className="min-w-0 flex-1 rounded-lg px-3 py-2.5 text-sm outline-none"
                 style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
               <button type="submit" disabled={savingPassword || !newPassword || !currentPassword}
                 className="px-4 py-2 btn-glow text-sm disabled:opacity-50"

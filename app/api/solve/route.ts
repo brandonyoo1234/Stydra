@@ -26,12 +26,17 @@ export async function POST(req: Request) {
 
   // Everything we can reject ourselves goes first. A free account gets five
   // solves a month, and refusing a photo for its format shouldn't cost one.
-  let parsed: { imageBase64?: unknown; mimeType?: unknown; language?: unknown };
+  let parsed: { imageBase64?: unknown; mimeType?: unknown; language?: unknown } | null;
   try {
     parsed = await req.json();
   } catch {
     return unreadableBody("solve");
   }
+  // A body of literal `null` parses fine, so the `catch` above never runs and
+  // the destructure below throws a bare 500 instead of the `{ error, code }`
+  // envelope. Its own statement, not folded into the `await`, so this route is
+  // still seen by tests/input-limits.test.ts. See app/api/chat/route.ts.
+  parsed ??= {};
   const { imageBase64, mimeType, language } = parsed;
   const langNote = languageInstruction(language);
   // The name on its own, for the one sentence that has to say which half of the

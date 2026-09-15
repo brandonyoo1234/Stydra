@@ -588,9 +588,13 @@ const fr: Dictionary = {
     loadError: "Nous n’avons pas pu charger ce paquet pour le moment. Le lien est sans doute valide — réessayez dans un instant.",
     goToStydra: "Aller sur Stydra",
     sharedPack: "Paquet de révision partagé",
+    // Le participe s’accorde avec « carte(s) » : la forme `one` disait déjà
+    // « partagée », donc le pluriel doit dire « partagées ». Ni le type
+    // Dictionary ni le test de placeholders ne voient ça — les deux formes
+    // sont des chaînes valides contenant {count}.
     gateMeta: {
       one: "{count} carte · partagée avec vous sur Stydra",
-      other: "{count} cartes · partagé avec vous sur Stydra",
+      other: "{count} cartes · partagées avec vous sur Stydra",
     },
     gateBlurb: "Connectez-vous pour voir ce paquet. Créer un compte gratuit prend environ 30 secondes — sans carte bancaire — et vous pourrez réviser ce paquet et créer les vôtres.",
     createFreeAccount: "Créer un compte gratuit",

@@ -507,9 +507,17 @@ test("no document freezes a count that the next commit moves", () => {
   //
   // A count starts with a digit. `[\d,]+` on its own also matched the bare
   // comma in "eslint, tests", which is a list, not a number.
+  //
+  // And a count starts a number, which is the second false positive this
+  // pattern collected. `\b` matches between the hyphen and the `30` of
+  // "2026-08-30", so the runbook's sentence about a test purchase on a date
+  // read as a claim that there are thirty tests, and the suite went red on a
+  // line that states no count at all. The lookbehind says the digits have to
+  // begin the number rather than end one: "30 commits" still matches, the tail
+  // of a date no longer does.
   const frozen: string[] = [];
   for (const [name, text] of docs()) {
-    for (const m of text.matchAll(/\b\d[\d,]* (?:commits?|files?|tests?)\b/g)) {
+    for (const m of text.matchAll(/(?<![\d,.-])\d[\d,]* (?:commits?|files?|tests?)\b/g)) {
       frozen.push(`${name}: "${m[0]}"`);
     }
   }

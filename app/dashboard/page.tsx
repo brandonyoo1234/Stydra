@@ -952,16 +952,42 @@ export default function Dashboard() {
                   // took the name down to 2.47:1. A locked achievement is the
                   // half of this strip that is meant to be read: it is the
                   // thing a student has not done yet.
+                  // `relative` is load-bearing, not decoration. The `sr-only`
+                  // span below is `position: absolute`, and until this every
+                  // ancestor up to <body> was static — so its containing block
+                  // was the page itself, not the strip, and an absolutely
+                  // positioned box whose containing block sits outside an
+                  // `overflow` ancestor is not clipped by it. Fourteen of them
+                  // laid out along a 1026px row therefore stretched the
+                  // *document* to 1032px on a 375px phone: the whole dashboard
+                  // scrolled 657px sideways into blank space, because six
+                  // invisible one-pixel words were parked out there.
+                  // components/StudyHeatmap.tsx does the same thing correctly
+                  // for its month labels; this is that idiom, applied here.
                   <div key={a.id}
                     title={`${title} — ${desc}`}
-                    className="shrink-0 w-16 sm:w-20 rounded-lg p-2.5 flex flex-col items-center gap-1 text-center"
+                    className="relative shrink-0 w-16 sm:w-20 rounded-lg p-2.5 flex flex-col items-center gap-1 text-center"
                     style={{
                       background: unlocked ? "color-mix(in srgb, var(--primary) 12%, var(--bg))" : S.bg,
                       border: `1px solid ${unlocked ? S.primary : S.border}`,
                     }}>
                     <Icon name={unlocked ? a.icon : "lock"} size={24} weight={unlocked ? 1.7 : 1.5}
                       style={{ color: unlocked ? S.primary : S.muted }} />
-                    <span className="text-[9px] leading-tight font-medium" style={{ color: unlocked ? S.accent : S.muted }}>
+                    {/* `wrap-anywhere` and not `break-words`: the tile is 64px
+                        wide and a badge name is a single word in half the
+                        languages we ship, so "Wissensspeicher" is 76px of text
+                        with nowhere to break in a 44px content box. The
+                        inherited `overflow-wrap: break-word` from globals.css
+                        does not save it — that property is defined not to change
+                        an element's min-content width, and this span is a
+                        centred column-flex item, so it is *sized* to that width
+                        and then has no line to overflow. It painted straight
+                        across the tile's own border and into the gap beside it.
+                        `anywhere` is the one value that does shrink min-content,
+                        and like `break-word` it only ever breaks a word that
+                        cannot fit on a line of its own — so every name that fits
+                        today is untouched. */}
+                    <span className="wrap-anywhere text-[9px] leading-tight font-medium" style={{ color: unlocked ? S.accent : S.muted }}>
                       {title}
                     </span>
                     {/* Locked was carried by the padlock, the grey and the

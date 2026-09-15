@@ -58,6 +58,22 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("chat");
   }
+  // A body of the four characters `null` is not a parse failure: `req.json()`
+  // hands back the value `null`, the `catch` above never runs, and the
+  // destructure below throws "Cannot destructure property ... as it is null"
+  // out of POST. The platform answers a thrown POST with a bare 500, so a
+  // malformed request gets neither the status nor the `{ error, code }`
+  // envelope AGENTS.md says every route here speaks, and the client is left
+  // with no `code` to translate. A non-object that isn't nullish (`5`, `"x"`,
+  // `[]`) already destructures to undefined fields and falls out through the
+  // checks below, so nullish is the only hole.
+  //
+  // Written as its own statement rather than folded into the line above
+  // because tests/input-limits.test.ts:165 finds the routes that read a body
+  // by matching `= await req.json()` exactly — put anything between the `=`
+  // and the `await` and the route stops being audited for unbounded fields
+  // reaching a prompt, which is a far more expensive thing to lose than this.
+  body ??= {};
   const { message, packs, history, language, voiceMode, lectureMode } = body;
 
   const badMessage = checkText(message, MAX_MESSAGE_CHARS, "message");

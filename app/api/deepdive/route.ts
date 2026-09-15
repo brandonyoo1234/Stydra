@@ -31,6 +31,11 @@ export async function POST(req: Request) {
   } catch {
     return unreadableBody("deepdive");
   }
+  // A body of literal `null` parses fine, so the `catch` above never runs and
+  // the destructure below throws a bare 500 instead of the `{ error, code }`
+  // envelope. Its own statement, not folded into the `await`, so this route is
+  // still seen by tests/input-limits.test.ts. See app/api/chat/route.ts.
+  body ??= {};
   const { topics, language } = body;
 
   const oversize = checkText(topics, MAX_TOPICS_CHARS, "topics");

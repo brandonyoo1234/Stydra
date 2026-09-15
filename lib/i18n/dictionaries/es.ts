@@ -588,9 +588,13 @@ const es: Dictionary = {
     loadError: "No hemos podido cargar este mazo ahora mismo. El enlace seguramente esté bien — inténtalo de nuevo en un momento.",
     goToStydra: "Ir a Stydra",
     sharedPack: "Mazo de estudio compartido",
+    // El participio concuerda con «tarjeta(s)», no con un sujeto masculino
+    // implícito: la forma `one` ya decía «compartida», así que la plural tiene
+    // que decir «compartidas». Ni el tipo Dictionary ni la prueba de
+    // marcadores ven esto — las dos formas son cadenas válidas con {count}.
     gateMeta: {
       one: "{count} tarjeta · compartida contigo en Stydra",
-      other: "{count} tarjetas · compartido contigo en Stydra",
+      other: "{count} tarjetas · compartidas contigo en Stydra",
     },
     gateBlurb: "Inicia sesión para ver este mazo. Crear una cuenta gratis lleva unos 30 segundos — sin tarjeta — y podrás estudiar este mazo y crear los tuyos.",
     createFreeAccount: "Crear cuenta gratis",
