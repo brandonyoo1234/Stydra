@@ -1013,13 +1013,21 @@ function MobileAISheet({ tutor, open, onClose }: {
             </div>
           )}
           <div className="flex gap-2">
+            {/* `min-w-0`, because an `<input>` is the one flex item that does not
+                shrink on its own. Its `min-width: auto` floors it at the
+                intrinsic width of its `size` attribute — 220px here, against the
+                188px this row has left once the microphone and Send are
+                measured — so the row laid itself out 328px wide inside 296px of
+                sheet and pushed Send to right=340 on a 320px phone. The sheet
+                clips at its own edge, so 20px of the button a student presses to
+                ask anything was simply not on the screen. */}
             <input ref={inputRef} type="text" value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => isSubmitEnter(e) && sendMessage()}
               enterKeyHint="send"
               aria-label={t("tutor.askAnything")}
               placeholder={listening ? t("tutor.listening") : t("tutor.askAnything")}
-              className="flex-1 rounded-lg px-3 py-3 text-sm outline-none"
+              className="min-w-0 flex-1 rounded-lg px-3 py-3 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${listening ? "var(--primary)" : S.border}`, color: S.text }} />
             <button
               onClick={listening ? stopListening : startListening}

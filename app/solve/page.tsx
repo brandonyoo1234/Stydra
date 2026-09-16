@@ -622,10 +622,19 @@ export default function SolvePage() {
 
             <div className="panel p-4">
               <p className="label mb-2">{t("solve.worksWith")}</p>
+              {/* Two `min-w-0`s and a break, because these eight labels are
+                  translated. A grid item and a flex item both floor themselves
+                  at their own min-content, which for a subject list is the
+                  longest single word in it — and German’s is
+                  “Naturwissenschaftliche”, wider on its own than the 116px
+                  column a 320px phone leaves here. Unfloored, it pushed the
+                  whole document to 339px and every screen on this route
+                  scrolled 19px sideways into nothing. */}
               <div className="grid grid-cols-2 gap-2">
                 {[t("solve.w1"), t("solve.w2"), t("solve.w3"), t("solve.w4"), t("solve.w5"), t("solve.w6"), t("solve.w7"), t("solve.w8")].map((s) => (
-                  <div key={s} className="flex items-center gap-2 text-sm" style={{ color: S.muted }}>
-                    <Icon name="check" size={16} weight={2.25} style={{ color: S.primary }} /> {s}
+                  <div key={s} className="flex min-w-0 items-center gap-2 text-sm" style={{ color: S.muted }}>
+                    <Icon name="check" size={16} weight={2.25} style={{ color: S.primary }} />
+                    <span className="min-w-0 wrap-anywhere">{s}</span>
                   </div>
                 ))}
               </div>

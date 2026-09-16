@@ -1106,14 +1106,21 @@ function UploadForm() {
               </div>
             )}
 
-            <div className="flex gap-2 mb-6">
+            {/* Wraps, because these labels are translated and this row is 288px
+                wide on a 320px phone. Unwrapped, the tabs shrink to min-content
+                and break mid-label — two lines in English, three in French and
+                Japanese — and German is wider than even that floor, so the last
+                tab painted past the viewport and the whole page scrolled
+                sideways into nothing. A second row is the cheaper thing to
+                spend; `whitespace-nowrap` is what makes the row take it. */}
+            <div className="flex flex-wrap gap-2 mb-6">
               {([
                 { key: "text", label: t("upload.tabNotes") },
                 { key: "pdf", label: t("uploads.tabFile") },
                 { key: "youtube", label: t("upload.tabYoutube") },
               ] as const).map((m) => (
                 <button key={m.key} onClick={() => { setMode(m.key); setError(null); }}
-                  className={`${mode === m.key ? "btn-glow" : "btn-ghost"} px-4 py-2 text-sm`}>
+                  className={`${mode === m.key ? "btn-glow" : "btn-ghost"} px-4 py-2 text-sm whitespace-nowrap`}>
                   {m.label}
                 </button>
               ))}

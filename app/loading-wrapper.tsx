@@ -143,10 +143,13 @@ function BottomNav({
   // the same accepted tradeoff as the rest of the chrome.
   const items = [...NAV_ITEMS, plan !== "free" ? TUTOR_ITEM : UPGRADE_ITEM];
 
-  // One column per tab plus one for the theme picker, which rides in the bar
-  // as a sixth cell rather than a link. Six columns on every plan now that
-  // free has the upgrade tab where paid has the tutor.
-  const cols = items.length + 1;
+  // The theme picker rides in this bar as a sixth cell rather than a link, and
+  // it is the one cell that is not a tab: its pill is an intrinsic 56px — a
+  // dot, a caret and their padding, not one of which shrinks. An equal sixth of
+  // a 320px phone is 53.3px, so the pill hung 1.3px past the edge of the screen
+  // and got its right border clipped by the bezel. So the tabs share what is
+  // left and the picker is measured by its own content; the labels truncate
+  // into whatever that leaves them, which is what they already did here.
 
   return (
     // Named, because this is the second <nav> on every screen it appears on —
@@ -156,7 +159,8 @@ function BottomNav({
     <nav aria-label={t("nav.sections")}
       className="fixed bottom-0 left-0 right-0 z-30 md:hidden bottom-nav"
       style={{ background: S.surface, borderTop: `1px solid ${S.border}` }}>
-      <div className="grid h-14" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className="grid h-14"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr)) auto` }}>
         {items.map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           return (
@@ -203,8 +207,11 @@ function BottomNav({
             </Link>
           );
         })}
-        {/* Theme switcher tab — mobile (popover opens upward) */}
-        <div className="flex flex-col items-center justify-center gap-0.5">
+        {/* Theme switcher tab — mobile (popover opens upward). The padding is
+            the pill's gutter: its track is sized to the pill exactly, so
+            without this the pill's border sits flush against the edge of the
+            screen. */}
+        <div className="flex flex-col items-center justify-center gap-0.5 px-1">
           <ThemePicker dropUp />
         </div>
       </div>

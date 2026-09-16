@@ -164,8 +164,18 @@ export function InstallPrompt() {
       {/* A banner, not a dialog: nothing is behind it, focus is not moved into it
           and Escape does not close it. Calling it a dialog told a screen reader to
           expect all three. */}
+      {/* It wraps, because four things share 264px on a 320px phone and only
+          one of them is text. The icon, the Install button and the dismiss
+          cross are all `shrink-0` and rightly so — each is already its own
+          minimum — which left the words with whatever remained: a 59.6px
+          column, and `overflow-wrap: break-word` in app/globals.css then did
+          the only thing left to it and broke "schnelleren" across two lines.
+          Seven lines of hint, a banner 189.5px tall, and a quarter of the
+          screen spent on an offer. Wrapped, the sentence gets 210px and two
+          lines; the buttons travel together on a second row rather than one at
+          a time, because they wrap by the group's width and not their own. */}
       <div
-        className="pointer-events-auto rounded-xl p-4 flex items-center gap-3"
+        className="pointer-events-auto rounded-xl p-4 flex flex-wrap items-center gap-3"
         style={{
           background: S.surface,
           border: `1px solid ${S.border}`,
@@ -176,7 +186,11 @@ export function InstallPrompt() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
         <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-lg shrink-0" />
-        <div className="flex-1 min-w-0">
+        {/* `basis-40` is the width below which this is not worth wrapping for:
+            asked for 160px the row cannot seat the buttons beside it and puts
+            them on their own line, and the `flex-1` then hands the whole of
+            the first line back to the words. */}
+        <div className="flex-1 basis-40 min-w-0">
           <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pwa.getTheApp")}</p>
           <p className="text-xs leading-snug" style={{ color: S.muted }}>
             {isIOS
@@ -184,22 +198,29 @@ export function InstallPrompt() {
               : t("pwa.installHint")}
           </p>
         </div>
-        {!isIOS && (
+        {/* One box, so Install and the cross break to the next line together and
+            the cross is never left stranded on a row of its own. `ml-auto` is
+            what keeps them against the right edge once they get there; on a
+            line they share with the text it is inert, because `flex-1` has
+            already taken the free space it would have eaten. */}
+        <div className="flex shrink-0 items-center gap-3 ml-auto">
+          {!isIOS && (
+            <button
+              onClick={install}
+              className="btn-glow px-4 py-2 text-xs shrink-0"
+            >
+              {t("pwa.install")}
+            </button>
+          )}
           <button
-            onClick={install}
-            className="btn-glow px-4 py-2 text-xs shrink-0"
+            onClick={dismiss}
+            aria-label={t("common.dismiss")}
+            className="shrink-0 h-7 w-7 rounded-lg flex items-center justify-center text-sm"
+            style={{ color: S.muted, border: `1px solid ${S.border}` }}
           >
-            {t("pwa.install")}
+            <Icon name="x" size={16} weight={2} />
           </button>
-        )}
-        <button
-          onClick={dismiss}
-          aria-label={t("common.dismiss")}
-          className="shrink-0 h-7 w-7 rounded-lg flex items-center justify-center text-sm"
-          style={{ color: S.muted, border: `1px solid ${S.border}` }}
-        >
-          <Icon name="x" size={16} weight={2} />
-        </button>
+        </div>
       </div>
     </div>
   );
