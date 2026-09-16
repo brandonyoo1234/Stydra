@@ -114,5 +114,16 @@ export function Confetti({
   }, [fire]);
 
   if (!fire) return null;
-  return <canvas ref={canvasRef} className="fixed inset-0 z-[100] pointer-events-none" aria-hidden />;
+  // `h-full w-full`, because `inset-0` does not size a canvas. An absolutely
+  // positioned *replaced* element with `left: 0; right: 0` and `width: auto`
+  // takes its intrinsic width — for a canvas, its `width` attribute — rather
+  // than stretching to its containing block. That attribute is set to
+  // `innerWidth * dpr` a few lines up, so on any 2x phone the element laid
+  // itself out at 640x1624 CSS pixels over a 320x812 screen: the buffer mapped
+  // to CSS pixels one for one, the burst drew at twice its size, and the right
+  // half of every celebration in the app was off the side of the screen. At
+  // dpr 1 the attribute happens to equal the viewport, which is why a desktop
+  // never showed it. Sized here, the buffer is the viewport again in the
+  // coordinates `ctx.scale(dpr, dpr)` already assumes.
+  return <canvas ref={canvasRef} className="fixed inset-0 h-full w-full z-[100] pointer-events-none" aria-hidden />;
 }
