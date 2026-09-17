@@ -1387,6 +1387,7 @@ const pt: Dictionary = {
       placeholder: "Cole alguns parágrafos — anotações de aula, um trecho do livro, um artigo…",
       cta: "Criar meus 6 flashcards",
       building: "Criando…",
+      moreCta: "Crie mais pacotes de graça — crie uma conta",
       trustLine: "Não guardamos o que você cola aqui — vai só para a IA que cria seus flashcards. {privacy}",
       sampleCta: "Sem anotações à mão? Veja funcionar com anotações de exemplo",
       photoCta: "Anotações no papel? Use uma foto",

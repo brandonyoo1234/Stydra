@@ -1340,6 +1340,7 @@ const zh: Dictionary = {
       placeholder: "粘贴几段内容——课堂笔记、课本的一节、一篇文章…",
       cta: "生成我的 6 张抽认卡",
       building: "生成中…",
+      moreCta: "免费生成更多学习包——创建账户",
       trustLine: "你粘贴在这里的内容我们不会留存——它只会发给生成你卡片的 AI。{privacy}",
       sampleCta: "手头没有笔记？先用示例笔记看看效果",
       photoCta: "笔记在纸上？改用照片",

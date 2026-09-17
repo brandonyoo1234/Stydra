@@ -1485,6 +1485,7 @@ const ko: Dictionary = {
       placeholder: "몇 문단을 붙여 넣어 보세요 — 강의 필기, 교재 한 절, 기사 등…",
       cta: "내 플래시카드 6장 받기",
       building: "만드는 중…",
+      moreCta: "무료로 팩 더 만들기 — 계정 만들기",
       trustLine: "여기에 붙여 넣은 내용은 보관하지 않습니다 — 카드를 만드는 AI에만 전달됩니다. {privacy}",
       sampleCta: "지금 필기가 없나요? 예시 필기로 어떻게 되는지 보기",
       photoCta: "필기가 종이에 있나요? 사진으로 넣기",

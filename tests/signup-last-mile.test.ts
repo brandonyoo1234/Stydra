@@ -459,7 +459,10 @@ test("a student who already has an account is not sent to sign up for one", () =
   // The one route that ends at /claim. Spelled `signupPath("/claim")` now
   // rather than written out as a query string, but it is the same handoff: the
   // button that promises this pack will be waiting inside the new account.
-  const at = demo.indexOf('signupPath("/claim")');
+  // Searched from the page's own component: MoreCta, above it, holds the same
+  // handoff for the spent demo, and the last test below holds that one to its
+  // usage instead.
+  const at = demo.indexOf('signupPath("/claim")', demo.indexOf("export default function "));
   assert.ok(at > 0, "the signup handoff moved");
   const panel = demo.lastIndexOf("{hasPack && (", at);
   assert.ok(panel > 0 && panel < at, "the save panel moved");
@@ -563,7 +566,7 @@ test("no exit from the demo names the sign-in form outright", () => {
   // otherwise take its link out of this test by disappearing from it.
   assert.deepEqual(
     [...helpers].sort(),
-    ["UploadNudge"],
+    ["MoreCta", "UploadNudge"],
     "a component of this page holds an /auth link and this test does not know about it",
   );
   for (const name of helpers) {

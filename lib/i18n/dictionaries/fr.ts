@@ -1390,6 +1390,7 @@ const fr: Dictionary = {
       placeholder: "Collez quelques paragraphes — notes de cours, un chapitre, un article…",
       cta: "Créer mes 6 cartes",
       building: "Création…",
+      moreCta: "Créez d’autres packs gratuitement — ouvrez un compte",
       trustLine: "Nous ne conservons pas ce que vous collez ici — cela va uniquement à l’IA qui crée vos cartes. {privacy}",
       sampleCta: "Pas de notes sous la main ? Voyez-le fonctionner sur des notes d’exemple",
       photoCta: "Des notes sur papier ? Utilisez une photo",

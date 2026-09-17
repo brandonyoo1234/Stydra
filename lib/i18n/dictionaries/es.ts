@@ -1387,6 +1387,7 @@ const es: Dictionary = {
       placeholder: "Pega unos párrafos — apuntes de clase, una sección del libro, un artículo…",
       cta: "Crear mis 6 tarjetas",
       building: "Creando…",
+      moreCta: "Crea más packs gratis — abre una cuenta",
       trustLine: "No guardamos lo que pegas aquí — solo va a la IA que crea tus tarjetas. {privacy}",
       sampleCta: "¿No tienes apuntes a mano? Míralo funcionar con apuntes de ejemplo",
       photoCta: "¿Apuntes en papel? Usa una foto",

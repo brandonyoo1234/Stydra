@@ -165,8 +165,12 @@ const SAMPLE_CARD_MS = 550;
  * It also marks the link as signup, which is why the three buttons that make
  * an account use it and the nav's "log in" doesn't: /auth reads the mark to
  * pick its heading and which of its two buttons Enter presses.
+ *
+ * `&draft=try` because /claim's own lost landing carries it: whatever of the
+ * paste this browser did keep goes back in the box, and a draft that isn't
+ * there reads as nothing (app/upload/page.tsx `draftCarried`).
  */
-const CARRY_LOST_SIGNUP = signupPath("/upload?carry=lost");
+const CARRY_LOST_SIGNUP = signupPath("/upload?carry=lost&draft=try");
 // The same mark, for the line under the footnote that names what the demo
 // can't read. /upload is where a PDF or a photo goes.
 const UPLOAD_SIGNUP = signupPath("/upload");
@@ -279,6 +283,39 @@ function UploadNudge({ className }: { className: string }) {
           ),
         )}
     </p>
+  );
+}
+
+/**
+ * The primary button once a stranger's one demo is on screen.
+ *
+ * "Get my 6 flashcards" stayed pressable after the pack arrived, and a second
+ * press could only be refused: the demo is one pack per visitor, so the route
+ * answers `demo_ip_used` and the page puts a red line under a box that had
+ * looked ready. This stands where that button stood and offers the way on.
+ *
+ * /claim, because the account carries the pack on screen into its library —
+ * the same handoff as the save panel's button. A browser that refused the
+ * stash has nothing for /claim to find, so there the press scrolls down to the
+ * panel instead, which tells them to copy the cards before anything else.
+ */
+function MoreCta({ carryBlocked, onBlocked }: { carryBlocked: boolean; onBlocked: () => void }) {
+  const carry = useCampaignCarry();
+  const { t } = useI18n();
+  if (carryBlocked) {
+    return (
+      <button type="button" onClick={onBlocked} className="btn-glow w-full sm:w-auto px-5 py-3 text-sm">
+        {t("growth.try.moreCta")}
+      </button>
+    );
+  }
+  return (
+    <Link
+      href={carry(signupPath("/claim"))}
+      className="btn-glow inline-block w-full sm:w-auto px-5 py-3 text-center text-sm"
+    >
+      {t("growth.try.moreCta")}
+    </Link>
   );
 }
 
@@ -1692,6 +1729,15 @@ export default function TryPage() {
               for onto the second screen. The sentence still gets said, on the
               same screen, immediately under the pair — see below. */}
           <div className="mt-4">
+            {/* A stranger's one demo is spent once its pack is on screen — see
+                MoreCta. Not while it streams: the button is saying "Building…"
+                then, and it is still the press that is running. */}
+            {!accountId && realPackOnScreen && !streaming ? (
+              <MoreCta
+                carryBlocked={carryBlocked}
+                onBlocked={() => askRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "center" })}
+              />
+            ) : (
             <button
               onClick={() => void generate()}
               /* `mounted` is the whole of it — see the value above. The empty
@@ -1704,6 +1750,7 @@ export default function TryPage() {
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
+            )}
             {/* A button under the one it stands in for, where the 12px link in
                 the label row used to be. Most of the visitors an ad sends have
                 no notes in their pocket, and the primary button is disabled on

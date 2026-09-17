@@ -1389,6 +1389,7 @@ const de: Dictionary = {
       placeholder: "Füge ein paar Absätze ein — Vorlesungsnotizen, ein Buchkapitel, einen Artikel…",
       cta: "Meine 6 Karteikarten holen",
       building: "Wird erstellt…",
+      moreCta: "Mehr Pakete kostenlos erstellen — Konto anlegen",
       trustLine: "Was du hier einfügst, behalten wir nicht — es geht nur an die KI, die deine Karten erstellt. {privacy}",
       sampleCta: "Keine Notizen zur Hand? Sieh dir an, wie es mit Beispielnotizen funktioniert",
       photoCta: "Notizen auf Papier? Nimm stattdessen ein Foto",

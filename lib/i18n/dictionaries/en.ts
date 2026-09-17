@@ -1662,6 +1662,9 @@ const en = {
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
       cta: "Get my 6 flashcards",
       building: "Building…",
+      // In place of `cta` once this stranger's one demo is on screen: a second
+      // press could only be refused (demo_ip_used), so it offers the way on.
+      moreCta: "Make more packs free — create an account",
       trustLine: "We don’t keep what you paste here — it only goes to the AI that builds your cards. {privacy}",
       sampleCta: "No notes on you? See it work on sample notes",
       photoCta: "Notes on paper? Use a photo instead",
