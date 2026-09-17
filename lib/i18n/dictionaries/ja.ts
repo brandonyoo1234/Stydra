@@ -695,6 +695,7 @@ const ja: Dictionary = {
     dangerZone: "危険ゾーン",
     dangerBlurb: "アカウントとすべてのデータを完全に削除します。これは元に戻せません。",
     cancelBillingFirst: "アカウントを削除しても Stydra のサブスクリプションは解約されません。削除後はここから請求ページに入れなくなります。契約中の場合は、先に解約してください：",
+    deleteOnceCancelled: "解約済み、または契約していない場合は、もう一度「はい、すべて削除」を押すとアカウントが削除されます。",
     deleteMyAccount: "アカウントを削除",
     leaveReasonPrompt: "去る前に——もっとうまくできたことはありますか？",
     optional: "（任意）",

@@ -420,8 +420,8 @@ function helperExits(src: string): { at: number; label: string }[] {
  * file means by "the charge" and is right for them: they ask what has to happen
  * *before* the limiter is consulted. This asks the opposite question, and the
  * limiter's own 429 is the one refusal in the app that provably costs nothing —
- * see meterRequest, which answers `burst` and `month` with `logged: false` and
- * returns before it inserts the row. Measuring from the call site would file
+ * enforceRateLimit gives back the row it counted the refused request with
+ * before it answers. Measuring from the call site would file
  * that 429 as a counted attempt nobody handed back, which is backwards, and
  * would put an unearned entry in every one of the thirteen metered routes.
  */

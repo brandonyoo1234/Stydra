@@ -24,10 +24,15 @@ let usageCount = 0;
 let mode: "ok" | "outage" | "no-rows" = "ok";
 let lastPath = "";
 let lastAuth = "";
+/** The usage count once a row is written: another request landing in between. */
+let usageAfterInsert: number | null = null;
+/** Every request the stub answered, as "METHOD path". */
+const calls: string[] = [];
 
 const server: Server = createServer((req, res) => {
   lastPath = req.url ?? "";
   lastAuth = req.headers.authorization ?? "";
+  calls.push(`${req.method} ${lastPath}`);
 
   if (mode === "outage") {
     res.writeHead(500, { "Content-Type": "application/json" });
@@ -38,6 +43,7 @@ const server: Server = createServer((req, res) => {
     profileRows = [];
   }
   if (lastPath.includes("api_usage")) {
+    if (req.method === "POST" && usageAfterInsert !== null) usageCount = usageAfterInsert;
     // An exact head-count: PostgREST puts the total in Content-Range.
     res.writeHead(200, { "Content-Type": "application/json", "Content-Range": `0-0/${usageCount}` });
     res.end("[]");
@@ -54,6 +60,7 @@ let enforcePlanFeature: Limiter["enforcePlanFeature"];
 let enforceGenerateQuota: Limiter["enforceGenerateQuota"];
 let enforceSolveQuota: Limiter["enforceSolveQuota"];
 let enforcePodcastQuota: Limiter["enforcePodcastQuota"];
+let enforceRateLimit: Limiter["enforceRateLimit"];
 
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -61,7 +68,9 @@ before(async () => {
   // Set before the import: the module reads these when it builds a client.
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "stub-key";
-  ({ enforcePlanFeature, enforceGenerateQuota, enforceSolveQuota, enforcePodcastQuota } =
+  // So a refund reaches this stub too, rather than stopping at a missing key.
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "stub-service-key";
+  ({ enforcePlanFeature, enforceGenerateQuota, enforceSolveQuota, enforcePodcastQuota, enforceRateLimit } =
     await import("../lib/rate-limit"));
 });
 
@@ -77,6 +86,8 @@ function reset() {
   setPlan("free");
   usageCount = 0;
   mode = "ok";
+  usageAfterInsert = null;
+  calls.length = 0;
 }
 
 test("a free account is refused a Pro feature", async () => {
@@ -231,11 +242,15 @@ test("Pro has no pack quota", async () => {
   assert.equal(await enforceGenerateQuota(withToken(), "user-1"), null);
 });
 
-test("an unreadable plan never charges a quota", async () => {
+test("an unreadable plan never charges a quota, and never skips one either", async () => {
+  // Refused with a retryable 503 rather than let through: the pack route
+  // spends Sonnet tokens, and an outage is not a free month.
   reset();
   usageCount = 999;
   mode = "outage";
-  assert.equal(await enforceGenerateQuota(withToken(), "user-1"), null);
+  const res = await enforceGenerateQuota(withToken(), "user-1");
+  assert.equal(res?.status, 503);
+  assert.equal((await res!.json()).code, "usage_unavailable");
 });
 
 test("Max's audio recaps stop at 7 a month", async () => {
@@ -265,11 +280,56 @@ test("the recap count is read as the caller, from the table the server logs to",
 });
 
 test("an unreadable plan doesn't hand out unlimited recaps", async () => {
-  // Fail-open is right for a quota — but only after the plan gate has already
-  // refused everyone below Max, which happens before this runs.
+  // The plan gate before this still fails open, so this is the check that
+  // stands between an outage and uncounted audio.
   reset();
   mode = "outage";
-  assert.equal(await enforcePodcastQuota(withToken(), "user-1"), null);
+  const res = await enforcePodcastQuota(withToken(), "user-1");
+  assert.equal(res?.status, 503);
+  assert.equal((await res!.json()).code, "usage_unavailable");
+});
+
+test("a model route refuses when its usage can't be recorded; a no-model route doesn't", async () => {
+  reset();
+  mode = "outage";
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const res = await enforceRateLimit(withToken(), "user-1", "generate", "free");
+    assert.equal(res?.status, 503);
+    assert.equal((await res!.json()).code, "usage_unavailable");
+    // Office text extraction calls no model: unmetered, it costs a request.
+    assert.equal(await enforceRateLimit(withToken(), "user-1", "doc"), null);
+  } finally {
+    console.error = quiet;
+  }
+});
+
+test("a quota passed on a stale count is asked again once the row is in", async () => {
+  // Two packs used, and another request lands between this one's quota check
+  // and its row. Both read 2 and both passed; the recount sees 4.
+  reset();
+  usageCount = 2;
+  const req = withToken();
+  assert.equal(await enforceGenerateQuota(req, "user-1"), null);
+  usageAfterInsert = 4;
+  const res = await enforceRateLimit(req, "user-1", "generate", "free");
+  assert.equal(res?.status, 403);
+  const body = await res!.json();
+  assert.equal(body.code, "quota_packs_free");
+  assert.equal(body.vars.quota, 3);
+  assert.ok(
+    calls.some((c) => c.startsWith("GET") && /api_usage/.test(c) && /order=created_at\.desc/.test(c)),
+    "the refused request's row was never looked for to give back",
+  );
+
+  // And this request's own row, landing on the last pack, is not refused.
+  reset();
+  usageCount = 2;
+  const last = withToken();
+  assert.equal(await enforceGenerateQuota(last, "user-1"), null);
+  usageAfterInsert = 3;
+  assert.equal(await enforceRateLimit(last, "user-1", "generate", "free"), null);
 });
 
 test("the solve quota tells free and Pro users different things", async () => {

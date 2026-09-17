@@ -917,6 +917,7 @@ const en = {
     dangerZone: "Danger Zone",
     dangerBlurb: "Permanently delete your account and all your data. This cannot be undone.",
     cancelBillingFirst: "Deleting your account does not cancel a Stydra subscription — and once it’s gone, you can’t reach the billing page from here. If you have one, cancel it first:",
+    deleteOnceCancelled: "Already cancelled, or never subscribed? Press “Yes, delete everything” again to close your account.",
     deleteMyAccount: "Delete my account",
     leaveReasonPrompt: "Before you go — anything we could’ve done better?",
     optional: "(optional)",

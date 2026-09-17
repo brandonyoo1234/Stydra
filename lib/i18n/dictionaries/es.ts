@@ -724,6 +724,7 @@ const es: Dictionary = {
     dangerZone: "Zona de peligro",
     dangerBlurb: "Elimina permanentemente tu cuenta y todos tus datos. Esto no se puede deshacer.",
     cancelBillingFirst: "Eliminar tu cuenta no cancela una suscripción de Stydra, y cuando ya no exista no podrás llegar a la página de facturación desde aquí. Si tienes una, cancélala primero:",
+    deleteOnceCancelled: "¿Ya la cancelaste o nunca tuviste una? Pulsa «Sí, eliminar todo» otra vez para cerrar tu cuenta.",
     deleteMyAccount: "Eliminar mi cuenta",
     leaveReasonPrompt: "Antes de irte — ¿algo que podríamos haber hecho mejor?",
     optional: "(opcional)",

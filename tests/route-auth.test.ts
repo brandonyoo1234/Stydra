@@ -81,7 +81,10 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     // trying to measure. What replaces the credential is that the route is
     // write-only into a service-role-only table and answers 204 to everything,
     // so a stranger's reward for forging events is wrong numbers in our own
-    // readout. The proof is that it is still write-only: the moment this file
+    // readout. The two conversions an ad account learns from are the exception
+    // and are verified inside (`signedInAccount`), still answering 204, which is
+    // why the handler has no `if (errorResponse) return` for the scan above to
+    // find. The proof is that it is still write-only: the moment this file
     // learns to `select`, this entry stops being true and this test says so.
     credential: "no credential — an insert-only sink for a table nobody reads back",
     proof: /^(?![\s\S]*\.select\()[\s\S]*\.from\(\"funnel_events\"\)\.insert\(/,

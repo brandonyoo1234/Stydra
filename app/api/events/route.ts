@@ -7,8 +7,11 @@ import {
   FUNNEL_EVENTS,
   redactPath,
   REGION_CONSENT_REQUIRED,
+  SERVER_ONLY_EVENTS,
+  SIGNED_IN_EVENTS,
   type FunnelEvent,
 } from "@/lib/funnel";
+import { requireAuth } from "@/lib/auth-api";
 import { capiConfigured, metaEventName, mintFbp, relayToMeta, sourceUrlFromPath, synthesizeFbc } from "@/lib/capi";
 import { clientIp } from "@/lib/anon-quota";
 import { isUuid } from "@/lib/uuid";
@@ -40,6 +43,14 @@ import { isCrawler } from "@/lib/crawler";
  * the worst a stranger can do with it is put wrong numbers in our own readout.
  * The caps below are sized against that: they exist to stop a loop filling the
  * table, not to stop a determined liar, because the prize for lying is a graph.
+ *
+ * **Except where the prize is an ad account.** A forged `purchase` row is
+ * revenue in the readout and a forged `complete_registration` or
+ * `initiate_checkout` is a conversion Meta optimises on, for any account id
+ * the sender cares to type. So `purchase` is not taken from a browser at all —
+ * only the Lemon Squeezy webhook knows a payment settled (lib/purchase.ts) —
+ * and the two conversions an account makes are kept only with a session token,
+ * whose user is the one the row and the relay name. Still a 204 either way.
  *
  * **The one thing it does refuse is a robot**, and that is not a hole in the
  * paragraph above but the same reasoning applied to the other direction. A
@@ -156,6 +167,7 @@ export function rowFrom(body: unknown): Record<string, unknown> | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   if (!isFunnelEvent(b.event)) return null;
+  if (SERVER_ONLY_EVENTS.includes(b.event)) return null;
 
   const row: Record<string, unknown> = { event: b.event };
   const put = (column: string, value: string | null) => {
@@ -383,6 +395,17 @@ export async function POST(request: Request) {
   if (!row) return NOTED();
   if (!withinCaps(typeof row.anon_id === "string" ? row.anon_id : null, Date.now())) return NOTED();
 
+  // After the caps, so a loop of forgeries costs a map lookup rather than a
+  // round trip to GoTrue each. The account is the token's, never the body's.
+  const claimedEmail = (body as Record<string, unknown>).email;
+  let email = typeof claimedEmail === "string" ? claimedEmail : null;
+  if (SIGNED_IN_EVENTS.includes(row.event as FunnelEvent)) {
+    const account = await signedInAccount(request);
+    if (!account) return NOTED();
+    row.user_id = account.id;
+    email = account.email;
+  }
+
   // The cookies are decided before the relay, not after it, because the relay
   // has to send the same `_fbp` this response is about to set. A value minted
   // here and not relayed would be a key Meta learns about one event late — and
@@ -393,7 +416,7 @@ export async function POST(request: Request) {
   // The relay is started before the insert and awaited after it: telling Meta
   // and writing our own row are independent, and neither is a reason to wait
   // on the other. Both are best-effort, and neither can fail the response.
-  const relay = relayEvent(request, body as Record<string, unknown>, row, fbp);
+  const relay = relayEvent(request, body as Record<string, unknown>, row, fbp, email);
 
   const db = adminClient("events");
   if (db) {
@@ -412,6 +435,24 @@ export async function POST(request: Request) {
 }
 
 /**
+ * The account behind a signed-in event's bearer token, or null.
+ *
+ * `requireAuth` answers with a response to send; this route sends 204 whatever
+ * happens, so only the verdict is kept. A token GoTrue refused and a GoTrue
+ * that couldn't be reached both drop the event — the second one is logged by
+ * `requireAuth` itself.
+ */
+async function signedInAccount(request: Request): Promise<{ id: string; email: string | null } | null> {
+  try {
+    const { user } = await requireAuth(request);
+    return user ? { id: user.id, email: user.email ?? null } : null;
+  } catch (error) {
+    console.error("[events] couldn't verify a signed-in event:", error);
+    return null;
+  }
+}
+
+/**
  * Forward to Meta, when this event is one of the three that go and the
  * environment has the keys. Resolves either way.
  *
@@ -424,6 +465,8 @@ async function relayEvent(
   body: Record<string, unknown>,
   row: Record<string, unknown>,
   fbp: string | null,
+  /** The verified account's address on a signed-in event, the body's otherwise. */
+  email: string | null,
 ): Promise<void> {
   if (!capiConfigured()) return;
   if (!metaEventName(String(row.event))) return;
@@ -445,7 +488,7 @@ async function relayEvent(
         fbc: typeof body.fbc === "string" ? body.fbc : null,
         fbclid: typeof row.fbclid === "string" ? row.fbclid : null,
         fbclidSeenAt: clickTimeFromBody(body, Date.now()),
-        email: typeof body.email === "string" ? body.email : null,
+        email,
         userId: typeof row.user_id === "string" ? row.user_id : null,
         // The browser's own id, and the only external_id a Lead can ever
         // carry. `reportLead` in app/try/page.tsx fires only for a visitor

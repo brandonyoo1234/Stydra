@@ -13,7 +13,8 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
-import { billingOutlivesDeletion } from "@/lib/cancel-first";
+import { billingOutlivesDeletion, manageUrlIn } from "@/lib/cancel-first";
+import { readApi } from "@/lib/api-response";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
@@ -78,6 +79,14 @@ export default function SettingsPage() {
    * first.
    */
   const [deleteMsg, setDeleteMsg] = useState<KeyedFieldMsg | null>(null);
+  /**
+   * The manage-billing link from the route's `cancel_billing_first` refusal,
+   * once it has been shown. Non-null is also the acknowledgement: the next
+   * press sends `billingCancelled`, because the student has now read the
+   * refusal and the link beside it. See `billingSettledIn` in lib/cancel-first.ts
+   * for why a refusal the student can't get past would be wrong.
+   */
+  const [billingLink, setBillingLink] = useState<string | null>(null);
   const [emailMsg, setEmailMsg] = useState<KeyedFieldMsg | null>(null);
   const [passwordMsg, setPasswordMsg] = useState<KeyedFieldMsg | null>(null);
   const [usernameMsg, setUsernameMsg] = useState<KeyedFieldMsg | null>(null);
@@ -554,15 +563,24 @@ export default function SettingsPage() {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetchWithDeadline("/api/delete-account", {
         method: "POST",
-        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ billingCancelled: billingLink !== null }),
         // No `message`: a deadline that passes is recognised by its type in
         // the catch below, which then names a key. A translated sentence
         // packed into the thrown error would be the same sentence frozen at
         // the moment the request started, one card up from the switcher.
       });
       if (!res.ok) {
+        // readApi never throws. A paid plan is refused before anything is
+        // deleted, with the portal link while the row holding it still exists.
+        const refused = await readApi(res);
         setDeletingAccount(false);
-        setDeleteMsg({ type: "error", key: "settings.deleteFailed" });
+        const billing = !refused.ok && refused.code === "cancel_billing_first";
+        if (billing) setBillingLink(manageUrlIn(refused.body) ?? managePlanUrl(portalUrl));
+        setDeleteMsg({ type: "error", key: billing ? "settings.cancelBillingFirst" : "settings.deleteFailed" });
         return;
       }
       // The rows and the avatar are gone; this is the copy the route has no
@@ -1106,6 +1124,20 @@ export default function SettingsPage() {
               {deleteMsg && (
                 <p role="alert" className="text-xs" style={{ color: "#F87171" }}>
                   {t(deleteMsg.key, deleteMsg.vars)}
+                  {/* Once the refusal has been shown, the link and the way
+                      past it stay beside whatever the deletion says next: the
+                      retry is still the acknowledged press, and the plan is
+                      still paid as far as the server knows. */}
+                  {billingLink && (
+                    <>
+                      {" "}
+                      <NewTabLink href={billingLink} className="underline underline-offset-4" style={{ color: S.accent }}>
+                        {t("settings.manageBilling")}
+                      </NewTabLink>
+                      {" "}
+                      {t("settings.deleteOnceCancelled")}
+                    </>
+                  )}
                 </p>
               )}
             </div>

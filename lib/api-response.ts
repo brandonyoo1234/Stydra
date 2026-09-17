@@ -105,6 +105,10 @@ const CODE_KEYS: Record<string, string> = {
   // 429 — fair use. Everyday friction rather than a paywall.
   rate_burst: "errors.rateBurst",
   rate_month: "errors.rateMonth",
+  // 503 — the plan or the usage count behind a model route couldn't be read, so
+  // the request is refused rather than let through unmetered (lib/rate-limit.ts).
+  // To the student Stydra couldn't be reached, which is the sentence it reuses.
+  usage_unavailable: "errors.serverDown",
   // 5xx — the AI call itself. See lib/ai-error.ts for why these are generic:
   // the provider's own wording describes our account, not the student's work.
   ai_busy: "errors.aiBusy",
@@ -165,6 +169,9 @@ const CODE_KEYS: Record<string, string> = {
   // 500 from /api/delete-account. Distinct from server_error because what the
   // student most needs to know is that nothing was half-deleted.
   delete_failed: "errors.deleteFailed",
+  // 409 from /api/delete-account while a paid plan is on the profile. The same
+  // sentence the Danger Zone shows above the button; the route sends the link.
+  cancel_billing_first: "settings.cancelBillingFirst",
   // /api/pack/[id]/members. The 409 is the one that matters: a remove that
   // matched no row, which must not read as "they're out".
   members_unavailable: "pack.membersLoadFailed",

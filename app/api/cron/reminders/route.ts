@@ -1,5 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
+import { sameSecret } from "@/lib/secret-compare";
 import { scrubFbclid } from "@/lib/retention";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
@@ -191,8 +192,10 @@ export async function GET(req: Request) {
   if (!secret) {
     return Response.json({ error: "CRON_SECRET not set — reminder cron is disabled" }, { status: 503 });
   }
-  const auth = req.headers.get("authorization");
-  if (auth !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
+  // Constant-time: a plain `!==` answers a closer guess more slowly.
+  if (!sameSecret(req.headers.get("authorization"), `Bearer ${secret}`)) {
+    return new Response("Unauthorized", { status: 401 });
+  }
 
   const admin = adminClient("reminders-cron");
   if (!admin) {

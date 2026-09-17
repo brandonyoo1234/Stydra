@@ -36,8 +36,11 @@ import {
   PLAN_PACK_QUOTA,
   PLAN_PODCAST_QUOTA,
   PLAN_SOLVE_QUOTA,
+  PRICE_USD,
   type Plan,
 } from "../lib/plan";
+import { firstPaymentUsd } from "../lib/checkout";
+import { MAX_NOTES_CHARS } from "../lib/notes-limits";
 
 /** The routes that also carry a per-plan quota, and which table it is. */
 const QUOTAS: Partial<Record<RouteName, Record<string, number>>> = {
@@ -166,17 +169,40 @@ test("the free tier is the base the rest scale from", () => {
   }
 });
 
-test("only the third-party-bounded route sets its paid ceilings by hand", () => {
-  // An override is a claim that something other than our margin bounds the
-  // route. Today exactly one thing does — Supadata's shared transcript quota —
-  // and an override added without that reason is a number nobody will revisit.
+test("only routes with a stated reason set their paid ceilings by hand", () => {
+  // An override is a claim that the default scaling is wrong for the route, and
+  // an override added without a reason is a number nobody will revisit. Two
+  // reasons exist: youtube is bounded by Supadata's shared transcript quota,
+  // and extract's free base was cut to 10 (risk#12) without cutting what
+  // subscribers already had.
   const overridden = routes.filter((r) => LIMITS[r].paidPerMonth);
-  assert.deepEqual(overridden, ["youtube"]);
+  assert.deepEqual(overridden, ["extract", "youtube"]);
+  // Supadata's allowance is shared, so Max doesn't get the full 8× Pro's base.
+  assert.ok(
+    fairUseCap("youtube", "max") / fairUseCap("youtube", "pro") <
+      FAIR_USE_HEADROOM.max / FAIR_USE_HEADROOM.pro,
+  );
+});
+
+test("the free YouTube and vision-extract allowances stay small", () => {
+  // Neither is tied to the 3-pack quota, so a free account could spend 60
+  // transcripts and 30 vision calls a month on nothing.
+  assert.ok(fairUseCap("youtube", "free") <= 10);
+  assert.ok(fairUseCap("extract", "free") <= 10);
+});
+
+test("a subscriber at their pack ceiling costs less than their first month pays", () => {
+  // Packs run on Sonnet 4.6 ($3 / $15 per million tokens): up to
+  // MAX_NOTES_CHARS of notes (~4 characters a token in English) plus the system
+  // prompt in, and 8000 tokens out. Voided attempts count toward this ceiling,
+  // so it is the most a subscriber can make us spend on packs in a month.
+  const worstPackUsd = ((MAX_NOTES_CHARS / 4 + 2000) * 3 + 8000 * 15) / 1_000_000;
   for (const plan of PLANS) {
+    if (plan === "free") continue;
+    const spend = fairUseCap("generate", plan) * worstPackUsd;
     assert.ok(
-      fairUseCap("youtube", plan) < LIMITS.youtube.perMonth * FAIR_USE_HEADROOM[plan] ||
-        plan === "free",
-      `youtube/${plan}: the override is not actually tighter than the default scaling`,
+      spend < firstPaymentUsd(PRICE_USD[plan]),
+      `generate/${plan}: ${fairUseCap("generate", plan)} packs can cost $${spend.toFixed(2)}`,
     );
   }
 });

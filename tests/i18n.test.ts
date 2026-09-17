@@ -377,6 +377,7 @@ const SENT_VARS: Record<string, string[]> = {
   max_required: [],
   rate_burst: [],
   rate_month: [],
+  usage_unavailable: [],
   file_too_large: ["name", "limit"],
   photo_too_large: ["limit"],
   too_many_photos: ["max"],
@@ -403,6 +404,7 @@ const SENT_VARS: Record<string, string[]> = {
   bad_youtube_url: [],
   doc_too_complex: [],
   delete_failed: [],
+  cancel_billing_first: [],
   // /api/pack/[id]/members — who is in a pack, and taking someone out of one.
   members_unavailable: [],
   member_remove_failed: [],

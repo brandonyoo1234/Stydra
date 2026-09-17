@@ -11,9 +11,15 @@
  * and every check answers "under the limit" forever, with nothing in the
  * product looking wrong.
  *
- * Allowing the request in that state is the right call and is pinned here too —
- * blocking a paying customer over our own outage is worse than one uncounted
- * call. Saying nothing about it is not.
+ * It used to allow the request in that state. It now answers `unavailable`,
+ * which `enforceRateLimit` refuses on every route that spends model tokens: an
+ * outage that switches the limiter off is the window a scripted caller spends
+ * in. And it still says why, in the log.
+ *
+ * The row is written before anything is counted, so every count here includes
+ * the request being metered. The fake below adds the rows it was sent to the
+ * number it was told, which keeps `recent: perMinute` meaning what it always
+ * meant here: that many requests before this one.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -68,6 +74,8 @@ function windowOf(since: unknown): "recent" | "month" {
  */
 function fakeDb(o: Opts = {}) {
   const seen = {
+    /** "insert" and "count", in the order the limiter issued them. */
+    order: [] as string[],
     tables: [] as string[],
     inserted: [] as unknown[],
     filters: [] as [string, unknown][][],
@@ -108,6 +116,7 @@ function fakeDb(o: Opts = {}) {
               return chain;
             },
             then: (res: (v: unknown) => unknown) => {
+              seen.order.push("count");
               seen.openWhenRead.push(seen.filters.length);
               const answer =
                 windowOf(filters.find(([col]) => col === "created_at")?.[1]) === "month"
@@ -116,13 +125,14 @@ function fakeDb(o: Opts = {}) {
               const settled =
                 typeof answer === "object" && answer !== null
                   ? { count: null, error: answer }
-                  : { count: answer ?? 0, error: null };
+                  : { count: (answer ?? 0) + (o.insertError ? 0 : seen.inserted.length), error: null };
               return Promise.resolve(settled).then(res);
             },
           };
           return chain;
         },
         insert(row: unknown) {
+          seen.order.push("insert");
           seen.inserted.push(row);
           return Promise.resolve({ error: o.insertError ?? null });
         },
@@ -189,16 +199,39 @@ test("the counted family is this route plus its voided form, and nothing else", 
 });
 
 // ── the caps still bite ───────────────────────────────────────────────────
-test("at the burst cap it refuses, and the refused request costs nothing", async () => {
+test("at the burst cap it refuses, and says there is a row to give back", async () => {
+  // A refusal still costs nothing: `logged: true` is what tells
+  // enforceRateLimit to refund the row this request was counted with.
   const { client, seen } = fakeDb({ recent: perMinute, month: 0 });
-  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "burst", logged: false });
-  assert.deepEqual(seen.inserted, [], "a refusal must not spend an attempt");
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "burst", logged: true });
+  assert.equal(seen.inserted.length, 1);
 });
 
 test("at the monthly cap it refuses", async () => {
   const { client, seen } = fakeDb({ recent: 0, month: perMonth });
-  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "month", logged: false });
-  assert.deepEqual(seen.inserted, []);
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "month", logged: true });
+  assert.equal(seen.inserted.length, 1);
+});
+
+test("the row is written before anything is counted", async () => {
+  // Count-then-insert let a burst of parallel requests all read the count from
+  // before any of them landed, and all pass.
+  const { client, seen } = fakeDb({ recent: 0, month: 0 });
+  await meterRequest(client, "user-1", ROUTE);
+  assert.deepEqual(seen.order, ["insert", "count", "count"]);
+});
+
+test("requests fired together can't all get through on the same stale count", async () => {
+  // One database, a burst of requests asked at once. Every insert is in before
+  // the counts are read, which is the worst case for count-then-insert and the
+  // case insert-first is for.
+  const { client } = fakeDb({ recent: 0, month: 0 });
+  const burst = await Promise.all(
+    Array.from({ length: perMinute + 3 }, () => meterRequest(client, "user-1", ROUTE)),
+  );
+  const passed = burst.filter((m) => m.verdict === "ok").length;
+  assert.ok(passed <= perMinute, `${passed} of ${burst.length} passed a burst cap of ${perMinute}`);
+  assert.ok(burst.every((m) => m.logged), "every refused row is flagged to be given back");
 });
 
 test("one under either cap still passes", async () => {
@@ -214,7 +247,7 @@ test("a count that failed is not read as zero usage", async () => {
   const { client } = fakeDb({ recent: ERR, month: ERR });
   const { value, lines } = await logged(() => meterRequest(client, "user-1", ROUTE));
 
-  assert.equal(value.verdict, "ok", "fail open — an outage must not block a paying user");
+  assert.deepEqual(value, { verdict: "unavailable", logged: true }, "an unread count is not a pass");
   assert.equal(lines.length, 2, "both counts failed, and both said so");
   for (const line of lines) {
     assert.match(line, /rate-limit/);
@@ -252,19 +285,21 @@ test("a burst refusal is still a burst refusal, not this month's sentence", asyn
   // few seconds" is retryable; "reach out if you genuinely need more" is the
   // month, and telling someone that for a double-click is a support email.
   const { client, seen } = fakeDb({ recent: perMinute, month: perMonth });
-  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "burst", logged: false });
-  assert.deepEqual(seen.inserted, []);
+  assert.deepEqual(await meterRequest(client, "user-1", ROUTE), { verdict: "burst", logged: true });
+  assert.equal(seen.inserted.length, 1);
 });
 
-test("a request that couldn't be logged is allowed, and says so", async () => {
-  // This is the one that compounds: the request goes through, no row is
-  // written, so the next check counts the same number as this one did. Every
-  // request thereafter is under the limit because none of them ever land.
+test("a request that couldn't be logged is not waved through, and says so", async () => {
+  // This is the one that compounds: if the request went through with no row
+  // written, the next check would count the same number as this one did, and
+  // every request thereafter would be under the limit because none of them
+  // ever land. Nothing is counted either — there is no row to count with.
   const { client, seen } = fakeDb({ recent: 0, month: 0, insertError: ERR });
   const { value, lines } = await logged(() => meterRequest(client, "user-1", ROUTE));
 
-  assert.deepEqual(value, { verdict: "ok", logged: false });
+  assert.deepEqual(value, { verdict: "unavailable", logged: false });
   assert.equal(seen.inserted.length, 1, "it tried");
+  assert.deepEqual(seen.order, ["insert"]);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /couldn't log usage/);
   assert.match(lines[0], /permission denied/);
@@ -300,13 +335,13 @@ test("a subscriber is not refused at the free tier's ceiling", async () => {
 test("a free account is still refused there", async () => {
   const { client } = fakeDb({ recent: 0, month: perMonth });
   const free = await meterRequest(client, "user-1", ROUTE, async () => "free");
-  assert.deepEqual(free, { verdict: "month", logged: false });
+  assert.deepEqual(free, { verdict: "month", logged: true });
 });
 
 test("a subscriber is refused at their own ceiling", async () => {
   const { client } = fakeDb({ recent: 0, month: fairUseCap(ROUTE, "max") });
   const over = await meterRequest(client, "user-1", ROUTE, async () => "max");
-  assert.deepEqual(over, { verdict: "month", logged: false });
+  assert.deepEqual(over, { verdict: "month", logged: true });
 });
 
 test("the plan is only fetched when it could change the answer", async () => {
@@ -332,14 +367,14 @@ test("the plan is only fetched when it could change the answer", async () => {
   assert.equal(asks, 1, "a burst refusal is the same on every plan and asked anyway");
 });
 
-test("a plan read that failed is not read as the free tier", async () => {
-  // planOf answers null when the query itself failed, and every other plan
-  // decision in the app treats that as "give them the benefit" — locking a
-  // subscriber out of what they pay for over our own outage is the expensive
-  // mistake, not one uncounted call.
+test("a plan read that failed is neither the free tier nor Max's", async () => {
+  // planOf answers null when the query itself failed. Reading that as free
+  // refuses a subscriber over our outage; reading it as Max hands a free
+  // account eight times its ceiling. At the ceiling it is the one thing that
+  // decides, so the answer is that we couldn't tell.
   const { client } = fakeDb({ recent: 0, month: perMonth });
   assert.deepEqual(await meterRequest(client, "user-1", ROUTE, async () => null), {
-    verdict: "ok",
+    verdict: "unavailable",
     logged: true,
   });
 });
@@ -350,6 +385,6 @@ test("with nobody to ask, the free ceiling is what applies", async () => {
   const { client } = fakeDb({ recent: 0, month: perMonth });
   assert.deepEqual(await meterRequest(client, "user-1", ROUTE), {
     verdict: "month",
-    logged: false,
+    logged: true,
   });
 });

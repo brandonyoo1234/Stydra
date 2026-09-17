@@ -5,6 +5,9 @@ import { anonymiseKept, USER_SCOPED_TABLES } from "@/lib/account-delete";
 import { sweepAvatars } from "@/lib/avatar-store";
 import { eitherSide } from "@/lib/friendship";
 import { deletePackChildren, readOwnedPackIds } from "@/lib/pack-delete";
+import { readProfile } from "@/lib/profile";
+import { billingOutlivesDeletion, billingSettledIn } from "@/lib/cancel-first";
+import { managePlanUrl } from "@/lib/checkout";
 
 /**
  * Permanently delete the signed-in user's account.
@@ -21,6 +24,35 @@ export async function POST(req: Request) {
   const admin = adminClient("delete-account");
   if (!admin) {
     return NextResponse.json({ error: "Account deletion is not configured.", code: "server_error" }, { status: 500 });
+  }
+
+  // A paid plan is refused before anything is touched. Nothing here can end a
+  // subscription (see lib/cancel-first.ts), and this deletion destroys the
+  // profile row holding the portal link, the only way left to cancel one — so
+  // the answer carries that link while it still exists. Read the way readPlan
+  // reads it: no row is free, and a failed read is unknown, which refuses.
+  //
+  // `billingCancelled` is the way through, sent only after the student has been
+  // shown this refusal: a subscription cancelled but still inside its paid
+  // period keeps `plan` until it ends, and no column tells it apart from one
+  // that renews. The body is optional; an unreadable one is no acknowledgement.
+  const { row: billing, error: billingError } = await readProfile<{
+    plan?: string | null;
+    customer_portal_url?: string | null;
+  }>(admin, uid, "plan, customer_portal_url");
+  if (billingError) {
+    console.error(`[delete-account] couldn't read the plan for ${uid}: ${billingError.message}`);
+  }
+  const plan = billingError ? null : billing?.plan || "free";
+  if (billingOutlivesDeletion(plan) && !billingSettledIn(await req.json().catch(() => null))) {
+    return NextResponse.json(
+      {
+        error: "Cancel billing before deleting the account.",
+        code: "cancel_billing_first",
+        manageUrl: managePlanUrl(billing?.customer_portal_url),
+      },
+      { status: 409 },
+    );
   }
 
   // This inventory is a prerequisite, not one more best-effort cleanup. The

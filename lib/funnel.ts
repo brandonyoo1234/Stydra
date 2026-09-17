@@ -74,6 +74,21 @@ export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "first_pack",
 ];
 
+/**
+ * The two conversions only an account can make, which /api/events keeps only
+ * with that account's session token and files under the token's user — never
+ * a `user_id` the body names. `logEvent` sends them with the token for that
+ * reason, and not by beacon, which cannot carry a header.
+ */
+export const SIGNED_IN_EVENTS: readonly FunnelEvent[] = ["complete_registration", "initiate_checkout"];
+
+/**
+ * Names in the taxonomy that no browser may send. `purchase` is written by the
+ * Lemon Squeezy webhook alone (lib/purchase.ts), the one thing that knows a
+ * payment settled; the route drops it from a beacon.
+ */
+export const SERVER_ONLY_EVENTS: readonly FunnelEvent[] = ["purchase"];
+
 export const ANON_ID_KEY = "stydra-anon-id";
 /** Same value in a cookie, so a server route can read the identity too. */
 export const ANON_ID_COOKIE = "stydra_anon";
@@ -486,6 +501,10 @@ export function logEvent(payload: FunnelPayload): boolean {
   if (readConsent() !== "granted") return false;
   try {
     const body = JSON.stringify(eventBody(payload));
+    if (SIGNED_IN_EVENTS.includes(payload.event)) {
+      void sendSignedIn(body);
+      return true;
+    }
     const beacon = navigator.sendBeacon?.bind(navigator);
     if (beacon) {
       // The type matters: with no type the browser sends text/plain, which
@@ -514,6 +533,32 @@ export function logEvent(payload: FunnelPayload): boolean {
     // Every failure here is a row we don't get. None of them is a reason for
     // the student to see anything.
     return false;
+  }
+}
+
+/**
+ * A signed-in event, sent with the session's token or not at all.
+ *
+ * `fetch` with `keepalive` rather than the beacon, because the route keeps
+ * these only from a verified account and a beacon cannot carry the header.
+ * The session is read here, at the transport, so no call site can forget it —
+ * and imported lazily because this file is also loaded by the events route,
+ * which has no browser client to build. The read is local storage and resolves
+ * well before a checkout page that is navigating this one away has loaded.
+ * No session means no row: the route would drop it anyway.
+ */
+async function sendSignedIn(body: string): Promise<void> {
+  try {
+    const { getAuthHeaders } = await import("@/lib/supabase");
+    const auth = await getAuthHeaders();
+    if (!auth.Authorization) return;
+    await fetchWithDeadline(
+      "/api/events",
+      { method: "POST", headers: { "Content-Type": "application/json", ...auth }, body, keepalive: true },
+      { ms: BEACON_DEADLINE_MS },
+    );
+  } catch {
+    // A row we don't get, as in `logEvent`.
   }
 }
 

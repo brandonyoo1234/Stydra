@@ -244,7 +244,7 @@ test("a real failure on the linked write is not retried without the guard", asyn
 
 test("the webhook tells the write which subscription the event was about", () => {
   const code = src(ROUTE);
-  assert.match(code, /const subscription = subscriptionRef\(payload\.data\?\.id\)/);
+  assert.match(code, /const subscription = subscriptionRefFor\(event, payload\.data\)/);
   assert.match(code, /saveProfileIfNewer\(admin, userId, fields, changedAt, subscription\)/);
 });
 

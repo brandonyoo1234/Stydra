@@ -59,16 +59,45 @@ export async function copyFor(locale: Locale): Promise<(key: string, vars?: Reco
 }
 
 // ── Unsubscribe tokens ────────────────────────────────────────────────────
-// Signed so the one-click unsubscribe link can't be forged. Reuses CRON_SECRET
-// as the signing key (already required for this feature).
-function signingKey(): string {
-  return process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "insecure-dev-key";
+// Signed so the one-click unsubscribe link can't be forged.
+
+/**
+ * The keys an unsubscribe link may be signed with, the one to sign with first.
+ *
+ * `UNSUB_SECRET` is the key, and it is its own secret so that the one pasted
+ * into a `curl` to trigger the cron is not also the one that decides whose
+ * reminders a stranger can switch off. `CRON_SECRET` is second because every
+ * link sent before `UNSUB_SECRET` existed was signed with it — the cron cannot
+ * run without it, so in practice it was always the key — and a footer link in
+ * last week's email has to keep working: a broken unsubscribe is answered with
+ * the Spam button. It signs new links only until `UNSUB_SECRET` is set.
+ *
+ * There used to be two more after it: `SUPABASE_SERVICE_ROLE_KEY`, a database
+ * master key doubling as an HMAC key, and a hardcoded string, which made every
+ * token forgeable by anyone who had read this file on any deploy missing both
+ * of the others. With no key there are no links: `makeUnsubToken` throws, the
+ * senders refuse to send, and nothing verifies.
+ */
+function signingKeys(): string[] {
+  return [process.env.UNSUB_SECRET, process.env.CRON_SECRET].filter((k): k is string => !!k);
+}
+
+function unsubMac(key: string, userId: string): string {
+  return crypto.createHmac("sha256", key).update(userId).digest("hex").slice(0, 32);
 }
 
 export function makeUnsubToken(userId: string): string {
-  const mac = crypto.createHmac("sha256", signingKey()).update(userId).digest("hex").slice(0, 32);
-  return Buffer.from(`${userId}.${mac}`).toString("base64url");
+  const [key] = signingKeys();
+  if (!key) throw new Error("No unsubscribe signing key: set UNSUB_SECRET");
+  return Buffer.from(`${userId}.${unsubMac(key, userId)}`).toString("base64url");
 }
+
+/** An email without a working unsubscribe link is not sent at all. */
+function unsubTokenOrNull(userId: string): string | null {
+  return signingKeys().length ? makeUnsubToken(userId) : null;
+}
+
+const NO_UNSUB_KEY = "error:no unsubscribe signing key (set UNSUB_SECRET)";
 
 export function verifyUnsubToken(token: string): string | null {
   try {
@@ -76,12 +105,13 @@ export function verifyUnsubToken(token: string): string | null {
     const idx = decoded.lastIndexOf(".");
     if (idx < 0) return null;
     const userId = decoded.slice(0, idx);
-    const mac = decoded.slice(idx + 1);
-    const expected = crypto.createHmac("sha256", signingKey()).update(userId).digest("hex").slice(0, 32);
-    // constant-time compare
-    if (mac.length !== expected.length) return null;
-    if (!crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
-    return userId;
+    const mac = Buffer.from(decoded.slice(idx + 1));
+    for (const key of signingKeys()) {
+      const expected = Buffer.from(unsubMac(key, userId));
+      // constant-time compare; timingSafeEqual throws on unequal lengths
+      if (mac.length === expected.length && crypto.timingSafeEqual(mac, expected)) return userId;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -398,7 +428,8 @@ export type SendActivationArgs = ActivationCtx & { to: string; userId: string; s
  */
 export async function sendReminderEmail(args: SendArgs): Promise<string> {
   const t = await copyFor(args.locale);
-  const token = makeUnsubToken(args.userId);
+  const token = unsubTokenOrNull(args.userId);
+  if (!token) return NO_UNSUB_KEY;
   return postEmail({
     to: args.to,
     subject: args.subject,
@@ -416,7 +447,8 @@ export async function sendReminderEmail(args: SendArgs): Promise<string> {
  */
 export async function sendActivationEmail(args: SendActivationArgs): Promise<string> {
   const t = await copyFor(args.locale);
-  const token = makeUnsubToken(args.userId);
+  const token = unsubTokenOrNull(args.userId);
+  if (!token) return NO_UNSUB_KEY;
   return postEmail({
     to: args.to,
     subject: args.subject,

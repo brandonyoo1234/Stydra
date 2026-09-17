@@ -10,6 +10,8 @@
 // identical unions in two files is one rename away from disagreeing.
 export type { Plan } from "@/lib/plan";
 import type { Plan } from "@/lib/plan";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllPages, PAGE_SIZE } from "@/lib/paged";
 
 export type PlanDecision =
   /** Write this plan onto the profile. */
@@ -31,8 +33,14 @@ export type PlanDecision =
  * tests/trial-contract.test.ts holds this list to that table.
  */
 const LIVE = ["active", "past_due"];
-/** Statuses where they are not, and the account should sit on free. */
-const DEAD = ["expired", "unpaid"];
+/**
+ * Statuses where they are not, and the account should sit on free.
+ *
+ * `paused` is here because a paused subscription is not being billed: keeping
+ * the tier through a pause handed out paid usage for as long as the pause
+ * lasted. Unpausing arrives as `active`, which grants it back.
+ */
+const DEAD = ["expired", "unpaid", "paused"];
 
 /**
  * Match the plan from the variant name.
@@ -46,6 +54,34 @@ export function planFromVariant(variantName: string): Plan | null {
   const v = variantName.toLowerCase();
   if (v.includes("max")) return "max";
   if (v.includes("pro")) return "pro";
+  return null;
+}
+
+/** A comma-separated env list of Lemon Squeezy variant ids, e.g. "123,456". */
+function variantIds(raw: string | undefined): string[] {
+  return (raw ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+}
+
+/**
+ * Match the plan from the variant id, when the ids are configured.
+ *
+ * The id is fixed when a variant is created and can't be edited, which is
+ * everything the name isn't: "Default", "Monthly" or "Annual" match no plan,
+ * and "Promo" matches Pro. LS_VARIANT_PRO and LS_VARIANT_MAX each take a
+ * comma-separated list, so a monthly and a yearly variant of the same tier
+ * both map to it. Unset, or an id in neither list, is null and the caller
+ * falls back to the name — a variant added before the env is updated must not
+ * leave its buyer on free.
+ */
+export function planFromVariantId(
+  variantId: unknown,
+  env: Record<string, string | undefined> = process.env
+): Plan | null {
+  if (typeof variantId !== "number" && typeof variantId !== "string") return null;
+  const id = String(variantId).trim();
+  if (!id) return null;
+  if (variantIds(env.LS_VARIANT_MAX).includes(id)) return "max";
+  if (variantIds(env.LS_VARIANT_PRO).includes(id)) return "pro";
   return null;
 }
 
@@ -101,16 +137,43 @@ export function subscriptionRef(raw: unknown): string | null {
   return /^[\w-]{1,64}$/.test(raw) ? raw : null;
 }
 
+/**
+ * The subscription an event is about, wherever this event keeps it.
+ *
+ * A `subscription_payment_*` event is a subscription invoice: its `data.id` is
+ * the invoice's own id, and the subscription is `attributes.subscription_id`
+ * (a number). Passing the invoice id to the ownership check would make every
+ * refund look like it came from a subscription that doesn't own the plan.
+ */
+export function subscriptionRefFor(
+  event: string,
+  data: { id?: unknown; attributes?: { subscription_id?: unknown } } | undefined
+): string | null {
+  if (!event.startsWith("subscription_payment_")) return subscriptionRef(data?.id);
+  const id = data?.attributes?.subscription_id;
+  return subscriptionRef(typeof id === "number" ? String(id) : id);
+}
+
 export function planForSubscriptionEvent(
   event: string,
   status: string,
-  variantName: string
+  variantName: string,
+  variantId?: unknown
 ): PlanDecision {
   if (!event.startsWith("subscription_")) return { kind: "ignore" };
 
   // The subscription has fully ended — the grace period after a cancellation
   // is over — so the account drops to free regardless of what it was.
   if (event === "subscription_expired") return { kind: "set", plan: "free" };
+
+  // The money came back, so the tier goes with it. Only a full refund: a
+  // partial one is a goodwill credit on a subscription that is still paid for.
+  // The payload is the invoice, whose status is "refunded" or "partial_refund".
+  if (event === "subscription_payment_refunded") {
+    return status === "refunded"
+      ? { kind: "set", plan: "free" }
+      : { kind: "keep", reason: `payment refunded with status ${status || "(none)"}` };
+  }
 
   // Cancelled is not ended. They paid through the end of the period and keep
   // what they bought until subscription_expired arrives; downgrading here
@@ -120,13 +183,46 @@ export function planForSubscriptionEvent(
   }
 
   if (LIVE.includes(status)) {
-    const plan = planFromVariant(variantName);
+    const plan = planFromVariantId(variantId) ?? planFromVariant(variantName);
     return plan ? { kind: "set", plan } : { kind: "unmapped", variantName };
   }
 
   if (DEAD.includes(status)) return { kind: "set", plan: "free" };
 
-  // Anything else (paused, and any status Lemon Squeezy adds later) leaves the
-  // plan where it is rather than guessing in either direction.
+  // Anything else (any status Lemon Squeezy adds later) leaves the plan where
+  // it is rather than guessing in either direction.
   return { kind: "keep", reason: `unhandled status ${status || "(none)"}` };
+}
+
+/**
+ * The account a checkout's email belongs to, for a delivery that carries no
+ * usable user id.
+ *
+ * A buy link opened outside the app (the storefront, a pasted bare URL) has no
+ * `custom_data.user_id`, and the webhook used to answer those 200 with a log
+ * line: the buyer paid, stayed on free, and Lemon Squeezy never retried. The
+ * checkout's email is the one other thing that names them.
+ *
+ * `complete: false` means the user list could not be read to the end, so "no
+ * match" is not an answer and the caller answers 500 for a retry. GoTrue's
+ * admin API has no email filter, so this pages the list, comparing trimmed and
+ * lowercased: GoTrue stores addresses lowercased and the checkout form keeps
+ * whatever was typed.
+ */
+export async function findUserIdByEmail(
+  admin: SupabaseClient,
+  email: unknown
+): Promise<{ userId: string | null; complete: boolean }> {
+  const wanted = typeof email === "string" ? email.trim().toLowerCase() : "";
+  if (!wanted) return { userId: null, complete: true };
+  const users = await fetchAllPages<{ id: string; email?: string }>(async (page) => {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: PAGE_SIZE });
+    return { data: data?.users?.map((u) => ({ id: u.id, email: u.email })) ?? null, error };
+  }, PAGE_SIZE);
+  const match = users.rows.find((u) => u.email?.trim().toLowerCase() === wanted);
+  if (match) return { userId: match.id, complete: true };
+  if (!users.complete) {
+    console.error("[ls-webhook] could not read the user list to match a checkout email:", users.error);
+  }
+  return { userId: null, complete: users.complete };
 }

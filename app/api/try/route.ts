@@ -14,9 +14,9 @@
  *     global daily ceiling, so a script can't drain the API budget. Requires
  *     db/anon-try.sql. After signup the demo is never charged against the
  *     free plan's packs — see claimAnonPack.
- *   - It FAILS CLOSED. Every other route in this app fails open so a limiter
- *     hiccup never blocks a paying customer; here the opposite is correct —
- *     an unmetered public AI endpoint is a billing incident waiting to happen.
+ *   - It FAILS CLOSED, as the signed-in model routes now do too (see
+ *     `usageUnavailable` in lib/rate-limit.ts) — an unmetered public AI
+ *     endpoint is a billing incident waiting to happen.
  *
  * The attempt is logged BEFORE the model call, so a crash mid-generation still
  * counts — otherwise the cap is trivially bypassed by hanging up early. But it
