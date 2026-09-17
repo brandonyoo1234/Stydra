@@ -87,7 +87,7 @@ const content: UseCaseContent = {
   cta: {
     heading: "Paste something and see",
     body:
-      "It takes about a minute and there’s nothing to sign up for. If the cards aren’t good, you’ve lost a minute.",
+      "It takes about 20 seconds and there’s nothing to sign up for. If the cards aren’t good, you’ve lost twenty seconds.",
   },
 };
 

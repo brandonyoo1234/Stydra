@@ -3,6 +3,7 @@ import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
 import { rivalNamed } from "@/lib/comparison";
+import { PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { Icon } from "@/components/Icon";
 
 /**
@@ -103,7 +104,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Is Stydra free?",
-    a: "There is a free plan, and it isn’t a trial — it doesn’t expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, and the social side in full. The AI tutor — typed or spoken — is on Pro; the audio recap is on Max. The demo needs no account at all. Anki is free in a stronger sense than that: free software, no plan, no account, forever.",
+    a: `There is a free plan, and it isn’t a trial — it doesn’t expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, ${PLAN_CHAT_QUOTA.free} AI tutor replies a month — typed or spoken — and the social side in full. Unlimited tutor replies are on Pro; the audio recap is on Max. The demo needs no account at all. Anki is free in a stronger sense than that: free software, no plan, no account, forever.`,
   },
   {
     q: "Is Stydra affiliated with Anki?",

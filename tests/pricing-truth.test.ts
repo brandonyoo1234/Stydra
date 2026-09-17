@@ -150,6 +150,19 @@ test("every language quotes the free plan's real tutor allowance", () => {
   }
 });
 
+test("the comparison pages quote the free tutor allowance instead of calling the tutor Pro-only", () => {
+  // live#8: each /vs FAQ said "The AI tutor — typed or spoken — … is on Pro"
+  // for weeks after a free account started getting replies. The number comes
+  // from the table, so the next change to it reaches these pages by itself.
+  for (const rival of ["turbolearn", "anki", "solvely"]) {
+    const code = withoutComments(src(`app/vs/${rival}/page.tsx`));
+    assert.match(code, /\$\{PLAN_CHAT_QUOTA\.free\} AI tutor replies a month/,
+      `/vs/${rival} stopped quoting the free tutor allowance from lib/plan.ts`);
+    assert.doesNotMatch(code, /The AI tutor[^.]*\bon Pro/,
+      `/vs/${rival} calls the tutor Pro-only again`);
+  }
+});
+
 test("the plans the table calls unlimited are unlimited", () => {
   // Three bullets say the word, and each of them is a row in a table above.
   // Max's packs are promised by inheritance — maxF1 is "Everything in Pro",
