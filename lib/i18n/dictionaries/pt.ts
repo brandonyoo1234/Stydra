@@ -401,6 +401,10 @@ const pt: Dictionary = {
       one: "Com o Pro, estas anotações teriam virado {count} cartão.",
       other: "Com o Pro, estas anotações teriam virado {count} cartões.",
     },
+    firstPackWasPro: {
+      one: "Esse foi o seu primeiro pacote, criado no tamanho completo do Pro. Os pacotes gratuitos seguintes trazem {count} cartão.",
+      other: "Esse foi o seu primeiro pacote, criado no tamanho completo do Pro. Os pacotes gratuitos seguintes trazem {count} cartões.",
+    },
     untitledPack: "Pacote de estudo",
     myPacks: "Meus pacotes",
     heading: "Transforme suas anotações em um pacote de estudo",

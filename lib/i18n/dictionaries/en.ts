@@ -498,6 +498,15 @@ const en = {
       one: "Pro would have made {count} card from these notes.",
       other: "Pro would have made {count} cards from these notes.",
     },
+    // The same banner, on the one pack where the line above would be a lie:
+    // a new account's first pack is built at Pro's size (isFirstFreePack in
+    // lib/rate-limit.ts), so "Pro would have made 25 cards" would be printed
+    // under 25 cards. Same offer, opposite tense — the size is what they are
+    // about to lose rather than what they missed. {count} is PLAN_CARDS.free.
+    firstPackWasPro: {
+      one: "That was your first pack, built at full Pro size. Free packs after it make {count} card.",
+      other: "That was your first pack, built at full Pro size. Free packs after it make {count} cards.",
+    },
     untitledPack: "Study Pack",
     myPacks: "My packs",
     heading: "Turn your notes into a study pack",

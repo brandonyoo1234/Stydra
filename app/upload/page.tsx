@@ -1060,7 +1060,15 @@ function UploadForm() {
               <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
                 {t("upload.headingSub")}
               </p>
-              {usage && (
+              {/* Nothing spent, nothing to meter. "0 of 3 packs" is a true
+                  sentence and a terrible first word: the screen where somebody
+                  is about to make the thing they signed up for opened by
+                  counting what they have left of it. From the second pack on
+                  the meter is information they can act on — it is their own
+                  usage by then — so it comes back the moment there is a number
+                  in it. `LastFreePack` goes with it because it only ever fires
+                  at the top of the range anyway. */}
+              {usage && usage.used >= 1 && (
                 <div className="mt-3">
                   <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
                   <LastFreePack plan={plan} used={usage.used} quota={usage.quota}
@@ -1396,7 +1404,18 @@ function UploadForm() {
                     would have produced, not an estimate of it. */}
                 {offersUpgrade && (
                   <p className="mb-5 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
-                    {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
+                    {/* A free account's first pack is built at Pro's size —
+                        lib/rate-limit.ts's isFirstFreePack — so on that one
+                        screen "Pro would have made 25 cards" is a sentence
+                        printed under 25 cards. Which pack this is doesn't need
+                        a second read to answer: the count on the screen above
+                        is the answer, and a pack past the free ceiling is one
+                        the reverse trial paid for. The offer is the same offer;
+                        only the reason changes, from what they could have had
+                        to what they are about to stop having. */}
+                    {flashcards.length > PLAN_CARDS.free
+                      ? t("upload.firstPackWasPro", { count: PLAN_CARDS.free })
+                      : t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
                     <CheckoutLink plan="pro" userId={userId} email={userEmail}
                       className="relative tap underline underline-offset-4"
                       style={{ color: S.primary }}>
@@ -1406,7 +1425,13 @@ function UploadForm() {
                 )}
 
                 <div className="flex gap-3 flex-wrap">
-                  <Link href={`/pack/${packId}`}
+                  {/* Straight into the cards, not onto the pack's overview
+                      screen with a Study button on it — see app/pack/[id],
+                      which deals the deck on mount for `study=1` and drops the
+                      parameter afterwards. The overview is where somebody
+                      returning to a pack lands; the person who just watched
+                      this one being written already knows what is in it. */}
+                  <Link href={`/pack/${packId}?study=1`}
                     className="btn-glow px-5 py-2.5 text-sm">
                     {t("pack.startStudying")}
                   </Link>
@@ -1615,7 +1640,7 @@ function UploadForm() {
             {/* Bottom CTA */}
             {packId && (
               <div className="mt-12 flex flex-wrap gap-3">
-                <Link href={`/pack/${packId}`}
+                <Link href={`/pack/${packId}?study=1`}
                   className="btn-glow px-5 py-2.5 text-sm">
                   {t("pack.startStudying")}
                 </Link>

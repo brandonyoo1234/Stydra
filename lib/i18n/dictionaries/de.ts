@@ -401,6 +401,10 @@ const de: Dictionary = {
       one: "Mit Pro wäre aus diesen Notizen {count} Karte entstanden.",
       other: "Mit Pro wären aus diesen Notizen {count} Karten entstanden.",
     },
+    firstPackWasPro: {
+      one: "Das war dein erstes Paket, in voller Pro-Größe erstellt. Spätere kostenlose Pakete enthalten {count} Karte.",
+      other: "Das war dein erstes Paket, in voller Pro-Größe erstellt. Spätere kostenlose Pakete enthalten {count} Karten.",
+    },
     untitledPack: "Lernpaket",
     myPacks: "Meine Pakete",
     heading: "Verwandle deine Notizen in ein Lernpaket",

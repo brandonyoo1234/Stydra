@@ -401,6 +401,10 @@ const fr: Dictionary = {
       one: "Avec Pro, ces notes auraient donné {count} carte.",
       other: "Avec Pro, ces notes auraient donné {count} cartes.",
     },
+    firstPackWasPro: {
+      one: "C’était votre premier pack, créé à la taille complète de Pro. Les packs gratuits suivants donnent {count} carte.",
+      other: "C’était votre premier pack, créé à la taille complète de Pro. Les packs gratuits suivants donnent {count} cartes.",
+    },
     untitledPack: "Pack de révision",
     myPacks: "Mes packs",
     heading: "Transformez vos notes en pack de révision",
