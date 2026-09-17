@@ -492,7 +492,11 @@ test("a saved profile preference doesn't undo the language the link asked for", 
   const source = readFileSync(join(ROOT, "app/language-provider.tsx"), "utf8");
   const refinement = source.indexOf("readProfile<");
   assert.ok(refinement > 0, "the profile refinement moved; this guard now checks nothing");
-  assert.match(source.slice(0, refinement), /if \(asked\) return;/);
+  // `asked` as one of the exit's reasons rather than as the whole condition:
+  // it has since grown a second one, for the pick made while the sync is in
+  // flight — see tests/language-pick-race.test.ts. Pinning the exact text here
+  // would make this guard fail for the strengthening of the rule it guards.
+  assert.match(source.slice(0, refinement), /if \(asked\b[^)]*\) return;/);
 });
 
 test("the head script is the one from the module, not a second copy", () => {

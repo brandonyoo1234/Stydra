@@ -108,7 +108,10 @@ test("an absent language is filled in, and never adopted over the reader's own",
   // language the reader had asked for. A refactor that puts the adopt back on
   // top passes every other assertion in this file.
   const fill = PROVIDER.indexOf("if (!isLocale(remote))");
-  const adopt = PROVIDER.indexOf("if (remote !== chosen)");
+  // Without the `)`: the adopt carries a second condition now — the pick made
+  // while this sync is in flight, tests/language-pick-race.test.ts — and what
+  // this test is asking is where the adopt sits, not what else it checks.
+  const adopt = PROVIDER.indexOf("if (remote !== chosen");
   assert.ok(fill > 0, "the provider no longer checks whether the stored language is a locale");
   assert.ok(adopt > 0, "the provider no longer adopts a cross-device preference");
   assert.ok(fill < adopt, "the provider adopts the stored value before checking it is one");

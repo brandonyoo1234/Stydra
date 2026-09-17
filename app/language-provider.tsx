@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { readProfile, saveProfile } from "@/lib/profile";
@@ -35,6 +35,31 @@ const LanguageContext = createContext<I18nCtx>({
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
   const [ready, setReady] = useState(false);
+  /**
+   * The reader has opened the picker and chosen, so nothing below may choose
+   * for them again.
+   *
+   * The profile sync in the effect below is three awaits deep — a dynamic
+   * chunk, `auth.getUser()`, then `readProfile` — which is a second or more on
+   * mobile data, and `ready` goes true before any of it so the picker is live
+   * that whole time. The only door guarded was `?lang=`. So: a reader whose row
+   * says `ko`, on a laptop with empty storage and an English browser, opens the
+   * globe in that window and picks Spanish. The sync lands afterwards holding
+   * the `chosen` it captured before the pick, sees `remote !== chosen`, and
+   * turns the page Korean and rewrites storage to match — with `es` on its way
+   * to the row, so the next load flips the other way.
+   *
+   * The quieter half is the branch above it: with `profiles.language` NULL,
+   * which is the ordinary case since db/language-unset.sql, the sync writes
+   * `chosen` — the language that was auto-detected and then rejected — and
+   * because it is issued after the pick's own save it lands last. The screen
+   * looks right and the account has recorded the wrong answer, which is what
+   * the next device and the retention email in app/api/cron/reminders read.
+   *
+   * A ref, not state: nothing renders from it, and it has to be true for the
+   * async continuations already in flight, which a re-render would not reach.
+   */
+  const picked = useRef(false);
 
   // Restore locale on mount: localStorage first, else auto-detect from the
   // browser language. Then sync from the user's saved profile preference if
@@ -86,7 +111,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // not over a link that named a language. Someone who just followed
       // `?lang=si` watching the page flip back a second later would read as
       // the app ignoring them, and the picker is still there if they disagree.
-      if (asked) return;
+      if (asked || picked.current) return;
       try {
         // After the dictionary is applied, deliberately: this is a
         // cross-device refinement, and the page must not wait on an auth SDK
@@ -115,12 +140,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         // dictionary chunk arrived, and storing the English we fell back to
         // would make the fallback permanent and cross-device.
         if (!isLocale(remote)) {
-          if (!cancelled) await saveProfile(supabase, userData.user.id, { language: chosen });
+          if (!cancelled && !picked.current) await saveProfile(supabase, userData.user.id, { language: chosen });
           return;
         }
-        if (remote !== chosen) {
+        if (remote !== chosen && !picked.current) {
           const gotRemote = await adoptLocale(remote);
-          if (cancelled) return;
+          // Asked again after the await for the same reason `cancelled` is:
+          // the chunk is a network round trip, and the pick can happen inside
+          // it just as easily as before it.
+          if (cancelled || picked.current) return;
           setLocaleState(gotRemote);
           // The preference is stored whether or not its chunk arrived. What was
           // saved on another device is still what this reader asked for, and
@@ -140,6 +168,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setLocale = useCallback((l: Locale) => {
+    // Before anything that can await: this is the flag the mount effect's
+    // profile sync reads, and the whole point is that it is set by the time
+    // that sync resumes. See `picked`.
+    picked.current = true;
+
     // Persist the choice straight away — it must survive even if the user
     // navigates away before the dictionary chunk finishes downloading.
     try {
