@@ -1383,6 +1383,9 @@ const fr: Dictionary = {
       body: "Vous êtes dans le navigateur intégré d’une app. Un compte créé ici ne reste connecté qu’à l’intérieur de cette app — si vous ouvrez {host} plus tard dans votre navigateur habituel, vous serez déconnecté. Ouvrez-le là-bas maintenant et vous resterez connecté.",
       how: "Le plus simple : le menu ⋯ de ce navigateur propose d’ouvrir la page dans votre navigateur habituel. Sinon, copiez le lien ci-dessous et collez-le là-bas — il conserve votre langue et la page où vous êtes :",
       copyLink: "Copier le lien",
+      short: "Vous créez un compte dans le navigateur d’une app ? Ouvrez aussi {host} dans Safari ou Chrome, sinon vous y serez déconnecté.",
+      returnHeading: "Gardez vos packs à portée de main",
+      returnBody: "Vous êtes dans le navigateur intégré d’une app, et cette session disparaît avec lui. Ouvrez {host} dans Safari ou Chrome et connectez-vous-y une fois — vos packs vous attendront à chaque retour.",
     },
     try: {
       eyebrow: "Un pack gratuit — sans inscription, sans carte",

@@ -501,10 +501,6 @@ function AuthForm() {
     <AuthChrome>
         {showsAuthForm(sessionState) ? (
           <>
-        {/* Not `!midClaim` alone: see `holdsStash` above — the hint is wrong
-            for anyone whose pack is in this browser's storage, however they
-            got here. */}
-        {!midClaim && !holdsStash && <BrowserHint />}
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           {/* The first sentence this product ever says to a new student. It
               said "Welcome back" to all of them: the nav's Get started, the
@@ -718,6 +714,19 @@ function AuthForm() {
             {message}
           </p>
         )}
+
+        {/* Last on the page, and one sentence, because of where the traffic
+            comes from: three quarters of it arrives from Instagram, so the
+            full panel meant an advert's visitor opened the signup form and
+            read a paragraph about browsers before reading the heading. The
+            warning is true and still here — a webview account really is
+            signed out everywhere else — but it is advice for someone who has
+            just made an account, not a toll gate in front of making one.
+
+            Still not `!midClaim` alone: see `holdsStash` above — the hint is
+            wrong for anyone whose pack is in this browser's storage, however
+            they got here, because leaving now would leave the pack behind. */}
+        {!midClaim && !holdsStash && <BrowserHint variant="line" />}
           </>
         ) : sessionState === "failed" ? (
           <div className="panel mt-12 p-6 sm:p-8">
