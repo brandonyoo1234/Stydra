@@ -15,6 +15,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { llmsTxt } from "../lib/llms-txt";
 import { PUBLIC_PAGES, SITE_ORIGIN, canonicalUrl } from "../lib/public-pages";
@@ -97,6 +99,24 @@ test("the file does not sell a free trial", () => {
   assert.ok(
     !/\b\d+[- ]day (free )?trial\b/i.test(doc),
     "llms.txt offers a trial that does not exist",
+  );
+});
+
+test("the share-link claim is the one the share route keeps", () => {
+  // This line said a share link "opens a pack without an account" for as long
+  // as the route answered a signed-out reader with a sign-in wall. It is true
+  // now because app/api/share hands that reader the cards, and only the cards:
+  // so the claim names the cards, says saving asks for an account, and is held
+  // to the route's signed-out answer rather than to anyone's memory of it.
+  const line = doc.split("\n").find((l) => /share link/i.test(l));
+  assert.ok(line, "llms.txt no longer describes share links");
+  assert.match(line, /flashcards[^.;]*without an account/, "the share line overstates or drops what opens signed out");
+  assert.match(line, /saving a copy[^.]*free/i, "the share line hides that saving takes an account");
+  const route = readFileSync(join(import.meta.dirname, "..", "app/api/share/[share_id]/route.ts"), "utf8");
+  assert.match(
+    route,
+    /NextResponse\.json\(\{ pack: \{ id, title, flashcards \}, signedIn: false \}\)/,
+    "app/api/share stopped giving a signed-out reader the cards — llms.txt now claims something false",
   );
 });
 
