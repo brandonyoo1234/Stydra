@@ -160,7 +160,7 @@ merges, runs the four AGENTS.md checks, pushes to `main` (auto-deploys
 stydra.xyz) → one verifier checks production. Then the loop question is asked
 again: **"what is still stopping this from being a $1M website?"**
 
-### Wave 1 — code-only, highest leverage (started 2026-09-18)
+### Wave 1 — code-only, highest leverage (started 2026-09-18, **complete 2026-09-18**)
 
 | Agent | Scope | Findings |
 |---|---|---|
@@ -239,6 +239,99 @@ the next batch.
      `LS_ALLOW_TEST_MODE=1`. Deleting a paid account now asks for billing to be
      cancelled first.
 
+#### Batch 2 status (W1-C1, W1-C2, W1-D, W1-G + `million/sec-profiles` — merged 2026-09-18)
+
+Integration branch `million/w1-int-2`; gate on the merged tree: tsc 0 errors,
+build 76/76 static pages, eslint silent, `npm test` fail 0 (5,000 passing).
+With this batch Wave 1 is complete — all eight agents merged.
+
+- **Shipped — W1-C1 pack conversion:** monetization#0 (the offer leads with the
+  cards *this* pack lost — padlocked tiles and "Unlock all {cards} cards" —
+  not "unlimited packs"), market#1 (offer moved from the page foot to directly
+  under the flashcards), market#4 (a Pro-size first pack gets the quiet
+  reverse-trial line instead of a sales panel), monetization#9 (`upgrade_shown`
+  fires from an IntersectionObserver over the panel, once per screen, so the
+  denominator counts what was actually on screen), monetization#5 +
+  monetization#6 (no in-flow prompt sells Max: out of `UpgradePrompt`, out of a
+  Pro `UpgradeWall`, out of the free home banner; kept on /upgrade, the podcast
+  wall and Max-badged rows), live#15 (a Pro subscriber is no longer asked "want
+  unlimited?" — the line names what Max adds, in 10 locales), monetization#11
+  (the pack-quota refusal says "Resets on the 1st.", route sentence and 10
+  locales), product#2, market#9.
+- **Shipped — W1-C2 pack return hooks:** activation#7 (`/pack/<id>?study=1`
+  deals the deck on mount), monetization#4 (the study summary carries the same
+  offer node the recall summary does, one counted impression), retention#1 UI
+  half + activation#3 (every session ends on `components/SessionNextSteps`:
+  the named next-review day and its card count, an exam-date field, and a
+  Google Calendar link for each), retention#2 pack half (the exam-date ask
+  moved under the pack header; the Study plan section is gated on a date
+  existing so nothing asks twice), growth#3 (one dismissible, per-account
+  "send this pack to whoever you study with" card).
+- **Shipped — W1-D generate/upload/onboarding:** product#1 + risk#7 (**the
+  reverse trial**: a free account with no prior `generate` row builds
+  `PLAN_CARDS.pro` cards — `isFirstFreePack` in lib/rate-limit.ts, all-time and
+  fail-safe; `cardTarget(null/""/undefined)` is now free rather than max, so an
+  unreadable plan no longer hands out an unlimited pack; `FIRST_PACK_TERMS` in
+  Terms 5 is derived from the two numbers), the **landing note restored** on
+  both landing surfaces and in all 10 dictionaries in the same change that made
+  it true (the batch-1 hold-back, 29f1763, is reverted), product#11 (the prompt
+  asks for 2–4 fill-in-the-blank cards), activation#14 (a new account's upload
+  screen no longer opens on "0 of 3"), activation#13 ("Photo / file" tab and a
+  photo hint), activation#4 + market#6 (onboarding step 2 asks one optional
+  "when is your exam?" instead of listing four features; the answer waits in
+  account-scoped storage, `lib/exam-intent.ts`, and lands on the first pack),
+  activation#6 (the saved-pack banner goes straight into study), activation#15
+  ("We picked a name for you" when the box came pre-filled).
+- **Shipped — W1-G upgrade + auth:** market#2 + monetization#1 (**Pro yearly
+  $59.99** — $5.00/month, 37% off — through `billingFor`/`checkoutUrl`/
+  `CheckoutLink`, env-gated on `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY` so nothing
+  changes until the owner creates the variant), live#5 (**/upgrade left
+  `PROTECTED_ROUTES`**: the one page that names a price no longer bounces
+  strangers to a sign-in form; buy buttons become "create an account" links
+  carrying `?plan=`), activation#5 + retention#3 (BrowserHint variants: a short
+  line under the auth form, and a "you're in Instagram's browser" strip at the
+  top of the signed-in home — aimed at the 25-of-37 who built one pack and
+  never came back), live#24 (the auth tab title follows the mode; "Forgot
+  password?" only in sign-in mode), monetization#7 (the discounted first
+  payment rides the primary CTA, and the anchor argues the price the reader is
+  actually looking at).
+- **Shipped — `million/sec-profiles` (new, off-audit):** the "Public profiles
+  are viewable by authenticated users" RLS policy let any signed-in account read
+  every other user's Lemon Squeezy customer-portal link, plan, subscription id
+  and ad attribution. Every read of other people goes to a `public_profiles`
+  view (id, user_id, created_at, username, avatar_url) and falls back to
+  `profiles` exactly once, only on "relation does not exist", so the code is
+  correct both before and after the migration. **`db/public-profiles.sql` must
+  be run — see the owner action below.**
+- **Skipped:**
+  - activation#4, the optional *subject* half: it needs a DB column
+    (`exam_dates` holds only a date) and this wave allows no migrations; an
+    input whose answer is thrown away is worse than not asking. → Wave 2.
+  - product#0, the push half: the calendar link is the delivery channel for
+    now. Web push (service worker, subscriptions table, VAPID, cron) is Wave 2
+    by instruction.
+  - product#8: podcast quotas unchanged by design; its Max-out-of-in-flow half
+    shipped as monetization#6.
+  - activation#8: overridden by the reverse-trial decision — on a Pro-size pack
+    the line sits under the cards, below "Start studying" in weight.
+  - live#24, the "default to signup when `redirect=/upgrade`" clause: live#5
+    removed the gate that produced unmarked bounces.
+  - product#15, risk#12: already satisfied in code (risk#12 shipped on W1-E).
+  - market#8, monetization#8: OWNER — Lemon Squeezy dashboard only.
+- **Owner / operator actions this batch created:**
+  1. **Supabase SQL editor — SECURITY, do this first:** run
+     `db/public-profiles.sql`. Until it runs, every signed-in account can still
+     read every other user's billing link, plan, subscription id and ad
+     attribution. The deployed code works before and after.
+  2. **Lemon Squeezy + Vercel:** create the Pro yearly variant ($59.99/year,
+     name must contain "Pro") and set `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY` to its
+     checkout link. The yearly toggle, the per-month figure and the savings
+     line are all written and tested, and all of it stays invisible until that
+     variable is set.
+  3. **Lemon Squeezy (already on the §7 list, now blocking revenue copy):**
+     the confirmation modal title/message/button back to stydra.xyz
+     (monetization#8), and the price/discount strategy decision (market#8).
+
 ### Wave 2 — needs a DB migration or keys (I run these via Supabase SQL editor + Vercel CLI)
 - Web push end to end (VAPID via CLI, `push_subscriptions`, cron sender,
   opt-in at session end, day 1/3/7 sequence). (retention#0, retention#9,
@@ -307,6 +400,7 @@ share_saved per pack.
 
 - 2026-09-18 — audit complete (143 findings), plan written, Wave 1 launched.
 - 2026-09-18 — Wave 1 batch 1 (A, B, E, F) merged and pushed to `main`. The first-pack-at-Pro-size note was held back until W1-D ships. Four owner/operator actions are listed under §6 "Batch 1 status". C1, C2, D and G are next.
+- 2026-09-18 — **Wave 1 complete.** Batch 2 (C1, C2, D, G) plus the off-audit `million/sec-profiles` merged and pushed to `main` from `million/w1-int-2`: tsc 0 errors, build 76/76 static pages, eslint silent, `npm test` fail 0 / pass 5,000. The reverse trial ships, so the held-back Free-card note is back on both landing surfaces; /upgrade is readable signed out; Pro yearly is written and waits on one Lemon Squeezy variant; no in-flow prompt sells Max any more. Three owner actions under §6 "Batch 2 status" — **the Supabase `db/public-profiles.sql` paste is a live security hole until it is run.** Next: verify production, then re-ask the loop question and schedule Wave 2.
 
 ---
 
