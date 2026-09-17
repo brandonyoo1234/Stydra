@@ -409,7 +409,7 @@ test("collapsing the duplicates leaves the caller's list alone", () => {
  */
 const DIRECT_READS: Record<string, { why: string; resolves: RegExp }> = {
   "lib/profile.ts": {
-    why: "the implementation — readProfile, readProfiles, isUsernameTaken.",
+    why: "the implementation — readProfile, the one read of the caller's own row. readProfiles, searchProfiles and isUsernameTaken read other students through PUBLIC_PROFILES, and only fall back to profiles here.",
     resolves: /planRank\(/,
   },
   "lib/rate-limit.ts": {
@@ -419,10 +419,6 @@ const DIRECT_READS: Record<string, { why: string; resolves: RegExp }> = {
   "app/api/cron/reminders/route.ts": {
     why: "reads the whole table by page rather than by id, so it cannot be keyed by one.",
     resolves: /profilesByUser\(/,
-  },
-  "app/friends/page.tsx": {
-    why: "the username search matches with ilike, so it cannot be keyed by id and must not ask for plan.",
-    resolves: /oneRowPerUser\(/,
   },
 };
 
