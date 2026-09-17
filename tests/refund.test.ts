@@ -98,7 +98,7 @@ test("it deletes exactly the newest attempt on that route", async () => {
 });
 
 test("it only looks at attempts recent enough to be this request's", async () => {
-  // enforceRateLimit fails open, so its insert can silently not have happened.
+  // enforceRateLimit lets a no-model route through when its insert failed.
   // Without a lower bound the refund would then claw back some unrelated
   // attempt from earlier in the month — a free pack quietly handed out.
   reset();

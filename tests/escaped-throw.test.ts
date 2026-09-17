@@ -48,7 +48,7 @@ const metered = () => routes().filter((r) => r.src.includes("enforceRateLimit(")
  *
  * The same reading tests/metering-order.test.ts uses, and for the same reason:
  * the limiter's own 429 is the one refusal in the app that provably costs
- * nothing — `meterRequest` answers `burst` and `month` with `logged: false` —
+ * nothing — `enforceRateLimit` refunds the row it counted a refusal with —
  * so the charge begins after that response has been handed back, not at the
  * call site.
  */

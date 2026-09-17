@@ -76,7 +76,7 @@ export type RouteName =
  * spend meters below count the whole family (`spendRoutes`), so the attempt
  * still burns a slot in the minute and in the month's fair use: a caller
  * looping on empty output gets their packs back and still runs out of road at
- * four a minute and fifty a month, which is the property lib/anon-quota.ts
+ * the burst cap and the month's fair-use ceiling, the property lib/anon-quota.ts
  * spells out for the demo.
  */
 export const VOID_SUFFIX = ":void";
@@ -191,7 +191,8 @@ function callerClient(token: string) {
  * data turned every outage into "everyone is on the free plan" — which for a
  * gate means locking subscribers out of what they pay for, and for a quota
  * means telling them they've used up three packs they never made. Null is the
- * caller's cue to fail open.
+ * caller's cue to say it couldn't tell: the plan gate lets the request through,
+ * and the quota and fair-use checks answer `usage_unavailable`.
  *
  * "No rows" is not a failure: an account with no profile row genuinely has no
  * plan, and free is the correct reading of that.
@@ -232,11 +233,17 @@ export async function callerPlan(req: Request, userId: string): Promise<string |
 
 /** What metering decided, and whether a usage row came of it. */
 export type Metered = {
-  verdict: "ok" | "burst" | "month";
   /**
-   * True when this request was written to `api_usage`, so it will count
-   * against future checks. False both when the request was refused — a
-   * refusal costs nothing, by design — and when the write itself failed.
+   * `unavailable` is "couldn't tell": the row didn't land, a count didn't come
+   * back, or the plan needed at the ceiling couldn't be read. What that means
+   * for the request is `enforceRateLimit`'s call, per route.
+   */
+  verdict: "ok" | "burst" | "month" | "unavailable";
+  /**
+   * True when this request was written to `api_usage`, which now happens
+   * before anything is counted. A refusal with `logged: true` has a row that
+   * has to be given back — `enforceRateLimit` does that — and `logged: false`
+   * means the write itself failed.
    */
   logged: boolean;
 };
@@ -246,15 +253,24 @@ export type Metered = {
  * ahead.
  *
  * Split out from `enforceRateLimit` so these paths can be tested without a
- * database; the wrapper below only turns the verdict into an HTTP response.
+ * database; the wrapper below turns the verdict into an HTTP response.
  *
- * Every step still fails OPEN. That part is deliberate and stays: a limiter
- * that breaks must not stop a paying customer working, and this app's only
- * fail-closed meter is /api/try, which spends money with no account behind it
- * (see lib/anon-quota).
+ * The row is written FIRST and the counts include it. Count-then-insert let
+ * every request in a parallel burst read the same count before any of them
+ * had landed, so ten requests fired together at a limit of four all passed.
+ * With the insert first, the k-th request to be counted always sees at least
+ * k rows, so no burst gets more than the limit through; the worst a race can
+ * do is refuse one too many. A refused request's row is handed back by
+ * `enforceRateLimit` rather than here, because the refund needs the service
+ * role and this function is handed the caller's client.
  *
- * What changes is that it no longer fails SILENTLY, which is a different thing
- * and is the one that could actually cost money. supabase-js does not throw on
+ * It used to fail open on every step. It no longer decides that: a count or
+ * a row it can't vouch for comes back `unavailable`, and `enforceRateLimit`
+ * refuses that on every route that spends model tokens. An outage that turns
+ * off the limiter is exactly the window a scripted caller would spend in.
+ *
+ * It also doesn't fail SILENTLY, which is a different thing and is the one
+ * that could actually cost money. supabase-js does not throw on
  * a query error — it resolves with `{ error }` — and all three results here
  * used to be destructured without it. A count that failed came back `null`,
  * `?? 0` read that as "no usage yet", and a log write that failed vanished
@@ -276,10 +292,9 @@ export type Metered = {
  * What both of them cost is the other half of this change. `api_usage` gains a
  * row per API call and loses none, and a count over three predicates with no
  * index behind it reads the whole table — before any work starts, on every
- * metered request, getting slower for the life of the product. Which would be a
- * performance note and not a correctness one except for the paragraph above:
- * this limiter fails open, so the day those counts reach a statement timeout it
- * does not start refusing people, it stops limiting. db/api-usage-index.sql.
+ * metered request, getting slower for the life of the product. The day those
+ * counts reach a statement timeout, every model route starts answering 503.
+ * db/api-usage-index.sql.
  *
  * `whoPays` is how the caller's plan gets in, and it is a function rather than
  * a value on purpose. The cap only differs by plan at the ceiling, so the plan
@@ -331,6 +346,14 @@ export async function meterRequest(
     return count;
   }
 
+  // The row first — see the docblock. A request that can't be written can't be
+  // counted, by this check or by the next one.
+  const { error } = await client.from("api_usage").insert({ user_id: userId, route });
+  if (error) {
+    note("couldn't log usage", error);
+    return { verdict: "unavailable", logged: false };
+  }
+
   // See lib/usage-month.ts. The month this counts has to be the month the
   // student's screen counts, and "midnight on the 1st" is two different
   // instants in two different timezones.
@@ -339,26 +362,27 @@ export async function meterRequest(
     used(monthStartIso()),
   ]);
 
+  // Both counts include this request now, so the limit is the last count that
+  // passes: `>` where the old count-then-insert said `>=`.
+  //
   // Burst first, which is the order the serial version decided in and the order
   // the two sentences are written for: "you're going a bit fast, wait a few
   // seconds" is the true thing to say to someone who is also out of monthly
   // quota, and "reach out if you genuinely need more" is not.
-  if (recent !== null && recent >= limit.perMinute) return { verdict: "burst", logged: false };
+  if (recent !== null && recent > limit.perMinute) return { verdict: "burst", logged: true };
   // The free ceiling is the cheap question and the one almost every request
   // gets to ask alone: under it, no plan can raise it, so nobody is charged a
   // profiles read to find that out. Over it is where a subscription starts
   // meaning something, and only there is the plan worth going and getting.
-  if (month !== null && month >= limit.perMonth) {
+  if (month !== null && month > limit.perMonth) {
     const plan = whoPays ? await whoPays() : "free";
-    if (month >= fairUseCap(route, plan)) return { verdict: "month", logged: false };
+    // A plan that couldn't be read at the ceiling is not a reason to hand out
+    // Max's: the ceiling is the one place the answer changes.
+    if (plan === null) return { verdict: "unavailable", logged: true };
+    if (month > fairUseCap(route, plan)) return { verdict: "month", logged: true };
   }
 
-  // Log the request so it counts toward future checks.
-  const { error } = await client.from("api_usage").insert({ user_id: userId, route });
-  if (error) {
-    note("couldn't log usage", error);
-    return { verdict: "ok", logged: false };
-  }
+  if (recent === null || month === null) return { verdict: "unavailable", logged: true };
   return { verdict: "ok", logged: true };
 }
 
@@ -379,6 +403,68 @@ export async function chargeUsage(
 }
 
 /**
+ * The metered routes that never reach a model: Office text extraction and
+ * YouTube captions. A usage check that can't be read lets these through, since
+ * an unmetered one costs us nothing but a request. Every other route refuses
+ * it — see `usageUnavailable`.
+ */
+const NO_MODEL_COST: readonly RouteName[] = ["doc", "youtube"];
+
+/**
+ * The answer when the usage this request would be charged against can't be
+ * read: a plan, a count, or the usage row itself.
+ *
+ * Fails closed, on purpose, on routes that spend model tokens. It used to fail
+ * open everywhere, on the reasoning that an outage shouldn't block a paying
+ * customer — but a Supabase outage that leaves the app able to call Anthropic
+ * is the window where every limit in this file is off at once, and a scripted
+ * caller who finds it has no ceiling at all. A 503 is retryable and says so.
+ * Reuses the "couldn't reach Stydra" sentence, because from the student's side
+ * that is exactly what happened.
+ */
+function usageUnavailable(): Response {
+  return NextResponse.json(
+    {
+      error: "Couldn't check your usage just now — try again in a moment.",
+      code: "usage_unavailable",
+    },
+    { status: 503 }
+  );
+}
+
+/**
+ * The plan quota a request passed in `enforcePlanQuota`, held until the row is
+ * written so it can be asked again.
+ *
+ * The quota check has to come before `enforceRateLimit` writes the row (a
+ * refusal must not spend an attempt), which leaves the same race the fair-use
+ * counts had: three free requests fired together at two packs used all read 2
+ * and all pass. Recounting once the row has landed closes it, for the same
+ * reason insert-first does in `meterRequest`. Keyed on the Request so no route
+ * has to thread anything through: the two calls already share it.
+ */
+const PASSED_ALLOWANCE = new WeakMap<Request, { route: RouteName; quota: number; refuse: () => Response }>();
+
+/** The held quota refusal, if this request's own row put it over. */
+async function recheckQuota(
+  req: Request,
+  token: string,
+  userId: string,
+  route: RouteName
+): Promise<Response | null> {
+  const held = PASSED_ALLOWANCE.get(req);
+  if (!held || held.route !== route) return null;
+  PASSED_ALLOWANCE.delete(req);
+
+  const { used, error } = await countThisMonth(callerClient(token), userId, route);
+  if (error) {
+    console.error(`[rate-limit] couldn't recount ${route} quota for ${userId}: ${error.message}`);
+    return usageUnavailable();
+  }
+  return used > held.quota ? held.refuse() : null;
+}
+
+/**
  * `knownPlan` is the plan when the route has already read it — same contract as
  * `enforcePlanQuota`: `undefined` means nobody has looked, `null` means somebody
  * looked and the read failed, and looking again won't help.
@@ -394,16 +480,40 @@ export async function enforceRateLimit(
   const token = bearer(req);
   if (!token) return null; // auth already enforced upstream
 
+  const failsClosed = !NO_MODEL_COST.includes(route);
+
   let metered: Metered;
   try {
     metered = await meterRequest(callerClient(token), userId, route, () =>
       knownPlan === undefined ? planOf(token, userId) : Promise.resolve(knownPlan)
     );
   } catch (error) {
-    // Fail open — a limiter error must never block a paying user's request.
+    // No refund: nothing says the row landed, and a refund with no row behind
+    // it hands back some earlier attempt instead.
     console.error(`[rate-limit] metering ${route} for ${userId} threw`, error);
-    return null;
+    return failsClosed ? usageUnavailable() : null;
   }
+
+  if (metered.verdict === "ok") {
+    let refused: Response | null;
+    try {
+      refused = await recheckQuota(req, token, userId, route);
+    } catch (error) {
+      console.error(`[rate-limit] recounting ${route} quota for ${userId} threw`, error);
+      refused = usageUnavailable();
+    }
+    if (refused) await refundRateLimit(userId, route);
+    return refused;
+  }
+
+  if (metered.verdict === "unavailable" && !failsClosed) return null;
+
+  // Every refusal from here on was counted with its own row in, so it hands
+  // that row back: a refused request costs nothing. Which row goes doesn't
+  // matter under overlap, only how many remain — see `refundRateLimit`.
+  if (metered.logged) await refundRateLimit(userId, route);
+
+  if (metered.verdict === "unavailable") return usageUnavailable();
 
   if (metered.verdict === "burst") {
     return NextResponse.json(
@@ -415,18 +525,14 @@ export async function enforceRateLimit(
     );
   }
 
-  if (metered.verdict === "month") {
-    return NextResponse.json(
-      {
-        error:
-          "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
-        code: "rate_month",
-      },
-      { status: 429 }
-    );
-  }
-
-  return null;
+  return NextResponse.json(
+    {
+      error:
+        "You've reached this month's fair-use limit for this feature. It resets on the 1st — reach out if you genuinely need more.",
+      code: "rate_month",
+    },
+    { status: 429 }
+  );
 }
 
 /**
@@ -448,8 +554,8 @@ export async function enforceRateLimit(
  * row disappears doesn't matter — only how many remain — so when two requests
  * overlap and one fails, the count still lands where it should.
  *
- * The window matters, though. `enforceRateLimit` fails open, so its insert can
- * silently not have happened; without a lower bound this would then claw back
+ * The window matters, though. `enforceRateLimit` still lets a no-model route
+ * through when its insert failed; without a lower bound this would then claw back
  * some unrelated attempt from earlier in the month. Nothing older than the
  * longest a request could plausibly have been running is eligible.
  *
@@ -465,8 +571,8 @@ const REFUND_WINDOW_MS = 15 * 60_000;
  * Both the refund and the void need the same row, found the same way and
  * bounded by the same window, and two copies of that read is two places for the
  * window to drift. Returns null when there is nothing eligible, which is not an
- * error: `enforceRateLimit` fails open, so the insert being refunded or voided
- * may simply never have happened.
+ * error: `enforceRateLimit` lets a no-model route through when its insert
+ * failed, so the row being refunded or voided may simply never have existed.
  */
 async function newestAttempt(
   admin: SupabaseClient,
@@ -577,12 +683,18 @@ async function enforcePlanQuota(
   const token = bearer(req);
   if (!token) return null;
 
+  // Every route with a plan quota spends model tokens, so a quota that can't be
+  // read is refused rather than waved through — see `usageUnavailable`. Never
+  // charged on a guess either way: a 503 costs the student no attempt.
   try {
     const supabase = callerClient(token);
     // `undefined` means nobody has looked yet; `null` means somebody looked and
     // the read failed, which is not a reason to look again.
     const plan = knownPlan === undefined ? await planOf(token, userId) : knownPlan;
-    if (plan === null) return null; // couldn't read the plan — never charge a quota on a guess
+    if (plan === null) {
+      console.error(`[rate-limit] couldn't read the plan for the ${route} quota of ${userId}`);
+      return usageUnavailable();
+    }
     const quota = quotaFor(quotas, plan);
     if (!isFinite(quota)) return null; // unlimited — fair-use cap handles it
 
@@ -598,10 +710,10 @@ async function enforcePlanQuota(
       console.error(
         `[rate-limit] couldn't count ${route} quota for ${userId}: ${countError.message}`
       );
-      return null;
+      return usageUnavailable();
     }
 
-    if (count >= quota) {
+    const refuse = () => {
       // `code` is what clients branch on and translate; `error` is the English
       // fallback for a caller that isn't our UI. Never match on `error`'s text.
       // `vars` carries the numbers the sentence needs, so the translated string
@@ -612,9 +724,14 @@ async function enforcePlanQuota(
       // PLAN_SOLVE_QUOTA changes and lies in nine languages nobody here reads.
       const { error, code, vars } = describe(plan, quota);
       return NextResponse.json({ error, code, vars: { quota, ...vars } }, { status: 403 });
-    }
-  } catch {
-    return null; // fail open — never block a paying user on a limiter error
+    };
+    if (count >= quota) return refuse();
+    // Passed on a count taken before this request's row exists. Asked again
+    // once it does — see PASSED_ALLOWANCE.
+    PASSED_ALLOWANCE.set(req, { route, quota, refuse });
+  } catch (error) {
+    console.error(`[rate-limit] checking ${route} quota for ${userId} threw`, error);
+    return usageUnavailable();
   }
 
   return null;

@@ -377,6 +377,7 @@ const SENT_VARS: Record<string, string[]> = {
   max_required: [],
   rate_burst: [],
   rate_month: [],
+  usage_unavailable: [],
   file_too_large: ["name", "limit"],
   photo_too_large: ["limit"],
   too_many_photos: ["max"],

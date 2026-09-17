@@ -105,6 +105,10 @@ const CODE_KEYS: Record<string, string> = {
   // 429 — fair use. Everyday friction rather than a paywall.
   rate_burst: "errors.rateBurst",
   rate_month: "errors.rateMonth",
+  // 503 — the plan or the usage count behind a model route couldn't be read, so
+  // the request is refused rather than let through unmetered (lib/rate-limit.ts).
+  // To the student Stydra couldn't be reached, which is the sentence it reuses.
+  usage_unavailable: "errors.serverDown",
   // 5xx — the AI call itself. See lib/ai-error.ts for why these are generic:
   // the provider's own wording describes our account, not the student's work.
   ai_busy: "errors.aiBusy",

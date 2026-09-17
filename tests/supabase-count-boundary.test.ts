@@ -107,15 +107,17 @@ async function withErrorLog<T>(run: () => Promise<T>): Promise<{ value: T; lines
   }
 }
 
-test("the fail-open limiter logs an unreadable count instead of calling it zero", async () => {
+test("the limiter logs an unreadable count instead of calling it zero", async () => {
   for (const count of UNREADABLE) {
     const { client, inserted } = limiterClient(count);
     const { value, lines } = await withErrorLog(() =>
       meterRequest(client, "u1", "generate"),
     );
 
-    assert.deepEqual(value, { verdict: "ok", logged: true });
-    assert.equal(inserted.length, 1, "a database outage blocked a paying student");
+    // Not a pass: enforceRateLimit refuses this on a model route and gives the
+    // row back. See tests/rate-limit-counting.test.ts.
+    assert.deepEqual(value, { verdict: "unavailable", logged: true });
+    assert.equal(inserted.length, 1, "the row goes in before the counts are read");
     assert.equal(lines.length, 2, "both unreadable windows must be visible in the log");
     for (const line of lines) {
       assert.match(line, /api_usage answered without a usable count/);
