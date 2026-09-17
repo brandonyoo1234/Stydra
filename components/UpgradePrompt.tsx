@@ -74,18 +74,15 @@ export function UpgradePrompt({
 
   return (
     <>
+      {/* One price. This appears mid-task, on somebody who came to finish a
+          piece of work and has been stopped — the moment with the least room
+          in it for a comparison. Max is still a click away on /upgrade, where
+          somebody who is shopping for a plan can read all three; here a second
+          tier at three times the price is a decision, and a decision is what
+          this screen cannot afford to ask for. */}
       <div className="mt-3 flex items-center gap-3 flex-wrap">
         <CheckoutLink plan="pro" userId={userId} email={email} className="btn-glow px-3 py-1.5 text-xs">
           {t("common.upgradePro")}
-        </CheckoutLink>
-        <CheckoutLink
-          plan="max"
-          userId={userId}
-          email={email}
-          className="relative tap text-xs underline underline-offset-4"
-          style={{ color: S.accent }}
-        >
-          {t("common.upgradeMax")}
         </CheckoutLink>
       </div>
       {/* Under the buttons rather than beside them. These two appear the

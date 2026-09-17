@@ -905,14 +905,15 @@ export default function SignedInHome({
               <p className="font-semibold" style={{ color: S.text }}>{t("home.planBannerTitle")}</p>
               <p className="mt-1 text-sm leading-relaxed" style={{ color: S.prose }}>{t("home.planBannerSub")}</p>
             </div>
+            {/* Pro alone. The banner's own sentence sells what Pro adds over
+                free, and a Max button beside it asked a free account to pick
+                between two prices before it had any reason to want either.
+                /upgrade still carries all three, and this banner's twin at the
+                top of the phone layout links there. */}
             <div className="flex gap-3 flex-wrap">
               <CheckoutLink plan="pro" userId={userId} email={userEmail}
                 className="btn-glow px-4 py-2 text-sm">
                 {t("common.upgradePro")}
-              </CheckoutLink>
-              <CheckoutLink plan="max" userId={userId} email={userEmail}
-                className="btn-ghost px-4 py-2 text-sm">
-                {t("common.upgradeMax")}
               </CheckoutLink>
             </div>
           </div>

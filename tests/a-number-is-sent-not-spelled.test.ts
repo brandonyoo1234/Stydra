@@ -135,6 +135,22 @@ const SOLD: { key: string; hole: string; constant: string; value: number; file: 
     key: "growth.try.planNote", hole: "proCards", constant: "PLAN_CARDS.pro", value: PLAN_CARDS.pro,
     file: "app/try/page.tsx", what: "the plan note on the page the adverts buy",
   },
+  {
+    key: "pack.offer.body", hole: "cards", constant: "PLAN_CARDS.pro", value: PLAN_CARDS.pro,
+    file: "app/pack/[id]/page.tsx", what: "the offer under the cards of a free pack",
+  },
+  {
+    key: "pack.offer.capTitle", hole: "free", constant: "PLAN_CARDS.free", value: PLAN_CARDS.free,
+    file: "app/pack/[id]/page.tsx", what: "the heading over the locked tiles of a capped pack",
+  },
+  {
+    key: "pack.offer.capCta", hole: "cards", constant: "PLAN_CARDS.pro", value: PLAN_CARDS.pro,
+    file: "app/pack/[id]/page.tsx", what: "the button that unlocks the cards a capped pack lost",
+  },
+  {
+    key: "pack.offer.proSizeLine", hole: "free", constant: "PLAN_CARDS.free", value: PLAN_CARDS.free,
+    file: "app/pack/[id]/page.tsx", what: "the line telling a first pack it was built at Pro size",
+  },
 ];
 
 test("the card counts a plan is sold on are sent to the sentence, not written into it", () => {
