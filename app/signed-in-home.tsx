@@ -381,11 +381,31 @@ export default function SignedInHome({
           transition: "background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)",
         }}>
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-3">
+        {/* The mark alone on a phone, and the word back beside it from `sm` up.
+            Measured at 320x812 with the logo loaded, this row asked for 318.3px
+            in English and 344.5px in Hindi of a 272px content box, and flexbox
+            paid the difference out of the only child that would yield: the
+            group holding the brand, squeezed to 74.6px. `overflow-wrap:
+            break-word` in app/globals.css puts a span's min-content at one
+            character, so nothing stopped it — "Stydra" was painted from 72px to
+            134.6px while its own group ended at 98.6px, straight under the
+            language selector, which starts there. The header of every signed-in
+            phone read "Sty" with a globe over the rest, in all ten languages;
+            Japanese and Hindi spent what was left pushing the document to 321
+            and 332px, which is the sideways scroll the sweep caught. There is no
+            slack to find in the alternative: the gutter, both gaps, the gear's
+            padding and the button's together come to 40px, and English alone
+            was 46.3px over. So one thing goes, and it is the only one that says
+            nothing the picture beside it doesn't. */}
+        <div className="flex items-center gap-2 sm:gap-3">
           <NavLogo size={36} />
-          <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
+          <span className="hidden sm:inline text-xl font-semibold tracking-tight font-display">Stydra</span>
         </div>
-        <div className="flex items-center gap-3">
+        {/* `gap-2` here for the same 320px: the three controls that survive it
+            are fixed-width but for the sign-out label, and the shortest of the
+            ten is 89.7px against Hindi's 115.9px — 8px a gap is what keeps the
+            longest of them clear rather than only the one this was written in. */}
+        <div className="flex items-center gap-2 sm:gap-3">
           {/* The one always-visible road to the pricing page. Strictly
               `=== "free"`: plan is null until the profile read answers, and a
               button drawn on a guess would flash at every subscriber. Desktop
@@ -407,7 +427,20 @@ export default function SignedInHome({
             </div>
           )}
           <Link href="/profile" className="hidden sm:block btn-ghost px-4 py-2 text-sm">{t("home.profile")}</Link>
-          <LanguageSelector />
+          {/* Desktop only, and the last thing cut: with the word gone the row
+              still wanted 286.2px of a 272px box in French, where "Se
+              déconnecter" is 140.2px against English's 89.7px, and the logo
+              was what yielded — squeezed from 36px to 21.8px, which is the
+              same crush one element along. Sign-out stays because the gear
+              beside it is the only other way off this screen and the bottom
+              nav is not drawn on `/` (lib/bottom-nav.ts), so the globe is the
+              one control here with somewhere else to be: /settings draws it at
+              `variant="full"`, under a heading, one tap through that gear.
+              Cutting it leaves 49.8px of slack in the widest of the ten
+              languages rather than the 1.4px Spanish had. */}
+          <div className="hidden sm:block">
+            <LanguageSelector />
+          </div>
           <Link href="/settings" aria-label={t("nav.settings")} className="btn-ghost p-2.5 flex items-center justify-center">
             <GearSix aria-hidden size={16} />
           </Link>
