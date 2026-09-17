@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import type { GatedFeature } from "../lib/rate-limit";
 import {
-  PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA,
+  PLAN_PACK_QUOTA, PLAN_SOLVE_QUOTA, PLAN_PODCAST_QUOTA, PLAN_CHAT_QUOTA,
   PLAN_LIMITS, quotaFor, stateLimit,
 } from "../lib/plan";
 import { apiRoutes, sources, src } from "./source-scan";
@@ -136,6 +136,20 @@ test("every language quotes the real solve quotas", () => {
   }
 });
 
+test("every language quotes the free plan's real tutor allowance", () => {
+  // The tutor stopped being a Pro gate and became a metered allowance, and the
+  // Free column went on not mentioning it — while the /vs pages still called it
+  // Pro-only. freeF8 is the column saying so; this holds it to the table.
+  assert.ok(isFinite(PLAN_CHAT_QUOTA.free) && PLAN_CHAT_QUOTA.free > 0, "free has no tutor allowance to quote");
+  for (const [locale, source] of dictionaries()) {
+    const claim = entry(source, "freeF8");
+    assert.ok(
+      says(claim, PLAN_CHAT_QUOTA.free),
+      `${locale} freeF8 promises something the limiter won't allow: ${claim}`,
+    );
+  }
+});
+
 test("the plans the table calls unlimited are unlimited", () => {
   // Three bullets say the word, and each of them is a row in a table above.
   // Max's packs are promised by inheritance — maxF1 is "Everything in Pro",
@@ -191,8 +205,9 @@ test("the sentences describing one paste name no card count", () => {
   // in copy every plan reads is a number that is wrong for every plan, and this
   // one had been wrong for all of them since before the table existed.
   //
-  // Eight is the generation time, spelled out in seven locales and written as a
-  // digit in ja and zh, so it is the one integer these two sentences may carry.
+  // Twenty is the generation time — "about 20 seconds", the one speed claim the
+  // landing makes, written as a digit in every locale since the hero eyebrow
+  // states it too — so it is the one integer these two sentences may carry.
   for (const [locale, source] of dictionaries()) {
     for (const [ns, key] of [
       ["hero", "subtitle"],
@@ -201,7 +216,7 @@ test("the sentences describing one paste name no card count", () => {
       const claim = scoped(source, ns, key);
       const numbers = [...claim.matchAll(/(?<!\d)(\d+)(?!\d)/g)].map((m) => m[1]);
       assert.deepEqual(
-        numbers.filter((n) => n !== "8"),
+        numbers.filter((n) => n !== "20"),
         [],
         `${locale} ${ns}.${key} states a number that has to hold for every plan: ${claim}`,
       );

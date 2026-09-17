@@ -107,19 +107,20 @@ const ko: Dictionary = {
       login: "로그인",
       getStarted: "시작하기",
       tryFree: "무료로 체험",
+      tryShort: "무료 체험",
     },
     hero: {
-      eyebrow: "AI 학습 워크스페이스",
+      eyebrow: "필기 → 플래시카드 + 퀴즈, 약 20초 만에",
       titleLine1: "다시 읽지 마세요.",
       titleStart: "이제 ",
       titleHighlight: "기억하세요.",
       subtitle:
-        "필기, PDF, 유튜브 강의를 붙여 넣으면 플래시카드와 퀴즈, 학습 가이드가 몇 초 만에 만들어집니다. Stydra는 틀린 이유를 설명하고 복습 일정까지 짜 주기 때문에, 시험 때까지 제대로 남습니다.",
+        "필기, PDF, 강의를 붙여 넣으세요. 확실히 외울 때까지 Stydra가 문제를 냅니다.",
       ctaPrimary: "무료로 시작",
       ctaSecondary: "가입 없이 체험하기",
-      reassurance: "무료 요금제 · 카드 등록 불필요 · 첫 팩까지 약 2분",
+      reassurance: "무료 요금제 · 카드 등록 불필요",
     },
-    badges: { generate: "생성까지 약 8초", streak: "12일 연속 학습 유지" },
+    badges: { generate: "생성까지 약 20초", streak: "12일 연속 학습 유지" },
     /**
      * The subject marquee. Eighteen keys rather than one delimited string
      * because the parity test then names the missing one.
@@ -175,7 +176,7 @@ const ko: Dictionary = {
       step1Title: "무엇이든 붙여 넣기",
       step1Desc: "강의 필기, 교재 페이지, PDF, 유튜브 강의 링크. Stydra가 전부 읽습니다.",
       step2Title: "팩이 스스로 만들어집니다",
-      step2Desc: "단계별 학습 가이드, 핵심 개념, 그리고 플래시카드 한 세트 — 약 8초 만에 생성됩니다.",
+      step2Desc: "단계별 학습 가이드, 핵심 개념, 그리고 플래시카드 한 세트 — 약 20초 만에 생성됩니다.",
       step3Title: "일정에 맞춰 복습",
       step3Desc: "간격 반복이 잊어버리기 직전에 각 카드를 다시 꺼내 줍니다. 매일의 복습이 오늘 할 것을 정확히 알려 줍니다.",
     },
@@ -278,8 +279,9 @@ const ko: Dictionary = {
       riskBody: "맞지 않으신가요? 첫 결제 후 7일 안에 메일을 보내 주시면 전액 환불해 드립니다. 해지는 언제든 계정에서 가능합니다. 이미 결제한 기간이 끝날 때까지 요금제가 유지됩니다.",
       freeName: "무료", freeDesc: "시스템을 체험하는 데 필요한 모든 것.", freeCta: "시작하기",
       freeF1: "월 3개의 학습 팩", freeF2: "팩당 플래시카드 10장", freeF3: "해설이 있는 퀴즈, 학습 가이드, 핵심 개념", freeF4: "간격 반복과 회상 연습 — 기억만으로 입력하면 의미로 채점", freeF5: "팩 공유, 친구, 리더보드", freeF6: "월 5회 사진 문제 풀이",
-      proName: "Pro", proDesc: "내 학습 팩을 아는 튜터 — 텍스트로는 어떤 브라우저에서나, 음성으로는 Safari 또는 Chrome에서 무엇이든 물어보세요.", proCta: "Pro 시작하기",
-      proF1: "무료의 모든 것, 여기에 더해:", proF2: "팩당 플래시카드 25장", proF3: "무제한 학습 팩", proF4: "월 40회 사진 문제 풀이", proF5: "AI 튜터 답변 무제한 — 내 학습 팩에서 답합니다. 텍스트는 어디서나, 실시간 음성은 Safari 또는 Chrome에서", proF6: "공부한 어떤 주제든 심층 해설 글",
+      freeF7: "Anki·Quizlet으로 내보내기", freeF8: "월 10회 AI 튜터 답변", freeFirstPack: "첫 팩은 Pro와 같은 풀 사이즈 — 플래시카드 {cards}장",
+      proName: "Pro", proDesc: "무제한 학습 팩, 그리고 내 필기를 아는 AI 튜터.", proCta: "Pro 시작하기",
+      proF1: "무료의 모든 것, 여기에 더해:", proF2: "팩당 플래시카드 25장", proF3: "무제한 학습 팩", proF4: "월 40회 사진 문제 풀이", proF5: "AI 튜터 답변 무제한 — 텍스트는 어디서나, 실시간 음성은 Safari 또는 Chrome에서", proF6: "공부한 어떤 주제든 심층 해설 글",
       maxName: "Max", maxDesc: "모든 기능과 가장 높은 한도 — 월 7회 오디오 요약 포함.", maxCta: "Max 시작하기",
       maxF1: "Pro의 모든 것", maxF2: "팩당 플래시카드 무제한", maxF3: "오디오 요약 (전용) — 기기에 내장된 음성으로 읽어 줍니다", maxF4: "모든 AI 기능에서 가장 높은 사용 한도", maxF5: "무제한 사진 문제 풀이", maxF6: "새 기능 우선 이용", maxF7: "우선 지원",
     },
@@ -303,7 +305,7 @@ const ko: Dictionary = {
     finalCta: {
       titleLine1: "벼락치기는",
       titleHighlight: "이번이 마지막이 되도록.",
-      subtitle: "필기를 붙여 넣으면 약 2분 만에 첫 팩이 나옵니다. 무료, 카드 등록 없이.",
+      subtitle: "필기를 붙여 넣으면 약 20초 만에 플래시카드가 나옵니다. 무료, 카드 등록 없이.",
       button: "더 똑똑하게 공부하기",
     },
     footer: {
