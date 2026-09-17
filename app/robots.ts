@@ -4,15 +4,19 @@ import { canonicalUrl } from "@/lib/public-pages";
 /**
  * Allow indexing of public pages; keep authed app + API out of the index.
  *
- * Share pages are deliberately NOT disallowed here, and are still not indexed.
- * Those are two different things and this file can only express one of them: a
- * Disallow stops the crawler fetching the page at all, and Facebook, X and
- * Discord all honour it — which would kill the link preview in the group chat
- * the pack was shared into, the one acquisition surface this app has. So they
- * stay fetchable, and app/share/[share_id]/page.tsx carries `index: false`
- * instead. To an anonymous visitor that page is a sign-in wall; there is
- * nothing on it worth indexing, and the pack title in its <title> comes
- * straight off a student's own uploaded notes.
+ * Share and invite pages are deliberately NOT disallowed here, and are still
+ * not indexed. Those are two different things and this file can only express
+ * one of them: a Disallow stops the crawler fetching the page at all, and
+ * Facebook, X, KakaoTalk and Discord all honour it — which would kill the link
+ * preview in the group chat the pack was shared into, the one acquisition
+ * surface this app has. So they stay fetchable, and
+ * app/share/[share_id]/page.tsx and app/invite/[token]/layout.tsx carry
+ * `index: false` instead. What is on them is a student's own notes (or, for an
+ * invite, the door to them), and the pack title in the <title> comes straight
+ * off what they uploaded — not this site's pages to put in an index.
+ *
+ * `/invite/` was on the list below until the invite head learned to name its
+ * pack. Blocked, every invite link pasted into a chat previewed as a bare URL.
  *
  * Every route listed here also carries `robots: { index: false }` — in its own
  * layout, or in its page, which is where /offline and the share route keep
@@ -55,7 +59,6 @@ export default function robots(): MetadataRoute.Robots {
         "/feedback",
         "/onboarding",
         "/claim",
-        "/invite/",
         "/offline",
         "/reset-password",
       ],

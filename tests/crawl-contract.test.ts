@@ -208,14 +208,20 @@ test("nothing we ask Google to crawl is a page we told it to skip", () => {
 });
 
 test("a page a crawler may fetch but not index still lets it follow the way out", () => {
-  // Two pages are deliberately fetchable and deliberately unindexed: /auth, so
+  // Three pages are deliberately fetchable and deliberately unindexed: /auth, so
   // a crawler that lands on the sign-in form can walk back to the marketing
-  // pages, and the share route, because a Disallow would kill the link preview
-  // in the group chat a pack was shared into — the note in app/robots.ts spells
-  // that out. `follow: false` on either throws away the only reason to let them
-  // be fetched at all. On a blocked page it is unobservable, so it isn't asked.
+  // pages, and the share and invite routes, because a Disallow would kill the
+  // link preview in the group chat a pack was shared into — the note in
+  // app/robots.ts spells that out. `follow: false` on any of them throws away
+  // the only reason to let them be fetched at all. On a blocked page it is
+  // unobservable, so it isn't asked.
   const fetchable = ROUTES.filter(({ route, files }) => noindexedIn(files) && !crawlBlocked(route));
-  assert.ok(fetchable.length >= 2, `only ${fetchable.length} fetchable noindex routes — the filter is wrong`);
+  assert.ok(fetchable.length >= 3, `only ${fetchable.length} fetchable noindex routes — the filter is wrong`);
+  // Named, because these are the two a Disallow once silently took the preview
+  // from — /invite/ sat on the list until its head learned to name the pack.
+  for (const route of ["/share/[share_id]", "/invite/[token]"]) {
+    assert.ok(fetchable.some((r) => r.route === route), `${route} is blocked from crawlers, so a pasted link previews as a bare URL`);
+  }
   for (const { route, files } of fetchable) {
     assert.equal(followsFrom(files), true, `${route} is fetchable, unindexed, and nofollow — a dead end`);
   }

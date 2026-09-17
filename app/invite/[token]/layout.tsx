@@ -1,19 +1,71 @@
 import type { Metadata } from "next";
+import { GET as readInvite } from "@/app/api/invite/[token]/route";
+import { packName } from "@/lib/pack-name";
 
 /**
  * `/invite/[token]` is a client component, so its metadata lives here.
  *
- * A distinct title is the point: without one every screen in the app shares the
- * root title, and a user with several Stydra tabs open can't tell them apart.
- * `noindex` because this is an app surface, not a search landing page — it
- * prerenders as a static shell, so a crawler would otherwise index a dozen
- * near-identical empty pages competing with `/` and `/try`.
+ * An invite link is pasted into a group chat far more often than it is typed,
+ * and the preview is what the classmate decides on. It used to be the same
+ * "Study group invite" for every pack, and robots.txt disallowed `/invite/`
+ * outright — which Facebook, X, KakaoTalk and Discord all honour, so most
+ * previews never rendered at all. Now the crawler may fetch the page, and the
+ * head names the pack and its card count the way a share link's does (see
+ * app/share/[share_id]/page.tsx).
+ *
+ * The invite is read by calling the API route's own GET, not a second copy of
+ * its checks. That handler is where a token is validated — the length cap, the
+ * expiry, and that the invite was minted by the pack's owner rather than forged
+ * for a pack id somebody picked — and a preview that skipped one of them would
+ * announce a stranger's pack title to anyone holding a forged token. Called
+ * with no Authorization header, it answers exactly what an anonymous visitor
+ * would get: a title and a count, never the cards.
+ *
+ * `noindex` because this is a door to someone's private pack, not a search
+ * landing page. `follow: true` because a page a crawler may fetch but not index
+ * should still let it walk back out — tests/crawl-contract.test.ts holds that.
  */
-export const metadata: Metadata = {
+const ROBOTS = { index: false, follow: true } as const;
+
+/** Every answer that isn't a live invite gets the neutral head, never a guess. */
+const GENERIC: Metadata = {
   title: "Study group invite",
   description: "You’ve been invited to join a study group on Stydra.",
-  robots: { index: false, follow: false },
+  robots: ROBOTS,
 };
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  let body: { title?: unknown; cardCount?: unknown } | null = null;
+  try {
+    const res = await readInvite(new Request("https://stydra.invalid/api/invite"), {
+      params: Promise.resolve({ token }),
+    });
+    if (res.ok) body = await res.json();
+  } catch (err) {
+    // A preview is never worth a failed page. The route logs its own failures;
+    // this only catches one that escaped it.
+    console.error("[invite-meta] couldn't read the invite:", err instanceof Error ? err.message : err);
+  }
+  if (!body || typeof body.cardCount !== "number") return GENERIC;
+
+  // The root layout appends " · Stydra", so these titles must not say it again.
+  const name = packName(body.title);
+  const count = body.cardCount;
+  const title = `Join “${name}” — ${count} flashcard${count === 1 ? "" : "s"}`;
+  const description = `You’ve been invited to study “${name}” together on Stydra. Free to join.`;
+  return {
+    title,
+    description,
+    robots: ROBOTS,
+    openGraph: { title, description, siteName: "Stydra" },
+    twitter: { card: "summary", title, description },
+  };
+}
 
 export default function InviteLayout({ children }: { children: React.ReactNode }) {
   return children;
