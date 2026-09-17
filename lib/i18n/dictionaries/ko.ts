@@ -279,7 +279,7 @@ const ko: Dictionary = {
       riskBody: "맞지 않으신가요? 첫 결제 후 7일 안에 메일을 보내 주시면 전액 환불해 드립니다. 해지는 언제든 계정에서 가능합니다. 이미 결제한 기간이 끝날 때까지 요금제가 유지됩니다.",
       freeName: "무료", freeDesc: "시스템을 체험하는 데 필요한 모든 것.", freeCta: "시작하기",
       freeF1: "월 3개의 학습 팩", freeF2: "팩당 플래시카드 10장", freeF3: "해설이 있는 퀴즈, 학습 가이드, 핵심 개념", freeF4: "간격 반복과 회상 연습 — 기억만으로 입력하면 의미로 채점", freeF5: "팩 공유, 친구, 리더보드", freeF6: "월 5회 사진 문제 풀이",
-      freeF7: "Anki·Quizlet으로 내보내기", freeF8: "월 10회 AI 튜터 답변", freeFirstPack: "첫 팩은 Pro와 같은 풀 사이즈 — 플래시카드 {cards}장",
+      freeF7: "Anki·Quizlet으로 내보내기", freeF8: "월 10회 AI 튜터 답변",
       proName: "Pro", proDesc: "무제한 학습 팩, 그리고 내 필기를 아는 AI 튜터.", proCta: "Pro 시작하기",
       proF1: "무료의 모든 것, 여기에 더해:", proF2: "팩당 플래시카드 25장", proF3: "무제한 학습 팩", proF4: "월 40회 사진 문제 풀이", proF5: "AI 튜터 답변 무제한 — 텍스트는 어디서나, 실시간 음성은 Safari 또는 Chrome에서", proF6: "공부한 어떤 주제든 심층 해설 글",
       maxName: "Max", maxDesc: "모든 기능과 가장 높은 한도 — 월 7회 오디오 요약 포함.", maxCta: "Max 시작하기",

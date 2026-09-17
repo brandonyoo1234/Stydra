@@ -254,7 +254,7 @@ const pt: Dictionary = {
       riskBody: "Não é para você? Escreva para a gente em até 7 dias após o primeiro pagamento e devolvemos o valor integral. Cancele quando quiser pela sua conta: seu plano continua ativo até o fim do período já pago.",
       freeName: "Grátis", freeDesc: "Tudo o que você precisa para testar o sistema.", freeCta: "Começar",
       freeF1: "3 packs de estudo por mês", freeF2: "10 flashcards por pack", freeF3: "Quizzes com explicações, guia de estudo e conceitos-chave", freeF4: "Repetição espaçada e prática de evocação: escreva de memória e a correção é pelo sentido", freeF5: "Partilha de packs, amigos e classificação", freeF6: "5 problemas resolvidos por foto ao mês",
-      freeF7: "Exportação para Anki ou Quizlet", freeF8: "10 respostas do tutor IA por mês", freeFirstPack: "Seu primeiro pack é criado no tamanho Pro completo — {cards} flashcards",
+      freeF7: "Exportação para Anki ou Quizlet", freeF8: "10 respostas do tutor IA por mês",
       proName: "Pro", proDesc: "Packs ilimitados e um tutor IA que conhece suas próprias anotações.", proCta: "Assinar o Pro",
       proF1: "Tudo do Grátis, e mais:", proF2: "25 flashcards por pacote", proF3: "Packs de estudo ilimitados", proF4: "40 problemas resolvidos por foto ao mês", proF5: "Respostas ilimitadas do tutor IA — por texto em qualquer navegador, por voz ao vivo no Safari ou Chrome", proF6: "Artigos aprofundados sobre qualquer assunto que você tenha estudado",
       maxName: "Max", maxDesc: "Todos os recursos e nossos limites mais altos — incluindo 7 resumos em áudio por mês.", maxCta: "Assinar o Max",

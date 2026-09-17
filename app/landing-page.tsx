@@ -19,7 +19,7 @@ import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison"
 import { LANDING_FAQ } from "@/lib/faq";
 import { playReel, REEL_BEATS, type ReelFrame } from "@/lib/preview-reel";
 import { Icon, type IconName } from "@/components/Icon";
-import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
+import { PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
 import { launchPriceLabel } from "@/lib/launch-price";
 
@@ -337,10 +337,12 @@ const buildPlans = (t: TFn) => [
     price: t("landing.pricing.priceFree"),
     period: t("landing.pricing.forever"),
     desc: t("landing.pricing.freeDesc"),
-    // The first pack is built at Pro's size, so the Free column's per-pack
-    // number is not the first thing a new account sees. Said under the price
-    // rather than left for the reader to discover as a surprise on pack two.
-    note: t("landing.pricing.freeFirstPack", { cards: PLAN_CARDS.pro }),
+    // No note yet. A line saying the first pack is built at full Pro size
+    // waits for the reverse trial: cardTarget in lib/plan.ts still builds a
+    // free first pack at PLAN_CARDS.free, so printing it would sell a pack
+    // nobody gets. It goes here, from PLAN_CARDS.pro, in the change that makes
+    // it true (its ten translations are in commit 7e9e8b9).
+    note: null,
     href: signupPath(),
     features: [
       t("landing.pricing.freeF1"),

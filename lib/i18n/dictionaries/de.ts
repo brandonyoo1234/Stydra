@@ -254,7 +254,7 @@ const de: Dictionary = {
       riskBody: "Nichts für dich? Schreib uns innerhalb von 7 Tagen nach deiner ersten Zahlung, und du bekommst den vollen Betrag zurück. Kündigen kannst du jederzeit in deinem Konto – dein Plan läuft bis zum Ende des bezahlten Zeitraums weiter.",
       freeName: "Kostenlos", freeDesc: "Alles, um das System auszuprobieren.", freeCta: "Loslegen",
       freeF1: "3 Lernpakete pro Monat", freeF2: "10 Karteikarten pro Paket", freeF3: "Quiz mit Erklärungen, Lernleitfaden & Schlüsselbegriffe", freeF4: "Verteilte Wiederholung & freies Abrufen — aus dem Gedächtnis tippen, bewertet wird der Sinn", freeF5: "Pakete teilen, Freunde & Rangliste", freeF6: "5 Foto-Aufgabenlösungen pro Monat",
-      freeF7: "Export nach Anki oder Quizlet", freeF8: "10 Antworten vom KI-Tutor pro Monat", freeFirstPack: "Dein erstes Paket entsteht in voller Pro-Größe — {cards} Karteikarten",
+      freeF7: "Export nach Anki oder Quizlet", freeF8: "10 Antworten vom KI-Tutor pro Monat",
       proName: "Pro", proDesc: "Unbegrenzte Pakete und ein KI-Tutor, der deine eigenen Notizen kennt.", proCta: "Pro holen",
       proF1: "Alles von Kostenlos, plus:", proF2: "25 Karteikarten pro Paket", proF3: "Unbegrenzte Lernpakete", proF4: "40 Foto-Aufgabenlösungen pro Monat", proF5: "Unbegrenzte Antworten vom KI-Tutor — per Text überall, per Live-Stimme in Safari oder Chrome", proF6: "Vertiefungsartikel zu jedem Thema, das du gelernt hast",
       maxName: "Max", maxDesc: "Alle Funktionen und unsere höchsten Limits — einschließlich 7 Audio-Zusammenfassungen pro Monat.", maxCta: "Max holen",
