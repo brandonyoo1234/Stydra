@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { GET as readInvite } from "@/app/api/invite/[token]/route";
 import { packName } from "@/lib/pack-name";
+import { canonicalUrl } from "@/lib/public-pages";
 
 /**
  * `/invite/[token]` is a client component, so its metadata lives here.
@@ -58,11 +59,17 @@ export async function generateMetadata({
   const count = body.cardCount;
   const title = `Join “${name}” — ${count} flashcard${count === 1 ? "" : "s"}`;
   const description = `You’ve been invited to study “${name}” together on Stydra. Free to join.`;
+  // This page's own address, as the canonical and as `og:url`, the way the
+  // share page states its own (tests/og-url.test.ts holds the pairing). It
+  // repeats nothing the preview's fetcher didn't already have: it is the link
+  // that was pasted. Encoded because Next hands `token` back decoded.
+  const path = `/invite/${encodeURIComponent(token)}`;
   return {
     title,
     description,
     robots: ROBOTS,
-    openGraph: { title, description, siteName: "Stydra" },
+    alternates: { canonical: path },
+    openGraph: { title, description, url: canonicalUrl(path), siteName: "Stydra" },
     twitter: { card: "summary", title, description },
   };
 }
