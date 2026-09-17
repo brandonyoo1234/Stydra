@@ -241,12 +241,24 @@ function StudyMode({
   onRate,
   onExit,
   modeLabel,
+  offer,
 }: {
   flashcards: Flashcard[];
   cardProgress: CardProgress[];
   onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
   modeLabel: string;
+  /**
+   * The Pro offer, drawn under the study summary, or null when there is
+   * nothing to sell this reader. Same node, same reasoning and the same one
+   * counted impression as RecallMode's — see its docblock: this overlay is
+   * `fixed inset-0 z-50` too, so the copy at the foot of the pack is behind an
+   * opaque screen at the moment a student has just finished a session.
+   *
+   * Study is the session most students finish, and it was the one that ended
+   * with two buttons and no statement that Stydra is a paid product.
+   */
+  offer?: ReactNode;
 }) {
   const { t } = useI18n();
   const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
@@ -383,6 +395,14 @@ function StudyMode({
               <button onClick={onExit}
                 className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
+            {/* Under the two study buttons, never over them — the same order
+                the recall summary draws them in, and for the same reason: a
+                reader who wants another round should reach that before they
+                reach a price. Only after a session that rated something; a
+                deck nobody answered is not a session to sell off the back of. */}
+            {offer && deck.done > 0 && (
+              <div className="mt-8 text-left">{offer}</div>
+            )}
           </div>
         ) : (
           <>
@@ -2047,6 +2067,7 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setStudyMode(false)}
           modeLabel={t("pack.allCards")}
+          offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
       {recallMode && studyPairs.length > 0 && (
@@ -2064,6 +2085,7 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(weakSpotsPairs[sessionIdx].idx, ease)}
           onExit={() => setWeakSpotsMode(false)}
           modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
+          offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
       {dueMode && duePairs.length > 0 && (
@@ -2073,6 +2095,7 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(duePairs[sessionIdx].idx, ease)}
           onExit={() => setDueMode(false)}
           modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
+          offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
 
