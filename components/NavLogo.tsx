@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useTheme } from "@/app/theme-provider";
 import { THEMES } from "@/lib/themes";
 
-export function NavLogo({ size = 36 }: { size?: number }) {
+export function NavLogo({ size = 36, eager = false }: { size?: number; eager?: boolean }) {
   // `ready`, not just `theme` — this is one of the things app/theme-provider.tsx
   // means by "anything drawn from `theme` that would name, mark or tick a theme
   // has to wait for this". The logo is five different pictures, so it names a
@@ -36,6 +36,9 @@ export function NavLogo({ size = 36 }: { size?: number }) {
       alt="Stydra"
       width={size}
       height={size}
+      // Above the fold on the pages the adverts buy, and it only mounts after
+      // `ready` — lazy loading added a second wait on top of that one.
+      loading={eager ? "eager" : undefined}
       className="shrink-0 rounded-md"
     />
   );

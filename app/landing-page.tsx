@@ -19,6 +19,9 @@ import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison"
 import { LANDING_FAQ } from "@/lib/faq";
 import { playReel, REEL_BEATS, type ReelFrame } from "@/lib/preview-reel";
 import { Icon, type IconName } from "@/components/Icon";
+import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
+import { DISCOUNT_PERCENT } from "@/lib/checkout";
+import { launchPriceLabel } from "@/lib/launch-price";
 
 /**
  * The signed-in home is a different page that happens to share a URL. Loading
@@ -316,12 +319,28 @@ function ProofColumn({ title, body }: { title: string; body: string }) {
 // cards carry no trial badge. tests/trial-length.test.ts holds this page to
 // that table: reintroducing a trial means rebuilding the badge, not just
 // raising a number.
+/**
+ * The launch discount, on the card that sells the plan it applies to. The
+ * amount is lib/plan.ts's price through lib/checkout.ts's percent, swapped into
+ * the translator's own label — never typed — and the whole line disappears when
+ * the discount is switched off. The sentence is /upgrade's, so both pages quote
+ * the offer in one voice.
+ */
+const firstMonthNote = (t: TFn, usd: number, label: string): string | null => {
+  const first = launchPriceLabel(usd, label);
+  return first ? t("upgrade.firstMonth", { first, percent: DISCOUNT_PERCENT }) : null;
+};
+
 const buildPlans = (t: TFn) => [
   {
     name: t("landing.pricing.freeName"),
     price: t("landing.pricing.priceFree"),
     period: t("landing.pricing.forever"),
     desc: t("landing.pricing.freeDesc"),
+    // The first pack is built at Pro's size, so the Free column's per-pack
+    // number is not the first thing a new account sees. Said under the price
+    // rather than left for the reader to discover as a surprise on pack two.
+    note: t("landing.pricing.freeFirstPack", { cards: PLAN_CARDS.pro }),
     href: signupPath(),
     features: [
       t("landing.pricing.freeF1"),
@@ -330,18 +349,23 @@ const buildPlans = (t: TFn) => [
       t("landing.pricing.freeF4"),
       t("landing.pricing.freeF5"),
       t("landing.pricing.freeF6"),
+      t("landing.pricing.freeF7"),
+      t("landing.pricing.freeF8"),
     ],
     cta: t("landing.pricing.freeCta"),
     highlight: false,
   },
   {
     // Signup first — upgrades happen in-app so the purchase is tied to the
-    // account and the webhook can set the plan automatically.
+    // account and the webhook can set the plan automatically. The account is
+    // made on the way to /upgrade, though, not dropped at onboarding: whoever
+    // pressed "Get Pro" came to buy, and the redirect is what remembers it.
     name: t("landing.pricing.proName"),
     price: t("landing.pricing.pricePro"),
     period: t("landing.pricing.perMonth"),
     desc: t("landing.pricing.proDesc"),
-    href: signupPath(),
+    note: firstMonthNote(t, PRICE_USD.pro, t("landing.pricing.pricePro")),
+    href: signupPath("/upgrade?plan=pro"),
     features: [
       t("landing.pricing.proF1"),
       t("landing.pricing.proF2"),
@@ -358,7 +382,8 @@ const buildPlans = (t: TFn) => [
     price: t("landing.pricing.priceMax"),
     period: t("landing.pricing.perMonth"),
     desc: t("landing.pricing.maxDesc"),
-    href: signupPath(),
+    note: null,
+    href: signupPath("/upgrade?plan=max"),
     features: [
       t("landing.pricing.maxF1"),
       t("landing.pricing.maxF2"),
@@ -486,14 +511,14 @@ export default function Home() {
           transition: "background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out)",
         }}
       >
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-6 sm:h-16">
-          <Link href="/" className="flex items-center gap-2">
-            <NavLogo size={30} />
-            <span className="font-display hidden text-lg font-bold min-[420px]:block" style={{ color: S.text }}>
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:h-16 sm:gap-3 sm:px-6">
+          <Link href="/" className="flex shrink-0 items-center gap-2">
+            <NavLogo size={30} eager />
+            <span className="font-display text-lg font-bold" style={{ color: S.text }}>
               Stydra
             </span>
           </Link>
-          <div className="ml-6 hidden items-center gap-6 text-sm font-medium xl:flex" style={{ color: S.muted }}>
+          <div className="ml-6 hidden items-center gap-6 text-sm font-medium lg:flex" style={{ color: S.muted }}>
             <a href="#how" className="relative tap transition-colors hover:opacity-80">
               {t("landing.nav.howItWorks")}
             </a>
@@ -507,18 +532,31 @@ export default function Home() {
               {t("landing.nav.faq")}
             </a>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+          {/* The phone gets the three things a stranger needs from a header: the
+              name, the demo, and the way back in for an account that already
+              exists. The theme picker is a preference nobody arrives to set, so
+              it waits for a screen with room; signup is one tap into the demo. */}
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <LanguageSelector />
-            <ThemePicker />
+            <div className="hidden sm:block">
+              <ThemePicker />
+            </div>
             <Link
               href={loginPath()}
-              className="relative tap hidden px-3 py-2 text-sm font-medium sm:block"
+              className="relative tap whitespace-nowrap px-2 py-2 text-sm font-medium sm:px-3"
               style={{ color: S.text }}
             >
               {t("landing.nav.login")}
             </Link>
-            <Link href={signupPath()} className="btn-glow px-4 py-2 text-sm">
+            <Link
+              href={signupPath()}
+              className="relative tap hidden whitespace-nowrap px-3 py-2 text-sm font-medium md:block"
+              style={{ color: S.text }}
+            >
               {t("landing.nav.getStarted")}
+            </Link>
+            <Link href="/try" className="btn-glow whitespace-nowrap px-3 py-2 text-sm sm:px-4">
+              {t("landing.nav.tryShort")}
             </Link>
           </div>
         </div>
@@ -528,6 +566,9 @@ export default function Home() {
         <section aria-label={t("landing.hero.eyebrow")} className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-24 sm:pt-20">
           <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-6">
+              <p className="mb-4 text-sm font-semibold" style={{ color: S.primary }}>
+                {t("landing.hero.eyebrow")}
+              </p>
               <h1
                 className="font-display text-[2.5rem] font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
                 style={{ color: S.text }}
@@ -540,16 +581,22 @@ export default function Home() {
               <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
                 {t("landing.hero.subtitle")}
               </p>
+              {/* The demo leads and signup follows: a stranger sees the
+                  product work on their own notes before being asked for an
+                  email. tests/demo-reachable.test.ts holds both buttons here. */}
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
-                  href={signupPath()}
+                  href="/try"
                   className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base"
                 >
-                  {t("landing.hero.ctaPrimary")}
+                  {t("landing.hero.ctaSecondary")}
                   <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
                 </Link>
-                <Link href="/try" className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base">
-                  {t("landing.hero.ctaSecondary")}
+                <Link
+                  href={signupPath()}
+                  className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base"
+                >
+                  {t("landing.hero.ctaPrimary")}
                 </Link>
               </div>
               <p className="mt-4 text-sm" style={{ color: S.muted }}>
@@ -871,6 +918,11 @@ export default function Home() {
                     {p.period}
                   </span>
                 </p>
+                {p.note && (
+                  <p className="tnum mt-1.5 text-xs font-medium" style={{ color: S.primary }}>
+                    {p.note}
+                  </p>
+                )}
                 <p className="mt-3 text-sm leading-relaxed sm:min-h-[4.5rem]" style={{ color: S.prose }}>
                   {p.desc}
                 </p>
@@ -947,14 +999,17 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
-                href={signupPath()}
+                href="/try"
                 className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base"
               >
-                {t("landing.finalCta.button")}
+                {t("landing.hero.ctaSecondary")}
                 <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
               </Link>
-              <Link href="/try" className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base">
-                {t("landing.hero.ctaSecondary")}
+              <Link
+                href={signupPath()}
+                className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base"
+              >
+                {t("landing.finalCta.button")}
               </Link>
             </div>
           </div>
@@ -1034,26 +1089,22 @@ export default function Home() {
               above — they stay English rather than going through the
               dictionaries, heading included. Linking them from the homepage
               is also how a crawler discovers them without relying on the
-              sitemap. */}
+              sitemap, so all eight search and comparison pages are here, one
+              line each: this block is an exemption from the translation rule,
+              and tests/landing-i18n.test.ts caps how much of the page it may
+              cover. */}
           {locale === "en" && (
             <nav aria-label="Guides">
               <p className="label">Guides</p>
               <ul className="mt-3 text-sm" style={{ color: S.prose }}>
-                <li>
-                  <Link href="/free-flashcard-maker" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
-                    Free flashcard maker
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/pdf-to-flashcards" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
-                    PDF to flashcards
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/youtube-to-notes" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
-                    YouTube to notes
-                  </Link>
-                </li>
+                <li><Link href="/free-flashcard-maker" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Free flashcard maker</Link></li>
+                <li><Link href="/pdf-to-flashcards" className="inline-flex min-h-11 min-w-11 items-center hover:underline">PDF to flashcards</Link></li>
+                <li><Link href="/youtube-to-notes" className="inline-flex min-h-11 min-w-11 items-center hover:underline">YouTube to notes</Link></li>
+                <li><Link href="/powerpoint-to-flashcards" className="inline-flex min-h-11 min-w-11 items-center hover:underline">PowerPoint to flashcards</Link></li>
+                <li><Link href="/handwritten-notes-to-flashcards" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Handwritten notes to flashcards</Link></li>
+                <li><Link href="/vs/turbolearn" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Stydra vs TurboLearn</Link></li>
+                <li><Link href="/vs/anki" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Stydra vs Anki</Link></li>
+                <li><Link href="/vs/solvely" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Stydra vs Solvely</Link></li>
               </ul>
             </nav>
           )}

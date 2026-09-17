@@ -20,11 +20,13 @@
  * `PUBLIC_PAGES` rather than a list kept here, so a page written next month is
  * in scope the day it is submitted to the sitemap.
  *
- * Not "offers it instead of signup" — `/auth` stays the primary button in both
- * heroes on purpose. An anonymous run spends tokens against no account, so the
- * demo is the way out for the unconvinced, not the default path for everyone.
- * The rule is only that the way out exists and can be found without scrolling
- * past the whole page to reach it.
+ * Not "offers it instead of signup" — both buttons stay in the hero. Which one
+ * leads is a product decision and has moved: signup led once, on the grounds
+ * that an anonymous run spends tokens against no account, and the demo leads
+ * now (MILLION-PLAN activation#0), because paid visitors met the signup button
+ * first and built nothing. The rule here is only that the demo exists and can
+ * be found without scrolling past the whole page to reach it, and that the
+ * signup is still one button beside it.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -141,4 +143,29 @@ test("the homepage offers the demo more than once", () => {
   // rather than a diff nobody reads.
   const n = demoLinks(withoutComments(src("app/landing-page.tsx"))).length;
   assert.ok(n >= 4, `only ${n} /try links on the homepage — it had 1 before task #158`);
+});
+
+test("the homepage's glowing buttons open the demo, and signup is the quieter one", () => {
+  // activation#0: the demo leads. Emphasis read as markup, which is what a file
+  // of text can say about it: every link written as a `btn-glow` goes to /try —
+  // the nav, the hero and the closing call to action — and the hero's and the
+  // closing section's signups are written as `btn-ghost`. The pricing cards
+  // pick their class from `p.highlight`, so the regex does not reach them: the
+  // highlighted plan's button glows by design, and sells a plan, not the demo.
+  const code = withoutComments(src("app/landing-page.tsx"));
+  const glows = [...code.matchAll(/<Link\s+href=(\{[^}]*\}|"[^"]*")\s+className="btn-glow/g)];
+  assert.ok(glows.length >= 3, `only ${glows.length} glowing links — the nav, hero and closing CTA each had one`);
+  for (const m of glows) {
+    assert.equal(m[1], '"/try"', `a glowing button leads somewhere other than the demo: ${m[1]}`);
+  }
+  const ghosts = code.match(/<Link\s+href=\{signupPath\(\)\}\s+className="btn-ghost/g) ?? [];
+  assert.ok(ghosts.length >= 2, "the hero or the closing CTA lost its secondary signup button");
+});
+
+test("the paid plans' buttons remember the plan through signup", () => {
+  // monetization#3: "Get Pro" used to drop the buyer at onboarding, with no way
+  // back to the price they had just chosen.
+  const code = withoutComments(src("app/landing-page.tsx"));
+  assert.match(code, /href: signupPath\("\/upgrade\?plan=pro"\)/, "the Pro card forgot the plan");
+  assert.match(code, /href: signupPath\("\/upgrade\?plan=max"\)/, "the Max card forgot the plan");
 });

@@ -78,8 +78,8 @@ function authLinks(): { bare: Map<string, number>; carries: Map<string, number> 
  */
 const ALLOWED: Record<string, { count: number; why: string }> = {
   "app/landing-page.tsx": {
-    count: 9,
-    why: "the homepage: two loginPath() 'Log in' links, in the nav and the footer, and seven signupPath() CTAs — three pricing cards, 'Get started' in the nav and again in the footer, the hero and the closing call to action. Nobody arrives here for a particular thing, so a new account belongs in onboarding and then the dashboard. The seven carry ?mode=signup, which is which heading /auth wears and not a destination",
+    count: 7,
+    why: "the homepage: two loginPath() 'Log in' links, in the nav and the footer, and five signupPath() CTAs — the Free card, 'Get started' in the nav and again in the footer, the hero and the closing call to action. Nobody pressing those arrives for a particular thing, so a new account belongs in onboarding and then the dashboard. The five carry ?mode=signup, which is which heading /auth wears and not a destination. The Pro and Max cards are not here: whoever pressed 'Get Pro' came to buy, so they carry /upgrade",
   },
   "app/try/page.tsx": {
     count: 2,
@@ -132,7 +132,10 @@ test("the scan for those links actually finds them", () => {
   // lib/bottom-nav.ts — a .ts module, which publicModules() does not walk,
   // because it walks .tsx. Nothing a reader can click moved. Saying so here is
   // the price of the count going down.
-  assert.ok(total(bare) >= 13, `only ${total(bare)} bare links found — the scan stopped resolving`);
+  // Eleven, down from thirteen, and both moved rather than left: the homepage's
+  // Pro and Max cards stopped dropping the buyer at onboarding and carry
+  // signupPath("/upgrade?plan=…") now, so they are counted under `carries`.
+  assert.ok(total(bare) >= 11, `only ${total(bare)} bare links found — the scan stopped resolving`);
   // Ten, and ten again the long way round. This floor was dropped to eight once,
   // when `signInHref` took over building the string in app/loading-wrapper.tsx
   // and the signed-out branch of components/CheckoutLink.tsx and a scan that
