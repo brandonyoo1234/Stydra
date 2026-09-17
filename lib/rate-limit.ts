@@ -111,13 +111,19 @@ type Limit = {
 // Numbers tuned conservatively for free-tier budgets — bump them up once
 // revenue justifies paid Anthropic/ElevenLabs plans.
 export const LIMITS: Record<RouteName, Limit> = {
-  generate: { perMinute: 4, perMonth: 50 }, // study packs (Haiku, core feature)
+  // Study packs (Sonnet 4.6, core feature). Up to 80k characters in and 8000
+  // tokens out is about $0.19 a pack in English, so the scaled ceilings (Pro
+  // 30, Max 80) keep a subscriber who hits theirs under what their first,
+  // discounted month pays. Free is bounded by its 3-pack quota; this is how
+  // many voided attempts it can spend on top. tests/fair-use-vs-plan.test.ts.
+  generate: { perMinute: 4, perMonth: 10 },
   podcast: { perMinute: 3, perMonth: 30 }, // now free browser voice — only Haiku script cost
   solve: { perMinute: 4, perMonth: 40 }, // photo solver (Haiku vision)
   // Vision extraction: photos of notes and scanned PDFs. Only charged when the
-  // cheap text-layer path fails, but a 40-page scan is many image tokens, so
-  // this cap is tighter than generate's.
-  extract: { perMinute: 3, perMonth: 30 },
+  // cheap text-layer path fails, but a 40-page scan is many image tokens. Free
+  // gets 10, which three packs a month rarely need; paid ceilings are set by
+  // hand so lowering the free base didn't take extractions from subscribers.
+  extract: { perMinute: 3, perMonth: 10, paidPerMonth: { pro: 90, max: 240 } },
   // .docx/.pptx text extraction. Costs no model tokens — this is a burst guard
   // only. Unzipping and parsing a 25 MB archive is real function time, and the
   // route had no limit at all, so one signed-in account looping uploads could
@@ -135,11 +141,11 @@ export const LIMITS: Record<RouteName, Limit> = {
   grade: { perMinute: 30, perMonth: 2000 }, // recall-mode answer grading (Haiku, one call per card)
   // Transcript fetches. Costs no Anthropic tokens but burns the Supadata quota,
   // which is a third-party plan with its own hard ceiling — running it dry
-  // breaks YouTube import for everyone, not just the user who did it. So this
-  // is the one route whose paid ceilings are set rather than scaled: what
-  // bounds it isn't our margin, it's somebody else's plan, and 8× on a shared
-  // allowance is one Max subscriber taking the month from everybody.
-  youtube: { perMinute: 4, perMonth: 60, paidPerMonth: { pro: 120, max: 240 } },
+  // breaks YouTube import for everyone, not just the user who did it. So its
+  // paid ceilings are set rather than scaled: what bounds it isn't our margin,
+  // it's somebody else's plan, and 8× on a shared allowance is one Max
+  // subscriber taking the month from everybody. Free gets 10, not a share of it.
+  youtube: { perMinute: 4, perMonth: 10, paidPerMonth: { pro: 120, max: 240 } },
 };
 
 /**
