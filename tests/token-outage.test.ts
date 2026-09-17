@@ -7,10 +7,12 @@
  * from `getUser(token)` and threw the error away — so both had one answer for
  * "GoTrue said no" and "GoTrue never replied", and it was the first one.
  *
- * /api/share/[share_id] answered 401 with a teaser, which the page renders as a
- * padlock over the pack with "Create a free account" underneath it: shown to
+ * /api/share/[share_id] answered 401 with a teaser, which the page rendered as
+ * a padlock over the pack with "Create a free account" underneath it: shown to
  * somebody who is signed in, sent a pack by a friend, about the account they
- * already have. /api/invite/[token] answered its POST 401, and the invite page
+ * already have. (A signed-out reader gets the cards now, with `signedIn: false`
+ * and the same sign-up button in place of Save — so the harm is the same one
+ * with the padlock taken off, and the 503 below is still what prevents it.) /api/invite/[token] answered its POST 401, and the invite page
  * reads 401 as "the session expired between load and click" and pushes straight
  * to /auth — so the same blip took a student off the invitation the moment they
  * pressed Join. Neither is a slow path: signing in fixes nothing, because
@@ -187,30 +189,37 @@ test("the reader the link was sent to gets the pack", async () => {
   assert.equal(pack.flashcards.length, 2);
 });
 
-test("a visitor with no account gets the teaser, and no token is checked", async () => {
+test("a visitor with no account reads the cards, and no token is checked", async () => {
+  // A shared link is how most people meet this app, and the cards are what
+  // their friend sent. Keeping them is what takes an account, not reading them.
   const r = await open(null);
-  assert.equal(r.status, 401);
-  assert.equal(r.body.requiresAuth, true);
-  assert.equal(r.body.title, "Photosynthesis");
-  assert.equal(r.body.cardCount, 2);
-  assert.equal(r.body.pack, undefined, "the gate is a teaser — the cards are the thing behind it");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.signedIn, false);
+  const pack = r.body.pack as { title: string; flashcards: unknown[]; studyGuide?: unknown; keyConcepts?: unknown };
+  assert.equal(pack.title, "Photosynthesis");
+  assert.equal(pack.flashcards.length, 2);
+  // What an anonymous reader is handed is what the page draws. The guide and
+  // concepts exist on the answer only for Save, and Save needs an account.
+  assert.equal(pack.studyGuide, undefined);
+  assert.equal(pack.keyConcepts, undefined);
   assert.equal(authCalls, 0, "there is nothing to verify, and GoTrue is a network round trip");
 });
 
-test("a token the auth server read and refused is the same teaser", async () => {
+test("a token the auth server read and refused is the same signed-out answer", async () => {
   // The everyday one: a tab left open over the weekend. Signing in is exactly
-  // what this visitor should do, so the gate is the right screen.
+  // what this visitor should do before saving, so the sign-up offer is right.
   authAnswer = "rejected";
   const r = await open(TOKEN);
-  assert.equal(r.status, 401);
-  assert.equal(r.body.requiresAuth, true);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.signedIn, false);
+  assert.ok(r.body.pack);
 });
 
 test("a token whose account is gone is a verdict too", async () => {
   authAnswer = "gone";
   const r = await open(TOKEN);
-  assert.equal(r.status, 401);
-  assert.equal(r.body.requiresAuth, true);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.signedIn, false);
 });
 
 // ── the answer that was missing ─────────────────────────────────────────────
@@ -221,7 +230,7 @@ test("an auth server that never answers is not a reason to ask for a sign-in", a
 
   assert.equal(r.status, 503, "the pack is not unshared and the reader is not signed out — we just don't know");
   assert.notEqual(r.status, 401);
-  assert.equal(r.body.requiresAuth, undefined, "this is what the page renders the padlock and the sign-up button from");
+  assert.equal(r.body.signedIn, undefined, "`signedIn: false` is what the page draws the sign-up buttons from");
   assert.equal(r.body.error, "unavailable");
   assert.equal(r.retryAfter, "5");
   assert.match(r.logged, /\[share-api\] couldn't verify the token/,
@@ -234,11 +243,13 @@ test("a gateway between us and the auth server is the same not-knowing", async (
   authAnswer = "gateway";
   const r = await open(TOKEN);
   assert.equal(r.status, 503);
-  assert.equal(r.body.requiresAuth, undefined);
+  assert.equal(r.body.signedIn, undefined);
 });
 
 test("an unreachable auth server never produces a pack either", async () => {
   // The half that matters more than the wording: not knowing has to fail shut.
+  // A pack here would be the signed-out page, drawn for a reader who may well
+  // be signed in.
   authAnswer = "unreachable";
   const r = await open(TOKEN);
   assert.equal(r.body.pack, undefined);

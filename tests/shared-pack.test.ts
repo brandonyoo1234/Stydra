@@ -76,13 +76,41 @@ test("one row is the pack, scoped to the share id", async () => {
   // caller that compares it against a verified reader — see
   // tests/own-pack-is-not-offered-back.test.ts for where it goes and where it
   // may not.
+  //
+  // A row without a guide or concepts is a pack with neither, not a failure:
+  // most packs made before either existed look like this one.
   assert.deepEqual(result.pack, {
     id: 7,
     title: "Cell Biology",
     cardCount: 2,
     flashcards: CARDS,
+    studyGuide: [],
+    keyConcepts: [],
     ownerId: OWNER,
   });
+});
+
+test("the guide and concepts come back too, through the same readers as a generated pack", async () => {
+  // Save on the share page copies both into the reader's account, and it copies
+  // what this returns — so what this returns has to be something /pack/[id] can
+  // draw. A step with no content and a concept that is a bare string are what a
+  // model gets wrong; they are dropped here, the way `coercePack` drops them.
+  const { client, seen } = ok([{
+    id: 7,
+    user_id: OWNER,
+    title: "Cell Biology",
+    flashcards: CARDS,
+    study_guide: [{ step: 1, heading: "Cells", content: "The unit of life." }, { heading: "No content" }],
+    key_concepts: [{ term: "Mitosis", definition: "Cell division." }, "junk"],
+  }]);
+  const result = await readSharedPack("test", "abc123", client);
+
+  assert.match(seen.columns ?? "", /\bstudy_guide\b/);
+  assert.match(seen.columns ?? "", /\bkey_concepts\b/);
+  assert.equal(result.status, "ok");
+  if (result.status !== "ok") return;
+  assert.deepEqual(result.pack.studyGuide, [{ step: 1, heading: "Cells", content: "The unit of life." }]);
+  assert.deepEqual(result.pack.keyConcepts, [{ term: "Mitosis", definition: "Cell division." }]);
 });
 
 test("it reads two rows so it can tell 'none' from 'more than one'", async () => {

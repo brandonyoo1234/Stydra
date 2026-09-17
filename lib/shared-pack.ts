@@ -1,7 +1,14 @@
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { displayText } from "@/lib/model-json";
-import { coerceStoredCards, type Flashcard } from "@/lib/pack-shape";
+import {
+  coerceConcepts,
+  coerceSteps,
+  coerceStoredCards,
+  type Flashcard,
+  type KeyConcept,
+  type StudyStep,
+} from "@/lib/pack-shape";
 
 /**
  * A pack looked up by its share id. Server-only — see lib/supabase-admin.ts.
@@ -24,6 +31,16 @@ export type SharedPack = {
   title: string;
   cardCount: number;
   flashcards: Flashcard[];
+  /**
+   * The rest of the pack, for the copy **Save to my packs** makes. The share
+   * page draws the cards and nothing else, and a copy that dropped these used
+   * to land a classmate on a /pack/[id] whose Guide and Concepts tabs were
+   * empty — a worse pack than the one their friend sent, in the one artifact
+   * of the visit that outlives it. Read by the same coercers /pack/[id] reads
+   * its own columns with, so a malformed row copies as what it renders as.
+   */
+  studyGuide: StudyStep[];
+  keyConcepts: KeyConcept[];
   /**
    * `packs.user_id`, as the column gave it — never rendered, never sent to a
    * browser, and only ever compared for identity against a user id GoTrue has
@@ -83,7 +100,7 @@ export async function readSharedPack(
   // all it takes to tell them apart.
   const { data, error } = await client
     .from("packs")
-    .select("id, user_id, title, flashcards")
+    .select("id, user_id, title, flashcards, study_guide, key_concepts")
     .eq("share_id", shareId)
     .limit(2);
 
@@ -102,6 +119,8 @@ export async function readSharedPack(
       title: displayText(row.title) ?? "",
       cardCount: cards.length,
       flashcards: cards,
+      studyGuide: coerceSteps(row.study_guide),
+      keyConcepts: coerceConcepts(row.key_concepts),
       ownerId: row.user_id,
     },
   };

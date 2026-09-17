@@ -79,7 +79,7 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
   },
   "app/share/[share_id]/SharePackView.tsx": {
     hrefs: ["/upload"],
-    why: "/api/share answers an anonymous request with a teaser, so the pack branch is signed-in only",
+    why: "the signed-in arm of the closing CTA; a reader /api/share reports signed out gets /try instead",
   },
   "app/try/page.tsx": {
     hrefs: ["/upload"],

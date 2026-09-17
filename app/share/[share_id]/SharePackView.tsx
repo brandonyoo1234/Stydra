@@ -13,16 +13,40 @@ import { readApi } from "@/lib/api-response";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 
-import { coerceStoredCards, type Flashcard } from "@/lib/pack-shape";
+import {
+  coerceConcepts,
+  coerceSteps,
+  coerceStoredCards,
+  type Flashcard,
+  type KeyConcept,
+  type StudyStep,
+} from "@/lib/pack-shape";
 import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
+import { track } from "@/lib/pixel-boot";
 const LINE = `1px solid ${S.border}`;
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
-type Pack = { id: number; title: string; flashcards: Flashcard[] };
-type Gate = { title: string; cardCount: number };
+/**
+ * Where a signed-out reader's "make my own" goes: the demo, which builds a pack
+ * from their notes before it asks for anything. Tagged so the funnel log can
+ * tell a visitor a classmate's link brought from one an ad did.
+ */
+const SIGNED_OUT_CTA = "/try?utm_source=share&utm_medium=pack";
+
+/**
+ * The guide and concepts arrive only for a reader the route verified — they
+ * exist here to be copied by Save, which needs an account anyway.
+ */
+type Pack = {
+  id: number;
+  title: string;
+  flashcards: Flashcard[];
+  studyGuide?: StudyStep[];
+  keyConcepts?: KeyConcept[];
+};
 
 function FlashcardItem({ question, answer }: Flashcard) {
   const { t } = useI18n();
@@ -53,30 +77,30 @@ function FlashcardItem({ question, answer }: Flashcard) {
 }
 
 /**
- * A shared pack, seen by the classmate it was sent to.
+ * A shared pack, seen by whoever the link was sent to.
  *
- * Read the API route next door before changing this: the pack only ever
- * reaches this page for a signed-in visitor, because packs are owner-only
- * under RLS and /api/share answers an anonymous request with a 401 and a
- * teaser. So the flashcards below are, without exception, being read by
- * someone who already has an account — which is why every call to action on
- * this page used to be wrong. All three said "Sign up free" and pointed at
- * /auth, a page that has no signed-in redirect and would have shown them a
- * sign-in form.
+ * Read the API route next door before changing this. Packs are owner-only
+ * under RLS, so the cards reach this page through /api/share, and that route
+ * hands them to anyone holding the link, account or not. It used to answer a
+ * signed-out reader with a 401 and a teaser, and this page drew a sign-in wall
+ * over a pack somebody had been sent to read: the one acquisition loop that
+ * costs nothing to run asked a stranger for an account before showing them
+ * the thing their classmate wanted them to see.
  *
- * The gate underneath promises "you can study this pack and build your own".
- * Until `savePack` existed, signing in bought a wall of read-only flip cards:
- * no quiz, no spaced repetition, nothing in the reader's account, and an
- * empty dashboard the moment they closed the tab. This is the end of the one
- * acquisition loop that costs nothing to run, and it terminated in a dead end.
+ * Reading is free. Keeping is what takes an account, because a copy is a row
+ * in somebody's library and the quiz, the schedule and the tutor all hang off
+ * that row. So the panel above the cards is the one place the page splits on
+ * who is reading: a signed-in reader gets Save, which lands them on the study
+ * screen with the copy; a signed-out reader gets the two ways into an account,
+ * both of which bring them back here to press it. Until `savePack` existed,
+ * signing in bought a wall of read-only flip cards and an empty dashboard the
+ * moment the tab closed, so Save is the end of the loop, not an extra.
  */
 export default function SharePackView({ share_id }: { share_id: string }) {
   const leaveSignal = useLeaveSignal();
   const { t } = useI18n();
   const router = useRouter();
   const [pack, setPack] = useState<Pack | null>(null);
-  // Set when the pack exists but the visitor isn't signed in
-  const [gate, setGate] = useState<Gate | null>(null);
   const [loading, setLoading] = useState(true);
   // Distinct from "no pack": the link may be perfectly good and the server
   // merely unreachable. Shared links are how people meet this app, and telling
@@ -103,14 +127,14 @@ export default function SharePackView({ share_id }: { share_id: string }) {
    * Every way off this page and into an account, carrying the pack with it.
    *
    * The nav's button didn't. It is the most prominent control on the screen —
-   * top right, filled, "Sign up free" — sitting above a locked pack somebody
-   * was sent here to read, and it pointed at a bare /auth. A bare /auth lands a
-   * new account on /onboarding and then the dashboard (lib/safe-path.ts), so
-   * the pack the visitor came for was simply gone, and getting back to it meant
+   * top right, filled, "Sign up free" — sitting above a pack somebody was sent
+   * here to read, and it pointed at a bare /auth. A bare /auth lands a new
+   * account on /onboarding and then the dashboard (lib/safe-path.ts), so the
+   * pack the visitor came for was simply gone, and getting back to it meant
    * finding the link again in whatever chat it arrived in.
    *
-   * The two buttons on the gate underneath had carried the redirect all along,
-   * which is exactly what made the nav's version look deliberate. Same
+   * The two buttons in the panel above the cards had carried the redirect all
+   * along, which is exactly what made the nav's version look deliberate. Same
    * destination everywhere now, so there is nothing left to disagree with.
    *
    * Two strings, not one, because /auth is two jobs and `?mode=signup` says
@@ -150,23 +174,28 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       setLoadError(false);
       try {
         // Packs are owner-only under RLS, so shared reads go through the API,
-        // which returns the full pack to any signed-in user.
+        // which returns the cards to anyone holding the link. The session
+        // still goes along: it is how the route knows who is reading.
         const headers = await getAuthHeaders();
         if (!alive) return;
         // A first guess, from the same session read that decides what we
-        // send. Both arms below correct it from what the route actually
-        // answered — a token can be present and expired, and the route is the
+        // send. The answer below corrects it from what the route actually
+        // decided — a token can be present and expired, and the route is the
         // only thing that knows.
         setSignedIn(Boolean(headers.Authorization));
         // Encoded — see `backHere` above for what the raw spelling asks for.
         const res = await fetchWithDeadline(`/api/share/${encodeURIComponent(share_id)}`, { headers, signal: leaveSignal() });
-        const r = await readApi<{ pack?: Pack; owner?: unknown; requiresAuth?: boolean; title?: string; cardCount?: number }>(res);
+        const r = await readApi<{ pack?: Pack; owner?: unknown; signedIn?: unknown }>(res);
         if (!alive) return;
         if (r.ok && r.data.pack) {
           const p = r.data.pack;
-          // The route only hands the pack over to a verified user, so this is
-          // the answer settling what the request only guessed.
-          setSignedIn(true);
+          // `!== false`, not `=== true`: the route says `false` for a reader it
+          // could not verify, and a body without the field is an older
+          // deployment, which only ever sent the pack to a verified reader.
+          // A reader wrongly shown Save lands on the sign-in push in
+          // `runSavePack`; one wrongly shown the sign-up buttons is offered
+          // an account they already have.
+          setSignedIn(r.data.signedIn !== false);
           // `=== true`, not truthiness: the panel this decides claims the
           // reader already owns the pack, and the only value allowed to make
           // that claim is the route saying so. A body without the field — an
@@ -183,28 +212,18 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           // a shape it is allowed to be in: the editor writes it, the owner's own
           // /pack/[id] draws it, and `card_progress` addresses cards by index.
           // Dropping one here closed the gap and moved every card behind it up a
-          // place, so the gate this reader had just been shown said one number,
-          // the deck under it was shorter, the owner saying "card 12" meant a
+          // place, so the count in the link's own preview said one number, the
+          // deck under it was shorter, the owner saying "card 12" meant a
           // different card, and the copy Save puts in their account was missing
           // it. A blank card is drawn rather than dropped for the same reason
           // the owner's screen draws it — the deck is the owner's, positions
           // included.
           setPack({ ...p, flashcards: coerceStoredCards(p.flashcards) });
         }
-        else if (!r.ok && r.status === 401) {
-          // The 401 is a gate, not a fault: the route deliberately answers with
-          // enough of the pack to make signing in worth it.
-          const g = (r.body ?? {}) as { requiresAuth?: unknown; title?: unknown; cardCount?: unknown };
-          if (g.requiresAuth) {
-            setSignedIn(false);
-            setGate({
-              title: typeof g.title === "string" ? g.title : "",
-              cardCount: typeof g.cardCount === "number" ? g.cardCount : 0,
-            });
-          } else setLoadError(true);
-        }
         // 404 is the only failure that really means "no such pack". Everything
-        // else — 5xx, an HTML gateway error, an unparseable 200 — is us.
+        // else — 5xx, an HTML gateway error, an unparseable 200 — is us. That
+        // includes a 401: nothing this route sends any more is one, so a 401
+        // is something between here and it, not an answer about the pack.
         else if (!r.ok && r.status !== 404) setLoadError(true);
       } catch {
         if (!alive) return;
@@ -226,12 +245,16 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   /**
    * Take a copy. This is the whole point of the page.
    *
-   * The copy carries the title and the cards — exactly what this page shows.
-   * The study guide and key concepts of the original stay with the original:
-   * a share link renders its pack as flashcards, and quietly handing over
-   * material the sharer's own link never displayed gives away more than they
-   * chose to share. /claim does the same thing for the same reason, and
-   * /pack/[id] renders an empty guide without complaint.
+   * The copy carries the whole pack: title, cards, study guide and key
+   * concepts. It used to carry only the cards, on the grounds that the link
+   * shows nothing else. But the sharer shared a pack, not a deck, and the copy
+   * is headed straight for /pack/[id], where an empty guide is a pack that
+   * looks half-generated next to the one the classmate is studying from. The
+   * route sends the guide and concepts only to a reader it verified, because
+   * this is the only thing that reads them and it needs an account anyway.
+   * `coerceSteps`/`coerceConcepts` again on the way into the insert: a body
+   * from an older deployment has neither field, and that copy is still a
+   * pack, with the empty guide the page always gave it.
    *
    * Saving twice across two visits makes two packs. Telling them apart would
    * need a column recording where a pack came from, and a migration is not
@@ -263,8 +286,8 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           // raw column would put a pack with a blank row in the title into a
           // brand-new library — the same first impression /try guards against.
           title: packName(pack.title, t("upload.untitledPack")),
-          study_guide: [],
-          key_concepts: [],
+          study_guide: coerceSteps(pack.studyGuide),
+          key_concepts: coerceConcepts(pack.keyConcepts),
           flashcards: pack.flashcards,
         })
         .select("id")
@@ -279,6 +302,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       }
 
       setSavedId(data.id);
+      // After the row exists, never before: a copy is the loop closing, and a
+      // press that failed is not one. The sharer's side is `share_created`.
+      track("share_saved", { userId });
       // Into the real study screen — quiz, spaced repetition, tutor. Landing
       // back on the read-only copy would be the same dead end with one more
       // row in the database.
@@ -305,7 +331,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
+        {/* The demo for a reader with no account, like the closing panel:
+            the homepage in front of them is a pitch, /try is the product. */}
+        <Link href={signedIn === false ? "/try" : "/"} className="flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
@@ -319,7 +347,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
         {loading && <p className="text-sm" style={{ color: S.muted }}>{t("share.loadingPack")}</p>}
 
-        {!loading && !pack && !gate && loadError && (
+        {!loading && !pack && loadError && (
           <div className="text-center mt-16">
             <p className="mx-auto max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("share.loadError")}</p>
             <button onClick={() => window.location.reload()}
@@ -329,42 +357,15 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           </div>
         )}
 
-        {!loading && !pack && !gate && !loadError && (
+        {/* The server page answers an id nobody minted with a real 404, so
+            this is the narrower case: a pack deleted between that read and
+            this one. */}
+        {!loading && !pack && !loadError && (
           <div className="text-center mt-16">
             <p className="mx-auto max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{t("share.notFound")}</p>
             <Link href="/" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
               {t("share.goToStydra")}
             </Link>
-          </div>
-        )}
-
-        {/* Signed-out gate: the pack exists — sign in (free) to view it */}
-        {!loading && gate && (
-          <div className="panel mt-12 p-8 text-center sm:p-10">
-            <p className="label">{t("share.sharedPack")}</p>
-            <h1 className="font-display mt-2 text-3xl sm:text-4xl font-bold text-balance" style={{ color: S.text }}>
-              {packName(gate.title, t("upload.untitledPack"))}
-            </h1>
-            <p className="mt-2 text-sm" style={{ color: S.muted }}>
-              {t("share.gateMeta", { count: gate.cardCount })}
-            </p>
-            <p className="mx-auto mt-4 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
-              {t("share.gateBlurb")}
-            </p>
-            <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                href={signUpHref}
-                className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm"
-              >
-                {t("share.createFreeAccount")}
-              </Link>
-              <Link
-                href={logInHref}
-                className="btn-ghost inline-flex items-center justify-center px-5 py-2.5 text-sm"
-              >
-                {t("share.logIn")}
-              </Link>
-            </div>
           </div>
         )}
 
@@ -392,10 +393,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 it offers them a copy of their own notes, and pressing it takes
                 it: a second row in their library, and `runSavePack` lands them
                 on the fork rather than the original. The fork is not the pack
-                they have been studying. Its `card_progress` is empty, the
-                study guide and key concepts are deliberately dropped on the
-                way through, and nothing on either screen afterwards says which
-                of the two identical titles in their library is the real one.
+                they have been studying. Its `card_progress` is empty, and
+                nothing on either screen afterwards says which of the two
+                identical titles in their library is the real one.
                 Every later share, every review streak and every quiz they
                 start from the wrong one is spent on an empty copy.
 
@@ -428,7 +428,22 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 <p className="text-sm leading-relaxed" style={{ color: S.prose }}>
                   {t("share.saveIntro")}
                 </p>
-                {savedId === null ? (
+                {/* A copy is a row in somebody's library, so a reader the
+                    route could not verify is offered the account first. Both
+                    doors come back here, where the same panel then reads Save.
+                    `=== false`, not `!signedIn`: null is a load still settling,
+                    and it never reaches this branch anyway — `pack` and the
+                    answer land together. */}
+                {signedIn === false ? (
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Link href={signUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
+                      {t("share.createFreeAccount")}
+                    </Link>
+                    <Link href={logInHref} className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
+                      {t("share.logIn")}
+                    </Link>
+                  </div>
+                ) : savedId === null ? (
                   <button onClick={() => void savePack()} disabled={savingPack}
                     className="btn-glow px-4 py-2 text-sm shrink-0 disabled:cursor-not-allowed disabled:opacity-60">
                     {savingPack ? t("common.saving") : t("share.saveToMyPacks")}
@@ -465,10 +480,20 @@ export default function SharePackView({ share_id }: { share_id: string }) {
               <p className="mx-auto mt-2 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
                 {t("share.ctaBody")}
               </p>
-              {/* /upload, not /auth: whoever is reading this is signed in. */}
-              <Link href="/upload" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
-                {t("share.ctaButton")}
-              </Link>
+              {/* Two destinations for one promise. A reader with an account
+                  goes to /upload, their own. One without goes to the demo,
+                  which makes the pack before it asks for anything: /upload
+                  would bounce them to a sign-in form, and "free" followed by
+                  a form is the promise broken on the first screen. */}
+              {signedIn === false ? (
+                <Link href={SIGNED_OUT_CTA} className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
+                  {t("share.ctaButton")}
+                </Link>
+              ) : (
+                <Link href="/upload" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
+                  {t("share.ctaButton")}
+                </Link>
+              )}
             </div>
           </>
         )}

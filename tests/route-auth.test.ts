@@ -68,8 +68,8 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     proof: /loadInvite\(/,
   },
   "app/api/share/[share_id]/route.ts": {
-    // A shared pack is a link somebody chose to publish. Signed out gets the
-    // preview, signed in gets the pack.
+    // A shared pack is a link somebody chose to publish. Anyone holding it gets
+    // the cards; a verified reader also gets the guide and concepts to copy.
     credential: "the opaque share id",
     proof: /readSharedPack\(/,
   },

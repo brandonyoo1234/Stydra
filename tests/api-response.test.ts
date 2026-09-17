@@ -115,8 +115,8 @@ test("a non-object vars is ignored entirely", async () => {
 });
 
 test("the raw body survives for routes that answer with more than an error", async () => {
-  // /api/share answers 401 with the pack's title so the sign-in gate can name
-  // what's behind it.
+  // A 401 that names what it is guarding — the shape /api/share answered with
+  // back when a shared pack sat behind a sign-in gate.
   const r = await failure(json(401, { requiresAuth: true, title: "Photosynthesis", cardCount: 18 }));
   const body = r.body as { requiresAuth?: boolean; title?: string; cardCount?: number };
   assert.equal(body.requiresAuth, true);
