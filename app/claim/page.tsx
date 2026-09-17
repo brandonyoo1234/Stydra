@@ -218,8 +218,11 @@ export default function ClaimPage() {
         // made this account to keep a pack, and an empty upload form with no
         // explanation is the same dead stop as a spinner that never resolves.
         // `?carry=lost` is what /upload reads to say what happened, and to
-        // tell them the cards they copied off the demo will do.
-        await land(userId, "/upload?carry=lost");
+        // tell them the cards they copied off the demo will do. `draft=try`
+        // asks for the paste too: the pack and the notes are separate keys, so
+        // the notes can still be here when the pack is not, and then the box
+        // is already full. When they are gone too it reads as a plain form.
+        await land(userId, "/upload?carry=lost&draft=try");
         return;
       }
 
