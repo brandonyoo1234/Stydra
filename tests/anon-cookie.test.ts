@@ -224,9 +224,10 @@ test("the refusal is logged with the cap identity, not the funnel one", () => {
   const refuse = ROUTE.slice(ROUTE.indexOf("function refuse("));
   assert.match(
     refuse.slice(0, refuse.indexOf("}\n")),
-    /claim\.status === "global_limit" \|\| claim\.status === "ip_velocity"/,
-    "the hourly ceiling wears the global sentence",
+    /claim\.status === "global_limit" \|\| claim\.status === "ip_velocity" \|\| claim\.status === "ip_daily"/,
+    "the hourly and daily ceilings wear the global sentence",
   );
+  assert.match(ROUTE, /ip_daily: "demo_ip_daily"/, "the daily ceiling is logged as itself");
 });
 
 test("the refusal log cannot fail the refusal", () => {
@@ -237,12 +238,11 @@ test("the refusal log cannot fail the refusal", () => {
   assert.doesNotMatch(body, /return Response/);
 });
 
-test("the generate route folds by cookie before IP", () => {
+test("the generate route links the demo by cookie alone", () => {
   const generate = withoutComments(src("app/api/generate/route.ts"));
-  // The call now carries two more arguments — the client slot, and whether the
-  // demo pack actually reached this account (see "the fold does not charge for
-  // a pack that never arrived" in tests/anon-quota.test.ts). So this stops at
-  // the cookie instead of at the closing bracket; what it asserts is unchanged.
-  assert.match(generate, /claimAnonPack\(user\.id, hashIp\(clientIp\(request\)\), existingAnonId\(request\)/);
+  // No IP: behind a campus or carrier NAT the oldest unclaimed row on an
+  // address is usually a stranger's. See claimAnonPack.
+  assert.match(generate, /claimAnonPack\(user\.id, existingAnonId\(request\)\)/);
+  assert.doesNotMatch(generate, /hashIp\(|clientIp\(/, "the generate route asks the IP about the demo again");
   assert.doesNotMatch(generate, /anonIdentity\(/, "a signed-in generation never mints a demo cap");
 });

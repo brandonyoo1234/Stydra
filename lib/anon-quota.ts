@@ -2,7 +2,6 @@ import { createHash } from "crypto";
 import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { countedRows } from "@/lib/supabase-errors";
-import { chargeUsage } from "@/lib/rate-limit";
 
 /**
  * The spending cap on the free demo — the only place in this app that calls a
@@ -32,7 +31,7 @@ import { chargeUsage } from "@/lib/rate-limit";
  * sentence interpolates it any more, and why it lives here rather than in
  * lib/demo-limits.ts: no client component needs the number, only the enforcer
  * does. `claimAnonPack` below also leans on it being one — a visitor has at
- * most one row to carry into their account.
+ * most one row to put their account's name on.
  *
  * The global ceiling is still daily, and unlike this one it IS a knob: nothing
  * tells a visitor what it is — "the free demo has hit today's limit" names no
@@ -74,13 +73,21 @@ export const DEFAULT_GLOBAL_PER_DAY = 200;
  * finite. It is the circuit breaker, not a formality.
  */
 export function globalPerDay(raw: string | undefined): number {
-  if (raw === undefined) return DEFAULT_GLOBAL_PER_DAY;
+  return capFromEnv(raw, DEFAULT_GLOBAL_PER_DAY);
+}
+
+/**
+ * The one parser behind every cap the environment can set. Plain digits or
+ * the fallback — see `globalPerDay` for why nothing looser is allowed.
+ */
+function capFromEnv(raw: string | undefined, fallback: number): number {
+  if (raw === undefined) return fallback;
   const digits = raw.trim();
-  if (!/^\d+$/.test(digits)) return DEFAULT_GLOBAL_PER_DAY;
+  if (!/^\d+$/.test(digits)) return fallback;
   const n = Number(digits);
   // Past 2^53 the digits stop round-tripping, so the number would no longer be
   // the one that was typed. Refusing is the closed direction.
-  if (!Number.isSafeInteger(n)) return DEFAULT_GLOBAL_PER_DAY;
+  if (!Number.isSafeInteger(n)) return fallback;
   return n;
 }
 
@@ -92,11 +99,17 @@ export const GLOBAL_PER_DAY = globalPerDay(process.env.ANON_TRY_GLOBAL_PER_DAY);
  *
  * With the cookie switched on, `ip_hash` stops being the lifetime key and
  * becomes a velocity ceiling — the thing that stops a script, rather than the
- * thing that decides who has already had their demo. So it has to clear the
- * busiest honest minute this route will ever see: a mobile carrier's egress
- * address, carrying every ad click from that region at once. Twenty-five an
- * hour is far above any real burst at the spend this is built for and far
- * below what a loop would do in a minute.
+ * thing that decides who has already had their demo. The cookie is minted by
+ * this server, but a script that simply never sends it back is handed a fresh
+ * one on every request, so for a script the IP ceilings are the only caps
+ * there are. At twenty-five an hour one address could drain the whole day's
+ * global pool in eight hours, and every real visitor after that would be told
+ * the demo had hit today's limit.
+ *
+ * Five an hour still clears an honest carrier or campus address at the spend
+ * this is built for (a handful of ad clicks a day in total), and the photo
+ * reads share it: a visitor who photographs two pages and builds their pack
+ * is three rows.
  *
  * Raise it with `ANON_TRY_IP_PER_HOUR` if a campaign is big enough to bump it.
  * The budget math is the global ceiling's, not this one's: `GLOBAL_PER_DAY` is
@@ -106,18 +119,55 @@ export const GLOBAL_PER_DAY = globalPerDay(process.env.ANON_TRY_GLOBAL_PER_DAY);
  * Parsed the same way, for the same reason: a value this cannot read is not a
  * reason to lift a cap, so it lands on the default.
  */
-export const DEFAULT_IP_PER_HOUR = 25;
+export const DEFAULT_IP_PER_HOUR = 5;
 
 export function ipPerHour(raw: string | undefined): number {
-  if (raw === undefined) return DEFAULT_IP_PER_HOUR;
-  const digits = raw.trim();
-  if (!/^\d+$/.test(digits)) return DEFAULT_IP_PER_HOUR;
-  const n = Number(digits);
-  if (!Number.isSafeInteger(n)) return DEFAULT_IP_PER_HOUR;
-  return n;
+  return capFromEnv(raw, DEFAULT_IP_PER_HOUR);
 }
 
 export const IP_PER_HOUR = ipPerHour(process.env.ANON_TRY_IP_PER_HOUR);
+
+/**
+ * How many demos (and photo reads) one IP may start in a rolling day.
+ *
+ * The hourly ceiling alone let a patient script take five an hour, all day —
+ * 120 rows, most of the global pool, from one address. The day's ceiling is
+ * what makes draining the pool cost a script twenty addresses instead of two.
+ * Ten rather than five because the photo reads count here too and a campus
+ * shares one address; raise it with `ANON_TRY_IP_PER_DAY`.
+ *
+ * Same parser, same one-way rule: nothing unreadable lifts it.
+ */
+export const DEFAULT_IP_PER_DAY = 10;
+
+export function ipPerDay(raw: string | undefined): number {
+  return capFromEnv(raw, DEFAULT_IP_PER_DAY);
+}
+
+export const IP_PER_DAY = ipPerDay(process.env.ANON_TRY_IP_PER_DAY);
+
+/**
+ * Say so, loudly, when the global ceiling turns a visitor away.
+ *
+ * Every refusal after that point is a paid click that saw nothing, and the
+ * owner can only fix it (raise `ANON_TRY_GLOBAL_PER_DAY`, or find the script)
+ * if something tells them. There is no pager in this app, so the alert is a
+ * log line with a fixed tag a Vercel log alert can match on. Throttled per
+ * instance so a script hammering a closed demo cannot bury the logs in it.
+ * `now` is a parameter so the throttle can be tested without waiting on it.
+ */
+export const CEILING_ALERT_EVERY_MS = 5 * 60 * 1000;
+let lastCeilingAlert = 0;
+
+export function alertGlobalCeiling(route: "try" | "try-photo", now = Date.now()): void {
+  if (now - lastCeilingAlert < CEILING_ALERT_EVERY_MS) return;
+  lastCeilingAlert = now;
+  console.error(
+    `[try] ALERT demo_day_global: the global demo ceiling (${GLOBAL_PER_DAY}/day) is refusing ` +
+      `visitors on /api/${route === "try" ? "try" : "try/photo"} — raise ANON_TRY_GLOBAL_PER_DAY ` +
+      "or look for one address draining the pool",
+  );
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -172,6 +222,8 @@ export type DemoClaim =
    * not theirs — and our own log records which one it really was.
    */
   | { status: "ip_velocity" }
+  /** The rolling-day ceiling on one address. Worn the same way as the hourly one. */
+  | { status: "ip_daily" }
   | { status: "unavailable" };
 
 /**
@@ -264,23 +316,18 @@ export async function claimDemo(
 
     // Global first: when the whole day's budget is gone it doesn't matter whose
     // IP this is, and the message that says so is the more useful one.
-    if (globalCount >= GLOBAL_PER_DAY) return { status: "global_limit" };
+    if (globalCount >= GLOBAL_PER_DAY) {
+      alertGlobalCeiling("try");
+      return { status: "global_limit" };
+    }
     if (ownCount >= ANON_PACKS_PER_IP) return { status: "ip_limit" };
 
-    // The velocity ceiling, and only on the cookie path: without a cookie the
+    // The address ceilings, and only on the cookie path: without a cookie the
     // lifetime cap above is one-per-IP-ever, which is stricter than any hourly
-    // number could be, so asking would be a second round trip to learn nothing.
+    // or daily number could be, so asking would be round trips to learn nothing.
     if (cookieCap) {
-      const { count: burst, error: burstErr } = await supabase
-        .from("anon_try_usage")
-        .select("id", { count: "exact", head: true })
-        .eq("ip_hash", ipHash)
-        .gte("created_at", hourAgo);
-      if (burstErr) throw burstErr;
-      if (!countedRows(burst)) {
-        throw new Error(`anon_try_usage answered without a usable velocity count (${burst})`);
-      }
-      if (burst >= IP_PER_HOUR) return { status: "ip_velocity" };
+      const address = await addressCounts(supabase, ipHash, hourAgo, dayAgo);
+      if (address !== "ok") return { status: address };
     }
 
     // This row is the only thing that moves either counter, and supabase-js
@@ -319,6 +366,44 @@ export async function claimDemo(
 }
 
 /**
+ * The two ceilings on one address — this hour and this rolling day — asked
+ * together, because both routes that spend ask both.
+ *
+ * Throws rather than answering on anything unreadable: both callers already
+ * turn a throw into "unavailable", which is the fail-closed direction.
+ */
+async function addressCounts(
+  supabase: SupabaseClient,
+  ipHash: string,
+  hourAgo: string,
+  dayAgo: string,
+): Promise<"ok" | "ip_velocity" | "ip_daily"> {
+  const [{ count: burst, error: burstErr }, { count: daily, error: dailyErr }] =
+    await Promise.all([
+      supabase
+        .from("anon_try_usage")
+        .select("id", { count: "exact", head: true })
+        .eq("ip_hash", ipHash)
+        .gte("created_at", hourAgo),
+      supabase
+        .from("anon_try_usage")
+        .select("id", { count: "exact", head: true })
+        .eq("ip_hash", ipHash)
+        .gte("created_at", dayAgo),
+    ]);
+  if (burstErr || dailyErr) throw burstErr ?? dailyErr;
+  // A count nobody could read is not a count of zero — see claimDemo.
+  if (!countedRows(burst) || !countedRows(daily)) {
+    throw new Error(
+      `anon_try_usage answered without a usable address count (hour=${burst}, day=${daily})`,
+    );
+  }
+  if (burst >= IP_PER_HOUR) return "ip_velocity";
+  if (daily >= IP_PER_DAY) return "ip_daily";
+  return "ok";
+}
+
+/**
  * The other thing the demo spends money on: reading a photo of somebody's
  * notes before a single card exists.
  *
@@ -336,10 +421,11 @@ export async function claimDemo(
  * the shape `releaseDemo` leaves behind, minted that way instead of undone
  * afterwards.
  *
- * The velocity ceiling is asked unconditionally here, unlike in `claimDemo`,
- * where the no-cookie path is already one-per-IP-ever and a second query would
+ * The address ceilings are asked unconditionally here, unlike in `claimDemo`,
+ * where the no-cookie path is already one-per-IP-ever and more queries would
  * learn nothing. There is no lifetime cap on this path at all, so the hourly
- * number is the only thing standing between a script and a vision bill.
+ * and daily numbers are the only things standing between a script and a
+ * vision bill.
  *
  * Fails closed, for the reason at the top of this file.
  */
@@ -347,6 +433,7 @@ export type DemoReadClaim =
   | { status: "ok"; attemptId: number | null }
   | { status: "global_limit" }
   | { status: "ip_velocity" }
+  | { status: "ip_daily" }
   | { status: "unavailable" };
 
 export async function claimDemoRead(
@@ -360,29 +447,25 @@ export async function claimDemoRead(
   const hourAgo = new Date(Date.now() - HOUR_MS).toISOString();
 
   try {
-    const [{ count: globalCount, error: globalErr }, { count: burst, error: burstErr }] =
-      await Promise.all([
-        supabase
-          .from("anon_try_usage")
-          .select("id", { count: "exact", head: true })
-          .gte("created_at", dayAgo),
-        supabase
-          .from("anon_try_usage")
-          .select("id", { count: "exact", head: true })
-          .eq("ip_hash", ipHash)
-          .gte("created_at", hourAgo),
-      ]);
+    const [{ count: globalCount, error: globalErr }, address] = await Promise.all([
+      supabase
+        .from("anon_try_usage")
+        .select("id", { count: "exact", head: true })
+        .gte("created_at", dayAgo),
+      addressCounts(supabase, ipHash, hourAgo, dayAgo),
+    ]);
 
-    if (globalErr || burstErr) throw globalErr ?? burstErr;
+    if (globalErr) throw globalErr;
     // A count nobody could read is not a count of zero — see claimDemo.
-    if (!countedRows(globalCount) || !countedRows(burst)) {
-      throw new Error(
-        `anon_try_usage answered without a usable count (global=${globalCount}, burst=${burst})`,
-      );
+    if (!countedRows(globalCount)) {
+      throw new Error(`anon_try_usage answered without a usable count (global=${globalCount})`);
     }
 
-    if (globalCount >= GLOBAL_PER_DAY) return { status: "global_limit" };
-    if (burst >= IP_PER_HOUR) return { status: "ip_velocity" };
+    if (globalCount >= GLOBAL_PER_DAY) {
+      alertGlobalCeiling("try-photo");
+      return { status: "global_limit" };
+    }
+    if (address !== "ok") return { status: address };
 
     // `ip_hash` only. Writing `anon_id: null` explicitly would refuse the whole
     // request on a database that has not had db/anon-try-cookie.sql run on it,
@@ -429,8 +512,8 @@ export async function refundDemo(
  * click refused by a sentence that reads as a lie.
  *
  * `refundDemo` above is the wrong tool for it. That one deletes the row, and
- * the row is three counters at once: the lifetime cap, the hourly velocity
- * ceiling on the IP, and the global daily ceiling that bounds the day's AI
+ * the row is four counters at once: the lifetime cap, the hourly and daily
+ * ceilings on the IP, and the global daily ceiling that bounds the day's AI
  * spend. Deleting it is only safe where nothing was spent — a refused body, a
  * missing key, an upstream that said no — which is exactly what the file
  * header promises: "to move the counter back you have to make requests that
@@ -438,12 +521,12 @@ export async function refundDemo(
  * costs tokens, and a visitor who could delete the row by making the model
  * emit nothing would have an unmetered public endpoint.
  *
- * So this gives back one of the three. Clearing `anon_id` drops the row out of
+ * So this gives back one of the four. Clearing `anon_id` drops the row out of
  * the lifetime count, which is `eq("anon_id", …)` — the visitor may try again.
- * `ip_hash` and `created_at` are untouched, so the hourly ceiling and the
- * global daily ceiling both still count it: a script looping on empty output
- * spends its 25 an hour and its share of the day exactly as before, and gets
- * nothing back for it.
+ * `ip_hash` and `created_at` are untouched, so the address ceilings and the
+ * global daily ceiling all still count it: a script looping on empty output
+ * spends its hourly and daily allowance exactly as before, and gets nothing
+ * back for it.
  *
  * It does nothing without the cookie (`ANON_COOKIE_SECRET` unset, or
  * db/anon-try-cookie.sql not yet run), because on that path the lifetime cap
@@ -481,132 +564,73 @@ export async function releaseDemo(
 }
 
 /**
- * Fold a visitor's one anonymous demo pack into the account they went on to
- * make, so the free plan's monthly quota includes it.
+ * Put the name of the account a visitor went on to make on their one
+ * anonymous demo row — and nothing more.
  *
- * Without this, "try one free, then sign up" is quietly "try one free, then
- * sign up for three more" — the demo becomes a fourth free pack instead of a
- * preview of the first. The link is the IP: the anon table deliberately holds
- * nothing else a signup could be matched on. The generate route calls this
- * before its quota check, so the first pack after signup is when the demo
- * starts counting.
+ * It used to do more. It wrote a "generate" row into `api_usage` for the
+ * claimed demo, so the free plan's monthly packs began with one already used.
+ * That made "one free pack — no signup" a sentence with a catch in it: the
+ * demo plus the same notes built properly was two used, which is exactly where
+ * the upgrade nudge fires, on an account whose first real pack had just
+ * arrived. The demo is a preview of the first pack, not one of the free plan's
+ * packs, and the abuse it was charged to prevent is already bounded where it
+ * belongs — by `claimDemo`'s one-per-visitor lifetime cap and the address and
+ * global ceilings above. The row stays in `anon_try_usage` for those; nothing
+ * here touches a quota any more.
  *
- * How it settles, in order, each step a reason to stop quietly:
- *   1. A row already claimed by this user means the folding has happened —
- *      this is the every-request path, one indexed read.
- *   2. Otherwise the oldest unclaimed row for this IP is claimed, with the
- *      `claimed_by is null` filter doing the racing: two accounts signing up
- *      behind one NAT can both reach for the same row, and the second's update
- *      matches nothing. Matching nothing is losing, not an error.
- *   3. Only a claim that stuck writes the `api_usage` row — a "generate" like
- *      any other, which is what every quota and meter in the app reads. Claim
- *      first, charge second: if the charge fails the demo goes uncounted and
- *      the margin is ours to lose, where the other order can charge a student
- *      for a pack somebody else made.
+ * By the cap cookie and nothing else. It also used to fall back to the IP,
+ * and on campus wifi or a carrier's NAT — where most of this app's students
+ * are — the oldest unclaimed row behind an IP is usually somebody else's. A
+ * fallback that finds a stranger's demo is worse than finding none, so a
+ * visitor whose cookie did not make the trip (the Instagram webview to Safari
+ * hop) simply has no row claimed. The only thing lost is a join for analytics.
+ *
+ * What the claim is still for: `claimed_by` is how a demo is read back as the
+ * account it became. The `claimed_by is null` filter decides a race the same
+ * way it always did — the second update matches nothing, and matching nothing
+ * is losing, not an error. No pre-read of "have I claimed one already": a row
+ * this account claimed is no longer unclaimed, so the lookup below already
+ * finds nothing, and a request without the cookie costs no round trip at all.
  *
  * Fails OPEN top to bottom, unlike claimDemo above: everyone here has an
- * account, and bookkeeping must never block a generation. Same IP caveat as
- * any IP link — a visitor who tried on hotel wifi and signed up at home is
- * never matched, and their demo goes uncounted. That direction is fine.
- *
- * `charge` is how the caller says the pack never arrived, and it exists
- * because the IP fallback above fires hardest exactly where the carry-over
- * failed: a demo generated in Instagram's webview and an account made in
- * Safari is two cookie jars, one IP, and a pack that is now in neither. That
- * visitor lands on /upload?carry=lost with nothing, pastes their notes again,
- * and used to spend two of the free plan's three packs on the one they can
- * actually see — a third of the allowance gone on a pack we never delivered,
- * at the moment a new account decides whether this app works. So the row is
- * claimed (nobody else's account may fold it in, and this one is not asked
- * again) and no usage is written. Counting a delivered demo is the rule;
- * this is the one exception, and the caller has to know about it to ask.
+ * account, and bookkeeping must never block a generation.
  */
 export async function claimAnonPack(
   userId: string,
-  ipHash: string,
-  anonId?: string | null,
+  anonId: string | null | undefined,
   db?: SupabaseClient | null,
-  charge = true,
 ): Promise<void> {
+  // Checked before the client is built, so the common request — no cap
+  // cookie — costs nothing.
+  if (typeof anonId !== "string" || anonId.length === 0) return;
   const supabase = db === undefined ? adminClient("try-claim") : db;
   if (!supabase) return;
 
   try {
-    const { data: mine, error: mineErr } = await supabase
+    const { data, error: findErr } = await supabase
       .from("anon_try_usage")
       .select("id")
-      .eq("claimed_by", userId)
+      .eq("anon_id", anonId)
+      .is("claimed_by", null)
+      .order("created_at", { ascending: true })
       .limit(1);
-    if (mineErr) throw mineErr;
-    if (mine && mine.length > 0) return;
+    if (findErr) {
+      // A database that has not had db/anon-try-cookie.sql run on it has no
+      // cookie rows to claim, which is the same as having none.
+      if (missingColumn(findErr)) return;
+      throw findErr;
+    }
+    const id = data?.[0]?.id;
+    if (typeof id !== "number") return;
 
-    // The cookie first, the IP second, and the second one is not a formality.
-    //
-    // An HttpOnly cookie set inside Instagram's in-app browser does not exist
-    // in Safari on the same phone, and this app actively sends people through
-    // that hop — the demo is generated in the webview and the account is made
-    // in the real browser, which is two cookie jars and one person. The IP
-    // fallback is what folds their demo in anyway. It is also the only path
-    // that works for rows written before the cookie existed.
-    //
-    // Both lookups stay under the same `claimed_by is null` filter below, so
-    // the race between two accounts signing up behind one NAT is decided the
-    // same way it always was: by the update matching nothing.
-    let id = anonId ? await oldestUnclaimed(supabase, "anon_id", anonId) : undefined;
-    if (id === undefined) id = await oldestUnclaimed(supabase, "ip_hash", ipHash);
-    if (id === undefined || id === null) return;
-
-    const { data: claimed, error: claimErr } = await supabase
+    const { error: claimErr } = await supabase
       .from("anon_try_usage")
       .update({ claimed_by: userId })
       .eq("id", id)
       .is("claimed_by", null)
       .select("id");
     if (claimErr) throw claimErr;
-    if (!claimed || claimed.length === 0) return;
-
-    // Claimed, and deliberately not charged: see `charge` above. The row still
-    // has this account's name on it, so nothing folds it in a second time and
-    // asks for the pack again later.
-    if (!charge) return;
-
-    const { error: chargeErr } = await chargeUsage(supabase, userId, "generate");
-    if (chargeErr) throw chargeErr;
   } catch (error) {
-    // Open, and out loud: a claim that silently stopped working is the demo
-    // silently becoming a free extra pack again.
-    console.error("[try] couldn't fold the anon demo into", userId, error);
+    console.error("[try] couldn't link the anon demo to", userId, error);
   }
-}
-
-/**
- * The oldest row for one column's value that nobody has claimed, or undefined.
- *
- * Split out because it is called twice with different keys and the shape has
- * to be identical both times — including the `claimed_by is null` filter,
- * which is what stops the fallback handing back a row the cookie lookup has
- * already given to somebody else.
- *
- * A column the database doesn't have yet answers 42703, and that reads the
- * same as "nothing to claim": the caller falls through to the IP lookup, which
- * is what it would have done anyway.
- */
-async function oldestUnclaimed(
-  supabase: SupabaseClient,
-  column: "anon_id" | "ip_hash",
-  value: string,
-): Promise<number | undefined> {
-  const { data, error } = await supabase
-    .from("anon_try_usage")
-    .select("id")
-    .eq(column, value)
-    .is("claimed_by", null)
-    .order("created_at", { ascending: true })
-    .limit(1);
-  if (error) {
-    if (column === "anon_id" && missingColumn(error)) return undefined;
-    throw error;
-  }
-  const id = data?.[0]?.id;
-  return typeof id === "number" ? id : undefined;
 }
