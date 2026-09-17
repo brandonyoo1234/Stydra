@@ -32,7 +32,8 @@ create table if not exists funnel_events (
   -- Five of these are Meta's names lowercased (view_content, lead,
   -- complete_registration, initiate_checkout, purchase) and seven exist only
   -- here (page_view, upgrade_shown, demo_refused, demo_sample, signup_submitted,
-  -- claim_lost, first_pack). The first-party-only seven are the ones that carry the
+  -- claim_lost, first_pack) — nine with share_created and share_saved, the two
+  -- ends of the share loop. The first-party-only ones are the ones that carry the
   -- denominators: a landing→demo rate needs the landing views, and Meta is
   -- never told about those because volume costs money and answers nothing it
   -- optimises on. demo_sample is a press of /try's "sample notes" button — a
@@ -44,7 +45,8 @@ create table if not exists funnel_events (
   event text not null check (event in (
     'page_view', 'view_content', 'lead', 'complete_registration',
     'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
-    'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack'
+    'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
+    'share_created', 'share_saved'
   )),
 
   -- The same uuid the browser's pixel call used, so Meta can fold the two
@@ -89,10 +91,10 @@ create table if not exists funnel_events (
 alter table funnel_events add column if not exists refusal_code text;
 alter table funnel_events add column if not exists webview boolean;
 
--- And for a table created before demo_sample and signup_submitted joined the
--- taxonomy: the inline check above only applies on create, so an existing table
--- keeps the list it was made with. Re-issued under the name Postgres gives an
--- inline column check (<table>_<column>_check), so this replaces rather than
+-- And for a table created before demo_sample, signup_submitted, share_created
+-- or share_saved joined the taxonomy: the inline check above only applies on
+-- create, so an existing table keeps the list it was made with. Re-issued
+-- under the name Postgres gives an inline column check (<table>_<column>_check), so this replaces rather than
 -- duplicates.
 --
 -- This list must be the inline one above, verbatim. It drifted once already —
@@ -106,7 +108,8 @@ alter table funnel_events drop constraint if exists funnel_events_event_check;
 alter table funnel_events add constraint funnel_events_event_check check (event in (
   'page_view', 'view_content', 'lead', 'complete_registration',
   'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
-  'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack'
+  'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
+  'share_created', 'share_saved'
 ));
 
 -- Every rate query is "count of event X in a window", and every drill-down

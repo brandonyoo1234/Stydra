@@ -82,15 +82,16 @@ const CAPI_DEADLINE_MS = 5_000;
  *     in Events Manager as a server-only event with no deduplication badge.
  *     That is correct, not a gap.
  *
- * The first-party-only seven (page_view, upgrade_shown, demo_refused,
- * demo_sample, signup_submitted, claim_lost, first_pack) have no Meta name at all and never will
+ * The first-party-only nine (page_view, upgrade_shown, demo_refused,
+ * demo_sample, signup_submitted, claim_lost, first_pack, share_created,
+ * share_saved) have no Meta name at all and never will
  * — they are denominators, and a denominator is not a conversion.
  * `demo_sample` is the one it is tempting to relay: it looks like a finished
  * demo on the screen, but it is the canned pack, watched rather than tried,
  * and a Lead for it would teach the ad set to find people who press the
  * sample button.
  *
- * Two of the seven are worth naming, because both look like they belong above
+ * Two of the nine are worth naming, because both look like they belong above
  * and neither does.
  *
  * `page_view` is the one that reads exactly like `view_content` and is not.

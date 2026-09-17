@@ -148,10 +148,10 @@ test("only the events an ad account can act on have a Meta name", () => {
     "view_content",
   ]);
   assert.equal(metaEventName("view_content"), "ViewContent");
-  // The seven denominators never go. A denominator is not a conversion — and
+  // The nine denominators never go. A denominator is not a conversion — and
   // `demo_sample`, the canned pack a visitor watched rather than tried, is the
   // one that looks most like one on the screen.
-  for (const e of ["page_view", "upgrade_shown", "demo_refused", "demo_sample", "signup_submitted", "claim_lost", "first_pack"]) {
+  for (const e of ["page_view", "upgrade_shown", "demo_refused", "demo_sample", "signup_submitted", "claim_lost", "first_pack", "share_created", "share_saved"]) {
     assert.equal(metaEventName(e), null, e);
   }
   // Every name in the taxonomy is either mapped or deliberately not, and there
