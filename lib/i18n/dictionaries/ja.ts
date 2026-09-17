@@ -374,7 +374,7 @@ const ja: Dictionary = {
     streamCards: "フラッシュカードを書いています…",
     streamCounts: "ここまで {steps} ステップ · {concepts} 概念 · {cards} 枚のカード",
     errNoContent: "まず内容を追加してください。",
-    errQuotaFree: "今月の無料パック {quota} 個をすべて使いました。Pro にアップグレードすると無制限に作れます — 既存のパックはそのまま残ります。",
+    errQuotaFree: "今月の無料パック {quota} 個をすべて使いました。1日にリセットされます。Pro にアップグレードすると無制限に作れます — 既存のパックはそのまま残ります。",
     errSignedOutSave: "サインアウトしているようで、パックを保存できませんでした。サインインしてもう一度お試しください。",
     errSignedOutRetry: "サインアウトしています — もう一度サインインしてから再試行してください。",
     editSaveFailed: "この編集は保存されませんでした。再試行を押してください。何度も失敗する場合は接続を確認してください。",

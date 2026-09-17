@@ -381,7 +381,7 @@ const fr: Dictionary = {
     streamCards: "Rédaction de vos cartes…",
     streamCounts: "{steps} étapes · {concepts} concepts · {cards} cartes jusqu’ici",
     errNoContent: "Ajoutez d’abord votre contenu.",
-    errQuotaFree: "Vous avez utilisé les {quota} packs gratuits de ce mois. Passez à Pro pour des packs illimités — vos packs actuels restent intacts.",
+    errQuotaFree: "Vous avez utilisé les {quota} packs gratuits de ce mois. Remise à zéro le 1er. Passez à Pro pour des packs illimités — vos packs actuels restent intacts.",
     errSignedOutSave: "Vous semblez déconnecté, le pack n’a donc pas pu être enregistré. Connectez-vous et réessayez.",
     errSignedOutRetry: "Vous êtes déconnecté — reconnectez-vous puis réessayez.",
     editSaveFailed: "Cette modification n’a pas été enregistrée. Appuyez sur Réessayer — et vérifiez votre connexion si ça échoue encore.",

@@ -460,7 +460,7 @@ const en = {
     streamCards: "Writing your flashcards…",
     streamCounts: "{steps} steps · {concepts} concepts · {cards} cards so far",
     errNoContent: "Please add your content first.",
-    errQuotaFree: "You’ve used all {quota} free packs this month. Upgrade to Pro for unlimited packs — your existing packs are safe.",
+    errQuotaFree: "You’ve used all {quota} free packs this month. Resets on the 1st. Upgrade to Pro for unlimited packs — your existing packs are safe.",
     errSignedOutSave: "You appear to be signed out, so this pack couldn’t be saved. Please sign in and try again.",
     errSignedOutRetry: "You’re signed out — please sign in again, then retry.",
     editSaveFailed: "That edit didn’t save. Tap retry — and check your connection if it keeps failing.",

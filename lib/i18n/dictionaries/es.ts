@@ -381,7 +381,7 @@ const es: Dictionary = {
     streamCards: "Escribiendo tus tarjetas…",
     streamCounts: "{steps} pasos · {concepts} conceptos · {cards} tarjetas hasta ahora",
     errNoContent: "Añade tu contenido primero.",
-    errQuotaFree: "Has usado los {quota} packs gratis de este mes. Pasa a Pro para tener packs ilimitados: tus packs actuales no se pierden.",
+    errQuotaFree: "Has usado los {quota} packs gratis de este mes. Se reinicia el día 1. Pasa a Pro para tener packs ilimitados: tus packs actuales no se pierden.",
     errSignedOutSave: "Parece que has cerrado sesión, así que no se pudo guardar el pack. Inicia sesión e inténtalo de nuevo.",
     errSignedOutRetry: "Has cerrado sesión: inicia sesión de nuevo y reinténtalo.",
     editSaveFailed: "Esa edición no se guardó. Toca reintentar y revisa tu conexión si sigue fallando.",

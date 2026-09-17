@@ -755,7 +755,12 @@ export async function enforceGenerateQuota(
     "generate",
     PLAN_PACK_QUOTA,
     (_plan, quota) => ({
-      error: `You've used all ${quota} free packs this month. Upgrade to Pro for unlimited packs — and don't worry, your existing packs are safe.`,
+      // The wait, before the offer. A monthly quota with no date on it reads
+      // as a wall, and the reader's next move is to decide whether this app is
+      // worth $7.99 — which is the wrong question to be asked by a refusal
+      // that expires. The podcast quota above has said so all along; this one
+      // was the only monthly cap in the app that didn't.
+      error: `You've used all ${quota} free packs this month. Resets on the 1st. Upgrade to Pro for unlimited packs — and don't worry, your existing packs are safe.`,
       code: "quota_packs_free",
     }),
     knownPlan
