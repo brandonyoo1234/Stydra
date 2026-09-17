@@ -77,8 +77,58 @@ const WIDE_RANGES: readonly (readonly [number, number])[] = [
   [0xffe0, 0xffe6], // Fullwidth signs
   [0x1f300, 0x1f64f], // Misc symbols and pictographs, emoticons
   [0x1f680, 0x1f6ff], // Transport and map symbols
+  [0x1f7e0, 0x1f7eb], // Coloured circles and squares
   [0x1f900, 0x1f9ff], // Supplemental symbols and pictographs
+  [0x1fa70, 0x1faff], // Symbols and pictographs extended-A
   [0x20000, 0x3fffd], // CJK Extensions B and beyond
+  // The emoji that live outside the pictograph blocks. They are drawn on the
+  // same square em as everything above, but they sit in old symbol blocks full
+  // of narrow neighbours, and Unicode's own width table lists them one by one
+  // rather than as a run — ✅ and ❌ have Dingbats either side of them. A
+  // selector does not save us here the way it does for ⚗️: these are
+  // Emoji_Presentation by default, so they arrive bare and still draw wide.
+  [0x231a, 0x231b], // Watch, hourglass
+  [0x23e9, 0x23ec], // Double-arrow media buttons
+  [0x23f0, 0x23f0], // Alarm clock
+  [0x23f3, 0x23f3], // Hourglass flowing
+  [0x25fd, 0x25fe], // Medium-small squares
+  [0x2614, 0x2615], // Umbrella with rain, hot beverage
+  [0x2648, 0x2653], // Zodiac
+  [0x267f, 0x267f], // Wheelchair
+  [0x2693, 0x2693], // Anchor
+  [0x26a1, 0x26a1], // High voltage
+  [0x26aa, 0x26ab], // Circles
+  [0x26bd, 0x26be], // Football, baseball
+  [0x26c4, 0x26c5], // Snowman, sun behind cloud
+  [0x26ce, 0x26ce], // Ophiuchus
+  [0x26d4, 0x26d4], // No entry
+  [0x26ea, 0x26ea], // Church
+  [0x26f2, 0x26f3], // Fountain, golf
+  [0x26f5, 0x26f5], // Sailboat
+  [0x26fa, 0x26fa], // Tent
+  [0x26fd, 0x26fd], // Fuel pump
+  [0x2705, 0x2705], // White heavy check mark
+  [0x270a, 0x270b], // Raised fist, raised hand
+  [0x2728, 0x2728], // Sparkles
+  [0x274c, 0x274c], // Cross mark
+  [0x274e, 0x274e], // Negative squared cross mark
+  [0x2753, 0x2755], // Question and exclamation ornaments
+  [0x2757, 0x2757], // Heavy exclamation
+  [0x2795, 0x2797], // Heavy plus, minus, division
+  [0x27b0, 0x27b0], // Curly loop
+  [0x27bf, 0x27bf], // Double curly loop
+  [0x2b1b, 0x2b1c], // Large squares
+  [0x2b50, 0x2b50], // White medium star
+  [0x2b55, 0x2b55], // Heavy large circle
+  [0x1f004, 0x1f004], // Mahjong red dragon
+  [0x1f0cf, 0x1f0cf], // Joker
+  [0x1f18e, 0x1f18e], // AB negative
+  [0x1f191, 0x1f19a], // Squared CL through VS
+  // A flag is two regional indicators in one cluster, and the width of a
+  // cluster above is the width of its widest part rather than the sum — so
+  // marking each of the pair wide is what makes 🇱🇰 two columns, not four.
+  [0x1f1e6, 0x1f1ff], // Regional indicators
+  [0x1f200, 0x1f2ff], // Enclosed ideographic supplement
 ];
 
 /**
