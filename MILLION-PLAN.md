@@ -173,6 +173,72 @@ again: **"what is still stopping this from being a $1M website?"**
 | W1-F share/growth | Readable shares, share CTA, 404s, share events, invite previews, KakaoTalk/Line | growth#0, market#3, growth#2, growth#16, growth#12, growth#11, growth#9, growth#6, growth#8 |
 | W1-G upgrade + auth | Yearly plan (env-gated), signed-out /upgrade, auth page mode/title, BrowserHint placement | market#2 (code), monetization#1 (code), live#5, live#24, activation#5, monetization#7, market#8, monetization#11 |
 
+#### Batch 1 status (W1-A, W1-B, W1-E, W1-F — merged 2026-09-18)
+
+Integration branch `million/w1-int-1`; gate on the merged tree: tsc 0 errors,
+build 76/76 static pages, eslint silent, `npm test` fail 0. C1, C2, D and G are
+the next batch.
+
+- **Shipped — W1-A front door:** activation#0, live#0 (hero, nav and closing
+  CTA lead to `/try`; signup demoted to secondary), live#6 (eyebrow says what
+  the product is), live#2 (Log in visible on mobile), live#21, live#22, live#23,
+  live#25, live#4 + monetization#3 (Get Pro/Max keep `/upgrade?plan=` through
+  signup, all 10 homepages), activation#9 + live#9 (one speed claim, "about 20
+  seconds"), live#14 (LAUNCH30 first month on the Pro card, computed by
+  `lib/launch-price.ts`), live#8 (/vs FAQs quote Free's tutor replies),
+  growth#14, activation#16, product#17, live#18.
+- **Shipped — W1-B try→claim:** risk#11 (claim by anon cookie only),
+  activation#2 (claimed demo not charged), risk#3 (IP caps 5/hour and 10/day),
+  activation#11 (sample pack is not a first pack), activation#1 (/try notes
+  carried to `/upload?draft=try`), live#1 code half (`/claim` with no pack
+  asks for the paste), product#6 (/try on `AI_GENERATE_MODEL`), live#12,
+  live#11, live#10.
+- **Shipped — W1-E money safety:** risk#1 (webhook matches by buyer email,
+  500 on paid-but-unmatched), risk#9 (variant ids first), risk#13 (test-mode
+  deliveries ignored), risk#14 (paused and refunded lose the plan), risk#6 and
+  risk#12 (fair-use ceilings resized for Sonnet: generate base 10/month, so Pro
+  30 and Max 80; free extract and YouTube 10), risk#2 (insert-then-count
+  metering, 503 when usage can't be read), risk#5 (`/api/events` refuses
+  `purchase`; registration and checkout need a session), risk#17, risk#16,
+  risk#15, risk#10 (paid accounts must cancel billing before deletion),
+  product#19, product#20.
+- **Shipped — W1-F share/growth:** growth#0 + market#3 (shared packs readable
+  signed out; Save needs an account), growth#2, growth#16 (real 404), growth#12
+  (share_created / share_saved), growth#11 (saved copies keep study guide and
+  key concepts), growth#9 (invite previews), growth#6 (KakaoTalk and LINE
+  detected), growth#8 (llms.txt share line made true).
+- **Held back at integration:** W1-A's Free-card note "your first pack is built
+  at full Pro size — 25 cards". It depends on W1-D's reverse trial, which is not
+  in this batch, so it would have sold a pack nobody gets. Removed from the page
+  and all 10 dictionaries; the translations are in commit 7e9e8b9. **W1-D must
+  put it back in the same change that makes it true.**
+- **Skipped:**
+  - activation#12: no social proof invented (owner rule).
+  - live#24: `app/auth/**` belongs to W1-G.
+  - live#3: a graded typed-answer step on /try needs a new unauthenticated AI
+    grading call with its own caps and metering. Moved out of this wave.
+  - growth#11, friend-request half: an unasked social write outside F's scope.
+  - growth#6, `kakaotalk://web/openExternal` redirect: it lands in `app/auth`,
+    which belongs to W1-G.
+  - live#7 ("no reviews" line): listed in the table, but not in B's brief.
+- **Owner / operator actions this batch created:**
+  1. **Vercel:** `ANON_TRY_IP_PER_HOUR` is set in production and overrides
+     B's new default of 5 (risk#3 does nothing until it is removed or set to 5).
+     `ANON_TRY_IP_PER_DAY` is unset, so the default of 10 applies.
+  2. **Supabase SQL editor:** re-run `db/funnel-events.sql`. Until then the
+     check constraint rejects `share_created` / `share_saved`, and the share
+     loop stays unmeasured.
+  3. **Lemon Squeezy webhook:** add the `subscription_paused` and
+     `subscription_payment_refunded` events (risk#14). You can also set
+     `LS_VARIANT_PRO` / `LS_VARIANT_MAX` in Vercel (risk#9); the name fallback
+     works without them.
+  4. **Vercel:** set a fresh `UNSUB_SECRET` (risk#16). Links keep working without
+     it because `CRON_SECRET` is set and keeps signing. `ANON_IP_SALT` is
+     already set.
+  5. Lemon Squeezy test-mode purchases no longer grant a plan unless
+     `LS_ALLOW_TEST_MODE=1`. Deleting a paid account now asks for billing to be
+     cancelled first.
+
 ### Wave 2 — needs a DB migration or keys (I run these via Supabase SQL editor + Vercel CLI)
 - Web push end to end (VAPID via CLI, `push_subscriptions`, cron sender,
   opt-in at session end, day 1/3/7 sequence). (retention#0, retention#9,
@@ -240,6 +306,7 @@ share_saved per pack.
 ## 9. Progress log
 
 - 2026-09-18 — audit complete (143 findings), plan written, Wave 1 launched.
+- 2026-09-18 — Wave 1 batch 1 (A, B, E, F) merged and pushed to `main`. The first-pack-at-Pro-size note was held back until W1-D ships. Four owner/operator actions are listed under §6 "Batch 1 status". C1, C2, D and G are next.
 
 ---
 
