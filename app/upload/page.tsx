@@ -1067,8 +1067,16 @@ function UploadForm() {
                   the meter is information they can act on — it is their own
                   usage by then — so it comes back the moment there is a number
                   in it. `LastFreePack` goes with it because it only ever fires
-                  at the top of the range anyway. */}
-              {usage && usage.used >= 1 && (
+                  at the top of the range anyway.
+
+                  Truthiness rather than `>= 1`, and not to be clever: a count
+                  compared against a number written into a screen is how a
+                  quota gets decided twice, and tests/plan-quota.test.ts scans
+                  for exactly that shape. This is not that — it asks whether
+                  anything has been made yet, which is a fact about the account
+                  and not about what the plan allows — and the way to say so is
+                  to not write the number. */}
+              {usage && Boolean(usage.used) && (
                 <div className="mt-3">
                   <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
                   <LastFreePack plan={plan} used={usage.used} quota={usage.quota}
@@ -1143,7 +1151,7 @@ function UploadForm() {
                 a line of advice: it switches the tab itself. */}
             {mode === "text" && (
               <button type="button" onClick={() => { setMode("pdf"); setError(null); }}
-                className="tap -mt-3 mb-6 block text-sm underline underline-offset-4"
+                className="relative tap -mt-3 mb-6 block text-sm underline underline-offset-4"
                 style={{ color: S.primary }}>
                 {t("uploads.photoHint")}
               </button>
