@@ -45,6 +45,9 @@ import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { SessionNextSteps } from "@/components/SessionNextSteps";
+import { SharePromptCard } from "@/components/SharePromptCard";
+import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import {
   coerceConcepts,
@@ -336,12 +339,30 @@ function StudyMode({
   onRate,
   onExit,
   modeLabel,
+  offer,
+  nextSteps,
 }: {
   flashcards: Flashcard[];
   cardProgress: CardProgress[];
   onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
   modeLabel: string;
+  /**
+   * The return block — when this deck is next due, and the ways to be told
+   * about it. Same node as the recall summary's; see components/SessionNextSteps.
+   */
+  nextSteps?: ReactNode;
+  /**
+   * The Pro offer, drawn under the study summary, or null when there is
+   * nothing to sell this reader. Same node, same reasoning and the same one
+   * counted impression as RecallMode's — see its docblock: this overlay is
+   * `fixed inset-0 z-50` too, so the copy at the foot of the pack is behind an
+   * opaque screen at the moment a student has just finished a session.
+   *
+   * Study is the session most students finish, and it was the one that ended
+   * with two buttons and no statement that Stydra is a paid product.
+   */
+  offer?: ReactNode;
 }) {
   const { t } = useI18n();
   const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
@@ -478,6 +499,21 @@ function StudyMode({
               <button onClick={onExit}
                 className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
+            {/* Between the buttons and the price: the student has just rated
+                cards, so this is the moment the schedule they made is real and
+                the moment to hand them a way of hearing about it. Only after a
+                session that rated something — a deck nobody answered has
+                scheduled nothing, so the block would be an empty promise and a
+                date field. */}
+            {nextSteps && deck.done > 0 && <div className="mt-8">{nextSteps}</div>}
+            {/* Under the two study buttons, never over them — the same order
+                the recall summary draws them in, and for the same reason: a
+                reader who wants another round should reach that before they
+                reach a price. Only after a session that rated something; a
+                deck nobody answered is not a session to sell off the back of. */}
+            {offer && deck.done > 0 && (
+              <div className="mt-8 text-left">{offer}</div>
+            )}
           </div>
         ) : (
           <>
@@ -565,10 +601,16 @@ function RecallMode({
   onRate,
   onExit,
   offer,
+  nextSteps,
 }: {
   flashcards: Flashcard[];
   onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
+  /**
+   * The return block — when this deck is next due, and the ways to be told
+   * about it. Same node as the study summary's; see components/SessionNextSteps.
+   */
+  nextSteps?: ReactNode;
   /**
    * The Pro offer, drawn under the recall summary, or null when there is
    * nothing to sell this reader — a paid plan, or somebody else's pack.
@@ -778,6 +820,12 @@ function RecallMode({
               <button onClick={restart} className="btn-glow px-5 py-2.5 text-sm">{t("pack.recallAgain")}</button>
               <button onClick={onExit} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
+            {/* The same block the study summary ends with, in the same place.
+                Only after a session something was marked in: a run the grader
+                sat out end to end rated no cards, so it scheduled none. */}
+            {nextSteps && tally.correct + tally.partial + tally.incorrect > 0 && (
+              <div className="mt-8">{nextSteps}</div>
+            )}
             {/* Under the two study buttons, never over them: the reader who
                 wants another round should reach that before they reach a
                 price. Only after a session something was actually marked in —
@@ -1448,6 +1496,43 @@ function PackScreen({ id }: { id: string }) {
     return () => { alive = false; };
   }, [packId, reloadKey, leaveSignal]);
 
+  // ── Open the session the link asked for (?study=1) ──────────────
+  /**
+   * `/pack/<id>?study=1` deals the deck straight away.
+   *
+   * The pack a student has just built is the one moment they are certain to
+   * come back from — and "Start studying" on app/upload/page.tsx landed them
+   * here on a page of cards to scroll, with the button that actually starts a
+   * session somewhere in the header. Reading the intent off the URL means the
+   * link can carry it: from the upload screen, from an email, from a calendar
+   * entry made at the end of the last session (see components/SessionNextSteps).
+   *
+   * `window.location.search` rather than `useSearchParams`, which would need
+   * this whole screen wrapped in a Suspense boundary — the `?mock` branch in
+   * the load effect above reads the query the same way, for the same reason.
+   *
+   * The param is spent once and taken out of the URL. Left in, a refresh —
+   * or the back button off the overlay — re-opens the session the student has
+   * just closed, and the address bar goes on describing a session that ended.
+   */
+  const dealtFromUrl = useRef(false);
+  useEffect(() => {
+    // Gated on the deck the overlay will be dealt, in the spelling the rest of
+    // this screen opens a session in: `?study=1` on a pack with nothing to
+    // study would otherwise deal <StudyMode> an empty array.
+    if (studyPairs.length > 0 && !dealtFromUrl.current && !loading) {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has("study")) return;
+      dealtFromUrl.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
+      setStudyMode(true);
+      params.delete("study");
+      const query = params.toString();
+      window.history.replaceState(null, "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+    }
+  }, [loading, studyPairs.length]);
+
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
     if (!pack) return;
@@ -1509,8 +1594,20 @@ function PackScreen({ id }: { id: string }) {
   }
 
   // ── Exam date (set from pack page) ──────────────────────────────
-  async function saveExamDateHere() {
-    if (!examInputHere || !userId || !pack) return;
+  /**
+   * Store an exam date. `true` when it landed.
+   *
+   * Takes the date rather than reading the panel's field, because the session
+   * summaries ask for the same thing (components/SessionNextSteps) and a
+   * second write path is a second opinion about what setting a date means —
+   * it is also what drops the study plan the old date bought. The panel's own
+   * field is the default, so the button below still calls it with no argument.
+   *
+   * A refused write leaves both panels open on the date the student typed,
+   * which is what a retry needs.
+   */
+  async function saveExamDateHere(date: string = examInputHere): Promise<boolean> {
+    if (!date || !userId || !pack) return false;
     // The banner a refused write raises here comes down only when its ✕ is
     // pressed, so without this a failed Save goes on saying the date wasn't
     // stored over the retry that stored it: the panel closes, the countdown
@@ -1527,16 +1624,14 @@ function PackScreen({ id }: { id: string }) {
     // read above is .single(), which PostgREST fails the same way for two rows
     // as for none — so the date they just set reads back as never set, and the
     // countdown and study plan both vanish.
-    const { error } = await saveExamDate(supabase, userId, pack.id, examInputHere);
+    const { error } = await saveExamDate(supabase, userId, pack.id, date);
     if (error) {
       // The countdown and the study plan both read this date, so showing it as
       // set when it wasn't stored means both quietly disappear on reload.
       setWriteError(t("pack.examDateFailed"));
-      return;
+      return false;
     }
-    setExamDate(examInputHere);
-    setSettingExamHere(false);
-    setExamInputHere("");
+    setExamDate(date);
     // A plan is about one exam date, so a new date is a new plan. Dropped from
     // storage as well as from state: the stored copy would be rejected on the
     // next visit anyway, and deleting it now is that same deletion done while
@@ -1551,6 +1646,9 @@ function PackScreen({ id }: { id: string }) {
     setPlanTruncated(false);
     setPlanDay(null);
     if (!historyFailed) clearStudyPlan(userId, pack.id);
+    setSettingExamHere(false);
+    setExamInputHere("");
+    return true;
   }
 
   // ── Study plan ──────────────────────────────────────────────────
@@ -1755,8 +1853,17 @@ function PackScreen({ id }: { id: string }) {
     );
   }
 
-  async function generateShareLink() {
-    if (!pack) return;
+  /**
+   * Mint the share link, and hand it back as well as putting it on the screen.
+   *
+   * The return value is for `sharePack`, which has to pass the URL to the
+   * phone's share sheet in the same tick — `setShareUrl` is a message to the
+   * next render, and reading `shareUrl` a line after calling this gets the
+   * value from before. Null means the write failed, which the banner is
+   * already saying; the caller's job is to not then open a sheet on nothing.
+   */
+  async function generateShareLink(): Promise<string | null> {
+    if (!pack) return null;
     setSharing(true);
     setWriteError(null);
     try {
@@ -1769,15 +1876,56 @@ function PackScreen({ id }: { id: string }) {
       // recipient saw "pack not found" and the sharer had no idea why.
       if (!(await writeShareId(supabase, pack.id, userId, shareId))) {
         setWriteError(t("pack.shareFailed"));
-        return;
+        return null;
       }
-      setShareUrl(`${window.location.origin}/share/${shareId}`);
+      const url = `${window.location.origin}/share/${shareId}`;
+      setShareUrl(url);
       // Once the link resolves, the same moment the sharer is shown it. The
       // reader's end is `share_saved` in app/share/[share_id]/SharePackView.tsx.
       track("share_created", { userId: userId ?? undefined });
+      return url;
     } finally {
       setSharing(false);
     }
+  }
+
+  /**
+   * Hand this pack to somebody, in whatever way the device in their hand has.
+   *
+   * Three quarters of this app's traffic arrives from Instagram on a phone,
+   * where the way you send a link is the system sheet — and this app had never
+   * called for one. What it had was a field with the link in it and a Copy
+   * button, which is the desktop answer, and on a phone is a long-press, two
+   * drag handles and a paste into the right app.
+   *
+   * So: the sheet where there is one, the clipboard where there isn't — which
+   * is desktop, and also the in-app browsers a lot of these readers are in.
+   * A cancelled sheet counts as handled: they saw the list of apps and chose
+   * none, and answering that by shoving the link into their clipboard and
+   * claiming "Copied!" would be the app talking over them.
+   *
+   * The `catch` falls through to the clipboard for everything else, because
+   * the one failure that isn't a cancel is Safari refusing a share it no
+   * longer considers part of a gesture — the write above took a round trip —
+   * and there the copy is the whole point of the press.
+   */
+  async function sharePack(): Promise<boolean> {
+    const url = shareUrl ?? (await generateShareLink());
+    if (!url) return false;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url });
+        return true;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return true;
+      }
+    }
+    const ok = await copyText(url);
+    // The link is on the screen either way now, in the panel below: `shareUrl`
+    // is set, so a refused clipboard is a selectable field rather than a wall.
+    if (!ok) shareField.current?.focus();
+    reportCopy(copyTimer, setCopied, ok ? "ok" : "failed");
+    return true;
   }
 
   /** Give the link back. See lib/share-link.ts for why the check matters. */
@@ -2093,6 +2241,30 @@ function PackScreen({ id }: { id: string }) {
     email: userEmail ?? undefined,
   });
 
+  /**
+   * What every session summary ends with: the day this deck comes back, the
+   * exam date, and a calendar link for each.
+   *
+   * Built here rather than inside the overlays because all four of them end
+   * the same way and every number in it belongs to this screen — the progress
+   * rows, the exam date, the save path. The rows are the live state, not the
+   * overlay's frozen snapshot, so the day quoted on the summary accounts for
+   * the session that has just been rated.
+   *
+   * Signed out, there is nothing to say: no schedule, no date to store, and
+   * `saveExam` would refuse the write. A pack somebody shared still gets it —
+   * a classmate studying it has their own ratings and their own exam.
+   */
+  const nextSteps = userId && pack ? (
+    <SessionNextSteps
+      packId={pack.id}
+      packTitle={title}
+      next={nextReview(cardProgress, today)}
+      examDate={examDate}
+      onSaveExam={saveExamDateHere}
+    />
+  ) : null;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       {/* A failed write has to be visible from inside the study and recall
@@ -2121,6 +2293,10 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setStudyMode(false)}
           modeLabel={t("pack.allCards")}
+          nextSteps={nextSteps}
+          offer={offersUpgrade
+            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
+            : null}
         />
       )}
       {recallMode && studyPairs.length > 0 && (
@@ -2128,6 +2304,7 @@ function PackScreen({ id }: { id: string }) {
           flashcards={studyPairs.map((p) => p.card)}
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setRecallMode(false)}
+          nextSteps={nextSteps}
           offer={offersUpgrade
             ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
             : null}
@@ -2140,6 +2317,10 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(weakSpotsPairs[sessionIdx].idx, ease)}
           onExit={() => setWeakSpotsMode(false)}
           modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
+          nextSteps={nextSteps}
+          offer={offersUpgrade
+            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
+            : null}
         />
       )}
       {dueMode && duePairs.length > 0 && (
@@ -2149,6 +2330,10 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(duePairs[sessionIdx].idx, ease)}
           onExit={() => setDueMode(false)}
           modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
+          nextSteps={nextSteps}
+          offer={offersUpgrade
+            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
+            : null}
         />
       )}
 
@@ -2445,6 +2630,51 @@ function PackScreen({ id }: { id: string }) {
                   </button>
                 )}
               </div>
+            )}
+
+            {/* ── When's the exam? ───────────────────────────────
+                Up here because the answer changes what the rest of the screen
+                is for, and because down there nobody was ever asked. The only
+                place this question used to be was the Study plan section,
+                which sits below the whole flashcard list — a pack of forty
+                cards put it a long scroll past the last thing anyone reads,
+                behind a ghost button. An exam date is the strongest reason a
+                student has to come back, and the two screens that count down
+                to one can only count down to a date somebody typed.
+
+                Only while there isn't one: once a date is set this row has
+                nothing left to ask, and the countdown, the plan and the change
+                -date button are all in the section that date unlocks. */}
+            {!editMode && userId && !examDate && (
+              <div className="mb-6 flex flex-wrap items-center gap-2">
+                {!settingExamHere && (
+                  <button onClick={() => setSettingExamHere(true)}
+                    className="btn-ghost px-4 py-2 flex items-center gap-2 text-sm">
+                    <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
+                  </button>
+                )}
+                {settingExamHere && (
+                  <>
+                    <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}
+                      className="rounded-lg px-3 py-2 text-sm outline-none"
+                      style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
+                    <button onClick={() => void saveExamDateHere()}
+                      className="btn-glow px-4 py-2 text-sm">{t("common.save")}</button>
+                    <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
+                      className="btn-ghost px-4 py-2 text-sm"><Icon name="x" size={16} weight={2} /></button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* ── Send it to whoever you're studying with ──────────
+                Once per account, and only while there is nothing to send:
+                with a link already minted the panel below is the share, and
+                this would be a card asking for something already done. Owner
+                only, because the write behind it matches on `user_id` — a
+                collaborator pressing it would get a banner, not a link. */}
+            {!editMode && isOwner && !shareUrl && (
+              <SharePromptCard userId={userId} busy={sharing} onShare={sharePack} />
             )}
 
             {shareUrl && !editMode && (
@@ -2867,8 +3097,12 @@ function PackScreen({ id }: { id: string }) {
                 onSeen={markOfferSeen} className="mt-10" />
             )}
 
-            {/* ── Study Plan ─────────────────────────────────────── */}
-            {!editMode && (
+            {/* ── Study Plan ───────────────────────────────────────
+                Gated on a date now. The ask moved up under the header, and
+                what is left here is everything that needs one: the countdown,
+                the plan, and the button that changes it. A heading and a blurb
+                over an empty space is not a second place to ask. */}
+            {!editMode && examDate && (
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -2886,20 +3120,14 @@ function PackScreen({ id }: { id: string }) {
                   )}
                 </div>
 
-                {/* Exam date input */}
-                {!examDate && !settingExamHere && (
-                  <button onClick={() => setSettingExamHere(true)}
-                    className="btn-ghost px-5 py-2.5 flex items-center gap-2 text-sm">
-                    <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
-                  </button>
-                )}
-
+                {/* The date is changed here and asked for under the header,
+                    so this panel only ever opens over a date that exists. */}
                 {settingExamHere && (
                   <div className="flex gap-2 mb-4">
                     <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}
                       className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
                       style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
-                    <button onClick={saveExamDateHere}
+                    <button onClick={() => void saveExamDateHere()}
                       className="btn-glow px-4 py-2 text-sm">{t("common.save")}</button>
                     <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
                       className="btn-ghost px-4 py-2 text-sm"><Icon name="x" size={16} weight={2} /></button>

@@ -1447,6 +1447,17 @@ const en = {
     last: "Last:",
     rateKeys: "Press 1 · 2 · 3 to rate",
     navKeys: "← → to navigate · Space to flip",
+    // The block both session summaries end with
+    // (components/SessionNextSteps): the day this deck comes back, and the two
+    // ways a student still hears about it after this tab is closed.
+    nextReviewCards: {
+      one: "Next review: {date} ({count} card)",
+      other: "Next review: {date} ({count} cards)",
+    },
+    addReviewToCalendar: "Add reviews to Google Calendar",
+    addExamToCalendar: "Add exam day to Google Calendar",
+    calendarReviewTitle: "Review: {pack}",
+    calendarExamTitle: "Exam: {pack}",
     // Recall mode
     recallPlaceholder: "Type what you remember — in your own words…",
     // Never drawn. It is the recall box's accessible name, so it is what a
@@ -1536,6 +1547,9 @@ const en = {
       capCta: "Unlock all {cards} cards — Pro",
       proSizeLine: "This pack was built at Pro size. Free packs make {free} cards.",
     },
+    // The one place the app suggests sharing. Says what the reader gets
+    // (a pack that opens with no account) rather than what we get.
+    sharePrompt: "Studying with classmates? Send them this pack — free to open.",
     shareLink: "Share link",
     stopSharing: "Stop sharing",
     stopSharingBlurb: "The link stops working for everyone you gave it to. You can share again later, but it will be a new link.",

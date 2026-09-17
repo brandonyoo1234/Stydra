@@ -139,6 +139,38 @@ export function writtenWithin(stored: unknown, ms: number, now: number = Date.no
   return Number.isFinite(at) && now - at >= 0 && now - at < ms;
 }
 
+/**
+ * A stored day as a `Date`, or null when there isn't one.
+ *
+ * Noon, and local. `new Date("2026-09-19")` is UTC midnight, which prints as
+ * the 18th for every reader west of Greenwich — the one bug this file exists to
+ * keep out of the app, and it comes back the moment a screen wants to *print*
+ * a day rather than compare it. Noon is far enough from either midnight that no
+ * timezone and no DST jump can push the date either way.
+ *
+ * Through `dayKey`, so the columns that read back as a full timestamp are read
+ * the same one way everything else reads them.
+ */
+export function dateFromKey(stored: unknown): Date | null {
+  const key = dayKey(stored);
+  if (key === "") return null;
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+
+/**
+ * The day after a stored day, as a key. "" when there isn't one.
+ *
+ * Written for the calendar links (lib/calendar-link.ts), where Google reads the
+ * end of an all-day event as exclusive — a one-day event ends the following
+ * morning. It is calendar arithmetic over a day key, so it belongs next to the
+ * rest of it rather than in the file that happens to need it.
+ */
+export function dayAfterKey(stored: unknown): string {
+  const d = dateFromKey(stored);
+  return d ? localDateKey(shiftDays(d, 1)) : "";
+}
+
 /** `from` moved `n` calendar days, forward for positive `n`. */
 function shiftDays(from: Date, n: number): Date {
   const d = new Date(from);

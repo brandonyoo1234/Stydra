@@ -1318,6 +1318,13 @@ const ko: Dictionary = {
     last: "마지막:",
     rateKeys: "1 · 2 · 3 키로 평가",
     navKeys: "← → 로 이동 · 스페이스바로 뒤집기",
+    nextReviewCards: {
+      other: "다음 복습: {date} (카드 {count}장)",
+    },
+    addReviewToCalendar: "복습을 Google 캘린더에 추가",
+    addExamToCalendar: "시험 날짜를 Google 캘린더에 추가",
+    calendarReviewTitle: "복습: {pack}",
+    calendarExamTitle: "시험: {pack}",
     // Recall mode
     recallPlaceholder: "기억나는 것을 내 말로 적어 보세요…",
     // Never drawn. It is the recall box's accessible name, so it is what a
@@ -1374,6 +1381,7 @@ const ko: Dictionary = {
       capCta: "카드 {cards}장 모두 잠금 해제 — Pro",
       proSizeLine: "이 팩은 Pro 크기로 만들어졌습니다. 무료 팩은 카드 {free}장을 만듭니다.",
     },
+    sharePrompt: "같은 반 친구와 함께 공부하나요? 이 팩을 보내 보세요 — 여는 건 무료예요.",
     shareLink: "공유 링크",
     stopSharing: "공유 중지",
     stopSharingBlurb: "링크를 건넨 모든 사람에게서 링크가 작동하지 않게 됩니다. 나중에 다시 공유할 수 있지만 새 링크가 만들어집니다.",
