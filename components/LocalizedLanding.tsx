@@ -3,7 +3,10 @@ import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { Icon } from "@/components/Icon";
 import { S } from "@/lib/theme-tokens";
-import { signupPath } from "@/lib/auth-intent";
+import { loginPath, signupPath } from "@/lib/auth-intent";
+import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
+import { DISCOUNT_PERCENT } from "@/lib/checkout";
+import { launchPriceLabel } from "@/lib/launch-price";
 import { SITE_CARD, SITE_NAME, canonicalUrl, localeAlternates } from "@/lib/public-pages";
 import {
   DEFAULT_LOCALE,
@@ -14,6 +17,7 @@ import {
   getDictionary,
   loadDictionary,
   localeHomePath,
+  translate,
   type Dictionary,
   type Locale,
 } from "@/lib/i18n";
@@ -175,6 +179,7 @@ function Plan({
   desc,
   price,
   per,
+  note,
   features,
   cta,
   href,
@@ -185,6 +190,8 @@ function Plan({
   desc: string;
   price: string;
   per: string;
+  /** One line under the price — the launch discount, or the first pack's size. */
+  note?: string | null;
   features: string[];
   cta: string;
   href: string;
@@ -215,13 +222,22 @@ function Plan({
       <p className="mt-1 text-sm" style={{ color: S.muted }}>
         {desc}
       </p>
-      <p className="font-display tnum mt-4 text-3xl font-bold" style={{ color: S.text }}>
-        {price}
-        <span className="text-base font-normal" style={{ color: S.muted }}>
-          {" "}
-          {per}
-        </span>
-      </p>
+      {/* One element, so the note stays inside the price's track: a sixth child
+          would give the subgrid a row the parent never declared. */}
+      <div className="mt-4">
+        <p className="font-display tnum text-3xl font-bold" style={{ color: S.text }}>
+          {price}
+          <span className="text-base font-normal" style={{ color: S.muted }}>
+            {" "}
+            {per}
+          </span>
+        </p>
+        {note && (
+          <p className="tnum mt-1.5 text-xs font-medium" style={{ color: S.primary }}>
+            {note}
+          </p>
+        )}
+      </div>
       {/* `flex-1` so the three CTAs below land on one line: the plans carry
           six, six and seven features and a locale is free to be mid-
           translation, so the buttons sat at three different heights in every
@@ -397,6 +413,14 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
   // is second. Both go through LangLink, which carries the language — see the
   // note on it above.
   const signUpHref = signupPath("/upload");
+  // The same two lines app/landing-page.tsx prints under its prices, from the
+  // same tables: the first pack's size, and the launch discount's first month,
+  // which disappears when the discount is switched off.
+  const freeNote = translate(locale, "landing.pricing.freeFirstPack", { cards: PLAN_CARDS.pro });
+  const proFirst = launchPriceLabel(PRICE_USD.pro, L.pricing.pricePro);
+  const proNote = proFirst
+    ? translate(locale, "upgrade.firstMonth", { first: proFirst, percent: DISCOUNT_PERCENT })
+    : null;
 
   return (
     // `lang` on the wrapper as well as on <html>: the document's own attribute
@@ -422,23 +446,31 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
             locale={locale}
             className="flex min-w-0 items-center gap-2.5 py-1.5 no-underline"
           >
-            <NavLogo size={32} />
+            <NavLogo size={32} eager />
             <span className="truncate text-lg font-semibold" style={{ color: S.text }}>
               Stydra
             </span>
           </LangLink>
-          <LangLink
-            href="/try"
-            locale={locale}
-            className="-mr-3 inline-flex items-center gap-1.5 px-3 py-3 text-sm font-medium no-underline"
-            style={{ color: S.primary }}
-          >
-            {/* A typed arrow character, set in whatever the body face has for
-                it, next to a word set in Geist. The icon is the same stroke
-                weight as the rest of the app and scales with the text. */}
-            {L.nav.tryFree}
-            <Icon name="arrowRight" size={14} weight={2} />
-          </LangLink>
+          {/* The way back in for an account that already exists, beside the
+              demo — the same pair the English homepage's header keeps on a
+              phone. */}
+          <div className="flex shrink-0 items-center gap-1">
+            <LangLink
+              href={loginPath()}
+              locale={locale}
+              className="whitespace-nowrap px-3 py-3 text-sm font-medium no-underline"
+              style={{ color: S.text }}
+            >
+              {L.nav.login}
+            </LangLink>
+            <LangLink
+              href="/try"
+              locale={locale}
+              className="btn-glow whitespace-nowrap px-3 py-2 text-sm no-underline sm:px-4"
+            >
+              {L.nav.tryShort}
+            </LangLink>
+          </div>
         </div>
       </nav>
 
@@ -578,6 +610,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               desc={L.pricing.freeDesc}
               price={L.pricing.priceFree}
               per={L.pricing.forever}
+              note={freeNote}
               features={planFeatures(pricing, "free")}
               cta={L.pricing.freeCta}
               href={signUpHref}
@@ -589,9 +622,10 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               desc={L.pricing.proDesc}
               price={L.pricing.pricePro}
               per={L.pricing.perMonth}
+              note={proNote}
               features={planFeatures(pricing, "pro")}
               cta={L.pricing.proCta}
-              href={signUpHref}
+              href={signupPath("/upgrade?plan=pro")}
               locale={locale}
             />
             <Plan
@@ -601,7 +635,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               per={L.pricing.perMonth}
               features={planFeatures(pricing, "max")}
               cta={L.pricing.maxCta}
-              href={signUpHref}
+              href={signupPath("/upgrade?plan=max")}
               locale={locale}
             />
           </div>

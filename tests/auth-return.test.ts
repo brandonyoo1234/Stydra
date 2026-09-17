@@ -85,6 +85,10 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 2,
     why: "the nav's loginPath() 'Log in', which is for an account that already exists, and the daily-cap CTA, which is shown when there is no pack to carry. The two links that do have something to carry are elsewhere in the file: signupPath('/claim') under the cards, and CARRY_LOST_SIGNUP — signupPath('/upload?carry=lost') — in the panel that knows the browser refused the stash",
   },
+  "components/LocalizedLanding.tsx": {
+    count: 1,
+    why: "the nine translated homepages' header 'Log in', for an account that already exists — the same link the English homepage's nav keeps. Every signup on those pages carries a destination: /upload, or /upgrade for the paid plans",
+  },
   "app/reset-password/page.tsx": {
     count: 1,
     why: "the expired-link card's loginPath(). /auth is where 'forgot password' lives, and the stale link is the thing being left behind, not carried",
