@@ -1238,6 +1238,7 @@ const zh: Dictionary = {
       cta: "开通 Pro——每月 {price}",
       compare: "对比三个方案",
     },
+    sharePrompt: "和同学一起复习？把这个卡包发给他们——打开免费。",
     shareLink: "分享链接",
     stopSharing: "停止分享",
     stopSharingBlurb: "你分享过的链接将对所有人失效。之后仍可再次分享，但会是一条新链接。",

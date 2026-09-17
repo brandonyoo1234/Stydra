@@ -92,6 +92,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // unscoped, the second person to sign up on a borrowed phone is silently
   // counted as already registered and the event that pays for the ad is lost.
   "stydra-registered": "PER_USER",
+  // Whether this account has already been asked to send a pack to whoever they
+  // study with. One student's answer to a question, and scoped for the plainest
+  // form of the shared-computer reason: the next person to sign in has never
+  // been asked, and inheriting a "no" they never gave means the one prompt in
+  // the app that asks for a second student is spent on somebody who left.
+  "stydra-share-prompt": "PER_USER",
 
   // The browser's, the tab's, or the not-yet-signed-up visitor's.
   "stydra-theme": "DEVICE",

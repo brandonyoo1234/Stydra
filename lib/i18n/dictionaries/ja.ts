@@ -1240,6 +1240,7 @@ const ja: Dictionary = {
       cta: "Proにする——月 {price}",
       compare: "3つのプランを比べる",
     },
+    sharePrompt: "クラスメイトと一緒に勉強していますか？このパックを送りましょう — 開くのは無料です。",
     shareLink: "共有リンク",
     stopSharing: "共有をやめる",
     stopSharingBlurb: "渡した相手全員でリンクが使えなくなります。あとでまた共有できますが、新しいリンクになります。",

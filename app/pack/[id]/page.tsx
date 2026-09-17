@@ -46,6 +46,7 @@ import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { SessionNextSteps } from "@/components/SessionNextSteps";
+import { SharePromptCard } from "@/components/SharePromptCard";
 import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import {
@@ -1757,8 +1758,17 @@ function PackScreen({ id }: { id: string }) {
     );
   }
 
-  async function generateShareLink() {
-    if (!pack) return;
+  /**
+   * Mint the share link, and hand it back as well as putting it on the screen.
+   *
+   * The return value is for `sharePack`, which has to pass the URL to the
+   * phone's share sheet in the same tick — `setShareUrl` is a message to the
+   * next render, and reading `shareUrl` a line after calling this gets the
+   * value from before. Null means the write failed, which the banner is
+   * already saying; the caller's job is to not then open a sheet on nothing.
+   */
+  async function generateShareLink(): Promise<string | null> {
+    if (!pack) return null;
     setSharing(true);
     setWriteError(null);
     try {
@@ -1771,15 +1781,56 @@ function PackScreen({ id }: { id: string }) {
       // recipient saw "pack not found" and the sharer had no idea why.
       if (!(await writeShareId(supabase, pack.id, userId, shareId))) {
         setWriteError(t("pack.shareFailed"));
-        return;
+        return null;
       }
-      setShareUrl(`${window.location.origin}/share/${shareId}`);
+      const url = `${window.location.origin}/share/${shareId}`;
+      setShareUrl(url);
       // Once the link resolves, the same moment the sharer is shown it. The
       // reader's end is `share_saved` in app/share/[share_id]/SharePackView.tsx.
       track("share_created", { userId: userId ?? undefined });
+      return url;
     } finally {
       setSharing(false);
     }
+  }
+
+  /**
+   * Hand this pack to somebody, in whatever way the device in their hand has.
+   *
+   * Three quarters of this app's traffic arrives from Instagram on a phone,
+   * where the way you send a link is the system sheet — and this app had never
+   * called for one. What it had was a field with the link in it and a Copy
+   * button, which is the desktop answer, and on a phone is a long-press, two
+   * drag handles and a paste into the right app.
+   *
+   * So: the sheet where there is one, the clipboard where there isn't — which
+   * is desktop, and also the in-app browsers a lot of these readers are in.
+   * A cancelled sheet counts as handled: they saw the list of apps and chose
+   * none, and answering that by shoving the link into their clipboard and
+   * claiming "Copied!" would be the app talking over them.
+   *
+   * The `catch` falls through to the clipboard for everything else, because
+   * the one failure that isn't a cancel is Safari refusing a share it no
+   * longer considers part of a gesture — the write above took a round trip —
+   * and there the copy is the whole point of the press.
+   */
+  async function sharePack(): Promise<boolean> {
+    const url = shareUrl ?? (await generateShareLink());
+    if (!url) return false;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, url });
+        return true;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return true;
+      }
+    }
+    const ok = await copyText(url);
+    // The link is on the screen either way now, in the panel below: `shareUrl`
+    // is set, so a refused clipboard is a selectable field rather than a wall.
+    if (!ok) shareField.current?.focus();
+    reportCopy(copyTimer, setCopied, ok ? "ok" : "failed");
+    return true;
   }
 
   /** Give the link back. See lib/share-link.ts for why the check matters. */
@@ -2499,6 +2550,16 @@ function PackScreen({ id }: { id: string }) {
                   </>
                 )}
               </div>
+            )}
+
+            {/* ── Send it to whoever you're studying with ──────────
+                Once per account, and only while there is nothing to send:
+                with a link already minted the panel below is the share, and
+                this would be a card asking for something already done. Owner
+                only, because the write behind it matches on `user_id` — a
+                collaborator pressing it would get a banner, not a link. */}
+            {!editMode && isOwner && !shareUrl && (
+              <SharePromptCard userId={userId} busy={sharing} onShare={sharePack} />
             )}
 
             {shareUrl && !editMode && (

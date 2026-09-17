@@ -1378,6 +1378,7 @@ const ko: Dictionary = {
       cta: "Pro 시작하기 — 월 {price}",
       compare: "세 가지 요금제 비교하기",
     },
+    sharePrompt: "같은 반 친구와 함께 공부하나요? 이 팩을 보내 보세요 — 여는 건 무료예요.",
     shareLink: "공유 링크",
     stopSharing: "공유 중지",
     stopSharingBlurb: "링크를 건넨 모든 사람에게서 링크가 작동하지 않게 됩니다. 나중에 다시 공유할 수 있지만 새 링크가 만들어집니다.",

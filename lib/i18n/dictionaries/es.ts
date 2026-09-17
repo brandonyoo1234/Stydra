@@ -1279,6 +1279,7 @@ const es: Dictionary = {
       cta: "Conseguir Pro — {price} al mes",
       compare: "Comparar los tres planes",
     },
+    sharePrompt: "¿Estudias con compañeros de clase? Envíales este mazo: abrirlo es gratis.",
     shareLink: "Enlace para compartir",
     stopSharing: "Dejar de compartir",
     stopSharingBlurb: "El enlace dejará de funcionar para todas las personas a las que se lo diste. Puedes volver a compartir más tarde, pero será un enlace nuevo.",

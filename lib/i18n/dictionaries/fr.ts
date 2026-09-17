@@ -1282,6 +1282,7 @@ const fr: Dictionary = {
       cta: "Passer à Pro — {price} par mois",
       compare: "Comparer les trois plans",
     },
+    sharePrompt: "Vous révisez avec des camarades ? Envoyez-leur ce paquet — l’ouvrir est gratuit.",
     shareLink: "Lien de partage",
     stopSharing: "Arrêter le partage",
     stopSharingBlurb: "Le lien cessera de fonctionner pour toutes les personnes à qui vous l’avez donné. Vous pouvez partager à nouveau plus tard, mais ce sera un nouveau lien.",

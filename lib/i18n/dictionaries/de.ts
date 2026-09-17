@@ -1278,6 +1278,7 @@ const de: Dictionary = {
       cta: "Pro holen — {price} im Monat",
       compare: "Alle drei Pläne vergleichen",
     },
+    sharePrompt: "Lernst du mit Mitschülern? Schick ihnen dieses Set — das Öffnen ist kostenlos.",
     shareLink: "Link teilen",
     stopSharing: "Freigabe beenden",
     stopSharingBlurb: "Der Link funktioniert für alle nicht mehr, denen du ihn gegeben hast. Du kannst später wieder teilen, dann aber mit einem neuen Link.",

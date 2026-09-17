@@ -1530,6 +1530,9 @@ const en = {
       cta: "Get Pro — {price} a month",
       compare: "Compare all three plans",
     },
+    // The one place the app suggests sharing. Says what the reader gets
+    // (a pack that opens with no account) rather than what we get.
+    sharePrompt: "Studying with classmates? Send them this pack — free to open.",
     shareLink: "Share link",
     stopSharing: "Stop sharing",
     stopSharingBlurb: "The link stops working for everyone you gave it to. You can share again later, but it will be a new link.",
