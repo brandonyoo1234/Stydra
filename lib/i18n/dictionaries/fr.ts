@@ -722,6 +722,7 @@ const fr: Dictionary = {
     dangerZone: "Zone dangereuse",
     dangerBlurb: "Supprimez définitivement votre compte et toutes vos données. Cette action est irréversible.",
     cancelBillingFirst: "Supprimer votre compte n’annule pas un abonnement Stydra, et une fois le compte supprimé vous ne pourrez plus accéder à la page de facturation depuis ici. Si vous en avez un, annulez-le d’abord :",
+    deleteOnceCancelled: "Déjà annulé, ou vous n’en avez jamais eu ? Appuyez de nouveau sur « Oui, tout supprimer » pour fermer votre compte.",
     deleteMyAccount: "Supprimer mon compte",
     leaveReasonPrompt: "Avant de partir — aurions-nous pu faire mieux ?",
     optional: "(facultatif)",

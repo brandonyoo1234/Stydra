@@ -66,3 +66,39 @@ export function billingOutlivesDeletion(plan: string | null | undefined): boolea
   if (typeof plan !== "string" || !plan.trim()) return true;
   return planRank(plan) > planRank("free");
 }
+
+/**
+ * Whether a deletion request says the student has already dealt with billing.
+ *
+ * /api/delete-account refuses a paid plan with `cancel_billing_first` and the
+ * portal link, and this is the one way past that refusal. It has to exist
+ * because the server cannot tell a subscription that is still renewing from
+ * one already cancelled and running out its paid period: both keep `plan` on
+ * the profile until the period ends (see lib/subscription.ts), and no column
+ * says which. A refusal with no way through would hold a student who did the
+ * right thing — cancelled first — out of deleting their own data for up to a
+ * month.
+ *
+ * So the settings screen sends it only on a press made after that refusal has
+ * been shown, link and all, on the same screen. Exactly `true`: a string, a
+ * number or a stray field is a request that has not seen the refusal.
+ */
+export function billingSettledIn(body: unknown): boolean {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    (body as Record<string, unknown>).billingCancelled === true
+  );
+}
+
+/**
+ * The manage-billing link out of a `cancel_billing_first` refusal, or null.
+ *
+ * https only: the screen puts this in an anchor, and a body that parsed is not
+ * yet a body that is ours.
+ */
+export function manageUrlIn(body: unknown): string | null {
+  if (typeof body !== "object" || body === null) return null;
+  const url = (body as Record<string, unknown>).manageUrl;
+  return typeof url === "string" && url.startsWith("https://") ? url : null;
+}

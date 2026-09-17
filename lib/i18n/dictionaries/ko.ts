@@ -811,6 +811,7 @@ const ko: Dictionary = {
     dangerZone: "위험 구역",
     dangerBlurb: "계정과 모든 데이터를 영구히 삭제합니다. 되돌릴 수 없습니다.",
     cancelBillingFirst: "계정을 삭제해도 Stydra 구독은 해지되지 않으며, 삭제한 뒤에는 여기서 결제 페이지로 들어갈 수 없습니다. 구독 중이라면 먼저 해지하세요:",
+    deleteOnceCancelled: "이미 해지했거나 구독한 적이 없다면 “네, 전부 삭제합니다”를 한 번 더 누르면 계정이 삭제됩니다.",
     deleteMyAccount: "내 계정 삭제",
     leaveReasonPrompt: "떠나시기 전에 — 저희가 더 잘할 수 있었던 점이 있을까요?",
     optional: "(선택)",
