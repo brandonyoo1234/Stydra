@@ -1,0 +1,172 @@
+/**
+ * The end of a session, and the day it names.
+ *
+ * Every rating has written a `next_review` since spaced repetition shipped, and
+ * until now nothing read one forwards: three screens asked "is this due today?"
+ * and no screen ever said when the deck comes back. The summary said spaced
+ * repetition would resurface the cards "when they're due" and then closed, on a
+ * product whose one durable promise is that it remembers for you.
+ *
+ * Both halves of the fix are pure and are tested here rather than through a
+ * browser: which day to name (lib/next-review.ts) and the link that puts it in
+ * a real calendar (lib/calendar-link.ts). The screens are checked by reading
+ * them, as everything else in this repo's UI is.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { nextReview } from "../lib/next-review";
+import { dayAfter, googleCalendarUrl } from "../lib/calendar-link";
+
+const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
+const BLOCK = readFileSync(join(import.meta.dirname, "../components/SessionNextSteps.tsx"), "utf8");
+
+const TODAY = "2026-09-18";
+
+// ── which day comes next ──────────────────────────────────────────────
+
+test("the soonest scheduled day, and how many cards land on it", () => {
+  const next = nextReview(
+    [
+      { card_index: 0, next_review: "2026-09-21" },
+      { card_index: 1, next_review: "2026-09-19" },
+      { card_index: 2, next_review: "2026-09-19" },
+    ],
+    TODAY,
+  );
+  assert.deepEqual(next, { day: "2026-09-19", count: 2 });
+});
+
+test("a deck nothing has scheduled says nothing", () => {
+  // The summary draws no line rather than inventing one: a pack whose ratings
+  // never reached the database has no next day, and naming one is a promise
+  // nothing will keep.
+  assert.equal(nextReview([], TODAY), null);
+  assert.equal(nextReview([{ card_index: 0, next_review: null }], TODAY), null);
+  assert.equal(nextReview([{ card_index: 0 }], TODAY), null);
+});
+
+test("cards that are already overdue are waiting today, not last Tuesday", () => {
+  const next = nextReview(
+    [
+      { card_index: 0, next_review: "2026-09-10" },
+      { card_index: 1, next_review: TODAY },
+      { card_index: 2, next_review: "2026-12-01" },
+    ],
+    TODAY,
+  );
+  // One batch, not two: printing the stored day would put a date in the past
+  // under "next review", and counting them apart splits the waiting cards
+  // across days that have all already gone.
+  assert.deepEqual(next, { day: TODAY, count: 2 });
+});
+
+test("a duplicated row is one card", () => {
+  // `card_progress` has no unique key everywhere it runs — the whole reason
+  // lib/review-queue.ts has `progressForCard` — so a doubled row must not make
+  // the summary claim more cards than the deck holds.
+  const next = nextReview(
+    [
+      { card_index: 4, next_review: "2026-09-25" },
+      { card_index: 4, next_review: "2026-09-20" },
+    ],
+    TODAY,
+  );
+  assert.deepEqual(next, { day: "2026-09-20", count: 1 }, "the contested row was counted twice");
+});
+
+test("timestamps are read as the day they fall on", () => {
+  // What the column actually holds: `gradeCard` writes a date key, but rows
+  // written by older builds carry a full ISO timestamp.
+  const next = nextReview([{ card_index: 0, next_review: "2026-09-19T06:00:00.000Z" }], TODAY);
+  assert.deepEqual(next, { day: "2026-09-19", count: 1 });
+});
+
+// ── the calendar link ─────────────────────────────────────────────────
+
+test("an all-day event ends on the following morning", () => {
+  // Google reads the end of an all-day range as exclusive; ending it on its own
+  // day is a zero-length event, which some clients drop on import.
+  assert.equal(dayAfter("2026-09-19"), "2026-09-20");
+  assert.equal(dayAfter("2026-02-28"), "2026-03-01");
+  assert.equal(dayAfter("2026-12-31"), "2027-01-01");
+});
+
+test("a day that isn't a day builds no link", () => {
+  assert.equal(dayAfter(""), "");
+  assert.equal(googleCalendarUrl({ title: "Review", day: "soon" }), null);
+});
+
+test("the link is Google's template form, and the pack link rides in it", () => {
+  const url = googleCalendarUrl({
+    title: "Review: Cell biology",
+    day: "2026-09-19",
+    details: "https://stydra.xyz/pack/12?study=1",
+  });
+  assert.ok(url !== null);
+  assert.ok(url.startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE"));
+  assert.match(url, /[?&]dates=20260919\/20260920(&|$)/, "the slash between the dates was form-encoded");
+  assert.match(url, /[?&]text=Review%3A%20Cell%20biology(&|$)/);
+  assert.match(url, /details=https%3A%2F%2Fstydra\.xyz%2Fpack%2F12%3Fstudy%3D1/);
+});
+
+test("a title in a non-Latin script survives the query string", () => {
+  // Three of the ten locales aren't in Latin script, and the title is a
+  // translated string.
+  const url = googleCalendarUrl({ title: "復習：細胞生物学", day: "2026-09-19" });
+  assert.ok(url !== null);
+  assert.ok(!/[^\x20-\x7E]/.test(url), "an unescaped title went into the URL");
+  assert.equal(decodeURIComponent(new URL(url).searchParams.get("text") ?? ""), "復習：細胞生物学");
+});
+
+// ── the screens ───────────────────────────────────────────────────────
+
+test("both session summaries end with the block", () => {
+  const study = PAGE.indexOf('t("pack.studyAgain")');
+  const recall = PAGE.indexOf('t("pack.recallAgain")');
+  assert.ok(study > 0 && recall > 0, "the two summaries no longer offer another round");
+  for (const [name, at] of [["study", study], ["recall", recall]] as const) {
+    assert.match(
+      PAGE.slice(at, at + 1200),
+      /\{nextSteps && [^}]+\n?[^}]*&& \(?\s*<div className="mt-8">\{nextSteps\}<\/div>/,
+      `the ${name} summary closes without saying when the deck comes back`,
+    );
+  }
+});
+
+test("the block sits under the buttons and over the price", () => {
+  // The order is the decision: another round first, the return block second,
+  // the offer last. A price above the schedule is the app asking to be paid
+  // before it has said what it will do next.
+  for (const again of ['t("pack.studyAgain")', 't("pack.recallAgain")']) {
+    const tail = PAGE.slice(PAGE.indexOf(again));
+    assert.ok(
+      tail.indexOf("{nextSteps}") > 0 && tail.indexOf("{nextSteps}") < tail.indexOf("{offer}"),
+      `the offer is drawn above the return block after ${again}`,
+    );
+  }
+});
+
+test("the calendar event points back into a study session", () => {
+  assert.match(
+    BLOCK, /\$\{SITE_ORIGIN\}\/pack\/\$\{packId\}\?study=1/,
+    "the event links to a page about the pack rather than to the session",
+  );
+  assert.match(
+    PAGE, /const dealtFromUrl = useRef\(false\);/,
+    "nothing on the pack page opens a session from ?study=1, so the link lands on a closed deck",
+  );
+});
+
+test("the date typed on a summary goes through the pack page's own save path", () => {
+  // Two places can set an exam date now. One path, so they cannot disagree
+  // about what setting one means — it is also what drops the study plan the
+  // previous date bought.
+  assert.match(PAGE, /async function saveExam\(date: string\): Promise<boolean>/);
+  assert.match(PAGE, /onSaveExam=\{saveExam\}/, "the summary writes the date some other way");
+  assert.match(
+    PAGE, /async function saveExamDateHere\(\) \{\s*if \(!\(await saveExam\(examInputHere\)\)\) return;/,
+    "the pack page's own prompt no longer goes through the shared save",
+  );
+});

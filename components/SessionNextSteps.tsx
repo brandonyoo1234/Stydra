@@ -1,0 +1,188 @@
+"use client";
+
+import { useState } from "react";
+import { S } from "@/lib/theme-tokens";
+import { useI18n } from "@/app/language-provider";
+import { Icon } from "@/components/Icon";
+import { ExamPill } from "@/components/ExamPill";
+import { NewTabLink } from "@/components/NewTabLink";
+import { formatDate } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/config";
+import { googleCalendarUrl } from "@/lib/calendar-link";
+import { isIOSAgent } from "@/lib/install-boot";
+import { SITE_ORIGIN } from "@/lib/public-pages";
+import { getDaysUntilExam } from "@/lib/spaced-repetition";
+import type { ScheduledReview } from "@/lib/next-review";
+
+/**
+ * The end of a session, and how the student hears about the next one.
+ *
+ * Both summaries used to finish the same way: a tally, "spaced repetition will
+ * resurface them when they're due", and two buttons. The schedule was real —
+ * every rating writes a `next_review` — and the screen never named the day, so
+ * the promise landed as a slogan. 25 of the first 37 accounts built one pack
+ * and never came back, and this is the screen they were last on.
+ *
+ * So the block says the day out loud and then offers the two things that
+ * survive the tab being closed: an exam date, which the study plan and the
+ * countdown already run on, and a calendar event, which is the only reminder
+ * this app can currently put on a phone. Web push is wave 2 and would be the
+ * better channel; a `calendar.google.com` link is a string, works today, and
+ * keeps working if this app never ships a service worker at all.
+ *
+ * Nothing here is new machinery — `nextReview` reads rows the overlay's parent
+ * already holds, and the date goes through the same save path the pack page's
+ * own prompt uses, passed in as `onSaveExam` so this component knows nothing
+ * about Supabase.
+ */
+export function SessionNextSteps({
+  packId,
+  packTitle,
+  next,
+  examDate,
+  onSaveExam,
+  className,
+}: {
+  packId: number;
+  /** For the calendar event's title, so it doesn't read "Review:" in a diary. */
+  packTitle: string;
+  /** The soonest day this deck comes back, or null if nothing is scheduled. */
+  next: ScheduledReview | null;
+  /** The stored exam date, or null. */
+  examDate: string | null;
+  /**
+   * Store a date through the pack page's existing exam-date path. Resolves
+   * true when it landed — false leaves the panel open, because the page raises
+   * its own banner over this overlay and the student's next move is a retry.
+   */
+  onSaveExam: (date: string) => Promise<boolean>;
+  className?: string;
+}) {
+  const { locale, t } = useI18n();
+  const [setting, setSetting] = useState(false);
+  const [input, setInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  // A lazy initializer rather than an effect: this block only ever exists after
+  // a student has finished a session in the browser, so there is no server
+  // render of it to disagree with. The two questions are InstallPrompt's, and
+  // asked for the same reason — the hint is useless to somebody who already
+  // installed the app, and untrue for everyone not on iOS.
+  const [iosHint] = useState(
+    () =>
+      typeof navigator !== "undefined" &&
+      isIOSAgent(navigator.userAgent) &&
+      !(
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (navigator as unknown as { standalone?: boolean }).standalone === true
+      ),
+  );
+
+  // Where the calendar event sends them back to: the canonical origin rather
+  // than `window.location.origin`, because the press happens days later and
+  // quite possibly on the other device — and `?study=1` so it opens the deck
+  // rather than a page about the deck.
+  const back = `${SITE_ORIGIN}/pack/${packId}?study=1`;
+  const name = packTitle.trim() || "Stydra";
+  const reviewUrl = next
+    ? googleCalendarUrl({ title: t("pack.calendarReviewTitle", { pack: name }), day: next.day, details: back })
+    : null;
+  const examUrl = examDate
+    ? googleCalendarUrl({ title: t("pack.calendarExamTitle", { pack: name }), day: examDate, details: back })
+    : null;
+
+  async function save() {
+    if (!input || saving) return;
+    setSaving(true);
+    const ok = await onSaveExam(input);
+    setSaving(false);
+    if (ok) {
+      setSetting(false);
+      setInput("");
+    }
+  }
+
+  return (
+    <div
+      className={`rounded-xl p-4 text-left ${className ?? ""}`}
+      style={{ background: S.surface, border: `1px solid ${S.border}` }}
+    >
+      {next && (
+        <p className="tnum flex items-center gap-2 text-sm" style={{ color: S.text }}>
+          <Icon name="calendar" size={16} style={{ color: S.primary }} />
+          {t("pack.nextReviewCards", { count: next.count, date: dayLabel(locale, next.day) })}
+        </p>
+      )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {examDate && !setting && <ExamPill daysLeft={getDaysUntilExam(examDate)} />}
+        {!examDate && !setting && (
+          <button onClick={() => setSetting(true)} className="btn-ghost px-4 py-2 flex items-center gap-2 text-sm">
+            <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
+          </button>
+        )}
+        {setting && (
+          <>
+            <input
+              type="date"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              aria-label={t("common.examDate")}
+              className="rounded-lg px-3 py-2 text-sm"
+              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
+            />
+            <button onClick={() => void save()} disabled={saving} className="btn-glow px-4 py-2 text-sm">
+              {t("common.save")}
+            </button>
+            <button
+              onClick={() => setSetting(false)}
+              aria-label={t("common.cancel")}
+              className="btn-ghost px-3 py-2 text-sm"
+            >
+              <Icon name="x" size={16} weight={2} />
+            </button>
+          </>
+        )}
+      </div>
+
+      {(reviewUrl || examUrl) && (
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+          {/* NewTabLink, not a bare anchor: it is the only thing in this app
+              allowed to open a tab, and it drops `_blank` inside the in-app
+              browsers most of this traffic arrives in — where a second webview
+              with no address bar is a dead end rather than a calendar. */}
+          {reviewUrl && (
+            <NewTabLink href={reviewUrl} className="flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+              <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
+            </NewTabLink>
+          )}
+          {examUrl && (
+            <NewTabLink href={examUrl} className="flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+              <Icon name="plus" size={14} /> {t("pack.addExamToCalendar")}
+            </NewTabLink>
+          )}
+        </div>
+      )}
+
+      {iosHint && (
+        <p className="mt-3 text-xs" style={{ color: S.muted }}>
+          {t("pwa.getTheApp")} — {t("pwa.iosHint")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A YYYY-MM-DD key, printed in the reader's language.
+ *
+ * Built from its three parts rather than handed to `new Date(day)`, which
+ * parses a bare key as UTC midnight: that prints as the day before for every
+ * reader west of Greenwich, which is the whole class of bug lib/dates.ts
+ * exists to keep out of this app. Noon, so a timezone can't push it either way.
+ */
+function dayLabel(locale: Locale, day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return "";
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+  return formatDate(locale, d, { weekday: "short", month: "short", day: "numeric" });
+}

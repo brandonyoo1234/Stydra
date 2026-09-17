@@ -1318,6 +1318,13 @@ const ko: Dictionary = {
     last: "마지막:",
     rateKeys: "1 · 2 · 3 키로 평가",
     navKeys: "← → 로 이동 · 스페이스바로 뒤집기",
+    nextReviewCards: {
+      other: "다음 복습: {date} (카드 {count}장)",
+    },
+    addReviewToCalendar: "복습을 Google 캘린더에 추가",
+    addExamToCalendar: "시험 날짜를 Google 캘린더에 추가",
+    calendarReviewTitle: "복습: {pack}",
+    calendarExamTitle: "시험: {pack}",
     // Recall mode
     recallPlaceholder: "기억나는 것을 내 말로 적어 보세요…",
     // Never drawn. It is the recall box's accessible name, so it is what a

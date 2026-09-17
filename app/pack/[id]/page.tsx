@@ -45,6 +45,8 @@ import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { SessionNextSteps } from "@/components/SessionNextSteps";
+import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import {
   coerceConcepts,
@@ -242,12 +244,18 @@ function StudyMode({
   onExit,
   modeLabel,
   offer,
+  nextSteps,
 }: {
   flashcards: Flashcard[];
   cardProgress: CardProgress[];
   onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
   modeLabel: string;
+  /**
+   * The return block — when this deck is next due, and the ways to be told
+   * about it. Same node as the recall summary's; see components/SessionNextSteps.
+   */
+  nextSteps?: ReactNode;
   /**
    * The Pro offer, drawn under the study summary, or null when there is
    * nothing to sell this reader. Same node, same reasoning and the same one
@@ -395,6 +403,13 @@ function StudyMode({
               <button onClick={onExit}
                 className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
+            {/* Between the buttons and the price: the student has just rated
+                cards, so this is the moment the schedule they made is real and
+                the moment to hand them a way of hearing about it. Only after a
+                session that rated something — a deck nobody answered has
+                scheduled nothing, so the block would be an empty promise and a
+                date field. */}
+            {nextSteps && deck.done > 0 && <div className="mt-8">{nextSteps}</div>}
             {/* Under the two study buttons, never over them — the same order
                 the recall summary draws them in, and for the same reason: a
                 reader who wants another round should reach that before they
@@ -490,10 +505,16 @@ function RecallMode({
   onRate,
   onExit,
   offer,
+  nextSteps,
 }: {
   flashcards: Flashcard[];
   onRate: (index: number, ease: Ease) => void;
   onExit: () => void;
+  /**
+   * The return block — when this deck is next due, and the ways to be told
+   * about it. Same node as the study summary's; see components/SessionNextSteps.
+   */
+  nextSteps?: ReactNode;
   /**
    * The Pro offer, drawn under the recall summary, or null when there is
    * nothing to sell this reader — a paid plan, or somebody else's pack.
@@ -703,6 +724,12 @@ function RecallMode({
               <button onClick={restart} className="btn-glow px-5 py-2.5 text-sm">{t("pack.recallAgain")}</button>
               <button onClick={onExit} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
+            {/* The same block the study summary ends with, in the same place.
+                Only after a session something was marked in: a run the grader
+                sat out end to end rated no cards, so it scheduled none. */}
+            {nextSteps && tally.correct + tally.partial + tally.incorrect > 0 && (
+              <div className="mt-8">{nextSteps}</div>
+            )}
             {/* Under the two study buttons, never over them: the reader who
                 wants another round should reach that before they reach a
                 price. Only after a session something was actually marked in —
@@ -1467,8 +1494,20 @@ function PackScreen({ id }: { id: string }) {
   }
 
   // ── Exam date (set from pack page) ──────────────────────────────
-  async function saveExamDateHere() {
-    if (!examInputHere || !userId || !pack) return;
+  /**
+   * Store an exam date. `true` when it landed.
+   *
+   * Split out from the panel below it because the session summaries ask for
+   * the same thing (components/SessionNextSteps): one save path, so the two
+   * places a date can be set can't drift about what setting one means — it is
+   * also what drops the study plan the old date bought.
+   *
+   * The panel state stays with each caller: this one closes its own panel and
+   * the overlay closes its own, and a refused write leaves both open on the
+   * date the student typed, which is what a retry needs.
+   */
+  async function saveExam(date: string): Promise<boolean> {
+    if (!date || !userId || !pack) return false;
     // The banner a refused write raises here comes down only when its ✕ is
     // pressed, so without this a failed Save goes on saying the date wasn't
     // stored over the retry that stored it: the panel closes, the countdown
@@ -1485,16 +1524,14 @@ function PackScreen({ id }: { id: string }) {
     // read above is .single(), which PostgREST fails the same way for two rows
     // as for none — so the date they just set reads back as never set, and the
     // countdown and study plan both vanish.
-    const { error } = await saveExamDate(supabase, userId, pack.id, examInputHere);
+    const { error } = await saveExamDate(supabase, userId, pack.id, date);
     if (error) {
       // The countdown and the study plan both read this date, so showing it as
       // set when it wasn't stored means both quietly disappear on reload.
       setWriteError(t("pack.examDateFailed"));
-      return;
+      return false;
     }
-    setExamDate(examInputHere);
-    setSettingExamHere(false);
-    setExamInputHere("");
+    setExamDate(date);
     // A plan is about one exam date, so a new date is a new plan. Dropped from
     // storage as well as from state: the stored copy would be rejected on the
     // next visit anyway, and deleting it now is that same deletion done while
@@ -1509,6 +1546,13 @@ function PackScreen({ id }: { id: string }) {
     setPlanTruncated(false);
     setPlanDay(null);
     if (!historyFailed) clearStudyPlan(userId, pack.id);
+    return true;
+  }
+
+  async function saveExamDateHere() {
+    if (!(await saveExam(examInputHere))) return;
+    setSettingExamHere(false);
+    setExamInputHere("");
   }
 
   // ── Study plan ──────────────────────────────────────────────────
@@ -2039,6 +2083,30 @@ function PackScreen({ id }: { id: string }) {
     email: userEmail ?? undefined,
   });
 
+  /**
+   * What every session summary ends with: the day this deck comes back, the
+   * exam date, and a calendar link for each.
+   *
+   * Built here rather than inside the overlays because all four of them end
+   * the same way and every number in it belongs to this screen — the progress
+   * rows, the exam date, the save path. The rows are the live state, not the
+   * overlay's frozen snapshot, so the day quoted on the summary accounts for
+   * the session that has just been rated.
+   *
+   * Signed out, there is nothing to say: no schedule, no date to store, and
+   * `saveExam` would refuse the write. A pack somebody shared still gets it —
+   * a classmate studying it has their own ratings and their own exam.
+   */
+  const nextSteps = userId && pack ? (
+    <SessionNextSteps
+      packId={pack.id}
+      packTitle={title}
+      next={nextReview(cardProgress, today)}
+      examDate={examDate}
+      onSaveExam={saveExam}
+    />
+  ) : null;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       {/* A failed write has to be visible from inside the study and recall
@@ -2067,6 +2135,7 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setStudyMode(false)}
           modeLabel={t("pack.allCards")}
+          nextSteps={nextSteps}
           offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
@@ -2075,6 +2144,7 @@ function PackScreen({ id }: { id: string }) {
           flashcards={studyPairs.map((p) => p.card)}
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setRecallMode(false)}
+          nextSteps={nextSteps}
           offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
@@ -2085,6 +2155,7 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(weakSpotsPairs[sessionIdx].idx, ease)}
           onExit={() => setWeakSpotsMode(false)}
           modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
+          nextSteps={nextSteps}
           offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
@@ -2095,6 +2166,7 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(duePairs[sessionIdx].idx, ease)}
           onExit={() => setDueMode(false)}
           modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
+          nextSteps={nextSteps}
           offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
         />
       )}
