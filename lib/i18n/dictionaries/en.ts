@@ -1699,8 +1699,16 @@ const en = {
       saveBody: "Create a free account and this pack lands in your library — spaced repetition, quizzes, and an AI tutor that answers questions about it.",
       saveCta: "Save my pack & keep studying",
       // Under the single save button, in place of a second one: what the
-      // press costs a stranger who is deciding whether to leave the page.
-      saveReassure: "Free account. No card — just an email and a password.",
+      // press costs a stranger who is deciding whether to leave the page. It
+      // said "just an email and a password" over a form that leads with
+      // Google, so the email-only line is kept for the browsers /auth hides
+      // Google in (the in-app webviews the adverts open) and for a deploy
+      // without it.
+      saveReassure: "Free — Google or email, no card.",
+      saveReassureEmail: "Free — just an email, no card.",
+      // The disclosure the rest of the save panel folds into: what the free
+      // account holds, what Pro adds, and what wrote these cards.
+      whatsFree: "What’s free?",
       // The one sentence on this page that says the product costs money.
       //
       // Before it, everything a visitor could read before making an account

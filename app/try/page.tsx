@@ -85,6 +85,7 @@ import {
   type DemoNotice,
 } from "@/lib/demo-limits";
 import { prefersReducedMotion, scrollBehavior } from "@/lib/reduced-motion";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -119,6 +120,14 @@ const isSampleNotes = (text: string, pasted: string) => {
  * demo it stands in for.
  */
 const DEMO_CARDS = 6;
+
+/**
+ * Whether /auth will offer "Continue with Google" — the same switch, read the
+ * same way, as app/auth/page.tsx. The save box's one line of reassurance names
+ * Google only when the page it sends people to will show the button; a
+ * promise of Google that lands on an email form is the wrong first impression.
+ */
+const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
 
 /**
  * The store behind `mounted`, below: nothing in it, and nothing ever changes.
@@ -389,6 +398,12 @@ export default function TryPage() {
    * that already proves, in `carryBlocked` below, that the jar can be dead.
    */
   const carry = useCampaignCarry();
+  /**
+   * /auth hides Google inside an in-app browser (Google refuses webviews with
+   * `disallowed_useragent`), so the save box must not promise it there either.
+   * False on the first render, like /auth's own copy of this read.
+   */
+  const inAppBrowser = useInAppBrowser();
   /**
    * The id of the account looking at this page, `null` for a stranger.
    *
@@ -2030,18 +2045,22 @@ export default function TryPage() {
                   >
                     {t("growth.try.carryBlocked")}
                   </p>
-                ) : (
+                ) : (accountId || sampleShown) ? (
+                  // The stranger's promise, `saveBody`, is in "What's free?"
+                  // under the button now: the heading already says the cards
+                  // are saved free, and a paragraph between it and the button
+                  // was the first of seven blocks around one press. The
+                  // sample's sentence stays in the open — it is the disclosure
+                  // that no model wrote those cards.
                   <p
                     className="mt-2 text-sm leading-relaxed mx-auto max-w-md"
                     style={{ color: S.muted }}
                   >
                     {accountId
                       ? t("growth.try.signedInBody")
-                      : sampleShown
-                        ? t("growth.try.sampleBody")
-                        : t("growth.try.saveBody")}
+                      : t("growth.try.sampleBody")}
                   </p>
-                )}
+                ) : null}
                 {saveFailed && (
                   // role="alert" — nothing here moves focus, and the button
                   // goes straight back to saying "save" once the attempt ends.
@@ -2214,10 +2233,19 @@ export default function TryPage() {
                     for a stranger deciding whether to leave the page to make
                     an account. Every clause is true of the free plan as
                     lib/plan.ts defines it — no card is taken anywhere in this
-                    flow, and the account is an email or a Google press. */}
+                    flow, and the account is an email or a Google press.
+
+                    Except where /auth hides the Google press: in the in-app
+                    webviews the adverts open (Google refuses them), and on a
+                    deploy that never turned it on. There the line names email
+                    alone, because "Google or email" over a form with no Google
+                    button is the same mismatch the old "just an email and a
+                    password" was in the other direction. */}
                 {!accountId && !sampleShown && !carryBlocked && (
-                  <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
-                    {t("growth.try.saveReassure")}
+                  <p className="mx-auto mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
+                    {GOOGLE_AUTH_ENABLED && !inAppBrowser
+                      ? t("growth.try.saveReassure")
+                      : t("growth.try.saveReassureEmail")}
                   </p>
                 )}
                 {/* What the free account is, and that a paid one exists.
@@ -2268,46 +2296,57 @@ export default function TryPage() {
                     in-app webview is neither — app/voice-tutor/page.tsx
                     refuses it outright — so the one browser this page is
                     advertised into is the one that cannot have it. Text works
-                    everywhere, and text is all this sentence claims. */}
-                {!accountId && (
-                  <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
-                    {t("growth.try.planNote", {
-                      packs: PLAN_PACK_QUOTA.free,
-                      freeCards: PLAN_CARDS.free,
-                      replies: PLAN_CHAT_QUOTA.free,
-                      proCards: PLAN_CARDS.pro,
-                      price: t("landing.pricing.pricePro"),
-                    })}
-                  </p>
-                )}
-                {/* The only proof this product owns, on the page the adverts
-                    actually buy. Both lines were written for the landing page
-                    — `growth.proof` — and rendered nowhere else, which meant
-                    the whole of the answer to "why would this work" lived on
-                    a page the campaign never sends anyone to.
+                    everywhere, and text is all this sentence claims.
 
-                    These two and no others. `attributionSub` names the two
-                    mechanisms the app ships (Recall Mode grades a typed
-                    answer, every rating feeds the schedule), and `honest`
-                    is the reason there are no testimonials here to read.
-                    Neither carries a number, so neither can drift from
-                    lib/plan.ts. `honestCta` is deliberately left behind: "Try
-                    it free — no account" is an invitation to the page they
-                    are standing on.
-
-                    Under the button rather than over it. It is what a visitor
-                    who scrolled past the ask reads while deciding, and the
-                    ask is what the campaign is paid on — nothing here is
-                    allowed to push it further down a 600px screen. */}
+                    Folded, with everything else a deciding stranger might want
+                    to read, into one disclosure under the button. Laid out in
+                    the open, the panel was the heading, a paragraph, the
+                    button, the reassurance, this note, the two proof lines and
+                    the demo's footnote — seven blocks around one press. The
+                    heading, the press and one line of what it costs are what
+                    stay in view; the rest is one tap away and still says
+                    what free is before the account is made. */}
                 {!accountId && (
-                  <div className="mt-4">
-                    <p className="text-xs leading-relaxed" style={{ color: S.accent }}>
-                      {t("growth.proof.attributionSub")}
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed mx-auto max-w-md" style={{ color: S.muted }}>
-                      {t("growth.proof.honest")}
-                    </p>
-                  </div>
+                  <details className="mx-auto mt-4 max-w-md">
+                    <summary
+                      className="cursor-pointer py-3 text-xs font-medium"
+                      style={{ color: S.accent }}
+                    >
+                      {t("growth.try.whatsFree")}
+                    </summary>
+                    <div className="mt-1 space-y-2 text-xs leading-relaxed" style={{ color: S.muted }}>
+                      {/* The promise, withheld where the browser refused to
+                          keep the pack — the alert above says so instead. */}
+                      {!sampleShown && !carryBlocked && <p>{t("growth.try.saveBody")}</p>}
+                      <p>
+                        {t("growth.try.planNote", {
+                          packs: PLAN_PACK_QUOTA.free,
+                          freeCards: PLAN_CARDS.free,
+                          replies: PLAN_CHAT_QUOTA.free,
+                          proCards: PLAN_CARDS.pro,
+                          price: t("landing.pricing.pricePro"),
+                        })}
+                      </p>
+                      {/* The only proof this product owns, on the page the
+                          adverts actually buy. Both lines were written for the
+                          landing page — `growth.proof` — and rendered nowhere
+                          else. These two and no others: `attributionSub` names
+                          the two mechanisms the app ships (Recall Mode grades a
+                          typed answer, every rating feeds the schedule), and
+                          `honest` is the reason there are no testimonials here.
+                          Neither carries a number, so neither can drift from
+                          lib/plan.ts. `honestCta` is deliberately left behind:
+                          "Try it free — no account" is an invitation to the
+                          page they are standing on. */}
+                      <p style={{ color: S.accent }}>{t("growth.proof.attributionSub")}</p>
+                      <p>{t("growth.proof.honest")}</p>
+                      {/* Not under the sample: the sentence is about the cards
+                          the demo just wrote with the pack generator's model,
+                          and no model wrote those. The same count the heading
+                          uses, for the same reason. */}
+                      {!sampleShown && <p>{t("growth.try.footnote", { count: cards.length })}</p>}
+                    </div>
+                  </details>
                 )}
               </div>
             )}
@@ -2315,8 +2354,9 @@ export default function TryPage() {
         )}
 
         {/* Not under the sample: the sentence is about the cards the demo
-            just wrote with the pack generator's model, and no model wrote those. */}
-        {hasPack && !sampleShown && (
+            just wrote with the pack generator's model, and no model wrote those.
+            A stranger reads it inside "What's free?" above. */}
+        {hasPack && !sampleShown && accountId && (
           <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: S.muted }}>
             {/* The same count the panel above uses, for the same reason: this
                 sentence sits directly under the cards it is counting. */}
