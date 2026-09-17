@@ -637,11 +637,18 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                   The region is mounted whether or not it has anything in it,
                   because a live region inserted with its text already inside is
                   announced inconsistently. Empty on the way that worked, so a
-                  loaded library is never read out on every page in the app. */}
+                  loaded library is never read out on every page in the app.
+
+                  `block max-w-full` on the button below is what makes the
+                  `truncate` beside it mean anything: a button is inline-block,
+                  so it sizes to its own text and the clip it was asked for has
+                  nothing to clip against. The German string is 349px wide inside
+                  a 299px panel and was drawn straight across the edge. The sheet
+                  further down carries the same row and the same fix. */}
               <div role="status">
                 {packsFailed && (
                   <button onClick={retryPacks}
-                    className="py-1 -my-1 text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                    className="block max-w-full py-1 -my-1 text-xs truncate underline text-left" style={{ color: "#F87171" }}>
                     {t("tutor.packsUnavailable")}
                   </button>
                 )}
@@ -939,7 +946,7 @@ function MobileAISheet({ tutor, open, onClose }: {
             <div role="status">
               {packsFailed && (
                 <button onClick={retryPacks}
-                  className="py-1 -my-1 text-xs truncate underline text-left" style={{ color: "#F87171" }}>
+                  className="block max-w-full py-1 -my-1 text-xs truncate underline text-left" style={{ color: "#F87171" }}>
                   {t("tutor.packsUnavailable")}
                 </button>
               )}
