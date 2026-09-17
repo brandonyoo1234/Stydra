@@ -2466,6 +2466,41 @@ function PackScreen({ id }: { id: string }) {
               </div>
             )}
 
+            {/* ── When's the exam? ───────────────────────────────
+                Up here because the answer changes what the rest of the screen
+                is for, and because down there nobody was ever asked. The only
+                place this question used to be was the Study plan section,
+                which sits below the whole flashcard list — a pack of forty
+                cards put it a long scroll past the last thing anyone reads,
+                behind a ghost button. An exam date is the strongest reason a
+                student has to come back, and the two screens that count down
+                to one can only count down to a date somebody typed.
+
+                Only while there isn't one: once a date is set this row has
+                nothing left to ask, and the countdown, the plan and the change
+                -date button are all in the section that date unlocks. */}
+            {!editMode && userId && !examDate && (
+              <div className="mb-6 flex flex-wrap items-center gap-2">
+                {!settingExamHere && (
+                  <button onClick={() => setSettingExamHere(true)}
+                    className="btn-ghost px-4 py-2 flex items-center gap-2 text-sm">
+                    <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
+                  </button>
+                )}
+                {settingExamHere && (
+                  <>
+                    <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}
+                      className="rounded-lg px-3 py-2 text-sm outline-none"
+                      style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
+                    <button onClick={() => void saveExamDateHere()}
+                      className="btn-glow px-4 py-2 text-sm">{t("common.save")}</button>
+                    <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
+                      className="btn-ghost px-4 py-2 text-sm"><Icon name="x" size={16} weight={2} /></button>
+                  </>
+                )}
+              </div>
+            )}
+
             {shareUrl && !editMode && (
               <div className="mb-6 rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 <p className="label mb-1" style={{ color: S.primary }}>{t("pack.shareLink")}</p>
@@ -2861,8 +2896,12 @@ function PackScreen({ id }: { id: string }) {
               </section>
             )}
 
-            {/* ── Study Plan ─────────────────────────────────────── */}
-            {!editMode && (
+            {/* ── Study Plan ───────────────────────────────────────
+                Gated on a date now. The ask moved up under the header, and
+                what is left here is everything that needs one: the countdown,
+                the plan, and the button that changes it. A heading and a blurb
+                over an empty space is not a second place to ask. */}
+            {!editMode && examDate && (
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
@@ -2880,14 +2919,8 @@ function PackScreen({ id }: { id: string }) {
                   )}
                 </div>
 
-                {/* Exam date input */}
-                {!examDate && !settingExamHere && (
-                  <button onClick={() => setSettingExamHere(true)}
-                    className="btn-ghost px-5 py-2.5 flex items-center gap-2 text-sm">
-                    <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
-                  </button>
-                )}
-
+                {/* The date is changed here and asked for under the header,
+                    so this panel only ever opens over a date that exists. */}
                 {settingExamHere && (
                   <div className="flex gap-2 mb-4">
                     <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}

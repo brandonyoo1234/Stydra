@@ -183,3 +183,22 @@ test("the date typed on a summary goes through the pack page's own save path", (
     "a second caller reads the panel's own field instead of being handed a date",
   );
 });
+
+// ── where the exam date is asked for ──────────────────────────────────
+
+test("the pack screen asks for an exam date above the cards, once", () => {
+  // It used to be asked for in one place only: the Study plan section, which
+  // sits below the whole flashcard list — on a pack of forty cards, a long
+  // scroll past the last thing anyone reads. An exam date is the strongest
+  // reason a student has to come back, and both screens that count down to one
+  // can only count down to a date somebody typed.
+  const asks = [...PAGE.matchAll(/t\("pack\.setExamPrompt"\)/g)];
+  assert.equal(asks.length, 1, "two places ask for the same date");
+  assert.ok(
+    asks[0].index < PAGE.indexOf("<FlashcardItem"),
+    "the ask is still below the flashcard list",
+  );
+  // And the section it came out of is about a date that exists now: a heading
+  // and a blurb over an empty space is not a second place to ask.
+  assert.match(PAGE, /\{!editMode && examDate && \(/, "the study plan section draws with no date");
+});
