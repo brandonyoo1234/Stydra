@@ -196,9 +196,15 @@ test("the hook is called unconditionally", () => {
 });
 
 test("both screens a paid click lands on carry the hint", () => {
+  // `<BrowserHint` and not `<BrowserHint />`: /auth now renders the one-line
+  // variant, because the full panel above the heading meant an advert's
+  // visitor read a paragraph about browsers before reading what the page was
+  // for. Which shape it wears is a judgement the page gets to make; that it
+  // says the thing at all, on both screens a paid click lands on, is what
+  // this test is here to keep.
   for (const [name, source] of [["auth", AUTH], ["try", DEMO]] as const) {
     assert.match(source, /import \{ BrowserHint \} from "@\/components\/BrowserHint";/, name);
-    assert.match(source, /<BrowserHint \/>/, name);
+    assert.match(source, /<BrowserHint[ /]/, name);
   }
 });
 

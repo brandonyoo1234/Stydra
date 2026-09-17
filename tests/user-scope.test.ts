@@ -114,6 +114,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // pointedly so: it is only ever set inside an in-app browser, which is a
   // session that is thrown away when the app closes.
   "stydra-browser-hint-dismissed": "DEVICE",
+  // The signed-in half of the same strip — "open stydra.xyz in Safari and you
+  // can get back to your packs" — closed. Its own key rather than the one
+  // above because waving the signup-page line away must not silently answer
+  // the question a student gets asked after they have an account. Still the
+  // browser's: the account it talks about is named nowhere in it.
+  "stydra-browser-hint-return-dismissed": "DEVICE",
   "stydra-pending-pack": "DEVICE",
   // The notes a visitor pasted into the demo, kept so a refusal — the daily
   // ceiling, the hourly per-address cap, an outage — can hand them to /upload

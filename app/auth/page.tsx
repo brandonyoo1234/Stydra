@@ -21,6 +21,7 @@ import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { BrowserHint } from "@/components/BrowserHint";
 import { readStashedPack } from "@/lib/pending-pack";
+import { SITE_NAME } from "@/lib/public-pages";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -149,6 +150,24 @@ function AuthForm() {
    */
   const intent = authIntent(searchParams.get(INTENT_PARAM));
   const other = otherIntent(intent);
+  /**
+   * And the name of the tab, which was the last thing on this page still
+   * telling every new student they had been here before.
+   *
+   * `app/auth/layout.tsx` says "Sign in", because a client component cannot
+   * export metadata and a layout's cannot read the query string — so the
+   * static title is the commoner of the two jobs and this corrects it for the
+   * other one. It is what a bookmark is called, what a shared link is called,
+   * and what the tab says while somebody is deciding whether to type an email
+   * address into it.
+   *
+   * The separator is the root layout's `%s · Stydra` template written out:
+   * `document.title` is an assignment to the document, not a value Next
+   * renders, so nothing puts it through the template on its way there.
+   */
+  useEffect(() => {
+    document.title = `${t(intent === "signup" ? "auth.createAccount" : "common.signIn")} · ${SITE_NAME}`;
+  }, [intent, t]);
   /**
    * Whether there is a pack behind this visit.
    *
@@ -501,10 +520,6 @@ function AuthForm() {
     <AuthChrome>
         {showsAuthForm(sessionState) ? (
           <>
-        {/* Not `!midClaim` alone: see `holdsStash` above — the hint is wrong
-            for anyone whose pack is in this browser's storage, however they
-            got here. */}
-        {!midClaim && !holdsStash && <BrowserHint />}
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           {/* The first sentence this product ever says to a new student. It
               said "Welcome back" to all of them: the nav's Get started, the
@@ -624,16 +639,29 @@ function AuthForm() {
           </div>
           {/* A link in name only — it sends an email, so it's a button. Under
               the password field because that's where someone is standing when
-              they realise they don't have it. */}
-          <button
-            type="button"
-            disabled={loading !== null}
-            onClick={() => void forgot()}
-            className="relative tap mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60"
-            style={{ color: "var(--muted)" }}
-          >
-            {loading === "reset" ? t("auth.resetSending") : t("auth.forgotPassword")}
-          </button>
+              they realise they don't have it.
+
+              And only on the half of the page where there is a password to
+              have forgotten. Under a form headed "Create your account" it is
+              a question about an account that does not exist — offered, on
+              the signup screen, to the one visitor who has never set a
+              password here, next to the box where they are inventing one.
+              Pressing it sends a reset email to an address with no account,
+              which answers nothing and looks like the signup failing.
+
+              Gone, not hidden: a returning student who landed on the signup
+              link is one press from the login form, and it is waiting there. */}
+          {intent !== "signup" && (
+            <button
+              type="button"
+              disabled={loading !== null}
+              onClick={() => void forgot()}
+              className="relative tap mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60"
+              style={{ color: "var(--muted)" }}
+            >
+              {loading === "reset" ? t("auth.resetSending") : t("auth.forgotPassword")}
+            </button>
+          )}
         </div>
 
           {/* Filled button first, outlined one second, and which action sits
@@ -718,6 +746,19 @@ function AuthForm() {
             {message}
           </p>
         )}
+
+        {/* Last on the page, and one sentence, because of where the traffic
+            comes from: three quarters of it arrives from Instagram, so the
+            full panel meant an advert's visitor opened the signup form and
+            read a paragraph about browsers before reading the heading. The
+            warning is true and still here — a webview account really is
+            signed out everywhere else — but it is advice for someone who has
+            just made an account, not a toll gate in front of making one.
+
+            Still not `!midClaim` alone: see `holdsStash` above — the hint is
+            wrong for anyone whose pack is in this browser's storage, however
+            they got here, because leaving now would leave the pack behind. */}
+        {!midClaim && !holdsStash && <BrowserHint variant="line" />}
           </>
         ) : sessionState === "failed" ? (
           <div className="panel mt-12 p-6 sm:p-8">

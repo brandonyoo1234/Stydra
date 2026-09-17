@@ -1178,6 +1178,10 @@ const en = {
     // moves. tests/price-truth.test.ts holds the computation to both tables.
     firstMonth: "First month {first} — {percent}% off, applied automatically at checkout.",
     discountLine: "First month {percent}% off — applied automatically at checkout.",
+    firstYear: "First year {first} — {percent}% off, applied automatically at checkout.",
+    billingMonthly: "Monthly",
+    billingYearly: "Yearly",
+    yearlyNote: "{total} billed once a year — save {percent}%",
     freeStrip: "You’re on Free: {packs} study packs a month, {cards} flashcards each.",
     payer: {
       copy: "Copy the payment link",
@@ -1709,6 +1713,13 @@ const en = {
       body: "You’re in an app’s built-in browser. An account made here stays signed in only inside this app — open {host} in your normal browser later and you’ll be signed out. Open it there now and it stays signed in.",
       how: "Easiest: this browser’s ⋯ menu has an option to open the page in your normal browser. Or copy the link below and paste it there — it keeps your language and the page you’re on:",
       copyLink: "Copy link",
+      // One line, for under the signup form: the same warning with the
+      // explanation taken out, so it reads as advice instead of an obstacle.
+      short: "Signing up in an app’s browser? Open {host} in Safari or Chrome too, or you’ll be signed out there.",
+      // And for someone who already has an account in here. Getting back in,
+      // not staying signed in — that decision is behind them.
+      returnHeading: "Keep your packs one tap away",
+      returnBody: "You’re in an app’s built-in browser, and this session disappears with it. Open {host} in Safari or Chrome and sign in there once — your packs will be waiting whenever you come back.",
     },
     try: {
       eyebrow: "One free pack — no signup, no card",

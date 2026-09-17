@@ -1,14 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
 import { readProfile } from "@/lib/profile";
-import { PLAN_CARDS, PLAN_PACK_QUOTA, PRICE_USD, planRank } from "@/lib/plan";
-import { DISCOUNT_PERCENT, managePlanUrl } from "@/lib/checkout";
+import {
+  PLAN_CARDS, PLAN_PACK_QUOTA, PRICE_USD, PRICE_YEARLY_USD, listPriceUsd, planRank,
+  yearlyPerMonthUsd, yearlySavingsPercent,
+} from "@/lib/plan";
+import {
+  DISCOUNT_PERCENT, YEARLY_AVAILABLE, managePlanUrl, paidPlanNamed, type Billing, type PaidPlan,
+} from "@/lib/checkout";
+import { launchPriceLabel, priceLabel } from "@/lib/launch-price";
+import { signupPath } from "@/lib/auth-intent";
+import { signInHref } from "@/lib/safe-path";
 import { CheckoutLink, CopyCheckoutLink } from "@/components/CheckoutLink";
 import { CopyEmail } from "@/components/CopyEmail";
 import LoadFailed from "@/components/LoadFailed";
@@ -23,38 +31,32 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 const LINE = `1px solid ${S.border}`;
 
 /**
- * What the buyer's first payment actually comes to, written the way this
- * locale writes the price above it.
+ * The store behind `?plan=`, read the way lib/use-campaign-carry.ts reads the
+ * query string and for the same reasons.
  *
- * Two things had to stay where they already live. The *amount* belongs to
- * lib/plan.ts and lib/checkout.ts — PRICE_USD times whatever DISCOUNT_PERCENT
- * is on the day, so retiring LAUNCH30 retires the sentence with it and moving
- * a price moves this number in ten languages at once. The *notation* belongs
- * to the translator: "$7.99", "7,99 $" and "US$ 7,99" are all correct in the
- * language that wrote them, and tests/price-truth.test.ts exists precisely
- * because Intl's own currency format matches none of the three in half these
- * locales. So this does not format a price at all — it takes the localised
- * label the card is already showing and swaps the numeral inside it, which
- * keeps the symbol, its side, the spacing and the decimal mark that locale
- * chose, and changes only the digits.
- *
- * Rounded to the nearest cent, which is the same figure the store reaches:
- * Lemon Squeezy takes the percentage off the amount in cents and rounds there,
- * so 30% of 799 is 240 and the form opens at 559 — the number this prints.
- *
- * Null, not a fallback string, in the three cases where there is nothing true
- * to say: no discount configured, a free plan, or a label whose price is not
- * written in digits. The caller renders nothing rather than a sentence it
- * cannot stand behind.
+ * `useSearchParams` suspends, which would put the whole of this page — the
+ * cards, the reason anybody opened it — behind a Suspense boundary waiting on
+ * a parameter that is usually not there. An effect writing state would redraw
+ * once for a value that never changes, which is what react-hooks/set-state-in-
+ * effect is about. `useSyncExternalStore` is the primitive for reading a
+ * browser fact in render: the third argument is what the prerender emitted and
+ * what hydration has to agree with, and the real one is read on the pass after.
+ * This page never rewrites its own URL, so nothing ever notifies.
  */
-function firstPayment(usd: number, label: string): string | null {
-  if (DISCOUNT_PERCENT <= 0 || usd <= 0) return null;
-  const written = label.match(/\d+(?:[.,]\d+)?/);
-  if (!written) return null;
-  const mark = written[0].includes(",") ? "," : ".";
-  const discounted = Math.round(usd * (100 - DISCOUNT_PERCENT)) / 100;
-  return label.replace(written[0], discounted.toFixed(2).replace(".", mark));
-}
+const neverChanges = () => () => {};
+const planAsked = () => new URLSearchParams(window.location.search).get("plan");
+const nothingAskedYet = () => null;
+
+/*
+ * The first payment used to be worked out by a copy of `launchPriceLabel`
+ * living here, byte for byte. It is one function in lib/launch-price.ts now,
+ * because this page grew a second amount to write — the year, and what the
+ * year comes to per month — and three copies of "swap the numeral inside the
+ * translator's label" is how the landing page and this page end up disagreeing
+ * about what a discount is. The rule, and why notation is the translator's and
+ * the amount never is, is in that file's docblock;
+ * tests/price-truth.test.ts holds both callers to it.
+ */
 
 /**
  * The in-app pricing page: where "how do I pay you?" has one answer.
@@ -98,6 +100,15 @@ export default function UpgradePage() {
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [planFailed, setPlanFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Nobody is signed in — which is now a state this page has, rather than a
+  // redirect it never came back from. See the effect below.
+  const [signedOut, setSignedOut] = useState(false);
+  // Pro is sold by the month and, where the store has a yearly variant, by the
+  // year. The year leads when it exists — it is the cheaper of the two per
+  // month and the one this page is trying to sell — and `YEARLY_AVAILABLE` is
+  // false until somebody sets NEXT_PUBLIC_CHECKOUT_PRO_YEARLY, which leaves
+  // every line below exactly as it was before the year existed.
+  const [billing, setBilling] = useState<Billing>(YEARLY_AVAILABLE ? "yearly" : "monthly");
   // Someone who pays in the checkout tab comes back to this one: the card
   // flips to "your current plan" instead of keeping a live buy button up.
   usePlanRefresh(userId, plan, setPlan);
@@ -107,16 +118,26 @@ export default function UpgradePage() {
     void (async () => {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (!alive) return;
-      // Signed out is handled globally: this route is in PROTECTED_ROUTES and
-      // the gate in app/loading-wrapper.tsx sends it to /auth. A session read
-      // that failed is a different sentence — offer the retry, not the wall.
+      // Signed out is a reader, not an error. This route left PROTECTED_ROUTES
+      // (live#5): the one page in the app that names a price used to bounce
+      // everyone without a session to /auth, so every ad, every share and every
+      // "what does it cost?" landed on a sign-in form instead of on the prices.
+      // The cards render for them; only the checkout links need an account, and
+      // those become "create an account" links.
+      //
+      // A session read that *failed* is a different sentence — that reader may
+      // well be subscribed, and a buy button in front of a subscriber is the
+      // one thing this page must not draw. Offer the retry, not the offer.
       if (!userData.user) {
         if (isSessionOutage(userError)) {
           console.error("[upgrade] couldn't read the session:", userError);
           setPlanFailed(true);
+        } else {
+          setSignedOut(true);
         }
         return;
       }
+      setSignedOut(false);
       setUserId(userData.user.id);
       setEmail(userData.user.email ?? null);
       const { row, error } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
@@ -134,10 +155,20 @@ export default function UpgradePage() {
     return () => { alive = false; };
   }, [reloadKey]);
 
+  // Which card the link they followed was about, from `?plan=`. A hint about
+  // emphasis only: every card stays on the page and every button still does
+  // exactly what it says, so a link naming a plan this build never heard of
+  // costs nothing but the emphasis. The first paint is the page as it has
+  // always looked; the emphasis lands on the pass after hydration.
+  const wanted: PaidPlan | null = paidPlanNamed(
+    useSyncExternalStore(neverChanges, planAsked, nothingAskedYet),
+  );
+
   // The denominator for pricing-page→checkout. Only when an offer is actually
   // drawn: a subscriber looking at their own plan is not an upgrade nobody
-  // took — same rule as components/UpgradeWall.
-  useFunnelOnce("upgrade_shown", plan === "free", { userId: userId ?? undefined });
+  // took — same rule as components/UpgradeWall. A signed-out reader counts,
+  // because since live#5 they are shown the same offer as a free account.
+  useFunnelOnce("upgrade_shown", plan === "free" || signedOut, { userId: userId ?? undefined });
 
   // Guard shapes only — `plan === "pro" && …` — never a ternary on the name:
   // a ternary's else branch decides something about a tier this build has
@@ -152,7 +183,42 @@ export default function UpgradePage() {
   // not need to be told about a first-payment discount or a refund window that
   // has closed.
   const paying = plan !== null && planRank(plan) > planRank("free");
-  const offering = plan === null || plan === "free";
+  const offering = signedOut || plan === null || plan === "free";
+
+  // Which of Pro's two prices this reader is being quoted. One boolean, read
+  // by the price, the note under it, the discount line, the button's amount
+  // and the checkout link — so there is no arrangement of them that quotes one
+  // price and opens another.
+  const yearly = YEARLY_AVAILABLE && billing === "yearly";
+  const proLabel = t("landing.pricing.pricePro");
+  // The per-month equivalent, in the translator's own notation, falling back to
+  // the monthly label if this locale wrote one no numeral can be found in.
+  const proPrice = (yearly ? priceLabel(yearlyPerMonthUsd(), proLabel) : null) ?? proLabel;
+  const proUsd = listPriceUsd("pro", yearly ? "yearly" : "monthly");
+  const yearlyTotal = yearly ? priceLabel(PRICE_YEARLY_USD, proLabel) : null;
+  // And the one button that asks for the money says what it will take. The
+  // discount is announced above it and then applied two screens away, on a
+  // form most of this traffic reaches through an in-app browser; carrying the
+  // amount onto the button is the one place it cannot be scrolled past.
+  //
+  // The sleeping button keeps the recurring price instead, and deliberately:
+  // it is drawn while the plan is still unread, and the reader it is drawn for
+  // may turn out to be a subscriber, for whom a first-payment discount is not
+  // an offer at all. The standing price is true of everyone.
+  const proFirst = launchPriceLabel(proUsd, proLabel);
+  const proCta = proFirst ? `${t("landing.pricing.proCta")} · ${proFirst}` : t("landing.pricing.proCta");
+
+  /**
+   * Which card wears the highlighted panel: the one the link asked for, and
+   * Pro when the link asked for nothing.
+   *
+   * Takes the card's own key rather than comparing `wanted` to a tier name.
+   * That is the rule tests/plan-unrecognised.test.ts keeps — a screen may not
+   * decide anything by the spelling of a plan — and it is the right shape
+   * regardless: this is "is this the card they came for", asked once, of each
+   * card in turn.
+   */
+  const featured = (key: string) => key === (wanted ?? "pro");
 
   /** The pill a card wears instead of a buy button, when the viewer owns it. */
   const currentPill = (
@@ -170,6 +236,76 @@ export default function UpgradePage() {
   const ctaBase = "mt-5 sm:mt-7 flex items-center justify-center px-4 py-2.5 text-sm";
   const primaryClass = `${ctaBase} btn-glow`;
   const ghostClass = `${ctaBase} btn-ghost`;
+
+  /**
+   * The button that takes the money, for whoever is reading the page.
+   *
+   * A signed-out reader cannot be sent to the form: lib/checkout.ts hangs the
+   * buyer's id on the URL and the webhook upgrades *that* account, so a
+   * checkout opened by nobody is a payment that lands on nobody — the one
+   * failure this whole funnel is built to avoid. They get the account first,
+   * carrying the card they pressed, and come straight back here to press it
+   * again with an id on them.
+   *
+   * The copy-link button stays behind `userId` for the same reason, one step
+   * further along: the student under 18 and the person holding the card are
+   * usually not the same person, and both buttons above take *this* device to
+   * the form. A link with no id on it is a charge nobody receives, sent to a
+   * phone we cannot take it back from.
+   */
+  const buy = (paid: PaidPlan, label: string, className: string) => (
+    <>
+      {signedOut ? (
+        <Link href={signupPath(`/upgrade?plan=${paid}`)} className={className}>{label}</Link>
+      ) : (
+        <CheckoutLink plan={paid} userId={userId} email={email} billing={billing} className={className}>
+          {label}
+        </CheckoutLink>
+      )}
+      {userId && (
+        <CopyCheckoutLink plan={paid} userId={userId} email={email} billing={billing}
+          label={t("upgrade.payer.copy")} copied={t("upgrade.payer.copied")}
+          failed={t("upgrade.payer.failed")} note={t("upgrade.payer.note")} />
+      )}
+    </>
+  );
+
+  /**
+   * Monthly or yearly, where there is a year to choose.
+   *
+   * Two buttons rather than a select or a switch: both options are on screen
+   * with their prices one line below, which is the whole argument for the year.
+   * `aria-pressed` because that is what a pair of toggles is — each one says
+   * what it does and whether it is the one in force.
+   *
+   * Absent entirely when the store has no yearly variant, and when there is no
+   * offer being made: a subscriber is not choosing a billing period on a
+   * pricing page, they are changing one in the portal.
+   */
+  const billingChoice = YEARLY_AVAILABLE && offering ? (
+    <div className="mt-4 inline-flex rounded-lg p-0.5" style={{ border: LINE }}>
+      {(["yearly", "monthly"] as const).map((option) => (
+        <button key={option} type="button" aria-pressed={billing === option}
+          onClick={() => setBilling(option)}
+          className="tap relative rounded-md px-3 py-1.5 text-xs font-medium"
+          style={billing === option
+            ? { background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }
+            : { border: "1px solid transparent", color: S.muted }}>
+          {t(option === "yearly" ? "upgrade.billingYearly" : "upgrade.billingMonthly")}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  // What the year actually costs, under the per-month figure it is being sold
+  // as. Both numbers are the same one fact and the smaller one is the one that
+  // sells, but a plan whose real charge is only in the checkout form is the
+  // bait-and-switch this page's discount line was written to end.
+  const yearlyNote = yearlyTotal ? (
+    <p className="tnum mt-1.5 text-xs" style={{ color: S.muted }}>
+      {t("upgrade.yearlyNote", { total: yearlyTotal, percent: yearlySavingsPercent() })}
+    </p>
+  ) : null;
 
   /**
    * The button's silhouette while the plan is still being read.
@@ -252,12 +388,18 @@ export default function UpgradePage() {
   // literal typed into a dictionary is correct until the day a price moves and
   // then wrong in ten languages at once. tests/price-truth.test.ts holds this
   // computation to both tables.
-  const discountLine = (usd: number, price: string) => {
-    const first = firstPayment(usd, price);
+  //
+  // The same sentence runs for the year, with "month" changed to "year" and
+  // nothing else: the code is one code, it comes off the first payment
+  // whichever period that payment covers, and a discount line that said
+  // "first month" over a charge covering twelve would be the thing this is
+  // here to prevent.
+  const discountLine = (usd: number, price: string, key = "upgrade.firstMonth") => {
+    const first = launchPriceLabel(usd, price);
     if (!first) return null;
     return (
       <p className="tnum mt-1.5 text-xs" style={{ color: S.primary }}>
-        {t("upgrade.firstMonth", { first, percent: DISCOUNT_PERCENT })}
+        {t(key, { first, percent: DISCOUNT_PERCENT })}
       </p>
     );
   };
@@ -272,9 +414,16 @@ export default function UpgradePage() {
   // read the same when they sit side by side. Done as order classes rather
   // than by reordering the array, so the DOM — the tab order, and the order
   // the landing page keeps — does not move.
+  //
+  // `highlight` is the panel treatment, and `?plan=` moves it: a reader who
+  // followed a link about Max should find Max looking like the card they came
+  // for. The "Recommended" badge does not move with it — that is this
+  // product's own answer to "which one?", and it is Pro's whatever anybody
+  // clicked.
   const cards: {
     key: string; name: string; usd: number; price: string; period: string; desc: string;
     features: string[]; highlight: boolean; paid: boolean; cta: ReactNode; order: string; display: string;
+    switcher?: ReactNode; note?: ReactNode; firstKey?: string;
   }[] = [
     {
       key: "free", usd: PRICE_USD.free,
@@ -286,38 +435,21 @@ export default function UpgradePage() {
       cta: <>{plan === "free" && currentPill}</>,
     },
     {
-      key: "pro", usd: PRICE_USD.pro,
-      name: t("landing.pricing.proName"), price: t("landing.pricing.pricePro"),
+      key: "pro", usd: proUsd,
+      name: t("landing.pricing.proName"), price: proPrice,
       period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"),
       features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6")],
-      highlight: true, paid: true,
+      highlight: featured("pro"), paid: true,
       order: "order-1 sm:order-none", display: "flex",
+      // The year is quoted per month, which is the number it is chosen on —
+      // and the two lines under it say what is actually charged and when.
+      switcher: billingChoice, note: yearlyNote,
+      firstKey: yearly ? "upgrade.firstYear" : "upgrade.firstMonth",
       cta: (
         <>
           {plan === "pro" && currentPill}
-          {plan === null && skeleton(t("landing.pricing.proCta"), t("landing.pricing.pricePro"), true)}
-          {plan === "free" && (
-            <>
-              <CheckoutLink plan="pro" userId={userId} email={email} className={primaryClass}>
-                {t("landing.pricing.proCta")}
-              </CheckoutLink>
-              {/* The student under 18 and the person holding the card are
-                  usually not the same person, and until now this page had
-                  no way to get one to the other: both buttons above take
-                  *this* device to the form. The link already works from
-                  someone else’s phone — lib/checkout.ts attaches the
-                  buyer’s id to it and the webhook upgrades that account —
-                  so this exposes a capability rather than adding one.
-                  Only once the id is read: a payment link without it is a
-                  charge that lands on nobody, and it would leave the
-                  device in a message we cannot take back. */}
-              {userId && (
-                <CopyCheckoutLink plan="pro" userId={userId} email={email}
-                  label={t("upgrade.payer.copy")} copied={t("upgrade.payer.copied")}
-                  failed={t("upgrade.payer.failed")} note={t("upgrade.payer.note")} />
-              )}
-            </>
-          )}
+          {!signedOut && plan === null && skeleton(t("landing.pricing.proCta"), proPrice, true)}
+          {(signedOut || plan === "free") && buy("pro", proCta, primaryClass)}
           {offering && objections}
         </>
       ),
@@ -327,34 +459,13 @@ export default function UpgradePage() {
       name: t("landing.pricing.maxName"), price: t("landing.pricing.priceMax"),
       period: t("landing.pricing.perMonth"), desc: t("landing.pricing.maxDesc"),
       features: [t("landing.pricing.maxF1"), t("landing.pricing.maxF2"), t("landing.pricing.maxF3"), t("landing.pricing.maxF4"), t("landing.pricing.maxF5"), t("landing.pricing.maxF6"), t("landing.pricing.maxF7")],
-      highlight: false, paid: true,
+      highlight: featured("max"), paid: true,
       order: "order-2 sm:order-none", display: "flex",
       cta: (
         <>
           {plan === "max" && currentPill}
-          {plan === null && skeleton(t("landing.pricing.maxCta"), t("landing.pricing.priceMax"), false)}
-          {plan === "free" && (
-            <>
-              <CheckoutLink plan="max" userId={userId} email={email} className={ghostClass}>
-                {t("landing.pricing.maxCta")}
-              </CheckoutLink>
-              {/* The student under 18 and the person holding the card are
-                  usually not the same person, and until now this page had
-                  no way to get one to the other: both buttons above take
-                  *this* device to the form. The link already works from
-                  someone else’s phone — lib/checkout.ts attaches the
-                  buyer’s id to it and the webhook upgrades that account —
-                  so this exposes a capability rather than adding one.
-                  Only once the id is read: a payment link without it is a
-                  charge that lands on nobody, and it would leave the
-                  device in a message we cannot take back. */}
-              {userId && (
-                <CopyCheckoutLink plan="max" userId={userId} email={email}
-                  label={t("upgrade.payer.copy")} copied={t("upgrade.payer.copied")}
-                  failed={t("upgrade.payer.failed")} note={t("upgrade.payer.note")} />
-              )}
-            </>
-          )}
+          {!signedOut && plan === null && skeleton(t("landing.pricing.maxCta"), t("landing.pricing.priceMax"), false)}
+          {(signedOut || plan === "free") && buy("max", t("landing.pricing.maxCta"), ghostClass)}
           {/* Anybody already paying goes through the portal, which prorates
               what they've already paid — a second checkout charges twice for
               overlapping months. Same rule as the home toolkit and the walls.
@@ -378,9 +489,26 @@ export default function UpgradePage() {
           <NavLogo size={36} />
           <span className="truncate font-display text-lg font-bold">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
-          {t("review.dashboardNav")}
-        </Link>
+        {/* "My packs" is a promise, and since live#5 this page is read by
+            people who have none — it names a route the gate would bounce them
+            off. So the nav answers whoever is actually there: the app for a
+            session, the sign-in form for a reader who hasn't got one — with
+            this page carried on it, so signing in lands back on the prices
+            rather than on the dashboard — and
+            nothing at all while the read is still out, because a control that
+            changes what it says under the reader's thumb is worse than one
+            that arrives a tick late. tests/public-exits.test.ts carries the
+            /dashboard link as a reviewed exception for exactly this branch. */}
+        {userId && (
+          <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
+            {t("review.dashboardNav")}
+          </Link>
+        )}
+        {signedOut && (
+          <Link href={signInHref("/upgrade")} className="btn-ghost px-4 py-2 text-sm">
+            {t("common.signIn")}
+          </Link>
+        )}
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 sm:px-6 pb-24 pt-3 sm:pt-8">
@@ -397,9 +525,18 @@ export default function UpgradePage() {
               count is PLAN_CARDS's and the amount is the dictionary's own
               Pro price, the string tests/price-truth.test.ts already holds to
               PRICE_USD — so the sentence cannot say something the cards below
-              it do not. */}
+              it do not.
+
+              Which is why it takes `proPrice` and not the monthly label: the
+              billing toggle moves what the Pro card charges a month, and an
+              anchor pinned to the monthly figure would argue $7.99 against a
+              card reading $5.00 on the same screen. The sentence that compares
+              the price to an hour of tutoring should compare the price the
+              reader is actually looking at — and when they are looking at the
+              year, that is the smaller, better number. What the year really
+              bills, and when, is the line under the card. */}
           <p className="tnum mt-3 text-sm font-medium" style={{ color: S.text }}>
-            {t("upgrade.anchor", { cards: PLAN_CARDS.pro, price: t("landing.pricing.pricePro") })}
+            {t("upgrade.anchor", { cards: PLAN_CARDS.pro, price: proPrice })}
           </p>
         </div>
 
@@ -418,15 +555,17 @@ export default function UpgradePage() {
               <div className="order-1 sm:min-h-[10.5rem]">
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 className="text-lg font-semibold" style={{ color: S.text }}>{p.name}</h2>
-                  {p.highlight && (
+                  {p.key === "pro" && (
                     <span className="label" style={{ color: S.primary }}>{t("landing.pricing.mostPopular")}</span>
                   )}
                 </div>
+                {p.switcher}
                 <p className="mt-4 flex items-baseline gap-1.5">
                   <span className="font-display tnum text-3xl font-bold" style={{ color: S.text }}>{p.price}</span>
                   <span className="text-sm whitespace-nowrap" style={{ color: S.muted }}>{p.period}</span>
                 </p>
-                {p.paid && offering && discountLine(p.usd, p.price)}
+                {p.note}
+                {p.paid && offering && discountLine(p.usd, p.price, p.firstKey)}
                 <p className="mt-3 text-sm leading-relaxed" style={{ color: S.prose }}>{p.desc}</p>
               </div>
               {/* On a phone the list comes after the button — see the docblock. */}

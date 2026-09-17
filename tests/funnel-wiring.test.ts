@@ -161,16 +161,16 @@ test("every checkout branch reports, and none invents a price", () => {
   // nothing. The premise did not: every branch that opens a checkout counts it.
   // Both anchor branches — the new tab and the webview's same-tab — share one
   // `press`, which is the point of it being one.
-  assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email\);\s*\};/,
+  assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email, period\);\s*\};/,
     "the anchor branch opens a checkout nobody counted");
   assert.equal(CHECKOUT.match(/onClick=\{press\}/g)?.length, 2,
     "one of the two anchor branches opens a checkout nobody counted");
-  assert.match(CHECKOUT, /markUpgradeStarted\(\);\s*recordCheckout\(plan, user\.id, user\.email\);/,
+  assert.match(CHECKOUT, /markUpgradeStarted\(\);\s*recordCheckout\(plan, user\.id, user\.email, period\);/,
     "the click-resolve branch opens a checkout nobody counted");
   // The copy-the-link branch, which is the one a student with no card of their
   // own uses. It reports on the successful copy and only then: a clipboard that
   // refused produced nothing to pay with.
-  assert.match(CHECKOUT, /const ok = await copyText\(href\);[\s\S]*?\bif \(ok\) recordCheckout\(plan, userId, email\);/,
+  assert.match(CHECKOUT, /const ok = await copyText\(href\);[\s\S]*?\bif \(ok\) recordCheckout\(plan, userId, email, period\);/,
     "the copy-the-link branch opens a checkout nobody counted");
   assert.equal(CHECKOUT.match(/recordCheckout\(/g)?.length, 4,
     "a checkout branch was added or removed without the count here moving");
@@ -182,8 +182,17 @@ test("every checkout branch reports, and none invents a price", () => {
   // against Purchase for the same buyer, so the pair has to be computed the
   // same way or the funnel reads as a broken integration rather than a cheap
   // product. Still sourced from lib/plan.ts, still nothing typed.
-  assert.match(CHECKOUT, /value: firstPaymentUsd\(PRICE_USD\[plan\]\)/,
+  // `listPriceUsd(plan, billing)` and not the bare `PRICE_USD[plan]` this
+  // asked for until Pro could be bought by the year: a yearly button opens a
+  // yearly checkout, and reporting the monthly figure against it is the same
+  // mismatched pair, one billing period along. Still lib/plan.ts's number,
+  // still nothing typed here — and `billingFor` is what puts `period` back on
+  // the month wherever no yearly variant is configured, so the value and the
+  // href always describe the same purchase.
+  assert.match(CHECKOUT, /value: firstPaymentUsd\(listPriceUsd\(plan, billing\)\)/,
     "the checkout reports a price the buyer will not be charged, or one typed here");
+  assert.equal(CHECKOUT.match(/billingFor\(plan, billing\)/g)?.length, 2,
+    "a checkout branch picks its billing period without asking lib/checkout.ts whether it exists");
   assert.doesNotMatch(CHECKOUT, /value:\s*\d/, "a hardcoded price reached the ad account");
 });
 

@@ -85,9 +85,19 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     hrefs: ["/upload"],
     why: "the 'you already have an account' strip above the demo, which renders only once getSession has handed back an id",
   },
+  // /upgrade left PROTECTED_ROUTES (live#5), so the page a stranger can now
+  // read is walked like any other public page. Its one protected exit is the
+  // nav, and it is drawn from `userId` — the id the session read handed back —
+  // not from the optimistic "nobody has answered yet" state the cards render
+  // in. A reader without a session gets the sign-in link in its place.
+  "app/upgrade/page.tsx": {
+    hrefs: ["/dashboard"],
+    why: "the nav's 'My packs', rendered only once getUser has answered with a user id",
+  },
   "app/signed-in-home.tsx": {
-    // /upgrade twice: the desktop nav button and the mobile banner row, both
-    // rendered only when plan === "free" — a plan nobody has without a session.
+    // The two /upgrade links — the desktop nav button and the mobile banner
+    // row — are not exits any more: /upgrade is public, and this list is only
+    // about the ones that end at /auth.
     //
     // /upload three times, all inside the one hero button row and all mutually
     // exclusive at run time. dueCount > 0 renders the quiet "+ New pack" beside
@@ -96,7 +106,7 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     // "+ New pack" again. A reader sees one of them, the walk sees all three,
     // and every one of them hangs off dueCount and packsCount — two counts read
     // from the session's own library.
-    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upgrade", "/upgrade", "/upload", "/upload", "/upload"],
+    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upload", "/upload", "/upload"],
     why: "the signed-in home, which app/landing-page.tsx renders only when there is a session",
   },
 };

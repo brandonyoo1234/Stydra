@@ -1051,6 +1051,10 @@ const ko: Dictionary = {
     paymentTrust: "결제는 Lemon Squeezy가 안전하게 처리하며, 저희는 카드 번호를 전혀 볼 수 없습니다. 세금은 결제 시 계산됩니다. {terms} · {privacy}",
     firstMonth: "첫 달 {first} — {percent}% 할인, 결제 시 자동으로 적용됩니다.",
     discountLine: "첫 달 {percent}% 할인 — 결제 시 자동으로 적용됩니다.",
+    firstYear: "첫 해 {first} — {percent}% 할인, 결제 시 자동으로 적용됩니다.",
+    billingMonthly: "월 결제",
+    billingYearly: "연 결제",
+    yearlyNote: "일 년에 한 번 {total} 결제 — {percent}% 절약",
     freeStrip: "현재 무료 플랜입니다: 월 {packs}개의 학습 팩, 팩당 플래시카드 {cards}장.",
     payer: {
       copy: "결제 링크 복사",
@@ -1490,6 +1494,9 @@ const ko: Dictionary = {
       body: "지금 앱에 내장된 브라우저를 쓰고 있습니다. 여기서 만든 계정은 이 앱 안에서만 로그인이 유지돼요 — 나중에 평소 쓰는 브라우저에서 {host}를 열면 로그아웃된 상태로 보입니다. 지금 그쪽에서 열면 로그인이 그대로 유지됩니다.",
       how: "가장 쉬운 방법: 이 브라우저의 ⋯ 메뉴에 이 페이지를 평소 쓰는 브라우저로 여는 항목이 있어요. 아니면 아래 링크를 복사해서 그쪽에 붙여 넣으세요 — 언어도, 지금 보고 있는 페이지도 그대로 이어집니다:",
       copyLink: "링크 복사",
+      short: "앱 내장 브라우저에서 가입하고 있나요? {host}를 Safari나 Chrome에서도 열어 두세요. 그러지 않으면 그쪽에서는 로그아웃 상태입니다.",
+      returnHeading: "내 팩을 한 번에 열 수 있게",
+      returnBody: "지금은 앱 내장 브라우저이고, 이 세션은 앱과 함께 사라집니다. {host}를 Safari나 Chrome에서 열고 거기서 한 번만 로그인해 두세요 — 다시 올 때 내 팩이 그대로 기다리고 있습니다.",
     },
     try: {
       eyebrow: "무료 팩 한 개 — 가입도 카드도 없이",

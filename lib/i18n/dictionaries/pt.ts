@@ -963,6 +963,10 @@ const pt: Dictionary = {
     paymentTrust: "Os pagamentos são processados com segurança pela Lemon Squeezy — nunca vemos o número do seu cartão. Os impostos são calculados na finalização da compra. {terms} · {privacy}",
     firstMonth: "Primeiro mês {first} — {percent}% de desconto, aplicado automaticamente no checkout.",
     discountLine: "Primeiro mês com {percent}% de desconto — aplicado automaticamente no checkout.",
+    firstYear: "Primeiro ano {first} — {percent}% de desconto, aplicado automaticamente no checkout.",
+    billingMonthly: "Mensal",
+    billingYearly: "Anual",
+    yearlyNote: "{total} cobrados uma vez por ano — poupe {percent}%",
     freeStrip: "Está no Free: {packs} packs de estudo por mês, {cards} flashcards cada.",
     payer: {
       copy: "Copiar o link de pagamento",
@@ -1395,6 +1399,9 @@ const pt: Dictionary = {
       body: "Você está no navegador embutido de um app. Uma conta criada aqui só continua conectada dentro deste app — se depois abrir o {host} no seu navegador normal, vai aparecer desconectado. Abra lá agora e a sessão continua.",
       how: "Mais fácil: o menu ⋯ deste navegador tem uma opção para abrir a página no seu navegador normal. Ou copie o link abaixo e cole lá — ele mantém seu idioma e a página em que você está:",
       copyLink: "Copiar link",
+      short: "Criando conta no navegador de um app? Abra {host} também no Safari ou Chrome, senão lá você estará desconectado.",
+      returnHeading: "Deixe seus pacotes a um toque",
+      returnBody: "Você está no navegador integrado de um app, e esta sessão some junto com ele. Abra {host} no Safari ou Chrome e entre lá uma vez — seus pacotes vão estar esperando sempre que você voltar.",
     },
     try: {
       eyebrow: "Um pack grátis — sem cadastro, sem cartão",

@@ -92,19 +92,61 @@ export function googleSignInBlocked(userAgent: string | null | undefined): boole
 /** Where the dismissal of the "open in your browser" line is remembered. */
 export const BROWSER_HINT_DISMISS_KEY = "stydra-browser-hint-dismissed";
 
-/** True once the visitor has closed the hint. A blocked read is not a dismissal. */
-export function browserHintDismissed(): boolean {
+/**
+ * A second key, for the version of the hint a signed-in student sees.
+ *
+ * One key would have been tidier and wrong. The signed-out line and the
+ * signed-in one are not the same message twice: the first says an account made
+ * here will not follow you out of the app, the second says the account you now
+ * have is reachable from a real browser and here is how. Somebody who waved
+ * away the first on the signup page — the likeliest thing to do with advice
+ * about browsers when you are trying to sign up — would then never be shown
+ * the second, which is the one that decides whether they ever come back.
+ *
+ * Both dismissals still stick forever within their own half.
+ */
+export const BROWSER_HINT_RETURN_DISMISS_KEY = "stydra-browser-hint-return-dismissed";
+
+function closed(key: string): boolean {
   try {
-    return !!localStorage.getItem(BROWSER_HINT_DISMISS_KEY);
+    return !!localStorage.getItem(key);
   } catch {
     return false; // private mode
   }
 }
 
-export function rememberBrowserHintDismissed(): void {
+function remember(key: string): void {
   try {
-    localStorage.setItem(BROWSER_HINT_DISMISS_KEY, "1");
+    localStorage.setItem(key, "1");
   } catch {
     /* private mode — it comes back next load, which is the harmless way to be wrong */
   }
+}
+
+/**
+ * A pair each, rather than one pair taking the key.
+ *
+ * tests/user-scope.test.ts traces every `localStorage` call back to the string
+ * it uses, and can only do that when the key at the call is a literal or a
+ * constant. A key handed in from another file is a key it has to give up on —
+ * which is the right thing for it to do, and the reason the two names are
+ * spelled out here instead.
+ */
+
+/** True once the visitor has closed the hint. A blocked read is not a dismissal. */
+export function browserHintDismissed(): boolean {
+  return closed(BROWSER_HINT_DISMISS_KEY);
+}
+
+export function rememberBrowserHintDismissed(): void {
+  remember(BROWSER_HINT_DISMISS_KEY);
+}
+
+/** The same, for the strip a signed-in student sees. */
+export function browserHintReturnDismissed(): boolean {
+  return closed(BROWSER_HINT_RETURN_DISMISS_KEY);
+}
+
+export function rememberBrowserHintReturnDismissed(): void {
+  remember(BROWSER_HINT_RETURN_DISMISS_KEY);
 }

@@ -5,7 +5,12 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
-import { browserHintDismissed, rememberBrowserHintDismissed } from "@/lib/webview";
+import {
+  browserHintDismissed,
+  browserHintReturnDismissed,
+  rememberBrowserHintDismissed,
+  rememberBrowserHintReturnDismissed,
+} from "@/lib/webview";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { urlWithLangParam } from "@/lib/i18n/config";
@@ -66,7 +71,30 @@ function shownLink(url: string): string {
   }
 }
 
-export function BrowserHint() {
+/**
+ * Which of the three jobs this strip is doing on the page that drew it.
+ *
+ * `full` is the original and still the default: the four-line panel above a
+ * demo, explaining the webview before anybody has spent anything on it.
+ *
+ * `line` is the same warning with the explanation taken out, for a page where
+ * the strip is not the point. /auth led with the full panel, so an advert's
+ * visitor — 77% of them arriving from Instagram — opened the signup form and
+ * read a paragraph about browsers before reading the heading. The fix is not
+ * to hide it: it is to let them sign up first and say it underneath, in one
+ * sentence, where it is advice rather than an obstacle.
+ *
+ * `return` is the other half of the same problem and the one that costs the
+ * most. A student who signed up inside the webview has an account whose
+ * session lives in Instagram's cookie jar; the install prompt is suppressed
+ * there (lib/install-boot.ts), so there is no icon either, and coming back
+ * tomorrow in Safari means remembering a password they typed inside Instagram.
+ * Nothing signed-in ever told them. So the home screen says it once, in the
+ * language of getting back in rather than of staying signed in.
+ */
+export type BrowserHintVariant = "full" | "line" | "return";
+
+export function BrowserHint({ variant = "full" }: { variant?: BrowserHintVariant } = {}) {
   const { t, locale } = useI18n();
   const inApp = useInAppBrowser();
   const [dismissed, setDismissed] = useState(false);
@@ -74,9 +102,12 @@ export function BrowserHint() {
   const [href, setHref] = useState("");
   const copyTimer = useRef<number | null>(null);
 
+  // The signed-in strip keeps its own dismissal — `lib/webview.ts` says why.
+  const ownDismissal = variant === "return";
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- both reads need a browser; neither exists on the server
-    setDismissed(browserHintDismissed());
+    setDismissed(ownDismissal ? browserHintReturnDismissed() : browserHintDismissed());
     // The address bar is hidden in a webview, so this is the only place the
     // visitor can see what they would be opening. Whole URL, not a tidied
     // one: the query string is what keeps the pasted page in their language,
@@ -94,9 +125,24 @@ export function BrowserHint() {
     // `locale` in the deps and not just on mount: the provider restores the
     // reader's language *after* the first render, so a link built once at mount
     // is a link that says `lang=en` to everyone.
-  }, [locale]);
+  }, [locale, ownDismissal]);
 
   if (!inApp || dismissed) return null;
+
+  // One sentence and one button when the strip is not what the page is for;
+  // the whole panel otherwise. The heading is still the region's accessible
+  // name in every variant — a landmark with no name is worse than a quiet one.
+  //
+  // The variant is read into booleans first and the keys chosen from those,
+  // rather than comparing `variant` inside the `t()` argument: tests/i18n-vars
+  // reads the key straight out of the source, and a `"return"` sitting in the
+  // same parentheses reads to it as a third sentence being printed.
+  const detailed = variant !== "line";
+  const returning = variant === "return";
+  const heading = t(returning ? "growth.webview.returnHeading" : "growth.webview.heading");
+  const body = t(returning ? "growth.webview.returnBody"
+    : detailed ? "growth.webview.body"
+    : "growth.webview.short", { host: SITE_HOST });
 
   async function copyLink() {
     reportCopy(copyTimer, setCopied, (await copyText(href)) ? "ok" : "failed");
@@ -104,37 +150,46 @@ export function BrowserHint() {
 
   function dismiss() {
     setDismissed(true);
-    rememberBrowserHintDismissed();
+    if (ownDismissal) rememberBrowserHintReturnDismissed();
+    else rememberBrowserHintDismissed();
   }
 
   return (
     <div
       role="region"
-      aria-label={t("growth.webview.heading")}
-      className="panel mx-auto mb-4 max-w-3xl px-4 py-3"
+      aria-label={heading}
+      // Margin follows the placement, which follows the variant: the panel
+      // sits above what the page is for, the line sits below it.
+      className={`panel mx-auto ${detailed ? "mb-4" : "mt-8"} max-w-3xl px-4 py-3`}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold" style={{ color: S.text }}>
-            {t("growth.webview.heading")}
-          </p>
-          <p className="mt-1 text-sm leading-snug" style={{ color: S.prose }}>
-            {t("growth.webview.body", { host: SITE_HOST })}
+          {detailed && (
+            <p className="text-sm font-semibold" style={{ color: S.text }}>
+              {heading}
+            </p>
+          )}
+          <p className={`${detailed ? "mt-1" : ""} text-sm leading-snug`} style={{ color: S.prose }}>
+            {body}
           </p>
           {/* The easy route first — each of these webviews has a menu item
               that opens the page in the real browser — and the copy as the
               fallback for anyone who cannot find it. */}
-          <p className="mt-2 text-sm leading-snug" style={{ color: S.prose }}>
-            {t("growth.webview.how")}
-          </p>
+          {detailed && (
+            <p className="mt-2 text-sm leading-snug" style={{ color: S.prose }}>
+              {t("growth.webview.how")}
+            </p>
+          )}
           {/* The fallback's fallback, and the reason the copy button is
               allowed to fail honestly: whatever the clipboard does, the page
               being offered is named on screen. Shortened for reading, whole
               in `title` for anything that can show it — `shownLink` above
               says why. */}
-          <p className="mono mt-2 break-all text-xs" title={href} style={{ color: S.accent }}>
-            {shownLink(href)}
-          </p>
+          {detailed && (
+            <p className="mono mt-2 break-all text-xs" title={href} style={{ color: S.accent }}>
+              {shownLink(href)}
+            </p>
+          )}
         </div>
         <button
           onClick={dismiss}

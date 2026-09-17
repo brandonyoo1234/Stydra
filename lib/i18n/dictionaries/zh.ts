@@ -932,6 +932,10 @@ const zh: Dictionary = {
     paymentTrust: "付款由 Lemon Squeezy 安全处理——我们永远看不到你的卡号。税费在结账时计算。{terms} · {privacy}",
     firstMonth: "首月 {first}——立减 {percent}%，结账时自动应用。",
     discountLine: "首月立减 {percent}%——结账时自动应用。",
+    firstYear: "首年 {first}——立减 {percent}%，结账时自动应用。",
+    billingMonthly: "按月",
+    billingYearly: "按年",
+    yearlyNote: "{total}，每年支付一次——省 {percent}%",
     freeStrip: "你正在使用免费方案：每月 {packs} 个学习包，每包 {cards} 张卡片。",
     payer: {
       copy: "复制付款链接",
@@ -1345,6 +1349,9 @@ const zh: Dictionary = {
       body: "你现在用的是应用内置的浏览器。在这里注册的账号只会在这个应用里保持登录——之后在你平时用的浏览器里打开 {host}，会是未登录状态。现在就在那里打开，登录就会保留。",
       how: "最简单的办法：这个浏览器的 ⋯ 菜单里有一项可以用你平时的浏览器打开本页。或者复制下面的链接，粘贴到那里打开——链接会保留你的语言和你当前所在的页面：",
       copyLink: "复制链接",
+      short: "在应用内置浏览器里注册？也请在 Safari 或 Chrome 中打开 {host}，否则在那里你会处于未登录状态。",
+      returnHeading: "让你的学习包随时点开",
+      returnBody: "你现在用的是应用内置浏览器，这个登录状态会随它一起消失。在 Safari 或 Chrome 中打开 {host} 并登录一次——以后随时回来，你的学习包都在。",
     },
     try: {
       eyebrow: "免费一个学习包——不用注册，不用绑卡",

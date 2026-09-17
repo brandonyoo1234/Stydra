@@ -13,6 +13,7 @@ import { ProgressRing } from "@/components/ProgressRing";
 import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import PendingPackBanner from "@/components/PendingPackBanner";
+import { BrowserHint } from "@/components/BrowserHint";
 import { useScrolled } from "@/lib/use-scrolled";
 import LoadFailed from "@/components/LoadFailed";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
@@ -454,6 +455,18 @@ export default function SignedInHome({
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-6 pb-24 pt-8">
+        {/* The one thing this screen can say that changes whether there is a
+            second visit. Three quarters of paid traffic arrives inside
+            Instagram's browser, and a session made in there lives in that
+            app's cookie jar: it is thrown away when the app closes, the
+            install prompt is suppressed so there is no icon either, and
+            nothing signed-in has ever mentioned it. Twenty-five of the
+            thirty-seven people who have built a pack built exactly one and
+            never came back — this is the half of that we can actually do
+            something about, said once, dismissibly, to the only people it
+            applies to. Renders nothing in a real browser. */}
+        <BrowserHint variant="return" />
+
         {/* Greeting */}
         <div className="mb-8">
           <p className="text-sm mb-1.5" style={{ color: S.muted }}>{dateStr}</p>

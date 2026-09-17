@@ -32,8 +32,25 @@
 export const PROTECTED_ROUTES = [
   "/dashboard", "/deepdive", "/friends", "/knowledge", "/leaderboard",
   "/notes", "/onboarding", "/pack", "/podcast", "/profile", "/quiz",
-  "/review", "/settings", "/solve", "/upgrade", "/upload", "/voice-tutor", "/weak-spots",
+  "/review", "/settings", "/solve", "/upload", "/voice-tutor", "/weak-spots",
 ];
+
+/*
+ * /upgrade is deliberately not on that list any more (live#5). It was, and it
+ * is the only page in this product that names a price with a button under it:
+ * every stranger an advert paid for, every classmate a pack was shared with
+ * and every reader who simply wanted to know what it costs was bounced to a
+ * sign-in form instead of shown the prices. A pricing page that requires an
+ * account to read is a pricing page nobody reads.
+ *
+ * Nothing on it needs a session to render — the cards are the landing page's
+ * own table — and the two controls that do need one say so: the checkout links
+ * become "create an account" links carrying the plan that was pressed, because
+ * lib/checkout.ts hangs the buyer's id on the URL and a checkout opened by
+ * nobody is a payment that lands on nobody. It keeps its `robots: index:false`
+ * layout: reachable is not the same as indexed, and the public pricing story
+ * for a search engine is still the table on /#pricing.
+ */
 
 /** Whether opening `pathname` without a session ends at /auth. */
 export function needsSession(pathname: string) {
