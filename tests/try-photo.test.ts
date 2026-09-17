@@ -92,7 +92,7 @@ test("a photo declared past the bound is refused before it is read", async () =>
     const request = headerOnly(declared);
     const res = await POST(request);
     assert.equal(res.status, 413, `content-length ${declared} was not refused`);
-    assert.equal(await code(res), "file_too_large");
+    assert.equal(await code(res), "photo_too_large");
     assert.equal(request.bodyUsed, false, `the body was buffered for content-length ${declared}`);
   }
 });
@@ -158,8 +158,14 @@ test("every refusal is one the page can say, in every locale", async () => {
     // `translator` returns the key itself when it resolves to nothing, so a
     // dotted path coming back out is a dictionary entry that does not exist.
     assert.doesNotMatch(said, /^[a-z]+(?:\.[a-zA-Z]+)+$/, `${failure.code} rendered a key, not a sentence`);
+    // And every hole in it was filled. `interpolate` leaves a placeholder it
+    // was given no value for exactly as written, so this is what tells a
+    // sentence apart from one that reads "“{name}” is too large" — which is
+    // what the oversized-photo refusal said to every visitor until the code it
+    // answers with was the one whose sentence asks only for the limit.
+    assert.doesNotMatch(said, /\{[a-zA-Z]+\}/, `${failure.code} reaches the visitor with an unfilled placeholder`);
   }
-  assert.deepEqual(seen, ["file_too_large", "no_image", "unsupported_image", "demo_unavailable"]);
+  assert.deepEqual(seen, ["photo_too_large", "no_image", "unsupported_image", "demo_unavailable"]);
 });
 
 // ── what a failure costs ───────────────────────────────────────────────────

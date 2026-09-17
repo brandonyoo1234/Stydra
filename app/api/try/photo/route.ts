@@ -46,8 +46,17 @@ export async function POST(request: Request) {
   if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
     return Response.json(
       {
-        error: `That photo is too large. Keep it under ${MAX_IMAGE_MB} MB.`,
-        code: "file_too_large",
+        // `photo_too_large`, not `file_too_large`: that one's sentence is
+        // "“{name}” is too large", and at this point nothing has been parsed,
+        // so there is no name to put in it. `vars` without a `name` left the
+        // hole standing, and interpolate() prints an unfilled hole literally —
+        // every visitor whose photo was over the cap was told
+        // "“{name}” is too large", in all ten languages. This is the same code
+        // and the same sentence /api/solve answers with, and it asks for the
+        // limit alone. The per-file check further down does have the name and
+        // keeps the other code.
+        error: `That photo is too large. Keep it under ${MAX_IMAGE_MB} MB — a normal phone photo of one page is well within that.`,
+        code: "photo_too_large",
         vars: { limit: MAX_IMAGE_MB },
       },
       { status: 413 },
