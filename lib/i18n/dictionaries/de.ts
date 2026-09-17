@@ -48,7 +48,7 @@ const de: Dictionary = {
       one: "Du hast schon {count} Set erstellt — du bist im Flow",
       other: "Du hast schon {count} Sets erstellt — du bist im Flow",
     },
-    body: "Pro nimmt dem KI-Tutor das Monatslimit und bringt Deep-Dive-Artikel, {cards} Karten pro Set und unbegrenzte Lernpakete — alles, um schneller zu lernen.",
+    body: "Aus denselben Notizen baut Pro {cards} Karten, nimmt dem KI-Tutor das Monatslimit und bringt Vertiefungsartikel — alles, um schneller zu lernen.",
     cta: "Auf Pro upgraden — 7,99 $/Monat",
     later: "Vielleicht später",
     lastFreePack: "Das ist dein letztes kostenloses Set in diesem Monat.",

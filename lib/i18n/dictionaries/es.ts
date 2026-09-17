@@ -48,7 +48,7 @@ const es: Dictionary = {
       one: "Ya has creado {count} mazo — llevas buen ritmo",
       other: "Ya has creado {count} mazos — llevas buen ritmo",
     },
-    body: "Pro quita el límite mensual del tutor de IA y añade artículos a fondo, {cards} tarjetas por mazo y packs ilimitados — todo para estudiar más rápido.",
+    body: "Con los mismos apuntes, Pro crea {cards} tarjetas, quita el límite mensual del tutor de IA y añade artículos en profundidad — todo para estudiar más rápido.",
     cta: "Pasar a Pro — 7,99 $/mes",
     later: "Quizá más tarde",
     lastFreePack: "Este es tu último mazo gratis de este mes.",

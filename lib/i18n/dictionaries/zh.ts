@@ -42,7 +42,7 @@ const zh: Dictionary = {
   },
   nudge: {
     heading: { other: "你已经建了 {count} 个卡包 — 状态正好" },
-    body: "Pro 取消 AI 导师的每月上限，另加深度文章、每个卡包 {cards} 张闪卡以及无限学习包 — 让你学得更快。",
+    body: "同样的笔记，Pro 能做出 {cards} 张卡片，取消 AI 导师的每月上限，还有深度文章 — 让你学得更快。",
     cta: "升级到 Pro — $7.99/月",
     later: "以后再说",
     lastFreePack: "这是你本月最后一个免费卡包。",

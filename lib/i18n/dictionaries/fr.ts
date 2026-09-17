@@ -48,7 +48,7 @@ const fr: Dictionary = {
       one: "Vous avez créé {count} paquet — vous êtes lancé",
       other: "Vous avez créé {count} paquets — vous êtes lancé",
     },
-    body: "Pro supprime la limite mensuelle du tuteur IA, avec en plus des articles approfondis, {cards} cartes par paquet et des packs illimités — tout pour réviser plus vite.",
+    body: "À partir des mêmes notes, Pro crée {cards} cartes, supprime la limite mensuelle du tuteur IA et ouvre les articles approfondis — tout pour réviser plus vite.",
     cta: "Passer à Pro — 7,99 $/mois",
     later: "Peut-être plus tard",
     lastFreePack: "C’est votre dernier paquet gratuit ce mois-ci.",
