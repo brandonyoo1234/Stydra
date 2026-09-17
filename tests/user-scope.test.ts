@@ -92,6 +92,13 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // unscoped, the second person to sign up on a borrowed phone is silently
   // counted as already registered and the event that pays for the ad is lost.
   "stydra-registered": "PER_USER",
+  // The exam date given at onboarding, held until /upload has a pack to hang
+  // it on — `exam_dates` is keyed (user_id, pack_id), so there is nowhere to
+  // put it before the first pack exists. Written behind the sign-in gate, so
+  // there is always a name to scope it with, and it must be scoped: on the
+  // school computer this is the one carried value that would silently rewrite
+  // the next student's countdown and study plan with somebody else's deadline.
+  "stydra-exam-intent": "PER_USER",
 
   // The browser's, the tab's, or the not-yet-signed-up visitor's.
   "stydra-theme": "DEVICE",
