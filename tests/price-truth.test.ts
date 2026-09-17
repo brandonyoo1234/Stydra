@@ -32,6 +32,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PLANS, PRICE_USD, PLAN_CONTRACT, statePrice, type Plan } from "../lib/plan";
 import { DISCOUNT_CODE, DISCOUNT_PERCENT } from "../lib/checkout";
+import { launchPriceLabel } from "../lib/launch-price";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import { formatNumber } from "../lib/i18n/format";
 import { src } from "./source-scan";
@@ -452,4 +453,35 @@ test("the discounted price is nowhere typed down — not in the page, not in a d
   assert.match(page, /DISCOUNT_PERCENT/, "the upgrade page stopped reading the discount");
   assert.match(page, /PRICE_USD/, "the upgrade page stopped reading the price");
   assert.match(page, /upgrade\.firstMonth/, "the first-payment sentence left the card");
+});
+
+test("the homepages print the same first payment the upgrade page does", () => {
+  // live#14: the launch discount is stated on the homepage's Pro card too, a
+  // screen before anyone has signed up. lib/launch-price.ts is that line's rule
+  // and has to be this file's rule — at the discount configured now, at none,
+  // and at a few it could be switched to.
+  for (const percent of [0, 15, DISCOUNT_PERCENT, 50]) {
+    for (const locale of LOCALES) {
+      for (const plan of PLANS.filter((p) => PRICE_USD[p] > 0)) {
+        const label = labelOf(locale, PRICE_KEY[plan]);
+        assert.equal(
+          launchPriceLabel(PRICE_USD[plan], label, percent), firstPaymentSpec(PRICE_USD[plan], label, percent),
+          `${locale} ${plan} at ${percent}%`,
+        );
+      }
+    }
+  }
+  assert.equal(launchPriceLabel(PRICE_USD.pro, labelOf("en", PRICE_KEY.pro), 0), null, "no discount, no line");
+
+  for (const file of ["app/landing-page.tsx", "components/LocalizedLanding.tsx"]) {
+    const code = withoutComments(src(file));
+    for (const plan of PLANS.filter((p) => PRICE_USD[p] > 0)) {
+      const discounted = (Math.round(PRICE_USD[plan] * (100 - DISCOUNT_PERCENT)) / 100).toFixed(2);
+      assert.ok(!code.includes(discounted), `${file} types ${discounted} instead of computing it`);
+    }
+    assert.match(code, /launchPriceLabel\(/, `${file} stopped computing the Pro card's first payment`);
+    assert.match(code, /PRICE_USD\.pro/, `${file} stopped reading the Pro price`);
+    assert.match(code, /DISCOUNT_PERCENT/, `${file} stopped reading the discount`);
+    assert.match(code, /upgrade\.firstMonth/, `${file} stopped saying what the discount is`);
+  }
 });
