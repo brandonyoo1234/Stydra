@@ -390,9 +390,9 @@ const PLAN_UNMETERED: Record<Plan, readonly string[]> = {
  * paid plans in Lemon Squeezy, so no plan is sold on a trial any more. The
  * badge, the CTA and the Terms all derive from this table, which is why the
  * removal is three numbers here and not twenty sentences in ten languages.
- * lib/subscription.ts still counts `on_trial` among the statuses entitled to
- * the paid tier — a defensive read of whatever the checkout reports, not a
- * promise the app makes.
+ * lib/subscription.ts dropped `on_trial` from the statuses entitled to the paid
+ * tier when the trials went (its `LIVE` is `active` and `past_due`), so there is
+ * no longer a defensive read here to describe.
  *
  * It lives here, with the prices and the quotas, and both screens read it.
  * Outside the `PLAN_` prefix, like `FAIR_USE_HEADROOM` and for the same reason:
