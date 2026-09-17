@@ -320,7 +320,7 @@ const en = {
       riskBody: "Not for you? Email us within 7 days of your first payment for a full refund. Cancel any time from your account — your plan runs to the end of the period you’ve paid for.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
       freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition & recall practice — type it from memory, graded on meaning", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
-      freeF7: "Export to Anki or Quizlet", freeF8: "10 AI tutor replies a month",
+      freeF7: "Export to Anki or Quizlet", freeF8: "10 AI tutor replies a month", freeFirstPack: "Your first pack is built at full Pro size — {cards} cards",
       proName: "Pro", proDesc: "Unlimited packs and an AI tutor that knows your own notes.", proCta: "Get Pro",
       proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you’ve studied",
       maxName: "Max", maxDesc: "Every feature, with our highest limits — including 7 audio recaps a month.", maxCta: "Get Max",

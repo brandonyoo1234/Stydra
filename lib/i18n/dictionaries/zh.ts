@@ -249,7 +249,7 @@ const zh: Dictionary = {
       riskBody: "不适合你？在首次付款后 7 天内给我们发邮件，即可全额退款。随时可在你的账号里取消——方案在已付费的周期结束前持续有效。",
       freeName: "免费", freeDesc: "试用系统所需的一切。", freeCta: "开始使用",
       freeF1: "每月 3 个学习包", freeF2: "每包 10 张卡片", freeF3: "带解析的测验、学习指南和关键概念", freeF4: "间隔重复与回忆练习——凭记忆写出，按意思判分", freeF5: "分享学习包、好友与排行榜", freeF6: "每月 5 次拍照解题",
-      freeF7: "可导出到 Anki 或 Quizlet", freeF8: "每月 10 次 AI 导师作答",
+      freeF7: "可导出到 Anki 或 Quizlet", freeF8: "每月 10 次 AI 导师作答", freeFirstPack: "首个学习包按 Pro 完整规格生成——{cards} 张抽认卡",
       proName: "Pro", proDesc: "无限学习包，外加一位了解你笔记的 AI 导师。", proCta: "开通 Pro",
       proF1: "免费版的全部，另加：", proF2: "每包 25 张抽认卡", proF3: "无限学习包", proF4: "每月 40 次拍照解题", proF5: "AI 导师作答不限次——文字随处可用，实时语音需 Safari 或 Chrome", proF6: "你学过的任何主题的深度文章",
       maxName: "Max", maxDesc: "全部功能与最高用量——包括每月 7 次音频回顾。", maxCta: "开通 Max",
