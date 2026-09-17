@@ -578,12 +578,9 @@ export default function SettingsPage() {
         // deleted, with the portal link while the row holding it still exists.
         const refused = await readApi(res);
         setDeletingAccount(false);
-        if (!refused.ok && refused.code === "cancel_billing_first") {
-          setBillingLink(manageUrlIn(refused.body) ?? managePlanUrl(portalUrl));
-          setDeleteMsg({ type: "error", key: "settings.cancelBillingFirst" });
-          return;
-        }
-        setDeleteMsg({ type: "error", key: "settings.deleteFailed" });
+        const billing = !refused.ok && refused.code === "cancel_billing_first";
+        if (billing) setBillingLink(manageUrlIn(refused.body) ?? managePlanUrl(portalUrl));
+        setDeleteMsg({ type: "error", key: billing ? "settings.cancelBillingFirst" : "settings.deleteFailed" });
         return;
       }
       // The rows and the avatar are gone; this is the copy the route has no
@@ -1127,7 +1124,11 @@ export default function SettingsPage() {
               {deleteMsg && (
                 <p role="alert" className="text-xs" style={{ color: "#F87171" }}>
                   {t(deleteMsg.key, deleteMsg.vars)}
-                  {deleteMsg.key === "settings.cancelBillingFirst" && billingLink && (
+                  {/* Once the refusal has been shown, the link and the way
+                      past it stay beside whatever the deletion says next: the
+                      retry is still the acknowledged press, and the plan is
+                      still paid as far as the server knows. */}
+                  {billingLink && (
                     <>
                       {" "}
                       <NewTabLink href={billingLink} className="underline underline-offset-4" style={{ color: S.accent }}>

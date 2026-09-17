@@ -484,13 +484,16 @@ test("the screen that shows a subscription reads the row the same way the paywal
  * rows, one of them wearing the "You" badge, under medals and ranks that were
  * perfectly real.
  *
- * Ten callers take the error and four drop it. The four each had a comment
+ * Eleven callers take the error and four drop it. The four each had a comment
  * saying why, which is a convention rather than a guard, so the callers are
  * counted out of the tree instead: the census below pins what this rule can
- * see, and the exemptions pin what it lets through. A fifteenth caller cannot
+ * see, and the exemptions pin what it lets through. A sixteenth caller cannot
  * join either set by being new.
  */
 const TAKES_THE_ERROR = [
+  // Account deletion reads the plan before it deletes anything, and a failed
+  // read refuses with cancel_billing_first rather than passing as free.
+  "app/api/delete-account/route.ts",
   // The dashboard's greeting still falls back to the email local-part on a
   // failed read, which is cosmetic; the value with money on it is the plan
   // the upgrade nudge reads off the same row, and that goes null — the one

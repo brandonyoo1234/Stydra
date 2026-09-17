@@ -36,21 +36,20 @@ export async function POST(req: Request) {
   // shown this refusal: a subscription cancelled but still inside its paid
   // period keeps `plan` until it ends, and no column tells it apart from one
   // that renews. The body is optional; an unreadable one is no acknowledgement.
-  const billing = await readProfile<{ plan?: string | null; customer_portal_url?: string | null }>(
-    admin,
-    uid,
-    "plan, customer_portal_url",
-  );
-  if (billing.error) {
-    console.error(`[delete-account] couldn't read the plan for ${uid}: ${billing.error.message}`);
+  const { row: billing, error: billingError } = await readProfile<{
+    plan?: string | null;
+    customer_portal_url?: string | null;
+  }>(admin, uid, "plan, customer_portal_url");
+  if (billingError) {
+    console.error(`[delete-account] couldn't read the plan for ${uid}: ${billingError.message}`);
   }
-  const plan = billing.error ? null : billing.row?.plan || "free";
+  const plan = billingError ? null : billing?.plan || "free";
   if (billingOutlivesDeletion(plan) && !billingSettledIn(await req.json().catch(() => null))) {
     return NextResponse.json(
       {
         error: "Cancel billing before deleting the account.",
         code: "cancel_billing_first",
-        manageUrl: managePlanUrl(billing.row?.customer_portal_url),
+        manageUrl: managePlanUrl(billing?.customer_portal_url),
       },
       { status: 409 },
     );
