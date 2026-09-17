@@ -30,6 +30,7 @@ import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
 import { wroteNothing } from "@/lib/wrote";
 import { newShareId, writeShareId } from "@/lib/share-link";
+import { track } from "@/lib/pixel-boot";
 import { cardsToCsv, downloadFile, exportFilename, CSV_BOM } from "@/lib/export";
 import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/lib/pack-invite";
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
@@ -1676,6 +1677,9 @@ function PackScreen({ id }: { id: string }) {
         return;
       }
       setShareUrl(`${window.location.origin}/share/${shareId}`);
+      // Once the link resolves, the same moment the sharer is shown it. The
+      // reader's end is `share_saved` in app/share/[share_id]/SharePackView.tsx.
+      track("share_created", { userId: userId ?? undefined });
     } finally {
       setSharing(false);
     }

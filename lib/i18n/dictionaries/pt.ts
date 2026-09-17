@@ -594,11 +594,6 @@ const pt: Dictionary = {
     // "compartilhado", então o plural precisa dizer "compartilhados". Nem o
     // tipo Dictionary nem o teste de placeholders enxergam isso — as duas
     // formas são strings válidas com {count}.
-    gateMeta: {
-      one: "{count} cartão · compartilhado com você no Stydra",
-      other: "{count} cartões · compartilhados com você no Stydra",
-    },
-    gateBlurb: "Entre para ver este baralho. Criar uma conta grátis leva cerca de 30 segundos — sem cartão — e você pode estudar este baralho e criar os seus.",
     createFreeAccount: "Criar conta grátis",
     logIn: "Entrar",
     flashcardCount: { one: "{count} cartão", other: "{count} cartões" },

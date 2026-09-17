@@ -161,8 +161,9 @@ test("the shared pack sends the classmate back to the pack", () => {
   const source = publicModules().get("app/share/[share_id]/SharePackView.tsx");
   assert.ok(source, "the share view is no longer reachable by a signed-out reader");
   // Two strings for all four exits, both built from the same `backHere`: the
-  // nav and the gate's "Create free account" carry the signup mark, the gate's
-  // "Log in" and the push from a save whose session lapsed do not. Which mark
+  // nav and the signed-out save panel's "Create free account" carry the signup
+  // mark, the panel's "Log in" and the push from a save whose session lapsed do
+  // not. Which mark
   // an exit wears is tests/auth-label-matches-intent.test.ts; what this counts
   // is that no exit spells its own destination a third time. Three of them
   // carried the pack and the fourth was the loudest, which is what a second

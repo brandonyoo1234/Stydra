@@ -594,11 +594,6 @@ const fr: Dictionary = {
     // « partagée », donc le pluriel doit dire « partagées ». Ni le type
     // Dictionary ni le test de placeholders ne voient ça — les deux formes
     // sont des chaînes valides contenant {count}.
-    gateMeta: {
-      one: "{count} carte · partagée avec vous sur Stydra",
-      other: "{count} cartes · partagées avec vous sur Stydra",
-    },
-    gateBlurb: "Connectez-vous pour voir ce paquet. Créer un compte gratuit prend environ 30 secondes — sans carte bancaire — et vous pourrez réviser ce paquet et créer les vôtres.",
     createFreeAccount: "Créer un compte gratuit",
     logIn: "Se connecter",
     flashcardCount: { one: "{count} carte", other: "{count} cartes" },

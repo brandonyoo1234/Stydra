@@ -139,11 +139,12 @@ test("the corpus reaches every counted key in every locale", () => {
   // maxTrial badges (see tests/trial-length.test.ts). 40 until 2026-09-04,
   // when the funnel round added four more counted sentences to the paid path:
   // auth.claimSubtitle, upload.proWouldMake, growth.try.saveHeading and
-  // growth.try.footnote. The corpus finds them on its own — `countedKeys`
+  // growth.try.footnote. 44 until share.gateMeta went with the sign-in wall
+  // shared packs no longer show. The corpus finds them on its own — `countedKeys`
   // walks en.ts — so this number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 44, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 43, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

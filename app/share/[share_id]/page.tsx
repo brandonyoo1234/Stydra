@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache } from "react";
 import { readSharedPack } from "@/lib/shared-pack";
 import { canonicalUrl } from "@/lib/public-pages";
 import { packName } from "@/lib/pack-name";
@@ -14,6 +16,15 @@ import SharePackView from "./SharePackView";
  * core free, product-led acquisition loop (students share with classmates who
  * need exactly this material). The OG image is generated in opengraph-image.tsx.
  */
+
+/**
+ * One read of the pack per request, shared by the metadata and the page.
+ *
+ * Both need it — the metadata to name the pack, the page to answer a dead link
+ * with a real 404 — and `readSharedPack` goes through supabase-js rather than a
+ * bare `fetch`, so nothing memoizes it for us.
+ */
+const readShare = cache((shareId: string) => readSharedPack("share-page", shareId));
 
 export async function generateMetadata({
   params,
@@ -36,7 +47,7 @@ export async function generateMetadata({
   // Packs are owner-only under RLS, so the anon key can't see them — the read in
   // lib/shared-pack.ts uses the service role (server-only; it never reaches the
   // client).
-  const result = await readSharedPack("share-meta", share_id);
+  const result = await readShare(share_id);
 
   // The root layout appends " · Stydra", so these titles must not say it again.
   //
@@ -54,8 +65,8 @@ export async function generateMetadata({
       title: neutral,
       description: blurb,
       // See the note in app/robots.ts: crawlers must be able to FETCH this
-      // page — that is what renders the preview in a group chat — but they
-      // must not index a page whose body is a sign-in wall.
+      // page — that is what renders the preview in a group chat — but a
+      // student's shared notes are not this site's pages to put in an index.
       robots: { index: false, follow: true },
       alternates: { canonical: path },
       openGraph: { title: neutral, description: blurb, url: canonicalUrl(path), siteName: "Stydra" },
@@ -78,9 +89,8 @@ export async function generateMetadata({
     return {
       title: gone,
       description: pitch,
-      // See the note in app/robots.ts: crawlers must be able to FETCH this
-      // page — that is what renders the preview in a group chat — but they
-      // must not index a page whose body is a sign-in wall.
+      // The page itself answers 404 (see `Page` below); this is the head that
+      // 404 carries, so a preview of a dead link still says something useful.
       robots: { index: false, follow: true },
       alternates: { canonical: path },
       openGraph: { title: gone, description: pitch, url: canonicalUrl(path), siteName: "Stydra" },
@@ -110,8 +120,8 @@ export async function generateMetadata({
  * Keyed on the share id, so a second link is a second screen.
  *
  * React reuses a component across a route change when the element type is the
- * same, and everything SharePackView holds is about one pack — the cards, the
- * signed-out gate, the id it was saved under. Without the key a client
+ * same, and everything SharePackView holds is about one pack — the cards, who
+ * is reading them, the id it was saved under. Without the key a client
  * transition from one share link to another would render the first pack's cards
  * under the second's heading until the new load landed, and leave the "open it
  * in your library" link pointing at the wrong pack. `/pack/[id]` and
@@ -123,5 +133,11 @@ export default async function Page({
   params: Promise<{ share_id: string }>;
 }) {
   const { share_id } = await params;
+  // A link nobody has is a 404, not a 200 page that says so. The client view
+  // still has its own "not available" screen for the one case this can't see
+  // — a pack unshared between this render and the view's own load — but a
+  // crawler, a link checker or a preview bot is told the truth in the status.
+  // "unavailable" is not "missing": the view loads and offers a retry.
+  if ((await readShare(share_id)).status === "missing") notFound();
   return <SharePackView key={share_id} share_id={share_id} />;
 }

@@ -590,11 +590,6 @@ const de: Dictionary = {
     loadError: "Wir konnten dieses Set gerade nicht laden. Der Link ist wahrscheinlich in Ordnung — versuch es gleich noch mal.",
     goToStydra: "Zu Stydra",
     sharedPack: "Geteiltes Lernset",
-    gateMeta: {
-      one: "{count} Karte · mit dir geteilt auf Stydra",
-      other: "{count} Karten · mit dir geteilt auf Stydra",
-    },
-    gateBlurb: "Melde dich an, um dieses Set zu sehen. Ein kostenloses Konto dauert etwa 30 Sekunden — ohne Kreditkarte — und du kannst mit diesem Set lernen und eigene erstellen.",
     createFreeAccount: "Kostenloses Konto erstellen",
     logIn: "Anmelden",
     flashcardCount: { one: "{count} Karte", other: "{count} Karten" },

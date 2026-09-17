@@ -30,7 +30,7 @@ import { isInAppBrowser } from "./webview";
  * `db/funnel-events.sql`. A name that isn't here is a row the database refuses,
  * and TypeScript is what makes that a compile error instead.
  *
- * Five are Meta's own names lowercased; seven exist only in our table. The
+ * Five are Meta's own names lowercased; nine exist only in our table. The
  * distinction is not visible from here on purpose — the caller's job is to say
  * what happened, and the server's is to decide who gets told.
  *
@@ -44,6 +44,12 @@ import { isInAppBrowser } from "./webview";
  * "never pressed the button" from "pressed it and never came back", and it is
  * first-party only: Meta's CompleteRegistration waits for the claim. A name added here has to be added to the
  * constraint too, or the route drops the row with a 204 and nothing says so.
+ *
+ * `share_created` and `share_saved` are the two ends of the share loop: a
+ * student minting a link on /pack/[id], and a reader saving a copy from
+ * /share/[share_id]. Both are first-party only — a share is not a conversion
+ * anyone's ad bought — and together they are the one referral rate the log can
+ * answer: how many links it takes to put a pack in a second library.
  */
 export type FunnelEvent =
   | "page_view"
@@ -57,7 +63,9 @@ export type FunnelEvent =
   | "demo_sample"
   | "signup_submitted"
   | "claim_lost"
-  | "first_pack";
+  | "first_pack"
+  | "share_created"
+  | "share_saved";
 
 export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "page_view",
@@ -72,6 +80,8 @@ export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "signup_submitted",
   "claim_lost",
   "first_pack",
+  "share_created",
+  "share_saved",
 ];
 
 /**

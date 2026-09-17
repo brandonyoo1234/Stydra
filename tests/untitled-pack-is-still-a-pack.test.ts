@@ -330,8 +330,10 @@ test("no heading on a shared pack renders a raw title", () => {
       );
     }
   }
-  // Three headings show a pack's name — the gate, the pack, the invite — and a
-  // scan that found none of them would pass no matter what they said.
+  // Three headings — the shared pack, the invite, and the invite's failure view
+  // (the share page's signed-out gate had one too, until shared packs opened to
+  // readers without an account) — and a scan that found none of them would
+  // pass no matter what they said.
   assert.ok(headings >= 3, `only ${headings} headings scanned`);
 });
 

@@ -7,7 +7,8 @@
  * it). So the mark is a claim about the reader — *this one came here to make an
  * account* — and a claim has to be raised by something that knows.
  *
- * The share gate is where it stopped being. A classmate opens a share link,
+ * The share gate (since replaced by a signed-out save panel with the same two
+ * buttons) is where it stopped being. A classmate opens a share link,
  * finds the pack locked behind two buttons — "Create free account" and "Log in"
  * — and both carried the same marked URL, because one string had been made to
  * serve every exit off the page. A student who already has an account presses
@@ -262,7 +263,7 @@ test("and the near misses are left alone", () => {
   // href it belongs to. A rule that flagged either would be a rule about the
   // word signupPath rather than about what the reader was promised.
   for (const [line, why] of [
-    ['<Link href={signUpHref}>{t("share.createFreeAccount")}</Link>', "the gate's other button"],
+    ['<Link href={signUpHref}>{t("share.createFreeAccount")}</Link>', "the save panel's other button"],
     ['<Link href={logInHref}>{t("share.logIn")}</Link>', "the fix"],
     ['<Link href={loginPath()}>{t("share.logIn")}</Link>', "an unmarked log in"],
   ]) {
@@ -287,10 +288,18 @@ test("the navigation half catches it too, and only it", () => {
 
 test("a phrase that opens like a label but is a paragraph is not a label", () => {
   // Both of these live on the screens this rule polices, and both begin with
-  // the two words it looks for. Counted as labels, the share gate has a log in
-  // label on every control it draws, including the one that correctly opens
+  // the two words it looks for. Counted as labels, the old share gate had a log
+  // in label on every control it drew, including the one that correctly opened
   // the sign-up form — which is a guard that fails on a screen that is right.
-  assert.equal(labelIntent([EN.get("share.gateBlurb")!]), null);
+  // The gate and its dictionary key are gone (shared packs read without an
+  // account), so its paragraph is kept here verbatim: still the clearest
+  // example of the shape.
+  assert.equal(
+    labelIntent([
+      "Sign in to view this pack. A free account takes about 30 seconds — no card needed — and you can study this pack and build your own.",
+    ]),
+    null
+  );
   assert.equal(labelIntent([EN.get("auth.subtitle")!]), null);
   assert.equal(labelIntent([EN.get("auth.errEmailTaken")!]), null);
   // And the short ones still read as what they are, in both directions.
@@ -312,14 +321,15 @@ test("the walk is still reading the tree", () => {
   const decided = controls.filter((c) => labelIntent(c.labels) !== null);
   assert.ok(decided.length >= 6, `only ${decided.length} of them say which job — the labels stopped resolving`);
   // Named, because a walk that lost the screens this rule was written for would
-  // still pass on totals alone. Both sides of the share gate are on the third.
+  // still pass on totals alone. Both sides of the share page's signed-out save
+  // panel are on the third.
   for (const rel of ["app/landing-page.tsx", "app/try/page.tsx", "app/share/[share_id]/SharePackView.tsx"]) {
     assert.ok(decided.some((c) => c.rel === rel), `${rel} has no link whose label says which job it is`);
   }
   const share = decided.filter((c) => c.rel === "app/share/[share_id]/SharePackView.tsx");
   assert.deepEqual(
     share.map((c) => labelIntent(c.labels)).sort(), ["login", "signup", "signup"],
-    "the share gate stopped offering both jobs: the nav and the gate's two buttons",
+    "the share page stopped offering both jobs: the nav and the signed-out save panel's two buttons",
   );
   // And the sweep for navigations reaches the handler the second half of this
   // rule was written for — the save whose session had lapsed.

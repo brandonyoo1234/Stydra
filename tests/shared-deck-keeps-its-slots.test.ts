@@ -10,12 +10,13 @@
  * a student's whole rating history by one.
  *
  * lib/shared-pack.ts reads the column that way, counts the result, and hands
- * the API route both halves: the deck for a signed-in reader and `cardCount`
- * for the gate an anonymous one gets. SharePackView then read the deck back out
- * of that response with `coerceCards` — the reader for a pack a model has just
- * written, which drops anything it can't salvage. So one link answered with two
- * decks. A reader who signed in from the gate saw a smaller number than the
- * gate had just shown them; every card behind the dropped one moved up a place,
+ * out both halves: the deck for the API route and `cardCount` for the link's
+ * preview (and, back when an anonymous visitor was stopped at a sign-in gate,
+ * for that gate). SharePackView then read the deck back out of that response
+ * with `coerceCards` — the reader for a pack a model has just written, which
+ * drops anything it can't salvage. So one link answered with two decks. A
+ * reader who signed in from the gate saw a smaller number than the gate had
+ * just shown them; every card behind the dropped one moved up a place,
  * so the owner saying "look at card 12" meant a different card on each screen;
  * and **Save to my packs** copied the shortened deck into the reader's own
  * account, which is the one artifact of this page that outlives the visit.
@@ -194,10 +195,10 @@ function clientFor(flashcards: unknown): SupabaseClient {
   return { from: () => ({ select: () => chain }) } as unknown as SupabaseClient;
 }
 
-test("the count the gate shows is the length of the deck behind it", async () => {
-  // `cardCount` is what an anonymous visitor is told the pack holds, and the
-  // deck is what they get when they sign in from that sentence. They are one
-  // read apart and they were two numbers.
+test("the count the preview shows is the length of the deck behind it", async () => {
+  // `cardCount` is what a link pasted into a group chat says the pack holds,
+  // and the deck is what opening that link draws. They are one read apart and
+  // they were two numbers.
   for (const c of COLUMNS) {
     const result = await readSharedPack("test", "abc123", clientFor(c.value));
     assert.equal(result.status, "ok");
@@ -215,7 +216,7 @@ const VIEW = withoutComments(src("app/share/[share_id]/SharePackView.tsx"));
 test("the share page reads the pack with the reader the database column has", () => {
   const arm = VIEW.slice(
     VIEW.indexOf("if (r.ok && r.data.pack) {"),
-    VIEW.indexOf("else if (!r.ok && r.status === 401)"),
+    VIEW.indexOf("else if (!r.ok && r.status !== 404)"),
   );
   assert.ok(arm.length > 0, "the pack arm moved");
 

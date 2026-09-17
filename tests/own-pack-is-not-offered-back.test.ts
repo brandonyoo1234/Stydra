@@ -6,10 +6,10 @@
  * said to most often is the one person it is false about: you paste your own
  * link into the group chat and then open it to check it worked, and the page
  * offers you a copy of your own notes. Pressing it takes one — a second row in
- * the library under the same title, with empty `card_progress`, no study guide
- * and no key concepts, and `runSavePack` then navigates to the fork rather than
- * the original. Nothing on any screen afterwards says which of the two is the
- * pack they have been studying.
+ * the library under the same title, with empty `card_progress`, and
+ * `runSavePack` then navigates to the fork rather than the original. Nothing on
+ * any screen afterwards says which of the two is the pack they have been
+ * studying.
  *
  * So there are three claims here and each one is checked against what raised
  * it, rather than against a list of screenshots:
@@ -188,7 +188,7 @@ function only(marker: string): number {
  * on a condition nothing evaluated.
  */
 const STATE_KEYS = [
-  "loading", "pack", "gate", "loadError", "signedIn",
+  "loading", "pack", "loadError", "signedIn",
   "ownPack", "savedId", "savingPack", "saveError", "copied",
 ] as const;
 type State = Record<(typeof STATE_KEYS)[number], unknown>;
@@ -251,7 +251,6 @@ function corpus(): Named[] {
     const state: State = {
       loading: rand() < 0.2,
       pack: packLoaded ? { id: 3 + i, title: `Pack ${i}`, flashcards: [] } : null,
-      gate: !packLoaded && rand() < 0.5 ? { title: `Pack ${i}`, cardCount: i % 30 } : null,
       loadError: !packLoaded && rand() < 0.4,
       signedIn: pick([true, false, null]),
       ownPack: rand() < 0.45,
@@ -532,19 +531,21 @@ test("nobody is handed the owner's account id", async () => {
 test("a reader the route could not identify is told nothing about who owns the pack", async () => {
   const owner = SCENES.find((s) => s.owns)!.scene.owner;
 
-  // No token at all: the gate, which is a teaser and not a verdict on anybody.
+  // No token at all: the cards, which anyone holding the link may read, and
+  // not a word about who wrote them.
   scene = { owner, reader: null, auth: "user" };
-  const gate = await open(null);
-  assert.equal(gate.status, 401);
-  assert.equal(OWNER_FIELD in gate.body, false, `the gate states ${OWNER_FIELD}`);
+  const anonymous = await open(null);
+  assert.equal(anonymous.status, 200);
+  assert.ok(anonymous.body.pack, "a signed-out reader is sent the pack");
+  assert.equal(OWNER_FIELD in anonymous.body, false, `a signed-out answer states ${OWNER_FIELD}`);
 
-  // A token GoTrue read and refused: the same gate.
+  // A token GoTrue read and refused: the same answer as no token.
   scene = { owner, reader: null, auth: "rejected" };
   const refused = await open(TOKEN);
-  assert.equal(refused.status, 401);
-  assert.equal(OWNER_FIELD in refused.body, false, `the gate states ${OWNER_FIELD}`);
+  assert.equal(refused.status, 200);
+  assert.equal(OWNER_FIELD in refused.body, false, `a refused token's answer states ${OWNER_FIELD}`);
 
-  // A GoTrue nobody reached: not an answer about anybody, and not a 401 either.
+  // A GoTrue nobody reached: not an answer about anybody, and not a 200 either.
   scene = { owner, reader: null, auth: "unreachable" };
   const outage = await open(TOKEN);
   assert.equal(outage.status, 503);

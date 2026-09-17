@@ -207,7 +207,11 @@ export function llmsTxt(): string {
     "- A study plan worked backwards from an exam date.",
     "- A live voice tutor that can discuss the pack out loud.",
     "- A photo problem solver that offers a hint before the full worked solution.",
-    "- A share link that opens a pack for classmates without an account.",
+    // Scoped to what a signed-out reader actually gets from app/api/share: the
+    // title and every card. The study guide, the quiz and the schedule come
+    // with a saved copy, and saving is the step that asks for an account.
+    "- A share link that shows a pack's flashcards to classmates without an account; " +
+      "saving a copy to study with quizzes and spaced repetition takes a free one.",
     "",
     "## What it costs",
     "",

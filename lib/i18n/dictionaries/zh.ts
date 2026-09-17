@@ -567,8 +567,6 @@ const zh: Dictionary = {
     loadError: "我们暂时无法加载这个卡包。链接应该没问题——请稍后再试。",
     goToStydra: "前往 Stydra",
     sharedPack: "共享学习卡包",
-    gateMeta: { other: "{count} 张卡片 · 在 Stydra 上分享给你" },
-    gateBlurb: "登录后即可查看这个卡包。注册免费账号大约只要 30 秒，无需信用卡，之后你可以学习这个卡包，也能创建自己的。",
     createFreeAccount: "创建免费账号",
     logIn: "登录",
     flashcardCount: { other: "{count} 张卡片" },

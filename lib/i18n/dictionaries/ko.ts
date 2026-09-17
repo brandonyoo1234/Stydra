@@ -649,10 +649,6 @@ const ko: Dictionary = {
     loadError: "지금은 이 팩을 불러오지 못했습니다. 링크에는 문제가 없을 가능성이 높으니 잠시 후 다시 시도해 주세요.",
     goToStydra: "Stydra로 가기",
     sharedPack: "공유된 학습 팩",
-    gateMeta: {
-      other: "플래시카드 {count}장 · Stydra에서 공유받음",
-    },
-    gateBlurb: "이 팩을 보려면 로그인하세요. 무료 계정은 30초면 만들 수 있고 카드도 필요 없습니다 — 이 팩으로 공부하면서 내 팩도 만들 수 있어요.",
     createFreeAccount: "무료 계정 만들기",
     logIn: "로그인",
     flashcardCount: { other: "플래시카드 {count}장" },

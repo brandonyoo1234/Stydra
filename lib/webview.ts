@@ -2,8 +2,9 @@
  * Whether this page is running inside another app's browser, and what to do
  * about it.
  *
- * A "webview" here means the browser Instagram, Facebook, Threads or TikTok
- * open when someone taps a link in a feed or a story. It is not a real
+ * A "webview" here means the browser Instagram, Facebook, Threads, TikTok,
+ * KakaoTalk or LINE open when someone taps a link in a feed, a story or a
+ * chat. It is not a real
  * browser session: it has
  * its own cookie jar, it is thrown away when the app closes, and — the part
  * that costs money — Google refuses to sign anyone in from it. Google's
@@ -50,19 +51,26 @@
  *  - `musical_ly` / `BytedanceWebview` — TikTok, iOS and Android. Not a Meta
  *    placement, but the same kind of browser with the same Google refusal,
  *    and the next place a video that works on Instagram gets posted.
+ *  - `KAKAOTALK` — KakaoTalk, iOS and Android. Not an advert placement at all:
+ *    it is where a share or invite link pasted into a Korean group chat opens,
+ *    and Google answers sign-in there with a 403 just the same.
+ *  - ` Line/` — LINE, iOS and Android, which append `Line/<version>`. Spelled
+ *    with its leading space and trailing slash because the bare word is
+ *    everywhere else: `Online`, `Headline`, `Streamline` would all match `line`.
  *
  * Matched case-insensitively against the whole string. They are distinctive
  * enough that a substring match is safe: no shipping browser puts `FB_IAB`,
- * `Instagram`, `Barcelona` or `musical_ly` in its user agent for another
- * reason.
+ * `Instagram`, `Barcelona`, `musical_ly`, `KAKAOTALK` or ` Line/` in its user
+ * agent for another reason.
  */
 export const IN_APP_TOKENS = [
   "FBAN", "FBAV", "FB_IAB", "FBIOS", "FB4A", "Instagram",
   "Barcelona",
   "musical_ly", "BytedanceWebview",
+  "KAKAOTALK", " Line/",
 ] as const;
 
-/** Whether this user agent is an app's in-app browser — Meta's, or TikTok's. */
+/** Whether this user agent is an app's in-app browser — Meta's, TikTok's or a chat app's. */
 export function isInAppBrowser(userAgent: string | null | undefined): boolean {
   if (!userAgent) return false;
   const ua = userAgent.toLowerCase();
