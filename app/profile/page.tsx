@@ -42,6 +42,17 @@ export default function ProfilePage() {
   // The avatar's message. It used to be the username's as well, so a photo
   // that was too big complained in the sentence directly above the name box.
   const [saveError, setSaveError] = useState<KeyedMsg | null>(null);
+  /**
+   * Whether a picture is on its way up. Written out in full at
+   * app/settings/page.tsx, which is the same upload on the other screen: two
+   * taps are two different objects — `prepareAvatar` names what it shrinks
+   * `<uid>.webp` and leaves what it doesn't as `<uid>.png`/`.jpg` — so they are
+   * two independent writes of `avatar_url` settling in whatever order the
+   * network returns them, and the photo chosen second can lose to the one
+   * chosen first. That fix never reached here, and this screen has *two* live
+   * labels into the picker rather than one.
+   */
+  const [savingAvatar, setSavingAvatar] = useState(false);
   const [newUsername, setNewUsername] = useState("");
   const [usernameMsg, setUsernameMsg] = useState<KeyedFieldMsg | null>(null);
   const [packs, setPacks] = useState(0);
@@ -321,15 +332,23 @@ export default function ProfilePage() {
 
   async function uploadAvatar(file: File) {
     setSaveError(null);
-    // Same rules as /settings, and from the same module — this screen had its
-    // own copy of the upload and would otherwise have kept its own holes.
-    const ready = await prepareAvatar(file, userId);
-    if (!ready.ok) {
-      setSaveError({ key: avatarProblemKey(ready.problem, "profile"), vars: { mb: MAX_AVATAR_MB } });
-      return;
-    }
-    const { body, path, contentType } = ready;
+    // Up before the first await, and the whole run inside the try — the same
+    // shape and the same reasons as /settings, which is where `savingAvatar`
+    // is written out. This screen kept its own copy of the upload and so kept
+    // the hole after the other one was closed: the re-encode is the slowest
+    // part of the wait and it happens before anything here used to change, so
+    // a flag raised after it would leave both labels live for exactly the
+    // seconds a student is deciding it didn't work.
+    setSavingAvatar(true);
     try {
+      // Same rules as /settings, and from the same module — this screen had its
+      // own copy of the upload and would otherwise have kept its own holes.
+      const ready = await prepareAvatar(file, userId);
+      if (!ready.ok) {
+        setSaveError({ key: avatarProblemKey(ready.problem, "profile"), vars: { mb: MAX_AVATAR_MB } });
+        return;
+      }
+      const { body, path, contentType } = ready;
       // getPublicUrl builds a URL from the path whether or not the object
       // exists, so skipping this check saved a link to a file that isn't there
       // and left the avatar permanently broken.
@@ -353,6 +372,8 @@ export default function ProfilePage() {
       setAvatarUrl(url);
     } catch {
       setSaveError({ key: "profile.avatarFailed" });
+    } finally {
+      setSavingAvatar(false);
     }
   }
 
@@ -402,15 +423,22 @@ export default function ProfilePage() {
                   which a keyboard can press. The caption is the label, so it is
                   also what a screen reader announces the control as; the avatar
                   itself keeps its click for the mouse. */}
+              {/* The control that actually starts the upload, so the one the flag
+                  has to be on: both labels below reach the picker through this
+                  input, and a disabled input answers neither of them. */}
               <input id="profile-avatar" ref={fileRef} type="file" accept={AVATAR_ACCEPT}
                 className="peer sr-only"
+                disabled={savingAvatar}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (file) { setSaveError(null); void uploadAvatar(file); }
                 }} />
+              {/* The hand cursor goes with the input's `disabled`: a label whose
+                  control is disabled opens nothing, so leaving it would be the
+                  one thing on the row still claiming a tap does something. */}
               <label htmlFor="profile-avatar"
-                className="transition-colors duration-fast ease-out mb-4 flex h-20 w-20 cursor-pointer items-center justify-center rounded-full overflow-hidden hover:opacity-80"
+                className={`transition-colors duration-fast ease-out mb-4 flex h-20 w-20 items-center justify-center rounded-full overflow-hidden ${savingAvatar ? "cursor-default opacity-60" : "cursor-pointer hover:opacity-80"}`}
                 style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                 {/* The hiding goes on the fallback, not on the <label>: this
                     label is one of the two that name the file input, and a
@@ -421,8 +449,11 @@ export default function ProfilePage() {
                     <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
                   : <Icon name="cap" size={16} />}
               </label>
-              <label htmlFor="profile-avatar" className="block text-xs mb-3 cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
-                style={{ color: S.muted }}>{t("profile.clickToChangePhoto")}</label>
+              {/* And it says which of the two it is doing, like every other
+                  control on this screen and like the button /settings puts in
+                  the same place. */}
+              <label htmlFor="profile-avatar" className={`block text-xs mb-3 peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px] ${savingAvatar ? "cursor-default" : "cursor-pointer"}`}
+                style={{ color: S.muted }}>{savingAvatar ? t("profile.saving") : t("profile.clickToChangePhoto")}</label>
 
               {saveError && (
                 <p role="alert" className="mb-3 text-xs" style={{ color: "#F87171" }}>{t(saveError.key, saveError.vars)}</p>
