@@ -68,6 +68,20 @@ test("a negative number is still a number, not a quoted string", () => {
   assert.equal(csvCell("-cmd|calc"), "'-cmd|calc");
 });
 
+test("a payload cannot buy the number exemption by starting with a digit", () => {
+  // The exemption above reads the whole cell, not its first character. Excel
+  // does too: a sign and a digit in front of an expression is still a formula,
+  // and this is the DDE payload in the shape that used to walk through.
+  assert.equal(csvCell("-2+3+cmd|'/C calc'!A0"), "'-2+3+cmd|'/C calc'!A0");
+  assert.equal(csvCell("+1*cmd|'/C calc'!A0"), "'+1*cmd|'/C calc'!A0");
+  assert.equal(csvCell("-1+1"), "'-1+1");
+  assert.equal(csvCell("=2+2"), "'=2+2");
+  // A unit, a thousands separator and a space are not syntax, so the cards
+  // that motivated the exemption keep it.
+  assert.equal(csvCell("-40 °F"), "-40 °F");
+  assert.equal(csvCell("-1,5 m"), '"-1,5 m"');
+});
+
 test("an empty answer is an empty field rather than the word undefined", () => {
   assert.equal(csvCell(null), "");
   assert.equal(csvCell(undefined), "");

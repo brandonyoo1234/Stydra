@@ -25,13 +25,27 @@ import { clipToUnits } from "./display-width";
  * opening the file are not always the same person. The standard fix is a
  * leading apostrophe.
  *
- * Numbers are exempt. `-273.15` and `+44 7911` are not formulas, they are the
+ * Numbers are exempt. `-273.15 °C` and `+44 7911` are not formulas, they are the
  * answers to real flashcards, and quoting them corrupts the card for the Anki
- * import that is the main reason this file exists. A sign followed by a digit
- * cannot begin a function call, so nothing is given up by letting it through.
+ * import that is the main reason this file exists.
+ *
+ * "Starts with a digit" is not enough on its own to earn that exemption, which
+ * is what this used to ask. `-2+3+cmd|'/C calc'!A0` starts with a digit and is
+ * the DDE payload the guard above exists for: Excel reads the whole cell, not
+ * its first character, so a sign and a digit in front of an expression buy an
+ * attacker the exemption and nothing else changes. What makes a cell inert is
+ * that the rest of it holds no operator, no call and no reference — a run of
+ * digits, separators, spaces and a unit cannot execute. So both have to hold.
  */
 const FORMULA_START = /^[=+\-@\t\r]/;
-const PLAIN_NUMBER = /^[+-]?[\d.,]/;
+const NUMBER_START = /^[+-]?\d/;
+const FORMULA_SYNTAX = /[=+\-*/^&|!(){}[\]@]/;
+
+function isPlainNumber(text: string): boolean {
+  // `slice(1)` so the leading sign, which is the whole reason we are here, is
+  // not read back as the operator that disqualifies it.
+  return NUMBER_START.test(text) && !FORMULA_SYNTAX.test(text.slice(1));
+}
 
 export function csvCell(value: unknown): string {
   let text =
@@ -41,7 +55,7 @@ export function csvCell(value: unknown): string {
         ? value
         : String(value);
 
-  if (FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
+  if (FORMULA_START.test(text) && !isPlainNumber(text)) text = `'${text}`;
 
   // RFC 4180: a field containing a quote, a comma or a line break is quoted,
   // and quotes inside it are doubled. Anki, Quizlet and Excel all read this.
