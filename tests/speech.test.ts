@@ -107,3 +107,17 @@ test("CJK with no spaces still breaks, since there is nothing to break on", () =
   assert.equal(parts.length, 3);
   assert.equal(parts.join(""), "字".repeat(50));
 });
+
+test("a recap that opens on an ellipsis is still read with it", () => {
+  // The split used to require a chunk to open on a non-terminator, so a
+  // leading run of them was not split off — it was skipped, silently.
+  assert.deepEqual(splitForSpeech("…and then it stopped. Really?"), [
+    "…and then it stopped.",
+    "Really?",
+  ]);
+  assert.deepEqual(splitForSpeech("！？だから"), ["！？だから"]);
+  // Nothing is ever dropped, whatever the mix.
+  for (const text of ["…", ".!?", "。。x", "a…b", "…a. …b."]) {
+    assert.equal(splitForSpeech(text).join(""), text.replace(/\s+/g, ""));
+  }
+});

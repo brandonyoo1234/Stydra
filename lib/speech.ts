@@ -123,8 +123,15 @@ export function loadVoices(): Promise<SpeechSynthesisVoice[]> {
  * this used to carry never matched a Japanese or Chinese script, so the whole
  * recap became one utterance — and Chrome silently cuts an utterance off after
  * roughly fifteen seconds. A two-minute recap played as fifteen seconds.
+ *
+ * The leading run is matched too, and that is not decoration: with only the
+ * two trailing parts, a chunk had to open on a non-terminator, so `String`'s
+ * matcher started at the first one it could and the terminators in front of it
+ * were dropped on the floor rather than failing loudly. "…and then" was read
+ * aloud as "and then", and a recap that opens mid-thought — which is what an
+ * ellipsis is for — opened without the mark that said so.
  */
-const SENTENCE = /[^.!?。！？।…]+[.!?。！？।…]*/g;
+const SENTENCE = /[.!?。！？।…]*[^.!?。！？।…]+[.!?。！？।…]*/g;
 
 /** Places worth breaking a runaway sentence when there's no terminator. */
 const SOFT_BREAKS = [" ", "，", "、", ",", "；", ";", "：", ":"];
