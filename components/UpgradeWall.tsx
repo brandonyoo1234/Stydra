@@ -103,14 +103,19 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                   {t("upgradeWall.upgradePro")}
                 </CheckoutLink>
               )}
-              {/* The one filled button on the wall is the plan it asks for;
-                  the other tier is offered, not pushed. */}
-              <CheckoutLink plan="max" userId={userId ?? null} email={email}
-                className={requiredPlan === "max"
-                  ? "btn-glow block w-full text-center px-5 py-2.5 text-sm"
-                  : "btn-ghost block w-full text-center px-5 py-2.5 text-sm"}>
-                {t("upgradeWall.upgradeMax")}
-              </CheckoutLink>
+              {/* Max appears only on a wall that asks for Max — the podcast
+                  one. A Pro wall used to offer it underneath as a ghost
+                  button, which put a $24.99 tier in front of somebody who had
+                  been stopped by a $7.99 feature and asked them to choose
+                  before they could carry on. /upgrade is where the three plans
+                  are compared; a wall asks for the one plan that opens the
+                  door in front of it. */}
+              {requiredPlan === "max" && (
+                <CheckoutLink plan="max" userId={userId ?? null} email={email}
+                  className="btn-glow block w-full text-center px-5 py-2.5 text-sm">
+                  {t("upgradeWall.upgradeMax")}
+                </CheckoutLink>
+              )}
               {/* `pt-1` and not a margin: the stack's own `space-y-3` already
                   sets a top margin on every child but the first, and would win
                   the specificity fight with anything this passed. */}
