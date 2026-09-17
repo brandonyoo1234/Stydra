@@ -208,6 +208,11 @@ test("every screen that isn't deliberately public is behind the gate", () => {
     "/claim", // where signing up from the demo lands
     "/reset-password",
     "/feedback",
+    // The prices. Deliberate (live#5): the one page in the app that names an
+    // amount with a button under it used to bounce every stranger to /auth.
+    // Public to read, not public to crawl — its layout keeps `index: false`,
+    // and the page Google is offered is still the table on /#pricing.
+    "/upgrade",
     "/offline", // the service worker's fallback
     "/privacy",
     "/terms",

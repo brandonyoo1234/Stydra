@@ -242,10 +242,12 @@ test("the ask lands with one finished card on the screen", () => {
 
 // ── a way to a price ──────────────────────────────────────────────────────
 test("a visitor who has already decided can find out what it costs", () => {
-  // /upgrade is behind the session gate, so the one page in this app that
-  // names a price is unreachable to the visitor an advert just paid for. The
-  // public table is a fragment on the landing page.
-  assert.equal(needsSession("/upgrade"), true, "the premise moved: /upgrade is public now");
+  // PREMISE CHANGED: /upgrade came out from behind the session gate (live#5),
+  // so there are two routes to a price now. This one stays as it is — the
+  // fragment is on the page /try already links to and costs no navigation —
+  // and the assertion below is what this test was always really about: that a
+  // visitor who has decided can find out what it costs without an account.
+  assert.equal(needsSession("/upgrade"), false, "/upgrade went back behind the session gate");
   const s = page();
   assert.match(s, /href="\/#pricing"/, "/try has no route to a price");
   assert.match(

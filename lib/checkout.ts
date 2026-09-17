@@ -44,8 +44,22 @@ const CHECKOUT_BASE: Record<PaidPlan, string> = {
  */
 const PRO_YEARLY_BASE = (process.env.NEXT_PUBLIC_CHECKOUT_PRO_YEARLY ?? "").trim();
 
+/**
+ * The yearly link each plan has, which today is Pro's and only when it was
+ * configured.
+ *
+ * A table rather than `plan === "pro"`, because "Max has no yearly variant" is
+ * a fact about the store and not about the word "max": the day the owner
+ * creates one, the fix is a second entry here and nothing else. It also keeps
+ * this module out of the plan-name business — tests/pricing-truth.test.ts
+ * attributes any lib/ module that compares a plan to a tier name to every
+ * screen importing it, and every buy button in the app imports this one.
+ */
+const YEARLY_BASE: Partial<Record<PaidPlan, string>> =
+  PRO_YEARLY_BASE.startsWith("https://") ? { pro: PRO_YEARLY_BASE } : {};
+
 /** Whether there is a yearly checkout to send anybody to. */
-export const YEARLY_AVAILABLE: boolean = PRO_YEARLY_BASE.startsWith("https://");
+export const YEARLY_AVAILABLE: boolean = Boolean(YEARLY_BASE.pro);
 
 /**
  * How a subscription is paid for. Pro can be either; Max is monthly only, and
@@ -65,7 +79,7 @@ export type Billing = "monthly" | "yearly";
  * straight back the first time a deploy had the yearly variable unset.
  */
 export function billingFor(plan: PaidPlan, billing: Billing = "monthly"): Billing {
-  return plan === "pro" && billing === "yearly" && YEARLY_AVAILABLE ? "yearly" : "monthly";
+  return billing === "yearly" && YEARLY_BASE[plan] ? "yearly" : "monthly";
 }
 
 /**
@@ -177,6 +191,21 @@ export function managePlanUrl(
 
 /** The two things anyone can buy. */
 export type PaidPlan = "pro" | "max";
+
+/**
+ * The plan a link named, when a link named one — `/upgrade?plan=pro`.
+ *
+ * A lookup in the table of things that have a checkout, rather than a pair of
+ * `=== "pro"` comparisons on the page reading it. Two reasons, and neither is
+ * style: a screen that compares a plan string to a tier name is the shape
+ * tests/plan-unrecognised.test.ts exists to keep out of app/ and components/,
+ * and a query parameter is a stranger's typing — the only safe answer to
+ * `?plan=ultra` is the same as the answer to `?plan=`, which is "they didn't
+ * say", not a plan this build would then try to price.
+ */
+export function paidPlanNamed(value: string | null | undefined): PaidPlan | null {
+  return value && Object.hasOwn(CHECKOUT_BASE, value) ? (value as PaidPlan) : null;
+}
 
 /**
  * The checkout URL for a plan, with the buyer attached.
@@ -326,5 +355,6 @@ export function checkoutUrl(
   // that asked for the year out of habit — gets the monthly link it would
   // have got before, with the same id, email and discount on it.
   const yearly = billingFor(plan, billing) === "yearly";
-  return `${yearly ? PRO_YEARLY_BASE : CHECKOUT_BASE[plan]}?${params.toString()}`;
+  const base = (yearly ? YEARLY_BASE[plan] : undefined) ?? CHECKOUT_BASE[plan];
+  return `${base}?${params.toString()}`;
 }
