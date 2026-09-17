@@ -1156,6 +1156,8 @@ const ko: Dictionary = {
     noNotesHint: "지금 쓸 필기가 없나요? 완성된 팩으로 바로 시작하세요 — 진짜 플래시카드와 퀴즈, 학습 가이드가 준비돼 있습니다.",
     chooseUsername: "사용자 이름을 정하세요",
     chooseUsernameSub: "친구들이 Stydra에서 나를 찾는 이름입니다. 한 단계만 하면 끝나요.",
+    namePicked: "이름을 대신 골라 뒀어요",
+    namePickedSub: "지금 바꿔도 되고, 나중에 설정에서 바꿔도 됩니다. 그대로 두려면 계속만 누르세요.",
     packSavedHeading: "팩이 저장됐어요",
     packSavedSub: "마지막 한 단계 — 사용자 이름만 정하면 바로 내 카드로 넘어갑니다.",
     username: "사용자 이름",

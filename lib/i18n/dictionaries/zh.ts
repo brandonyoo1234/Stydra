@@ -1037,6 +1037,8 @@ const zh: Dictionary = {
     noNotesHint: "手头没有笔记？直接进入一个成品学习包——真实的抽认卡、测验和学习指南，即用即得。",
     chooseUsername: "选择你的用户名",
     chooseUsernameSub: "好友将通过它在 Stydra 上找到你。只需一个快速步骤。",
+    namePicked: "我们替你选好了一个名字",
+    namePickedSub: "现在改，或随时到设置里改。不改就直接点继续。",
     packSavedHeading: "你的学习包已保存",
     packSavedSub: "最后一步——选个用户名，你就会直接进入你的卡片。",
     username: "用户名",

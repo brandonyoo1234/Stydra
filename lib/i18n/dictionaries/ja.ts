@@ -1039,6 +1039,8 @@ const ja: Dictionary = {
     noNotesHint: "手元にノートがない？完成済みのパックに直行——本物のフラッシュカード、クイズ、学習ガイドがすぐ使えます。",
     chooseUsername: "ユーザー名を選ぶ",
     chooseUsernameSub: "友達はこれで Stydra 上のあなたを見つけます。ほんの一手間です。",
+    namePicked: "あなたの名前を決めておきました",
+    namePickedSub: "今すぐでも、あとから設定でも変更できます。そのままなら「続ける」を押してください。",
     packSavedHeading: "パックを保存しました",
     packSavedSub: "あと一歩——ユーザー名を決めれば、そのままカードの画面に進みます。",
     username: "ユーザー名",

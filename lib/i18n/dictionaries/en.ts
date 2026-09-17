@@ -1286,6 +1286,11 @@ const en = {
     noNotesHint: "No notes handy? Jump straight into a finished pack — real flashcards, quiz and study guide, ready to go.",
     chooseUsername: "Choose your username",
     chooseUsernameSub: "This is how friends will find you on Stydra. Just one quick step.",
+    // The same screen when the box came pre-filled (freeNameFor), which is
+    // almost always. The two above are what is left for the account whose
+    // address suggested nothing — there, the question is real.
+    namePicked: "We picked a name for you",
+    namePickedSub: "Change it now, or anytime in Settings. Otherwise just tap Continue.",
     packSavedHeading: "Your pack is saved",
     packSavedSub: "One last step — pick a username and you’ll land straight on your cards.",
     username: "Username",

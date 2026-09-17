@@ -1067,6 +1067,8 @@ const de: Dictionary = {
     noNotesHint: "Keine Notizen zur Hand? Spring direkt in ein fertiges Paket — echte Karteikarten, Quiz und Lernleitfaden, startklar.",
     chooseUsername: "Wähle deinen Benutzernamen",
     chooseUsernameSub: "So finden dich Freunde auf Stydra. Nur ein kurzer Schritt.",
+    namePicked: "Wir haben einen Namen für dich ausgesucht",
+    namePickedSub: "Ändere ihn jetzt oder jederzeit in den Einstellungen. Sonst tippe einfach auf Fortfahren.",
     packSavedHeading: "Dein Paket ist gespeichert",
     packSavedSub: "Ein letzter Schritt — wähle einen Benutzernamen, und du landest direkt bei deinen Karten.",
     username: "Benutzername",

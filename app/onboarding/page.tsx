@@ -417,11 +417,32 @@ function Onboarding() {
         </div>
         <div className="text-center mb-8">
           <div className="flex justify-center mb-2"><NavLogo size={56} /></div>
+          {/* Three sentences for three states, and the middle one is the
+              common case. The box is pre-filled from the address they signed
+              up with (freeNameFor, at the foot of this file), so "Choose your
+              username" described a decision the screen had already made for
+              them — and the line under it sold friend search, which is not
+              what anybody made this account for thirty seconds ago. Naming
+              what happened instead makes Continue the obvious single tap it
+              always was.
+
+              `chooseUsername` still has a job: when the suggestion came back
+              empty the box really is theirs to fill, and claiming we picked
+              something would be a sentence contradicted by the field under
+              it. */}
           <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>
-            {packSaved ? t("onboarding.packSavedHeading") : t("onboarding.chooseUsername")}
+            {packSaved
+              ? t("onboarding.packSavedHeading")
+              : username
+                ? t("onboarding.namePicked")
+                : t("onboarding.chooseUsername")}
           </h1>
           <p className="mx-auto mt-3 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
-            {packSaved ? t("onboarding.packSavedSub") : t("onboarding.chooseUsernameSub")}
+            {packSaved
+              ? t("onboarding.packSavedSub")
+              : username
+                ? t("onboarding.namePickedSub")
+                : t("onboarding.chooseUsernameSub")}
           </p>
         </div>
 

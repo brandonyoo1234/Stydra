@@ -1068,6 +1068,8 @@ const es: Dictionary = {
     noNotesHint: "¿No tienes apuntes a mano? Métete directo en un pack terminado — tarjetas, cuestionario y guía de estudio reales, listos.",
     chooseUsername: "Elige tu nombre de usuario",
     chooseUsernameSub: "Así te encontrarán tus amigos en Stydra. Solo un paso rápido.",
+    namePicked: "Hemos elegido un nombre por ti",
+    namePickedSub: "Cámbialo ahora, o cuando quieras en Ajustes. Si no, solo pulsa Continuar.",
     packSavedHeading: "Tu pack está guardado",
     packSavedSub: "Un último paso — elige un nombre de usuario y llegarás directo a tus tarjetas.",
     username: "Nombre de usuario",

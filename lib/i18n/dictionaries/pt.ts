@@ -1068,6 +1068,8 @@ const pt: Dictionary = {
     noNotesHint: "Sem anotações à mão? Vá direto para um pacote pronto — flashcards, quiz e guia de estudo reais, prontos para usar.",
     chooseUsername: "Escolha seu nome de usuário",
     chooseUsernameSub: "É assim que seus amigos vão te encontrar no Stydra. Só um passo rápido.",
+    namePicked: "Escolhemos um nome para você",
+    namePickedSub: "Troque agora, ou quando quiser nas Configurações. Caso contrário, é só tocar em Continuar.",
     packSavedHeading: "Seu pacote está salvo",
     packSavedSub: "Último passo — escolha um nome de usuário e você cai direto nos seus flashcards.",
     username: "Nome de usuário",
