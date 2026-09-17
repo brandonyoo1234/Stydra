@@ -770,6 +770,14 @@ export default function TryPage() {
   // notes, and stashing it would have /claim save six cards about
   // photosynthesis as the first thing a new library holds, under a panel that
   // had promised to keep "your pack".
+  //
+  // The paste is NOT cleared here, though it used to be. Six demo cards are a
+  // preview, not what the notes were for: the claimed pack has no study guide
+  // and no key concepts, and the pack page's bridge sends the new account to
+  // /upload?draft=try to build the full one from the same notes. Wiping them
+  // at this point made that student paste a lecture a second time. /upload
+  // clears the draft once a real generation from it has saved, and the hour
+  // in lib/pending-notes.ts still bounds how long it can sit here.
   useEffect(() => {
     if (hasPack && !accountId && !sampleShown) {
       const carried = savePendingPack({
@@ -778,19 +786,6 @@ export default function TryPage() {
       });
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the write to localStorage is the external system, and its refusal is only knowable from here
       setCarryBlocked(!carried);
-      if (carried) {
-        // The draft has been consumed: the cards are what it was for, they are
-        // in the store, and /claim will save them. Leaving the raw paste
-        // behind it is the shared-phone hazard lib/pending-notes.ts bounds,
-        // with nothing left to buy for it.
-        clearPendingNotes();
-        // Same write, same reason as the line above: the button that offers to
-        // carry the draft must stop offering what is no longer there. No
-        // disable directive on this one — it sits inside the `if`, which the
-        // rule does not count, and an unused directive is a lint warning of
-        // its own.
-        setDraftStashed(false);
-      }
     }
   }, [hasPack, title, cards, t, accountId, sampleShown]);
 

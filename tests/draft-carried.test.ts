@@ -191,10 +191,36 @@ test("the sample never becomes somebody's carried draft", () => {
   assert.match(effect[2], /account/i, "a signed-in student's notes go in a key with no name on it");
 });
 
-test("/upload spends the draft it restores", () => {
-  // Restored and then wiped, on the same page load. A draft left behind refills
-  // the box on a later visit with notes the student has already used, and the
-  // hour is a bound on the hazard rather than a reason to keep it.
+test("/upload spends the draft it restores once a pack from it has saved, not on sight", () => {
+  // It used to be wiped on the same page load that showed it, so a reload, a
+  // failed generation or a trip to the pack page and back found an empty box.
+  // Now it is spent where the pack is: on every save that comes back with a row.
+  // A draft left behind after that refills the box with notes already used.
   assert.match(UPLOAD, /readPendingNotes\(\)/, "/upload never reads the draft");
-  assert.match(UPLOAD, /clearPendingNotes\(\)/, "/upload restores the draft and leaves it in the store");
+  const clears = [...UPLOAD.matchAll(/clearPendingNotes\(\)/g)];
+  assert.ok(clears.length >= 2, "both save paths no longer spend the draft");
+  for (const c of clears) {
+    const before = UPLOAD.slice(Math.max(0, c.index - 160), c.index);
+    assert.match(before, /setSaved\(true\)/, "the draft is spent somewhere other than a save that landed");
+  }
+  assert.doesNotMatch(
+    UPLOAD,
+    /useEffect\(\(\) => \{\s*if \(draftCarried\) clearPendingNotes\(\)/,
+    "the draft is wiped the moment it is shown again",
+  );
+});
+
+test("a demo pack on screen leaves the paste in place", () => {
+  // The pack stash used to clear the notes, so the visitor who went on to build
+  // the full pack from /upload arrived at an empty box.
+  const stash = /if \(hasPack && !accountId && !sampleShown\) \{([\s\S]{0,400}?)\n\s{4}\}/.exec(DEMO);
+  assert.ok(stash, "the /try pack stash moved");
+  assert.doesNotMatch(stash[1], /clearPendingNotes/, "showing a pack throws the notes away");
+});
+
+test("the demo pack's bridge opens /upload asking for the draft", () => {
+  const PACK = withoutComments(src("app/pack/[id]/page.tsx"));
+  const bridge = /<Link href="([^"]+)"[^>]*>\s*\{t\("pack\.demoBridgeCta"\)\}/.exec(PACK);
+  assert.ok(bridge, "the bridge link moved");
+  assert.equal(bridge[1], "/upload?draft=try");
 });

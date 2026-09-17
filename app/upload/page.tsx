@@ -325,12 +325,10 @@ function UploadForm() {
     searchParams.get("draft") === "try" ? readPendingNotes() : null,
   );
   const [notes, setNotes] = useState(draftCarried ?? "");
-  // Spent once it is on the screen. Leaving it would refill this box on a
-  // later visit with notes the student has already used, and lib/pending-notes
-  // wipes the key rather than trusting an age check alone to do it.
-  useEffect(() => {
-    if (draftCarried) clearPendingNotes();
-  }, [draftCarried]);
+  // Spent once a pack built from it has saved — not on being shown. A reload,
+  // a failed generation, or a back-and-forth to the pack page would otherwise
+  // find the box empty again. Leaving it after the save would refill this box
+  // on a later visit with notes already used, so both save paths below wipe it.
   const [youtubeUrl, setYoutubeUrl] = useState("");
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
   // two go to different extraction routes.
@@ -861,6 +859,7 @@ function UploadForm() {
           // has. `trackFirstPack` is the once-per-account guard, so the two
           // save paths on this screen can both call it.
           trackFirstPack(uid);
+          if (draftCarried) clearPendingNotes();
           // The row and the screen agree, so nothing is owed yet. Without this
           // the first render after a generation finds content that matches no
           // stamp at all and writes the pack straight back over itself.
@@ -993,6 +992,7 @@ function UploadForm() {
         setPackId(savedData.id);
         setSaved(true);
         trackFirstPack(uid);
+        if (draftCarried) clearPendingNotes();
         written.current = stamp(row);
       }
     } catch (e) {
