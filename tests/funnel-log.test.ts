@@ -30,6 +30,8 @@ import { join } from "node:path";
 import {
   CONSENT_COOKIE,
   FUNNEL_EVENTS,
+  SERVER_ONLY_EVENTS,
+  SIGNED_IN_EVENTS,
   eventBody,
   isMetaWebview,
   newEventId,
@@ -398,10 +400,23 @@ let inserted: Record<string, unknown>[] = [];
 /** What the stub does next: take the row, or behave like a missing table. */
 let dbMode: "ok" | "no-table" = "ok";
 
+/** The one session token the stub GoTrue accepts, and whose account it is. */
+const GOOD_TOKEN = "good-session-token";
+const SIGNED_IN = "3f2504e0-4f89-11d3-9a0c-0305e82c3301";
+const SIGNED_IN_EMAIL = "owner@school.test";
+
 const server: Server = createServer((req, res) => {
   let raw = "";
   req.on("data", (c) => (raw += c));
   req.on("end", () => {
+    if ((req.url ?? "").startsWith("/auth/v1/user")) {
+      const ok = req.headers.authorization === `Bearer ${GOOD_TOKEN}`;
+      res.writeHead(ok ? 200 : 401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(ok
+        ? { id: SIGNED_IN, email: SIGNED_IN_EMAIL, aud: "authenticated" }
+        : { code: 401, error_code: "bad_jwt", msg: "invalid JWT" }));
+      return;
+    }
     if (dbMode === "no-table") {
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end('{"code":"42P01","message":"relation \\"funnel_events\\" does not exist"}');
@@ -427,6 +442,7 @@ before(async () => {
   // Set before the import: adminClient reads these when it builds a client.
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
   process.env.SUPABASE_SERVICE_ROLE_KEY = "stub-service-key";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "stub-publishable-key";
   ({ POST, rowFrom, withinCaps, resetCaps, keepMetaCookies } = await import("../app/api/events/route"));
 });
 
@@ -654,7 +670,77 @@ test("rowFrom refuses anything that isn't an event this app has", () => {
   for (const junk of [null, undefined, 17, "lead", [], { event: 1 }, { event: "Lead" }]) {
     assert.equal(rowFrom(junk), null, JSON.stringify(junk) ?? "undefined");
   }
-  for (const e of FUNNEL_EVENTS) assert.deepEqual(rowFrom({ event: e }), { event: e });
+  for (const e of FUNNEL_EVENTS) {
+    if (SERVER_ONLY_EVENTS.includes(e)) assert.equal(rowFrom({ event: e }), null, `${e} taken from a browser`);
+    else assert.deepEqual(rowFrom({ event: e }), { event: e });
+  }
+});
+
+// ── the conversions a stranger could forge ─────────────────────────────────
+
+test("a browser can't report a purchase, whoever it names", async () => {
+  // Only the webhook knows a payment settled. A beacon claiming one was
+  // revenue in the readout for any account id somebody typed.
+  assert.deepEqual([...SERVER_ONLY_EVENTS], ["purchase"]);
+  const res = await post({ event: "purchase", user_id: SIGNED_IN, anon_id: "a" }, { authorization: `Bearer ${GOOD_TOKEN}` });
+  assert.equal(res.status, 204);
+  assert.equal(inserted.length, 0);
+});
+
+test("a signed-in conversion without a session behind it is dropped", async () => {
+  assert.deepEqual([...SIGNED_IN_EVENTS], ["complete_registration", "initiate_checkout"]);
+  for (const event of SIGNED_IN_EVENTS) {
+    for (const headers of [{}, { authorization: "Bearer forged" }, { authorization: "Bearer " }] as Record<string, string>[]) {
+      const res = await post({ event, user_id: SIGNED_IN, anon_id: "a" }, headers);
+      assert.equal(res.status, 204, "still a 204: nothing here is for a visitor to read");
+    }
+  }
+  assert.equal(inserted.length, 0, "a conversion was kept on the body's word");
+});
+
+test("a signed-in conversion is filed under the token's account, not the body's", async () => {
+  const other = "11111111-2222-4333-8444-555555555555";
+  for (const event of SIGNED_IN_EVENTS) {
+    await post({ event, user_id: other, anon_id: "a" }, { authorization: `Bearer ${GOOD_TOKEN}` });
+  }
+  assert.equal(inserted.length, 2);
+  for (const row of inserted) assert.equal(row.user_id, SIGNED_IN);
+});
+
+test("a signed-in conversion reaches Meta with the account's address, not the body's", async () => {
+  const sent: { user_data: Record<string, unknown> }[] = [];
+  const realFetch = globalThis.fetch;
+  process.env.META_CAPI_ACCESS_TOKEN = "tok";
+  process.env.NEXT_PUBLIC_META_PIXEL_ID = "123";
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    if (!String(url).includes("graph.facebook.com")) return realFetch(url, init);
+    const body = JSON.parse(String(init.body)) as { data: typeof sent };
+    sent.push(...body.data);
+    return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as unknown as typeof fetch;
+  try {
+    await post(
+      { event: "initiate_checkout", anon_id: "a", email: "someone-else@example.com" },
+      { authorization: `Bearer ${GOOD_TOKEN}` },
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.META_CAPI_ACCESS_TOKEN;
+    delete process.env.NEXT_PUBLIC_META_PIXEL_ID;
+  }
+  assert.equal(sent.length, 1, "the checkout was not relayed");
+  assert.deepEqual(sent[0].user_data.em, [hashEmail(SIGNED_IN_EMAIL)]);
+});
+
+test("the browser sends a signed-in conversion with its token, never by beacon", () => {
+  // A beacon can't carry a header, so a signed-in event sent by one is a row
+  // the route drops — every CompleteRegistration and InitiateCheckout, silently.
+  const funnel = withoutComments(readFileSync(join(import.meta.dirname, "..", "lib", "funnel.ts"), "utf8"));
+  const log = funnel.slice(funnel.indexOf("export function logEvent"));
+  const signedIn = log.indexOf("if (SIGNED_IN_EVENTS.includes(payload.event))");
+  assert.ok(signedIn > 0 && signedIn < log.indexOf("sendBeacon"), "a signed-in event can still reach the beacon");
+  const send = funnel.slice(funnel.indexOf("async function sendSignedIn"));
+  assert.match(send, /getAuthHeaders\(\)[\s\S]*if \(!auth\.Authorization\) return;[\s\S]*\.\.\.auth/);
 });
 
 // ── the caps ───────────────────────────────────────────────────────────────
