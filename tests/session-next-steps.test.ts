@@ -17,7 +17,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nextReview } from "../lib/next-review";
-import { dayAfter, googleCalendarUrl } from "../lib/calendar-link";
+import { googleCalendarUrl } from "../lib/calendar-link";
+import { dayAfterKey } from "../lib/dates";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
 const BLOCK = readFileSync(join(import.meta.dirname, "../components/SessionNextSteps.tsx"), "utf8");
@@ -88,14 +89,22 @@ test("timestamps are read as the day they fall on", () => {
 test("an all-day event ends on the following morning", () => {
   // Google reads the end of an all-day range as exclusive; ending it on its own
   // day is a zero-length event, which some clients drop on import.
-  assert.equal(dayAfter("2026-09-19"), "2026-09-20");
-  assert.equal(dayAfter("2026-02-28"), "2026-03-01");
-  assert.equal(dayAfter("2026-12-31"), "2027-01-01");
+  assert.equal(dayAfterKey("2026-09-19"), "2026-09-20");
+  assert.equal(dayAfterKey("2026-02-28"), "2026-03-01");
+  assert.equal(dayAfterKey("2026-12-31"), "2027-01-01");
 });
 
 test("a day that isn't a day builds no link", () => {
-  assert.equal(dayAfter(""), "");
+  assert.equal(dayAfterKey(""), "");
   assert.equal(googleCalendarUrl({ title: "Review", day: "soon" }), null);
+});
+
+test("a stored timestamp lands on the day it falls on, both ends", () => {
+  // `exam_dates.exam_date` and `card_progress.next_review` read back as a bare
+  // key from a `date` column and as a full timestamp from a `timestamptz` one,
+  // and the repo cannot say which it got — so both ends go through lib/dates.
+  const url = googleCalendarUrl({ title: "Exam", day: "2026-09-19T00:00:00+00:00" });
+  assert.match(url ?? "", /[?&]dates=20260919\/20260920(&|$)/);
 });
 
 test("the link is Google's template form, and the pack link rides in it", () => {
@@ -160,13 +169,17 @@ test("the calendar event points back into a study session", () => {
 });
 
 test("the date typed on a summary goes through the pack page's own save path", () => {
-  // Two places can set an exam date now. One path, so they cannot disagree
-  // about what setting one means — it is also what drops the study plan the
-  // previous date bought.
-  assert.match(PAGE, /async function saveExam\(date: string\): Promise<boolean>/);
-  assert.match(PAGE, /onSaveExam=\{saveExam\}/, "the summary writes the date some other way");
+  // Two places can set an exam date now, and there is still one function that
+  // writes one — so they cannot disagree about what setting a date means, and
+  // neither can skip dropping the study plan the previous date bought.
   assert.match(
-    PAGE, /async function saveExamDateHere\(\) \{\s*if \(!\(await saveExam\(examInputHere\)\)\) return;/,
-    "the pack page's own prompt no longer goes through the shared save",
+    PAGE,
+    /async function saveExamDateHere\(date: string = examInputHere\): Promise<boolean>/,
+    "the write no longer takes the date from its caller",
+  );
+  assert.match(PAGE, /onSaveExam=\{saveExamDateHere\}/, "the summary writes the date some other way");
+  assert.doesNotMatch(
+    PAGE, /saveExamDate\(supabase, userId, pack\.id, examInputHere\)/,
+    "a second caller reads the panel's own field instead of being handed a date",
   );
 });

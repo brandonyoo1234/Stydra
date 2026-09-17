@@ -1421,16 +1421,20 @@ function PackScreen({ id }: { id: string }) {
    */
   const dealtFromUrl = useRef(false);
   useEffect(() => {
-    if (dealtFromUrl.current || loading || studyPairs.length === 0) return;
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has("study")) return;
-    dealtFromUrl.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
-    setStudyMode(true);
-    params.delete("study");
-    const query = params.toString();
-    window.history.replaceState(null, "",
-      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+    // Gated on the deck the overlay will be dealt, in the spelling the rest of
+    // this screen opens a session in: `?study=1` on a pack with nothing to
+    // study would otherwise deal <StudyMode> an empty array.
+    if (studyPairs.length > 0 && !dealtFromUrl.current && !loading) {
+      const params = new URLSearchParams(window.location.search);
+      if (!params.has("study")) return;
+      dealtFromUrl.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
+      setStudyMode(true);
+      params.delete("study");
+      const query = params.toString();
+      window.history.replaceState(null, "",
+        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+    }
   }, [loading, studyPairs.length]);
 
   // ── Rate card ───────────────────────────────────────────────────
@@ -1497,16 +1501,16 @@ function PackScreen({ id }: { id: string }) {
   /**
    * Store an exam date. `true` when it landed.
    *
-   * Split out from the panel below it because the session summaries ask for
-   * the same thing (components/SessionNextSteps): one save path, so the two
-   * places a date can be set can't drift about what setting one means — it is
-   * also what drops the study plan the old date bought.
+   * Takes the date rather than reading the panel's field, because the session
+   * summaries ask for the same thing (components/SessionNextSteps) and a
+   * second write path is a second opinion about what setting a date means —
+   * it is also what drops the study plan the old date bought. The panel's own
+   * field is the default, so the button below still calls it with no argument.
    *
-   * The panel state stays with each caller: this one closes its own panel and
-   * the overlay closes its own, and a refused write leaves both open on the
-   * date the student typed, which is what a retry needs.
+   * A refused write leaves both panels open on the date the student typed,
+   * which is what a retry needs.
    */
-  async function saveExam(date: string): Promise<boolean> {
+  async function saveExamDateHere(date: string = examInputHere): Promise<boolean> {
     if (!date || !userId || !pack) return false;
     // The banner a refused write raises here comes down only when its ✕ is
     // pressed, so without this a failed Save goes on saying the date wasn't
@@ -1546,13 +1550,9 @@ function PackScreen({ id }: { id: string }) {
     setPlanTruncated(false);
     setPlanDay(null);
     if (!historyFailed) clearStudyPlan(userId, pack.id);
-    return true;
-  }
-
-  async function saveExamDateHere() {
-    if (!(await saveExam(examInputHere))) return;
     setSettingExamHere(false);
     setExamInputHere("");
+    return true;
   }
 
   // ── Study plan ──────────────────────────────────────────────────
@@ -2103,7 +2103,7 @@ function PackScreen({ id }: { id: string }) {
       packTitle={title}
       next={nextReview(cardProgress, today)}
       examDate={examDate}
-      onSaveExam={saveExam}
+      onSaveExam={saveExamDateHere}
     />
   ) : null;
 
@@ -2893,7 +2893,7 @@ function PackScreen({ id }: { id: string }) {
                     <input type="date" value={examInputHere} onChange={(e) => setExamInputHere(e.target.value)} aria-label={t("common.examDate")}
                       className="flex-1 rounded-lg px-3 py-2 text-sm outline-none"
                       style={{ background: S.bg, border: `1px solid ${S.primary}`, color: S.text }} />
-                    <button onClick={saveExamDateHere}
+                    <button onClick={() => void saveExamDateHere()}
                       className="btn-glow px-4 py-2 text-sm">{t("common.save")}</button>
                     <button onClick={() => setSettingExamHere(false)} aria-label={t("common.cancel")}
                       className="btn-ghost px-4 py-2 text-sm"><Icon name="x" size={16} weight={2} /></button>

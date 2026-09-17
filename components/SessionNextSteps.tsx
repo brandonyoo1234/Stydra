@@ -4,14 +4,13 @@ import { useState } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
-import { ExamPill } from "@/components/ExamPill";
 import { NewTabLink } from "@/components/NewTabLink";
 import { formatDate } from "@/lib/i18n/format";
+import { dateFromKey } from "@/lib/dates";
 import type { Locale } from "@/lib/i18n/config";
 import { googleCalendarUrl } from "@/lib/calendar-link";
 import { isIOSAgent } from "@/lib/install-boot";
 import { SITE_ORIGIN } from "@/lib/public-pages";
-import { getDaysUntilExam } from "@/lib/spaced-repetition";
 import type { ScheduledReview } from "@/lib/next-review";
 
 /**
@@ -93,11 +92,15 @@ export function SessionNextSteps({
   async function save() {
     if (!input || saving) return;
     setSaving(true);
-    const ok = await onSaveExam(input);
-    setSaving(false);
-    if (ok) {
+    try {
+      if (!(await onSaveExam(input))) return;
       setSetting(false);
       setInput("");
+    } finally {
+      // The save can throw — the page's own path reaches Supabase — and a
+      // `setSaving(false)` on the happy line only would leave Save disabled
+      // with nothing said and no way back but a reload.
+      setSaving(false);
     }
   }
 
@@ -113,8 +116,14 @@ export function SessionNextSteps({
         </p>
       )}
 
+      {/* No countdown pill here on purpose. The pack screen and the dashboard
+          both draw one off this same date, and this block is two lines and a
+          link — a third copy of the countdown would make it the wall of
+          widgets it exists instead of. What an exam date buys on this screen
+          is the calendar link below, so once there is one this row is done and
+          stops taking up a margin. */}
+      {(!examDate || setting) && (
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {examDate && !setting && <ExamPill daysLeft={getDaysUntilExam(examDate)} />}
         {!examDate && !setting && (
           <button onClick={() => setSetting(true)} className="btn-ghost px-4 py-2 flex items-center gap-2 text-sm">
             <Icon name="calendar" size={16} /> {t("pack.setExamPrompt")}
@@ -143,6 +152,7 @@ export function SessionNextSteps({
           </>
         )}
       </div>
+      )}
 
       {(reviewUrl || examUrl) && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
@@ -151,12 +161,12 @@ export function SessionNextSteps({
               browsers most of this traffic arrives in — where a second webview
               with no address bar is a dead end rather than a calendar. */}
           {reviewUrl && (
-            <NewTabLink href={reviewUrl} className="flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+            <NewTabLink href={reviewUrl} className="relative tap flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
               <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
             </NewTabLink>
           )}
           {examUrl && (
-            <NewTabLink href={examUrl} className="flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+            <NewTabLink href={examUrl} className="relative tap flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
               <Icon name="plus" size={14} /> {t("pack.addExamToCalendar")}
             </NewTabLink>
           )}
@@ -175,14 +185,11 @@ export function SessionNextSteps({
 /**
  * A YYYY-MM-DD key, printed in the reader's language.
  *
- * Built from its three parts rather than handed to `new Date(day)`, which
- * parses a bare key as UTC midnight: that prints as the day before for every
- * reader west of Greenwich, which is the whole class of bug lib/dates.ts
- * exists to keep out of this app. Noon, so a timezone can't push it either way.
+ * Through `dateFromKey` rather than `new Date(day)`, which parses a bare key
+ * as UTC midnight and prints as the day before for every reader west of
+ * Greenwich — the whole class of bug lib/dates.ts exists to keep out of here.
  */
 function dayLabel(locale: Locale, day: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!m) return "";
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
-  return formatDate(locale, d, { weekday: "short", month: "short", day: "numeric" });
+  const d = dateFromKey(day);
+  return d ? formatDate(locale, d, { weekday: "short", month: "short", day: "numeric" }) : "";
 }

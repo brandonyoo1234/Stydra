@@ -16,19 +16,7 @@
  *
  * No API, no OAuth, nothing stored: this file builds a string.
  */
-
-/** The day after a YYYY-MM-DD key, or "" if that isn't one. */
-export function dayAfter(day: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!m) return "";
-  // Date.UTC, and read back in UTC: a key is a bare calendar day with no
-  // timezone in it, and parsing one into local time is how "the 1st" becomes
-  // "the 31st" for everybody west of Greenwich. Month is 0-based going in;
-  // the constructor does the roll-over, so 2026-02-28 → 2026-03-01 and leap
-  // years are the platform's problem rather than this file's.
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1));
-  return d.toISOString().slice(0, 10);
-}
+import { dayAfterKey, dayKey } from "./dates";
 
 /**
  * A Google Calendar "add this event" URL for one all-day event.
@@ -57,13 +45,16 @@ export function googleCalendarUrl(event: {
   /** Free text under the event — this app puts the link back to the pack in it. */
   details?: string;
 }): string | null {
-  const end = dayAfter(event.day);
-  if (end === "") return null;
+  // Both ends through lib/dates, so a column that reads back as a full
+  // timestamp lands on the same day here as it does everywhere else in the app.
+  const start = dayKey(event.day);
+  const end = dayAfterKey(start);
+  if (start === "" || end === "") return null;
   const plain = (key: string) => key.replaceAll("-", "");
   const query = [
     "action=TEMPLATE",
     `text=${encodeURIComponent(event.title)}`,
-    `dates=${plain(event.day)}/${plain(end)}`,
+    `dates=${plain(start)}/${plain(end)}`,
     ...(event.details ? [`details=${encodeURIComponent(event.details)}`] : []),
   ].join("&");
   return `https://calendar.google.com/calendar/render?${query}`;
