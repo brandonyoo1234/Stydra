@@ -185,9 +185,9 @@ export default function ReviewPage() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
-          <span className="font-display text-lg font-bold">Stydra</span>
+          <span className="truncate font-display text-lg font-bold">Stydra</span>
         </Link>
         <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
           {t("review.dashboardNav")}

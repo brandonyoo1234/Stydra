@@ -397,9 +397,15 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold">Stydra</span>
+          {/* Gone below `sm`, the way app/signed-in-home.tsx's is and for the
+              same reason: this nav carries two buttons on the right, and at
+              320px in German they and the wordmark want more room than the
+              row has. `truncate` alone stopped the word painting over them,
+              but an ellipsised brand reads as a bug rather than as a choice
+              — and on a phone the picture beside it already says Stydra. */}
+          <span className="hidden truncate text-xl font-semibold sm:inline">Stydra</span>
         </Link>
         <div className="flex items-center gap-3">
           <Link href="/settings" className="px-4 py-2 btn-ghost text-sm"

@@ -48,9 +48,9 @@ export default function TermsPage() {
           the document the widest thing on it. */}
       <nav>
         <div style={{ maxWidth: COLUMN, margin: "0 auto", padding: "24px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <Link href="/" className="flex items-center gap-2" style={{ textDecoration: "none" }}>
+          <Link href="/" className="flex min-w-0 items-center gap-2" style={{ textDecoration: "none" }}>
             <NavLogo size={36} />
-            <span className="text-xl font-semibold tracking-tight" style={{ color: S.text }}>Stydra</span>
+            <span className="truncate text-xl font-semibold tracking-tight" style={{ color: S.text }}>Stydra</span>
           </Link>
           {/* The typed arrow in front of this is gone and nothing has taken
               its place. An <Icon> would have been the obvious replacement, and

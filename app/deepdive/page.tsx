@@ -357,9 +357,9 @@ export default function DeepDivePage() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         <Link href="/dashboard" className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
           {t("deepdive.myPacks")}

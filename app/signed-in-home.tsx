@@ -397,9 +397,9 @@ export default function SignedInHome({
             padding and the button's together come to 40px, and English alone
             was 46.3px over. So one thing goes, and it is the only one that says
             nothing the picture beside it doesn't. */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <NavLogo size={36} />
-          <span className="hidden sm:inline text-xl font-semibold tracking-tight font-display">Stydra</span>
+          <span className="truncate hidden sm:inline text-xl font-semibold tracking-tight font-display">Stydra</span>
         </div>
         {/* `gap-2` here for the same 320px: the three controls that survive it
             are fixed-width but for the sign-out label, and the shortest of the
@@ -627,7 +627,7 @@ export default function SignedInHome({
                 onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--primary)")}
                 onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}>
                 <Icon name={q.icon} aria-hidden size={18} color="var(--primary)" className="shrink-0" />
-                <span className="text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
+                <span className="min-w-0 break-words text-sm font-medium" style={{ color: S.text }}>{q.label}</span>
               </Link>
             );
           })}

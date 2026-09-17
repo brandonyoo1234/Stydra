@@ -91,9 +91,9 @@ function AuthChrome({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
       <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
-          <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
+          <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
         <LanguageSelector />
       </nav>

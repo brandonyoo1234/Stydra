@@ -25,9 +25,9 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-lg items-center justify-between px-6 py-6">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
-          <span className="text-xl font-semibold tracking-tight">Stydra</span>
+          <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
         {/* A bordered pill in the accent colour, with a typed arrow in front
             of it, sitting where the app's own quiet button belongs.

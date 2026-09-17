@@ -420,10 +420,10 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
           <LangLink
             href="/"
             locale={locale}
-            className="flex items-center gap-2.5 py-1.5 no-underline"
+            className="flex min-w-0 items-center gap-2.5 py-1.5 no-underline"
           >
             <NavLogo size={32} />
-            <span className="text-lg font-semibold" style={{ color: S.text }}>
+            <span className="truncate text-lg font-semibold" style={{ color: S.text }}>
               Stydra
             </span>
           </LangLink>

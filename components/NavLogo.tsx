@@ -36,7 +36,7 @@ export function NavLogo({ size = 36 }: { size?: number }) {
       alt="Stydra"
       width={size}
       height={size}
-      className="rounded-md"
+      className="shrink-0 rounded-md"
     />
   );
 }

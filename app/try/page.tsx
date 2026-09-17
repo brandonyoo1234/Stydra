@@ -1508,16 +1508,20 @@ export default function TryPage() {
           logo — the landing page's bundle is the last thing worth fetching
           ahead of the demo's own response. */}
       <nav className="relative mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-3 sm:py-5">
-        <Link href="/" prefetch={false} className="flex items-center gap-2">
+        <Link href="/" prefetch={false} className="flex min-w-0 items-center gap-2">
           <NavLogo size={38} />
-          <span className="text-xl font-semibold tracking-tight font-display">Stydra</span>
+          <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
-        <div className="flex items-center gap-3">
+        {/* The tighter gap and padding below 640px buy the twelve pixels that
+            keep the wordmark whole at 320px: the row wanted 5 more than it had
+            and the word was the child that gave, which on the page every paid
+            visitor lands on is the last thing that should. */}
+        <div className="flex items-center gap-2 sm:gap-3">
           <LanguageSelector />
           {/* "Log in" is the wrong thing to offer somebody who already is. */}
           <Link
             href={accountId ? "/dashboard" : carry(loginPath())}
-            className="btn-ghost px-4 py-2 text-sm"
+            className="btn-ghost px-3 py-2 text-sm sm:px-4"
           >
             {accountId ? t("growth.try.signedInNav") : t("growth.try.login")}
           </Link>

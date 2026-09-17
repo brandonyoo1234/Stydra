@@ -92,9 +92,9 @@ export function MarketingNav() {
   return (
     <nav style={{ borderBottom: LINE }}>
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6 sm:h-16">
-        <Link href="/" className="flex items-center gap-2 py-2 no-underline">
+        <Link href="/" className="flex min-w-0 items-center gap-2 py-2 no-underline">
           <NavLogo size={30} />
-          <span className="font-display text-lg font-bold" style={{ color: S.text }}>Stydra</span>
+          <span className="truncate font-display text-lg font-bold" style={{ color: S.text }}>Stydra</span>
         </Link>
         <Link
           href="/try"
