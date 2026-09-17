@@ -138,15 +138,30 @@ test("the scan sees every count of the usage table, and no write", () => {
     assert.ok(found.some((r) => r.file === file), `${file} counts ${TABLE} and the scan didn't see it`);
   }
 
-  // And what every one of them is: a count scoped to one account on one route,
-  // over a window. A count missing either equality is a cap shared across every
-  // route in the app, or across every account in it — both refuse people who
-  // did nothing — and one missing the window is the whole history of the table.
+  // And what every one of them is: a count scoped to one account on one route.
+  // A count missing either equality is a cap shared across every route in the
+  // app, or across every account in it — both refuse people who did nothing.
   // It is also what makes the index below the right shape rather than a guess.
   for (const r of found) {
     assert.deepEqual([...r.equals].sort(), ["route", "user_id"], `${r.file} counts something wider`);
-    assert.ok(r.scans.includes("created_at"), `${r.file} counts with no window`);
   }
+
+  // Every count that decides an allowance is also over a window, because a cap
+  // without one refuses somebody in September for what they did in March.
+  //
+  // Exactly one read is allowed to skip it, and it is not a cap: isFirstFreePack
+  // asks whether this account has ever generated anything, which is a fact about
+  // its whole history — a monthly window there would hand out a Pro-size first
+  // pack every January. It is scoped by the same two equalities as the others,
+  // so the index below serves it as a seek on its leading columns; it simply
+  // stops before the third. Anything else counting the whole table is a cap that
+  // has lost its window, so this is a list of one rather than a rule relaxed.
+  const allTime = found.filter((r) => !r.scans.includes("created_at"));
+  assert.deepEqual(
+    allTime.map((r) => r.file),
+    ["lib/rate-limit.ts"],
+    `${allTime.map((r) => r.file).join(", ")} counts with no window`,
+  );
 });
 
 test("the index covers every predicate those counts apply, equalities first", () => {

@@ -84,16 +84,53 @@ export const PLAN_CARDS: Record<Plan, number> = {
 /**
  * The card count to build for a caller, given whatever the plan read returned.
  *
- * An unreadable plan, a missing profile row or a tier this table hasn't heard
- * of all resolve to the most generous target, for the same reason `planRank`
- * sorts an unknown name above max: not recognising what somebody is paying for
- * should cost us margin, not cost them the thing they bought. Free is the
- * common case, so the common case is still the cheap one.
+ * A tier this table hasn't heard of resolves to the most generous target, for
+ * the same reason `planRank` sorts an unknown name above max: not recognising
+ * what somebody is paying for should cost us margin, not cost them the thing
+ * they bought. A tier added to Lemon Squeezy before it is added here is a
+ * customer, and the failure that costs us a pack's worth of tokens is cheaper
+ * than the one that shortchanges them.
+ *
+ * "Couldn't read the plan at all" is NOT that case, and used to be treated as
+ * it. `null`, `undefined` and `""` are what a failed profiles read, a missing
+ * token and an empty column look like — states every account can be in,
+ * including one that has never paid — so the generous reading handed an
+ * unlimited pack to whoever could arrange an outage, and taught a free account
+ * that free is unlimited. `enforcePlanQuota` now refuses an unreadable plan
+ * with `usage_unavailable` before the model is ever called, so this branch is
+ * defence in depth rather than the live path; it resolves to free because a
+ * pack we can't attribute is one we shouldn't be paying full price for.
  */
 export function cardTarget(plan: unknown): number {
-  if (typeof plan !== "string") return PLAN_CARDS.max;
+  if (typeof plan !== "string" || !plan) return PLAN_CARDS.free;
   return plan in PLAN_CARDS ? PLAN_CARDS[plan as Plan] : PLAN_CARDS.max;
 }
+
+/**
+ * The first pack an account ever builds is built at Pro's size, once.
+ *
+ * A free plan that has never produced anything has nothing to compare 10 cards
+ * to: the first pack is both the first impression and the only evidence the
+ * product works, and capping it at the cheapest tier means the one pack most
+ * likely to be shown to somebody else is the weakest one we make. Building it
+ * at `PLAN_CARDS.pro` costs a few cents once per account and makes the free
+ * plan's own ceiling legible from the inside — the second pack is smaller
+ * because it is a free pack, which is a fact about the plan rather than a claim
+ * in an advert.
+ *
+ * It is not a trial and must never be called one in copy (tests/no-trial.test.ts
+ * holds every dictionary to that): nothing is switched on for a fortnight and
+ * taken away. One pack is bigger, the rest are the size they are sold as, and
+ * the pack still counts as one of the free plan's three for the month.
+ *
+ * The route decides who qualifies — free plan, no prior generation — because
+ * only it can read api_usage. This is the sentence that states the rule, built
+ * from the two numbers it is a promise about so it cannot drift from them.
+ */
+export const FIRST_PACK_TERMS =
+  `The first study pack on a new account is built at the Pro size of ${PLAN_CARDS.pro} flashcards. ` +
+  `Free packs after it are ${PLAN_CARDS.free} flashcards, and the first pack still counts as one of ` +
+  `the free plan's packs for the month.`;
 
 /**
  * How many of each metered thing a plan gets in a month.

@@ -320,7 +320,7 @@ const en = {
       riskBody: "Not for you? Email us within 7 days of your first payment for a full refund. Cancel any time from your account — your plan runs to the end of the period you’ve paid for.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
       freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition & recall practice — type it from memory, graded on meaning", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
-      freeF7: "Export to Anki or Quizlet", freeF8: "10 AI tutor replies a month",
+      freeF7: "Export to Anki or Quizlet", freeF8: "10 AI tutor replies a month", freeFirstPack: "Your first pack is built at full Pro size — {cards} cards",
       proName: "Pro", proDesc: "Unlimited packs and an AI tutor that knows your own notes.", proCta: "Get Pro",
       proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you’ve studied",
       maxName: "Max", maxDesc: "Every feature, with our highest limits — including 7 audio recaps a month.", maxCta: "Get Max",
@@ -451,6 +451,13 @@ const en = {
     readySteps: { one: "{count} study step", other: "{count} study steps" },
     readyConcepts: { one: "{count} key concept", other: "{count} key concepts" },
     takeQuiz: "Take a quiz",
+    // In the green banner a saved pack lands in. Until this the only way to
+    // set a date was under the study guide, the concepts and the whole deck
+    // on the pack page, so the countdown, the plan and the reminder email
+    // were features almost nobody switched on.
+    examPrompt: "Studying for an exam? Add the date for a countdown and a study plan.",
+    examSaved: "Exam date saved. Your countdown and study plan are on the pack.",
+    examDateFailed: "Couldn’t save the exam date. Try again in a moment.",
     notSavedTitle: "This pack isn’t saved yet",
     notSavedBody: "It generated fine but didn’t save to My Packs. Your pack is still here — tap retry to save it.",
     retrySave: "Retry save",
@@ -497,6 +504,15 @@ const en = {
     proWouldMake: {
       one: "Pro would have made {count} card from these notes.",
       other: "Pro would have made {count} cards from these notes.",
+    },
+    // The same banner, on the one pack where the line above would be a lie:
+    // a new account's first pack is built at Pro's size (isFirstFreePack in
+    // lib/rate-limit.ts), so "Pro would have made 25 cards" would be printed
+    // under 25 cards. Same offer, opposite tense — the size is what they are
+    // about to lose rather than what they missed. {count} is PLAN_CARDS.free.
+    firstPackWasPro: {
+      one: "That was your first pack, built at full Pro size. Free packs after it make {count} card.",
+      other: "That was your first pack, built at full Pro size. Free packs after it make {count} cards.",
     },
     untitledPack: "Study Pack",
     myPacks: "My packs",
@@ -1258,11 +1274,11 @@ const en = {
     accountCreated: "Account created",
     youreIn: "You’re in, {name}.",
     youreInSub: "Paste your notes. Get flashcards, a study guide, quizzes, and a study plan — in seconds.",
-    whatHappens: "What happens when you generate your first pack",
-    feat1Title: "Flashcards generated", feat1Desc: "Smart cards that test understanding, not memorisation",
-    feat2Title: "Step-by-step study guide", feat2Desc: "Breaks down the topic so it actually makes sense",
-    feat3Title: "Quiz with explanations", feat3Desc: "Get wrong answers explained using your own notes",
-    feat4Title: "Weak spots tracked", feat4Desc: "Stydra remembers what you struggle with and surfaces it",
+    // Step 2's only question, and it is optional: exam_dates is keyed by pack
+    // and there is no pack yet, so the answer waits in the browser
+    // (lib/exam-intent.ts) and lands on the first pack /upload saves.
+    examQuestion: "When is your exam?",
+    examWhy: "Optional. With a date, Stydra counts down to it and builds your study plan around it.",
     createFirst: "Create my first study pack →",
     or: "or",
     openingSample: "Opening sample pack…",
@@ -1270,6 +1286,11 @@ const en = {
     noNotesHint: "No notes handy? Jump straight into a finished pack — real flashcards, quiz and study guide, ready to go.",
     chooseUsername: "Choose your username",
     chooseUsernameSub: "This is how friends will find you on Stydra. Just one quick step.",
+    // The same screen when the box came pre-filled (freeNameFor), which is
+    // almost always. The two above are what is left for the account whose
+    // address suggested nothing — there, the question is real.
+    namePicked: "We picked a name for you",
+    namePickedSub: "Change it now, or anytime in Settings. Otherwise just tap Continue.",
     packSavedHeading: "Your pack is saved",
     packSavedSub: "One last step — pick a username and you’ll land straight on your cards.",
     username: "Username",
@@ -1621,7 +1642,13 @@ const en = {
   // Broadened file upload (photos of handwriting, scanned PDFs, slide decks and
   // Word documents). Optional namespace — see the note on `growth` below.
   uploads: {
-    tabFile: "📄 Upload file",
+    tabFile: "📷 Photo / file",
+    // Under the tab row while the notes box is the one on screen, because
+    // that is where the phone user runs out of road: nothing to paste, a
+    // 200-character floor, and the one input that would have worked named
+    // "Upload file" — a word for documents. It switches tabs itself rather
+    // than describing where to tap.
+    photoHint: "Notes on paper? A photo of them works — handwriting too.",
     dropFile: "Drop a PDF, slides or photos here",
     browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
     selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },

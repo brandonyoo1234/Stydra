@@ -231,6 +231,55 @@ export async function callerPlan(req: Request, userId: string): Promise<string |
   return planOf(token, userId);
 }
 
+/**
+ * True only when this request is a free account's very first generation.
+ *
+ * What the first-pack-at-Pro-size rule needs (lib/plan.ts, FIRST_PACK_TERMS).
+ * Both halves of the decision live here rather than in the route: the count has
+ * to be the caller's own api_usage rows under RLS, which needs the `bearer` and
+ * `callerClient` this file keeps private, and a plan compared against a literal
+ * in a route is a paywall parked where no test is looking for one.
+ *
+ * Only free, because nothing above it needs the offer: Pro already builds 25
+ * and Max is unlimited, so upgrading a paid caller here could only ever make
+ * their pack smaller. A plan that couldn't be read is not free — it is refused
+ * outright by the quota check a few lines later — and asking for it anyway
+ * would spend a Pro-size generation on a request that is about to be turned
+ * down.
+ *
+ * All-time, not this month — "your first pack" is a fact about an account, and
+ * a monthly window would hand out a Pro-size pack every January.
+ *
+ * `.eq("route", "generate")` is exact on purpose, so the two rewritten route
+ * names are excluded for opposite reasons and both correctly: a `generate:void`
+ * row is a generation the student didn't get, and `claimAnonPack` no longer
+ * writes the anonymous /try demo to api_usage at all, so a preview someone saw
+ * before signing up doesn't spend the one pack that is meant to sell them.
+ *
+ * Every uncertainty reads as "not the first" — no token, a failed count, a null
+ * count from a HEAD request PostgREST didn't answer with a range. The generous
+ * direction here spends real money on every request during an outage, and the
+ * cost of being wrong is one free pack that is 10 cards instead of 25.
+ *
+ * Must be called before `enforceRateLimit`, which writes this request's own row.
+ */
+export async function isFirstFreePack(
+  req: Request,
+  userId: string,
+  plan: string | null
+): Promise<boolean> {
+  if (plan !== "free") return false;
+  const token = bearer(req);
+  if (!token) return false;
+  const { count, error } = await callerClient(token)
+    .from("api_usage")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("route", "generate");
+  if (error || !countedRows(count)) return false;
+  return count === 0;
+}
+
 /** What metering decided, and whether a usage row came of it. */
 export type Metered = {
   /**

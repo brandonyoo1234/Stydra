@@ -37,6 +37,9 @@ import { trackFirstPack } from "@/lib/first-pack";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
+import { saveExamDate } from "@/lib/profile";
+import { clearExamIntent, readExamIntent } from "@/lib/exam-intent";
+import { localDateKey } from "@/lib/dates";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
@@ -441,6 +444,22 @@ function UploadForm() {
   // For the checkout URL under a quota refusal — see components/UpgradePrompt.
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [packId, setPackId] = useState<number | null>(null);
+  /**
+   * The exam this pack is being built for.
+   *
+   * Two ways in, one row. Onboarding asks the question before there is a pack
+   * to attach an answer to and leaves it in this browser (lib/exam-intent.ts);
+   * this is the first screen where `exam_dates`' (user_id, pack_id) key can
+   * actually be filled in, so the carried answer lands here — and the same
+   * field is on screen for whoever skipped the question or has changed their
+   * mind since. Until this, the only place in the app to set a date was below
+   * the study guide, the concepts and the flashcards on the pack page.
+   */
+  const [examInput, setExamInput] = useState("");
+  const [examSaved, setExamSaved] = useState(false);
+  const [examFailed, setExamFailed] = useState(false);
+  /** One automatic attempt at the carried answer, not one per render. */
+  const carriedExam = useRef(false);
   const [title, setTitle] = useState("");
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<KeyConcept[]>([]);
@@ -961,6 +980,61 @@ function UploadForm() {
     };
   }, []);
 
+  // ── The exam this pack is for ────────────────────────────────────
+  //
+  // Guarded, and by the same reasoning as the pack page's own Save: this is a
+  // check-then-insert against (user_id, pack_id), and two presses that overlap
+  // both find no row and both insert one. A second `exam_dates` row reads back
+  // through `.single()` the same way none does, so the countdown and the study
+  // plan the date was set for both vanish.
+  const saveExam = useSingleFlight(runSaveExam);
+
+  // The date is an argument rather than read from `examInput`, because the
+  // carried answer below is written in the same render that sets the field:
+  // `setExamInput` lands a render later, so a version that read the state
+  // would find the empty string it was called to replace.
+  async function runSaveExam(date: string) {
+    if (!date || !userId || packId === null) return;
+    setExamFailed(false);
+    const { error } = await saveExamDate(supabase, userId, packId, date);
+    if (error) {
+      console.error("[upload] couldn't save the exam date:", error);
+      // Into the field, which matters for the carried answer below: that one
+      // was typed two screens ago and is not on this one, so a refused write
+      // would otherwise leave a red line over an empty box and nothing to
+      // press again. Here the date is back in the input and its own Save is
+      // the retry.
+      setExamInput(date);
+      setExamFailed(true);
+      return;
+    }
+    // Consumed. If it came from onboarding it must not land on the next pack
+    // too; if it was typed here there was nothing to clear.
+    clearExamIntent(userId);
+    setExamSaved(true);
+  }
+
+  /**
+   * The answer from onboarding, landing on the first pack there is to put it
+   * on. They typed a date two screens ago and asking again here would be the
+   * app forgetting in front of them — so it is written, and the field below
+   * shows it saved rather than asking.
+   *
+   * The ref rather than `examSaved`, because a failed write must not re-arm on
+   * the next render — the handler puts the refused date in the field instead,
+   * and its Save button is the retry.
+   *
+   * Nothing is set here directly: the carried date is passed to the write, and
+   * the state this moves is moved from inside it, after the round trip.
+   */
+  useEffect(() => {
+    if (!saved || packId === null || !userId || carriedExam.current) return;
+    const carried = readExamIntent(userId);
+    if (!carried) return;
+    carriedExam.current = true;
+    void saveExam(carried);
+  }, [saved, packId, userId, saveExam]);
+
   // Re-attempt saving the currently-shown pack (used by the "couldn't save"
   // banner). Resolves the user from the session every time so it works even
   // if the original save was skipped.
@@ -1060,7 +1134,23 @@ function UploadForm() {
               <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
                 {t("upload.headingSub")}
               </p>
-              {usage && (
+              {/* Nothing spent, nothing to meter. "0 of 3 packs" is a true
+                  sentence and a terrible first word: the screen where somebody
+                  is about to make the thing they signed up for opened by
+                  counting what they have left of it. From the second pack on
+                  the meter is information they can act on — it is their own
+                  usage by then — so it comes back the moment there is a number
+                  in it. `LastFreePack` goes with it because it only ever fires
+                  at the top of the range anyway.
+
+                  Truthiness rather than `>= 1`, and not to be clever: a count
+                  compared against a number written into a screen is how a
+                  quota gets decided twice, and tests/plan-quota.test.ts scans
+                  for exactly that shape. This is not that — it asks whether
+                  anything has been made yet, which is a fact about the account
+                  and not about what the plan allows — and the way to say so is
+                  to not write the number. */}
+              {usage && Boolean(usage.used) && (
                 <div className="mt-3">
                   <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
                   <LastFreePack plan={plan} used={usage.used} quota={usage.quota}
@@ -1125,6 +1215,21 @@ function UploadForm() {
                 </button>
               ))}
             </div>
+
+            {/* The way out of the dead end the notes box can be. A phone user
+                whose notes are in a notebook has nothing to paste and a
+                200-character floor to clear (NOTES_MIN_CHARS), and the input
+                that would have taken them was called "Upload file" — a word
+                about documents, which paper notes are not. `/try` says this
+                sentence to the same person and it works there. A button, not
+                a line of advice: it switches the tab itself. */}
+            {mode === "text" && (
+              <button type="button" onClick={() => { setMode("pdf"); setError(null); }}
+                className="relative tap -mt-3 mb-6 block text-sm underline underline-offset-4"
+                style={{ color: S.primary }}>
+                {t("uploads.photoHint")}
+              </button>
+            )}
 
             {mode === "text" && (
               <>
@@ -1396,7 +1501,18 @@ function UploadForm() {
                     would have produced, not an estimate of it. */}
                 {offersUpgrade && (
                   <p className="mb-5 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
-                    {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
+                    {/* A free account's first pack is built at Pro's size —
+                        lib/rate-limit.ts's isFirstFreePack — so on that one
+                        screen "Pro would have made 25 cards" is a sentence
+                        printed under 25 cards. Which pack this is doesn't need
+                        a second read to answer: the count on the screen above
+                        is the answer, and a pack past the free ceiling is one
+                        the reverse trial paid for. The offer is the same offer;
+                        only the reason changes, from what they could have had
+                        to what they are about to stop having. */}
+                    {flashcards.length > PLAN_CARDS.free
+                      ? t("upload.firstPackWasPro", { count: PLAN_CARDS.free })
+                      : t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
                     <CheckoutLink plan="pro" userId={userId} email={userEmail}
                       className="relative tap underline underline-offset-4"
                       style={{ color: S.primary }}>
@@ -1406,7 +1522,13 @@ function UploadForm() {
                 )}
 
                 <div className="flex gap-3 flex-wrap">
-                  <Link href={`/pack/${packId}`}
+                  {/* Straight into the cards, not onto the pack's overview
+                      screen with a Study button on it — see app/pack/[id],
+                      which deals the deck on mount for `study=1` and drops the
+                      parameter afterwards. The overview is where somebody
+                      returning to a pack lands; the person who just watched
+                      this one being written already knows what is in it. */}
+                  <Link href={`/pack/${packId}?study=1`}
                     className="btn-glow px-5 py-2.5 text-sm">
                     {t("pack.startStudying")}
                   </Link>
@@ -1415,6 +1537,54 @@ function UploadForm() {
                     {t("upload.takeQuiz")}
                   </Link>
                 </div>
+
+                {/* Beside the buttons, not in front of them: the pack is built
+                    and studying it is still the next thing to do. But this is
+                    the one moment the app knows a pack exists and has the
+                    student's attention — until now the only way to set a date
+                    was to scroll past the study guide, the concepts and the
+                    whole deck on the pack page, which is why the countdown,
+                    the plan and the reminder email were features almost nobody
+                    switched on.
+
+                    Empty by default, saved on its own button, and gone once
+                    it lands. If they answered the question at onboarding the
+                    effect above has already written that answer and this shows
+                    it saved rather than asking a second time. */}
+                {examSaved ? (
+                  <p role="status" className="mt-5 text-sm" style={{ color: S.prose }}>
+                    {t("upload.examSaved")}
+                  </p>
+                ) : (
+                  <div className="mt-5">
+                    <label htmlFor="upload-exam" className="label mb-2 block">
+                      {t("upload.examPrompt")}
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {/* `min` for the same reason saveExamIntent refuses a
+                          past day: studyPlanDays counts backwards from this,
+                          and a date behind today is not a deadline. */}
+                      <input id="upload-exam" type="date" value={examInput}
+                        min={localDateKey()}
+                        onChange={(e) => { setExamInput(e.target.value); setExamFailed(false); }}
+                        className="rounded-lg px-3 py-2 text-sm outline-none"
+                        style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+                      <button type="button" onClick={() => void saveExam(examInput)}
+                        disabled={!examInput}
+                        className="btn-ghost px-4 py-2 text-sm disabled:opacity-60">
+                        {t("common.save")}
+                      </button>
+                    </div>
+                    {/* `alert`, like the failed-edit panel below: the date is
+                        on screen and nowhere else, and a student who reads
+                        "saved" that isn't loses the countdown on reload. */}
+                    {examFailed && (
+                      <p role="alert" className="mt-2 text-sm" style={{ color: "#F87171" }}>
+                        {t("upload.examDateFailed")}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1615,7 +1785,7 @@ function UploadForm() {
             {/* Bottom CTA */}
             {packId && (
               <div className="mt-12 flex flex-wrap gap-3">
-                <Link href={`/pack/${packId}`}
+                <Link href={`/pack/${packId}?study=1`}
                   className="btn-glow px-5 py-2.5 text-sm">
                   {t("pack.startStudying")}
                 </Link>

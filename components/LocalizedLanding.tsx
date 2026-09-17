@@ -4,7 +4,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { Icon } from "@/components/Icon";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
-import { PRICE_USD } from "@/lib/plan";
+import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
 import { launchPriceLabel } from "@/lib/launch-price";
 import { SITE_CARD, SITE_NAME, canonicalUrl, localeAlternates } from "@/lib/public-pages";
@@ -413,10 +413,10 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
   // is second. Both go through LangLink, which carries the language — see the
   // note on it above.
   const signUpHref = signupPath("/upload");
-  // The same line app/landing-page.tsx prints under its Pro price, from the
-  // same tables: the launch discount's first month, which disappears when the
-  // discount is switched off. The Free card's first-pack note waits for the
-  // reverse trial, as it does there.
+  // The same two lines app/landing-page.tsx prints under its prices, from the
+  // same tables: the first pack's size, and the launch discount's first month,
+  // which disappears when the discount is switched off.
+  const freeNote = translate(locale, "landing.pricing.freeFirstPack", { cards: PLAN_CARDS.pro });
   const proFirst = launchPriceLabel(PRICE_USD.pro, L.pricing.pricePro);
   const proNote = proFirst
     ? translate(locale, "upgrade.firstMonth", { first: proFirst, percent: DISCOUNT_PERCENT })
@@ -610,6 +610,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               desc={L.pricing.freeDesc}
               price={L.pricing.priceFree}
               per={L.pricing.forever}
+              note={freeNote}
               features={planFeatures(pricing, "free")}
               cta={L.pricing.freeCta}
               href={signUpHref}

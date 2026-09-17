@@ -5,8 +5,9 @@ import {
   refundRateLimit,
   voidRateLimit,
   callerPlan,
+  isFirstFreePack,
 } from "@/lib/rate-limit";
-import { cardTarget } from "@/lib/plan";
+import { cardTarget, PLAN_CARDS } from "@/lib/plan";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { claimAnonPack } from "@/lib/anon-quota";
 import { existingAnonId } from "@/lib/anon-cookie";
@@ -45,6 +46,7 @@ flashcards (the count is given with the source material — build exactly that m
 - Answers are self-contained and correct — no "see above," no hedging.
 - Cover the FULL breadth of the material, including the middle and end of the source, not just the opening.
 - Anticipate exam traps: where students commonly get it wrong, write a card that targets that exact misconception.
+- Write a few (2-4) as fill-in-the-blank: put the term inside a sentence that gives it context and blank it out with ___ ("The ___ converts light energy into chemical energy"), with the missing word as the answer. Recalling a word inside a sentence is a different act from defining it, and it is where most exam marks are.
 - Plain, confident language. No vague cards ("What is important about X?"), no trivia that won't be tested.
 
 If the source material is thin, low-quality, or off-topic, still produce the best honest pack you can from what's there — never invent facts that aren't supported by the material.`;
@@ -93,9 +95,13 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * The wording matters as much as the number. "Exactly 10" on its own produces
  * the first ten ideas in the source, which on a free plan is a pack that covers
  * the opening of a lecture and stops.
+ *
+ * `firstPack` is the one exception to the table: an account's first pack is
+ * built at Pro's size whatever the plan says. lib/plan.ts's FIRST_PACK_TERMS is
+ * the rule and the copy; the caller decides who qualifies.
  */
-function cardCountInstruction(plan: string | null): string {
-  const target = cardTarget(plan);
+function cardCountInstruction(plan: string | null, firstPack: boolean): string {
+  const target = firstPack ? PLAN_CARDS.pro : cardTarget(plan);
   return isFinite(target)
     ? `FLASHCARD COUNT: build exactly ${target} flashcards — no more, no fewer. With only ${target} to spend, choose the ${target} highest-value cards for an exam and spread them across the WHOLE source, not the first ${target} ideas you meet.`
     : `FLASHCARD COUNT: build as many flashcards as the material genuinely supports — usually 25-40. Never pad with filler or near-duplicates to reach a number.`;
@@ -152,6 +158,13 @@ export async function POST(request: Request) {
   // inside and must never block a generation. See claimAnonPack.
   await claimAnonPack(user.id, existingAnonId(request));
 
+  // The first pack an account ever builds is built at Pro's size — the rule and
+  // the sentence that states it are FIRST_PACK_TERMS in lib/plan.ts, and who
+  // qualifies is isFirstFreePack's call. Asked here because it counts the
+  // account's api_usage rows, which has to happen before enforceRateLimit
+  // writes this request's own row and makes the answer no for everybody.
+  const firstPack = await isFirstFreePack(request, user.id, plan);
+
   // Plan quota (free 3, Pro and Max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.
   const quotaExceeded = await enforceGenerateQuota(request, user.id, plan);
@@ -197,7 +210,7 @@ export async function POST(request: Request) {
         messages: [
           {
             role: "user",
-            content: `Build the study pack from this source material.\n\n${cardCountInstruction(plan)}\n\nSOURCE MATERIAL:\n${notes}`,
+            content: `Build the study pack from this source material.\n\n${cardCountInstruction(plan, firstPack)}\n\nSOURCE MATERIAL:\n${notes}`,
           },
         ],
       }),

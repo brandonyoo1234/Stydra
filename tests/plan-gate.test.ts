@@ -61,6 +61,7 @@ let enforceGenerateQuota: Limiter["enforceGenerateQuota"];
 let enforceSolveQuota: Limiter["enforceSolveQuota"];
 let enforcePodcastQuota: Limiter["enforcePodcastQuota"];
 let enforceRateLimit: Limiter["enforceRateLimit"];
+let isFirstFreePack: Limiter["isFirstFreePack"];
 
 before(async () => {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -70,7 +71,7 @@ before(async () => {
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "stub-key";
   // So a refund reaches this stub too, rather than stopping at a missing key.
   process.env.SUPABASE_SERVICE_ROLE_KEY = "stub-service-key";
-  ({ enforcePlanFeature, enforceGenerateQuota, enforceSolveQuota, enforcePodcastQuota, enforceRateLimit } =
+  ({ enforcePlanFeature, enforceGenerateQuota, enforceSolveQuota, enforcePodcastQuota, enforceRateLimit, isFirstFreePack } =
     await import("../lib/rate-limit"));
 });
 
@@ -348,4 +349,53 @@ test("the solve quota tells free and Pro users different things", async () => {
   setPlan("max");
   usageCount = 9999;
   assert.equal(await enforceSolveQuota(withToken(), "user-1"), null);
+});
+
+test("the first pack on a free account is the one that qualifies for Pro's size", async () => {
+  // An account with no generate row has never built a pack — the /try demo is
+  // not written to api_usage, so a preview somebody saw before signing up does
+  // not spend the one pack that is meant to sell them.
+  reset();
+  usageCount = 0;
+  assert.equal(await isFirstFreePack(withToken(), "user-1", "free"), true);
+
+  // The count is all-time and the caller's own, on the exact route: a
+  // `generate:void` row is a generation the student never received.
+  assert.match(lastPath, /api_usage/);
+  assert.match(lastPath, /route=eq\.generate(?!:)/);
+  assert.match(lastPath, /user-1/);
+  assert.equal(lastAuth, "Bearer stub-jwt");
+  assert.equal(/created_at=gte/.test(lastPath), false, "the first pack came back every month");
+
+  // The second pack is a free pack, at the free plan's size.
+  reset();
+  usageCount = 1;
+  assert.equal(await isFirstFreePack(withToken(), "user-1", "free"), false);
+});
+
+test("nobody above free, and nobody whose plan is unknown, is offered the first pack", async () => {
+  // Pro already builds 25 and Max is unlimited, so there is nothing to give;
+  // an unreadable plan is about to be refused outright by the quota check, and
+  // a Pro-size generation spent on a request that is turned down is pure cost.
+  for (const plan of ["pro", "max", "enterprise", null]) {
+    reset();
+    usageCount = 0;
+    assert.equal(await isFirstFreePack(withToken(), "user-1", plan), false, `${plan} was offered it`);
+    assert.deepEqual(calls, [], `${plan} cost us an api_usage read to say no`);
+  }
+});
+
+test("a usage read that fails is not somebody's first pack", async () => {
+  // Every uncertainty reads as "not the first": the generous direction spends
+  // Pro-size generations on every free request for as long as the outage lasts,
+  // and the cost of being wrong the other way is a 10-card pack.
+  reset();
+  mode = "outage";
+  assert.equal(await isFirstFreePack(withToken(), "user-1", "free"), false);
+
+  // Including a request with no bearer token at all, which can read nothing.
+  reset();
+  const anon = new Request("http://localhost/api/generate", { method: "POST" });
+  assert.equal(await isFirstFreePack(anon, "user-1", "free"), false);
+  assert.deepEqual(calls, []);
 });

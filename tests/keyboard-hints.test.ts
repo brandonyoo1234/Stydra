@@ -94,6 +94,11 @@ const FIELDS: Record<string, Kind> = {
   "solve-photo": "untyped",
   "upload-file": "untyped",
   "common.examDate": "untyped",             // /dashboard and /pack
+  // The same date, asked where a student is more likely to answer it: once at
+  // onboarding, where there is no pack to hang it on yet, and once in the
+  // banner the first pack saves into, where there is.
+  "onboarding-exam": "untyped",
+  "upload-exam": "untyped",
   "feedback-type": "untyped",               // the radio group, by its name
   // The payment link on /upgrade, shown only when the clipboard refused it.
   // `untyped` in the strictest sense of the word: the field is `readOnly`, so

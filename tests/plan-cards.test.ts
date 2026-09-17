@@ -21,7 +21,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { PLAN_CARDS, PLAN_CHAT_QUOTA, PLAN_PACK_QUOTA, cardTarget } from "../lib/plan";
+import { FIRST_PACK_TERMS, PLAN_CARDS, PLAN_CHAT_QUOTA, PLAN_PACK_QUOTA, cardTarget } from "../lib/plan";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -100,19 +100,73 @@ test("the upgrade nudge sells a number the product delivers", () => {
   }
 });
 
-test("a plan nobody can read costs us margin, not the student their cards", () => {
-  // `callerPlan` returns null when the profiles read fails, and an account with
-  // a tier this table hasn't heard of is the same situation. Both resolve to the
-  // most generous target — the rule lib/plan.ts already applies to planRank,
-  // for the same reason: not recognising what somebody pays for must not take
-  // away what they bought.
-  assert.equal(cardTarget(null), PLAN_CARDS.max);
-  assert.equal(cardTarget(undefined), PLAN_CARDS.max);
+test("an unknown tier costs us margin; an unreadable plan does not", () => {
+  // A tier this table hasn't heard of is a real customer whose plan name reached
+  // Lemon Squeezy before it reached lib/plan.ts, so it resolves to the most
+  // generous target — the rule planRank already applies, for the same reason:
+  // not recognising what somebody pays for must not take away what they bought.
   assert.equal(cardTarget("enterprise"), PLAN_CARDS.max);
-  assert.equal(cardTarget(""), PLAN_CARDS.max);
+
+  // null/undefined/"" are not a tier. They are what a failed profiles read, a
+  // missing bearer token and an empty column all look like, and every account
+  // can be in that state — including one that has never paid for anything. Read
+  // generously, an outage was an unlimited pack for whoever could cause one.
+  // `enforcePlanQuota` now answers usage_unavailable before the model is called
+  // with an unreadable plan, so this is defence in depth rather than the live
+  // path, and defence in depth belongs on the cheap side.
+  assert.equal(cardTarget(null), PLAN_CARDS.free);
+  assert.equal(cardTarget(undefined), PLAN_CARDS.free);
+  assert.equal(cardTarget(""), PLAN_CARDS.free);
+
   // And the plans it does know are read exactly.
   assert.equal(cardTarget("free"), PLAN_CARDS.free);
   assert.equal(cardTarget("pro"), PLAN_CARDS.pro);
+});
+
+test("the first pack an account builds is built at Pro's size", () => {
+  const route = withoutComments(src("app/api/generate/route.ts"));
+
+  // The route asks rather than decides, and it hands over the plan it already
+  // read: isFirstFreePack is free-only, and a route that compared the plan to
+  // "free" itself would be a paywall nothing in tests/pricing-truth.test.ts is
+  // looking at.
+  assert.match(
+    route,
+    /const firstPack = await isFirstFreePack\(request, user\.id, plan\)/,
+    "the route no longer asks whether this is a free account's first pack",
+  );
+
+  // The count has to be taken before the row for this request is written, or
+  // the answer is always "you've generated once" and nobody ever qualifies.
+  const counted = route.indexOf("isFirstFreePack(request");
+  const logged = route.indexOf("await enforceRateLimit(");
+  assert.ok(counted > 0 && logged > 0, "the route stopped doing one of these");
+  assert.ok(counted < logged, "the prior-generation count now includes this request's own row");
+
+  // And the size is still the table's number, not one typed into the route.
+  const instruction = /function cardCountInstruction\([\s\S]*?\n\}/.exec(route);
+  assert.ok(instruction, "cardCountInstruction moved");
+  assert.match(
+    instruction[0],
+    /firstPack \? PLAN_CARDS\.pro : cardTarget\(plan\)/,
+    "the first pack's size is no longer PLAN_CARDS.pro",
+  );
+});
+
+test("the first-pack rule is stated where it is promised, and is never a trial", () => {
+  // Both numbers, because the sentence is a promise about the gap between them:
+  // 25 once, 10 after. Interpolated from the table so it cannot drift from what
+  // the route actually builds.
+  assert.ok(says(FIRST_PACK_TERMS, PLAN_CARDS.pro), `the Pro size is missing: ${FIRST_PACK_TERMS}`);
+  assert.ok(says(FIRST_PACK_TERMS, PLAN_CARDS.free), `the free size is missing: ${FIRST_PACK_TERMS}`);
+
+  // Nothing is switched on and taken away, so it is not a trial — the word is
+  // banned in the dictionaries (tests/no-trial.test.ts) and would be a lie here.
+  assert.equal(/trial/i.test(FIRST_PACK_TERMS), false, "the first pack is being sold as a trial");
+
+  // The Terms state it rather than describing a free plan it contradicts.
+  const terms = withoutComments(src("app/terms/page.tsx"));
+  assert.ok(terms.includes("{FIRST_PACK_TERMS}"), "section 5 no longer states the first-pack rule");
 });
 
 test("the route asks the model for the caller's number", () => {
@@ -122,7 +176,7 @@ test("the route asks the model for the caller's number", () => {
   assert.match(route, /cardTarget\(/, "the route no longer reads the plan's card count");
   assert.match(
     route,
-    /content: `Build the study pack[^`]*\$\{cardCountInstruction\(plan\)\}[^`]*SOURCE MATERIAL/,
+    /content: `Build the study pack[^`]*\$\{cardCountInstruction\(plan, firstPack\)\}[^`]*SOURCE MATERIAL/,
     "the card count isn't in the message the model is given",
   );
 });
