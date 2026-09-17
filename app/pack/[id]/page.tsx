@@ -1353,6 +1353,39 @@ function PackScreen({ id }: { id: string }) {
     return () => { alive = false; };
   }, [packId, reloadKey, leaveSignal]);
 
+  // ── Open the session the link asked for (?study=1) ──────────────
+  /**
+   * `/pack/<id>?study=1` deals the deck straight away.
+   *
+   * The pack a student has just built is the one moment they are certain to
+   * come back from — and "Start studying" on app/upload/page.tsx landed them
+   * here on a page of cards to scroll, with the button that actually starts a
+   * session somewhere in the header. Reading the intent off the URL means the
+   * link can carry it: from the upload screen, from an email, from a calendar
+   * entry made at the end of the last session (see components/SessionNextSteps).
+   *
+   * `window.location.search` rather than `useSearchParams`, which would need
+   * this whole screen wrapped in a Suspense boundary — the `?mock` branch in
+   * the load effect above reads the query the same way, for the same reason.
+   *
+   * The param is spent once and taken out of the URL. Left in, a refresh —
+   * or the back button off the overlay — re-opens the session the student has
+   * just closed, and the address bar goes on describing a session that ended.
+   */
+  const dealtFromUrl = useRef(false);
+  useEffect(() => {
+    if (dealtFromUrl.current || loading || studyPairs.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("study")) return;
+    dealtFromUrl.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
+    setStudyMode(true);
+    params.delete("study");
+    const query = params.toString();
+    window.history.replaceState(null, "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, [loading, studyPairs.length]);
+
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
     if (!pack) return;
