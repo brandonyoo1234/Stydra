@@ -574,7 +574,7 @@ const en = {
     switchToMaxProrated: "Switch to Max — prorated",
     planBannerTitle: "You’re on the Free plan",
     planBannerSub: "Unlimited AI tutor replies, deep dives and unlimited study packs.",
-    onProPrefix: "On Pro · want unlimited?",
+    onProPrefix: "On Pro · want audio recaps and unlimited cards?",
     onProLink: "Switch to Max from your customer portal",
     onProSuffix: "— the unused part of your month is credited automatically.",
     tkPacksTitle: "My packs", tkPacksDesc: "Every pack you’ve built, ready to review.",
@@ -1517,8 +1517,16 @@ const en = {
     // in the product's life have ever reached the free pack quota; every free
     // pack that stopped at the card cap is a deck the reader can see is short.
     // `capTitle`/`capCta` are that pack — the one that stopped — and
-    // `trialLine` is the reverse trial's first pack, which stopped at nothing
-    // and should be studied rather than sold against.
+    // `proSizeLine` is the reverse trial's pack, bigger than Free builds,
+    // which stopped at nothing and should be studied rather than sold against.
+    //
+    // It says "this pack" and not "your first pack" because the screen knows
+    // the size of the pack in front of it and nothing about the order it was
+    // made in: a pack from before the cap existed, or one left behind by a
+    // lapsed subscription, is also bigger than Free builds. The key avoids the
+    // word "trial" for a different reason — tests/trial-length.test.ts forbids
+    // a key naming one, this app sells no trial, and a key is the one part of
+    // a sentence that reads the same in all ten languages.
     offer: {
       title: "What you get on Pro",
       body: "Pro builds {cards} flashcards from the same notes, plus an AI tutor with no monthly cap and deep-dive articles — {price} a month.",
@@ -1526,7 +1534,7 @@ const en = {
       compare: "Compare plans",
       capTitle: "This pack stopped at {free} cards",
       capCta: "Unlock all {cards} cards — Pro",
-      trialLine: "Your first pack was built at Pro size. Free packs make {free} cards.",
+      proSizeLine: "This pack was built at Pro size. Free packs make {free} cards.",
     },
     shareLink: "Share link",
     stopSharing: "Stop sharing",

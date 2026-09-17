@@ -90,9 +90,10 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  *
  *  - at the free cap (`cards === PLAN_CARDS.free`) the missing cards are drawn,
  *    padlocked, under the real ones, and the button says how many;
- *  - above it (`cards > PLAN_CARDS.free`) this is the reverse trial's first
- *    pack, built at Pro size, and the panel steps aside for one quiet line
- *    saying so — a first pack should be studied, not sold against;
+ *  - above it (`cards > PLAN_CARDS.free`) the pack was built at Pro size —
+ *    the reverse trial's first pack, or one from before the cap — and the
+ *    panel steps aside for one quiet line saying so: a deck this good should
+ *    be studied, not sold against;
  *  - below it — a claimed /try demo, or notes too short to fill a deck — the
  *    same panel says what Pro would build from the same notes.
  *
@@ -144,14 +145,16 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
     return () => io.disconnect();
   }, [onSeen]);
 
-  // The reverse trial's own pack: bigger than Free builds, so it was built at
-  // Pro size. One line, muted, no panel — below "Start studying" in weight,
-  // which is the whole point of putting it on a pack this good.
+  // Bigger than Free builds, so it was built at Pro size — normally the
+  // reverse trial's first pack. One line, muted, no panel: below "Start
+  // studying" in weight, which is the whole point of putting it on a pack this
+  // good. The sentence claims only what this is evidence of — the size of the
+  // deck on screen — and not that it is anybody's first.
   if (cards > PLAN_CARDS.free) {
     return (
       <section ref={box} className={className ?? ""}>
         <p className="max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
-          {t("pack.offer.trialLine", { free: PLAN_CARDS.free })}{" "}
+          {t("pack.offer.proSizeLine", { free: PLAN_CARDS.free })}{" "}
           <CheckoutLink plan="pro" userId={userId} email={email}
             className="relative tap underline underline-offset-4" style={{ color: S.accent }}>
             {t("pack.offer.cta", { price })}
