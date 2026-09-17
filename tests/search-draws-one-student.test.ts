@@ -34,7 +34,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 
-import { compareProfileRows, oneRowPerUser, readProfiles } from "../lib/profile";
+import { SEARCH_COLUMNS, compareProfileRows, oneRowPerUser, readProfiles } from "../lib/profile";
 import { containsPattern, rankByMatch } from "../lib/like-pattern";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -45,11 +45,22 @@ type Row = { user_id: string; username: string | null; avatar_url: string | null
 
 const FRIENDS = withoutComments(src("app/friends/page.tsx"));
 
-/** The columns the search asks for. The corpus is built to that shape. */
+/**
+ * The columns the search asks for. The corpus is built to that shape.
+ *
+ * The read itself lives in lib/profile.ts as `searchProfiles`, which selects
+ * SEARCH_COLUMNS — tests/public-profiles.test.ts runs it against a recording
+ * stub and holds it to that. What is checked here is that the screen still
+ * goes through it, so those are still the columns the screen gets.
+ */
 function searchColumns(): string[] {
-  const m = FRIENDS.match(/\.from\(\s*"profiles"\s*\)\s*\.select\(\s*"([^"]+)"\s*\)[\s\S]{0,120}?\.ilike\(/);
-  assert.ok(m, "the friends search's profiles read moved — this file is testing a call nobody makes");
-  return m[1].split(",").map((c) => c.trim());
+  assert.match(
+    FRIENDS,
+    /const \{ data, error \} = await searchProfiles<\w+>\(/,
+    "the friends search's profiles read moved — this file is testing a call nobody makes",
+  );
+  assert.doesNotMatch(FRIENDS, /\.ilike\(/, "the friends search reads profiles by hand again, not through searchProfiles");
+  return SEARCH_COLUMNS.split(",").map((c) => c.trim());
 }
 
 /** How many of the ranked rows are drawn. Everyone below it is not shown at all. */

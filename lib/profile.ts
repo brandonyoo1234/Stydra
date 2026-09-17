@@ -156,6 +156,104 @@ export async function readProfile<T extends Record<string, unknown>>(
 }
 
 /**
+ * Where other students' profiles are read from: the view db/public-profiles.sql
+ * makes. Named once, and never written as a `.from("…")` literal, so that the
+ * scans in tests/source-scan.ts that list the tables this app touches go on
+ * listing tables.
+ *
+ * `profiles` is the student's own row and the record of what they bought — the
+ * billing portal link, the plan, the subscription, the advert they clicked. Its
+ * "Public profiles are viewable by authenticated users" policy was
+ * `using (true)` over all of that, so any signed-in account could read every
+ * other account's billing link with the key in this app's bundle. The view is
+ * the part of the row somebody else may see, and nothing more; the migration
+ * drops the open policy, after which `profiles` answers the browser with its own
+ * row and nobody else's.
+ *
+ * So every read of *other* people goes here: `readProfiles`, `searchProfiles`
+ * and `isUsernameTaken`. `readProfile` is one user's own row and stays on
+ * `profiles`, where the plan it exists to read lives.
+ */
+export const PUBLIC_PROFILES = "public_profiles";
+
+/**
+ * Every column the view has. The whole list, not a list of the safe ones: a
+ * read that asks the view for anything else is asking for a column that is not
+ * there, and tests/public-profiles.test.ts holds this list, the migration's and
+ * every read of the view to the same five.
+ */
+export const PUBLIC_PROFILE_COLUMNS = ["id", "user_id", "created_at", "username", "avatar_url"] as const;
+
+/**
+ * The relation a read of other people goes to. `profiles` is for the service
+ * role only, and only for a column the view leaves out — see lib/pack-members.ts.
+ */
+export type ProfilesRelation = typeof PUBLIC_PROFILES | "profiles";
+
+/**
+ * PostgREST's two answers for a relation that isn't there: PGRST205 from its
+ * schema cache ("Could not find the table 'public.public_profiles' in the
+ * schema cache"), 42P01 from Postgres. Deliberately not 42501, permission
+ * denied, which is a view that exists and a grant that is wrong — that is a
+ * failure to report, not a migration still to run.
+ */
+const NO_SUCH_RELATION = new Set(["PGRST205", "42P01"]);
+
+/**
+ * Is this the error for a database db/public-profiles.sql hasn't reached yet?
+ *
+ * The code decides when there is one. The words are read only when there
+ * isn't, and that order is not a nicety: "column public_profiles.plan does not
+ * exist" names the view and says "does not exist", and it is 42703 — a view
+ * that is there and a read asking it for a column it will never have. Falling
+ * back on that would send the same request for `plan` to `profiles`, which is
+ * the leak the view exists to close.
+ */
+export function isMissingPublicProfiles(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+): boolean {
+  if (!error) return false;
+  if (NO_SUCH_RELATION.has(error.code ?? "")) return true;
+  if (error.code) return false;
+  const message = error.message ?? "";
+  return message.includes(PUBLIC_PROFILES) && /not find|does not exist/i.test(message);
+}
+
+/**
+ * Run a read of other people against the view — or, once, against `profiles`
+ * when the view isn't there yet.
+ *
+ * TEMPORARY. The code reaches production before anyone pastes
+ * db/public-profiles.sql, and without this the friends list, the leaderboard,
+ * the search and every username check would fail for as long as that took. The
+ * fallback asks `profiles` for exactly the columns the view was asked for, so
+ * it is the read the app made before the view existed, and it stops seeing
+ * other people the moment the migration drops the open policy — which is the
+ * same transaction that creates the view, so there is no window where this
+ * falls back and finds nothing. Delete this function and the two above it, and
+ * pass PUBLIC_PROFILES to `.from()` directly, once the migration has run on
+ * every database this ships against.
+ *
+ * Only a missing relation falls back (`isMissingPublicProfiles`). A timeout, a
+ * refused grant, a bad column are the caller's to report as they always were.
+ *
+ * `relation` is the one to ask first, and the one a caller that must read
+ * `profiles` passes; nothing falls back from there. The relation that answered
+ * comes back beside the result, so a caller making several requests finds out
+ * once.
+ */
+export async function fromPublicProfiles<R extends { error: PostgrestError | null }>(
+  read: (relation: ProfilesRelation) => PromiseLike<R>,
+  relation: ProfilesRelation = PUBLIC_PROFILES,
+): Promise<R & { relation: ProfilesRelation }> {
+  const first = await read(relation);
+  if (relation !== PUBLIC_PROFILES || !isMissingPublicProfiles(first.error)) {
+    return { ...first, relation };
+  }
+  return { ...(await read("profiles")), relation: "profiles" };
+}
+
+/**
  * The same read for several users at once, keyed by user id.
  *
  * The friends list called `readProfile` once per row, awaited in sequence — one
@@ -176,20 +274,39 @@ export async function readProfile<T extends Record<string, unknown>>(
  * Chunked, because every id is named in the request URL and this is the read
  * whose id list grows with how popular someone is: it is called with a friend
  * list, a leaderboard's worth of people, and a pack's members. See ID_CHUNK.
+ *
+ * Read from PUBLIC_PROFILES, the view of other students, so `columns` can only
+ * be what that view has. The default is the whole view by name rather than `*`:
+ * the two are the same five columns on the view, and not on the `profiles`
+ * table `fromPublicProfiles` falls back to before the migration has run.
+ *
+ * `relation: "profiles"` is for the service role, and for a column the view
+ * leaves out. lib/pack-members.ts is the one caller — it ranks a member's
+ * duplicate rows by `plan`, which is exactly the column other students must
+ * not see, and it never sends it anywhere. From the browser, once
+ * db/public-profiles.sql has run, `profiles` is the caller's own row and nobody
+ * else's, so this option would read nothing but that.
  */
 export async function readProfiles<T extends Record<string, unknown>>(
   client: SupabaseClient,
   userIds: readonly string[],
-  columns = "*"
+  columns: string = PUBLIC_PROFILE_COLUMNS.join(", "),
+  { relation = PUBLIC_PROFILES }: { relation?: ProfilesRelation } = {},
 ): Promise<{ rows: Map<string, T>; error: PostgrestError | null }> {
   const ids = [...new Set(userIds)];
   // `chunkIds` of nothing is no chunks, so an empty input costs no request:
   // `.in("user_id", [])` is a valid query that always matches nothing — a round
   // trip to learn what the empty input already said.
   const best = new Map<string, T>();
+  // Carried across chunks: a view that was missing for the first is missing for
+  // the tenth, and asking it nine more times is nine requests that fail.
+  let from = relation;
 
   for (const chunk of chunkIds(ids)) {
-    const { data, error } = await client.from("profiles").select(columns).in("user_id", chunk);
+    const read = await fromPublicProfiles(
+      (r) => client.from(r).select(columns).in("user_id", chunk), from);
+    from = read.relation;
+    const { data, error } = read;
     // The map is dropped rather than returned half-filled. Every caller now
     // treats an error as "I don't know who these people are" and says so; a
     // partial map alongside an error invites reading the part that arrived,
@@ -257,6 +374,41 @@ export function oneRowPerUser<T extends Record<string, unknown>>(rows: readonly 
   return [...best.values()];
 }
 
+/** What a search result card is drawn from. All three are in the view. */
+export const SEARCH_COLUMNS = "user_id, username, avatar_url";
+
+/**
+ * More rows than the ten a search shows, for the caller to rank. A `limit`
+ * takes whichever rows the query plan reaches first, so a limit of ten could
+ * show somebody searching a username they know ten people who aren't them and
+ * not the one who is.
+ */
+export const SEARCH_READ_LIMIT = 50;
+
+/**
+ * The friends search's read: everyone but the asker whose username matches
+ * `pattern`, through the view of other students.
+ *
+ * `pattern` is an `ilike` pattern and the caller builds it — `containsPattern`
+ * in lib/like-pattern.ts, because an underscore is a wildcard to Postgres and
+ * an ordinary character in a username. `excludeUserId` must be an id the caller
+ * has vouched for (lib/user-search.ts): a null here goes on the URL as the text
+ * `null` and excludes nobody.
+ *
+ * The rows come back as PostgREST sent them — duplicates and all, in no order.
+ * The caller collapses them with `oneRowPerUser` and ranks what is left.
+ */
+export async function searchProfiles<T extends Record<string, unknown>>(
+  client: SupabaseClient,
+  pattern: string,
+  excludeUserId: string,
+): Promise<{ data: T[] | null; error: PostgrestError | null }> {
+  const { data, error } = await fromPublicProfiles((relation) =>
+    client.from(relation).select(SEARCH_COLUMNS)
+      .ilike("username", pattern).neq("user_id", excludeUserId).limit(SEARCH_READ_LIMIT));
+  return { data: error ? null : ((data ?? []) as unknown as T[]), error };
+}
+
 /**
  * The user's plan, defaulting to free. Null only when the read itself failed —
  * which callers should treat as "unknown", never as "free". Locking someone out
@@ -298,6 +450,10 @@ export const DUPLICATE_KEY = "23505";
  *
  * A failed read is reported, not swallowed: the caller can't tell the user a
  * name is available when it doesn't know.
+ *
+ * Through PUBLIC_PROFILES. The name being checked is usually somebody else's,
+ * and once db/public-profiles.sql has run, `profiles` shows the browser only its
+ * own row — so a check against it would call every name free but your own.
  */
 export async function isUsernameTaken(
   client: SupabaseClient,
@@ -311,11 +467,11 @@ export async function isUsernameTaken(
   // in full to be counted and thrown away. Written as two chains rather than one
   // with a branch in the middle because `.limit()` hands back a builder that has
   // no `.neq()` on it, and the bound has to be last.
-  const rows = exceptUserId
-    ? client.from("profiles").select("user_id").eq("username", username)
-        .neq("user_id", exceptUserId).limit(1)
-    : client.from("profiles").select("user_id").eq("username", username).limit(1);
-  const { data, error } = await rows;
+  const { data, error } = await fromPublicProfiles((relation) =>
+    exceptUserId
+      ? client.from(relation).select("user_id").eq("username", username)
+          .neq("user_id", exceptUserId).limit(1)
+      : client.from(relation).select("user_id").eq("username", username).limit(1));
   if (error) return { taken: false, error };
   return { taken: (data ?? []).length > 0, error: null };
 }

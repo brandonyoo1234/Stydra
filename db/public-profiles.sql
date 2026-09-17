@@ -1,0 +1,180 @@
+-- Any signed-in student could read every other student's billing link.
+-- Safe to run more than once (idempotent). Reversible: see the end of the
+-- header.
+--
+-- WHAT IS OPEN UNTIL THIS RUNS
+--
+-- `profiles` is two things on one row: the name and face other students see on
+-- /friends and /leaderboard, and the record of what that person bought and
+-- where they came from. It has two SELECT-capable policies, and permissive
+-- policies are OR'd, so the looser one decides:
+--
+--   "Users can manage their own profile"
+--     for all to authenticated using (auth.uid() = user_id)
+--
+--   "Public profiles are viewable by authenticated users"
+--     for select to authenticated using (true)
+--
+-- `using (true)` is every row. And `authenticated` holds SELECT on every
+-- column of this table — db/profiles-plan-grant.sql narrowed UPDATE and INSERT
+-- and never touched SELECT — so every row is every column. The publishable key
+-- that carries that role ships inside the JavaScript of every page, so any
+-- account at all, made thirty seconds ago with a throwaway address, can ask:
+--
+--   GET /rest/v1/profiles?select=user_id,plan,customer_portal_url,
+--       plan_subscription_id,signup_utm_source,signup_fbclid
+--
+-- and be handed that, for everyone. What is in it:
+--
+--   * `customer_portal_url` — Lemon Squeezy's signed, per-subscription link
+--     into that subscriber's billing portal, the page where a subscription is
+--     cancelled. It is signed for twenty-four hours from the webhook that
+--     stored it (see lib/checkout.ts), so most stored copies are dead most of
+--     the month. The one written by a purchase or a renewal in the last day is
+--     not.
+--   * `plan` and `plan_subscription_id` — who pays us, on which tier, under
+--     which subscription.
+--   * `signup_utm_*`, `signup_fbclid`, `signup_landing_path` — which advert a
+--     student clicked, and Meta's click id for that click.
+--
+-- None of it was ever needed. The app reads another student for exactly one
+-- reason, to draw them — `username` and `avatar_url`, keyed by `user_id` — on
+-- the friends list, the friends search and the leaderboard, and to check a
+-- username is free (lib/profile.ts: readProfiles, searchProfiles,
+-- isUsernameTaken). Everything else the browser reads off `profiles` is the
+-- signed-in student's own row, which the first policy above already covers.
+--
+-- WHAT THIS DOES
+--
+-- Makes the part of the row other students may see into its own relation, and
+-- takes the open policy away from the rest:
+--
+--   public.public_profiles   id, user_id, created_at, username, avatar_url
+--
+-- and nothing else, for `authenticated` and `service_role` only. lib/profile.ts
+-- reads other students through it (PUBLIC_PROFILES); tests/public-profiles.test.ts
+-- fails if any of those reads asks it for a column outside that list, or if
+-- the list here and the list there stop being the same five.
+--
+-- `plan` is deliberately NOT in the view. Who pays is not other students'
+-- business, and the app already never asked: the three reads above name their
+-- columns and none of them names `plan`. `compareProfileRows` still ranks by
+-- plan first when it resolves duplicate rows, and over the view every row ranks
+-- the same there and the rest of the ranking decides — which is how those reads
+-- already behaved. It is also moot: db/profiles-unique.sql has been run, so a
+-- user has one row and there are no duplicates for it to rank.
+--
+-- `id` and `created_at` are in it because `compareProfileRows` breaks its ties
+-- on them, and neither says anything about anybody.
+--
+-- WHY A VIEW THAT RUNS AS ITS OWNER
+--
+-- `security_invoker = false` is the setting that makes this work, and it is the
+-- one Supabase's Security Advisor flags ("security definer view"). It is meant.
+-- A view that ran as the caller would apply the caller's RLS on `profiles`, and
+-- once the open policy is dropped that is the caller's own row and nobody
+-- else's — so the friends list would draw every friend as "No username set".
+-- Running as its owner, the view is not filtered by RLS on `profiles` at all:
+-- it sees every row, and what limits it is the column list above, which is the
+-- whole of what it can return.
+--
+-- A column grant was the other way to write this — `revoke select on profiles`,
+-- `grant select (user_id, username, …)` — and it cannot say it. A column
+-- privilege applies to every row the policies let through, including the
+-- student's own, and their own `plan` and `customer_portal_url` are exactly what
+-- /settings, /upgrade and the home screen read. "All of your row, five columns
+-- of everyone else's" is two different relations, and this is the second one.
+--
+-- The grants are explicit because Supabase's default privileges hand every new
+-- relation in `public` to `anon` and `authenticated` in full. Revoked from both
+-- and from PUBLIC first, then SELECT back to the two roles that read it:
+-- `authenticated` for the browser, `service_role` for the server. `anon` gets
+-- nothing. A signed-out visitor has never been able to read `profiles` — neither
+-- policy above names `anon` — and a view that runs as its owner would otherwise
+-- be the thing that let them.
+--
+-- ORDER, AND THE DEPLOY
+--
+-- The view is created before the policy is dropped, in one transaction, so
+-- there is no moment where the policy is gone and the view is not there yet.
+--
+-- DEPLOY THE APP FIRST, THEN RUN THIS. The app does not have to wait for this
+-- file: lib/profile.ts asks the view first and, only when PostgREST answers
+-- that `public_profiles` does not exist, asks `profiles` for the same columns
+-- instead, which is the read it made before. That fallback is in
+-- `fromPublicProfiles`, and it is written to be deleted once this file has run
+-- everywhere. The other way round is not safe. A build from before the view
+-- reads other students straight off `profiles`, and after this runs that shows
+-- it one row, its own — so the friends list draws every friend as "No username
+-- set", the leaderboard loses its names, and the username check calls every
+-- name free but the student's own. Run this only against a database whose app
+-- already reads `public_profiles`.
+--
+-- WHAT THIS DOES NOT CLOSE
+--
+--   * The student's own row. "Users can manage their own profile" stays, and
+--     it should: it is every plan read in the app.
+--   * The service role. It bypasses RLS and keeps reading `profiles` in full,
+--     which lib/pack-members.ts does on purpose: it ranks a member's duplicate
+--     rows by `plan`, behind a route that has already checked the caller owns
+--     the pack, and the plan never leaves the server.
+--   * `username` and `avatar_url` themselves. Every signed-in student can still
+--     list every username and avatar, exactly as before. That is what the
+--     friends search is, and narrowing it is a product decision, not this one.
+--   * A policy on some other table that looks another student up with a
+--     subquery on `profiles`. None is in db/; one made in the dashboard would
+--     now see only the caller's own row. Check pg_policies for `profiles` in a
+--     `qual` or `with_check` before running this.
+--
+-- REVERSING IT
+--
+-- The policy, exactly as it was, and the view gone:
+--
+--   create policy "Public profiles are viewable by authenticated users"
+--     on public.profiles for select to authenticated using (true);
+--   drop view if exists public.public_profiles;
+--
+-- In that order, for the reason under ORDER above: never a moment with neither.
+-- The app keeps working for as long as `fromPublicProfiles` still has its
+-- fallback: with the view gone it reads `profiles`, which the policy has opened
+-- again. Once that fallback is deleted, reversing this means putting it back.
+
+begin;
+
+create or replace view public.public_profiles with (security_invoker = false) as
+  select id, user_id, created_at, username, avatar_url from public.profiles;
+
+revoke all on public.public_profiles from public, anon, authenticated;
+grant select on public.public_profiles to authenticated, service_role;
+
+drop policy if exists "Public profiles are viewable by authenticated users" on public.profiles;
+
+commit;
+
+-- Check afterwards. The first query should list only "Users can manage their
+-- own profile" (and anything else that is `auth.uid() = user_id`); nothing with
+-- a `qual` of `true`:
+--
+--   select policyname, cmd, roles, qual
+--   from pg_policies
+--   where schemaname = 'public' and tablename = 'profiles';
+--
+-- The view's grants: SELECT for authenticated and service_role, and no row at
+-- all for anon:
+--
+--   select grantee, privilege_type
+--   from information_schema.role_table_grants
+--   where table_schema = 'public' and table_name = 'public_profiles'
+--   order by grantee, privilege_type;
+--
+-- And the negative, which is the one that proves it. Signed in as any student:
+--
+--   GET /rest/v1/profiles?select=user_id,customer_portal_url
+--
+-- must come back with one row — their own — and
+--
+--   GET /rest/v1/public_profiles?select=user_id,plan
+--
+-- must come back 400 with `42703`, "column public_profiles.plan does not
+-- exist". The same GET without `plan` must list everyone, because that is the
+-- friends search.

@@ -7,7 +7,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { oneRowPerUser, readProfiles } from "@/lib/profile";
+import { oneRowPerUser, readProfiles, searchProfiles } from "@/lib/profile";
 import { wroteNothing } from "@/lib/wrote";
 import { containsPattern, rankByMatch } from "@/lib/like-pattern";
 import { useKeyedSingleFlight, useSingleFlight } from "@/lib/single-flight";
@@ -234,11 +234,10 @@ export default function FriendsPage() {
       // Postgres and an ordinary character to whoever typed it, and usernames
       // are full of underscores. See lib/like-pattern.ts.
       //
-      // More rows than the ten shown, ranked here. A `limit` takes whichever
-      // rows the query plan reaches first, so searching a username you know
-      // could show you ten people who aren't them and not the one who is.
-      const { data, error } = await supabase.from("profiles").select("user_id, username, avatar_url")
-        .ilike("username", containsPattern(query)).neq("user_id", plan.excludeUserId).limit(50);
+      // Through `searchProfiles`, which reads the view of other students rather
+      // than `profiles` — the table that also holds everyone's plan and billing
+      // link — and reads more rows than the ten shown, for the ranking below.
+      const { data, error } = await searchProfiles<Found>(supabase, containsPattern(query), plan.excludeUserId);
 
       // The error used to be dropped, so a failed read rendered as an empty
       // list — which on this screen reads as "nobody by that name", i.e. as an

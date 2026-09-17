@@ -226,11 +226,22 @@ test("/friends builds its people search from the plan, not from page state", () 
 
   assert.match(body, /const plan = planUserSearch\(userId, searchQuery\);/,
     "the search no longer asks whether it knows who is asking");
-  assert.match(body, /\.neq\("user_id", plan\.excludeUserId\)/,
+  // The read is `searchProfiles` in lib/profile.ts, so the filter is built
+  // there, from its third argument — and that argument has to be the id the
+  // plan vouched for.
+  assert.match(body, /searchProfiles<\w+>\(supabase, containsPattern\(query\), plan\.excludeUserId\)/,
     "the filter is not built from the id the plan vouched for");
+  const lib = withoutComments(src("lib/profile.ts"));
+  const search = lib.indexOf("export async function searchProfiles");
+  assert.ok(search > 0, "searchProfiles is gone or renamed");
+  assert.match(lib.slice(search, lib.indexOf("\n}\n", search)),
+    /\.neq\("user_id", excludeUserId\)/,
+    "searchProfiles no longer excludes the id it was handed");
   // The whole point: the nullable state must not reach the wire.
   assert.doesNotMatch(body, /\.(?:eq|neq|in|or)\([^)]*\buserId\b/,
     "page state reaches a PostgREST filter in the search again");
+  assert.doesNotMatch(body, /searchProfiles(?:<\w+>)?\((?:[^()]|\([^()]*\))*\buserId\b/,
+    "page state is handed to the search read again");
   // And it must not reach it having only been checked for truthiness, which is
   // what `""` and `"null"` walk straight through.
   assert.doesNotMatch(body, /if \(!userId\) return;/,

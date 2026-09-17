@@ -264,8 +264,14 @@ export async function readMembers(
 
     const rows = data;
     const ids = rows.map((r) => r.user_id).filter((v): v is string => typeof v === "string");
+    // `profiles`, not the view the browser reads other students through, and
+    // on purpose: `plan` is the first thing a member's duplicate rows are
+    // ranked by, and the view leaves it out because who pays is not other
+    // students' business. This is the service role, behind a route that has
+    // already checked the caller owns the pack, and `toMemberList` hands back
+    // a name and never the plan it was ranked by.
     const { rows: profiles, error: profilesError } = await readProfiles<{ user_id: string; username?: unknown }>(
-      db, ids, "user_id, username, plan",
+      db, ids, "user_id, username, plan", { relation: "profiles" },
     );
     // A missing profile row and a failed profiles read are not the same thing,
     // and only the first is one `toMemberList` can render honestly. Its null

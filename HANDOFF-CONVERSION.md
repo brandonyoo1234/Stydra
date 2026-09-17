@@ -1,12 +1,12 @@
 # Handoff: what's waiting on you
 
-**Updated 2026-09-07.**
+**Updated 2026-09-18.**
 
 This branch is live. It was [deployed with `npx vercel --prod`](#then-deploy) and
-aliased to `https://stydra.xyz`, and every migration in `db/` has now been
-applied to the production database and verified against it — the last two of
-them, both added on this branch, on 2026-09-07. There is no unapplied `.sql`
-file in this repository. For what the branch contains, ask git rather than this file —
+aliased to `https://stydra.xyz`, and every migration in `db/` but one has been
+applied to the production database and verified against it — the last of those
+on 2026-09-07. The one that has not is `db/public-profiles.sql`, added on
+2026-09-18, and it is [step 1](#public-profiles) below. For what the branch contains, ask git rather than this file —
 `git log --oneline main..HEAD` is the branch and `git diff --stat main..HEAD` is
 what it touches. Those numbers used to be
 written out here and were wrong within the week, which is worse than not saying:
@@ -19,9 +19,14 @@ in [AGENTS.md](AGENTS.md), which is the file the gates are actually read from �
 they are not repeated here, because a number written in two places is a number
 that ends up disagreeing with itself.
 
-## Nothing is waiting on you
+## What's waiting on you
 
-The seven database steps that used to be this list are gone. Every one of them
+| # | What | Why now |
+|---|---|---|
+| **1** | [Deploy, then paste `db/public-profiles.sql`](#public-profiles) | Until it runs, any signed-in account can read every other student's billing portal link, plan and ad click id |
+
+One paste, and in that order. Before it, the seven database steps that used to be
+this list are gone. Every one of them
 was pasted into the Supabase SQL editor and checked against production — the
 last three on 2026-09-07 — and each is recorded further down under its own
 **Done** heading, with the query that proved it and what that query answered.
@@ -29,8 +34,8 @@ last three on 2026-09-07 — and each is recorded further down under its own
 2026-08-25 and was confirmed live the next day.
 
 **What that heading covers, and what it doesn't.** This file is the database
-and the environment: SQL to paste, secrets to set. Those are done, and that is
-the whole claim. It is not a claim that nothing anywhere is waiting on you —
+and the environment: SQL to paste, secrets to set. Apart from step 1 those are
+done, and that is the whole claim. It is not a claim that nothing anywhere is waiting on you —
 [PRE-FLIGHT.md](PRE-FLIGHT.md) is the file for that, and what is live there
 moves. Its Meta section carried two items for a while — ticking Meta's
 Commercial Terms to attach the Stydra Page, without which no ad could publish,
@@ -87,11 +92,93 @@ those two when it started. `db/language.sql` has since been amended in part by
 `db/funnel-events.sql`, `db/anon-try-cookie.sql`, `db/profile-attribution.sql`,
 `db/profiles-plan-grant.sql`, `db/fbclid-retention.sql` and
 `db/language-unset.sql` are the files added since, and all six have now been
-applied. That accounts for every file in `db/`,
+applied. `db/public-profiles.sql` came after all of them and has not been: it is
+step 1. That accounts for every file in `db/`,
 which is the point: a migration nobody writes into this file is a migration
 nobody runs, and the feature it belongs to
 just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
 being named here.
+
+---
+
+<a id="public-profiles"></a>
+
+## 1. Stop students reading each other's billing links — `db/public-profiles.sql` 🔒
+
+**Not yet applied.** Added 2026-09-18. Nothing in this section has been run
+against production.
+
+**What is open.** `profiles` carries a policy, "Public profiles are viewable by
+authenticated users", that is `using (true)` — and `authenticated` holds SELECT
+on every column, because [db/profiles-plan-grant.sql](db/profiles-plan-grant.sql)
+narrowed UPDATE and left SELECT alone. Permissive policies are OR'd, so that
+policy wins: any signed-in account, including one made a minute ago with a
+throwaway address, can ask PostgREST with the publishable key every page ships
+for every other account's `customer_portal_url`, `plan`,
+`plan_subscription_id`, `signup_utm_*` and `signup_fbclid`. The portal link is
+Lemon Squeezy's signed way into that subscriber's billing page, where a
+subscription is cancelled; it is good for a day after each purchase or renewal.
+
+**What it does.** Creates `public.public_profiles`, a view of exactly `id`,
+`user_id`, `created_at`, `username` and `avatar_url`, readable by
+`authenticated` and `service_role` and by nobody else, and drops the open
+policy — in one transaction, view first. After it, `profiles` answers a browser
+with that student's own row and nothing more, and the four places that draw
+*other* students — the friends list, the friends search, the leaderboard and the
+username check — read the view instead ([lib/profile.ts](lib/profile.ts):
+`readProfiles`, `searchProfiles`, `isUsernameTaken`). `plan` is deliberately
+not in the view. The file's header says why the view runs as its owner, which is
+what Supabase's Security Advisor will now flag as a "security definer view";
+that warning is expected and is the design, not a mistake to fix.
+
+**Order: deploy first, then paste.** The code that reads the view is live-safe
+without it — when PostgREST says `public_profiles` does not exist, it asks
+`profiles` for the same columns, which is the read it made before. The reverse
+is not safe. Paste this under a build from before the view and that build is
+reading other students off `profiles`, which now shows it only its own row: the
+friends list turns into "No username set", the leaderboard loses its names, and
+the username check calls every name free. So: merge and let the deploy finish,
+then paste.
+
+**Before you paste.** Check no policy made in the dashboard looks another student
+up through `profiles` — none in `db/` does, and one that did would now see only
+the caller's row:
+
+```
+select tablename, policyname, qual, with_check
+from pg_policies
+where schemaname = 'public'
+  and (qual ilike '%profiles%' or with_check ilike '%profiles%');
+```
+
+**How.** Open the Supabase SQL editor, paste the whole contents of
+[db/public-profiles.sql](db/public-profiles.sql), and press Run. It should say
+`Success. No rows returned`. Safe to run twice.
+
+**What to check afterwards.** The two queries commented at the bottom of the
+file: `pg_policies` for `profiles` should no longer list anything whose `qual` is
+`true`, and the view's grants should be SELECT for `authenticated` and
+`service_role` with no row for `anon`. Then the negative, which is the one that
+proves it — signed in as a student, `GET /rest/v1/profiles?select=user_id,customer_portal_url`
+must come back with one row, their own; `GET /rest/v1/public_profiles?select=user_id,plan`
+must come back 400 with `42703`; and the same request without `plan` must list
+everyone. Then use the app: `/friends` shows your friends' names, a search finds
+someone, `/leaderboard` has names on it, and `/settings` still refuses a username
+somebody else already has.
+
+**Reversing it.** Put the policy back first, then drop the view — the exact two
+statements are at the end of the file's header.
+
+**Afterwards, in code.** Once this has run on every database the app ships
+against, the fallback in `fromPublicProfiles` has nothing left to do: delete it
+and `isMissingPublicProfiles` and let the reads go straight to the view. Until
+then it is what makes the deploy-first order work.
+
+**What keeps it right.** [tests/public-profiles.test.ts](tests/public-profiles.test.ts)
+runs those reads against a recording stub and fails if any of them asks the
+view for a column it does not have, if the fallback fires on anything but a
+missing view, or if the column list in the `.sql` and the one in
+`lib/profile.ts` stop being the same.
 
 ---
 
