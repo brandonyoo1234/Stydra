@@ -149,13 +149,26 @@ export function clientIp(request: Request): string {
   return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
+const DEFAULT_IP_SALT = "stydra-anon-try";
+let warnedDefaultSalt = false;
+
 /**
  * Salted so the table never holds a reversible IP. The salt is stable per
  * deployment; ANON_IP_SALT is optional but recommended — without it the default
- * below is public knowledge, and an IP is a small enough space to walk.
+ * above is public knowledge, and an IP is a small enough space to walk.
+ *
+ * Missing in production, that is said out loud, once per instance, rather
+ * than refused: the default still meters the demo correctly, and refusing
+ * would take down the page paid clicks land on. Nor is the default changed —
+ * a new salt re-buckets every visitor, which hands each of them another demo.
  */
 export function hashIp(ip: string): string {
-  const salt = process.env.ANON_IP_SALT ?? "stydra-anon-try";
+  const configured = process.env.ANON_IP_SALT;
+  const salt = configured ?? DEFAULT_IP_SALT;
+  if (!configured && process.env.NODE_ENV === "production" && !warnedDefaultSalt) {
+    warnedDefaultSalt = true;
+    console.error("[anon-quota] ANON_IP_SALT is not set: demo IP hashes use the public default salt and can be reversed");
+  }
   return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
 }
 
