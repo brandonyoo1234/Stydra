@@ -38,7 +38,9 @@ import { withoutComments } from "./strip-comments";
  * codename — and neither `Instagram` nor any FB token, so a list of Meta's
  * two big apps let the Google button render there and fail on click. TikTok
  * is the same kind of browser with the same Google refusal, and where a video
- * that works on Instagram gets posted next.
+ * that works on Instagram gets posted next. KakaoTalk and LINE are not advert
+ * placements: they are the group chats a share or invite link is pasted into,
+ * and Google refuses sign-in from their browsers the same way.
  */
 const IN_APP: [string, string][] = [
   ["Instagram iOS",
@@ -57,6 +59,14 @@ const IN_APP: [string, string][] = [
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_35.0.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/en Region/US isDarkMode/0 WKWebView/1 RevealType/Dialog BytedanceWebview/d8a21c6"],
   ["TikTok Android",
     "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 trill_2023500030 JsSdk/1.0 NetType/WIFI Channel/googleplay AppName/musical_ly app_version/35.0.3 ByteLocale/en ByteFullLocale/en Region/US BytedanceWebview/d8a21c6"],
+  ["KakaoTalk iOS",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 10.9.5"],
+  ["KakaoTalk Android",
+    "Mozilla/5.0 (Linux; Android 14; SM-S911N Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36;KAKAOTALK 2410950"],
+  ["LINE iOS",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.10.0"],
+  ["LINE Android",
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/UQ1A.240205.004; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 Line/14.10.0/IAB"],
 ];
 
 /**
@@ -86,6 +96,9 @@ const REAL_BROWSER: [string, string][] = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 Edg/126.0.0.0"],
   ["a bare Android WebView, which is not necessarily Meta's",
     "Mozilla/5.0 (Linux; Android 14; SM-A536B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36"],
+  // Why LINE's token carries its space and slash: a bare `line` matches this.
+  ["a browser whose user agent says Online",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36 OnlineKiosk/2.1 Headline/1"],
 ];
 
 test("the in-app browsers a paid click lands in are recognised", () => {
