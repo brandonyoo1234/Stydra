@@ -193,12 +193,11 @@ test("neither event is something an ad account can optimise on", () => {
 // ── where they fire ───────────────────────────────────────────────────────
 
 test("every place a first pack lands says so, on the insert and not before", () => {
-  // Three writes create a first pack: the ready-made pack, the /try pack a new
-  // account claims, and a generation from /upload. All three have to fire it,
-  // because a funnel that counts only one of them reads as a product two
-  // thirds of its users never reached.
+  // Two writes create a first pack of the student's own: the /try pack a new
+  // account claims, and a generation from /upload. Both have to fire it,
+  // because a funnel that counts only one of them reads as a product half of
+  // its users never reached.
   const sites: [string, string][] = [
-    ["components/DemoPackOffer.tsx", "trackFirstPack(userId);"],
     ["app/claim/page.tsx", "trackFirstPack(userId);"],
     ["app/upload/page.tsx", "trackFirstPack(uid);"],
   ];
@@ -218,9 +217,10 @@ test("every place a first pack lands says so, on the insert and not before", () 
     2,
     "one of /upload's two save paths doesn't count",
   );
-  // Not on an auth event anywhere. That is the number this event exists to be
-  // different from.
-  for (const file of ["app/auth/page.tsx", "app/onboarding/page.tsx"]) {
+  // Not on an auth event anywhere, and not on the canned sample pack: both are
+  // one tap away for everyone, and the event exists to count the accounts that
+  // got past them to material of their own.
+  for (const file of ["app/auth/page.tsx", "app/onboarding/page.tsx", "components/DemoPackOffer.tsx"]) {
     assert.doesNotMatch(withoutComments(src(file)), /trackFirstPack/, `${file} counts a signup as a pack`);
   }
 });
