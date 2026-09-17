@@ -592,11 +592,6 @@ const es: Dictionary = {
     // implícito: la forma `one` ya decía «compartida», así que la plural tiene
     // que decir «compartidas». Ni el tipo Dictionary ni la prueba de
     // marcadores ven esto — las dos formas son cadenas válidas con {count}.
-    gateMeta: {
-      one: "{count} tarjeta · compartida contigo en Stydra",
-      other: "{count} tarjetas · compartidas contigo en Stydra",
-    },
-    gateBlurb: "Inicia sesión para ver este mazo. Crear una cuenta gratis lleva unos 30 segundos — sin tarjeta — y podrás estudiar este mazo y crear los tuyos.",
     createFreeAccount: "Crear cuenta gratis",
     logIn: "Iniciar sesión",
     flashcardCount: { one: "{count} tarjeta", other: "{count} tarjetas" },

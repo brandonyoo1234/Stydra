@@ -291,9 +291,15 @@ test("a phrase that opens like a label but is a paragraph is not a label", () =>
   // the two words it looks for. Counted as labels, the old share gate had a log
   // in label on every control it drew, including the one that correctly opened
   // the sign-up form — which is a guard that fails on a screen that is right.
-  // The gate is gone (shared packs read without an account) but its paragraph
-  // is still the clearest example of the shape.
-  assert.equal(labelIntent([EN.get("share.gateBlurb")!]), null);
+  // The gate and its dictionary key are gone (shared packs read without an
+  // account), so its paragraph is kept here verbatim: still the clearest
+  // example of the shape.
+  assert.equal(
+    labelIntent([
+      "Sign in to view this pack. A free account takes about 30 seconds — no card needed — and you can study this pack and build your own.",
+    ]),
+    null
+  );
   assert.equal(labelIntent([EN.get("auth.subtitle")!]), null);
   assert.equal(labelIntent([EN.get("auth.errEmailTaken")!]), null);
   // And the short ones still read as what they are, in both directions.

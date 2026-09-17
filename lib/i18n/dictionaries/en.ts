@@ -732,11 +732,6 @@ const en = {
     loadError: "We couldn’t load this pack just now. The link is probably fine — try again in a moment.",
     goToStydra: "Go to Stydra",
     sharedPack: "Shared study pack",
-    gateMeta: {
-      one: "{count} flashcard · shared with you on Stydra",
-      other: "{count} flashcards · shared with you on Stydra",
-    },
-    gateBlurb: "Sign in to view this pack. A free account takes about 30 seconds — no card needed — and you can study this pack and build your own.",
     createFreeAccount: "Create free account",
     logIn: "Log in",
     flashcardCount: { one: "{count} flashcard", other: "{count} flashcards" },
