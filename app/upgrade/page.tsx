@@ -199,8 +199,12 @@ export default function UpgradePage() {
   // And the one button that asks for the money says what it will take. The
   // discount is announced above it and then applied two screens away, on a
   // form most of this traffic reaches through an in-app browser; carrying the
-  // amount onto the button is the one place it cannot be scrolled past. Same
-  // shape as the sleeping button's, so nothing moves when the plan lands.
+  // amount onto the button is the one place it cannot be scrolled past.
+  //
+  // The sleeping button keeps the recurring price instead, and deliberately:
+  // it is drawn while the plan is still unread, and the reader it is drawn for
+  // may turn out to be a subscriber, for whom a first-payment discount is not
+  // an offer at all. The standing price is true of everyone.
   const proFirst = launchPriceLabel(proUsd, proLabel);
   const proCta = proFirst ? `${t("landing.pricing.proCta")} · ${proFirst}` : t("landing.pricing.proCta");
 
@@ -521,9 +525,18 @@ export default function UpgradePage() {
               count is PLAN_CARDS's and the amount is the dictionary's own
               Pro price, the string tests/price-truth.test.ts already holds to
               PRICE_USD — so the sentence cannot say something the cards below
-              it do not. */}
+              it do not.
+
+              Which is why it takes `proPrice` and not the monthly label: the
+              billing toggle moves what the Pro card charges a month, and an
+              anchor pinned to the monthly figure would argue $7.99 against a
+              card reading $5.00 on the same screen. The sentence that compares
+              the price to an hour of tutoring should compare the price the
+              reader is actually looking at — and when they are looking at the
+              year, that is the smaller, better number. What the year really
+              bills, and when, is the line under the card. */}
           <p className="tnum mt-3 text-sm font-medium" style={{ color: S.text }}>
-            {t("upgrade.anchor", { cards: PLAN_CARDS.pro, price: t("landing.pricing.pricePro") })}
+            {t("upgrade.anchor", { cards: PLAN_CARDS.pro, price: proPrice })}
           </p>
         </div>
 
