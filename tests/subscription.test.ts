@@ -8,7 +8,13 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planForSubscriptionEvent, planFromVariant } from "../lib/subscription";
+import {
+  findUserIdByEmail,
+  planForSubscriptionEvent,
+  planFromVariant,
+  planFromVariantId,
+  subscriptionRefFor,
+} from "../lib/subscription";
 
 const decide = planForSubscriptionEvent;
 
@@ -77,9 +83,88 @@ test("a live subscription that matches no plan is reported, not ignored", () => 
 
 test("a status we don't know about leaves the plan alone", () => {
   // Guessing in either direction is worse than doing nothing: Lemon Squeezy
-  // can add statuses, and "paused" shouldn't silently mean "downgrade".
-  assert.equal(decide("subscription_updated", "paused", "Stydra Pro").kind, "keep");
+  // can add statuses.
   assert.equal(decide("subscription_updated", "something_new", "Stydra Pro").kind, "keep");
+});
+
+test("a paused subscription is not being paid for, so it drops to free", () => {
+  assert.deepEqual(decide("subscription_paused", "paused", "Stydra Pro"), { kind: "set", plan: "free" });
+  assert.deepEqual(decide("subscription_updated", "paused", "Stydra Max"), { kind: "set", plan: "free" });
+});
+
+test("a full refund takes the plan back; a partial one doesn't", () => {
+  assert.deepEqual(decide("subscription_payment_refunded", "refunded", ""), { kind: "set", plan: "free" });
+  assert.equal(decide("subscription_payment_refunded", "partial_refund", "").kind, "keep");
+  // Any other payment event is still no change.
+  assert.equal(decide("subscription_payment_success", "paid", "").kind, "keep");
+});
+
+test("a payment event's subscription is its attribute, not the invoice id", () => {
+  const invoice = { id: "inv_1", attributes: { subscription_id: 2483027 } };
+  assert.equal(subscriptionRefFor("subscription_payment_refunded", invoice), "2483027");
+  assert.equal(subscriptionRefFor("subscription_updated", { id: "2483027" }), "2483027");
+  assert.equal(subscriptionRefFor("subscription_payment_refunded", { id: "inv_1" }), null);
+});
+
+test("a listed variant id decides the plan, whatever the variant is called", () => {
+  const env = { LS_VARIANT_PRO: "111, 112", LS_VARIANT_MAX: "222" };
+  assert.equal(planFromVariantId(111, env), "pro");
+  assert.equal(planFromVariantId("112", env), "pro", "the yearly Pro variant");
+  assert.equal(planFromVariantId(222, env), "max");
+  assert.equal(planFromVariantId(333, env), null, "an unlisted id falls back to the name");
+  assert.equal(planFromVariantId(111, {}), null, "no ids configured");
+  assert.equal(planFromVariantId(undefined, env), null);
+  assert.equal(planFromVariantId({}, env), null);
+});
+
+test("the id wins over the name, and the name is still the fallback", () => {
+  const saved = { pro: process.env.LS_VARIANT_PRO, max: process.env.LS_VARIANT_MAX };
+  process.env.LS_VARIANT_PRO = "111";
+  process.env.LS_VARIANT_MAX = "222";
+  try {
+    assert.deepEqual(decide("subscription_created", "active", "Default", 111), { kind: "set", plan: "pro" });
+    assert.deepEqual(decide("subscription_created", "active", "Promo", 222), { kind: "set", plan: "max" });
+    assert.deepEqual(decide("subscription_created", "active", "Pro Yearly", 999), { kind: "set", plan: "pro" });
+    assert.equal(decide("subscription_created", "active", "Annual", 999).kind, "unmapped");
+  } finally {
+    if (saved.pro === undefined) delete process.env.LS_VARIANT_PRO;
+    else process.env.LS_VARIANT_PRO = saved.pro;
+    if (saved.max === undefined) delete process.env.LS_VARIANT_MAX;
+    else process.env.LS_VARIANT_MAX = saved.max;
+  }
+});
+
+/** An admin client whose user list is these pages, or fails on page `failAt`. */
+function lister(pages: { id: string; email?: string }[][], failAt?: number) {
+  return {
+    auth: {
+      admin: {
+        listUsers: async ({ page }: { page: number }) =>
+          page === failAt
+            ? { data: { users: [] }, error: new Error("down") }
+            : { data: { users: pages[page - 1] ?? [] }, error: null },
+      },
+    },
+  } as unknown as Parameters<typeof findUserIdByEmail>[0];
+}
+
+test("a checkout email finds its account however it was typed", async () => {
+  const admin = lister([[{ id: "u1", email: "other@x.com" }, { id: "u2", email: "buyer@example.com" }]]);
+  assert.deepEqual(await findUserIdByEmail(admin, "  Buyer@Example.COM "), { userId: "u2", complete: true });
+  assert.deepEqual(await findUserIdByEmail(admin, "nobody@example.com"), { userId: null, complete: true });
+  assert.deepEqual(await findUserIdByEmail(admin, ""), { userId: null, complete: true });
+  assert.deepEqual(await findUserIdByEmail(admin, undefined), { userId: null, complete: true });
+});
+
+test("an unreadable user list is not an answer of nobody", async () => {
+  const errors = console.error;
+  console.error = () => {};
+  try {
+    const found = await findUserIdByEmail(lister([], 1), "buyer@example.com");
+    assert.deepEqual(found, { userId: null, complete: false });
+  } finally {
+    console.error = errors;
+  }
 });
 
 test("non-subscription events are ignored", () => {
@@ -93,5 +178,6 @@ test("variant matching is case-insensitive and prefers the higher tier", () => {
   // "Pro Max" must not resolve to the cheaper tier just because "pro" comes
   // first in the string.
   assert.equal(planFromVariant("Pro Max"), "max");
+  assert.equal(planFromVariant("Pro Yearly"), "pro");
   assert.equal(planFromVariant("Lifetime deal"), null);
 });

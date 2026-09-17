@@ -11,9 +11,9 @@
  *     month. Counting it would tell Meta each subscriber bought twelve times a
  *     year, on the single metric the ad spend is judged by, with the error
  *     growing in proportion to how long people stay.
- *   - **Only when the plan was actually written.** A stale delivery, an
- *     unmatched checkout, a payload whose user_id isn't one — every one of
- *     them answers 200 and none of them is a sale.
+ *   - **Only when the plan was actually written.** A stale delivery, a
+ *     checkout no account matches by id or by email — none of them is a sale,
+ *     whether it answers 200 or a 500 for Lemon Squeezy to retry.
  *   - **And never at the cost of the 200.** The webhook's real job is to tell
  *     Lemon Squeezy the payment has been applied. If reporting it to Meta can
  *     turn that into a 500, then a bad afternoon at graph.facebook.com becomes
@@ -104,6 +104,8 @@ let profileWrites = 0;
 let profileRow: Record<string, unknown> = { id: "p1" };
 /** What a *read* of funnel_events answers — the buyer's own newest browser id. */
 let logRows: Record<string, unknown>[] = [];
+/** The accounts GoTrue's admin list answers, for a checkout matched by email. */
+let authUsers: { id: string; email: string }[] = [];
 let server: Server;
 let realFetch: typeof fetch;
 
@@ -144,6 +146,9 @@ before(async () => {
       }
       return json(200, [profileRow]);
     }
+    if (url.startsWith("/auth/v1/admin/users") && req.method === "GET") {
+      return json(200, { users: authUsers, aud: "authenticated" });
+    }
     return json(404, {});
   });
   await new Promise<void>((done) => server.listen(0, done));
@@ -182,6 +187,7 @@ beforeEach(() => {
   profileWrites = 0;
   profileRow = { id: "p1" };
   logRows = [];
+  authUsers = [];
 });
 
 /** A signed delivery, the way Lemon Squeezy sends one. */
@@ -463,37 +469,67 @@ test("a checkout nobody can be matched to reports nothing", async () => {
     meta: { event_name: "subscription_created", custom_data: {} },
     data: { id: SUBSCRIPTION, attributes: { variant_name: "Stydra Pro", status: "active" } },
   });
-  const res = await post(new Request("https://stydra.xyz/api/webhooks/lemonsqueezy", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-signature": crypto.createHmac("sha256", SECRET).update(body).digest("hex"),
-    },
-    body,
-  }));
-
-  assert.equal(res.status, 200);
-  assert.equal(res.body.unmatched, true);
+  // A 500, so Lemon Squeezy retries and lists the delivery as failed: somebody
+  // paid, and a 200 here is how that used to disappear.
+  const errors = console.error;
+  console.error = () => {};
+  try {
+    const res = await post(new Request("https://stydra.xyz/api/webhooks/lemonsqueezy", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-signature": crypto.createHmac("sha256", SECRET).update(body).digest("hex"),
+      },
+      body,
+    }));
+    assert.equal(res.status, 500);
+  } finally {
+    console.error = errors;
+  }
   assert.equal(metaCalls.length, 0, "a sale was reported for an account that was never upgraded");
   assert.equal(profileWrites, 0);
 });
 
-test("a user_id that isn't one reports nothing either", async () => {
+test("a user_id that isn't one, and an email nobody has, reports nothing either", async () => {
+  authUsers = [{ id: USER, email: "someone.else@example.com" }];
   const body = JSON.stringify({
     meta: { event_name: "subscription_created", custom_data: { user_id: "not-a-uuid" } },
-    data: { id: SUBSCRIPTION, attributes: { variant_name: "Stydra Pro", status: "active" } },
+    data: { id: SUBSCRIPTION, attributes: { variant_name: "Stydra Pro", status: "active", user_email: "buyer@example.com" } },
   });
-  const res = await post(new Request("https://stydra.xyz/api/webhooks/lemonsqueezy", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-signature": crypto.createHmac("sha256", SECRET).update(body).digest("hex"),
-    },
-    body,
-  }));
-
-  assert.equal(res.status, 200);
+  const errors = console.error;
+  console.error = () => {};
+  try {
+    const res = await post(new Request("https://stydra.xyz/api/webhooks/lemonsqueezy", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-signature": crypto.createHmac("sha256", SECRET).update(body).digest("hex"),
+      },
+      body,
+    }));
+    assert.equal(res.status, 500);
+  } finally {
+    console.error = errors;
+  }
   assert.equal(metaCalls.length, 0);
+  assert.equal(profileWrites, 0);
+});
+
+test("a checkout without our user_id is matched by the email it was paid with", async () => {
+  // The storefront, or a buy link pasted without its query: no custom user_id.
+  authUsers = [{ id: "44444444-4444-4444-8444-444444444444", email: "other@example.com" }, { id: USER, email: "buyer@example.com" }];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const res = await post(delivery("subscription_created", { custom: { user_id: undefined } }));
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { ok: true, plan: "pro" });
+  } finally {
+    console.warn = warn;
+  }
+  assert.ok(profileWrites > 0, "the buyer's account was found and not upgraded");
+  assert.equal(rows.filter((r) => r.event === "purchase").length, 1);
+  assert.equal(rows.find((r) => r.event === "purchase")?.user_id, USER);
 });
 
 test("a bad signature never gets as far as reporting anything", async () => {

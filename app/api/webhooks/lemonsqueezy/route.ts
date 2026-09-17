@@ -2,7 +2,13 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
-import { planForSubscriptionEvent, subscriptionRef, subscriptionUpdatedAt, type Plan } from "@/lib/subscription";
+import {
+  findUserIdByEmail,
+  planForSubscriptionEvent,
+  subscriptionRefFor,
+  subscriptionUpdatedAt,
+  type Plan,
+} from "@/lib/subscription";
 import { isUuid, forLog } from "@/lib/uuid";
 import { checkoutConsent, checkoutUserAgent, metaCookies, reportPurchase, reportsPurchase } from "@/lib/purchase";
 
@@ -13,19 +19,25 @@ import { checkoutConsent, checkoutUserAgent, metaCookies, reportPurchase, report
  *   URL:    https://stydra.xyz/api/webhooks/lemonsqueezy
  *   Secret: same value as LEMONSQUEEZY_WEBHOOK_SECRET in the app env
  *   Events: subscription_created, subscription_updated, subscription_plan_changed,
- *           subscription_resumed, subscription_unpaused, subscription_expired
+ *           subscription_resumed, subscription_unpaused, subscription_paused,
+ *           subscription_expired, subscription_payment_refunded
  *
  * Env required (server-only, never NEXT_PUBLIC):
  *   LEMONSQUEEZY_WEBHOOK_SECRET — signing secret for HMAC verification
  *   SUPABASE_SERVICE_ROLE_KEY  — to update any user's profile row
+ * Env optional:
+ *   LS_VARIANT_PRO, LS_VARIANT_MAX — comma-separated variant ids per plan
+ *   LS_ALLOW_TEST_MODE=1           — apply test-mode deliveries (never in production)
  *
  * The buyer is identified by checkout custom data (checkout[custom][user_id]),
- * which every in-app upgrade link attaches via checkoutWithUser().
+ * which every in-app upgrade link attaches via checkoutWithUser(). A checkout
+ * without a usable one is matched by the buyer's email instead.
  *
- * The plan is matched from the variant NAME (lib/subscription.ts), so a Lemon
- * Squeezy variant must keep "Pro" or "Max" in its name. If one is renamed past
- * that, deliveries start failing loudly in the webhook log rather than quietly
- * leaving paying customers on the free tier.
+ * The plan is matched from the variant id when LS_VARIANT_PRO / LS_VARIANT_MAX
+ * list it, and otherwise from the variant NAME (lib/subscription.ts), so a
+ * variant missing from those lists must keep "Pro" or "Max" in its name. If one
+ * is renamed past that, deliveries start failing loudly in the webhook log
+ * rather than quietly leaving paying customers on the free tier.
  *
  * Deliveries are applied in the order the subscriptions changed, not the order
  * they arrive. A failed delivery is retried by re-sending the original payload,
@@ -55,8 +67,24 @@ export async function POST(req: Request) {
   }
 
   let payload: {
-    meta?: { event_name?: string; custom_data?: { user_id?: string; fbp?: string; fbc?: string; ua?: string } };
-    data?: { id?: string; attributes?: { variant_name?: string; status?: string; user_email?: string; user_name?: string; updated_at?: string; urls?: { customer_portal?: string } } };
+    meta?: {
+      event_name?: string;
+      test_mode?: boolean;
+      custom_data?: { user_id?: string; fbp?: string; fbc?: string; ua?: string };
+    };
+    data?: {
+      id?: string;
+      attributes?: {
+        variant_id?: number | string;
+        variant_name?: string;
+        status?: string;
+        subscription_id?: number | string;
+        user_email?: string;
+        user_name?: string;
+        updated_at?: string;
+        urls?: { customer_portal?: string };
+      };
+    };
   };
   try {
     payload = JSON.parse(rawBody);
@@ -65,17 +93,28 @@ export async function POST(req: Request) {
   }
 
   const event = payload.meta?.event_name ?? "";
-  const userId = payload.meta?.custom_data?.user_id;
+
+  // A test-mode checkout is paid with a test card. If the store's test webhook
+  // ever points here with the live secret, it would grant a real plan for no
+  // money, so it is ignored unless this deployment exists to receive them.
+  if (payload.meta?.test_mode && process.env.LS_ALLOW_TEST_MODE !== "1") {
+    console.log(`[ls-webhook] ${event}: test-mode delivery ignored (LS_ALLOW_TEST_MODE is not "1")`);
+    return NextResponse.json({ ok: true, ignored: "test_mode" });
+  }
+
+  const claimedId = payload.meta?.custom_data?.user_id;
   const variantName = payload.data?.attributes?.variant_name ?? "";
+  const variantId = payload.data?.attributes?.variant_id;
   const status = payload.data?.attributes?.status ?? "";
   // Each subscription carries its own pre-authenticated management portal URL.
   const portalUrl = payload.data?.attributes?.urls?.customer_portal ?? null;
   // When the subscription changed, which is not when we heard about it.
   const changedAt = subscriptionUpdatedAt(payload.data?.attributes?.updated_at);
-  // And which subscription changed. A student can have two.
-  const subscription = subscriptionRef(payload.data?.id);
+  // And which subscription changed. A student can have two. A payment event is
+  // an invoice, and names its subscription in an attribute rather than data.id.
+  const subscription = subscriptionRefFor(event, payload.data);
 
-  const decision = planForSubscriptionEvent(event, status, variantName);
+  const decision = planForSubscriptionEvent(event, status, variantName, variantId);
 
   // Only subscription events matter here
   if (decision.kind === "ignore") {
@@ -84,33 +123,6 @@ export async function POST(req: Request) {
 
   const buyerEmail = forLog(payload.data?.attributes?.user_email ?? "unknown");
 
-  if (!userId) {
-    // Purchase made outside the app's links (no custom user_id). Nothing to
-    // update automatically — surfaces in Lemon Squeezy for manual handling.
-    console.warn(`[ls-webhook] ${event}: no custom user_id (email: ${buyerEmail})`);
-    return NextResponse.json({ ok: true, unmatched: true });
-  }
-
-  // A custom user_id that isn't a user id. It goes to PostgREST as a filter on
-  // a uuid column, where Postgres answers 22P02 — so this used to fall out of
-  // the write below as `failed to set plan: invalid input syntax for type
-  // uuid`, one line in a log, wearing the same clothes as a Supabase outage.
-  // Then Lemon Squeezy retried, and the retry re-sent the same id, and failed
-  // the same way, and the person who paid stayed on free either way.
-  //
-  // Checked here so it is named for what it is. Answered 200, unlike the
-  // unmapped-variant case below: that one is a 500 because fixing the variant
-  // name makes the pending retries succeed, and there is nothing anyone can
-  // change that makes this payload work. The email is in the line because
-  // applying it by hand is the only way it gets applied.
-  if (!isUuid(userId)) {
-    console.error(
-      `[ls-webhook] ${event}: PAID BUT NOT MATCHED — custom user_id "${forLog(userId)}" ` +
-        `is not a user id (email: ${buyerEmail}). Nothing was written; apply this one by hand.`
-    );
-    return NextResponse.json({ ok: true, unmatched: true, reason: "bad_user_id" });
-  }
-
   // A live subscription that maps to no plan is someone paying for nothing.
   // The variant name is the store's display text, editable in a dashboard this
   // code never sees, so renaming a variant to anything without "pro" or "max"
@@ -118,11 +130,12 @@ export async function POST(req: Request) {
   // nothing. Answering 200 meant Lemon Squeezy neither retried nor flagged it,
   // so the customer got free-tier limits and nobody found out. The 500 puts it
   // in the dashboard's failed-deliveries list, and the retries are harmless:
-  // they succeed the moment the variant name is fixed.
+  // they succeed the moment the variant id is listed or the name is fixed.
   if (decision.kind === "unmapped") {
     console.error(
-      `[ls-webhook] ${event}: PAID BUT NOT UPGRADED — user ${userId}, status ${status}, ` +
-        `variant "${decision.variantName}" doesn't contain "pro" or "max"`
+      `[ls-webhook] ${event}: PAID BUT NOT UPGRADED — user ${forLog(claimedId)} (email: ${buyerEmail}), ` +
+        `status ${status}, variant ${forLog(variantId)} "${forLog(decision.variantName)}" is in neither ` +
+        `LS_VARIANT_PRO nor LS_VARIANT_MAX, and its name doesn't contain "pro" or "max"`
     );
     return NextResponse.json({ error: "Unrecognized plan variant" }, { status: 500 });
   }
@@ -142,6 +155,42 @@ export async function POST(req: Request) {
   const admin = adminClient("ls-webhook");
   if (!admin) {
     return NextResponse.json({ error: "not_configured" }, { status: 500 });
+  }
+
+  // Who paid. The checkout's custom user_id when it is one, otherwise the
+  // account with the checkout's email. A missing id is a purchase made outside
+  // the app's links (the storefront, a pasted bare buy URL). A malformed one
+  // would reach PostgREST as a filter on a uuid column and come back as 22P02,
+  // which reads like an outage, so it is never used as an id.
+  //
+  // Both used to answer 200 with a log line, so Lemon Squeezy never retried and
+  // the buyer stayed on free.
+  let userId = isUuid(claimedId) ? claimedId : null;
+  if (!userId) {
+    const found = await findUserIdByEmail(admin, payload.data?.attributes?.user_email);
+    if (!found.complete) {
+      // "Nobody has this email" can't be concluded from half a user list.
+      return NextResponse.json({ error: "Could not read the user list" }, { status: 500 });
+    }
+    userId = found.userId;
+    const claimed = claimedId === undefined ? "missing" : `"${forLog(claimedId)}" is not a user id`;
+    if (userId) {
+      console.warn(`[ls-webhook] ${event}: custom user_id ${claimed}; matched user ${userId} by email ${buyerEmail}`);
+    } else if (newPlan === "free") {
+      // Nothing to take away from an account that was never matched.
+      console.warn(`[ls-webhook] ${event}: custom user_id ${claimed}, no account has email ${buyerEmail}; nothing to downgrade`);
+      return NextResponse.json({ ok: true, unmatched: true });
+    } else {
+      // Somebody paid and no account is theirs. 500, so the delivery sits in
+      // Lemon Squeezy's failed list and is retried: a buyer who signs up with
+      // that address before the retries run out is matched with nobody stepping
+      // in. Past that, the email in this line is how it gets applied by hand.
+      console.error(
+        `[ls-webhook] ${event}: PAID BUT NOT MATCHED — custom user_id ${claimed}, and no account has ` +
+          `email ${buyerEmail}. Nothing was written; apply this one by hand if the retries don't.`
+      );
+      return NextResponse.json({ error: "No account matches this purchase" }, { status: 500 });
+    }
   }
 
   // Store the per-user portal URL alongside the plan (skip clearing it on

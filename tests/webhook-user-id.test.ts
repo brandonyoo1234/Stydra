@@ -115,39 +115,40 @@ test("a value that isn't a string still prints as something", () => {
 // ── The route ──────────────────────────────────────────────────────────────
 
 test("the id is checked before anything is written with it", () => {
-  const check = ROUTE.indexOf("isUuid(userId)");
+  const check = ROUTE.indexOf("isUuid(claimedId)");
   assert.notEqual(check, -1, "the route never checks the id it was sent");
   assert.ok(check < ROUTE.indexOf("saveProfileIfNewer(admin"), "checked after the write it protects");
-  assert.ok(check < ROUTE.indexOf('adminClient("ls-webhook")'),
-    "a payload we already know we can't apply must not cost a Supabase round trip");
 });
 
-test("a purchase that can never be applied is not retried forever", () => {
-  // 500 is right for the unmapped-variant case below it: those retries succeed
-  // the moment the variant is renamed. Nothing anyone can change makes this
-  // payload work, so a 500 would only fill the failed-delivery list with
-  // entries that can't be cleared.
-  const branch = between(ROUTE, "if (!isUuid(userId))", 'decision.kind === "unmapped"');
+test("a checkout without a usable id is matched by its email", () => {
+  // A missing id is a purchase made outside our links, a malformed one is our
+  // own checkout building a bad link. Both used to answer 200 with a log line,
+  // so the buyer stayed on free and Lemon Squeezy never retried.
+  const branch = between(ROUTE, "if (!userId) {", "saveProfileIfNewer(admin");
+  assert.match(branch, /findUserIdByEmail\(admin, payload\.data\?\.attributes\?\.user_email\)/);
+});
+
+test("a paid checkout no account matches is a 500, so it is retried and listed", () => {
+  const branch = between(ROUTE, "if (!userId) {", "saveProfileIfNewer(admin");
+  const paid = between(branch, "PAID BUT NOT MATCHED", "});");
+  assert.match(paid, /return NextResponse\.json\(\{ error: [^}]*\}, \{ status: 500 $/);
+  // A half-read user list can't prove nobody matches, whatever the plan.
+  const unread = between(branch, "if (!found.complete)", "});");
+  assert.match(unread, /status: 500 $/);
+});
+
+test("a downgrade with nobody to downgrade is not retried", () => {
+  const branch = between(ROUTE, 'newPlan === "free"', "} else {");
   assert.doesNotMatch(branch, /status: 500/);
-  assert.match(branch, /NextResponse\.json\(\{ ok: true, unmatched: true, reason: "bad_user_id" \}\)/);
+  assert.match(branch, /NextResponse\.json\(\{ ok: true, unmatched: true \}\)/);
 });
 
 test("the money that got stuck says so at error level, with the email", () => {
-  const branch = between(ROUTE, "if (!isUuid(userId))", 'decision.kind === "unmapped"');
-  assert.match(branch, /console\.error\(/, "console.warn is for the purchase made outside our links");
-  assert.match(branch, /PAID BUT NOT MATCHED/);
-  assert.match(branch, /email: \$\{buyerEmail\}/, "nothing in the line identifies who paid");
-  assert.match(branch, /forLog\(userId\)/, "the id itself goes in the log unsanitised");
-});
-
-test("the two unmatched exits are told apart in the body, not only in the log", () => {
-  // Both answer 200 and both mean a human has to apply it. One is expected —
-  // somebody bought outside our links — and one means our own checkout built a
-  // bad id, which is a thing to go and fix.
-  const missing = between(ROUTE, "if (!userId)", "if (!isUuid(userId))");
-  assert.match(missing, /console\.warn\(/);
-  assert.doesNotMatch(missing, /reason: "bad_user_id"/);
-  assert.match(missing, /NextResponse\.json\(\{ ok: true, unmatched: true \}\)/);
+  const branch = between(ROUTE, "if (!userId) {", "saveProfileIfNewer(admin");
+  const stuck = branch.slice(branch.lastIndexOf("console.error(", branch.indexOf("PAID BUT NOT MATCHED")));
+  assert.match(stuck, /^console\.error\(/, "console.warn is for the purchases that were matched anyway");
+  assert.match(stuck, /email \$\{buyerEmail\}/, "nothing in the line identifies who paid");
+  assert.match(branch, /forLog\(claimedId\)/, "the id itself goes in the log unsanitised");
 });
 
 test("the buyer's email is made safe once, for both of those lines", () => {
