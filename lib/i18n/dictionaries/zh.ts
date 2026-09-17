@@ -1384,7 +1384,7 @@ const zh: Dictionary = {
       fromStash: "这是你之前生成的学习包——现在仍然可以保存。",
       uploadNudge: "这个演示读取你输入、粘贴或拍摄的文本。笔记在 PDF、幻灯片或课程视频里？完整版应用能读——{signup}。",
       uploadNudgeCta: "创建免费账号",
-      footnote: { other: "这个演示用快速模型写了 {count} 张卡。在应用里，学习包用更强的模型生成——卡片更多，还有学习指南和核心概念。" },
+      footnote: { other: "这个演示用的是应用里生成学习包的同一个模型，写了 {count} 张卡。用同样的笔记，应用会写出更多卡片，还有学习指南和核心概念。" },
       login: "登录",
     },
     claim: {

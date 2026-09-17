@@ -1440,8 +1440,8 @@ const de: Dictionary = {
       uploadNudge: "Die Demo liest Text, den du tippst, einfügst oder fotografierst. Notizen als PDF, Folien oder Vorlesungsvideo? Die vollständige App liest auch die — {signup}.",
       uploadNudgeCta: "erstelle ein kostenloses Konto",
       footnote: {
-        one: "Diese Demo hat mit einem schnellen Modell {count} Karte geschrieben. In der App entstehen Pakete mit einem stärkeren — mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
-        other: "Diese Demo hat mit einem schnellen Modell {count} Karten geschrieben. In der App entstehen Pakete mit einem stärkeren — mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
+        one: "Diese Demo hat {count} Karte mit demselben Modell geschrieben, das in der App die Pakete erstellt. Aus denselben Notizen schreibt die App mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
+        other: "Diese Demo hat {count} Karten mit demselben Modell geschrieben, das in der App die Pakete erstellt. Aus denselben Notizen schreibt die App mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
       },
       login: "Anmelden",
     },

@@ -1441,8 +1441,8 @@ const fr: Dictionary = {
       uploadNudge: "La démo lit le texte que vous saisissez, collez ou photographiez. Vos notes sont dans un PDF, des diapositives ou une vidéo de cours ? L’application complète les lit — {signup}.",
       uploadNudgeCta: "créez un compte gratuit",
       footnote: {
-        one: "Cette démo a écrit {count} carte avec un modèle rapide. Dans l’application, les packs sont créés avec un modèle plus puissant — plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
-        other: "Cette démo a écrit {count} cartes avec un modèle rapide. Dans l’application, les packs sont créés avec un modèle plus puissant — plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
+        one: "Cette démo a écrit {count} carte avec le même modèle que celui qui crée les packs dans l’application. À partir des mêmes notes, l’application écrit plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
+        other: "Cette démo a écrit {count} cartes avec le même modèle que celui qui crée les packs dans l’application. À partir des mêmes notes, l’application écrit plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
       },
       login: "Se connecter",
     },

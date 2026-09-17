@@ -1438,8 +1438,8 @@ const pt: Dictionary = {
       uploadNudge: "A demo lê texto que você digita, cola ou fotografa. Suas anotações estão em PDF, slides ou vídeo de aula? O app completo lê esses casos — {signup}.",
       uploadNudgeCta: "crie uma conta grátis",
       footnote: {
-        one: "Esta demo escreveu {count} cartão com um modelo rápido. Dentro do app, os pacotes são criados com um modelo mais forte — mais cartões, além de guia de estudo e conceitos-chave.",
-        other: "Esta demo escreveu {count} cartões com um modelo rápido. Dentro do app, os pacotes são criados com um modelo mais forte — mais cartões, além de guia de estudo e conceitos-chave.",
+        one: "Esta demo escreveu {count} cartão com o mesmo modelo que cria os pacotes no app. Com as mesmas notas, o app escreve mais cartões, além de guia de estudo e conceitos-chave.",
+        other: "Esta demo escreveu {count} cartões com o mesmo modelo que cria os pacotes no app. Com as mesmas notas, o app escreve mais cartões, além de guia de estudo e conceitos-chave.",
       },
       login: "Entrar",
     },

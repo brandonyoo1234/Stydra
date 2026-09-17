@@ -1759,8 +1759,8 @@ const en = {
       uploadNudgeCta: "create a free account",
       // The 6 was hard-coded, directly under the cards it was counting.
       footnote: {
-        one: "This demo wrote {count} card with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
-        other: "This demo wrote {count} cards with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
+        one: "This demo wrote {count} card with the same model that builds packs in the app. From the same notes, the app writes more cards, plus a study guide and key concepts.",
+        other: "This demo wrote {count} cards with the same model that builds packs in the app. From the same notes, the app writes more cards, plus a study guide and key concepts.",
       },
       login: "Log in",
     },

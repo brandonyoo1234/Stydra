@@ -5,7 +5,8 @@
  * from their own notes BEFORE hitting an account wall. Every landing CTA used
  * to go straight to /auth, which asked for trust the product hadn't earned yet.
  *
- * Generation goes through /api/try (Haiku, 6 cards, IP + global daily caps).
+ * Generation goes through /api/try (the pack generator's model, 6 cards, IP +
+ * global daily caps).
  * The result is stashed via lib/pending-pack so /claim can save it to the
  * account the visitor creates on the way out.
  *
@@ -1544,8 +1545,8 @@ export default function TryPage() {
           {/* Said before the demo runs, not after. This one costs a slot of the
               daily allowance /api/try gives each IP — a shared school or halls
               connection has one allowance between everyone on it — and it builds six
-              cards with the fast model when this student's own account builds a
-              full pack with the better one. They can still run it; they should
+              cards when this student's own account builds a full pack, with a
+              study guide, from the same model. They can still run it; they should
               just know there's a shorter way round. */}
           {accountId && (
             <div
@@ -2267,7 +2268,7 @@ export default function TryPage() {
         )}
 
         {/* Not under the sample: the sentence is about the cards the demo
-            just wrote with a fast model, and no model wrote those. */}
+            just wrote with the pack generator's model, and no model wrote those. */}
         {hasPack && !sampleShown && (
           <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: S.muted }}>
             {/* The same count the panel above uses, for the same reason: this

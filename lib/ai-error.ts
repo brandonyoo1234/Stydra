@@ -48,7 +48,8 @@ export const AI_MODEL = "claude-haiku-4-5-20251001";
 
 /**
  * The strong model, for building a whole study pack out of a student's own
- * material — app/api/generate, and nowhere else.
+ * material — app/api/generate, and the capped six-card public demo of it in
+ * app/api/try, and nowhere else.
  *
  * Its own name rather than a second default, deliberately. This is the most
  * expensive call the app makes and the only one that has to be; a route that

@@ -3,7 +3,12 @@
  *
  * This is the only route in the app that spends Anthropic tokens without a
  * signed-in user, so it is deliberately the most constrained one:
- *   - Haiku (not Sonnet) — the paid product still generates better packs.
+ *   - The pack generator's own model (AI_GENERATE_MODEL), so the demo shows
+ *     the cards the product actually writes. It was Haiku, which made the page
+ *     the adverts buy a showcase for the cheap output. Timed 2026-09-18 on a
+ *     170-word paste, one streamed call each: Haiku first card 2.0s / six in
+ *     4.6s; Sonnet 3.5s / six in 8.6s — inside the 15s the page can afford,
+ *     for about a cent a demo at the global ceiling.
  *   - Title + 6 flashcards only, small max_tokens, input truncated.
  *   - ONE demo per visitor ever, hourly and daily ceilings per IP, AND a
  *     global daily ceiling, so a script can't drain the API budget. Requires
@@ -34,7 +39,7 @@
  * had already gone — the exact webview suspension the release was written for,
  * arriving one card too late to be caught.
  */
-import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "@/lib/ai-error";
+import { anthropicFetch, AI_DEADLINE_MS, AI_GENERATE_MODEL } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon-quota";
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
@@ -265,7 +270,7 @@ export async function POST(request: Request) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: AI_MODEL,
+        model: AI_GENERATE_MODEL,
         max_tokens: outputTokens(1300, language),
         stream: true,
         system: [
