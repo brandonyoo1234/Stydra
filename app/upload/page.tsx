@@ -37,6 +37,9 @@ import { trackFirstPack } from "@/lib/first-pack";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
+import { saveExamDate } from "@/lib/profile";
+import { clearExamIntent, readExamIntent } from "@/lib/exam-intent";
+import { localDateKey } from "@/lib/dates";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
@@ -441,6 +444,22 @@ function UploadForm() {
   // For the checkout URL under a quota refusal — see components/UpgradePrompt.
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [packId, setPackId] = useState<number | null>(null);
+  /**
+   * The exam this pack is being built for.
+   *
+   * Two ways in, one row. Onboarding asks the question before there is a pack
+   * to attach an answer to and leaves it in this browser (lib/exam-intent.ts);
+   * this is the first screen where `exam_dates`' (user_id, pack_id) key can
+   * actually be filled in, so the carried answer lands here — and the same
+   * field is on screen for whoever skipped the question or has changed their
+   * mind since. Until this, the only place in the app to set a date was below
+   * the study guide, the concepts and the flashcards on the pack page.
+   */
+  const [examInput, setExamInput] = useState("");
+  const [examSaved, setExamSaved] = useState(false);
+  const [examFailed, setExamFailed] = useState(false);
+  /** One automatic attempt at the carried answer, not one per render. */
+  const carriedExam = useRef(false);
   const [title, setTitle] = useState("");
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<KeyConcept[]>([]);
@@ -961,6 +980,61 @@ function UploadForm() {
     };
   }, []);
 
+  // ── The exam this pack is for ────────────────────────────────────
+  //
+  // Guarded, and by the same reasoning as the pack page's own Save: this is a
+  // check-then-insert against (user_id, pack_id), and two presses that overlap
+  // both find no row and both insert one. A second `exam_dates` row reads back
+  // through `.single()` the same way none does, so the countdown and the study
+  // plan the date was set for both vanish.
+  const saveExam = useSingleFlight(runSaveExam);
+
+  // The date is an argument rather than read from `examInput`, because the
+  // carried answer below is written in the same render that sets the field:
+  // `setExamInput` lands a render later, so a version that read the state
+  // would find the empty string it was called to replace.
+  async function runSaveExam(date: string) {
+    if (!date || !userId || packId === null) return;
+    setExamFailed(false);
+    const { error } = await saveExamDate(supabase, userId, packId, date);
+    if (error) {
+      console.error("[upload] couldn't save the exam date:", error);
+      // Into the field, which matters for the carried answer below: that one
+      // was typed two screens ago and is not on this one, so a refused write
+      // would otherwise leave a red line over an empty box and nothing to
+      // press again. Here the date is back in the input and its own Save is
+      // the retry.
+      setExamInput(date);
+      setExamFailed(true);
+      return;
+    }
+    // Consumed. If it came from onboarding it must not land on the next pack
+    // too; if it was typed here there was nothing to clear.
+    clearExamIntent(userId);
+    setExamSaved(true);
+  }
+
+  /**
+   * The answer from onboarding, landing on the first pack there is to put it
+   * on. They typed a date two screens ago and asking again here would be the
+   * app forgetting in front of them — so it is written, and the field below
+   * shows it saved rather than asking.
+   *
+   * The ref rather than `examSaved`, because a failed write must not re-arm on
+   * the next render — the handler puts the refused date in the field instead,
+   * and its Save button is the retry.
+   *
+   * Nothing is set here directly: the carried date is passed to the write, and
+   * the state this moves is moved from inside it, after the round trip.
+   */
+  useEffect(() => {
+    if (!saved || packId === null || !userId || carriedExam.current) return;
+    const carried = readExamIntent(userId);
+    if (!carried) return;
+    carriedExam.current = true;
+    void saveExam(carried);
+  }, [saved, packId, userId, saveExam]);
+
   // Re-attempt saving the currently-shown pack (used by the "couldn't save"
   // banner). Resolves the user from the session every time so it works even
   // if the original save was skipped.
@@ -1463,6 +1537,54 @@ function UploadForm() {
                     {t("upload.takeQuiz")}
                   </Link>
                 </div>
+
+                {/* Beside the buttons, not in front of them: the pack is built
+                    and studying it is still the next thing to do. But this is
+                    the one moment the app knows a pack exists and has the
+                    student's attention — until now the only way to set a date
+                    was to scroll past the study guide, the concepts and the
+                    whole deck on the pack page, which is why the countdown,
+                    the plan and the reminder email were features almost nobody
+                    switched on.
+
+                    Empty by default, saved on its own button, and gone once
+                    it lands. If they answered the question at onboarding the
+                    effect above has already written that answer and this shows
+                    it saved rather than asking a second time. */}
+                {examSaved ? (
+                  <p role="status" className="mt-5 text-sm" style={{ color: S.prose }}>
+                    {t("upload.examSaved")}
+                  </p>
+                ) : (
+                  <div className="mt-5">
+                    <label htmlFor="upload-exam" className="label mb-2 block">
+                      {t("upload.examPrompt")}
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {/* `min` for the same reason saveExamIntent refuses a
+                          past day: studyPlanDays counts backwards from this,
+                          and a date behind today is not a deadline. */}
+                      <input id="upload-exam" type="date" value={examInput}
+                        min={localDateKey()}
+                        onChange={(e) => { setExamInput(e.target.value); setExamFailed(false); }}
+                        className="rounded-lg px-3 py-2 text-sm outline-none"
+                        style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }} />
+                      <button type="button" onClick={() => void saveExam(examInput)}
+                        disabled={!examInput}
+                        className="btn-ghost px-4 py-2 text-sm disabled:opacity-60">
+                        {t("common.save")}
+                      </button>
+                    </div>
+                    {/* `alert`, like the failed-edit panel below: the date is
+                        on screen and nowhere else, and a student who reads
+                        "saved" that isn't loses the countdown on reload. */}
+                    {examFailed && (
+                      <p role="alert" className="mt-2 text-sm" style={{ color: "#F87171" }}>
+                        {t("upload.examDateFailed")}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 

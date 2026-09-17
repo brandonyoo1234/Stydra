@@ -31,7 +31,9 @@ import type { User } from "@supabase/supabase-js";
 import { type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
-import { Icon, type IconName } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
+import { saveExamIntent } from "@/lib/exam-intent";
+import { localDateKey } from "@/lib/dates";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -81,6 +83,8 @@ function Onboarding() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<KeyedFieldMsg | null>(null);
   const [step, setStep] = useState(1);
+  // Step 2's one question. Empty is a complete answer.
+  const [examInput, setExamInput] = useState("");
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data, error: userError }) => {
@@ -343,31 +347,46 @@ function Onboarding() {
             {t("onboarding.youreInSub")}
           </p>
 
-          {/* What happens next */}
+          {/* One question, and it is the only one this screen asks.
+              What was here was four features described to somebody who had
+              signed up for them thirty seconds earlier — a screen that took a
+              tap and gave nothing back. A date does the opposite: it is the
+              only thing the app cannot work out for itself, and it is what the
+              countdown, the study plan and the reminder email are all built
+              out of. Optional, and skipped by leaving it empty rather than by
+              a second button, because an empty date field already reads as
+              "no answer" and a Skip control would make the question feel
+              bigger than it is.
+
+              It cannot be written yet: exam_dates is keyed by pack and there
+              is no pack. lib/exam-intent.ts holds it until /upload has one. */}
           <div className="panel mb-6 p-5 text-left">
-            <p className="label mb-3">
-              {t("onboarding.whatHappens")}
+            <label htmlFor="onboarding-exam" className="label mb-3 block">
+              {t("onboarding.examQuestion")}
+            </label>
+            <input
+              id="onboarding-exam"
+              type="date"
+              value={examInput}
+              min={localDateKey()}
+              onChange={(e) => setExamInput(e.target.value)}
+              className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
+              style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
+            />
+            <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
+              {t("onboarding.examWhy")}
             </p>
-            <div className="rows">
-              {[
-                { icon: "cards" as IconName, title: t("onboarding.feat1Title"), desc: t("onboarding.feat1Desc") },
-                { icon: "book" as IconName, title: t("onboarding.feat2Title"), desc: t("onboarding.feat2Desc") },
-                { icon: "brain" as IconName, title: t("onboarding.feat3Title"), desc: t("onboarding.feat3Desc") },
-                { icon: "target" as IconName, title: t("onboarding.feat4Title"), desc: t("onboarding.feat4Desc") },
-              ].map((item) => (
-                <div key={item.title} className="flex items-start gap-3 py-3 first:pt-0">
-                  <Icon name={item.icon} size={16} weight={2} className="mt-1 shrink-0" style={{ color: S.primary }} />
-                  <div>
-                    <p className="text-sm font-medium" style={{ color: S.text }}>{item.title}</p>
-                    <p className="text-sm mt-0.5 leading-relaxed" style={{ color: S.prose }}>{item.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
 
           <button
-            onClick={() => router.push("/upload")}
+            onClick={() => {
+              // Best-effort by design — see lib/exam-intent.ts. A browser that
+              // refuses to hold it costs the countdown on the first pack and
+              // nothing else, and /upload asks again on the screen where the
+              // pack exists.
+              if (examInput) saveExamIntent(userId, examInput);
+              router.push("/upload");
+            }}
             className="btn-glow w-full min-h-11 px-5 py-3 text-sm">
             {t("onboarding.createFirst")}
           </button>

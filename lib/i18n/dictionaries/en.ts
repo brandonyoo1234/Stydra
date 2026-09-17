@@ -451,6 +451,13 @@ const en = {
     readySteps: { one: "{count} study step", other: "{count} study steps" },
     readyConcepts: { one: "{count} key concept", other: "{count} key concepts" },
     takeQuiz: "Take a quiz",
+    // In the green banner a saved pack lands in. Until this the only way to
+    // set a date was under the study guide, the concepts and the whole deck
+    // on the pack page, so the countdown, the plan and the reminder email
+    // were features almost nobody switched on.
+    examPrompt: "Studying for an exam? Add the date for a countdown and a study plan.",
+    examSaved: "Exam date saved. Your countdown and study plan are on the pack.",
+    examDateFailed: "Couldn’t save the exam date. Try again in a moment.",
     notSavedTitle: "This pack isn’t saved yet",
     notSavedBody: "It generated fine but didn’t save to My Packs. Your pack is still here — tap retry to save it.",
     retrySave: "Retry save",
@@ -1267,11 +1274,11 @@ const en = {
     accountCreated: "Account created",
     youreIn: "You’re in, {name}.",
     youreInSub: "Paste your notes. Get flashcards, a study guide, quizzes, and a study plan — in seconds.",
-    whatHappens: "What happens when you generate your first pack",
-    feat1Title: "Flashcards generated", feat1Desc: "Smart cards that test understanding, not memorisation",
-    feat2Title: "Step-by-step study guide", feat2Desc: "Breaks down the topic so it actually makes sense",
-    feat3Title: "Quiz with explanations", feat3Desc: "Get wrong answers explained using your own notes",
-    feat4Title: "Weak spots tracked", feat4Desc: "Stydra remembers what you struggle with and surfaces it",
+    // Step 2's only question, and it is optional: exam_dates is keyed by pack
+    // and there is no pack yet, so the answer waits in the browser
+    // (lib/exam-intent.ts) and lands on the first pack /upload saves.
+    examQuestion: "When is your exam?",
+    examWhy: "Optional. With a date, Stydra counts down to it and builds your study plan around it.",
     createFirst: "Create my first study pack →",
     or: "or",
     openingSample: "Opening sample pack…",
