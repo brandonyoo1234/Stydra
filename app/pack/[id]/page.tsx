@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { readPlan, saveExamDate } from "@/lib/profile";
-import { planRank, PLAN_PACK_QUOTA } from "@/lib/plan";
+import { planRank, PLAN_CARDS } from "@/lib/plan";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { logStudySession } from "@/lib/streak";
 import { saveCardRating } from "@/lib/card-progress";
@@ -75,39 +75,131 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * (components/UpgradeNudge, components/LastFreePack) are both counting things
  * an account holding one claimed pack does not have.
  *
- * Every number in it comes out of a table. `packs` is PLAN_PACK_QUOTA.free from
- * lib/plan.ts, and the price is the dictionary's own `landing.pricing.pricePro`
- * — the string tests/price-truth.test.ts checks against PRICE_USD.pro in every
- * one of the ten languages. Nothing is typed here, and nothing is claimed here
- * that the plan tables do not already say: no deadline, no scarcity, no
- * discount, no second price.
+ * Every number in it comes out of a table. `{cards}` and `{free}` are
+ * PLAN_CARDS from lib/plan.ts, and the price is the dictionary's own
+ * `landing.pricing.pricePro` — the string tests/price-truth.test.ts checks
+ * against PRICE_USD.pro in every one of the ten languages. Nothing is typed
+ * here, and nothing is claimed here that the plan tables do not already say: no
+ * deadline, no scarcity, no discount, no second price.
+ *
+ * What it leads with is this pack, not the plan. The body used to open "Free is
+ * 3 study packs a month" to a reader who had built one — the pack ceiling is
+ * the one thing 34 of 37 pack-makers never reached, and the cards they can see
+ * are missing from the deck in front of them are the thing they did. So the
+ * offer is drawn off `cards`, the size of the pack being read:
+ *
+ *  - at the free cap (`cards === PLAN_CARDS.free`) the missing cards are drawn,
+ *    padlocked, under the real ones, and the button says how many;
+ *  - above it (`cards > PLAN_CARDS.free`) this is the reverse trial's first
+ *    pack, built at Pro size, and the panel steps aside for one quiet line
+ *    saying so — a first pack should be studied, not sold against;
+ *  - below it — a claimed /try demo, or notes too short to fill a deck — the
+ *    same panel says what Pro would build from the same notes.
  *
  * `CheckoutLink` rather than an anchor of its own, for the reason that
  * component exists: it drops `target="_blank"` inside an in-app browser
  * (lib/use-in-app-browser.ts), and a new tab is where this funnel dies.
+ *
+ * `onSeen` is how the impression is counted. See the note over `offersUpgrade`.
  */
-function ProOffer({ userId, email, className }: {
+function ProOffer({ userId, email, cards, onSeen, className }: {
   userId: string | null;
   email: string | null;
+  /** How many cards this pack actually holds — what the offer is about. */
+  cards: number;
+  /**
+   * Called once, when this panel has actually been on screen. Must be stable
+   * across renders (a `useCallback`), or the observer is torn down and rebuilt
+   * on every one.
+   */
+  onSeen?: () => void;
   className?: string;
 }) {
   const { t } = useI18n();
   const price = t("landing.pricing.pricePro");
+  const box = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !onSeen) return;
+    // No IntersectionObserver — an old browser, or a test renderer — counts on
+    // mount instead of never: the fallback that over-counts is the one that
+    // keeps the denominator a denominator.
+    if (typeof IntersectionObserver === "undefined") {
+      onSeen();
+      return;
+    }
+    // A sliver at the very bottom edge is not "seen": the pack page is long,
+    // and the last 80px of a phone screen is where a thumb is already
+    // scrolling past. Threshold 0 rather than a fraction because the capped
+    // panel — a padlocked tile for every card Pro would have added — can be
+    // taller than the viewport, and a fraction of it may never be on screen at
+    // once.
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      onSeen();
+    }, { rootMargin: "0px 0px -80px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [onSeen]);
+
+  // The reverse trial's own pack: bigger than Free builds, so it was built at
+  // Pro size. One line, muted, no panel — below "Start studying" in weight,
+  // which is the whole point of putting it on a pack this good.
+  if (cards > PLAN_CARDS.free) {
+    return (
+      <section ref={box} className={className ?? ""}>
+        <p className="max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
+          {t("pack.offer.trialLine", { free: PLAN_CARDS.free })}{" "}
+          <CheckoutLink plan="pro" userId={userId} email={email}
+            className="relative tap underline underline-offset-4" style={{ color: S.accent }}>
+            {t("pack.offer.cta", { price })}
+          </CheckoutLink>
+        </p>
+      </section>
+    );
+  }
+
+  // Exactly the free cap: the generator was told to stop there, so the cards
+  // the same notes would have made on Pro are missing from this deck and can be
+  // counted. Below the cap — a six-card demo, or thin notes — nothing was cut,
+  // so nothing is drawn as cut.
+  const capped = cards === PLAN_CARDS.free;
+  const locked = PLAN_CARDS.pro - cards;
+
   return (
-    <section className={`rounded-xl p-5 sm:p-6 ${className ?? ""}`}
+    <section ref={box} className={`rounded-xl p-5 sm:p-6 ${className ?? ""}`}
       style={{ background: "color-mix(in srgb, var(--primary) 8%, var(--bg))", border: `1px solid ${TINT_BORDER}` }}>
       <h2 className="flex items-center gap-2 font-display text-lg font-semibold" style={{ color: S.text }}>
-        <Icon name="spark" size={16} aria-hidden style={{ color: S.primary }} /> {t("pack.offer.title")}
+        <Icon name="spark" size={16} aria-hidden style={{ color: S.primary }} />
+        {capped ? t("pack.offer.capTitle", { free: PLAN_CARDS.free }) : t("pack.offer.title")}
       </h2>
       <p className="mt-1.5 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
-        {t("pack.offer.body", { packs: PLAN_PACK_QUOTA.free, price })}
+        {t("pack.offer.body", { cards: PLAN_CARDS.pro, price })}
       </p>
+      {/* The cards this pack didn't get, at the size they'd have been. Drawn
+          from a count, not from a model call: nothing here was generated, and
+          nothing here is hidden from the owner that we hold — the deck above is
+          the whole pack. `aria-hidden` because they carry no content; the
+          sentence above and the button below say the same thing in words. */}
+      {capped && (
+        <div aria-hidden className="mt-4 grid gap-2 sm:grid-cols-2">
+          {Array.from({ length: locked }, (_, i) => (
+            <div key={i} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5"
+              style={{ background: TINT, border: `1px dashed ${TINT_BORDER}` }}>
+              <Icon name="lock" size={14} weight={1.75} style={{ color: S.muted }} />
+              <span className="h-1.5 flex-1 rounded-full" style={{ background: TINT_BORDER }} />
+            </div>
+          ))}
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <CheckoutLink plan="pro" userId={userId} email={email}
           className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
-          {t("pack.offer.cta", { price })}
+          {capped ? t("pack.offer.capCta", { cards: PLAN_CARDS.pro }) : t("pack.offer.cta", { price })}
         </CheckoutLink>
-        {/* The other two plans, and the free row's own numbers, are on
+        {/* The free row's own numbers, and the tier above this one, are on
             /upgrade. A reader who wants to compare before paying should not
             have to press the buy button to find the comparison. */}
         <Link href="/upgrade" className="relative tap text-sm underline underline-offset-4"
@@ -1962,13 +2054,21 @@ function PackScreen({ id }: { id: string }) {
    * Whether this screen is putting a price in front of its reader, and the one
    * thing that counts it.
    *
-   * The offer is drawn twice — once at the foot of the pack, once inside the
-   * recall summary, which is a fixed overlay over the same screen — and both
-   * are drawn under this boolean, so `upgrade_shown` stays one row per screen
-   * rather than one row per place a price appears. That is the same defect the
-   * dashboard had (app/signed-in-home.tsx), and `upgrade_shown` is the
-   * denominator of shown→checkout, which is the rate the ad budget is judged
-   * on: counting one impression twice halves it.
+   * The offer is drawn twice — once under the cards, once inside the recall
+   * summary, which is a fixed overlay over the same screen — and both are drawn
+   * under this boolean, so `upgrade_shown` stays one row per screen rather than
+   * one row per place a price appears. That is the same defect the dashboard
+   * had (app/signed-in-home.tsx), and `upgrade_shown` is the denominator of
+   * shown→checkout, which is the rate the ad budget is judged on: counting one
+   * impression twice halves it.
+   *
+   * Drawing it is not showing it, which is the second half of that denominator.
+   * The event used to fire on the render that decided a price *existed* on this
+   * screen, while the panel itself sat below every card, every concept and the
+   * study plan: a pack opened and closed at the top counted as an offer made,
+   * and "12 accounts have ever seen a price" was an upper bound on a number the
+   * pricing argument rests on. So the panel reports itself, from an
+   * IntersectionObserver, and this counts what was actually on screen.
    *
    * `plan === "free"` positively, for the reason lib/plan.ts gives: `plan` is
    * whatever Lemon Squeezy wrote on the profile row, and a tier sold before it
@@ -1981,7 +2081,11 @@ function PackScreen({ id }: { id: string }) {
    * something.
    */
   const offersUpgrade = pack !== null && isOwner && !editMode && plan === "free";
-  useFunnelOnce("upgrade_shown", offersUpgrade, {
+  const [offerSeen, setOfferSeen] = useState(false);
+  // Stable, or the observer inside every ProOffer is rebuilt on every render of
+  // a screen that re-renders on every card rating.
+  const markOfferSeen = useCallback(() => setOfferSeen(true), []);
+  useFunnelOnce("upgrade_shown", offerSeen, {
     userId: userId ?? undefined,
     email: userEmail ?? undefined,
   });
@@ -2021,7 +2125,9 @@ function PackScreen({ id }: { id: string }) {
           flashcards={studyPairs.map((p) => p.card)}
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setRecallMode(false)}
-          offer={offersUpgrade ? <ProOffer userId={userId} email={userEmail} /> : null}
+          offer={offersUpgrade
+            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
+            : null}
         />
       )}
       {weakSpotsMode && weakSpotsPairs.length > 0 && (
@@ -2733,6 +2839,31 @@ function PackScreen({ id }: { id: string }) {
               </section>
             )}
 
+            {/* The offer, directly under the cards it is about.
+                Drawn for every free owner and not only for the demo-shaped
+                pack above, because the thing missing from this screen was not
+                a nudge at the right moment — it was any statement at all that
+                Stydra is a paid product. `landingFor` in lib/safe-path.ts ends
+                every claimed signup here, so for an account that arrived from
+                an ad this is the screen, and it said nothing about a price.
+
+                Here rather than at the foot of the page, which is where it
+                used to sit: below the study plan, below the invite panel, past
+                the delete button on a phone. The cards are what the offer
+                talks about — the ones that are missing from them — so it is
+                read where they are, and a reader who never scrolls past the
+                deck still sees it. It stays under the deck and under the two
+                study buttons all the same: the first press this screen wants
+                is "Study", not "Buy".
+
+                The same panel is handed to the recall overlay above; both are
+                gated on `offersUpgrade`, and whichever one is seen first
+                counts the impression, exactly once. */}
+            {offersUpgrade && (
+              <ProOffer userId={userId} email={userEmail} cards={flashcards.length}
+                onSeen={markOfferSeen} className="mt-10" />
+            )}
+
             {/* ── Study Plan ─────────────────────────────────────── */}
             {!editMode && (
               <section className="mt-12 pt-8" style={{ borderTop: `1px solid ${S.border}` }}>
@@ -2872,18 +3003,6 @@ function PackScreen({ id }: { id: string }) {
                 </Link>
               </div>
             )}
-            {/* The offer, at the foot of the pack.
-                Drawn for every free owner and not only for the demo-shaped
-                pack above it, because the thing missing from this screen was
-                not a nudge at the right moment — it was any statement at all
-                that Stydra is a paid product. `landingFor` in lib/safe-path.ts
-                ends every claimed signup here, so for an account that arrived
-                from an ad this is the screen, and it said nothing about a
-                price. The same panel is handed to the recall overlay above;
-                both are gated on `offersUpgrade`, which is also what counts
-                the impression, exactly once. */}
-            {offersUpgrade && <ProOffer userId={userId} email={userEmail} className="mt-12" />}
-
             {/* ── Danger zone ──────────────────────────────────────
                 A pack could not be deleted. Not here, not on the
                 dashboard, not anywhere: the only way to be rid of one

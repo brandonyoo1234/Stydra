@@ -1504,20 +1504,29 @@ const en = {
     },
     recallAgain: "Recall again",
     recallThis: "Recall this",
-    // The offer at the foot of a pack — the last screen of the funnel the ads
-    // pay for, and until now the one screen with nothing to buy on it. Every
-    // claim here is a row in lib/plan.ts and nothing else: `{packs}` is
-    // PLAN_PACK_QUOTA.free, `{price}` is the Pro price the dictionary already
-    // states, and the three things named are the difference between
-    // PLAN_CONTRACT's free row and its pro row — unlimited packs, more cards
-    // in each, and the two unmetered features PLAN_UNMETERED.pro adds. No
-    // number is typed into any of the ten translations, because a number typed
-    // here is a lie in ten languages the day a table changes.
+    // The offer under the cards of a pack — the last screen of the funnel the
+    // ads pay for, and until now the one screen with nothing to buy on it.
+    // Every claim here is a row in lib/plan.ts and nothing else: `{cards}` is
+    // PLAN_CARDS.pro, `{free}` is PLAN_CARDS.free, `{price}` is the Pro price
+    // the dictionary already states, and the features named are the two
+    // unmetered ones PLAN_UNMETERED.pro adds. No number is typed into any of
+    // the ten translations, because a number typed here is a lie in ten
+    // languages the day a table changes.
+    //
+    // It leads with the cards rather than with the pack ceiling. Three accounts
+    // in the product's life have ever reached the free pack quota; every free
+    // pack that stopped at the card cap is a deck the reader can see is short.
+    // `capTitle`/`capCta` are that pack — the one that stopped — and
+    // `trialLine` is the reverse trial's first pack, which stopped at nothing
+    // and should be studied rather than sold against.
     offer: {
       title: "What you get on Pro",
-      body: "Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards in every pack, an uncapped AI tutor and deep-dive articles — {price} a month.",
+      body: "Pro builds {cards} flashcards from the same notes, plus an AI tutor with no monthly cap and deep-dive articles — {price} a month.",
       cta: "Get Pro — {price} a month",
-      compare: "Compare all three plans",
+      compare: "Compare plans",
+      capTitle: "This pack stopped at {free} cards",
+      capCta: "Unlock all {cards} cards — Pro",
+      trialLine: "Your first pack was built at Pro size. Free packs make {free} cards.",
     },
     shareLink: "Share link",
     stopSharing: "Stop sharing",
