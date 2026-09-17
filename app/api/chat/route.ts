@@ -15,6 +15,7 @@ import {
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { arrayItems, displayText, objectFields, readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
+import { replayableHistory } from "@/lib/tutor-history";
 
 /**
  * The answer is going to a speech synthesiser, not a screen.
@@ -127,8 +128,16 @@ export async function POST(req: Request) {
     ? packSummaries.join("\n\n")
     : "No packs loaded yet.";
 
+  // Through `replayableHistory`, which is the narrowing the clients already do
+  // in lib/tutor-history.ts — this route is reachable without them, and what
+  // `history` held went into the provider payload verbatim. `checkCards`
+  // counts entries and characters and never looks inside one, so a body of
+  // `{"history":[{}]}` was a 400 from Anthropic, and the failure path below
+  // refunds the turn by deleting the api_usage row: plan quota, per-minute
+  // burst and monthly cap handed back together. The refund is right for a
+  // provider outage; the hole was that a caller could manufacture one.
   const messages = [
-    ...(history ?? []),
+    ...replayableHistory(history),
     { role: "user", content: message },
   ];
 

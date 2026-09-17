@@ -91,3 +91,34 @@ export function recentHistory(messages: readonly TutorMessage[]): TutorMessage[]
     .slice(-TUTOR_HISTORY_TURNS)
     .map(({ role, content }) => ({ role, content }));
 }
+
+/**
+ * The same narrowing, for a caller this module cannot see.
+ *
+ * `recentHistory` is what the two screens send. It is not what the route
+ * receives: /api/chat is reachable with any session and a handwritten body,
+ * and what `history` held reached the model verbatim — `checkCards` counts the
+ * entries and the characters in them and never looks inside one. So a single
+ * `{}` in that array was a 400 from Anthropic, and a provider failure refunds
+ * the turn by deleting the api_usage row: plan quota, per-minute burst and
+ * monthly cap handed back together. A caller could manufacture the outage the
+ * refund exists for, and loop it.
+ *
+ * The same two fields as above, and the rule that was only implicit in
+ * "exchanges": the conversation starts on the student, because the API refuses
+ * one that starts on the assistant.
+ */
+export function replayableHistory(history: unknown): TutorMessage[] {
+  const turns: TutorMessage[] = [];
+  for (const entry of Array.isArray(history) ? history : []) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { role, content } = entry as { role?: unknown; content?: unknown };
+    if (role !== "user" && role !== "assistant") continue;
+    // A turn with nothing in it is the other 400: the API takes no empty
+    // message, and a string of spaces is one.
+    if (typeof content !== "string" || content.trim() === "") continue;
+    turns.push({ role, content });
+  }
+  while (turns.length > 0 && turns[0].role !== "user") turns.shift();
+  return turns;
+}
