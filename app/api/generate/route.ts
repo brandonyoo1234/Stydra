@@ -46,6 +46,7 @@ flashcards (the count is given with the source material — build exactly that m
 - Answers are self-contained and correct — no "see above," no hedging.
 - Cover the FULL breadth of the material, including the middle and end of the source, not just the opening.
 - Anticipate exam traps: where students commonly get it wrong, write a card that targets that exact misconception.
+- Write a few (2-4) as fill-in-the-blank: put the term inside a sentence that gives it context and blank it out with ___ ("The ___ converts light energy into chemical energy"), with the missing word as the answer. Recalling a word inside a sentence is a different act from defining it, and it is where most exam marks are.
 - Plain, confident language. No vague cards ("What is important about X?"), no trivia that won't be tested.
 
 If the source material is thin, low-quality, or off-topic, still produce the best honest pack you can from what's there — never invent facts that aren't supported by the material.`;
