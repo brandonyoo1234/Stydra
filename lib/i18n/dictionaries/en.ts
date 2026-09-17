@@ -148,19 +148,20 @@ const en = {
       login: "Log in",
       getStarted: "Get started",
       tryFree: "Try it free",
+      tryShort: "Try free",
     },
     hero: {
-      eyebrow: "The AI study workspace",
+      eyebrow: "Notes → flashcards + a quiz in about 20 seconds",
       titleLine1: "Stop re-reading.",
       titleStart: "Start ",
       titleHighlight: "remembering.",
       subtitle:
-        "Paste your notes, a PDF or a YouTube lecture and watch flashcards, quizzes and a study guide build in seconds. Stydra explains what you get wrong and schedules your reviews — so it actually sticks for the exam.",
+        "Paste notes, PDFs or lectures. Stydra quizzes you until it sticks.",
       ctaPrimary: "Start free",
       ctaSecondary: "Try it free — no account",
-      reassurance: "Free plan · No card required · First pack in ~2 minutes",
+      reassurance: "Free plan · No card required",
     },
-    badges: { generate: "~8s to generate", streak: "12-day streak kept" },
+    badges: { generate: "~20s to generate", streak: "12-day streak kept" },
     /**
      * The subject marquee. Eighteen keys rather than one delimited string
      * because the parity test then names the missing one.
@@ -216,7 +217,7 @@ const en = {
       step1Title: "Paste anything",
       step1Desc: "Lecture notes, textbook pages, a PDF, a YouTube lecture link. Stydra reads it all.",
       step2Title: "Your pack builds itself",
-      step2Desc: "A step-by-step study guide, key concepts and a full set of flashcards — generated in about eight seconds.",
+      step2Desc: "A step-by-step study guide, key concepts and a full set of flashcards — generated in about 20 seconds.",
       step3Title: "Review on schedule",
       step3Desc: "Spaced repetition resurfaces each card right before you’d forget it. Daily review tells you exactly what’s due.",
     },
@@ -319,8 +320,9 @@ const en = {
       riskBody: "Not for you? Email us within 7 days of your first payment for a full refund. Cancel any time from your account — your plan runs to the end of the period you’ve paid for.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
       freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition & recall practice — type it from memory, graded on meaning", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
-      proName: "Pro", proDesc: "A tutor that knows your own packs — ask it anything by text, in any browser; out loud in Safari or Chrome.", proCta: "Get Pro",
-      proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — answers from your own packs; text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you’ve studied",
+      freeF7: "Export to Anki or Quizlet", freeF8: "10 AI tutor replies a month", freeFirstPack: "Your first pack is built at full Pro size — {cards} cards",
+      proName: "Pro", proDesc: "Unlimited packs and an AI tutor that knows your own notes.", proCta: "Get Pro",
+      proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you’ve studied",
       maxName: "Max", maxDesc: "Every feature, with our highest limits — including 7 audio recaps a month.", maxCta: "Get Max",
       maxF1: "Everything in Pro", maxF2: "Unlimited flashcards per pack", maxF3: "Audio recaps (exclusive) — read aloud by your device’s built-in voice", maxF4: "Highest usage limits on every AI feature", maxF5: "Unlimited photo problem solves", maxF6: "First access to new features", maxF7: "Priority support",
     },
@@ -344,7 +346,7 @@ const en = {
     finalCta: {
       titleLine1: "Make this your last",
       titleHighlight: "cram week ever.",
-      subtitle: "Paste your notes and see your first pack in about two minutes. Free, no card.",
+      subtitle: "Paste your notes and get flashcards in about 20 seconds. Free, no card.",
       button: "Start studying smarter",
     },
     footer: {

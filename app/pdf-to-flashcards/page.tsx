@@ -9,7 +9,7 @@ import { shareMeta } from "@/lib/public-pages";
  * writing them.
  */
 export const metadata: Metadata = {
-  title: "PDF to flashcards — free, in about a minute",
+  title: "PDF to flashcards — free, in about 20 seconds",
   description:
     "Upload a PDF — a textbook chapter, a lecture deck, a scan of your handwriting — and get flashcards, a study guide and a quiz from it. Free, no credit card.",
   // See the note in app/free-flashcard-maker/page.tsx: a child's `openGraph` and
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   // which is why both come off the one path through `shareMeta`.
   ...shareMeta({
     path: "/pdf-to-flashcards",
-    title: "PDF to flashcards — free, in about a minute",
+    title: "PDF to flashcards — free, in about 20 seconds",
     description:
       "Upload a PDF and get flashcards, a study guide and a quiz from it. Free, no credit card.",
   }),
@@ -29,7 +29,7 @@ const content: UseCaseContent = {
   eyebrow: "PDF → flashcards",
   h1: "Turn a PDF into flashcards",
   intro:
-    "Drop in a chapter, a lecture deck or a scan of your own handwriting. Stydra reads it, works out what’s actually testable in it, and writes flashcards you can start revising from about a minute later. Free to try, and the demo doesn’t ask for an account.",
+    "Drop in a chapter, a lecture deck or a scan of your own handwriting. Stydra reads it, works out what’s actually testable in it, and writes flashcards you can start revising from about 20 seconds later. Free to try, and the demo doesn’t ask for an account.",
   steps: [
     {
       title: "Upload the PDF",
@@ -83,7 +83,7 @@ const content: UseCaseContent = {
   cta: {
     heading: "Try it on the chapter you’re avoiding",
     body:
-      "Upload it and the cards are written in about a minute — a free account, no card. Or paste a few paragraphs into the demo first, which needs no account at all.",
+      "Upload it and the cards are written in about 20 seconds — a free account, no card. Or paste a few paragraphs into the demo first, which needs no account at all.",
   },
 };
 

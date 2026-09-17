@@ -3,6 +3,7 @@ import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
 import { rivalNamed } from "@/lib/comparison";
+import { PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { Icon } from "@/components/Icon";
 
 /**
@@ -97,7 +98,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Is Stydra free?",
-    a: "There is a free plan and it isn’t a trial — it doesn’t expire. Three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, and the social side in full: shared packs, study groups, friends and the leaderboard. The AI tutor — typed or spoken — and deep-dive articles are on Pro; the audio recap is on Max. The demo needs no account at all.",
+    a: `There is a free plan and it isn’t a trial — it doesn’t expire. Three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, ${PLAN_CHAT_QUOTA.free} AI tutor replies a month — typed or spoken — and the social side in full: shared packs, study groups, friends and the leaderboard. Unlimited tutor replies and deep-dive articles are on Pro; the audio recap is on Max. The demo needs no account at all.`,
   },
   {
     q: "Can I move my Solvely material into Stydra?",
