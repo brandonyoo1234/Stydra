@@ -1492,7 +1492,9 @@ const ko: Dictionary = {
       photoReading: "사진을 읽는 중…",
       tapToReveal: "눌러서 답 보기",
       buildingTitle: "팩을 만드는 중…",
-      writing: "쓰는 중…",
+      stepReading: "필기를 읽는 중…",
+      stepFacts: "핵심 내용을 찾는 중…",
+      stepWriting: "카드를 쓰는 중…",
       tooShort: "자료를 조금만 더 넣어 주세요 — 한두 문단이면 충분합니다.",
       needMore: {
         other: "{count}자 더 입력해 주세요 — 한두 문단이면 충분합니다.",

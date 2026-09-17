@@ -1396,7 +1396,9 @@ const de: Dictionary = {
       photoReading: "Foto wird gelesen …",
       tapToReveal: "Tippen, um die Antwort zu sehen",
       buildingTitle: "Dein Lernpaket wird erstellt…",
-      writing: "schreibt…",
+      stepReading: "Deine Notizen werden gelesen…",
+      stepFacts: "Die wichtigsten Fakten werden gesucht…",
+      stepWriting: "Deine Karten werden geschrieben…",
       tooShort: "Füge noch etwas Material hinzu — ein bis zwei Absätze funktionieren am besten.",
       needMore: {
         one: "Füge noch {count} Zeichen hinzu — ein bis zwei Absätze funktionieren am besten.",

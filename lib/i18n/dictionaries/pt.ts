@@ -1394,7 +1394,9 @@ const pt: Dictionary = {
       photoReading: "Lendo sua foto…",
       tapToReveal: "Toque para ver a resposta",
       buildingTitle: "Criando seu pacote…",
-      writing: "escrevendo…",
+      stepReading: "Lendo suas anotações…",
+      stepFacts: "Encontrando os fatos principais…",
+      stepWriting: "Escrevendo seus cartões…",
       tooShort: "Coloque um pouco mais de material — um ou dois parágrafos funcionam melhor.",
       needMore: {
         one: "Adicione mais {count} caractere — um ou dois parágrafos funcionam melhor.",

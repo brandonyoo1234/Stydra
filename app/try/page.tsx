@@ -122,6 +122,14 @@ const isSampleNotes = (text: string, pasted: string) => {
 const DEMO_CARDS = 6;
 
 /**
+ * When the building screen's step line moves from reading the notes to finding
+ * the facts, and from there to writing the cards, in ms after the press. The
+ * second is about when the pack generator's model sends its first card, which
+ * moves the line to the last step on its own if it comes sooner.
+ */
+const BUILD_STEP_MS = [1500, 3500] as const;
+
+/**
  * Whether /auth will offer "Continue with Google" — the same switch, read the
  * same way, as app/auth/page.tsx. The save box's one line of reassurance names
  * Google only when the page it sends people to will show the button; a
@@ -426,6 +434,24 @@ export default function TryPage() {
   const [settled, setSettled] = useState(false);
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
+  /**
+   * Which of the three "what it's doing" lines the heading shows while nothing
+   * has arrived yet: reading the notes, finding the facts, writing the cards.
+   *
+   * The model spends about three and a half seconds before its first card (see
+   * app/api/try), and all that screen said in that time was "writing…" over
+   * one grey bar. The steps are the order the work actually happens in, moved
+   * on by the clock (BUILD_STEP_MS) because the stream says nothing until a
+   * card, and the first card jumps straight to the last step — see
+   * `buildStepShown`. Reset where `streaming` goes up, not here: the timers
+   * below only ever move it forward.
+   */
+  const [buildStep, setBuildStep] = useState(0);
+  useEffect(() => {
+    if (!streaming) return;
+    const timers = BUILD_STEP_MS.map((ms, i) => window.setTimeout(() => setBuildStep(i + 1), ms));
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [streaming]);
   /**
    * The sentence the last press left on screen, and what it is a verdict on.
    *
@@ -1098,6 +1124,7 @@ export default function TryPage() {
     // had — there is no handoff for them, nothing on this page will read the
     // stash back for them, and nothing here writes one.
     if (accountId) clearPendingPack();
+    setBuildStep(0);
     setStreaming(true);
     revealed.current = false;
     // A fresh run's first card must not arrive already answered: the flip is
@@ -1474,6 +1501,7 @@ export default function TryPage() {
     // Same rule as the real run: the sample's first card arrives face up only
     // when the sample has finished arriving.
     setAnswerShown(false);
+    setBuildStep(0);
     setStreaming(true);
     // Declared here and assigned inside, which is not a style choice: the catch
     // has to ask the same signal the body did — `leaveSignal()` mints a fresh
@@ -1534,6 +1562,18 @@ export default function TryPage() {
   }
 
   const hasResult = cards.length > 0 || streaming;
+  /**
+   * The step the heading names. A card on screen is the model writing cards,
+   * whatever the clock says — the sample's first card lands in well under a
+   * second, and a fast run's can beat the second timer.
+   */
+  const buildStepShown = cards.length > 0 ? BUILD_STEP_MS.length : buildStep;
+  /**
+   * Grey placeholders for the cards still to come, so the six the button
+   * promised are on screen from the press and fill in one at a time. One at
+   * least, for a model that sends more than it was asked for.
+   */
+  const pendingCards = streaming ? Math.max(DEMO_CARDS - cards.length, 1) : 0;
 
   /**
    * What the textarea has to say for itself, said while they type.
@@ -1986,9 +2026,22 @@ export default function TryPage() {
               <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
                 {title || t("growth.try.buildingTitle")}
               </h2>
+              {/* What the wait is spent on, in the order it happens. A status
+                  region, so a screen reader hears the three steps rather than
+                  a silence; changed text rather than moving pixels, so there
+                  is nothing here for reduced motion to stop. Wraps inside its
+                  own width instead of squeezing a long title. */}
               {streaming && (
-                <span className="text-xs shrink-0" style={{ color: S.primary }}>
-                  {t("growth.try.writing")}
+                <span
+                  role="status"
+                  className="max-w-[45%] shrink-0 text-right text-xs"
+                  style={{ color: S.primary }}
+                >
+                  {buildStepShown === 0
+                    ? t("growth.try.stepReading")
+                    : buildStepShown === 1
+                      ? t("growth.try.stepFacts")
+                      : t("growth.try.stepWriting")}
                 </span>
               )}
             </div>
@@ -2002,12 +2055,14 @@ export default function TryPage() {
                   revealAnswer={i === cards.length - 1 && answerShown}
                 />
               ))}
-              {streaming && (
+              {Array.from({ length: pendingCards }, (_, i) => (
                 <div
+                  key={`pending-${cards.length + i}`}
+                  aria-hidden="true"
                   className="skeleton rounded-xl"
                   style={{ height: 92, border: `1px solid ${S.border}` }}
                 />
-              )}
+              ))}
             </div>
 
             {hasPack && (

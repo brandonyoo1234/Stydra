@@ -1671,7 +1671,11 @@ const en = {
       photoReading: "Reading your photo…",
       tapToReveal: "Tap to reveal the answer",
       buildingTitle: "Building your pack…",
-      writing: "writing…",
+      // The building screen's step line, in the order the work happens; the
+      // clock moves it on until the first card, which jumps to the last one.
+      stepReading: "Reading your notes…",
+      stepFacts: "Finding the key facts…",
+      stepWriting: "Writing your cards…",
       tooShort: "Add a bit more material — a paragraph or two works best.",
       needMore: {
         one: "Add {count} more character — a paragraph or two works best.",
