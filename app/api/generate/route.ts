@@ -80,10 +80,15 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
 /**
  * How many cards to build, as a line for the user turn.
  *
- * Deliberately not part of the system prompt. That block carries
- * `cache_control: ephemeral`, and a plan-varying system prompt is three cache
- * entries where there is one today — paid for on every generation, to say one
- * sentence that changes. The user turn isn't cached anyway.
+ * Deliberately not part of the system prompt, though not for a saving that
+ * exists today. That block carries `cache_control: ephemeral`, but it is about
+ * 2,800 characters — roughly 700 tokens — and Anthropic does not cache a prefix
+ * shorter than 1,024 tokens (more on some models), so no cache entry ever forms
+ * and every generation pays full price for it. The 2026-09 audit put the whole
+ * saving at under $0.002 a pack, so the marker is left in place rather than the
+ * prompt padded to reach the minimum. The count stays out anyway because if that
+ * prompt ever grows past the minimum, a plan-varying sentence in it would be
+ * three cache entries instead of one. The user turn isn't cached either way.
  *
  * The wording matters as much as the number. "Exactly 10" on its own produces
  * the first ten ideas in the source, which on a free plan is a pack that covers
