@@ -51,6 +51,9 @@ import { withoutComments } from "./strip-comments";
 const ROOT = join(import.meta.dirname, "..");
 const CRON = withoutComments(readFileSync(join(ROOT, "app/api/cron/reminders/route.ts"), "utf8"));
 
+// Links are only made with a signing key; lib/reminders.ts has no default.
+process.env.UNSUB_SECRET = "test-signing-key";
+
 const ANA = "11111111-1111-1111-1111-111111111111";
 const BEN = "22222222-2222-2222-2222-222222222222";
 const TODAY = new Date("2026-08-13T09:00:00Z");

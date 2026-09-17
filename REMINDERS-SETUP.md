@@ -25,6 +25,7 @@ Additive and reversible. Adds `profiles.reminders_enabled` (default true) and
 | var | value |
 |---|---|
 | `CRON_SECRET` | any long random string, e.g. `openssl rand -hex 32` |
+| `UNSUB_SECRET` | a different long random string — signs the unsubscribe links (until it is set, `CRON_SECRET` does; with neither, nothing is sent) |
 | `SUPABASE_SERVICE_ROLE_KEY` | already used by delete-account/webhooks — confirm it's set |
 | `RESEND_API_KEY` | from resend.com (leave UNSET to stay in dry-run) |
 | `REMINDERS_FROM` | `Stydra <reminders@stydra.xyz>` (domain must be verified in Resend) |
