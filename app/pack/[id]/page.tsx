@@ -2562,8 +2562,10 @@ function PackScreen({ id }: { id: string }) {
                 way, cards only, which is why the copy names the shape and
                 never says "demo". Owner only — a shared pack is somebody
                 else's to rebuild — and not in edit mode, where every other
-                press saves something. No notes travel: the demo never kept
-                them, and this is a link to /upload, not a claim that they
+                press saves something. The link asks for the /try draft: when
+                the notes behind these cards are still in this browser
+                (lib/pending-notes.ts) /upload opens with them in the box, and
+                when they are not it opens empty — the copy never claims they
                 are waiting there.
 
                 And the copy promises a pack, not a repair. It used to open
@@ -2586,7 +2588,7 @@ function PackScreen({ id }: { id: string }) {
                   </h2>
                   <p className="mt-1.5 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("pack.demoBridgeBody")}</p>
                 </div>
-                <Link href="/upload" className="btn-glow px-5 py-2.5 shrink-0 inline-flex justify-center text-sm">
+                <Link href="/upload?draft=try" className="btn-glow px-5 py-2.5 shrink-0 inline-flex justify-center text-sm">
                   {t("pack.demoBridgeCta")}
                 </Link>
               </section>

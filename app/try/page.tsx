@@ -5,7 +5,8 @@
  * from their own notes BEFORE hitting an account wall. Every landing CTA used
  * to go straight to /auth, which asked for trust the product hadn't earned yet.
  *
- * Generation goes through /api/try (Haiku, 6 cards, IP + global daily caps).
+ * Generation goes through /api/try (the pack generator's model, 6 cards, IP +
+ * global daily caps).
  * The result is stashed via lib/pending-pack so /claim can save it to the
  * account the visitor creates on the way out.
  *
@@ -84,6 +85,7 @@ import {
   type DemoNotice,
 } from "@/lib/demo-limits";
 import { prefersReducedMotion, scrollBehavior } from "@/lib/reduced-motion";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -118,6 +120,22 @@ const isSampleNotes = (text: string, pasted: string) => {
  * demo it stands in for.
  */
 const DEMO_CARDS = 6;
+
+/**
+ * When the building screen's step line moves from reading the notes to finding
+ * the facts, and from there to writing the cards, in ms after the press. The
+ * second is about when the pack generator's model sends its first card, which
+ * moves the line to the last step on its own if it comes sooner.
+ */
+const BUILD_STEP_MS = [1500, 3500] as const;
+
+/**
+ * Whether /auth will offer "Continue with Google" — the same switch, read the
+ * same way, as app/auth/page.tsx. The save box's one line of reassurance names
+ * Google only when the page it sends people to will show the button; a
+ * promise of Google that lands on an email form is the wrong first impression.
+ */
+const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
 
 /**
  * The store behind `mounted`, below: nothing in it, and nothing ever changes.
@@ -164,8 +182,12 @@ const SAMPLE_CARD_MS = 550;
  * It also marks the link as signup, which is why the three buttons that make
  * an account use it and the nav's "log in" doesn't: /auth reads the mark to
  * pick its heading and which of its two buttons Enter presses.
+ *
+ * `&draft=try` because /claim's own lost landing carries it: whatever of the
+ * paste this browser did keep goes back in the box, and a draft that isn't
+ * there reads as nothing (app/upload/page.tsx `draftCarried`).
  */
-const CARRY_LOST_SIGNUP = signupPath("/upload?carry=lost");
+const CARRY_LOST_SIGNUP = signupPath("/upload?carry=lost&draft=try");
 // The same mark, for the line under the footnote that names what the demo
 // can't read. /upload is where a PDF or a photo goes.
 const UPLOAD_SIGNUP = signupPath("/upload");
@@ -281,6 +303,39 @@ function UploadNudge({ className }: { className: string }) {
   );
 }
 
+/**
+ * The primary button once a stranger's one demo is on screen.
+ *
+ * "Get my 6 flashcards" stayed pressable after the pack arrived, and a second
+ * press could only be refused: the demo is one pack per visitor, so the route
+ * answers `demo_ip_used` and the page puts a red line under a box that had
+ * looked ready. This stands where that button stood and offers the way on.
+ *
+ * /claim, because the account carries the pack on screen into its library —
+ * the same handoff as the save panel's button. A browser that refused the
+ * stash has nothing for /claim to find, so there the press scrolls down to the
+ * panel instead, which tells them to copy the cards before anything else.
+ */
+function MoreCta({ carryBlocked, onBlocked }: { carryBlocked: boolean; onBlocked: () => void }) {
+  const carry = useCampaignCarry();
+  const { t } = useI18n();
+  if (carryBlocked) {
+    return (
+      <button type="button" onClick={onBlocked} className="btn-glow w-full sm:w-auto px-5 py-3 text-sm">
+        {t("growth.try.moreCta")}
+      </button>
+    );
+  }
+  return (
+    <Link
+      href={carry(signupPath("/claim"))}
+      className="btn-glow inline-block w-full sm:w-auto px-5 py-3 text-center text-sm"
+    >
+      {t("growth.try.moreCta")}
+    </Link>
+  );
+}
+
 function DemoCard({
   card,
   index,
@@ -352,6 +407,12 @@ export default function TryPage() {
    */
   const carry = useCampaignCarry();
   /**
+   * /auth hides Google inside an in-app browser (Google refuses webviews with
+   * `disallowed_useragent`), so the save box must not promise it there either.
+   * False on the first render, like /auth's own copy of this read.
+   */
+  const inAppBrowser = useInAppBrowser();
+  /**
    * The id of the account looking at this page, `null` for a stranger.
    *
    * `getSession`, not `getUser`: this reads what the browser already holds
@@ -373,6 +434,24 @@ export default function TryPage() {
   const [settled, setSettled] = useState(false);
   const [notes, setNotes] = useState("");
   const [streaming, setStreaming] = useState(false);
+  /**
+   * Which of the three "what it's doing" lines the heading shows while nothing
+   * has arrived yet: reading the notes, finding the facts, writing the cards.
+   *
+   * The model spends about three and a half seconds before its first card (see
+   * app/api/try), and all that screen said in that time was "writing…" over
+   * one grey bar. The steps are the order the work actually happens in, moved
+   * on by the clock (BUILD_STEP_MS) because the stream says nothing until a
+   * card, and the first card jumps straight to the last step — see
+   * `buildStepShown`. Reset where `streaming` goes up, not here: the timers
+   * below only ever move it forward.
+   */
+  const [buildStep, setBuildStep] = useState(0);
+  useEffect(() => {
+    if (!streaming) return;
+    const timers = BUILD_STEP_MS.map((ms, i) => window.setTimeout(() => setBuildStep(i + 1), ms));
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [streaming]);
   /**
    * The sentence the last press left on screen, and what it is a verdict on.
    *
@@ -770,6 +849,14 @@ export default function TryPage() {
   // notes, and stashing it would have /claim save six cards about
   // photosynthesis as the first thing a new library holds, under a panel that
   // had promised to keep "your pack".
+  //
+  // The paste is NOT cleared here, though it used to be. Six demo cards are a
+  // preview, not what the notes were for: the claimed pack has no study guide
+  // and no key concepts, and the pack page's bridge sends the new account to
+  // /upload?draft=try to build the full one from the same notes. Wiping them
+  // at this point made that student paste a lecture a second time. /upload
+  // clears the draft once a real generation from it has saved, and the hour
+  // in lib/pending-notes.ts still bounds how long it can sit here.
   useEffect(() => {
     if (hasPack && !accountId && !sampleShown) {
       const carried = savePendingPack({
@@ -778,19 +865,6 @@ export default function TryPage() {
       });
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the write to localStorage is the external system, and its refusal is only knowable from here
       setCarryBlocked(!carried);
-      if (carried) {
-        // The draft has been consumed: the cards are what it was for, they are
-        // in the store, and /claim will save them. Leaving the raw paste
-        // behind it is the shared-phone hazard lib/pending-notes.ts bounds,
-        // with nothing left to buy for it.
-        clearPendingNotes();
-        // Same write, same reason as the line above: the button that offers to
-        // carry the draft must stop offering what is no longer there. No
-        // disable directive on this one — it sits inside the `if`, which the
-        // rule does not count, and an unused directive is a lint warning of
-        // its own.
-        setDraftStashed(false);
-      }
     }
   }, [hasPack, title, cards, t, accountId, sampleShown]);
 
@@ -1050,6 +1124,7 @@ export default function TryPage() {
     // had — there is no handoff for them, nothing on this page will read the
     // stash back for them, and nothing here writes one.
     if (accountId) clearPendingPack();
+    setBuildStep(0);
     setStreaming(true);
     revealed.current = false;
     // A fresh run's first card must not arrive already answered: the flip is
@@ -1426,6 +1501,7 @@ export default function TryPage() {
     // Same rule as the real run: the sample's first card arrives face up only
     // when the sample has finished arriving.
     setAnswerShown(false);
+    setBuildStep(0);
     setStreaming(true);
     // Declared here and assigned inside, which is not a style choice: the catch
     // has to ask the same signal the body did — `leaveSignal()` mints a fresh
@@ -1486,6 +1562,18 @@ export default function TryPage() {
   }
 
   const hasResult = cards.length > 0 || streaming;
+  /**
+   * The step the heading names. A card on screen is the model writing cards,
+   * whatever the clock says — the sample's first card lands in well under a
+   * second, and a fast run's can beat the second timer.
+   */
+  const buildStepShown = cards.length > 0 ? BUILD_STEP_MS.length : buildStep;
+  /**
+   * Grey placeholders for the cards still to come, so the six the button
+   * promised are on screen from the press and fill in one at a time. One at
+   * least, for a model that sends more than it was asked for.
+   */
+  const pendingCards = streaming ? Math.max(DEMO_CARDS - cards.length, 1) : 0;
 
   /**
    * What the textarea has to say for itself, said while they type.
@@ -1549,8 +1637,8 @@ export default function TryPage() {
           {/* Said before the demo runs, not after. This one costs a slot of the
               daily allowance /api/try gives each IP — a shared school or halls
               connection has one allowance between everyone on it — and it builds six
-              cards with the fast model when this student's own account builds a
-              full pack with the better one. They can still run it; they should
+              cards when this student's own account builds a full pack, with a
+              study guide, from the same model. They can still run it; they should
               just know there's a shorter way round. */}
           {accountId && (
             <div
@@ -1696,6 +1784,15 @@ export default function TryPage() {
               for onto the second screen. The sentence still gets said, on the
               same screen, immediately under the pair — see below. */}
           <div className="mt-4">
+            {/* A stranger's one demo is spent once its pack is on screen — see
+                MoreCta. Not while it streams: the button is saying "Building…"
+                then, and it is still the press that is running. */}
+            {!accountId && realPackOnScreen && !streaming ? (
+              <MoreCta
+                carryBlocked={carryBlocked}
+                onBlocked={() => askRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "center" })}
+              />
+            ) : (
             <button
               onClick={() => void generate()}
               /* `mounted` is the whole of it — see the value above. The empty
@@ -1708,6 +1805,7 @@ export default function TryPage() {
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
+            )}
             {/* A button under the one it stands in for, where the 12px link in
                 the label row used to be. Most of the visitors an ad sends have
                 no notes in their pocket, and the primary button is disabled on
@@ -1928,9 +2026,22 @@ export default function TryPage() {
               <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
                 {title || t("growth.try.buildingTitle")}
               </h2>
+              {/* What the wait is spent on, in the order it happens. A status
+                  region, so a screen reader hears the three steps rather than
+                  a silence; changed text rather than moving pixels, so there
+                  is nothing here for reduced motion to stop. Wraps inside its
+                  own width instead of squeezing a long title. */}
               {streaming && (
-                <span className="text-xs shrink-0" style={{ color: S.primary }}>
-                  {t("growth.try.writing")}
+                <span
+                  role="status"
+                  className="max-w-[45%] shrink-0 text-right text-xs"
+                  style={{ color: S.primary }}
+                >
+                  {buildStepShown === 0
+                    ? t("growth.try.stepReading")
+                    : buildStepShown === 1
+                      ? t("growth.try.stepFacts")
+                      : t("growth.try.stepWriting")}
                 </span>
               )}
             </div>
@@ -1944,12 +2055,14 @@ export default function TryPage() {
                   revealAnswer={i === cards.length - 1 && answerShown}
                 />
               ))}
-              {streaming && (
+              {Array.from({ length: pendingCards }, (_, i) => (
                 <div
+                  key={`pending-${cards.length + i}`}
+                  aria-hidden="true"
                   className="skeleton rounded-xl"
                   style={{ height: 92, border: `1px solid ${S.border}` }}
                 />
-              )}
+              ))}
             </div>
 
             {hasPack && (
@@ -1987,18 +2100,22 @@ export default function TryPage() {
                   >
                     {t("growth.try.carryBlocked")}
                   </p>
-                ) : (
+                ) : (accountId || sampleShown) ? (
+                  // The stranger's promise, `saveBody`, is in "What's free?"
+                  // under the button now: the heading already says the cards
+                  // are saved free, and a paragraph between it and the button
+                  // was the first of seven blocks around one press. The
+                  // sample's sentence stays in the open — it is the disclosure
+                  // that no model wrote those cards.
                   <p
                     className="mt-2 text-sm leading-relaxed mx-auto max-w-md"
                     style={{ color: S.muted }}
                   >
                     {accountId
                       ? t("growth.try.signedInBody")
-                      : sampleShown
-                        ? t("growth.try.sampleBody")
-                        : t("growth.try.saveBody")}
+                      : t("growth.try.sampleBody")}
                   </p>
-                )}
+                ) : null}
                 {saveFailed && (
                   // role="alert" — nothing here moves focus, and the button
                   // goes straight back to saying "save" once the attempt ends.
@@ -2171,10 +2288,19 @@ export default function TryPage() {
                     for a stranger deciding whether to leave the page to make
                     an account. Every clause is true of the free plan as
                     lib/plan.ts defines it — no card is taken anywhere in this
-                    flow, and the account is an email or a Google press. */}
+                    flow, and the account is an email or a Google press.
+
+                    Except where /auth hides the Google press: in the in-app
+                    webviews the adverts open (Google refuses them), and on a
+                    deploy that never turned it on. There the line names email
+                    alone, because "Google or email" over a form with no Google
+                    button is the same mismatch the old "just an email and a
+                    password" was in the other direction. */}
                 {!accountId && !sampleShown && !carryBlocked && (
-                  <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
-                    {t("growth.try.saveReassure")}
+                  <p className="mx-auto mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
+                    {GOOGLE_AUTH_ENABLED && !inAppBrowser
+                      ? t("growth.try.saveReassure")
+                      : t("growth.try.saveReassureEmail")}
                   </p>
                 )}
                 {/* What the free account is, and that a paid one exists.
@@ -2225,46 +2351,57 @@ export default function TryPage() {
                     in-app webview is neither — app/voice-tutor/page.tsx
                     refuses it outright — so the one browser this page is
                     advertised into is the one that cannot have it. Text works
-                    everywhere, and text is all this sentence claims. */}
-                {!accountId && (
-                  <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
-                    {t("growth.try.planNote", {
-                      packs: PLAN_PACK_QUOTA.free,
-                      freeCards: PLAN_CARDS.free,
-                      replies: PLAN_CHAT_QUOTA.free,
-                      proCards: PLAN_CARDS.pro,
-                      price: t("landing.pricing.pricePro"),
-                    })}
-                  </p>
-                )}
-                {/* The only proof this product owns, on the page the adverts
-                    actually buy. Both lines were written for the landing page
-                    — `growth.proof` — and rendered nowhere else, which meant
-                    the whole of the answer to "why would this work" lived on
-                    a page the campaign never sends anyone to.
+                    everywhere, and text is all this sentence claims.
 
-                    These two and no others. `attributionSub` names the two
-                    mechanisms the app ships (Recall Mode grades a typed
-                    answer, every rating feeds the schedule), and `honest`
-                    is the reason there are no testimonials here to read.
-                    Neither carries a number, so neither can drift from
-                    lib/plan.ts. `honestCta` is deliberately left behind: "Try
-                    it free — no account" is an invitation to the page they
-                    are standing on.
-
-                    Under the button rather than over it. It is what a visitor
-                    who scrolled past the ask reads while deciding, and the
-                    ask is what the campaign is paid on — nothing here is
-                    allowed to push it further down a 600px screen. */}
+                    Folded, with everything else a deciding stranger might want
+                    to read, into one disclosure under the button. Laid out in
+                    the open, the panel was the heading, a paragraph, the
+                    button, the reassurance, this note, the two proof lines and
+                    the demo's footnote — seven blocks around one press. The
+                    heading, the press and one line of what it costs are what
+                    stay in view; the rest is one tap away and still says
+                    what free is before the account is made. */}
                 {!accountId && (
-                  <div className="mt-4">
-                    <p className="text-xs leading-relaxed" style={{ color: S.accent }}>
-                      {t("growth.proof.attributionSub")}
-                    </p>
-                    <p className="mt-2 text-xs leading-relaxed mx-auto max-w-md" style={{ color: S.muted }}>
-                      {t("growth.proof.honest")}
-                    </p>
-                  </div>
+                  <details className="mx-auto mt-4 max-w-md">
+                    <summary
+                      className="cursor-pointer py-3 text-xs font-medium"
+                      style={{ color: S.accent }}
+                    >
+                      {t("growth.try.whatsFree")}
+                    </summary>
+                    <div className="mt-1 space-y-2 text-xs leading-relaxed" style={{ color: S.muted }}>
+                      {/* The promise, withheld where the browser refused to
+                          keep the pack — the alert above says so instead. */}
+                      {!sampleShown && !carryBlocked && <p>{t("growth.try.saveBody")}</p>}
+                      <p>
+                        {t("growth.try.planNote", {
+                          packs: PLAN_PACK_QUOTA.free,
+                          freeCards: PLAN_CARDS.free,
+                          replies: PLAN_CHAT_QUOTA.free,
+                          proCards: PLAN_CARDS.pro,
+                          price: t("landing.pricing.pricePro"),
+                        })}
+                      </p>
+                      {/* The only proof this product owns, on the page the
+                          adverts actually buy. Both lines were written for the
+                          landing page — `growth.proof` — and rendered nowhere
+                          else. These two and no others: `attributionSub` names
+                          the two mechanisms the app ships (Recall Mode grades a
+                          typed answer, every rating feeds the schedule), and
+                          `honest` is the reason there are no testimonials here.
+                          Neither carries a number, so neither can drift from
+                          lib/plan.ts. `honestCta` is deliberately left behind:
+                          "Try it free — no account" is an invitation to the
+                          page they are standing on. */}
+                      <p style={{ color: S.accent }}>{t("growth.proof.attributionSub")}</p>
+                      <p>{t("growth.proof.honest")}</p>
+                      {/* Not under the sample: the sentence is about the cards
+                          the demo just wrote with the pack generator's model,
+                          and no model wrote those. The same count the heading
+                          uses, for the same reason. */}
+                      {!sampleShown && <p>{t("growth.try.footnote", { count: cards.length })}</p>}
+                    </div>
+                  </details>
                 )}
               </div>
             )}
@@ -2272,8 +2409,9 @@ export default function TryPage() {
         )}
 
         {/* Not under the sample: the sentence is about the cards the demo
-            just wrote with a fast model, and no model wrote those. */}
-        {hasPack && !sampleShown && (
+            just wrote with the pack generator's model, and no model wrote those.
+            A stranger reads it inside "What's free?" above. */}
+        {hasPack && !sampleShown && accountId && (
           <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: S.muted }}>
             {/* The same count the panel above uses, for the same reason: this
                 sentence sits directly under the cards it is counting. */}

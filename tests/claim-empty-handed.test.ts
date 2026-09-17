@@ -123,7 +123,7 @@ test("the visitor who arrives with nothing is told why the form is empty", () =>
 
   const url = new URL(`https://x${sent[1]}`);
   assert.equal(url.pathname, "/upload");
-  const carried = [...url.searchParams];
+  const carried = [...url.searchParams].filter(([k]) => k === "carry");
   assert.equal(carried.length, 1, "they are sent to the form with nothing that explains it");
   const [key, value] = carried[0];
 
@@ -141,6 +141,21 @@ test("the visitor who arrives with nothing is told why the form is empty", () =>
   // there is no focus move to carry it.
   assert.match(shown[1], /role="status"/, "the explanation is never announced");
   assert.match(shown[1], /t\("[\w.]+"\)/, "the explanation is one language only");
+});
+
+test("the visitor whose pack was lost is sent to the form with their paste asked for", () => {
+  // The pack and the notes live under separate keys, so the notes can outlive
+  // the pack. The lost landing asks for them, and /upload reads the same mark
+  // the demo's own draft link carries.
+  const lost = /"(\/upload\?[^"]*carry=lost[^"]*)"/.exec(claimBody());
+  assert.ok(lost, "the lost-pack landing moved");
+  const params = new URL(`https://x${lost[1]}`).searchParams;
+  assert.equal(params.get("carry"), "lost");
+  assert.equal(params.get("draft"), "try", "the lost-pack landing leaves the carried notes behind");
+  assert.match(UPLOAD, /searchParams\.get\("draft"\) === "try"/);
+  // And onboarding in between does not eat the second parameter.
+  const dest = new URL(`https://x${landingFor(null, lost[1])}`);
+  assert.equal(safeInternalPath(dest.searchParams.get("next")), lost[1]);
 });
 
 test("the pack that did save still lands on the pack", () => {

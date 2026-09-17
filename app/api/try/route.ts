@@ -3,11 +3,17 @@
  *
  * This is the only route in the app that spends Anthropic tokens without a
  * signed-in user, so it is deliberately the most constrained one:
- *   - Haiku (not Sonnet) — the paid product still generates better packs.
+ *   - The pack generator's own model (AI_GENERATE_MODEL), so the demo shows
+ *     the cards the product actually writes. It was Haiku, which made the page
+ *     the adverts buy a showcase for the cheap output. Timed 2026-09-18 on a
+ *     170-word paste, one streamed call each: Haiku first card 2.0s / six in
+ *     4.6s; Sonnet 3.5s / six in 8.6s — inside the 15s the page can afford,
+ *     for about a cent a demo at the global ceiling.
  *   - Title + 6 flashcards only, small max_tokens, input truncated.
- *   - ONE demo per IP ever, AND a global daily ceiling, so a script can't
- *     drain the API budget. Requires db/anon-try.sql. After signup the demo
- *     pack counts toward the free plan's quota — see claimAnonPack.
+ *   - ONE demo per visitor ever, hourly and daily ceilings per IP, AND a
+ *     global daily ceiling, so a script can't drain the API budget. Requires
+ *     db/anon-try.sql. After signup the demo is never charged against the
+ *     free plan's packs — see claimAnonPack.
  *   - It FAILS CLOSED. Every other route in this app fails open so a limiter
  *     hiccup never blocks a paying customer; here the opposite is correct —
  *     an unmetered public AI endpoint is a billing incident waiting to happen.
@@ -33,7 +39,7 @@
  * had already gone — the exact webview suspension the release was written for,
  * arriving one card too late to be caught.
  */
-import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "@/lib/ai-error";
+import { anthropicFetch, AI_DEADLINE_MS, AI_GENERATE_MODEL } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon-quota";
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
@@ -107,7 +113,8 @@ function refuse(claim: Exclude<Awaited<ReturnType<typeof claimDemo>>, { status: 
   // showing. "A limit was reached" is true and does not accuse them of
   // anything. Which limit it actually was is in funnel_events; see
   // `logRefusal` below.
-  if (claim.status === "global_limit" || claim.status === "ip_velocity") {
+  // The daily one on the address is worn the same way, for the same reason.
+  if (claim.status === "global_limit" || claim.status === "ip_velocity" || claim.status === "ip_daily") {
     return Response.json(
       {
         error: "The free demo has hit today's limit. Create a free account to keep going — it's still free.",
@@ -157,6 +164,7 @@ const REFUSAL_CODE: Record<string, string> = {
   global_limit: "demo_day_global",
   ip_limit: "demo_ip_used",
   ip_velocity: "demo_ip_velocity",
+  ip_daily: "demo_ip_daily",
   unavailable: "demo_unavailable",
 };
 
@@ -262,7 +270,7 @@ export async function POST(request: Request) {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: AI_MODEL,
+        model: AI_GENERATE_MODEL,
         max_tokens: outputTokens(1300, language),
         stream: true,
         system: [
@@ -350,9 +358,9 @@ export async function POST(request: Request) {
         // an abuser pulls, because a refund deletes the row and the row is
         // also both spend ceilings. This clears the lifetime identity off it
         // and nothing else: the visitor may try again, while the hourly
-        // per-IP ceiling and the global daily ceiling still count the tokens
-        // this attempt spent. A script looping on empty output gets its demo
-        // back and still runs out of road at IP_PER_HOUR.
+        // and daily per-IP ceilings and the global daily ceiling still count
+        // the tokens this attempt spent. A script looping on empty output gets
+        // its demo back and still runs out of road at IP_PER_HOUR.
         //
         // Awaited before the close, not after it: this runtime can freeze the
         // instance the moment the response ends, and a write that never lands

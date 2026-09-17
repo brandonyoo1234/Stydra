@@ -13,9 +13,10 @@ import { track } from "@/lib/pixel-boot";
  * a funnel that is losing people at the sign-up and one that is losing them
  * after it.
  *
- * Three places write a first pack and all three fire this: the ready-made pack
- * on the last screen of signup, the /try pack a new account claims, and the
- * first generation from /upload. All three fire it on the insert coming back,
+ * Two places write a first pack of the student's own and both fire this: the
+ * /try pack a new account claims, and the first generation from /upload. The
+ * ready-made sample pack does not — one tap on a canned pack is not material of
+ * their own. Both fire it on the insert coming back,
  * never on an auth event — an account that was created is not an account that
  * has anything in it, and conflating the two is what makes a signup number
  * look healthy while nobody is studying.

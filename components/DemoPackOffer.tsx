@@ -6,7 +6,6 @@ import { supabase } from "@/lib/supabase";
 import { useI18n } from "@/app/language-provider";
 import { demoPack } from "@/lib/demo-pack";
 import { useSingleFlight } from "@/lib/single-flight";
-import { trackFirstPack } from "@/lib/first-pack";
 
 /**
  * "Study a ready-made pack" — one tap from nothing to flipping real cards.
@@ -25,7 +24,13 @@ import { trackFirstPack } from "@/lib/first-pack";
  * having just been promised the opposite, and the honest thing to put in front
  * of them is a pack they can have right now. A copy of this button over there
  * would drift from this one within a release: a different label, a different
- * locale story, an insert that forgets `first_pack`.
+ * locale story.
+ *
+ * It does NOT fire `first_pack`. That event is the readout of how many accounts
+ * ever held material of their own, and a canned sample one tap away would
+ * count everybody who pressed it — the number would look healthy while the
+ * people it was meant to find never made a pack. Their first real pack, from
+ * /upload or /claim, still fires it, because nothing here set the latch.
  *
  * `useSingleFlight`, not a state guard: state reads false for a frame after
  * the first call, and two taps is a brand-new library that opens with the same
@@ -68,10 +73,6 @@ export function DemoPackOffer({ userId }: { userId: string | null }) {
         setFailed(true);
         return;
       }
-      // After the insert came back, never before it and never on an auth
-      // event: this event's whole meaning is that something is actually in
-      // there.
-      trackFirstPack(userId);
       router.push(`/pack/${data.id}`);
     } catch (e) {
       // A throw used to leave the button disabled with "Opening…" on it — and

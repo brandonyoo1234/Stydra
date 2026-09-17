@@ -88,7 +88,7 @@ test("every call to the provider is one of the two models, in a known place", ()
       "app/api/solve/route.ts: AI_MODEL",
       "app/api/solve/route.ts: AI_MODEL",
       "app/api/study-plan/route.ts: AI_MODEL",
-      "app/api/try/route.ts: AI_MODEL",
+      "app/api/try/route.ts: AI_GENERATE_MODEL",
       "lib/reminders.ts: AI_MODEL",
       "lib/vision-extract.ts: AI_MODEL",
     ],
@@ -102,11 +102,15 @@ test("every call to the provider is one of the two models, in a known place", ()
  * has to stay true. A second route on the strong model is a decision about
  * money, and it should have to be made here rather than arrived at by paste.
  */
-test("only the pack generator reaches for the strong model", () => {
+test("only the pack generator and the public demo of it reach for the strong model", () => {
+  // The demo was added on purpose: it is six cards, capped per visitor and per
+  // day, and a demo that shows the cheap model's cards is selling the wrong
+  // product. See the docblock at the top of app/api/try/route.ts.
   const strong = modelFields()
     .filter(([, value]) => value === "AI_GENERATE_MODEL")
-    .map(([file]) => file);
-  assert.deepEqual(strong, ["app/api/generate/route.ts"]);
+    .map(([file]) => file)
+    .sort();
+  assert.deepEqual(strong, ["app/api/generate/route.ts", "app/api/try/route.ts"]);
 });
 
 test("both names are model ids, and they are two different models", () => {

@@ -8,7 +8,7 @@ import {
 } from "@/lib/rate-limit";
 import { cardTarget } from "@/lib/plan";
 import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
-import { claimAnonPack, clientIp, hashIp } from "@/lib/anon-quota";
+import { claimAnonPack } from "@/lib/anon-quota";
 import { existingAnonId } from "@/lib/anon-cookie";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
@@ -118,7 +118,7 @@ export async function POST(request: Request) {
   // Everything we can refuse on our own is checked before the counter moves.
   // A free account gets three packs a month; spending one on an oversize
   // paste, or on our own missing API key, is charging a student for our no.
-  let body: { notes?: unknown; stream?: unknown; language?: unknown; carry?: unknown };
+  let body: { notes?: unknown; stream?: unknown; language?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -127,11 +127,6 @@ export async function POST(request: Request) {
 
   const notes = body?.notes;
   const wantsStream = body?.stream === true;
-  // Did the demo pack this account was made for actually reach it? /claim
-  // answers that by sending the visitor to /upload?carry=lost or
-  // ?carry=notyours, and /upload passes the answer back here — see the fold
-  // below, which must not charge for a pack nobody received.
-  const carryFailed = body?.carry === "lost" || body?.carry === "notyours";
   const langInstruction = languageInstruction(body?.language);
 
   const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
@@ -145,20 +140,12 @@ export async function POST(request: Request) {
   // and this is the only profiles read.
   const plan = await callerPlan(request, user.id);
 
-  // The one anonymous /try pack follows its visitor into their account: the
-  // first generation after signup folds it into api_usage, so the free plan's
-  // monthly packs include the demo they already made rather than stacking on
-  // top of it. Before the quota check, so the check counts it. Best effort —
-  // it fails open inside and must never block a generation.
-  // The cap cookie first, the IP second: the visitor who made the demo is the
-  // one holding the cookie, and behind a carrier NAT the IP alone would fold
-  // someone else's pack into this account. With ANON_COOKIE_SECRET unset this
-  // is null and the lookup is the IP-only one it has always been.
-  // Last argument: charge for the demo only if the demo arrived. The visitor
-  // whose pack was lost in the browser hop is the one the IP fallback matches,
-  // and charging them folds a pack they never got into a plan that gives them
-  // three. `undefined` for the client because null means "no database" here.
-  await claimAnonPack(user.id, hashIp(clientIp(request)), existingAnonId(request), undefined, !carryFailed);
+  // The one anonymous /try demo gets this account's name on it — by the cap
+  // cookie only, never the IP, which behind a campus or carrier NAT is a
+  // stranger's. It is never charged: the demo is a preview, and a new account
+  // starts at zero of the free plan's packs. Best effort — it fails open
+  // inside and must never block a generation. See claimAnonPack.
+  await claimAnonPack(user.id, existingAnonId(request));
 
   // Plan quota (free 3, Pro and Max unlimited) — counts generations, so
   // deleting packs can't reset it. Must run before enforceRateLimit logs usage.

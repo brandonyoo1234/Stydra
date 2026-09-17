@@ -1664,13 +1664,20 @@ const en = {
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
       cta: "Get my 6 flashcards",
       building: "Building…",
+      // In place of `cta` once this stranger's one demo is on screen: a second
+      // press could only be refused (demo_ip_used), so it offers the way on.
+      moreCta: "Make more packs free — create an account",
       trustLine: "We don’t keep what you paste here — it only goes to the AI that builds your cards. {privacy}",
       sampleCta: "No notes on you? See it work on sample notes",
       photoCta: "Notes on paper? Use a photo instead",
       photoReading: "Reading your photo…",
       tapToReveal: "Tap to reveal the answer",
       buildingTitle: "Building your pack…",
-      writing: "writing…",
+      // The building screen's step line, in the order the work happens; the
+      // clock moves it on until the first card, which jumps to the last one.
+      stepReading: "Reading your notes…",
+      stepFacts: "Finding the key facts…",
+      stepWriting: "Writing your cards…",
       tooShort: "Add a bit more material — a paragraph or two works best.",
       needMore: {
         one: "Add {count} more character — a paragraph or two works best.",
@@ -1698,8 +1705,16 @@ const en = {
       saveBody: "Create a free account and this pack lands in your library — spaced repetition, quizzes, and an AI tutor that answers questions about it.",
       saveCta: "Save my pack & keep studying",
       // Under the single save button, in place of a second one: what the
-      // press costs a stranger who is deciding whether to leave the page.
-      saveReassure: "Free account. No card — just an email and a password.",
+      // press costs a stranger who is deciding whether to leave the page. It
+      // said "just an email and a password" over a form that leads with
+      // Google, so the email-only line is kept for the browsers /auth hides
+      // Google in (the in-app webviews the adverts open) and for a deploy
+      // without it.
+      saveReassure: "Free — Google or email, no card.",
+      saveReassureEmail: "Free — just an email, no card.",
+      // The disclosure the rest of the save panel folds into: what the free
+      // account holds, what Pro adds, and what wrote these cards.
+      whatsFree: "What’s free?",
       // The one sentence on this page that says the product costs money.
       //
       // Before it, everything a visitor could read before making an account
@@ -1761,8 +1776,8 @@ const en = {
       uploadNudgeCta: "create a free account",
       // The 6 was hard-coded, directly under the cards it was counting.
       footnote: {
-        one: "This demo wrote {count} card with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
-        other: "This demo wrote {count} cards with a fast model. Inside the app, packs are built with a stronger one — more cards, plus a study guide and key concepts.",
+        one: "This demo wrote {count} card with the same model that builds packs in the app. From the same notes, the app writes more cards, plus a study guide and key concepts.",
+        other: "This demo wrote {count} cards with the same model that builds packs in the app. From the same notes, the app writes more cards, plus a study guide and key concepts.",
       },
       login: "Log in",
     },
