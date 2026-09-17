@@ -1134,6 +1134,21 @@ function UploadForm() {
               ))}
             </div>
 
+            {/* The way out of the dead end the notes box can be. A phone user
+                whose notes are in a notebook has nothing to paste and a
+                200-character floor to clear (NOTES_MIN_CHARS), and the input
+                that would have taken them was called "Upload file" — a word
+                about documents, which paper notes are not. `/try` says this
+                sentence to the same person and it works there. A button, not
+                a line of advice: it switches the tab itself. */}
+            {mode === "text" && (
+              <button type="button" onClick={() => { setMode("pdf"); setError(null); }}
+                className="tap -mt-3 mb-6 block text-sm underline underline-offset-4"
+                style={{ color: S.primary }}>
+                {t("uploads.photoHint")}
+              </button>
+            )}
+
             {mode === "text" && (
               <>
                 {/* Named, because a placeholder is not a label: it is gone the

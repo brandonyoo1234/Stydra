@@ -1342,7 +1342,8 @@ const si: Dictionary = {
 
   // Broadened file upload (photos of handwriting, scanned PDFs, decks, Word).
   uploads: {
-    tabFile: "📄 ගොනුව උඩුගත කරන්න",
+    tabFile: "📷 ඡායාරූප / ගොනු",
+    photoHint: "සටහන් කඩදාසියේ ද? ඡායාරූපයක් ද ගැලපේ — අත් අකුරු පවා කියවේ.",
     dropFile: "PDF, ස්ලයිඩ හෝ ඡායාරූප මෙතැනට දමන්න",
     browseHint: "PDF, PowerPoint, Word, හෝ ඔබේ සටහන්වල ඡායාරූප — අත් අකුරු ද ක්‍රියා කරයි",
     selectedPhotos: { one: "ඡායාරූප {count}ක් තෝරා ගත්තා", other: "ඡායාරූප {count}ක් තෝරා ගත්තා" },

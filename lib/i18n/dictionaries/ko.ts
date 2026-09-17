@@ -1429,7 +1429,8 @@ const ko: Dictionary = {
   // Broadened file upload (photos of handwriting, scanned PDFs, slide decks and
   // Word documents). Optional namespace — see the note on `growth` below.
   uploads: {
-    tabFile: "📄 파일 올리기",
+    tabFile: "📷 사진 / 파일",
+    photoHint: "필기가 종이에 있나요? 사진도 됩니다 — 손글씨도 읽어요.",
     dropFile: "PDF나 슬라이드, 사진을 여기에 놓으세요",
     browseHint: "PDF, PowerPoint, Word, 또는 필기 사진 — 손글씨도 됩니다",
     selectedPhotos: { other: "사진 {count}장 선택됨" },

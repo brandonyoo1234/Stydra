@@ -1599,7 +1599,13 @@ const en = {
   // Broadened file upload (photos of handwriting, scanned PDFs, slide decks and
   // Word documents). Optional namespace — see the note on `growth` below.
   uploads: {
-    tabFile: "📄 Upload file",
+    tabFile: "📷 Photo / file",
+    // Under the tab row while the notes box is the one on screen, because
+    // that is where the phone user runs out of road: nothing to paste, a
+    // 200-character floor, and the one input that would have worked named
+    // "Upload file" — a word for documents. It switches tabs itself rather
+    // than describing where to tap.
+    photoHint: "Notes on paper? A photo of them works — handwriting too.",
     dropFile: "Drop a PDF, slides or photos here",
     browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
     selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },

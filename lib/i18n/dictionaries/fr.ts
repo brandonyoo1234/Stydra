@@ -1340,7 +1340,8 @@ const fr: Dictionary = {
 
   // Import de fichiers élargi (photos, PDF scannés, diapositives, Word).
   uploads: {
-    tabFile: "📄 Importer un fichier",
+    tabFile: "📷 Photo / fichier",
+    photoHint: "Des notes sur papier ? Une photo suffit, même manuscrite.",
     dropFile: "Déposez ici un PDF, des diapositives ou des photos",
     browseHint: "PDF, PowerPoint, Word ou photos de vos notes — l’écriture manuscrite fonctionne",
     selectedPhotos: { one: "{count} photo sélectionnée", other: "{count} photos sélectionnées" },

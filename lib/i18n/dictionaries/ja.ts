@@ -1292,7 +1292,8 @@ const ja: Dictionary = {
 
   // 対応ファイルの拡大（写真、スキャンしたPDF、スライド、Word文書）。
   uploads: {
-    tabFile: "📄 ファイルをアップロード",
+    tabFile: "📷 写真 / ファイル",
+    photoHint: "ノートは紙ですか？写真でも大丈夫。手書きも読めます。",
     dropFile: "PDF・スライド・写真をここにドロップ",
     browseHint: "PDF、PowerPoint、Word、またはノートの写真——手書きでも大丈夫です",
     selectedPhotos: { other: "写真を {count} 枚選択中" },

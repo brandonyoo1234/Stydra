@@ -1290,7 +1290,8 @@ const zh: Dictionary = {
 
   // 更广的文件上传（照片、扫描版 PDF、幻灯片和 Word 文档）。
   uploads: {
-    tabFile: "📄 上传文件",
+    tabFile: "📷 照片 / 文件",
+    photoHint: "笔记在纸上？拍张照片也行，手写也能读。",
     dropFile: "把 PDF、幻灯片或照片拖到这里",
     browseHint: "PDF、PowerPoint、Word，或你笔记的照片——手写也能识别",
     selectedPhotos: { other: "已选择 {count} 张照片" },

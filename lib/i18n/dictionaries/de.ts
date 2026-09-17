@@ -1339,7 +1339,8 @@ const de: Dictionary = {
 
   // Erweiterter Upload (Fotos, gescannte PDFs, Folien und Word-Dokumente).
   uploads: {
-    tabFile: "📄 Datei hochladen",
+    tabFile: "📷 Foto / Datei",
+    photoHint: "Notizen auf Papier? Ein Foto reicht, auch handschriftlich.",
     dropFile: "PDF, Folien oder Fotos hier ablegen",
     browseHint: "PDF, PowerPoint, Word oder Fotos deiner Notizen — Handschrift funktioniert",
     selectedPhotos: { one: "{count} Foto ausgewählt", other: "{count} Fotos ausgewählt" },

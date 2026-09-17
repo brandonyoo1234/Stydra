@@ -1330,7 +1330,8 @@ const hi: Dictionary = {
 
   // व्यापक फ़ाइल अपलोड (फ़ोटो, स्कैन किए PDF, स्लाइड और Word दस्तावेज़)।
   uploads: {
-    tabFile: "📄 फ़ाइल अपलोड करें",
+    tabFile: "📷 फ़ोटो / फ़ाइल",
+    photoHint: "नोट्स कागज़ पर हैं? उनकी फ़ोटो भी चलती है — हाथ की लिखाई भी।",
     dropFile: "PDF, स्लाइड या फ़ोटो यहाँ छोड़ें",
     browseHint: "PDF, PowerPoint, Word या अपने नोट्स की फ़ोटो — हाथ की लिखावट भी चलती है",
     selectedPhotos: { one: "{count} फ़ोटो चुनी गई", other: "{count} फ़ोटो चुनी गईं" },

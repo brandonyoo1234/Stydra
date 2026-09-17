@@ -1337,7 +1337,8 @@ const es: Dictionary = {
 
   // Subida de archivos ampliada (fotos, PDF escaneados, diapositivas, Word).
   uploads: {
-    tabFile: "📄 Subir archivo",
+    tabFile: "📷 Foto / archivo",
+    photoHint: "¿Apuntes en papel? Una foto también sirve, incluso a mano.",
     dropFile: "Arrastra aquí un PDF, diapositivas o fotos",
     browseHint: "PDF, PowerPoint, Word o fotos de tus apuntes — la letra a mano funciona",
     selectedPhotos: { one: "{count} foto seleccionada", other: "{count} fotos seleccionadas" },
