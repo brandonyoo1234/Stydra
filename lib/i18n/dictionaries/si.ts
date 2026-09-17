@@ -961,6 +961,10 @@ const si: Dictionary = {
     paymentTrust: "ගෙවීම් Lemon Squeezy විසින් සුරක්ෂිතව හසුරුවනු ලැබේ — ඔබේ කාඩ්පත් අංකය අපට කිසිවිටෙක නොපෙනේ. බදු ගෙවීමේදී ගණනය කෙරේ. {terms} · {privacy}",
     firstMonth: "පළමු මාසය {first} — {percent}% ක වට්ටමක්, ගෙවීමේදී ස්වයංක්‍රීයව යොදනු ලැබේ.",
     discountLine: "පළමු මාසයට {percent}% ක වට්ටමක් — ගෙවීමේදී ස්වයංක්‍රීයව යොදනු ලැබේ.",
+    firstYear: "පළමු වසර {first} — {percent}% ක වට්ටමක්, ගෙවීමේදී ස්වයංක්‍රීයව යොදනු ලැබේ.",
+    billingMonthly: "මාසිකව",
+    billingYearly: "වාර්ෂිකව",
+    yearlyNote: "වසරකට වරක් {total} — {percent}% ක් ඉතිරියි",
     freeStrip: "ඔබ සිටින්නේ නොමිලේ සැලසුමේ: මසකට අධ්‍යයන පැක් {packs}ක්, එකකට ෆ්ලෑෂ්කාඩ් {cards}ක්.",
     payer: {
       copy: "ගෙවීම් සබැඳිය පිටපත් කරන්න",

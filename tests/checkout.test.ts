@@ -21,7 +21,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { DISCOUNT_CODE, DISCOUNT_PERCENT, MANAGE_SUBSCRIPTION, checkoutUrl, managePlanUrl, type PaidPlan } from "../lib/checkout";
+import { DISCOUNT_CODE, DISCOUNT_PERCENT, MANAGE_SUBSCRIPTION, YEARLY_AVAILABLE, billingFor, checkoutUrl, managePlanUrl, type PaidPlan } from "../lib/checkout";
 import { isBillingHref } from "../lib/plan-refresh";
 import { withoutComments } from "./strip-comments";
 
@@ -79,6 +79,52 @@ test("a checkout URL is recognised as billing, so the plan refreshes after it", 
   // lib/use-plan-refresh.ts starts its post-purchase poll off this predicate.
   for (const plan of PLANS) assert.ok(isBillingHref(checkoutUrl(plan, "u")), plan);
   assert.ok(isBillingHref(MANAGE_SUBSCRIPTION));
+});
+
+// ── Yearly, the variant that may not exist yet ─────────────────────────────
+
+/**
+ * The year is sold by a Lemon Squeezy variant somebody has to create in a
+ * dashboard, so the code ships before the store does and has to be harmless in
+ * between. These pin the gate rather than the URL: there is nothing to assert
+ * about a link that is not configured on the machine running this.
+ */
+test("the yearly base is read from the environment, never exported, and only counts as https", () => {
+  const code = src("lib/checkout.ts");
+  // The whole `process.env.NEXT_PUBLIC_…` expression: that literal form is
+  // what Next substitutes into the bundle, and anything assembled reads as
+  // undefined in a browser — which here would silently retire the yearly plan.
+  assert.match(code, /process\.env\.NEXT_PUBLIC_CHECKOUT_PRO_YEARLY/,
+    "the yearly checkout stopped being read from the environment");
+  assert.ok(!/export\s+(const|let)\s+PRO_YEARLY_BASE/.test(code),
+    "the yearly base is exported, so a page can build a checkout with no buyer on it");
+  assert.equal(typeof YEARLY_AVAILABLE, "boolean");
+  assert.equal(
+    YEARLY_AVAILABLE,
+    (process.env.NEXT_PUBLIC_CHECKOUT_PRO_YEARLY ?? "").trim().startsWith("https://"),
+    "a half-configured yearly variable reads as a plan for sale",
+  );
+});
+
+test("a yearly ask is only honoured where a yearly variant exists", () => {
+  assert.equal(billingFor("pro"), "monthly", "the default stopped being the month");
+  assert.equal(billingFor("pro", "monthly"), "monthly");
+  assert.equal(billingFor("pro", "yearly"), YEARLY_AVAILABLE ? "yearly" : "monthly");
+  assert.equal(billingFor("max", "yearly"), "monthly", "Max has no yearly variant to send anyone to");
+
+  // Whatever the answer, the URL agrees with it — and carries the same buyer,
+  // email and discount either way. A yearly checkout missing the id is the
+  // same unmatched payment this whole file is about.
+  const monthly = new URL(checkoutUrl("pro", "u", "a@b.co"));
+  const yearly = new URL(checkoutUrl("pro", "u", "a@b.co", undefined, "yearly"));
+  assert.deepEqual([...yearly.searchParams], [...monthly.searchParams], "the yearly checkout lost a parameter");
+  assert.equal(
+    yearly.origin === monthly.origin && yearly.pathname === monthly.pathname,
+    !YEARLY_AVAILABLE,
+    YEARLY_AVAILABLE ? "the yearly ask opened the monthly variant" : "an unconfigured yearly ask left the monthly variant",
+  );
+  assert.equal(checkoutUrl("max", "u", null, undefined, "yearly"), checkoutUrl("max", "u"),
+    "Max was sent to a variant that does not exist");
 });
 
 // ── The discount, the only parameter here that isn't about the buyer ────────

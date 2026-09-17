@@ -1047,6 +1047,10 @@ const ko: Dictionary = {
     paymentTrust: "결제는 Lemon Squeezy가 안전하게 처리하며, 저희는 카드 번호를 전혀 볼 수 없습니다. 세금은 결제 시 계산됩니다. {terms} · {privacy}",
     firstMonth: "첫 달 {first} — {percent}% 할인, 결제 시 자동으로 적용됩니다.",
     discountLine: "첫 달 {percent}% 할인 — 결제 시 자동으로 적용됩니다.",
+    firstYear: "첫 해 {first} — {percent}% 할인, 결제 시 자동으로 적용됩니다.",
+    billingMonthly: "월 결제",
+    billingYearly: "연 결제",
+    yearlyNote: "일 년에 한 번 {total} 결제 — {percent}% 절약",
     freeStrip: "현재 무료 플랜입니다: 월 {packs}개의 학습 팩, 팩당 플래시카드 {cards}장.",
     payer: {
       copy: "결제 링크 복사",

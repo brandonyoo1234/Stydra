@@ -23,6 +23,52 @@ const CHECKOUT_BASE: Record<PaidPlan, string> = {
 };
 
 /**
+ * Pro paid once a year — the fourth link, and the only one that may not exist.
+ *
+ * Yearly is a separate Lemon Squeezy variant with its own checkout URL, and a
+ * variant is created in a dashboard rather than in a deploy. So the code ships
+ * before the store does, and the whole feature hangs off this one variable:
+ * unset, `YEARLY_AVAILABLE` is false and no yearly option is drawn anywhere,
+ * no toggle, no second price, nothing to explain. Set, /upgrade offers the
+ * year first. A buy button pointing at a variant nobody created is a 404 on
+ * the money page, which is worse than not offering the year at all.
+ *
+ * Read as the whole `process.env.NEXT_PUBLIC_…` expression, for the reason
+ * lib/pixel-boot.ts gives: that literal form is what Next substitutes into the
+ * bundle at build time, and anything assembled is a runtime lookup that finds
+ * nothing in a browser.
+ *
+ * Only an https URL counts as configured. An empty string, or a bare variant
+ * id somebody pasted without the host, has to read as "no yearly plan" rather
+ * than as a link that opens nothing.
+ */
+const PRO_YEARLY_BASE = (process.env.NEXT_PUBLIC_CHECKOUT_PRO_YEARLY ?? "").trim();
+
+/** Whether there is a yearly checkout to send anybody to. */
+export const YEARLY_AVAILABLE: boolean = PRO_YEARLY_BASE.startsWith("https://");
+
+/**
+ * How a subscription is paid for. Pro can be either; Max is monthly only, and
+ * asking for a yearly Max falls back to its monthly link rather than inventing
+ * a variant — see `checkoutUrl`.
+ */
+export type Billing = "monthly" | "yearly";
+
+/**
+ * The period a checkout can actually be opened for, which is not always the
+ * one that was asked for.
+ *
+ * One rule, in one place, because two things read it: the URL below, and the
+ * price components/CheckoutLink.tsx reports to Meta when that URL is opened. A
+ * yearly link with a monthly value on it — or the reverse — is the mismatched
+ * pair the docblock in that file spent a paragraph fixing, and it would come
+ * straight back the first time a deploy had the yearly variable unset.
+ */
+export function billingFor(plan: PaidPlan, billing: Billing = "monthly"): Billing {
+  return plan === "pro" && billing === "yearly" && YEARLY_AVAILABLE ? "yearly" : "monthly";
+}
+
+/**
  * The order-lookup page, and a distant second best. It knows nothing about who
  * is looking at it: it asks for an email address and mails back a signed link,
  * so the student ends up finishing in their inbox rather than in the tab they
@@ -252,6 +298,7 @@ export function checkoutUrl(
   userId: string,
   email?: string | null,
   meta?: CheckoutMeta,
+  billing: Billing = "monthly",
 ): string {
   const params = new URLSearchParams();
   params.set("checkout[custom][user_id]", userId);
@@ -274,5 +321,10 @@ export function checkoutUrl(
   // Last, and independent of the buyer: the discount belongs to the checkout,
   // not to whoever is opening it.
   if (DISCOUNT_CODE) params.set("checkout[discount_code]", DISCOUNT_CODE);
-  return `${CHECKOUT_BASE[plan]}?${params.toString()}`;
+  // Yearly only where there is a yearly variant to buy: Pro, on a deploy that
+  // configured one. Everything else — Max, an unconfigured store, a caller
+  // that asked for the year out of habit — gets the monthly link it would
+  // have got before, with the same id, email and discount on it.
+  const yearly = billingFor(plan, billing) === "yearly";
+  return `${yearly ? PRO_YEARLY_BASE : CHECKOUT_BASE[plan]}?${params.toString()}`;
 }

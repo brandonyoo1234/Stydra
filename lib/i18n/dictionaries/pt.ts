@@ -956,6 +956,10 @@ const pt: Dictionary = {
     paymentTrust: "Os pagamentos são processados com segurança pela Lemon Squeezy — nunca vemos o número do seu cartão. Os impostos são calculados na finalização da compra. {terms} · {privacy}",
     firstMonth: "Primeiro mês {first} — {percent}% de desconto, aplicado automaticamente no checkout.",
     discountLine: "Primeiro mês com {percent}% de desconto — aplicado automaticamente no checkout.",
+    firstYear: "Primeiro ano {first} — {percent}% de desconto, aplicado automaticamente no checkout.",
+    billingMonthly: "Mensal",
+    billingYearly: "Anual",
+    yearlyNote: "{total} cobrados uma vez por ano — poupe {percent}%",
     freeStrip: "Está no Free: {packs} packs de estudo por mês, {cards} flashcards cada.",
     payer: {
       copy: "Copiar o link de pagamento",

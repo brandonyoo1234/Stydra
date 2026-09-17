@@ -30,9 +30,12 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PLANS, PRICE_USD, PLAN_CONTRACT, statePrice, type Plan } from "../lib/plan";
+import {
+  PLANS, PRICE_USD, PRICE_YEARLY_USD, PLAN_CONTRACT, listPriceUsd, statePrice,
+  yearlyPerMonthUsd, yearlySavingsPercent, type Plan,
+} from "../lib/plan";
 import { DISCOUNT_CODE, DISCOUNT_PERCENT } from "../lib/checkout";
-import { launchPriceLabel } from "../lib/launch-price";
+import { launchPriceLabel, priceLabel } from "../lib/launch-price";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import { formatNumber } from "../lib/i18n/format";
 import { src } from "./source-scan";
@@ -483,5 +486,102 @@ test("the homepages print the same first payment the upgrade page does", () => {
     assert.match(code, /PRICE_USD\.pro/, `${file} stopped reading the Pro price`);
     assert.match(code, /DISCOUNT_PERCENT/, `${file} stopped reading the discount`);
     assert.match(code, /upgrade\.firstMonth/, `${file} stopped saying what the discount is`);
+  }
+});
+
+// ── The year, the second thing Pro can cost ─────────────────────────────────
+
+/**
+ * A yearly price is three derived numbers, not one: what the year costs, what
+ * that works out to a month, and how much it saves. Every one of them is a
+ * claim a reader can check with a calculator, and every one of them was the
+ * kind of number this file exists because somebody typed by hand. So they are
+ * computed from the two prices, and the only rules that matter are the ones
+ * that keep the arithmetic honest in our disfavour: the per-month equivalent
+ * may never read lower than the year actually divides to, and the saving may
+ * never read higher than it is.
+ */
+test("the yearly price is a real saving, stated no better than it is", () => {
+  assert.ok(PRICE_YEARLY_USD > 0, "the yearly price is not a price");
+  assert.ok(PRICE_YEARLY_USD < PRICE_USD.pro * 12, "a year up front costs more than paying by the month");
+
+  // One function decides which of the two amounts a screen is quoting, so a
+  // card and the checkout it opens cannot end up on different prices.
+  assert.equal(listPriceUsd("pro"), PRICE_USD.pro, "the default stopped being the month");
+  assert.equal(listPriceUsd("pro", "monthly"), PRICE_USD.pro);
+  assert.equal(listPriceUsd("pro", "yearly"), PRICE_YEARLY_USD);
+  assert.equal(listPriceUsd("max", "yearly"), PRICE_USD.max, "Max was quoted a yearly price it cannot be sold at");
+  assert.equal(listPriceUsd("free", "yearly"), PRICE_USD.free);
+
+  // "$5/mo billed yearly" is an advertised amount: rounded down it is a price
+  // nobody is charged, so it rounds to the cent and never below the twelfth.
+  const perMonth = yearlyPerMonthUsd();
+  assert.equal(perMonth, Math.round((PRICE_YEARLY_USD / 12) * 100) / 100);
+  assert.ok(perMonth * 12 >= PRICE_YEARLY_USD - 0.12, `12 × ${perMonth} is not the ${PRICE_YEARLY_USD} it claims to be`);
+  assert.ok(perMonth < PRICE_USD.pro, "the yearly plan is quoted above the monthly one");
+
+  // The percent is floored, so the card can only ever under-claim.
+  const saved = yearlySavingsPercent();
+  const real = ((PRICE_USD.pro * 12 - PRICE_YEARLY_USD) / (PRICE_USD.pro * 12)) * 100;
+  assert.ok(Number.isInteger(saved), `the saving is stated as ${saved}%`);
+  assert.ok(saved <= real, `the card claims ${saved}% off and the arithmetic is ${real.toFixed(2)}%`);
+  assert.ok(real - saved < 1, `the card claims ${saved}% off and could honestly claim ${real.toFixed(2)}%`);
+  assert.equal(yearlySavingsPercent(7.99, 7.99 * 12), 0, "a year that saves nothing announces a saving");
+  assert.equal(yearlySavingsPercent(7.99, 0), 0, "a free year is a bug, not a 100% discount");
+});
+
+test("statePrice states which period it is a price for", () => {
+  // The Terms row and llms.txt both read this, and both said "/ month" for
+  // every amount they were handed — including, from the day a yearly plan
+  // exists, one that is charged once a year.
+  assert.equal(statePrice(59.99, "year"), "$59.99 / year");
+  assert.equal(statePrice(60, "year"), "$60 / year");
+  assert.equal(statePrice(7.99), "$7.99 / month", "the period stopped defaulting to the month");
+});
+
+test("the yearly amounts reach every locale in that locale's own notation", () => {
+  // Same rule as the discount, for the same reason: the amount is lib/plan.ts's
+  // and the notation is the translator's, and neither one can write the other's
+  // half. `priceProblems` is deliberately not used here — it holds every amount
+  // in a sentence to PRICE_USD, and these two are the amounts that aren't.
+  for (const locale of LOCALES) {
+    const mark = decimalMark(locale);
+    const label = labelOf(locale, PRICE_KEY.pro);
+    for (const usd of [PRICE_YEARLY_USD, yearlyPerMonthUsd()]) {
+      const written = priceLabel(usd, label);
+      assert.ok(written, `${locale} cannot write ${usd} from "${label}"`);
+      const numerals = written.match(/\d+(?:[.,]\d+)?/g) ?? [];
+      assert.equal(numerals.length, 1, `${locale} "${written}" has ${numerals.length} numerals`);
+      assert.equal(Number(numerals[0].replace(mark, ".")), usd, `${locale} wrote ${usd} as "${written}"`);
+      assert.ok(numerals[0].includes(mark), `${locale} writes 1.5 as ${formatNumber(locale, 1.5)} but ${usd} as ${numerals[0]}`);
+      assert.equal(written.replace(numerals[0], "#"), label.replace(/\d+(?:[.,]\d+)?/, "#"),
+        `${locale}: the yearly amount rewrote more than the digits`);
+    }
+  }
+  assert.equal(priceLabel(PRICE_YEARLY_USD, "seven dollars"), null, "a label with no numeral was rewritten anyway");
+  assert.equal(priceLabel(0, "$7.99"), null, "nothing is not an amount to print");
+});
+
+test("the yearly sentences state no amount of their own", () => {
+  for (const locale of LOCALES) {
+    const sentences: [string, string][] = [
+      ["upgrade.yearlyNote", labelOf(locale, "upgrade.yearlyNote")],
+      ["upgrade.firstYear", labelOf(locale, "upgrade.firstYear")],
+    ];
+    assert.match(sentences[0][1], /\{total\}/, `${locale} upgrade.yearlyNote lost the hole the year's price arrives through`);
+    assert.match(sentences[1][1], /\{first\}/, `${locale} upgrade.firstYear lost the hole the first payment arrives through`);
+    for (const [key, text] of sentences) {
+      assert.match(text, /\{percent\}/, `${locale} ${key} stopped saying how big the saving is`);
+      assert.deepEqual(
+        [...text.matchAll(PRICE_TOKEN)].map((m) => m[1] ?? m[2]), [],
+        `${locale} ${key} types an amount instead of taking one`,
+      );
+    }
+  }
+  // And the page that renders them types neither the year's price nor what it
+  // divides to — the same rule the first payment is already held to above.
+  const page = withoutComments(src("app/upgrade/page.tsx"));
+  for (const usd of [PRICE_YEARLY_USD, yearlyPerMonthUsd()]) {
+    assert.ok(!page.includes(usd.toFixed(2)), `the upgrade page types ${usd.toFixed(2)} instead of computing it`);
   }
 });

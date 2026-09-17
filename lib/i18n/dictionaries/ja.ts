@@ -930,6 +930,10 @@ const ja: Dictionary = {
     paymentTrust: "支払いは Lemon Squeezy が安全に処理します——カード番号が当社に見えることはありません。税額は決済時に計算されます。{terms} · {privacy}",
     firstMonth: "初月 {first}——{percent}% オフ、お支払い時に自動で適用されます。",
     discountLine: "初月は {percent}% オフ——お支払い時に自動で適用されます。",
+    firstYear: "初年度 {first}——{percent}% オフ、お支払い時に自動で適用されます。",
+    billingMonthly: "月払い",
+    billingYearly: "年払い",
+    yearlyNote: "年に一度 {total} のお支払い——{percent}% お得",
     freeStrip: "現在は無料プランです：月に{packs}つの学習パック、1パック{cards}枚のカード。",
     payer: {
       copy: "支払いリンクをコピー",

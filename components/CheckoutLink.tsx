@@ -4,12 +4,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
-import { checkoutUrl, firstPaymentUsd, type CheckoutMeta, type PaidPlan } from "@/lib/checkout";
+import { billingFor, checkoutUrl, firstPaymentUsd, type Billing, type CheckoutMeta, type PaidPlan } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
 import { markUpgradeStarted } from "@/lib/plan-refresh";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { NewTabLink } from "@/components/NewTabLink";
-import { PRICE_USD } from "@/lib/plan";
+import { listPriceUsd } from "@/lib/plan";
 import { track } from "@/lib/pixel-boot";
 import { readCookie } from "@/lib/funnel";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
@@ -117,11 +117,11 @@ function parseMetaCookies(snapshot: string): CheckoutMeta {
  * went through — and which knows the actual amount, so it prefers that over
  * this arithmetic when it has it.
  */
-function recordCheckout(plan: PaidPlan, userId: string, email?: string | null): void {
+function recordCheckout(plan: PaidPlan, userId: string, email?: string | null, billing: Billing = "monthly"): void {
   track("initiate_checkout", {
     userId,
     email: email ?? undefined,
-    value: firstPaymentUsd(PRICE_USD[plan]),
+    value: firstPaymentUsd(listPriceUsd(plan, billing)),
     currency: "USD",
   });
 }
@@ -130,6 +130,7 @@ export function CheckoutLink({
   plan,
   userId,
   email,
+  billing = "monthly",
   className,
   style,
   children,
@@ -138,12 +139,21 @@ export function CheckoutLink({
   /** The buyer, when the screen already knows them. Null means "look it up on click". */
   userId: string | null | undefined;
   email?: string | null;
+  /**
+   * Which period to buy. Defaults to the month, so every button that has
+   * never heard of the year keeps opening the link it always opened — and
+   * `billingFor` puts a yearly ask back on the month wherever there is no
+   * yearly variant configured, so the href and the price below can never
+   * disagree about which one this is.
+   */
+  billing?: Billing;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
 }) {
   const [pending, setPending] = useState(false);
   const inApp = useInAppBrowser();
+  const period = billingFor(plan, billing);
 
   // The cookies, read the way a render is allowed to read something outside
   // React.
@@ -181,8 +191,8 @@ export function CheckoutLink({
         // restored from the back/forward cache still gets the post-checkout
         // poll instead of a stale Free badge.
         markUpgradeStarted();
-        recordCheckout(plan, user.id, user.email);
-        window.location.href = checkoutUrl(plan, user.id, user.email, metaCookies());
+        recordCheckout(plan, user.id, user.email, period);
+        window.location.href = checkoutUrl(plan, user.id, user.email, metaCookies(), period);
         return;
       }
       window.location.href = signInHref(hereNow());
@@ -195,7 +205,7 @@ export function CheckoutLink({
   });
 
   if (userId) {
-    const href = checkoutUrl(plan, userId, email, meta);
+    const href = checkoutUrl(plan, userId, email, meta, period);
     /**
      * Both marks, on the press, on either branch.
      *
@@ -210,7 +220,7 @@ export function CheckoutLink({
      */
     const press = () => {
       markUpgradeStarted();
-      recordCheckout(plan, userId, email);
+      recordCheckout(plan, userId, email, period);
     };
 
     /**
@@ -291,6 +301,7 @@ export function CopyCheckoutLink({
   plan,
   userId,
   email,
+  billing = "monthly",
   label,
   copied,
   failed,
@@ -302,6 +313,8 @@ export function CopyCheckoutLink({
   /** The buyer this link upgrades. Required: see the note above. */
   userId: string;
   email?: string | null;
+  /** The period the button beside this one is offering. See CheckoutLink. */
+  billing?: Billing;
   /** At rest, after a successful copy, and after a refused one. */
   label: string;
   copied: string;
@@ -324,7 +337,8 @@ export function CopyCheckoutLink({
     // server. Nothing about this URL is in the markup, so there is no
     // hydration mismatch to avoid — and a press is the last moment Meta's two
     // cookies and this browser's user agent are readable at all.
-    const href = checkoutUrl(plan, userId, email, metaCookies());
+    const period = billingFor(plan, billing);
+    const href = checkoutUrl(plan, userId, email, metaCookies(), period);
     const ok = await copyText(href);
     // The third branch, and it reports like the other two.
     //
@@ -345,7 +359,7 @@ export function CopyCheckoutLink({
     // the ones the other two branches already send — nothing new is claimed and
     // no second name is invented. A refused copy reports nothing, because
     // nothing left the page.
-    if (ok) recordCheckout(plan, userId, email);
+    if (ok) recordCheckout(plan, userId, email, period);
     // Every other copy button in this app can say "Copy failed" and stop,
     // because the thing it copies is on screen beside it. This one is the only
     // route to a URL nothing else displays, so a refusal has to produce the

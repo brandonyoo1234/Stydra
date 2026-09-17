@@ -19,9 +19,28 @@ import { DISCOUNT_PERCENT } from "./checkout";
  */
 export function launchPriceLabel(usd: number, label: string, percent: number = DISCOUNT_PERCENT): string | null {
   if (percent <= 0 || usd <= 0) return null;
+  const discounted = Math.round(usd * (100 - percent)) / 100;
+  return priceLabel(discounted, label);
+}
+
+/**
+ * Any amount, written in the notation of a label that already states one.
+ *
+ * The swap above is not only the discount's. The yearly Pro price and what it
+ * comes to per month are two more amounts no dictionary states — they are
+ * lib/plan.ts's, and they have to reach a card in the reader's own notation,
+ * which is the one thing only the translator's label knows. So the rule that
+ * was written for the first payment is the rule for all of them, in one place:
+ * keep the symbol, its side, the spacing and the decimal mark, change the
+ * digits.
+ *
+ * Null on a label with no numeral to swap, for the same reason as above: the
+ * caller draws nothing rather than a price it cannot write correctly.
+ */
+export function priceLabel(usd: number, label: string): string | null {
+  if (!(usd > 0)) return null;
   const written = label.match(/\d+(?:[.,]\d+)?/);
   if (!written) return null;
   const mark = written[0].includes(",") ? "," : ".";
-  const discounted = Math.round(usd * (100 - percent)) / 100;
-  return label.replace(written[0], discounted.toFixed(2).replace(".", mark));
+  return label.replace(written[0], usd.toFixed(2).replace(".", mark));
 }

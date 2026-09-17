@@ -356,13 +356,69 @@ export const PRICE_USD: Record<Plan, number> = {
 };
 
 /**
+ * Pro, paid once for a year.
+ *
+ * A single number rather than a second per-plan table, because it is a single
+ * number: one plan is sold by the year. A `Record<Plan, number>` here would
+ * also be the second table of per-plan prices in this file, which is precisely
+ * the shape tests/plan-quota.test.ts exists to catch.
+ *
+ * Whether anybody is ever shown it is not this file's call — `YEARLY_AVAILABLE`
+ * in lib/checkout.ts is, because a price with no variant behind it is a button
+ * that 404s. This is the amount; that is whether it is for sale.
+ */
+export const PRICE_YEARLY_USD = 59.99;
+
+/**
+ * What the year works out at per month, and what it saves against paying by
+ * the month — both derived, because a year is only worth offering if the two
+ * numbers under it are true. Rounded to the cent and floored to the percent:
+ * every rounding here goes the way that understates our own offer, so the
+ * sentence on the card can never promise more than the arithmetic delivers.
+ *
+ * Zero savings, rather than a negative percentage, when a year costs what
+ * twelve months cost or more: the caller then has nothing to boast about and
+ * the card says nothing instead of "save -4%".
+ */
+export function yearlyPerMonthUsd(yearlyUsd: number = PRICE_YEARLY_USD): number {
+  return Math.round((yearlyUsd / 12) * 100) / 100;
+}
+
+export function yearlySavingsPercent(
+  monthlyUsd: number = PRICE_USD.pro,
+  yearlyUsd: number = PRICE_YEARLY_USD,
+): number {
+  const full = monthlyUsd * 12;
+  if (!(full > 0) || !(yearlyUsd > 0) || yearlyUsd >= full) return 0;
+  return Math.floor(((full - yearlyUsd) / full) * 100);
+}
+
+/**
+ * What one payment for `plan` comes to, at the period it is being sold for.
+ *
+ * The one place a screen or an analytics call asks "how much is this button?"
+ * — so a yearly button cannot report a monthly price, which is the whole
+ * failure `firstPaymentUsd` was introduced against, one billing period along.
+ * Whether the year is on sale at all is lib/checkout.ts's `billingFor`; this
+ * answers only the amount for the period it is handed.
+ */
+export function listPriceUsd(plan: Plan, billing: "monthly" | "yearly" = "monthly"): number {
+  return billing === "yearly" && plan === "pro" ? PRICE_YEARLY_USD : PRICE_USD[plan];
+}
+
+/**
  * A price the way the Terms state it: US notation, because the Terms are one
  * document in one language. Cents are dropped when there are none — "$0 / month"
  * rather than "$0.00 / month" — which is how the row already read.
+ *
+ * The period is a parameter and defaults to the month, so every existing caller
+ * and every row of the contract table reads exactly as it did. It is here at
+ * all because a plan sold by the year cannot be stated by a function that can
+ * only say "/ month".
  */
-export function statePrice(usd: number): string {
+export function statePrice(usd: number, period: "month" | "year" = "month"): string {
   const amount = Number.isInteger(usd) ? String(usd) : usd.toFixed(2);
-  return `$${amount} / month`;
+  return `$${amount} / ${period}`;
 }
 
 const PLAN_PRICE: Record<Plan, string> = Object.fromEntries(

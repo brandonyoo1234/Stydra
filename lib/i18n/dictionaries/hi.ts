@@ -949,6 +949,10 @@ const hi: Dictionary = {
     paymentTrust: "भुगतान Lemon Squeezy सुरक्षित रूप से संभालता है — हम आपके कार्ड का नंबर कभी नहीं देखते। कर की गणना चेकआउट पर की जाती है। {terms} · {privacy}",
     firstMonth: "पहला महीना {first} — {percent}% की छूट, चेकआउट पर अपने आप लागू।",
     discountLine: "पहले महीने पर {percent}% की छूट — चेकआउट पर अपने आप लागू।",
+    firstYear: "पहला साल {first} — {percent}% की छूट, चेकआउट पर अपने आप लागू।",
+    billingMonthly: "मासिक",
+    billingYearly: "सालाना",
+    yearlyNote: "{total}, साल में एक बार — {percent}% की बचत",
     freeStrip: "आप मुफ़्त प्लान पर हैं: महीने में {packs} स्टडी पैक, हर पैक में {cards} फ़्लैशकार्ड।",
     payer: {
       copy: "भुगतान लिंक कॉपी करें",

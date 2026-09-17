@@ -928,6 +928,10 @@ const zh: Dictionary = {
     paymentTrust: "付款由 Lemon Squeezy 安全处理——我们永远看不到你的卡号。税费在结账时计算。{terms} · {privacy}",
     firstMonth: "首月 {first}——立减 {percent}%，结账时自动应用。",
     discountLine: "首月立减 {percent}%——结账时自动应用。",
+    firstYear: "首年 {first}——立减 {percent}%，结账时自动应用。",
+    billingMonthly: "按月",
+    billingYearly: "按年",
+    yearlyNote: "{total}，每年支付一次——省 {percent}%",
     freeStrip: "你正在使用免费方案：每月 {packs} 个学习包，每包 {cards} 张卡片。",
     payer: {
       copy: "复制付款链接",

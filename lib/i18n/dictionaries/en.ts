@@ -1162,6 +1162,10 @@ const en = {
     // moves. tests/price-truth.test.ts holds the computation to both tables.
     firstMonth: "First month {first} — {percent}% off, applied automatically at checkout.",
     discountLine: "First month {percent}% off — applied automatically at checkout.",
+    firstYear: "First year {first} — {percent}% off, applied automatically at checkout.",
+    billingMonthly: "Monthly",
+    billingYearly: "Yearly",
+    yearlyNote: "{total} billed once a year — save {percent}%",
     freeStrip: "You’re on Free: {packs} study packs a month, {cards} flashcards each.",
     payer: {
       copy: "Copy the payment link",

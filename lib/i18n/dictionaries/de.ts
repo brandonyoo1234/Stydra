@@ -955,6 +955,10 @@ const de: Dictionary = {
     paymentTrust: "Zahlungen wickelt Lemon Squeezy sicher ab — wir sehen deine Kartennummer nie. Steuern werden beim Bezahlen berechnet. {terms} · {privacy}",
     firstMonth: "Erster Monat {first} — {percent} % Rabatt, wird beim Bezahlen automatisch angewendet.",
     discountLine: "Erster Monat {percent} % Rabatt — wird beim Bezahlen automatisch angewendet.",
+    firstYear: "Erstes Jahr {first} — {percent} % Rabatt, wird beim Bezahlen automatisch angewendet.",
+    billingMonthly: "Monatlich",
+    billingYearly: "Jährlich",
+    yearlyNote: "{total} einmal jährlich abgerechnet — spare {percent} %",
     freeStrip: "Du bist auf Free: {packs} Lernpakete pro Monat, je {cards} Karteikarten.",
     payer: {
       copy: "Zahlungslink kopieren",
