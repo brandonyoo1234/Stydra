@@ -247,12 +247,14 @@ export async function GET(req: Request) {
   // Dormant-by-default: with no CRON_SECRET set, this endpoint does nothing at
   // all (no DB access, not public). It only activates once you set the secret
   // in the environment, so it's safe to ship to production before you're ready.
+  //
+  // Dormant and wrongly-guessed answer identically, and that matters: a 503
+  // naming CRON_SECRET would tell a stranger both that this endpoint exists and
+  // that nothing is guarding it — at the one moment it is least protected. The
+  // comparison is constant-time too, because a plain `!==` answers a closer
+  // guess more slowly.
   const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    return Response.json({ error: "CRON_SECRET not set — reminder cron is disabled" }, { status: 503 });
-  }
-  // Constant-time: a plain `!==` answers a closer guess more slowly.
-  if (!sameSecret(req.headers.get("authorization"), `Bearer ${secret}`)) {
+  if (!secret || !sameSecret(req.headers.get("authorization"), `Bearer ${secret}`)) {
     return new Response("Unauthorized", { status: 401 });
   }
 

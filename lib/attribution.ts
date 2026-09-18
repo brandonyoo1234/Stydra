@@ -68,6 +68,20 @@ export const CAMPAIGN_PARAMS = [
 
 export type CampaignParam = (typeof CAMPAIGN_PARAMS)[number];
 
+/**
+ * The `utm_source` this app puts on its own launch URLs — not an acquisition
+ * source, and the one value first touch refuses to keep.
+ *
+ * `public/manifest.json` tags `start_url` and both shortcuts with it so that an
+ * installed launch is distinguishable from a browser visit in the funnel. That
+ * is worth having, but it collides with first touch on exactly one platform: an
+ * iOS home-screen install gets its own storage container, so the first page
+ * view inside it finds nothing stored and would write "pwa" as that container's
+ * permanent first touch — burying the advert that brought the app's most
+ * engaged users under the app itself. Not knowing beats knowing wrong.
+ */
+export const APP_LAUNCH_SOURCE = "pwa";
+
 export type Attribution = Partial<Record<CampaignParam, string>> & {
   /** The page the campaign landed on, with any id segment already redacted. */
   landing_path?: string;
@@ -261,6 +275,11 @@ export function firstTouch(): Attribution | null {
     return null;
   }
   if (!fresh) return null;
+  // Our own launch tag is not an introduction to the product — see
+  // APP_LAUNCH_SOURCE. Dropped here rather than in `parseAttribution`, which
+  // stays a parser: the funnel still wants to see `utm_source=pwa` on the page
+  // view, it is only the durable first touch that must not be it.
+  if (fresh.utm_source === APP_LAUNCH_SOURCE) return null;
 
   try {
     window.localStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(fresh));

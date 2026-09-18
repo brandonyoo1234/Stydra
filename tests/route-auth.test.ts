@@ -42,8 +42,8 @@ import { withoutComments } from "./strip-comments";
 const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
   "app/api/cron/reminders/route.ts": {
     // Vercel Cron sends `Authorization: Bearer $CRON_SECRET`. Unset, the route
-    // answers 503 rather than running, so a misconfigured deploy is dormant
-    // rather than open.
+    // runs nothing, so a misconfigured deploy is dormant rather than open —
+    // and says so with the same 401 a wrong guess gets (see below).
     credential: "the CRON_SECRET bearer",
     proof: /process\.env\.CRON_SECRET/,
   },
@@ -185,6 +185,28 @@ test("the user id comes from the verified token, not from the request", () => {
     .filter((h) => /\b(body|json|payload|data)\s*(\.|\[")\s*user_?[iI]d/.test(h.body))
     .map((h) => `${h.verb} ${h.rel}`);
   assert.deepEqual(claimed, []);
+});
+
+test("a dormant cron is indistinguishable from a wrongly-guessed one", () => {
+  // The failure this replaces: `if (!secret) return 503 "CRON_SECRET not set"`.
+  // It is a correct guard and a disclosure at once — it tells an unauthenticated
+  // caller that the endpoint exists and that nothing is currently guarding it,
+  // at the one moment that is worth knowing. Unset and wrong now share a branch,
+  // so the answer carries no information either way.
+  const body = all.find(
+    (h) => h.rel === "app/api/cron/reminders/route.ts" && h.verb === "GET",
+  )?.body;
+  assert.ok(body, "the reminder cron's GET handler was not found");
+  assert.match(
+    body,
+    /if\s*\(\s*!secret\s*\|\|\s*!sameSecret\(/,
+    "the missing-secret case must share the constant-time check's 401",
+  );
+  assert.doesNotMatch(
+    body,
+    /\b503\b/,
+    "a 503 from this handler is an unauthenticated caller learning about the guard",
+  );
 });
 
 test("each public route still carries the credential it was excused for", () => {

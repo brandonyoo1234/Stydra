@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  APP_LAUNCH_SOURCE,
   ATTRIBUTION_KEY,
   CAMPAIGN_PARAMS,
   MAX_VALUE_CHARS,
@@ -22,6 +23,7 @@ import {
   attributionFromMetadata,
   attributionPayload,
   clickTimeMs,
+  firstTouch,
   mergeAttribution,
   parseAttribution,
   sanitize,
@@ -351,4 +353,81 @@ test("the landing path is redacted before it is stored", () => {
 
 test("the storage key is classified as the browser's", () => {
   assert.match(src("tests/user-scope.test.ts"), new RegExp(`"${ATTRIBUTION_KEY}": "DEVICE"`));
+});
+
+// ── the app launching itself is not an advert ─────────────────────────────
+
+/**
+ * `firstTouch` run against a browser that is only what this function says.
+ *
+ * Deliberately not jsdom: the three things that decide the answer are the
+ * stored value, the query string and whether `setItem` survives, and a fake
+ * that is exactly those three cannot pass by accident.
+ */
+function inBrowser(url: string, stored: string | null) {
+  const g = globalThis as unknown as { window?: unknown };
+  const store = new Map<string, string>();
+  if (stored !== null) store.set(ATTRIBUTION_KEY, stored);
+  const [pathname, search] = url.split("?");
+  try {
+    g.window = {
+      location: { pathname, search: search ? `?${search}` : "" },
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+      },
+    };
+    return { touch: firstTouch(), written: store.get(ATTRIBUTION_KEY) ?? null };
+  } finally {
+    delete g.window;
+  }
+}
+
+test("an installed app launching itself never becomes the first touch", () => {
+  // public/manifest.json tags start_url and both shortcuts with
+  // `utm_source=pwa`, which is right for the funnel and wrong for attribution
+  // on exactly one platform: an iOS home-screen install gets its own storage
+  // container, so the first page view inside it finds nothing stored. Without
+  // this rule that view would write "pwa" as the container's permanent first
+  // touch — and because a first touch is never overwritten, the advert that
+  // brought the person who cared enough to install would be lost behind the
+  // install. The users this corrupts are the most engaged ones there are.
+  for (const url of [
+    `/?utm_source=${APP_LAUNCH_SOURCE}&utm_medium=app`,
+    `/review?utm_source=${APP_LAUNCH_SOURCE}&utm_medium=shortcut`,
+    `/upload?utm_source=${APP_LAUNCH_SOURCE}&utm_medium=shortcut`,
+  ]) {
+    const { touch, written } = inBrowser(url, null);
+    assert.equal(touch, null, `${url} was reported as an acquisition source`);
+    assert.equal(written, null, `${url} was stored, and a first touch is forever`);
+  }
+});
+
+test("the launch tag does not erase a first touch that is already stored", () => {
+  // The other half: refusing to record "pwa" must not become refusing to read.
+  // This is the ordinary Android/desktop install, where the container is the
+  // same one the advert click landed in.
+  const ad = JSON.stringify({ utm_source: "facebook", utm_campaign: "aug-demo" });
+  const { touch } = inBrowser(`/?utm_source=${APP_LAUNCH_SOURCE}&utm_medium=app`, ad);
+  assert.deepEqual(touch, { utm_source: "facebook", utm_campaign: "aug-demo" });
+});
+
+test("a real campaign is still captured and still stored", () => {
+  // The control: the refusal above is one value, not a new silence.
+  const { touch, written } = inBrowser("/try?utm_source=facebook&utm_campaign=aug-demo", null);
+  assert.equal(touch?.utm_source, "facebook");
+  assert.equal(touch?.landing_path, "/try");
+  assert.ok(written && JSON.parse(written).utm_campaign === "aug-demo");
+});
+
+test("the manifest still carries the tag this rule is written against", () => {
+  // If the manifest stops tagging its launch URLs, the rule above is dead code
+  // guarding nothing — and if it starts tagging them with something else, the
+  // rule is guarding the wrong word. Either way this is what notices.
+  const manifest = src("public/manifest.json");
+  assert.match(
+    manifest,
+    new RegExp(`"start_url":\\s*"[^"]*utm_source=${APP_LAUNCH_SOURCE}`),
+    "manifest start_url no longer carries the launch tag firstTouch refuses",
+  );
 });
