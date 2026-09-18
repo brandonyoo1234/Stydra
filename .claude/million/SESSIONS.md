@@ -176,6 +176,77 @@ accounts, 37 pack-makers, **25 of 37 built exactly one pack and never came
 back**, zero paying customers, and only ~12 accounts have ever seen a price.
 The bottleneck is return, not the paywall.
 
+### Session 7 (2026-09-18) — /example shipped, waves 2 and 3 integrated
+
+**The owner suspended rule 3 for this session**, in these words: *"dont stop
+until i say so since imma be out for a long time."* The bounded-session
+infrastructure stays — it is built, it works, and it is what he asked for — but
+this session ran continuously on his say-so. That is an exception on the owner's
+word, not the rule being dropped. The next session resumes rule 3 unless told
+otherwise.
+
+**Shipped `/example` (`6016b63`), the one thing the trust auditor said to do
+first.** Every other proof this site offers is a *claim* about output. The
+landing page describes what comes back, `/try` promises it, the FAQ dates it —
+nothing showed it. A stranger who was not ready to paste their own notes, and
+the measured majority is not, could not see a single finished card. That is the
+shape of the 27-of-27 number: paid visitors landed and built nothing, because
+the account wall sits in front of the value.
+
+So `/example` renders the canned pack that already exists in all ten languages
+*next to the notes it was written from*. The notes are the point — the claim is
+that it read **this text**, and the reader can check that themselves. 16
+flippable cards, a 7-step guide, 10 concepts, one tagged CTA, no account, no
+paste, nothing generated at request time. Deliberately not a testimonial or a
+rating: the landing page says out loud that Stydra is new and carries no
+invented reviews, and that sentence has to stay true.
+
+Verified in a real browser at 375px and desktop, not just green in CI — cards
+flip (proved via `aria-hidden` swapping, since both faces are mounted), the
+notes panel scrolls and takes focus, the counts line renders its numerals as
+`{vars}`, and the whole page reads correctly in Japanese after a locale switch.
+
+Joining `PUBLIC_PAGES` fires four sibling rules that are easy to forget, and all
+four fired: `lib/llms-txt.ts` `PAGE_NOTES` (throws loudly), `lib/og-copy.ts`
+`OG_CARDS` **plus** the path in `GENERATED_CARDS` in `lib/public-pages.ts` — the
+`opengraph-image.tsx` file alone is not enough, the biconditional in
+`tests/share-card.test.ts` reads the list — and the `PUBLIC` set in
+`tests/public-entry-pages.test.ts`.
+
+**Then integrated five agent branches.** `f6f6c40` area T (source notes carried
+into study) and `eec19a4` area L (the library, share page, crawl contract);
+then `5e074a6` area P (web push), `c623491` area M (the price the checkout
+actually opens at) and `feca92c` area U (the footer the nine translated landings
+never had). Integration commit `4295029`.
+
+Gate on the merged tree: tsc clean, eslint silent, **fail 0 / pass 5,164**,
+build **81/81** (up two for the push subscribe and key routes). Key parity
+recomputed once across the whole merged tree: **1,505**.
+
+**U9 is answered: `db/anon-try-cookie.sql` IS applied in production.** The demo
+cap is one-per-browser as designed, not one-per-carrier-IP, and the warning at
+`lib/anon-quota.ts:304` is dormant. No owner item. It was settled without a
+service-role key and without spending a demo: **PostgREST validates the select
+list against the schema cache before RLS runs**, so with only the publishable
+key, `?select=anon_id` answering `200 []` while `?select=zzz_not_a_real_column`
+answers `400 42703` proves the column exists even though RLS returns no rows.
+The live `stydra.xyz/reset-password` bundle embeds the same project ref, so that
+was production and not a dev project. **This probe is the cheap way to check any
+production column from now on** — it needs no credentials and touches no data.
+
+### Two things the next session should know
+
+- **`96da31a`'s subject under-describes its contents.** It says "Record the page
+  count the merged tree actually builds", and it does — but `git commit -aq`
+  also swept in area P's 59-line owner-items block. The content is correct and
+  wanted; it was not amended because the `million-int-w2b` integrator worktree
+  may sit on `main` and a force-push would move the ground under it.
+- **`scratchpad/keycount.sh` does not exist.** An earlier handoff claimed it
+  did. The counter is inline, and this is the whole of it:
+  ```
+  npx tsx -e 'import("./lib/i18n/dictionaries/en").then(m=>{const l=(o)=>Object.values(o).reduce((n,v)=>n+(typeof v==="object"&&v!==null?l(v):1),0);console.log(l(m.default))})'
+  ```
+
 ## NEXT SESSION — paste this
 
 > Continue the Stydra $1M marathon. Read `.claude/million/SESSIONS.md` first —
@@ -186,23 +257,45 @@ That is the whole prompt. Everything else is in the files.
 
 ### What the next session should do
 
-1. Confirm batch A actually landed: `git fetch origin && git log --oneline -5`
-   should show `79c1638` on `main`. Batch A (R, H, S, V) is **done and pushed** —
-   read the Session 5 entry above before planning anything, especially the two
-   owner items it flags.
-2. Run Wave 2 **batch B** as one workflow: P, T, L in parallel from
-   `origin/main` — R, S and V are all merged into `main` now, so P/T/L branch
-   from `origin/main` and nothing branches from a branch — then an integrator
-   and a production verifier: 5 agents.
-   Their briefs are `.claude/million/w2/{P,T,L}.md`. The chain bases
-   (`million/w2-R`, `-S`, `-V`) are already merged into `main`, so nothing
-   branches from a branch this time. Copy
-   `workflows/scripts/million-w2-batchA.js` and change the key list, the
-   `SPECIFIC` map (the P/T/L entries are in `million-wave-2.js`), and the
-   worktree map — batch B's worktrees do not exist yet, so give those agents
-   `isolation: 'worktree'` instead of a `WT` path, or have them create their own.
-3. Stop there, write the handoff, and let the session after that start the
-   re-audit loop the owner asked for ("what's still stopping $1M") as Wave 3.
+1. Confirm the integration landed: `git fetch origin && git log --oneline -8`
+   should show `4295029` on `main`. Waves 2 (R, H, S, V, P, T, L) and the first
+   two areas of Wave 3 (M, U) are **all merged and pushed**. Re-run the gate
+   before touching anything; it was green at `4295029` — tsc clean, eslint
+   silent, fail 0 / pass 5,164, build 81/81.
+2. **`million/w3-G` (growth) was still running when Session 7 ended** — 0
+   commits, but live processes in its worktree. Check it first: if it has
+   committed, merge it, recompute the key count with the inline counter, re-read
+   the build's page count, and fold any owner item it deferred into
+   `owner-items.md`. If it died without committing, read
+   `.claude/million/w3/G.progress` before deciding whether to restart it.
+3. `owner-items.md` now has **three** live items the owner can act on, and they
+   are the highest-leverage thing in the repo: area L's `packs.is_public`
+   migration (the public library ships dark without it), area M's one-line
+   `funnel_events` CHECK (the signed-out press on `/upgrade` is refused and
+   stays uncounted), and area U's support-address decision. Area P's VAPID block
+   is deliberately **optional** — push works with zero pastes.
+4. Then run the re-audit loop the owner asked for: **"what's still stopping it
+   from being a millionaire website"**, as Wave 4. The unimplemented findings
+   carried forward are MONEY M1, M4–M9; GROWTH G1, G3–G6; RETURN N2–N7; TRUST
+   U2–U8 — U9 is now answered (see Session 7) and U1 item 1 shipped as
+   `/example`.
+
+### Cheap tricks this marathon has earned
+
+- **Check a production column with no credentials.** PostgREST validates the
+  select list against the schema cache *before* RLS, so with only the
+  publishable key: `?select=<column>` returning `200 []` means the column
+  exists; a column that does not exist returns `400` with code `42703`. Confirm
+  you are pointed at production by grepping the live bundle
+  (`stydra.xyz/reset-password`) for the project ref — Vercel masks env values.
+- **Count the dictionary keys inline.** There is no `scratchpad/keycount.sh`:
+  ```
+  npx tsx -e 'import("./lib/i18n/dictionaries/en").then(m=>{const l=(o)=>Object.values(o).reduce((n,v)=>n+(typeof v==="object"&&v!==null?l(v):1),0);console.log(l(m.default))})'
+  ```
+- **Read the build's page count honestly.** Carriage returns overwrite the
+  `(N/N)` line: `npm run build 2>&1 | tr '\r' '\n' | grep -E "Compiled successfully|\([0-9]+/[0-9]+\)|Failed|Error"`.
+- **Never `git commit -a` mid-wave.** It sweeps in whatever other agents have
+  left modified; that is how `96da31a` got a subject that under-describes it.
 
 ### The hard constraint that shapes every wave
 
