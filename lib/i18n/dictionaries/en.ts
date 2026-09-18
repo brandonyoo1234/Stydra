@@ -1183,6 +1183,7 @@ const en = {
     billingYearly: "Yearly",
     yearlyNote: "{total} billed once a year — save {percent}%",
     freeStrip: "You’re on Free: {packs} study packs a month, {cards} flashcards each.",
+    freeStripOut: "Free: {packs} study packs a month, {cards} flashcards each — and your first pack is {first} cards.",
     payer: {
       copy: "Copy the payment link",
       copied: "Payment link copied",

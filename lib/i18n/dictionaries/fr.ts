@@ -968,6 +968,7 @@ const fr: Dictionary = {
     billingYearly: "Annuel",
     yearlyNote: "{total} facturés une fois par an — économisez {percent} %",
     freeStrip: "Vous êtes sur Free : {packs} packs d’étude par mois, {cards} cartes chacun.",
+    freeStripOut: "Free : {packs} packs d’étude par mois, {cards} cartes chacun ; votre premier pack en compte {first}.",
     payer: {
       copy: "Copier le lien de paiement",
       copied: "Lien de paiement copié",
