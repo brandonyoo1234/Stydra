@@ -174,3 +174,70 @@ Wave 1 batch 2 one below — one paste, not two.)*
 
   To undo: `alter table public.packs drop column source_text;`. The app returns
   to the fallback on its own, with no deploy.
+
+## packs.is_public — let a student put a pack on /library themselves
+
+  SQL, whenever you want it. Nothing waits on it:
+
+    alter table public.packs add column is_public boolean not null default false;
+    create index if not exists packs_is_public_idx on public.packs (is_public) where is_public;
+
+  No policy change is needed: the owner's own UPDATE on `packs` is already
+  allowed under RLS, and the share page reads with the service role.
+
+  What it is for. /library ships today with nothing on it, and that is not a
+  bug — the shelf is a code constant in `lib/public-library.ts` and the
+  constant is empty because no pack on this service has an owner who was ever
+  asked whether it may be published. The FAQ on the homepage promises the
+  opposite in ten languages ("packs you choose to share are visible only to
+  the people you share them with"), pressing Share mints a link for a group
+  chat and not a publication, and there is no column where a yes could have
+  been recorded — a select naming `packs.is_public` comes back `42703 column
+  packs.is_public does not exist`. This column is the place to record one.
+
+  You do not need it to seed the shelf. The first entries should be your own
+  packs, by hand: make a share link the normal way, then add to `CURATED` in
+  `lib/public-library.ts`
+
+    { shareId: "<the id in the share URL>", title: "…", blurb: "…", updated: "2026-09-18" },
+
+  and deploy. The title and blurb are written by whoever is choosing, not read
+  off the row, because `packs.title` is model output and this is the one page
+  with no person in front of it. Adding one entry makes that pack indexable,
+  makes /library indexable, and puts both URLs in the sitemap. Three good
+  packs beat forty.
+
+  What the column buys on top of that: other people's packs, without you
+  reading and listing each one. The opt-in UI is NOT built — this is the
+  sketch for whoever builds it.
+
+    - Where: the share panel on app/pack/[id]/page.tsx, under the copy-link
+      row, visible only to the pack's owner and only when a share link exists.
+    - The control: a checkbox, "List this pack on Stydra's public library",
+      with the hint "Anyone can find it from Google. Your name is not shown."
+      Unchecked is the only correct default, and the first time it is checked
+      it should confirm once, in words, that this publishes the notes in it.
+    - Probe, do not assume: read `is_public` in its own small select after the
+      pack loads, and on 42703 / PGRST204 hide the checkbox for the session.
+      Never add the column to the main pack select — every pack page would
+      break in the window before you run the SQL.
+    - Writing it is an ordinary owner UPDATE on that row; no new API route and
+      no new error code.
+    - `/library` and the share page should then list the union of `CURATED`
+      and the rows where `is_public` is true, still subject to the eight-card
+      minimum, and the sitemap becomes a cached async read rather than the
+      constant it is today.
+
+  One thing to change at the same time, and it is not code: `faq.a5` in all
+  ten dictionaries currently says a shared pack is "visible only to the people
+  you share them with". The moment a student can publish one, that sentence
+  needs a clause — something like "unless you list it in the public library" —
+  or the app is promising something it no longer does.
+
+  What happens if you never run it: nothing at all. No code reads the column
+  today. /library stays on its empty state, every share link keeps the
+  `index: false, follow: true` head it has always had, and the sitemap is what
+  it is now.
+
+  To undo: `alter table public.packs drop column is_public;` — and take any
+  entries out of `CURATED` if you seeded it by hand.
