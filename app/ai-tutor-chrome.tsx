@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { packIdFrom } from "@/lib/pack-id";
 import { loadSupabase, loadAuthHeaders } from "@/lib/supabase-lazy";
 import { S } from "@/lib/theme-tokens";
 import { Icon } from "@/components/Icon";
@@ -307,6 +309,20 @@ function useAITutor() {
   const { locale, t } = useI18n();
 
   /**
+   * The pack the student is looking at, if they are looking at one.
+   *
+   * This panel follows them around the whole app and sends their library, so
+   * unlike /voice-tutor it has no "chosen pack" — but /pack/[id] is a screen
+   * about exactly one, and a question typed in here from there is nearly
+   * always about it. The id lets `/api/chat` ground the answer in the document
+   * that pack was built from; off a pack screen it is null and the tutor is
+   * the one it has always been. The path is the whole state, so it is derived
+   * at the send rather than stored.
+   */
+  const pathname = usePathname();
+  const onPackId = packIdFrom(/^\/pack\/([^/]+)/.exec(pathname ?? "")?.[1] ?? "");
+
+  /**
    * One send at a time — see lib/single-flight.ts. `loading` is state, so
    * pressing send twice quickly asks the same question twice; both replies
    * then land in the transcript, and the second was answered without the first
@@ -461,7 +477,7 @@ function useAITutor() {
         // cards per pack. Shipping the user's entire library on every single
         // turn was hundreds of KB of upload and input tokens per message, all
         // of which the server then threw away.
-        body: JSON.stringify({ message: text, packs: trimPacksForTutor(library, turnQuery(text, history)), history, language: locale }),
+        body: JSON.stringify({ message: text, packs: trimPacksForTutor(library, turnQuery(text, history)), history, language: locale, ...(onPackId !== null && { packId: onPackId }) }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       // The route counts a turn the moment it accepts it, so from here the
       // meter is one behind until something tells it. A refusal was never

@@ -766,6 +766,10 @@ function VoiceTutorInner() {
           body: JSON.stringify({
             message: userText,
             packs: chosen ? [{ id: chosen.id, title: chosen.title, flashcards: cardsFor(asked, cards, TUTOR_CARDS_PER_PACK) }] : [],
+            // The pack by id as well as by its cards: the route looks up the
+            // document this pack was made from and answers out of that when
+            // there is one. Undefined on General, which JSON.stringify drops.
+            packId: chosen?.id,
             history,
             voiceMode: true,
             lectureMode: lectureModeRef.current,
