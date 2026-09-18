@@ -1266,6 +1266,7 @@ const fr: Dictionary = {
     perfectRun: "Parcours parfait — vous connaissiez toutes les cartes. 🔥",
     studyAgain: "Réviser à nouveau",
     done: "Terminé",
+    doneSeeToday: "Terminer — voir le plan du jour",
     question: "Question",
     answer: "Réponse",
     tapToFlip: "Touchez pour retourner",

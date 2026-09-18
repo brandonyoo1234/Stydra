@@ -1228,6 +1228,7 @@ const ja: Dictionary = {
     perfectRun: "完璧な一巡——すべてのカードを分かっていました。🔥",
     studyAgain: "もう一度学ぶ",
     done: "完了",
+    doneSeeToday: "完了——今日のプランを見る",
     question: "問題",
     answer: "答え",
     tapToFlip: "タップしてめくる",

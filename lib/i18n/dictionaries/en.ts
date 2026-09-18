@@ -1530,6 +1530,7 @@ const en = {
     perfectRun: "Perfect run — you knew every card. 🔥",
     studyAgain: "Study again",
     done: "Done",
+    doneSeeToday: "Done — see today’s plan",
     question: "Question",
     answer: "Answer",
     tapToFlip: "Tap to flip",

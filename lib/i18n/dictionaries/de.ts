@@ -1262,6 +1262,7 @@ const de: Dictionary = {
     perfectRun: "Perfekter Durchlauf — du wusstest jede Karte. 🔥",
     studyAgain: "Erneut lernen",
     done: "Fertig",
+    doneSeeToday: "Fertig — Tagesplan ansehen",
     question: "Frage",
     answer: "Antwort",
     tapToFlip: "Zum Umdrehen antippen",

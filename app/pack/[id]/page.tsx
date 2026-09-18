@@ -586,20 +586,42 @@ function StudyMode({
                 twenty-five is not a perfect run, it is a tenth of one, so the
                 paused panel says nothing rather than something congratulatory
                 and false. */}
+            {/* Where Done goes, and why the two panels disagree about it.
+                Closing to the pack page is closing to a list of cards. `/` is
+                the only screen in the app that says tomorrow is different —
+                the due hero counts the cards waiting, and with nothing due it
+                says so in words — and the first session never reaches it:
+                signup lands on /onboarding, onboarding pushes /upload, and the
+                upload banner links straight into this pack.
+
+                So the paused panel's Done goes there and says so in its label,
+                because a button that navigates without announcing it is a
+                button that lost somebody's place. The finished panel's does
+                not: that student earned "Study again" and the return date
+                under it, and bouncing them off the pack would take away the
+                screen they chose. `onExit` still runs on the way out — `/`
+                loads its own bundle behind a spinner, and an overlay sitting
+                there looking untapped reads as a dead button.
+
+                And the first button is "Keep studying", never "Study again":
+                nothing has ended, and it returns to the card they were on with
+                the session's ratings intact, which `restart` would throw
+                away. */}
             <div className="mt-7 flex gap-3 justify-center">
               {allDone ? (
                 <button onClick={restart}
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.studyAgain")}</button>
               ) : (
-                /* Not "Study again" — nothing has ended. This returns to the
-                   card they were on with the session's ratings intact, which
-                   `restart` would throw away. */
                 <button onClick={() => setPaused(false)}
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
               )}
-              {/* `onExit`, never `exit`: from this panel, Done leaves. */}
-              <button onClick={onExit}
-                className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
+              {allDone ? (
+                <button onClick={onExit}
+                  className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
+              ) : (
+                <Link href="/" onClick={onExit}
+                  className="btn-ghost px-5 py-2.5 text-sm">{t("pack.doneSeeToday")}</Link>
+              )}
             </div>
             {/* Between the buttons and the price: the student has just rated
                 cards, so this is the moment the schedule they made is real and

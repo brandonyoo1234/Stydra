@@ -1256,6 +1256,7 @@ const hi: Dictionary = {
     perfectRun: "बेहतरीन दौर — आप हर कार्ड जानते थे। 🔥",
     studyAgain: "फिर से पढ़ें",
     done: "पूर्ण",
+    doneSeeToday: "पूर्ण — आज की योजना देखें",
     question: "प्रश्न",
     answer: "उत्तर",
     tapToFlip: "पलटने के लिए टैप करें",

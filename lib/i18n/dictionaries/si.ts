@@ -1268,6 +1268,7 @@ const si: Dictionary = {
     perfectRun: "පරිපූර්ණයි — ඔබ සෑම කාඩ්පතක්ම දැන සිටියා. 🔥",
     studyAgain: "නැවත අධ්‍යයනය කරන්න",
     done: "අවසන්",
+    doneSeeToday: "අවසන් — අදට සැලසුම බලන්න",
     question: "ප්‍රශ්නය",
     answer: "පිළිතුර",
     tapToFlip: "පෙරළීමට තට්ටු කරන්න",

@@ -1263,6 +1263,7 @@ const pt: Dictionary = {
     perfectRun: "Rodada perfeita — você sabia todos os cartões. 🔥",
     studyAgain: "Estudar de novo",
     done: "Concluído",
+    doneSeeToday: "Concluído — ver o plano de hoje",
     question: "Pergunta",
     answer: "Resposta",
     tapToFlip: "Toque para virar",

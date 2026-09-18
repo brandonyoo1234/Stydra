@@ -1226,6 +1226,7 @@ const zh: Dictionary = {
     perfectRun: "完美一轮——你掌握了每张卡。🔥",
     studyAgain: "再学一次",
     done: "完成",
+    doneSeeToday: "完成——查看今天的计划",
     question: "问题",
     answer: "答案",
     tapToFlip: "点击翻转",

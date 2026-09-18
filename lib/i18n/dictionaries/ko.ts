@@ -1353,6 +1353,7 @@ const ko: Dictionary = {
     perfectRun: "완벽했어요 — 모든 카드를 알고 있었습니다. 🔥",
     studyAgain: "다시 공부하기",
     done: "완료",
+    doneSeeToday: "완료 — 오늘의 플랜 보기",
     question: "질문",
     answer: "답",
     tapToFlip: "눌러서 뒤집기",
