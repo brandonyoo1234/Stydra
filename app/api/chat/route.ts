@@ -16,6 +16,8 @@ import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { arrayItems, displayText, objectFields, readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
 import { replayableHistory } from "@/lib/tutor-history";
+import { readSourceText, requestPackId } from "@/lib/pack-source";
+import { adminClient } from "@/lib/supabase-admin";
 
 /**
  * The answer is going to a speech synthesiser, not a screen.
@@ -39,6 +41,20 @@ const SPOKEN = `SPOKEN ANSWER: this reply is read aloud, not displayed. Write pl
  * "or say next to continue" with nothing to continue.
  */
 const LECTURE = `LECTURE MODE: you are giving a spoken lecture, not a back-and-forth. Teach ONE concept per turn, in three or four sentences, picking up from where your previous turn stopped. End each turn by inviting the student to ask about it or to move on to the next concept — in your own words, in the language you are writing in. Do not ask them to explain the concept back to you; that rule is for the conversational tutor and does not apply here.`;
+
+/**
+ * How much of a pack's source document one turn carries.
+ *
+ * Not `MAX_NOTES_CHARS`: unlike the quiz, which builds one prompt and is done,
+ * this system block is re-sent on every turn of a conversation, so its size is
+ * multiplied by the length of the session. Twenty thousand characters is
+ * roughly a forty-minute lecture — enough that "what did the notes say about X"
+ * has an answer for most packs — at about a twentieth of the input bound the
+ * route already accepts for packs. A longer document is cut here and the cards
+ * still cover the rest of it, which is exactly the state the tutor is in today
+ * for every pack.
+ */
+const SOURCE_PER_TURN_CHARS = 20_000;
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -128,6 +144,31 @@ export async function POST(req: Request) {
     ? packSummaries.join("\n\n")
     : "No packs loaded yet.";
 
+  // The document behind the pack the student is on, when the client named one
+  // and the database has somewhere to have kept it. Everything else — no
+  // `packId`, someone else's pack, a pack made before the column existed, no
+  // column at all — is null, and null is the tutor exactly as it answers
+  // today: from fifteen cards a pack. See lib/pack-source.ts.
+  //
+  // In its own `try` because this runs after the turn has been counted, and the
+  // document is an extra rather than the answer: a database that is slow or
+  // down at this moment should cost the student the grounding, not the turn.
+  // The read answers `{ error }` for everything PostgREST can name, so what
+  // this catches is the layer underneath — a socket, a DNS failure, an abort —
+  // and the tutor answers from the cards. See tests/escaped-throw.test.ts.
+  let source: string | null = null;
+  try {
+    const packId = requestPackId(body.packId);
+    if (packId !== null) {
+      source = await readSourceText(() => adminClient("chat"), packId, user.id, SOURCE_PER_TURN_CHARS);
+    }
+  } catch (err) {
+    console.error("[chat] the source notes could not be read", err);
+  }
+  const sourceNote = source
+    ? `THE STUDENT'S OWN DOCUMENT — this is the material the pack they are looking at was made from. Answer from it first and quote it when a phrase of theirs is the clearest way to say something. The flashcards above are a summary of it; where the two seem to differ, the document is what they studied. If the answer genuinely isn't in here, say so and then answer from what you know.\n${source}`
+    : "";
+
   // Through `replayableHistory`, which is the narrowing the clients already do
   // in lib/tutor-history.ts — this route is reachable without them, and what
   // `history` held went into the provider payload verbatim. `checkCards`
@@ -184,6 +225,7 @@ RULES:
 
 The student's study packs:
 ${packsContext}${[
+          sourceNote,
           // `=== true` rather than truthiness: these arrive from a request body,
           // so "yes" and 1 are values a caller can send, and neither means the
           // client on the other end is the voice screen.

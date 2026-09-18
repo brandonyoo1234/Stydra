@@ -273,7 +273,11 @@ function QuizScreen({ id }: { id: string }) {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ flashcards: source, title: pack.title, language: locale }),
+        // `packId` so the route can look for the notes this pack was built
+        // from and write the quiz out of the document rather than out of its
+        // summary. It is read server-side against this account — nothing on
+        // this screen knows or needs to know whether there are any.
+        body: JSON.stringify({ flashcards: source, title: pack.title, language: locale, packId: pack.id }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ questions?: Question[] }>(response);
       if (!r.ok) {

@@ -34,6 +34,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { track } from "@/lib/pixel-boot";
 import { trackFirstPack } from "@/lib/first-pack";
+import { saveSourceText } from "@/lib/pack-source";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
@@ -883,6 +884,11 @@ function UploadForm() {
           // the first render after a generation finds content that matches no
           // stamp at all and writes the pack straight back over itself.
           written.current = stamp(pack);
+          // The lecture this pack was made from, kept so the quiz and the
+          // tutor can answer out of it later. Not awaited and never reported:
+          // the pack is saved, the screen says so, and on a database without
+          // `packs.source_text` this does nothing at all. See lib/pack-source.ts.
+          void saveSourceText(supabase, savedData.id, uid, notes);
         }
       }
     } catch (err) {
@@ -1068,6 +1074,9 @@ function UploadForm() {
         trackFirstPack(uid);
         if (draftCarried) clearPendingNotes();
         written.current = stamp(row);
+        // Same as the first save path: the notes are still in the box, and
+        // this is the row they belong to.
+        void saveSourceText(supabase, savedData.id, uid, notes);
       }
     } catch (e) {
       // The last chance at keeping a pack that has already been paid for in
