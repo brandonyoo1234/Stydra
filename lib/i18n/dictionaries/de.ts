@@ -58,6 +58,10 @@ const de: Dictionary = {
     getTheApp: "Hol dir die App",
     iosHint: "Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
     installHint: "Leg Stydra auf den Startbildschirm – deine fälligen Karten sind dann nur einen Tipp entfernt.",
+    remindMe: "Ans Wiederholen erinnern",
+    remindersOn: "Erinnerungen an",
+    remindNotNow: "Jetzt nicht",
+    remindBlocked: "Benachrichtigungen sind in deinen Browser-Einstellungen blockiert.",
     install: "Installieren",
   },
   nav: {
@@ -1590,6 +1594,10 @@ const de: Dictionary = {
     noPackLine: "Füg eine Seite Notizen ein oder fotografier sie, und Stydra schreibt die Karten und plant die Wiederholungen für dich.",
     noPackCta: "Erstes Paket erstellen →",
     noPackWhy: "Du bekommst das einmal, weil du dich bei Stydra angemeldet und noch kein Paket erstellt hast.",
+    pushDueBody: "Fünf Minuten jetzt, dann sitzen sie.",
+    pushStreakTitle: "Deine {streak}-Tage-Serie endet heute Abend",
+    pushStreakBody: "Eine kurze Wiederholung hält sie am Leben.",
+    pushNoPackBody: "Füg eine Seite Notizen ein – Stydra schreibt die Karten.",
   },
   unsub: {
     invalidTitle: "Ungültiger Link",

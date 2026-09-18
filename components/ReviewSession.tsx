@@ -12,6 +12,7 @@ import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { Confetti } from "@/components/Confetti";
+import { PushAsk } from "@/components/PushAsk";
 import { useI18n } from "@/app/language-provider";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { START, flipCard, rateCard, sessionProgress, type SessionState } from "@/lib/review-session";
@@ -394,6 +395,12 @@ export function ReviewSession({
               <p className="label mt-0.5">{t("review.mastered")}</p>
             </div>
           </div>
+          {/* The one ask this app makes for notification permission, and the
+              only moment it makes sense: the session is over, the cards have a
+              next date, and nothing else on this screen can tell them when.
+              See components/PushAsk — it draws nothing on a first load, after
+              a no, or once the browser has already answered. */}
+          <PushAsk userId={userId} className="mt-6 justify-center" />
           <a href="/dashboard" className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
             {t("review.backToDashboardArrow")}
           </a>

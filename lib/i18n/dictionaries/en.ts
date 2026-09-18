@@ -102,6 +102,12 @@ const en = {
     getTheApp: "Get the app",
     iosHint: "Tap Share, then “Add to Home Screen”.",
     installHint: "Add Stydra to your home screen and your due cards are one tap away.",
+    // The permission ask at session end. Push is the only return channel
+    // that still works, so this block is the one place it is offered.
+    remindMe: "Remind me to review",
+    remindersOn: "Reminders on",
+    remindNotNow: "Not now",
+    remindBlocked: "Notifications are blocked in your browser settings.",
     install: "Install",
   },
   nav: {
@@ -1974,6 +1980,13 @@ const en = {
     noPackLine: "Paste a page of notes or snap a photo of one, and Stydra writes the flashcards and schedules the reviews for you.",
     noPackCta: "Make my first pack →",
     noPackWhy: "You get this once, because you signed up for Stydra and haven’t made a pack yet.",
+    // Web push. The title is the same localised subject the email above
+    // uses, so these are the second line only — a notification gets one line
+    // on a lock screen and the rest is cut.
+    pushDueBody: "Five minutes now and they’re locked in.",
+    pushStreakTitle: "Your {streak}-day streak ends tonight",
+    pushStreakBody: "One quick review keeps it alive.",
+    pushNoPackBody: "Paste a page of notes and Stydra writes the cards.",
   },
   /**
    * The unsubscribe page — the last screen the reminder email leads to.

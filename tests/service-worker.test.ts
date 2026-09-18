@@ -120,6 +120,13 @@ function bootWorker(routes: Record<string, Body | "fail">) {
 
   const handlers: Record<string, (event: unknown) => void> = {};
   const flags = { claimed: false, skipped: false };
+  // What the push half of the worker does to the outside world: it shows
+  // notifications, it opens or steers windows, and it re-subscribes. None of
+  // those touch the cache, so they are recorded separately.
+  const notifications: { title: string; options: Record<string, unknown> }[] = [];
+  const opened: string[] = [];
+  const subscribed: unknown[] = [];
+  let windows: FakeClient[] = [];
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (name: string, fn: (event: unknown) => void) => {
@@ -128,9 +135,25 @@ function bootWorker(routes: Record<string, Body | "fail">) {
     skipWaiting: async () => {
       flags.skipped = true;
     },
+    registration: {
+      showNotification: async (title: string, options: Record<string, unknown>) => {
+        notifications.push({ title, options });
+      },
+      pushManager: {
+        subscribe: async (options: unknown) => {
+          subscribed.push(options);
+          return { endpoint: `${ORIGIN}/push/fresh` };
+        },
+      },
+    },
     clients: {
       claim: async () => {
         flags.claimed = true;
+      },
+      matchAll: async () => windows,
+      openWindow: async (href: string) => {
+        opened.push(href);
+        return windows[0];
       },
     },
   };
@@ -144,10 +167,51 @@ function bootWorker(routes: Record<string, Body | "fail">) {
     await waited;
   };
 
+  /** Drive one non-fetch event and wait for whatever it kept alive. */
+  const fire = async (name: string, event: Record<string, unknown>) => {
+    let waited: Promise<unknown> = Promise.resolve();
+    handlers[name]({ ...event, waitUntil: (p: Promise<unknown>) => (waited = p) });
+    await waited;
+    await settle();
+  };
+
   return {
     cacheStorage,
     requested,
     flags,
+    notifications,
+    opened,
+    subscribed,
+    /** The tabs the student has open when a notification is tapped. */
+    setWindows(list: FakeClient[]) {
+      windows = list;
+    },
+    /** A push arrives. `raw` is the wire payload; undefined means no data. */
+    push: (raw?: string) =>
+      fire("push", {
+        data:
+          raw === undefined
+            ? null
+            : {
+                json: () => JSON.parse(raw) as unknown,
+              },
+      }),
+    /** A notification is tapped. Returns whether the worker closed it. */
+    async click(data: unknown) {
+      const closed = { yes: false };
+      await fire("notificationclick", {
+        notification: {
+          data,
+          close: () => {
+            closed.yes = true;
+          },
+        },
+      });
+      return closed.yes;
+    },
+    /** The push service rotated the subscription. */
+    changeSubscription: (oldSubscription: unknown) =>
+      fire("pushsubscriptionchange", { oldSubscription }),
     install: () => run("install"),
     activate: () => run("activate"),
     /** Answer one request, then let any background write finish. */
@@ -164,6 +228,35 @@ function bootWorker(routes: Record<string, Body | "fail">) {
       return cacheStorage.caches.get(VERSION)!;
     },
   };
+}
+
+/** A tab, as `clients.matchAll` hands them over. */
+type FakeClient = {
+  url: string;
+  focused?: boolean;
+  navigatedTo?: string;
+  messages?: unknown[];
+  focus?: () => Promise<FakeClient>;
+  navigate?: (href: string) => Promise<FakeClient>;
+  postMessage?: (message: unknown) => void;
+};
+
+/** A window client that records what the worker did to it. */
+function fakeClient(url: string, can: { navigate?: boolean } = {}): FakeClient {
+  const client: FakeClient = { url, focused: false, messages: [] };
+  client.focus = async () => {
+    client.focused = true;
+    return client;
+  };
+  if (can.navigate !== false) {
+    client.navigate = async (href: string) => {
+      client.navigatedTo = href;
+      client.url = href;
+      return client;
+    };
+  }
+  client.postMessage = (message: unknown) => client.messages!.push(message);
+  return client;
 }
 
 const CHUNK = "/_next/static/chunks/main-abc123.js";
@@ -341,4 +434,87 @@ test("a failed asset response is not stored as if it were the file", async () =>
   await sw.install();
   await sw.fire(`${ORIGIN}/_next/static/chunks/late.js`);
   assert.equal(await sw.cache().match(`${ORIGIN}/_next/static/chunks/late.js`), undefined);
+});
+
+// ── push ──────────────────────────────────────────────────────────────────
+test("a push shows the notification it was sent", async () => {
+  const sw = bootWorker(BASE);
+  await sw.push(JSON.stringify({ title: "3 cards due", body: "Five minutes.", url: "/review?x=1", tag: "stydra-due" }));
+  assert.equal(sw.notifications.length, 1);
+  const shown = sw.notifications[0];
+  assert.equal(shown.title, "3 cards due");
+  assert.equal(shown.options.body, "Five minutes.");
+  assert.equal(shown.options.tag, "stydra-due");
+  assert.deepEqual(shown.options.data, { url: "/review?x=1" });
+});
+
+test("a push with nothing readable in it still shows something", async () => {
+  // The browsers enforce this: a push event that shows no notification gets
+  // the site a "this site was updated in the background" notice of the
+  // browser's own, and enough of those cost the site its permission. So the
+  // fallback is not politeness, it is the rule.
+  for (const payload of [undefined, "not json", JSON.stringify({ title: 42 }), JSON.stringify(null)]) {
+    const sw = bootWorker(BASE);
+    await sw.push(payload);
+    assert.equal(sw.notifications.length, 1, `nothing shown for ${String(payload)}`);
+    assert.equal(sw.notifications[0].title, "Stydra");
+    assert.deepEqual(sw.notifications[0].options.data, { url: "/review" });
+  }
+});
+
+// ── notificationclick ─────────────────────────────────────────────────────
+test("tapping a reminder with no tab open opens one", async () => {
+  const sw = bootWorker(BASE);
+  const closed = await sw.click({ url: "/review" });
+  assert.equal(closed, true, "an uncleared notification sits on the lock screen");
+  assert.deepEqual(sw.opened, [`${ORIGIN}/review`]);
+});
+
+test("tapping a reminder steers the tab that is already open", async () => {
+  // Every reminder stacking a new tab is how a student ends up with nine of
+  // them, and a focused tab sitting on /dashboard is not the review they
+  // tapped — so the open one is navigated, not just focused.
+  const sw = bootWorker(BASE);
+  const tab = fakeClient(`${ORIGIN}/dashboard`);
+  sw.setWindows([tab]);
+  await sw.click({ url: "/review" });
+  assert.deepEqual(sw.opened, [], "a new window on top of the open one");
+  assert.equal(tab.navigatedTo, `${ORIGIN}/review`);
+  assert.equal(tab.focused, true);
+});
+
+test("a click URL from another origin opens /review instead", async () => {
+  // The URL arrives over the wire. Whatever a push service or a bad payload
+  // hands this worker, the only thing it will open is this app.
+  const sw = bootWorker(BASE);
+  for (const url of ["https://evil.example/steal", "javascript:alert(1)", 42, null]) {
+    sw.opened.length = 0;
+    await sw.click({ url });
+    assert.deepEqual(sw.opened, [`${ORIGIN}/review`], `opened ${String(url)}`);
+  }
+});
+
+// ── pushsubscriptionchange ────────────────────────────────────────────────
+test("a rotated subscription is remade and the open page is told", async () => {
+  // The worker cannot POST the new endpoint itself — /api/push/subscribe wants
+  // a bearer token, which lives in the page. So it re-subscribes with the same
+  // application server key and hands the page the job.
+  const sw = bootWorker(BASE);
+  const tab = fakeClient(`${ORIGIN}/dashboard`);
+  sw.setWindows([tab]);
+  await sw.changeSubscription({ options: { userVisibleOnly: true, applicationServerKey: "key-bytes" } });
+  assert.deepEqual(sw.subscribed, [{ userVisibleOnly: true, applicationServerKey: "key-bytes" }]);
+  assert.deepEqual(tab.messages, [{ type: "stydra-push-resubscribe" }]);
+});
+
+test("a rotation with no old subscription is survived", async () => {
+  // Safari fires this event with no `oldSubscription`. Subscribing without an
+  // application server key throws, and a throw here would take the message to
+  // the page with it — so the message is sent either way.
+  const sw = bootWorker(BASE);
+  const tab = fakeClient(`${ORIGIN}/review`);
+  sw.setWindows([tab]);
+  await sw.changeSubscription(null);
+  assert.deepEqual(sw.subscribed, []);
+  assert.deepEqual(tab.messages, [{ type: "stydra-push-resubscribe" }]);
 });

@@ -1,0 +1,278 @@
+import { fetchWithDeadline } from "@/lib/fetch-deadline";
+import { browserTimeZone } from "@/lib/i18n/format";
+import { getAuthHeaders } from "@/lib/supabase";
+import { scopedKey } from "@/lib/user-scope";
+
+/**
+ * The browser half of web push: what this device can do, and doing it.
+ *
+ * Kept out of the components so the decisions are testable — every branch that
+ * matters here is a pure function of what the browser reports, and the parts
+ * that are not (subscribe, POST) are three lines each.
+ */
+
+/**
+ * All three of these are bases for `scopedKey`, never keys themselves.
+ *
+ * A browser holds one push subscription per origin, so the endpoint really is
+ * the device's — but *which account claimed it* is not, and that is what these
+ * record. On a school computer the second student to sign in has a browser
+ * that is already subscribed and a server that has never heard of them: with
+ * an unscoped mark, `syncPush` sees everything in step and posts nothing, so
+ * they get no reminders and the first student keeps getting theirs on a
+ * machine they have walked away from. Scoped, the second sign-in looks like a
+ * device that has never subscribed, which is exactly what it is for them.
+ */
+
+/** The VAPID key this account's subscription on this device was created with. */
+export const PUSH_KEY_STORAGE = "stydra-push-key";
+
+/** The endpoint last accepted by /api/push/subscribe, so a rotation is visible. */
+export const PUSH_ENDPOINT_STORAGE = "stydra-push-endpoint";
+
+/** Set when the student says no to the ask. The next account has not been asked. */
+export const PUSH_DISMISS_KEY = "stydra-push-dismissed";
+
+/** Posted by the service worker when the push service rotated the subscription. */
+export const PUSH_RESUBSCRIBE_MESSAGE = "stydra-push-resubscribe";
+
+export type PushSupport =
+  /** No push here at all — nothing to offer. */
+  | "unsupported"
+  /** iOS: push exists, but only once the app is on the home screen. */
+  | "ios-install-first"
+  /** The student already said no to the browser. Only they can undo that. */
+  | "denied"
+  /** Can be asked. */
+  | "ready"
+  /** Already granted. */
+  | "on";
+
+export type PushEnvironment = {
+  hasServiceWorker: boolean;
+  hasPushManager: boolean;
+  hasNotification: boolean;
+  permission: NotificationPermission | null;
+  ios: boolean;
+  standalone: boolean;
+};
+
+/**
+ * The verdict, from what the browser reports. Pure; `pushSupport()` feeds it.
+ *
+ * The iOS branch is the one worth spelling out. Safari has supported web push
+ * since 16.4, but *only* for a site added to the home screen — in the browser
+ * tab `window.PushManager` does not exist at all. So on an iPhone, "no push
+ * here" and "push after you install" look identical from feature detection
+ * alone, and telling those students "your browser doesn't support reminders"
+ * would be false and would cost us the one return channel that works. The
+ * check has to come before the generic unsupported answer, not after it.
+ */
+export function pushSupportFrom(env: PushEnvironment): PushSupport {
+  const capable = env.hasServiceWorker && env.hasPushManager && env.hasNotification;
+  if (!capable) {
+    return env.ios && !env.standalone ? "ios-install-first" : "unsupported";
+  }
+  if (env.permission === "denied") return "denied";
+  if (env.permission === "granted") return "on";
+  return "ready";
+}
+
+function standaloneNow(): boolean {
+  try {
+    if (typeof window === "undefined") return false;
+    const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone;
+    return iosStandalone === true || window.matchMedia("(display-mode: standalone)").matches;
+  } catch {
+    return false;
+  }
+}
+
+/** What this browser, right now, can do about push. */
+export function pushSupport(): PushSupport {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return "unsupported";
+  return pushSupportFrom({
+    hasServiceWorker: "serviceWorker" in navigator,
+    hasPushManager: "PushManager" in window,
+    hasNotification: "Notification" in window,
+    permission: "Notification" in window ? Notification.permission : null,
+    ios: /iphone|ipad|ipod/i.test(navigator.userAgent),
+    standalone: standaloneNow(),
+  });
+}
+
+/**
+ * base64url VAPID key → the bytes `pushManager.subscribe` wants.
+ *
+ * `applicationServerKey` takes a BufferSource and rejects a string in most
+ * browsers, so this conversion is not optional. Exported because it is the one
+ * piece of arithmetic in this file and a wrong padding length fails at
+ * subscribe time on a real device, which is the most expensive place to find it.
+ */
+export function vapidKeyBytes(base64url: string): Uint8Array<ArrayBuffer> {
+  const padded = base64url.replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+function readLocal(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // private mode
+  }
+}
+
+function writeLocal(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode — the ask comes back, which is the harmless way to be wrong */
+  }
+}
+
+/**
+ * True once the student has said no.
+ *
+ * Permanent, unlike the install banner's seven-day window, and for the reason
+ * that window exists: that banner was being asked at the wrong moment, so a
+ * dismissal there was not really an answer. This one is only ever shown after
+ * a finished session, which is the moment the question makes sense — so a no
+ * here is a real no, and asking again would be nagging. Settings still has the
+ * reminders switch for anyone who changes their mind.
+ */
+export function pushDismissed(userId: string | null | undefined): boolean {
+  const dismissStore = scopedKey(PUSH_DISMISS_KEY, userId);
+  return !!(dismissStore && readLocal(dismissStore));
+}
+
+export function rememberPushDismissed(userId: string | null | undefined): void {
+  const dismissStore = scopedKey(PUSH_DISMISS_KEY, userId);
+  if (dismissStore) writeLocal(dismissStore, "1");
+}
+
+/** The server's public key, or null when this deployment cannot push. */
+async function servedKey(): Promise<string | null> {
+  try {
+    const res = await fetchWithDeadline("/api/push/key", { headers: await getAuthHeaders() });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { key?: string | null };
+    return typeof body.key === "string" && body.key ? body.key : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postSubscription(sub: PushSubscription, key: string, userId: string): Promise<boolean> {
+  const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
+  try {
+    const res = await fetchWithDeadline("/api/push/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+      body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys, tz: browserTimeZone() }),
+    });
+    if (!res.ok) return false;
+  } catch {
+    return false;
+  }
+  const keyStore = scopedKey(PUSH_KEY_STORAGE, userId);
+  const endpointStore = scopedKey(PUSH_ENDPOINT_STORAGE, userId);
+  if (keyStore) writeLocal(keyStore, key);
+  if (endpointStore) writeLocal(endpointStore, sub.endpoint);
+  return true;
+}
+
+export type EnableResult = "on" | "denied" | "unavailable";
+
+/**
+ * Ask for permission and subscribe. Must be called from a click.
+ *
+ * `Notification.requestPermission()` outside a user gesture is ignored by
+ * Safari and is on its way to being ignored everywhere else, and a permission
+ * prompt nobody asked for is the fastest way to a permanent "denied" — which
+ * only the student can undo, in browser settings they will never open.
+ */
+export async function enablePush(userId: string): Promise<EnableResult> {
+  const keyStore = scopedKey(PUSH_KEY_STORAGE, userId);
+  if (!keyStore) return "unavailable";
+  const key = await servedKey();
+  if (!key) return "unavailable";
+
+  let permission: NotificationPermission;
+  try {
+    permission = await Notification.requestPermission();
+  } catch {
+    return "unavailable";
+  }
+  if (permission !== "granted") return "denied";
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    // A subscription made with a different VAPID key cannot be re-signed; it
+    // has to be torn down and made again. That is what happens the first time
+    // the owner sets VAPID_* on a device that had already subscribed.
+    const mine = readLocal(keyStore) === key;
+    if (existing && !mine) await existing.unsubscribe();
+    const sub =
+      existing && mine
+        ? existing
+        : await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: vapidKeyBytes(key),
+          });
+    return (await postSubscription(sub, key, userId)) ? "on" : "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/**
+ * Put the server back in step with this device, silently.
+ *
+ * Three things drift: the push service rotates an endpoint (the worker's
+ * `pushsubscriptionchange`, which cannot POST because the bearer token lives
+ * in the page), a POST failed while offline, or the VAPID key changed. All
+ * three end the same way — the server holds an endpoint that is no longer this
+ * device's, and the student's reminders quietly stop. Cheap enough to call on
+ * every completion screen: with nothing to fix it is two local reads and one
+ * conditional request.
+ *
+ * Never asks for permission. If it was never granted there is nothing to sync.
+ */
+export async function syncPush(userId: string | null | undefined): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (!("serviceWorker" in navigator)) return;
+
+  const keyStore = scopedKey(PUSH_KEY_STORAGE, userId);
+  const endpointStore = scopedKey(PUSH_ENDPOINT_STORAGE, userId);
+  if (!keyStore || !endpointStore || !userId) return;
+
+  const key = await servedKey();
+  if (!key) return;
+
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    const storedKey = readLocal(keyStore);
+
+    if (existing && storedKey === key && existing.endpoint === readLocal(endpointStore)) {
+      return; // in step
+    }
+    if (existing && storedKey !== null && storedKey !== key) await existing.unsubscribe();
+
+    const fresh =
+      existing && (storedKey === null || storedKey === key)
+        ? existing
+        : await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: vapidKeyBytes(key),
+          });
+    await postSubscription(fresh, key, userId);
+  } catch {
+    /* next completion screen tries again */
+  }
+}

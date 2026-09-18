@@ -236,7 +236,7 @@ export async function buildSubject(ctx: ReminderCtx): Promise<string> {
 }
 
 /** Which message a link came out of. `utm_campaign`, and the names are the log. */
-export type ReminderCampaign = "due" | "exam" | "activation" | "nopack";
+export type ReminderCampaign = "due" | "exam" | "activation" | "nopack" | "streak";
 
 /**
  * Where a reminder's links point, tagged so a return can be counted.
@@ -258,9 +258,15 @@ export function reminderUrl(
   campaign: ReminderCampaign,
   opts: { medium?: "email" | "push"; packId?: number | null } = {},
 ): string {
+  const medium = opts.medium ?? "email";
   const params = new URLSearchParams({
-    utm_source: "reminder",
-    utm_medium: opts.medium ?? "email",
+    // The source follows the medium rather than being the constant "reminder".
+    // A readout that asks "where did this student come from" wants to see
+    // `push` next to `facebook` and `google`, not one bucket holding both
+    // channels with the answer hidden one column further right — and the email
+    // half keeps the name every link already sent carries.
+    utm_source: medium === "push" ? "push" : "reminder",
+    utm_medium: medium,
     utm_campaign: campaign,
   });
   if (typeof opts.packId === "number" && Number.isFinite(opts.packId)) {

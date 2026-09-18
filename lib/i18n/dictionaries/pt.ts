@@ -58,6 +58,10 @@ const pt: Dictionary = {
     getTheApp: "Baixe o app",
     iosHint: "Toque em Compartilhar e depois em “Adicionar à Tela de Início”.",
     installHint: "Adicione o Stydra à sua tela de início e seus cartões pendentes ficam a um toque.",
+    remindMe: "Quero ser lembrado de revisar",
+    remindersOn: "Lembretes ativados",
+    remindNotNow: "Agora não",
+    remindBlocked: "As notificações estão bloqueadas nas configurações do seu navegador.",
     install: "Instalar",
   },
   nav: {
@@ -1588,6 +1592,10 @@ const pt: Dictionary = {
     noPackLine: "Cole uma página de anotações ou tire uma foto dela, e o Stydra escreve os cartões e agenda as revisões para você.",
     noPackCta: "Criar meu primeiro pacote →",
     noPackWhy: "Você recebe isto uma única vez, porque se cadastrou no Stydra e ainda não criou nenhum pacote.",
+    pushDueBody: "Cinco minutos agora e elas ficam na memória.",
+    pushStreakTitle: "Sua sequência de {streak} dias acaba hoje à noite",
+    pushStreakBody: "Uma revisão rápida mantém a sequência viva.",
+    pushNoPackBody: "Cole uma página de anotações e o Stydra escreve os cartões.",
   },
   unsub: {
     invalidTitle: "Link inválido",

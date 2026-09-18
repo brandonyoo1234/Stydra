@@ -2382,6 +2382,7 @@ function PackScreen({ id }: { id: string }) {
    */
   const nextSteps = userId && pack ? (
     <SessionNextSteps
+      userId={userId}
       packId={pack.id}
       packTitle={title}
       next={nextReview(cardProgress, today)}

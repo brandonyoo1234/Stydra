@@ -58,6 +58,10 @@ const es: Dictionary = {
     getTheApp: "Descarga la app",
     iosHint: "Toca Compartir y luego «Añadir a pantalla de inicio».",
     installHint: "Añade Stydra a tu pantalla de inicio y tus tarjetas pendientes estarán a un toque.",
+    remindMe: "Recordarme repasar",
+    remindersOn: "Recordatorios activados",
+    remindNotNow: "Ahora no",
+    remindBlocked: "Las notificaciones están bloqueadas en los ajustes de tu navegador.",
     install: "Instalar",
   },
   nav: {
@@ -1588,6 +1592,10 @@ const es: Dictionary = {
     noPackLine: "Pega una página de apuntes o hazle una foto, y Stydra escribe las tarjetas y programa los repasos por ti.",
     noPackCta: "Crear mi primer pack →",
     noPackWhy: "Recibes esto una sola vez, porque te registraste en Stydra y aún no has creado ningún pack.",
+    pushDueBody: "Cinco minutos ahora y se te quedan grabadas.",
+    pushStreakTitle: "Tu racha de {streak} días termina esta noche",
+    pushStreakBody: "Un repaso rápido la mantiene viva.",
+    pushNoPackBody: "Pega una página de apuntes y Stydra escribe las tarjetas.",
   },
   unsub: {
     invalidTitle: "Enlace no válido",

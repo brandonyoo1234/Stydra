@@ -52,6 +52,10 @@ const ja: Dictionary = {
     getTheApp: "アプリを入手",
     iosHint: "共有をタップして「ホーム画面に追加」を選んでください。",
     installHint: "Stydra をホーム画面に追加すれば、期限の来たカードにすぐ移れます。",
+    remindMe: "復習をリマインドする",
+    remindersOn: "リマインダーはオン",
+    remindNotNow: "あとで",
+    remindBlocked: "ブラウザの設定で通知がブロックされています。",
     install: "インストール",
   },
   nav: {
@@ -1528,6 +1532,10 @@ const ja: Dictionary = {
     noPackLine: "ノートを貼り付けるか、写真を撮るだけです。Stydraがカードを作り、復習の予定まで組みます。",
     noPackCta: "最初のパックを作る →",
     noPackWhy: "このメールは一度だけ届きます。Stydraに登録したまま、まだパックを作っていないためです。",
+    pushDueBody: "いまの5分で、しっかり定着します。",
+    pushStreakTitle: "{streak}日連続が今夜で途切れます",
+    pushStreakBody: "さっと復習すれば続きます。",
+    pushNoPackBody: "ノートを1ページ貼るだけで、Stydraがカードを作ります。",
   },
   unsub: {
     invalidTitle: "リンクが無効です",
