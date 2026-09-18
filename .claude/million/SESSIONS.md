@@ -176,6 +176,52 @@ accounts, 37 pack-makers, **25 of 37 built exactly one pack and never came
 back**, zero paying customers, and only ~12 accounts have ever seen a price.
 The bottleneck is return, not the paywall.
 
+#### Batch B landed — `million/w2b-int` (P, T, L)
+
+Step 2 of "What the next session should do" below is **done**: batch B is
+integrated and pushed. Gate on the merged tree: tsc 0, `npm run build` **81/81**
+static pages (79 + `/api/push/key` + `/api/push/subscribe`), eslint silent,
+`npm test` fail 0 / **pass 5,155**. Details are in MILLION-PLAN.md §6 under
+"Batch B status"; three things are worth carrying forward on their own.
+
+**T and L were already on `main` when this integrator started.** `f6f6c40` and
+`eec19a4`, merged by the wave-3 session running alongside this one. That was
+established with `git merge-base --is-ancestor`, and re-running the merge
+answered "Already up to date" — not inferred from a report. So `million/w2b-int`
+holds one `--no-ff` merge, of P.
+
+**`origin/main` moved under this worktree mid-session** (`f77c5b0` → `96da31a`),
+and the first symptom was a `git diff origin/main` that appeared to show a large
+unexplained deletion in `en.ts` and `ko.ts`. Nothing had been deleted: worktrees
+of one repo share `refs/remotes/`, so a concurrent `git fetch` moves the target
+of every diff in every worktree at once. The fix was to re-fetch, prove
+ancestry, `reset --hard origin/main` and re-merge. **A surprising diff against a
+shared remote-tracking ref is a stale-base symptom before it is a bug.**
+
+**The key-parity tripwire was wrong on both sides again**, exactly as in batch
+A: `main` said 1,489, P said 1,477, and the true merged leaf count was **1,497**
+— recomputed with the counter `tests/docs.test.ts` itself uses. Twice in two
+batches is a pattern. The number is not a fact either branch owns; it is a
+function of the merged tree, and the only correct resolution is to run the
+counter. (The wave-3 session's larger tree, with areas M and U in it, lands on
+1,505 for the same reason.)
+
+**Two fixes were applied at integration**, both in `lib/push-store.ts` and both
+the same species — a docstring that promised more than the code delivered.
+`patchMeta` said it "returns false rather than throwing" and the cron relies on
+that, but the two GoTrue admin calls reject from the layer underneath on a
+socket reset or DNS failure and `runPushSends` has no per-user catch: one
+unreachable account would have ended the whole night's push pass. And
+`removeSub` named a DELETE route that does not exist. **Read the caller, not the
+comment** — both were invisible to tsc, eslint and 5,155 passing tests.
+
+**Nothing in batch B needs the owner.** Push works on deploy with no table and
+no keys (subscriptions in `auth.users.app_metadata.push`, VAPID derived from
+`CRON_SECRET`). `packs.source_text` and `packs.is_public` are two optional
+pastes in `owner-items.md`, and the code is correct on both sides of either one.
+`/library` ships with an empty shelf on purpose and a test that fails if anyone
+fills it without asking an owner first.
+
 ## NEXT SESSION — paste this
 
 > Continue the Stydra $1M marathon. Read `.claude/million/SESSIONS.md` first —

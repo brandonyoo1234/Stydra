@@ -382,6 +382,89 @@ eslint silent, `npm test` fail 0 / pass 5,076.
 Not in this batch: **P, T and L are deferred to the next session** and branch
 from R, S and V respectively.
 
+#### Batch B status (merged 2026-09-18 from `million/w2b-int`)
+
+Gate on the integrated tree: tsc 0 errors, `npm run build` **81/81 static
+pages** (79 before, plus `/api/push/key` and `/api/push/subscribe`), eslint
+silent, `npm test` fail 0 / pass 5,155.
+
+T and L reached `main` ahead of this integration — `f6f6c40` and `eec19a4`,
+merged by the session running alongside this one — so `million/w2b-int` carries
+only the `--no-ff` merge of P. Both were re-verified as ancestors of
+`origin/main` with `git merge-base --is-ancestor` rather than assumed, and
+re-merging them answered "Already up to date". One conflict, in
+`HANDOFF-CONVERSION.md`, and it is the batch-A failure mode exactly: `main` said
+1,489 and P said 1,477, **neither was right**, and the true merged leaf count is
+**1,497**, recomputed with the same counter `tests/docs.test.ts` uses. Two
+branches bumping one tripwire number is now a pattern, not an accident.
+
+- **P — web push end to end. SHIPPED, and it needs nothing from the owner.**
+  The brief asked for a `push_subscriptions` table and VAPID keys pasted into
+  Vercel; neither ships, because both would have left the feature dead until
+  somebody did something. Subscriptions live in `auth.users.app_metadata.push`
+  (service-role writable, student-unwritable, and already in every `listUsers`
+  page the cron fetches, so the send half costs no extra query); the VAPID pair
+  is **derived from `CRON_SECRET`** by HKDF when the explicit env vars are
+  absent, and the cron already refuses to run without that secret. So push
+  works on deploy with zero pastes. Cap of one subscription per account,
+  because `app_metadata` rides in every access token. `/api/push/subscribe`
+  validates the endpoint against an allowlist of the three real push services
+  (suffix matches are true suffixes, so `…mozilla.com.attacker.test` fails) —
+  an authenticated SSRF is otherwise exactly what "POST to a URL the client
+  chose" means. The day 1/3/7 never-built-a-pack nudge sends over push without
+  touching `profiles.last_reminder_sent`, so a push can never decide who gets
+  an email tomorrow. Reminder links now carry `utm_source=push` for the push
+  half and keep `utm_source=reminder` for email.
+- **T — quiz and tutor grounded in the pack's source. SHIPPED DARK.** The
+  column `packs.source_text` does not exist in production, and this batch could
+  not add it. `lib/pack-source.ts` asks for it, recognises the one error that
+  means "no such column" (`42703`, or `PGRST204` from PostgREST's cached
+  schema), remembers it for the life of the process and falls back to today's
+  behaviour with no retry storm. The write is an `UPDATE` **after** the insert
+  rather than a field in it, because PostgREST refuses an entire insert that
+  names an unknown column — as a field it would have cost a student the pack
+  they spent quota on. `/api/chat` and `/api/quiz` both wrap the read in
+  try/catch and contribute `""` when there is nothing, so today's prompt bytes
+  are unchanged. One paste turns it on: see owner-items.md.
+- **L — public pack library + sitemap. SHIPPED WITH AN EMPTY SHELF, on
+  purpose.** `/library` is live and `CURATED` in `lib/public-library.ts` is
+  `[]`, with `tests/public-library.test.ts` failing the moment anything is
+  added — the tripwire reads "a pack was added to CURATED: was its owner
+  asked?". Nothing is listed because no pack on this service has an owner who
+  was ever asked: the homepage FAQ promises the opposite in ten languages,
+  pressing Share mints a group-chat link and not a publication, and a select
+  naming `packs.is_public` comes back `42703`, so there is no column where a
+  yes could have been recorded. `LIBRARY_LISTED` is one boolean driving the
+  page's robots tag, its body and its sitemap entry together, so the three can
+  never disagree; every share link that exists today keeps the `noindex` it has
+  and the sitemap is byte-identical to yesterday's. The column that would let a
+  student say yes is in owner-items.md.
+- **Fixed at integration** (both in `lib/push-store.ts`, both cases of a comment
+  being truer than its code):
+  1. `patchMeta` documented "returns false rather than throwing", and
+     `runPushSends` walks the account list with no per-user catch — but
+     `getUserById` / `updateUserById` reject from the layer under GoTrue on a
+     socket reset or DNS failure. One unreachable account would have ended the
+     whole push pass. The body is now in a `try`.
+  2. `removeSub` claimed a DELETE on `/api/push/subscribe` called it. That route
+     exports only POST; the only caller is the cron's 404/410 arm. Turning
+     reminders off is still the Settings switch, which `prefsVerdict` reads from
+     the same `profiles` row the email half reads, so one "no" silences both
+     channels.
+- **Checked by reading the code, not the reports:** the cron's auth is still the
+  single `if (!secret || !sameSecret(...)) return 401` branch, with no separate
+  answer for an unset secret, and the push pass sits after the email loop with
+  its own per-send try/catch, so it cannot kill the email half. Nothing P added
+  asks for notification permission on load — `Notification.requestPermission()`
+  is reached only from the click handler in `components/PushAsk.tsx`, which is
+  rendered only from the two session-summary screens. `stydra/vapid` and
+  `CRON_SECRET` are absent from `.next/static` in the built bundle.
+- **Owner / operator actions this batch created:** none are required. Two
+  optional pastes (`packs.source_text`, `packs.is_public`) and one set-once
+  env-var decision (`VAPID_*`) are written out in full in
+  `.claude/million/owner-items.md`. Push, `/library` and the fallback path all
+  work untouched.
+
 ### Wave 3 — depth and polish
 - Landing page length/perf (lazy below-fold), real screenshots. (live#17,
   live#19, activation#17, live#13, live#7)
@@ -436,6 +519,8 @@ share_saved per pack.
 - 2026-09-18 — Wave 1 batch 1 (A, B, E, F) merged and pushed to `main`. The first-pack-at-Pro-size note was held back until W1-D ships. Four owner/operator actions are listed under §6 "Batch 1 status". C1, C2, D and G are next.
 - 2026-09-18 — **Wave 2 batch A merged and pushed to `main`** from `million/w2a-int` (R, H, S, V; `--no-ff`, all four independent). Gate: tsc 0, build 76/76, eslint silent, `npm test` fail 0 / pass 5,076. One conflict, in `HANDOFF-CONVERSION.md`: R and H each bumped the key-parity number to a different value (1,466 vs 1,462) and **neither was right** — the true merged leaf count is **1,469**, recomputed with the same counter `tests/docs.test.ts` uses rather than taking a side. Reminder links are tagged for the first time; the exam clamp is live; the AI subject call is gone. `first_study`/`return_visit` are **dark until the owner re-runs `db/funnel-events.sql`** — the refusal is silent by construction and costs only log rows. **P, T and L are deferred to the next session and branch from `million/w2-R`, `million/w2-S` and `million/w2-V`** — those three branches are kept for that reason.
 - 2026-09-18 — **Wave 1 complete.** Batch 2 (C1, C2, D, G) plus the off-audit `million/sec-profiles` merged and pushed to `main` from `million/w1-int-2`: tsc 0 errors, build 76/76 static pages, eslint silent, `npm test` fail 0 / pass 5,000. The reverse trial ships, so the held-back Free-card note is back on both landing surfaces; /upgrade is readable signed out; Pro yearly is written and waits on one Lemon Squeezy variant; no in-flow prompt sells Max any more. Three owner actions under §6 "Batch 2 status" — **the Supabase `db/public-profiles.sql` paste is a live security hole until it is run.** Next: verify production, then re-ask the loop question and schedule Wave 2.
+
+- 2026-09-18 — **Wave 2 batch B merged and pushed to `main`** from `million/w2b-int` (P, T, L). T and L had already landed on `main` from the session running alongside this one (`f6f6c40`, `eec19a4`), proven with `git merge-base --is-ancestor` rather than assumed, so the integration branch carries only the `--no-ff` merge of P. Gate: tsc 0, build **81/81** static pages, eslint silent, `npm test` fail 0 / pass 5,155. One conflict, the same one as batch A: `HANDOFF-CONVERSION.md`'s key-parity number, 1,489 on `main` against 1,477 on P, **both wrong**; the true merged count is **1,497**, recomputed with the counter `tests/docs.test.ts` uses. Web push ships **needing nothing from the owner** — no table (subscriptions live in `auth.users.app_metadata`), no keys (the VAPID pair is derived from `CRON_SECRET`), and permission is asked only at the end of a finished session. `packs.source_text` ships **dark** behind a `42703`/`PGRST204` probe, and `/library` ships **with an empty shelf on purpose** — no pack here has an owner who was ever asked, the FAQ promises the opposite in ten languages, and `tests/public-library.test.ts` fails if anything is added to `CURATED`. Two integration fixes in `lib/push-store.ts`, both where a docstring promised more than the code did; the worse one would have ended a whole night's push pass on one unreachable account. Three optional owner items, none blocking, all in `owner-items.md`.
 
 ---
 
