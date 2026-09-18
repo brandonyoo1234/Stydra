@@ -634,18 +634,20 @@ const ko: Dictionary = {
     meta: {
       other: "플래시카드 {count}장 · 학습 가이드 · AI 퀴즈 포함",
     },
-    whatYouGet: "받게 되는 것",
-    perkAccess: "모든 플래시카드와 학습 가이드 전체 이용",
-    perkProgress: "나만의 간격 반복 진행 상황 — 따로 기록됩니다",
-    perkQuiz: "이 팩의 AI 퀴즈 모드",
-    perkSync: "소유자가 팩을 수정하면 함께 반영됩니다",
+    previewCount: {
+      other: "처음 {count}장",
+    },
+    previewMore: {
+      other: "그 밖에 {count}장 더",
+    },
+    previewRest: "참여하면 학습 가이드, AI 퀴즈, 따로 기록되는 나만의 진행 상황까지 팩 전체를 쓸 수 있습니다.",
     ownPack: "내가 만든 팩입니다",
     openPack: "팩 열기 →",
     alreadyAccess: "이미 이 팩을 이용할 수 있습니다",
     joining: "참여하는 중…",
     joinPack: "팩 참여하기",
-    signInToJoin: "로그인하고 참여하기",
-    redirectNote: "로그인하면 이 화면으로 다시 돌아옵니다",
+    joinFree: "무료 계정 만들기",
+    redirectNote: "가입이 끝나면 바로 이 팩으로 돌아옵니다",
   },
   // Public shared-pack page (/share/[share_id]) — reached by people who may
   // never have seen Stydra, so it carries its own conversion copy.

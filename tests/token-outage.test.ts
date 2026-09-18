@@ -65,13 +65,23 @@ const ROW = {
   ],
 };
 
+/** Twenty-four cards, which is what this pack's count has always meant here. */
+const DECK = Array.from({ length: 24 }, (_, i) => ({
+  question: `Question ${i + 1}`,
+  answer: `Answer ${i + 1}`,
+}));
+
 /** One live invite, created by the owner of the pack it points at. */
 const INVITE = {
   pack_id: 12,
   // Far enough out that this file doesn't start failing on a date.
   expires_at: "2099-01-01T00:00:00.000Z",
   created_by: OWNER,
-  packs: { title: "Cell biology", card_count: 24, user_id: OWNER },
+  // The array, not `card_count`: GET shows a link holder the first few cards
+  // now, so that is the column it selects and the count it prints is this
+  // array's length. A fixture answering with the generated column would be
+  // answering a read this route no longer makes.
+  packs: { title: "Cell biology", flashcards: DECK, user_id: OWNER },
 };
 
 before(async () => {
@@ -364,14 +374,25 @@ test("the invitation still renders when we can't say who is reading it", async (
   assert.equal(r.body.standing, "unknown");
 });
 
-test("the invite route reads the count, and never the cards", async () => {
+test("the invite route sends a sample of the cards, and never the column", async () => {
   // Belt to tests/narrow-reads.test.ts, from the other side: the response is
   // what a stranger holding a link gets, and this is the request that had to
   // keep working while readViewer changed underneath it.
+  //
+  // It used to send no cards at all. It sends three now, deliberately, and the
+  // number that matters to this file is the one that did not change with them:
+  // the pack is twenty-four cards and the body says twenty-four. What is still
+  // forbidden is the column itself — `flashcards` on the body would be the deck
+  // leaving the building on a bearer token, which is the whole of what the cap
+  // in the route is for.
   const r = await invite("GET", TOKEN);
   assert.equal(r.status, 200);
   assert.equal(r.body.cardCount, 24);
   assert.equal(r.body.flashcards, undefined);
+  const sample = r.body.previewCards as { question: string; answer: string }[];
+  assert.equal(sample.length, 3, "the sample is not the sample size");
+  assert.ok(sample.length < 24, "the sample is the deck");
+  assert.equal(sample[0].question, "Question 1", "the sample is not the opening of the pack");
 });
 
 // ── no way back round it ────────────────────────────────────────────────────

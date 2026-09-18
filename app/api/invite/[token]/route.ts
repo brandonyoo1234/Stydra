@@ -3,8 +3,8 @@ import { type SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
 import { authClient } from "@/lib/auth-api";
 import { isReadFailure, isTokenRejected } from "@/lib/supabase-errors";
-import { displayText } from "@/lib/model-json";
-import { cardCount, readCounted, type CountColumn, type CountedPack } from "@/lib/pack-counts";
+import { arrayItems, displayText } from "@/lib/model-json";
+import { coerceCard, storedCardCount, type Flashcard } from "@/lib/pack-shape";
 import { inviteIsOwners } from "@/lib/pack-invite";
 import {
   inviteStanding,
@@ -31,9 +31,10 @@ import { deadlinePassed } from "@/lib/dates";
  *    listed and redeemed by a stranger who had never been sent a link.
  *
  * So the token is only ever handled here. GET answers with what the page
- * renders — a title and a card count — and never the cards themselves: an
- * invite is a door, not a copy of what's behind it. POST decides membership
- * itself instead of trusting the browser to have held a valid token at all.
+ * renders — a title, a card count, and the first few cards; see PREVIEW_CARDS
+ * for where that last one stops and why it stops there. POST decides
+ * membership itself instead of trusting the browser to have held a valid token
+ * at all.
  *
  * db/invite-tokens.sql closes the read on the table; this route is what makes
  * closing it possible.
@@ -79,31 +80,76 @@ const unavailable = () =>
   NextResponse.json({ error: "unavailable" }, { status: 503, headers: { "Retry-After": "5" } });
 
 /**
+ * How much of the pack an invitation is allowed to show.
+ *
+ * This route sent a title and a number, and the page turned them into a list of
+ * four promises: full access, your own progress, a quiz, updates when the owner
+ * edits. Every one of them is true and not one of them is evidence. The person
+ * holding the link cannot tell a classmate's real revision pack from an empty
+ * one with a confident title, and what is being asked of them in exchange is an
+ * account. Three cards out of the exam they are actually sitting is the
+ * evidence, and the service role is already holding the row it would come from.
+ *
+ * Three is a cap and not a page size — there is no second page. An invite link
+ * is a bearer token: this answer goes to whoever holds it, signed in or not,
+ * and a link pasted into the wrong group chat is the ordinary way that happens.
+ * A sample is a reason to join. The deck is the thing you joined for. So the
+ * slice is taken here rather than at the screen that draws it, and the rest of
+ * the array never leaves this route.
+ */
+const PREVIEW_CARDS = 3;
+
+/**
+ * The opening of a pack, as cards, and never more than the cap.
+ *
+ * Walked from the front and stopped at the cap rather than coerced whole and
+ * sliced. `coerceCards` reads every element of the array to hand back three,
+ * and the array here belongs to a stranger's request against the service role —
+ * a fifteen-hundred-card pack would be checked in full to draw a sample of
+ * three. A card that cannot be salvaged is stepped over and the walk continues,
+ * which is why this is a loop and not a `slice`: a pack whose first entry lost
+ * its answer still has an opening worth showing.
+ */
+function openingCards(stored: unknown): Flashcard[] {
+  const opening: Flashcard[] = [];
+  for (const item of arrayItems(stored)) {
+    const card = coerceCard(item);
+    if (card) opening.push(card);
+    if (opening.length === PREVIEW_CARDS) break;
+  }
+  return opening;
+}
+
+/**
  * The pack columns each verb needs, and nothing past them.
  *
- * Neither verb renders a card, and until now both read every one of them. POST
- * wants a single fact — whether the person joining already owns the pack — and
- * was fetching the array to throw it away, on the Join click, whose pack is by
- * definition somebody's full set of cards. GET prints a count, and arrived at
- * it by fetching the array and calling `.length`: on the service role, for a
- * stranger holding a link, because a jsonb array has no length PostgREST can be
- * asked for. The docblock above says an invite is a door and not a copy of
- * what's behind it. That was true of what went back and not of what came in.
+ * POST wants a single fact — whether the person joining already owns the pack —
+ * and used to fetch the whole array to throw it away, on the Join click, whose
+ * pack is by definition somebody's full set of cards. It names one column and
+ * that has not changed.
  *
- * `packs.card_count` is that length as a column — see lib/pack-counts.ts, which
- * asks for it and falls back to the array until db/pack-card-count.sql has been
- * run, so this is the same number on both sides of that migration. The count is
- * a parameter rather than a name here because the fallback has to be able to
- * change it: the render list is the same list either way apart from that word.
+ * GET is the one that has. It named `packs.card_count` through `readCounted`
+ * (lib/pack-counts.ts) precisely so the count could arrive without the cards;
+ * now that it answers with a sample, the array is what it is for, and asking
+ * for a generated column beside cards already in hand would be a second column
+ * to produce a number `storedCardCount` reads off the first. One read, and the
+ * count comes out of it. What this costs is written down in `WANTS_THE_CARDS`
+ * in tests/pack-counts.test.ts, which is where a read of the whole array has to
+ * be justified out loud and counted.
+ *
+ * The word is spelled out here rather than interpolated from `CARDS_COLUMN` for
+ * that reason and no other: the audit that finds every read of the cards parses
+ * column lists out of string literals, and a name that reaches the list through
+ * a constant is a read it cannot see. Being visible is the point.
  */
-const PACK_COLUMNS: Record<"render" | "join", (column: CountColumn) => string> = {
-  render: (column) => `title, ${column}, user_id`,
-  join: () => "user_id",
+const PACK_COLUMNS: Record<"render" | "join", string> = {
+  render: "title, flashcards, user_id",
+  join: "user_id",
 };
 
 /** What each column list actually hands back, so a narrower read can't be read wide. */
 type EmbeddedPack = {
-  render: { title?: unknown; user_id?: string } & CountedPack;
+  render: { title?: unknown; flashcards?: unknown; user_id?: string };
   join: { user_id?: string };
 };
 
@@ -130,18 +176,19 @@ async function loadInvite<K extends keyof typeof PACK_COLUMNS>(
   // comes back depends on which list was asked for, which is what `EmbeddedPack`
   // below is for.
   //
-  // Through `readCounted`, which is what makes the count column safe to name
-  // before the migration that adds it: a column PostgREST hasn't got answers
-  // 42703, and without this that error would arrive here as `!data` and turn
-  // every invite link in the project into a dead one. Verified against the live
-  // project — the embedded form reports it too, as `packs_1.card_count does not
-  // exist`. The join path ignores the column it is handed, so it is one query
-  // either way and there is no branch to keep in step.
-  const { data, error } = await readCounted((column) => db
+  // Both lists name columns `packs` has had since it was created, so there is
+  // no migration this read has to be correct on both sides of. That was not
+  // true while the render list named `packs.card_count`: a column PostgREST
+  // hasn't got answers 42703, which would have arrived here as `!data` and
+  // turned every invite link in the project into a dead one, so the read went
+  // through `readCounted` and its fallback. Sending a sample took the generated
+  // column out of the list and the reason for the wrapper with it — see
+  // PACK_COLUMNS above. Nothing else about this read changed.
+  const { data, error } = await db
     .from("pack_invites")
-    .select(`pack_id, expires_at, created_by, packs(${PACK_COLUMNS[need](column)})`)
+    .select(`pack_id, expires_at, created_by, packs(${PACK_COLUMNS[need]})`)
     .eq("token", token)
-    .single<{ pack_id: number; expires_at: unknown; created_by: unknown; packs: unknown }>());
+    .single<{ pack_id: number; expires_at: unknown; created_by: unknown; packs: unknown }>();
   // Not `if (error || !data)`. PostgREST reports "there is no such invite" and
   // "we couldn't reach the database" in the same slot, and this route's 404 is
   // the one answer lib/invite-join.ts treats as the end of the invitation: a
@@ -249,8 +296,24 @@ export async function GET(
   return NextResponse.json({
     packId: invite.packId,
     title: displayText(invite.pack.title) ?? "",
-    // The count, not the cards — and now the count without them.
-    cardCount: cardCount(invite.pack),
+    // Off the array that came back, which is what `storedCardCount` has always
+    // done for a row without the generated column. The whole pack, not the
+    // sample below it: "12 cards" under three of them is the sentence that
+    // makes the three a sample.
+    cardCount: storedCardCount(invite.pack.flashcards),
+    // The sample, cut here rather than at the screen that draws it. The page is
+    // a client component and the head above it is generated by calling this
+    // very function — "the page only renders three" would be a claim about two
+    // callers, and this is a claim about what leaves the server.
+    //
+    // Coerced and not the raw column: this is jsonb a model wrote, possibly
+    // months ago, and a card missing its answer would reach the page as
+    // `undefined` in the middle of a paragraph. What can't be salvaged is
+    // skipped, which is the right reading for a sample and the wrong one for
+    // anything addressed by index — see lib/pack-shape.ts. The count above is
+    // unaffected: three salvageable cards out of a pack of forty still says
+    // forty.
+    previewCards: openingCards(invite.pack.flashcards),
     standing: inviteStanding(viewer, owner, membership),
   });
 }

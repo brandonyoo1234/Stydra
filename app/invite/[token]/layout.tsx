@@ -20,7 +20,16 @@ import { canonicalUrl } from "@/lib/public-pages";
  * for a pack id somebody picked — and a preview that skipped one of them would
  * announce a stranger's pack title to anyone holding a forged token. Called
  * with no Authorization header, it answers exactly what an anonymous visitor
- * would get: a title and a count, never the cards.
+ * would get.
+ *
+ * Which is now more than it was: the route sends a three-card sample too, so
+ * the page can show a classmate what they are being asked to join. The head
+ * does not, and `body` below is the whole of why — it names the two fields it
+ * reads and nothing here takes `previewCards` off it. An unfurl is rendered by
+ * Facebook, X, KakaoTalk and Discord out of a description they cache, quote and
+ * forward, and a card that landed in one would still be travelling after the
+ * invite it came from expired. The sample belongs on the page, where the reader
+ * is the person the link was sent to. The head stays a title and a count.
  *
  * `noindex` because this is a door to someone's private pack, not a search
  * landing page. `follow: true` because a page a crawler may fetch but not index
