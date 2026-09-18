@@ -246,6 +246,7 @@ test("every read whose length is an account's business is one this suite can fin
     "app/quiz/page.tsx packs",
     "app/review/page.tsx card_progress",
     "app/signed-in-home.tsx card_progress",
+    "app/signed-in-home.tsx exam_dates",
     "app/signed-in-home.tsx study_sessions",
     "app/voice-tutor/page.tsx packs",
     // Not screens: the read that lists what a student owns on the way to

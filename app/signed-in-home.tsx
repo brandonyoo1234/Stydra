@@ -29,6 +29,8 @@ import { readProfile } from "@/lib/profile";
 import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
 import { readStudyPacks } from "@/lib/study-packs";
+import { nearestExam, type ExamRow, type NextExam } from "@/lib/exam-countdown";
+import { ExamPill } from "@/components/ExamPill";
 import { storedCardCount } from "@/lib/pack-shape";
 import { buildReviewQueue, scheduledToday, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 import { Icon } from "@/components/Icon";
@@ -116,6 +118,17 @@ export default function SignedInHome({
    * `created_at` is the one that says so.
    */
   const [newestPack, setNewestPack] = useState<{ id: number; title: string; cards: number } | null>(null);
+  /**
+   * The soonest exam the student has a date for, or null for none — which is
+   * also what a failed exam read leaves behind, on purpose.
+   *
+   * The countdown is the one thing on this screen that is decoration rather
+   * than a claim: everything else here answers "what should I do today" and
+   * gets `loadFailed` treatment when it can't. A missing chip says nothing
+   * false, so a dropped `exam_dates` read must not take the whole hero down
+   * with it. See the read below.
+   */
+  const [nextExam, setNextExam] = useState<NextExam | null>(null);
   // See the dashboard's copy of this: `null` is "we could not read it", and
   // an empty set is "you have not studied", and only one of them is a thing to
   // tell a returning student.
@@ -168,7 +181,7 @@ export default function SignedInHome({
     void (async () => {
       try {
         const supabase = await loadSupabase();
-        const [profileRes, packsRes, progressRes, sessionsRes] = await Promise.all([
+        const [profileRes, packsRes, progressRes, sessionsRes, examRes] = await Promise.all([
           readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
             supabase, userId, "plan, username, customer_portal_url"),
           // Owned packs and joined ones — see lib/study-packs.ts. Which of the
@@ -190,6 +203,12 @@ export default function SignedInHome({
           ),
           fetchAllRows<{ studied_at: string }>(() =>
             supabase.from("study_sessions").select("studied_at").eq("user_id", userId), "id",
+          ),
+          // One date per pack — db/one-row-per-key.sql — and /dashboard reads
+          // it with exactly this select. Paged like the rest, though a library
+          // big enough to need it is not the case this is here for.
+          fetchAllRows<ExamRow>(() =>
+            supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", userId), "id",
           ),
         ]);
         if (!alive) return;
@@ -230,6 +249,25 @@ export default function SignedInHome({
         // the student made — not the one they last had open, which nothing
         // here can know. See the state declaration.
         if (packs[0]) setNewestPack({ id: packs[0].id, title: packs[0].title, cards: storedCardCount(packs[0].flashcards) });
+
+        // Deliberately absent from the `readSettled` call above, and read over
+        // every pack the student studies rather than only the ones they built:
+        // an exam date can sit on a pack somebody shared with them, and a
+        // countdown they set themselves is not a claim this screen is making.
+        // A failed read leaves the chip off and the rest of the hero alone.
+        //
+        // Both halves have to be whole, and neither failure is loud. A capped
+        // `exam_dates` read is a prefix, and the nearest exam is not reliably
+        // in a prefix — so the chip would count down to the second-nearest and
+        // be wrong about the only thing it says. A short `packs` read loses
+        // titles instead, and `nearestExam` drops a row it cannot name, which
+        // silently promotes the same wrong date. No chip says nothing; a
+        // confident countdown to the wrong exam is worse than no countdown.
+        setNextExam(
+          examRes.complete && packsRes.complete && !packsRes.error
+            ? nearestExam(examRes.rows, packsRes.rows)
+            : null,
+        );
 
         // The same builder the review screen runs, so the number on this button
         // is the length of the session it opens. Counting only rows with a due
@@ -299,6 +337,37 @@ export default function SignedInHome({
   // empty bar, which is a demotion rendered as confidently as a real one.
   const level = totalCards === null ? null : levelStanding(xpFromCards(totalCards));
   const { goal, progress: goalProgress } = dailyGoal(reviewedToday, scheduledCount);
+  // `studiedDates` is null for a read that failed, and a day nobody could read
+  // is not a day nobody studied — every use of this below has to survive that.
+  const studiedToday = studiedDates?.has(localDateKey()) ?? false;
+  /**
+   * The ring's other source.
+   *
+   * `reviewedToday` is counted in localStorage (lib/daily.ts says why at
+   * length), so it is a fact about this browser rather than about this student.
+   * A student who cleared their queue on the bus opens a laptop to a ring at
+   * 0 — empty, on the screen whose entire job is to say the day counted, and
+   * beside a streak the server got right from the same visit's `study_sessions`
+   * read. `study_sessions` is the server's record that the day happened, and
+   * when it says so with nothing left scheduled, the day is done: the ring
+   * fills and the fraction gives way to a tick, because the honest thing to
+   * print is not a number this browser never saw.
+   */
+  const dayDoneElsewhere = studiedToday && reviewedToday === 0 && scheduledCount === 0;
+  const ringProgress = dayDoneElsewhere ? 100 : goalProgress;
+  /**
+   * The streak that today will end, or null.
+   *
+   * The heading this replaces is "All clear — you're ahead", which is the
+   * screen's way of sending a student away for the day, and it was being shown
+   * to someone holding a streak with no session in it yet. `newestPack` is
+   * required because the sentence promises somewhere to go, and `loadFailed`
+   * because none of these numbers are this student's when it is set.
+   */
+  const atRiskStreak: number | null =
+    !loadFailed && dueCount === 0 && !studiedToday && newestPack && streak !== null && streak > 0
+      ? streak
+      : null;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
   // Not `locale === "si" ? "si-LK" : "en-US"`, which is what this was: nine
@@ -505,6 +574,27 @@ export default function SignedInHome({
           <div className="grid lg:grid-cols-[1fr_auto] gap-8 items-center">
             <div>
               <p className="label mb-2.5">{t("home.today")}</p>
+              {/* The exam chip. Above the heading because it is context for it
+                  and not an instruction beside it — this hero gets one call to
+                  action and the buttons below are it. Rendered only when the
+                  read landed; see `nextExam`.
+
+                  `ExamPill` draws the countdown itself, glyph and words and
+                  urgency colour, because it is the same fact the dashboard card
+                  and the pack page put on screen and there is exactly one set of
+                  words for it — components/ExamPill.tsx opens with what it cost
+                  to learn that. This screen adds the pack's name and a link to
+                  it, which is the one thing the pill cannot know: the other two
+                  screens are already standing on the pack they mean. */}
+              {nextExam && !loadFailed && (
+                <Link href={`/pack/${nextExam.packId}`}
+                  className="inline-flex items-center gap-2 mb-3 max-w-full">
+                  <ExamPill daysLeft={nextExam.days} />
+                  <span className="truncate text-xs font-semibold" style={{ color: S.muted }}>
+                    {nextExam.title}
+                  </span>
+                </Link>
+              )}
               {/* Every claim in this hero is computed from reads that come
                   back empty when the connection drops, and the two things it
                   then says are the worst two available: "you're all clear"
@@ -525,7 +615,9 @@ export default function SignedInHome({
                       ? t("home.dueHeading", { count: dueCount })
                       : packsCount === 0
                         ? t("home.firstPackHeading")
-                        : t("home.allClearHeading")}
+                        : atRiskStreak !== null
+                          ? t("home.keepStreakHeading", { streak: atRiskStreak })
+                          : t("home.allClearHeading")}
                   </h2>
                   <p className="mt-3 max-w-[var(--measure)] text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
                     {dueCount > 0
@@ -534,9 +626,11 @@ export default function SignedInHome({
                         : t("home.dueNoStreakSub")
                       : packsCount === 0
                         ? t("home.firstPackSub")
-                        : streak === null || streak > 0
-                          ? t("home.aheadStreakSub")
-                          : t("home.aheadNoStreakSub")}
+                        : atRiskStreak !== null
+                          ? t("home.keepStreakSub")
+                          : streak === null || streak > 0
+                            ? t("home.aheadStreakSub")
+                            : t("home.aheadNoStreakSub")}
                   </p>
                 </>
               )}
@@ -550,6 +644,24 @@ export default function SignedInHome({
                       {t("home.newPackPlus")}
                     </Link>
                   </>
+                ) : atRiskStreak !== null && newestPack ? (
+                  /* One button, and it is the only place on this screen where
+                     that is true of the all-clear state.
+
+                     The heading above has just told a student their streak
+                     ends tonight; "+ New pack" and "Browse packs" beside it
+                     answer a question nobody asked, and building a pack is not
+                     what keeps a streak — studying one is. `?study=1` opens the
+                     pack straight into a session and is ignored by a build that
+                     doesn't know it.
+
+                     `newestPack` is in the condition for the compiler's sake as
+                     much as the student's: `atRiskStreak` is already computed
+                     from it, but narrowing doesn't travel between two consts. */
+                  <Link href={`/pack/${newestPack.id}?study=1`}
+                    className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
+                    {t("home.keepStreakCta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
+                  </Link>
                 ) : (
                   <>
                     {/* The arrow belongs to "Create your first pack" and not
@@ -596,10 +708,20 @@ export default function SignedInHome({
                     screen has ever used. Below it, the fraction gets the whole
                     interior and the words get as much width as they need. */}
                 <div className="flex flex-col items-center gap-2.5">
-                  <ProgressRing progress={goalProgress} size={108} stroke={8}>
-                    <p className="text-lg font-bold leading-tight" style={{ color: S.text }}>
-                      {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
-                    </p>
+                  <ProgressRing progress={ringProgress} size={108} stroke={8}>
+                    {/* A tick rather than "0/0". When the server says the day
+                        happened and this browser never saw it, the fraction has
+                        no honest numerator to print — see `dayDoneElsewhere`.
+                        The ring is full either way; this stops it being full
+                        around a zero. */}
+                    {dayDoneElsewhere ? (
+                      <Icon name="check" weight={2.75} size={30} color="var(--primary)"
+                        aria-label={t("home.reviewedToday")} />
+                    ) : (
+                      <p className="text-lg font-bold leading-tight" style={{ color: S.text }}>
+                        {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
+                      </p>
+                    )}
                   </ProgressRing>
                   <p className="label">{t("home.reviewedToday")}</p>
                 </div>
