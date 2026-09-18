@@ -18,6 +18,7 @@ import { readApi } from "@/lib/api-response";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -937,6 +938,24 @@ export default function SettingsPage() {
                   {t("settings.upgradeMax")}
                 </CheckoutLink>
               </div>
+              {/* No `plan` prop, and that is the whole decision on this card.
+                  Everywhere else these buttons appear there is one of them, so
+                  the button can state the first payment and this block can name
+                  the recurring price underneath it. Here there are two plans
+                  side by side and this block can only name one — quoting Pro's
+                  $7.99 under a Max button that just said $17.49 is worse than
+                  the silence it replaces. So the buttons keep the recurring
+                  price, which is true of every month but the first, and this
+                  says the first month is discounted before the reader meets the
+                  lower number on the form. Both numbers are on the screen
+                  either way; only the order changes.
+
+                  The rest of it matters more than the arithmetic: until now a
+                  free account could tap "Upgrade to Pro" here and meet the
+                  words "Lemon Squeezy" for the first time on a page asking for
+                  a card number, with the refund promise nowhere on this
+                  screen. */}
+              <CheckoutTrust />
             </>
           ) : (
             <>

@@ -273,7 +273,15 @@ function Plan({
       <LangLink
         href={href}
         locale={locale}
-        className={`${featured ? "btn-glow" : "btn-ghost"} mt-6 px-4 py-3 text-center text-sm no-underline`}
+        // `min-h-11` is the 44px floor. `py-3` on a 1.2 line-height 14px
+        // label comes to about 41px, which is close enough to look fine and
+        // still under the size a thumb reliably hits — and the footer links
+        // on this same page already carry the floor, so the buy button was
+        // the one control below it. `flex items-center justify-center` in
+        // place of `text-center` because a min-height only centres what it is
+        // told to: the card is `flex flex-col`, so this anchor is a flex item
+        // whose text would otherwise sit at the top of the taller box.
+        className={`${featured ? "btn-glow" : "btn-ghost"} mt-6 flex min-h-11 items-center justify-center px-4 py-3 text-sm no-underline`}
       >
         {cta}
       </LangLink>

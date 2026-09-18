@@ -22,6 +22,8 @@ import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -67,6 +69,14 @@ export default function SignedInHome({
   accountCreated: string | null;
 }) {
   const { t, locale } = useI18n();
+  // What the checkout form below actually charges on the first month, in the
+  // notation this reader's own language writes money in. Null when there is no
+  // discount to state, and then the banner says the recurring price it always
+  // said. Only the plan banner uses it — the locked-feature rows in the toolkit
+  // list keep the recurring price on purpose, because the sentence that makes a
+  // first payment honest is three lines long and those rows already fought for
+  // the width to hold a price at all.
+  const proFirst = firstPaymentOf("pro", t(PRICE_KEY.pro));
   const [ready, setReady] = useState(false);
   // `null` is "we asked and the read failed", not "still loading" — nothing
   // renders until `ready`. The distinction is the whole point: `readProfile`
@@ -1048,8 +1058,19 @@ export default function SignedInHome({
             <div className="flex gap-3 flex-wrap">
               <CheckoutLink plan="pro" userId={userId} email={userEmail}
                 className="btn-glow px-4 py-2 text-sm">
-                {t("common.upgradePro")}
+                {/* The first payment, because that is the number the form this
+                    opens will charge. The recurring one moves to the line
+                    below, where a second number reads as an answer rather than
+                    as a choice. */}
+                {proFirst ? t("common.upgradeProFirst", { first: proFirst }) : t("common.upgradePro")}
               </CheckoutLink>
+            </div>
+            {/* `basis-full` is a width the row cannot satisfy beside anything
+                else, so this lands under both columns instead of squeezing the
+                banner's own sentence into a column of single words — the same
+                trick, and the same reason, as the locked rows above. */}
+            <div className="basis-full">
+              <CheckoutTrust className="mt-1" plan="pro" />
             </div>
           </div>
         )}

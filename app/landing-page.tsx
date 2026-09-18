@@ -937,9 +937,14 @@ export default function Home() {
                 <p className="mt-3 text-sm leading-relaxed sm:min-h-[4.5rem]" style={{ color: S.prose }}>
                   {p.desc}
                 </p>
+                {/* `min-h-11` is the 44px floor, and these three were the
+                    only controls on this page below it — measured at 375px
+                    they came out 39px tall, while every link in the footer
+                    below already carries `min-h-11 min-w-11`. The page knew
+                    the rule and the buy buttons were the exception to it. */}
                 <Link
                   href={p.href}
-                  className={`${p.highlight ? "btn-glow" : "btn-ghost"} mt-6 flex items-center justify-center px-4 py-2.5 text-sm`}
+                  className={`${p.highlight ? "btn-glow" : "btn-ghost"} mt-6 flex min-h-11 items-center justify-center px-4 py-2.5 text-sm`}
                 >
                   {p.cta}
                 </Link>

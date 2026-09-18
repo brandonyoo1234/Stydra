@@ -13,6 +13,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan, planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -680,6 +681,13 @@ export default function ProfilePage() {
                     )}
                   </div>
                 </div>
+                {/* Only under the two checkout buttons. The other branch of
+                    that ternary is the customer portal, which is a page this
+                    reader has already paid through — a refund promise and the
+                    processor's name are answers to a question they asked
+                    months ago. Same two-plan reason as /settings for leaving
+                    the `plan` prop off: see the note there. */}
+                {plan === "free" && <CheckoutTrust />}
                 <p className="text-xs mt-4" style={{ color: S.muted }}>
                   <NewTabLink href={managePlanUrl(portalUrl)}
                     className="underline underline-offset-4" style={{ color: S.accent }}>{t("profile.manageSub")}</NewTabLink>
