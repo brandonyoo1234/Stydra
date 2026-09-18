@@ -1512,6 +1512,8 @@ const en = {
     // Study mode
     studyMode: "Study mode",
     allCards: "All cards",
+    notStudiedLabel: "Not studied yet",
+    notStudiedYet: { one: "Continue — {count} card left", other: "Continue — {count} cards left" },
     weakSpotsLabel: { one: "🎯 Weak spots — {count} card", other: "🎯 Weak spots — {count} cards" },
     dueTodayLabel: { one: "📅 Due today — {count} card", other: "📅 Due today — {count} cards" },
     rated: "{done}/{total} rated",

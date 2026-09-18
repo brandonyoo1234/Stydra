@@ -1336,6 +1336,8 @@ const ko: Dictionary = {
     // Study mode
     studyMode: "학습 모드",
     allCards: "전체 카드",
+    notStudiedLabel: "아직 학습 안 함",
+    notStudiedYet: { other: "이어서 학습 — {count}장 남음" },
     weakSpotsLabel: { other: "🎯 약점 — 카드 {count}장" },
     dueTodayLabel: { other: "📅 오늘 복습 — 카드 {count}장" },
     rated: "{done}/{total} 평가함",

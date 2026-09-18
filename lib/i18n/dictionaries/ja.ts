@@ -1213,6 +1213,8 @@ const ja: Dictionary = {
     hard: "難しい",
     studyMode: "学習モード",
     allCards: "すべてのカード",
+    notStudiedLabel: "未学習",
+    notStudiedYet: { other: "続きから——残り{count}枚" },
     weakSpotsLabel: { other: "🎯 弱点——{count}枚のカード" },
     dueTodayLabel: { other: "📅 今日期限——{count}枚のカード" },
     rated: "{done}/{total}評価済み",

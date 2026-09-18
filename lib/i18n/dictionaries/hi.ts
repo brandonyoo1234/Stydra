@@ -1238,6 +1238,8 @@ const hi: Dictionary = {
     hard: "कठिन",
     studyMode: "अध्ययन मोड",
     allCards: "सभी कार्ड",
+    notStudiedLabel: "अभी तक नहीं पढ़े",
+    notStudiedYet: { one: "जारी रखें — {count} कार्ड बाकी", other: "जारी रखें — {count} कार्ड बाकी" },
     weakSpotsLabel: { one: "🎯 कमज़ोर बिंदु — {count} कार्ड", other: "🎯 कमज़ोर बिंदु — {count} कार्ड" },
     dueTodayLabel: { one: "📅 आज के लिए — {count} कार्ड", other: "📅 आज के लिए — {count} कार्ड" },
     rated: "{done}/{total} रेट किए",

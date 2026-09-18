@@ -1244,6 +1244,8 @@ const de: Dictionary = {
     hard: "Schwer",
     studyMode: "Lernmodus",
     allCards: "Alle Karten",
+    notStudiedLabel: "Noch nicht gelernt",
+    notStudiedYet: { one: "Weiterlernen — noch {count} Karte", other: "Weiterlernen — noch {count} Karten" },
     weakSpotsLabel: { one: "🎯 Schwachstellen — {count} Karte", other: "🎯 Schwachstellen — {count} Karten" },
     dueTodayLabel: { one: "📅 Heute fällig — {count} Karte", other: "📅 Heute fällig — {count} Karten" },
     rated: "{done}/{total} bewertet",

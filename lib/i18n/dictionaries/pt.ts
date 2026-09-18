@@ -1245,6 +1245,8 @@ const pt: Dictionary = {
     hard: "Difícil",
     studyMode: "Modo estudo",
     allCards: "Todos os cartões",
+    notStudiedLabel: "Ainda não estudados",
+    notStudiedYet: { one: "Continuar — falta {count} cartão", other: "Continuar — faltam {count} cartões" },
     weakSpotsLabel: { one: "🎯 Pontos fracos — {count} cartão", other: "🎯 Pontos fracos — {count} cartões" },
     dueTodayLabel: { one: "📅 Para hoje — {count} cartão", other: "📅 Para hoje — {count} cartões" },
     rated: "{done}/{total} avaliados",

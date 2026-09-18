@@ -1250,6 +1250,8 @@ const si: Dictionary = {
     hard: "අමාරුයි",
     studyMode: "අධ්‍යයන ප්‍රකාරය",
     allCards: "සියලු කාඩ්පත්",
+    notStudiedLabel: "තවම ඉගෙන ගෙන නැත",
+    notStudiedYet: { one: "දිගටම — කාඩ්පත් {count}ක් ඉතිරියි", other: "දිගටම — කාඩ්පත් {count}ක් ඉතිරියි" },
     weakSpotsLabel: { one: "🎯 දුර්වල තැන් — කාඩ්පත් {count}ක්", other: "🎯 දුර්වල තැන් — කාඩ්පත් {count}ක්" },
     dueTodayLabel: { one: "📅 අද නියමිත — කාඩ්පත් {count}ක්", other: "📅 අද නියමිත — කාඩ්පත් {count}ක්" },
     rated: "ශ්‍රේණිගත {done}/{total}",

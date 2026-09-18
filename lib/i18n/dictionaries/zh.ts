@@ -1211,6 +1211,8 @@ const zh: Dictionary = {
     hard: "困难",
     studyMode: "学习模式",
     allCards: "所有卡片",
+    notStudiedLabel: "尚未学习",
+    notStudiedYet: { other: "继续——还剩 {count} 张卡" },
     weakSpotsLabel: { other: "🎯 薄弱点——{count} 张卡" },
     dueTodayLabel: { other: "📅 今日到期——{count} 张卡" },
     rated: "已评 {done}/{total}",
