@@ -1,4 +1,5 @@
-import { DISCOUNT_PERCENT } from "./checkout";
+import { DISCOUNT_PERCENT, type PaidPlan } from "./checkout";
+import { PRICE_USD } from "./plan";
 
 /**
  * The first payment, written in the translator's own notation.
@@ -43,4 +44,50 @@ export function priceLabel(usd: number, label: string): string | null {
   if (!written) return null;
   const mark = written[0].includes(",") ? "," : ".";
   return label.replace(written[0], usd.toFixed(2).replace(".", mark));
+}
+
+/**
+ * Which dictionary key holds a plan's price, in the notation the reader's own
+ * language writes money in.
+ *
+ * The two labels are on the landing page's pricing table because that is where
+ * they were first needed, and every screen that has wanted one since has typed
+ * the string out again — /upgrade twice, the pack page once, /try once. A
+ * button that has to state a *first* payment needs the same label to rewrite,
+ * so the lookup stops being one screen's business and becomes a table beside
+ * the arithmetic that consumes it.
+ */
+export const PRICE_KEY: Record<PaidPlan, string> = {
+  pro: "landing.pricing.pricePro",
+  max: "landing.pricing.priceMax",
+};
+
+/**
+ * What this plan's first payment actually comes to, for a button to say.
+ *
+ * `lib/checkout.ts` puts DISCOUNT_CODE on every checkout URL the app builds,
+ * so the form that opens has never charged the price the button quoted — the
+ * reader watched it drop by 30% on the next screen, which is a bait-and-switch
+ * run backwards and persuades nobody, because nobody was told. This is the
+ * number that makes the button true, computed from the two tables that decide
+ * it and written in the translator's own notation.
+ *
+ * Null when there is nothing honest to put on a button: the code switched off,
+ * or a price label this cannot find a numeral in. The caller then draws the
+ * label it always drew — the recurring price, which is correct for every month
+ * but the first — rather than a sentence promising a discount with a hole in
+ * it. That is the same rule `launchPriceLabel` follows and the same guard
+ * `components/CheckoutTrust.tsx` draws its discount line behind, so retiring
+ * the code retires every sentence that names it, in one move.
+ *
+ * It takes the resolved label rather than the translator that would resolve it,
+ * which is not only tidier: this module is imported by the landing page, and so
+ * by all ten locale pages, and tests/lang-link.test.ts decides whether a page
+ * speaks the reader's language by looking for a `t(` call anywhere in its
+ * import tree. A translator passed through here would have made ten fixed-
+ * language pages read as translated ones and taken `<html lang>` with it.
+ */
+export function firstPaymentOf(plan: PaidPlan, listPrice: string): string | null {
+  if (DISCOUNT_PERCENT <= 0) return null;
+  return launchPriceLabel(PRICE_USD[plan], listPrice);
 }

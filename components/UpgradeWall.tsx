@@ -9,6 +9,7 @@ import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { Icon } from "@/components/Icon";
+import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
 type Props = {
@@ -61,6 +62,12 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
   // checkout, which charges for overlapping months instead of prorating.
   const alreadyPaying = requiredPlan === "max" && planRank(currentPlan) > planRank("free");
 
+  // The number the form under this button opens at. Both tiers, because
+  // lib/checkout.ts puts the launch code on every checkout URL it builds and
+  // /upgrade's Max card has been quoting Max's first payment since Wave 1 —
+  // a wall that offers Max at the list price contradicts the page it links to.
+  const first = firstPaymentOf(requiredPlan, t(PRICE_KEY[requiredPlan]));
+
   // The denominator for wall→checkout. Fired from the branch that actually
   // draws an offer: an existing subscriber sent to their billing portal is not
   // an upgrade nobody took.
@@ -100,7 +107,9 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                 <CheckoutLink plan="pro" userId={userId ?? null} email={email}
                   className="btn-glow block w-full text-center px-5 py-2.5 text-sm"
                   >
-                  {t("upgradeWall.upgradePro")}
+                  {/* The first payment. The recurring price moves to the
+                      trust block below, which is already under this button. */}
+                  {first ? t("upgradeWall.upgradeProFirst", { first }) : t("upgradeWall.upgradePro")}
                 </CheckoutLink>
               )}
               {/* Max appears only on a wall that asks for Max — the podcast
@@ -113,13 +122,13 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
               {requiredPlan === "max" && (
                 <CheckoutLink plan="max" userId={userId ?? null} email={email}
                   className="btn-glow block w-full text-center px-5 py-2.5 text-sm">
-                  {t("upgradeWall.upgradeMax")}
+                  {first ? t("upgradeWall.upgradeMaxFirst", { first }) : t("upgradeWall.upgradeMax")}
                 </CheckoutLink>
               )}
               {/* `pt-1` and not a margin: the stack's own `space-y-3` already
                   sets a top margin on every child but the first, and would win
                   the specificity fight with anything this passed. */}
-              <CheckoutTrust className="pt-1" />
+              <CheckoutTrust className="pt-1" plan={requiredPlan} />
             </div>
           )}
         </div>

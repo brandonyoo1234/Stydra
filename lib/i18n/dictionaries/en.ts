@@ -43,6 +43,13 @@ const en = {
     // hiding it only here read as having something to hide. Amounts are held
     // to PRICE_USD by tests/price-truth.test.ts in every locale.
     upgradePro: "Upgrade to Pro — $7.99/mo",
+    // The same button, when the checkout link carries a discount code: it
+    // quotes what the form will actually charge on the first payment instead of
+    // the list price the reader would otherwise be surprised out of. {first} is
+    // computed by firstPaymentOf() from PRICE_USD and DISCOUNT_PERCENT, never
+    // typed — and when DISCOUNT_PERCENT is 0 the caller falls back to the line
+    // above, so this key simply stops being rendered rather than lying.
+    upgradeProFirst: "Upgrade to Pro — {first} first month",
     upgradeMax: "Upgrade to Max — $24.99/mo",
     send: "Send",
     examDate: "Exam date",
@@ -93,6 +100,7 @@ const en = {
     },
     body: "Pro builds {cards} flashcards from the same notes, takes the monthly cap off the AI tutor and adds deep-dive articles — everything to study faster.",
     cta: "Upgrade to Pro — $7.99/mo",
+    ctaFirst: "Upgrade to Pro — {first} first month",
     later: "Maybe later",
     lastFreePack: "This is your last free pack this month.",
   },
@@ -1161,7 +1169,9 @@ const en = {
     switchMax: "Switch to Max — prorated",
     proPortalBlurb: "You’re on Pro, so don’t buy a second subscription — open your customer portal, choose “Change plan” and pick Max. The unused part of your Pro month is credited automatically.",
     upgradePro: "Upgrade to Pro — $7.99/mo",
+    upgradeProFirst: "Upgrade to Pro — {first} first month",
     upgradeMax: "Upgrade to Max — $24.99/mo",
+    upgradeMaxFirst: "Upgrade to Max — {first} first month",
     backToHome: "Back to home",
   },
   // The /upgrade page — the in-app pricing screen. The plan cards themselves
@@ -1185,6 +1195,13 @@ const en = {
     // moves. tests/price-truth.test.ts holds the computation to both tables.
     firstMonth: "First month {first} — {percent}% off, applied automatically at checkout.",
     discountLine: "First month {percent}% off — applied automatically at checkout.",
+    // `discountLine` again, plus the one fact a first-payment button leaves out:
+    // what month two costs. CheckoutTrust prints this instead of `discountLine`
+    // whenever the button above it states the first payment, so the two prices a
+    // reader needs are never more than one line apart and never on the same
+    // control. {price} is the plan's own list-price key, so it stays in the
+    // locale's own notation and tests/price-truth.test.ts still holds it.
+    discountThen: "First month {percent}% off — applied automatically at checkout. {price} a month after that.",
     firstYear: "First year {first} — {percent}% off, applied automatically at checkout.",
     billingMonthly: "Monthly",
     billingYearly: "Yearly",
@@ -1579,9 +1596,11 @@ const en = {
       title: "What you get on Pro",
       body: "Pro builds {cards} flashcards from the same notes, plus an AI tutor with no monthly cap and deep-dive articles — {price} a month.",
       cta: "Get Pro — {price} a month",
+      ctaFirst: "Get Pro — {first} first month",
       compare: "Compare plans",
       capTitle: "This pack stopped at {free} cards",
       capCta: "Unlock all {cards} cards — Pro",
+      capCtaFirst: "Unlock all {cards} cards — {first} first month",
       proSizeLine: "This pack was built at Pro size. Free packs make {free} cards.",
     },
     // The one place the app suggests sharing. Says what the reader gets
