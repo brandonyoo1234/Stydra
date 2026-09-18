@@ -30,6 +30,7 @@
  */
 
 import { LOCALES, localeHomePath, type Locale } from "./i18n/config";
+import { LIBRARY_LISTED, LIBRARY_PATH } from "./public-library";
 
 /**
  * Where this app lives, written down once.
@@ -87,6 +88,24 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/vs/turbolearn", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/anki", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/solvely", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
+  /**
+   * The curated pack shelf, submitted only while it has something on it.
+   *
+   * `/library` is a directory: with an empty `CURATED` it is a heading and an
+   * apology, and submitting that is Search Console's soft 404 on a property
+   * this repo has already collected two property-wide errors against. So it
+   * enters this list on the same condition it becomes indexable at all — see
+   * `LIBRARY_LISTED` in lib/public-library.ts, which is also what the page's
+   * own `robots` reads, and tests/crawl-contract.test.ts for the check that
+   * the two cannot come apart.
+   *
+   * Bump `updated` when the shelf changes, which is what a crawler is being
+   * told this date means. Below the use-case pages: those answer a search, this
+   * one is an index of other pages.
+   */
+  ...(LIBRARY_LISTED
+    ? [{ path: LIBRARY_PATH, updated: "2026-09-18", changeFrequency: "monthly" as const, priority: 0.6 }]
+    : []),
   { path: "/privacy", updated: "2026-08-25", changeFrequency: "yearly", priority: 0.2 },
   { path: "/terms", updated: "2026-07-28", changeFrequency: "yearly", priority: 0.2 },
   /**

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { readSharedPack } from "@/lib/shared-pack";
 import { canonicalUrl } from "@/lib/public-pages";
+import { listedDescription, listedShare, sharePath } from "@/lib/public-library";
 import { packName } from "@/lib/pack-name";
 import SharePackView from "./SharePackView";
 
@@ -43,7 +44,13 @@ export async function generateMetadata({
   // or a `?` in the segment ends the URL early, so `og:url` and the canonical
   // would name `/share/a` for a page that is `/share/a%23b`. See
   // ./SharePackView.tsx for the same rule on the client's side of this page.
-  const path = `/share/${encodeURIComponent(share_id)}`;
+  //
+  // Through `sharePath` rather than spelled here, because app/sitemap.ts now
+  // submits this same address for a curated pack and the two have to be one
+  // string — a sitemap entry that disagrees with the page's own canonical is
+  // the "Submitted URL not selected as canonical" lib/public-pages.ts carries
+  // two docblocks about.
+  const path = sharePath(share_id);
   // Packs are owner-only under RLS, so the anon key can't see them — the read in
   // lib/shared-pack.ts uses the service role (server-only; it never reaches the
   // client).
@@ -103,13 +110,33 @@ export async function generateMetadata({
   const name = packName(result.pack.title);
   const count = result.pack.cardCount;
   const title = `${name} — ${count} flashcard${count === 1 ? "" : "s"}`;
-  const description = `Study "${name}" free on Stydra: flashcards, quiz and spaced repetition. Turn your own notes, PDFs or lectures into a study pack in seconds.`;
+  const pitch = `Study "${name}" free on Stydra: flashcards, quiz and spaced repetition. Turn your own notes, PDFs or lectures into a study pack in seconds.`;
+
+  /**
+   * The one pack in a thousand this site is allowed to put in an index.
+   *
+   * `listedShare` is false for every share link that exists today, so what
+   * ships is byte-for-byte the head this page already shipped. It is true only
+   * for a share id written by hand into `CURATED`, which is a list of packs
+   * whose owner was asked and said yes — lib/public-library.ts explains at
+   * length why having pressed Share is not that, and why the list is empty.
+   *
+   * Nothing here makes a pack fetchable that wasn't: every share link has
+   * always been crawlable so the preview renders in the group chat. This
+   * decides only whether the page is kept.
+   */
+  const listed = listedShare(share_id, count);
+  const description = listed
+    ? listedDescription(name, result.pack.flashcards.map((c) => c.question), pitch)
+    : pitch;
 
   return {
     title,
     description,
-    // Not indexed, for the reason given on the branches above.
-    robots: { index: false, follow: true },
+    // Indexed only when curated; otherwise not, for the reason on the branches
+    // above and in lib/public-library.ts. `follow: true` either way — a pack
+    // page links back to the pages that ask for the sale.
+    robots: listed ? { index: true, follow: true } : { index: false, follow: true },
     alternates: { canonical: path },
     openGraph: { title, description, url: canonicalUrl(path), type: "article", siteName: "Stydra" },
     twitter: { card: "summary_large_image", title, description },

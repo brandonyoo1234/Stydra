@@ -38,6 +38,7 @@ import { join } from "node:path";
 
 import robotsTxt from "../app/robots";
 import { PUBLIC_PAGES } from "../lib/public-pages";
+import { LIBRARY_LISTED, LIBRARY_PATH, libraryRobots } from "../lib/public-library";
 import { needsSession } from "../lib/protected-routes";
 import { routesOnDisk } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -134,9 +135,22 @@ test("both walkers agree about what the routes are", () => {
 
 // ── Every page has an answer, and only one ─────────────────────────────────
 
+/**
+ * The routes whose answer is a value rather than a sentence in a file.
+ *
+ * `/library` is a directory of curated packs, and whether it should be indexed
+ * is the same question as whether it has anything on it — so it states its
+ * `robots` as `libraryRobots()` and lib/public-pages.ts submits it on the same
+ * condition. A regex over the source can read neither, and worse, would go on
+ * passing while the two drifted apart. The test below asks both at runtime,
+ * which is what this one was approximating.
+ */
+const DATA_DRIVEN = new Set<string>([LIBRARY_PATH]);
+
 test("every page is either submitted to Google or told not to be indexed", () => {
   const submitted = new Set(PUBLIC_PAGES.map((p) => p.path));
   for (const { route, files } of ROUTES) {
+    if (DATA_DRIVEN.has(route)) continue;
     const noindex = noindexedIn(files);
     if (submitted.has(route)) {
       assert.equal(
@@ -151,6 +165,29 @@ test("every page is either submitted to Google or told not to be indexed", () =>
       `${route} is neither in PUBLIC_PAGES nor noindexed: add it to lib/public-pages.ts, or give it a layout with robots: { index: false } like the other ${ROUTES.length - PUBLIC_PAGES.length - 1}`
     );
   }
+});
+
+test("the library is submitted exactly when it has something to list", () => {
+  // The two halves the exemption above takes out of the text-reading rule, put
+  // back as one statement. Either direction is a real Search Console error on a
+  // property that has already collected two: a page in the sitemap that lists
+  // nothing is the soft 404, and a shelf full of packs that the sitemap never
+  // names is the traffic that simply never arrives.
+  assert.equal(
+    PUBLIC_PAGES.some((p) => p.path === LIBRARY_PATH),
+    LIBRARY_LISTED,
+    LIBRARY_LISTED
+      ? `${LIBRARY_PATH} lists packs and is not in PUBLIC_PAGES`
+      : `${LIBRARY_PATH} has nothing on it and is being submitted anyway`
+  );
+  assert.equal(libraryRobots().index, LIBRARY_LISTED, `${LIBRARY_PATH}'s robots disagree with its own shelf`);
+  // Fetchable and unindexed while it is empty is only worth anything if a
+  // crawler can still walk out of it to the pages that ask for the sale — the
+  // same rule the share and invite routes are held to at the bottom of this file.
+  assert.equal(libraryRobots().follow, true, `${LIBRARY_PATH} is a dead end`);
+  // And the route is really there, so this cannot start passing by asking about
+  // a page nobody has written.
+  assert.ok(ROUTES.some((r) => r.route === LIBRARY_PATH), `${LIBRARY_PATH} has no page`);
 });
 
 test("nothing is submitted that isn't a page any more", () => {
