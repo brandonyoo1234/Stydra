@@ -53,11 +53,21 @@ const SCREENS = screens();
 // ── The surfaces, and what each one's summary is ───────────────────────────
 
 type Summary = {
-  /** The state the summary is drawn from. False on the first render, always. */
+  /**
+   * The state the summary is drawn from. False on the first render, always.
+   * Two summaries in one file may share a name — the pack's overlays both call
+   * theirs `showSummary` — so the check below counts matches rather than
+   * settling for one, and a second overlay cannot ride on the first one's hook.
+   */
   flag: string;
   /** The ref the hook hands back, attached to the summary's heading. */
   ref: string;
-  /** What that heading renders, so the check finds the right one of them. */
+  /**
+   * What that heading renders, so the check finds the right one of them. The
+   * pack's two headings now name the finished session and the paused one in a
+   * ternary, so the marker is the finished half — which is still unique per
+   * overlay, and is still the sentence the student hears read out.
+   */
   marker: string;
   why: string;
 };
@@ -75,15 +85,17 @@ const SUMMARIES: Record<string, Summary[]> = {
   ],
   "app/pack/[id]/page.tsx": [
     {
-      flag: "allDone",
+      flag: "showSummary",
       ref: "doneRef",
-      marker: '{t("pack.sessionComplete")}</h2>',
-      why: "the study overlay's ratings unmount themselves writing this summary.",
+      marker: '{allDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}',
+      why:
+        "the study overlay's ratings unmount themselves writing this summary — and " +
+        "since Exit draws the same panel mid-session, it is now reached on purpose too.",
     },
     {
-      flag: "done",
+      flag: "showSummary",
       ref: "doneRef",
-      marker: '{t("pack.recallComplete")}</h2>',
+      marker: '{done ? t("pack.recallComplete") : t("pack.sessionPaused")}',
       why: "and Next on the recall overlay's last card does the same thing.",
     },
   ],
@@ -128,11 +140,13 @@ test("every study session hands focus to the summary that replaces it", () => {
     const code = withoutComments(src(file));
     assert.match(code, /from "@\/lib\/focus-on-arrival"/, `${file} doesn't move focus at all`);
     for (const s of summaries) {
-      assert.match(
-        code,
-        new RegExp(`const ${s.ref} = useFocusOnArrival<\\w+>\\(${s.flag}\\);`),
-        `${file}: nothing focuses the summary ${s.flag} draws — ${s.why}`,
-      );
+      // Counted, not matched: where two overlays in one file draw their
+      // summaries from same-named state, one hook call must not answer for both.
+      const wants = summaries.filter((o) => o.flag === s.flag && o.ref === s.ref).length;
+      const focuses = [...code.matchAll(
+        new RegExp(`const ${s.ref} = useFocusOnArrival<\\w+>\\(${s.flag}\\);`, "g"))];
+      assert.equal(focuses.length, wants,
+        `${file}: ${focuses.length} of ${wants} summaries drawn from \`${s.flag}\` focus themselves — ${s.why}`);
       const at = code.indexOf(s.marker);
       assert.notEqual(at, -1, `${file}: ${s.marker} is no longer what this summary heads`);
       const { open } = headingAt(code, at);

@@ -1313,6 +1313,10 @@ const ko: Dictionary = {
     dueTodayLabel: { other: "📅 오늘 복습 — 카드 {count}장" },
     rated: "{done}/{total} 평가함",
     sessionComplete: "세션 완료",
+    sessionPaused: "일시 중지됨",
+    ratedSoFar: "카드 {total}장 중 {done}장을 평가했습니다. 결과는 이렇습니다:",
+    answeredSoFar: "카드 {total}장 중 {done}장에 답했습니다. 결과는 이렇습니다:",
+    keepStudying: "계속 학습하기",
     reviewedAll: "카드 {total}장을 모두 복습했습니다. 결과는 이렇습니다:",
     focusNext: {
       other: "다음에 집중할 카드 {count}장 — 간격 반복이 때가 되면 다시 꺼내 줍니다.",

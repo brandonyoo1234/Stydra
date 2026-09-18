@@ -1463,6 +1463,10 @@ const en = {
     dueTodayLabel: { one: "📅 Due today — {count} card", other: "📅 Due today — {count} cards" },
     rated: "{done}/{total} rated",
     sessionComplete: "Session complete",
+    sessionPaused: "Paused",
+    ratedSoFar: "You rated {done} of {total} cards. Here’s how it went:",
+    answeredSoFar: "You answered {done} of {total} cards. Here’s how it went:",
+    keepStudying: "Keep studying",
     reviewedAll: "You reviewed all {total} cards. Here’s how it went:",
     focusNext: {
       one: "{count} card to focus on next — spaced repetition will resurface it when it’s due.",

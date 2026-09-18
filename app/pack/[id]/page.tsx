@@ -47,6 +47,7 @@ import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { SessionNextSteps } from "@/components/SessionNextSteps";
 import { SharePromptCard } from "@/components/SharePromptCard";
 import { nextReview } from "@/lib/next-review";
@@ -165,6 +166,15 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
             {t("pack.offer.cta", { price })}
           </CheckoutLink>
         </p>
+        {/* The short promise alone, not the full CheckoutTrust block. This
+            branch is deliberately quiet — one muted line under a pack that is
+            already good — and four lines of processor-and-tax small print
+            below it would outweigh the "Start studying" it sits beneath. The
+            refund is the sentence that answers the question the price raises;
+            the rest is answered on /upgrade, one tap away. */}
+        <p className="mt-2 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.prose }}>
+          {t("upgrade.trustShort")}
+        </p>
       </section>
     );
   }
@@ -215,6 +225,20 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
           {t("pack.offer.compare")}
         </Link>
       </div>
+      {/* Directly under the button row, never under "Compare plans": the capped
+          panel draws a padlocked tile per missing card and can already be
+          taller than a phone screen, so anything below the fold is not on the
+          page as far as the decision goes.
+
+          This panel is drawn in five places on this screen and is what
+          `offersUpgrade` counts as `upgrade_shown` for every free owner who
+          opens a pack — the highest-volume price in the product, and until now
+          the only one in the app with no refund promise beside it. The nudge,
+          the quota refusal, the feature wall and the last-free-pack line have
+          all carried CheckoutTrust since Wave 1; this was the surface that
+          never got it. No new copy and no new keys: the same component, the
+          same sentences. */}
+      <CheckoutTrust className="mt-3" />
     </section>
   );
 }
@@ -367,7 +391,6 @@ function StudyMode({
   offer?: ReactNode;
 }) {
   const { t } = useI18n();
-  const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
   // Snapshot the deck at mount — prevents cards disappearing mid-session
   // when the parent recomputes filtered arrays after a rating update.
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
@@ -407,11 +430,41 @@ function StudyMode({
   // card under it and no question the student has just answered.
   const allDone = deck.left === 0;
 
+  // Exit used to unmount the overlay and draw nothing on the way out.
+  //
+  // That is the retention defect. SessionNextSteps — the only component in this
+  // app that says the return day out loud — was rendered behind `allDone`, and
+  // `allDone` means every card rated. The first pack is 25 cards. So a student
+  // who rated ten and left had just written ten `next_review` dates into
+  // Postgres and been told about none of them, and 25 of the first 37 accounts
+  // built one pack and never came back.
+  //
+  // Now Exit shows the summary instead, once, and only if there is something to
+  // summarise. Once is the important half: `pausedOnce` makes the second press
+  // leave unconditionally, so Exit is never a button that doesn't exit.
+  const [paused, setPaused] = useState(false);
+  const pausedOnce = useRef(false);
+  const exit = useCallback(() => {
+    if (!allDone && !paused && deck.done > 0 && !pausedOnce.current) {
+      pausedOnce.current = true;
+      setPaused(true);
+      return;
+    }
+    onExit();
+  }, [allDone, paused, deck.done, onExit]);
+  // Everything that exists because there is no card under the summary — the
+  // focus move, the keyboard guard — follows the summary being on screen, not
+  // the deck being finished. Those were the same condition until now.
+  const showSummary = allDone || paused;
+
+  const dialogRef = useFullscreenDialog<HTMLDivElement>(exit);
+
   // The rating the student just pressed is inside the block this summary
   // replaces, so focus fell to <body> at the end of every session. `rated`
   // starts empty, so `allDone` is false on the first render of any deck with a
-  // card in it and this can only fire on the rating that finishes it.
-  const doneRef = useFocusOnArrival<HTMLHeadingElement>(allDone);
+  // card in it and this can only fire on the rating that finishes it — or, now,
+  // on the press of Exit that pauses it.
+  const doneRef = useFocusOnArrival<HTMLHeadingElement>(showSummary);
 
   useEffect(() => {
     // The shortcuts belong to the card, and on the summary there isn't one.
@@ -420,7 +473,7 @@ function StudyMode({
     // against a card the student never saw again, from a screen that says the
     // session is over. components/ReviewSession.tsx guards its own listener
     // the same way; this one was the copy that didn't.
-    if (allDone) return;
+    if (showSummary) return;
     function handleKey(e: KeyboardEvent) {
       // The AI tutor sits on top of this overlay on every route. Without this
       // guard, Space never reaches its chat box (we preventDefault it) and the
@@ -435,12 +488,13 @@ function StudyMode({
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [goNext, goPrev, handleRate, flipped, allDone]);
+  }, [goNext, goPrev, handleRate, flipped, showSummary]);
 
   function restart() {
     setCurrent(0);
     setFlipped(false);
     setRated(NOTHING_RATED);
+    setPaused(false);
   }
 
   const card = flashcards[current];
@@ -454,7 +508,7 @@ function StudyMode({
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
       className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
-        <button onClick={onExit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
+        <button onClick={exit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{current + 1} / {total}</span>
@@ -468,12 +522,16 @@ function StudyMode({
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 gap-5 sm:gap-6">
-        {allDone ? (
-          /* ── Session complete summary ───────────────────────────── */
+        {showSummary ? (
+          /* ── Session summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
-            <Icon name="burst" size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
-            <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>{t("pack.sessionComplete")}</h2>
-            <p className="mt-2 text-sm" style={{ color: S.prose }}>{t("pack.reviewedAll", { total })}</p>
+            <Icon name={allDone ? "burst" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
+            <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
+              {allDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}
+            </h2>
+            <p className="mt-2 text-sm" style={{ color: S.prose }}>
+              {allDone ? t("pack.reviewedAll", { total }) : t("pack.ratedSoFar", { done: deck.done, total })}
+            </p>
             <div className="rows mt-6 text-left" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
               <div className="flex items-baseline justify-between py-2.5">
                 <span className="text-sm" style={{ color: S.text }}>{t("pack.easy")}</span>
@@ -492,12 +550,25 @@ function StudyMode({
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
                 {t("pack.focusNext", { count: tally.hard + tally.medium })}
               </p>
-            ) : (
+            ) : allDone ? (
               <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.perfectRun")}</p>
-            )}
+            ) : null}
+            {/* "Perfect run" belongs to a finished deck. Ten easy cards out of
+                twenty-five is not a perfect run, it is a tenth of one, so the
+                paused panel says nothing rather than something congratulatory
+                and false. */}
             <div className="mt-7 flex gap-3 justify-center">
-              <button onClick={restart}
-                className="btn-glow px-5 py-2.5 text-sm">{t("pack.studyAgain")}</button>
+              {allDone ? (
+                <button onClick={restart}
+                  className="btn-glow px-5 py-2.5 text-sm">{t("pack.studyAgain")}</button>
+              ) : (
+                /* Not "Study again" — nothing has ended. This returns to the
+                   card they were on with the session's ratings intact, which
+                   `restart` would throw away. */
+                <button onClick={() => setPaused(false)}
+                  className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
+              )}
+              {/* `onExit`, never `exit`: from this panel, Done leaves. */}
               <button onClick={onExit}
                 className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
@@ -513,7 +584,11 @@ function StudyMode({
                 reader who wants another round should reach that before they
                 reach a price. Only after a session that rated something; a
                 deck nobody answered is not a session to sell off the back of. */}
-            {offer && deck.done > 0 && (
+            {/* `allDone`, not `showSummary`: a price in front of somebody who
+                just quit ten cards in reads as the app noticing they stopped
+                and asking for money. The return date is welcome there; the
+                offer is not. */}
+            {offer && allDone && deck.done > 0 && (
               <div className="mt-8 text-left">{offer}</div>
             )}
           </div>
@@ -628,7 +703,6 @@ function RecallMode({
   offer?: ReactNode;
 }) {
   const { locale, t } = useI18n();
-  const dialogRef = useFullscreenDialog<HTMLDivElement>(onExit);
   // Snapshot the deck at mount so index ↔ card_index stays stable for onRate.
   const leaveSignal = useLeaveSignal();
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
@@ -641,9 +715,32 @@ function RecallMode({
   const [tally, setTally] = useState({ correct: 0, partial: 0, incorrect: 0 });
   const [done, setDone] = useState(false);
 
+  // Answered at all — the same count the summary already gates `nextSteps` and
+  // the offer on, and the only thing that makes a paused panel worth drawing.
+  const answered = tally.correct + tally.partial + tally.incorrect;
+
+  // The study overlay's pause, for the same reason and with the same rule: a
+  // student who typed five answers from memory and pressed Exit has scheduled
+  // five cards, and used to be shown none of them. Once only — the second press
+  // of Exit always leaves.
+  const [paused, setPaused] = useState(false);
+  const pausedOnce = useRef(false);
+  const exit = useCallback(() => {
+    if (!done && !paused && answered > 0 && !pausedOnce.current) {
+      pausedOnce.current = true;
+      setPaused(true);
+      return;
+    }
+    onExit();
+  }, [done, paused, answered, onExit]);
+  const showSummary = done || paused;
+
+  const dialogRef = useFullscreenDialog<HTMLDivElement>(exit);
+
   // Same as the study summary below: Next on the last card is inside the block
-  // the summary replaces. `done` starts false, so this only fires on the press.
-  const doneRef = useFocusOnArrival<HTMLHeadingElement>(done);
+  // the summary replaces. `done` starts false, so this only fires on the press
+  // — or on the Exit that pauses the run.
+  const doneRef = useFocusOnArrival<HTMLHeadingElement>(showSummary);
 
   const total = flashcards.length;
   const card = flashcards[current];
@@ -749,7 +846,7 @@ function RecallMode({
   }
 
   function restart() {
-    setCurrent(0); setAnswer(""); setResult(null); setDone(false);
+    setCurrent(0); setAnswer(""); setResult(null); setDone(false); setPaused(false);
     setTally({ correct: 0, partial: 0, incorrect: 0 });
   }
 
@@ -759,7 +856,7 @@ function RecallMode({
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}
       className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
-        <button onClick={onExit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
+        <button onClick={exit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}><Icon name="pencil" size={16} /> {t("pack.recallMode")}</span>
           <span className="text-sm font-medium" style={{ color: S.muted }}>{Math.min(current + 1, total)} / {total}</span>
@@ -777,12 +874,17 @@ function RecallMode({
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 py-8 overflow-y-auto">
-        {done ? (
-          /* ── Recall summary ── */
+        {showSummary ? (
+          /* ── Recall summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
-            <Icon name="brain" size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
-            <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>{t("pack.recallComplete")}</h2>
-            <p className="mt-2 text-sm" style={{ color: S.prose }}>{t("pack.recalledFromMemory", { correct: tally.correct, total })}</p>
+            <Icon name={done ? "brain" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
+            <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
+              {done ? t("pack.recallComplete") : t("pack.sessionPaused")}
+            </h2>
+            <p className="mt-2 text-sm" style={{ color: S.prose }}>
+              {done ? t("pack.recalledFromMemory", { correct: tally.correct, total })
+                    : t("pack.answeredSoFar", { done: answered, total })}
+            </p>
             <div className="rows mt-6 text-left" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
               <div className="flex items-baseline justify-between py-2.5">
                 <span className="text-sm" style={{ color: S.text }}>{t("pack.correct")}</span>
@@ -810,22 +912,29 @@ function RecallMode({
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
                 {t("pack.cardsToRevisit", { count: tally.incorrect + tally.partial })}
               </p>
-            ) : ungraded === 0 ? (
+            ) : done && ungraded === 0 ? (
               <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.flawlessRecall")}</p>
             ) : null}
-            {ungraded > 0 && (
+            {done && ungraded > 0 && (
               <p className="mt-3 text-sm" style={{ color: "#F59E0B" }}>
                 {t("pack.recallUngraded", { count: ungraded })}
               </p>
             )}
             <div className="mt-7 flex gap-3 justify-center">
-              <button onClick={restart} className="btn-glow px-5 py-2.5 text-sm">{t("pack.recallAgain")}</button>
+              {done ? (
+                <button onClick={restart} className="btn-glow px-5 py-2.5 text-sm">{t("pack.recallAgain")}</button>
+              ) : (
+                /* Back to the card they were typing into, tally intact —
+                   `restart` would wipe it. */
+                <button onClick={() => setPaused(false)} className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
+              )}
+              {/* `onExit`, never `exit`: from this panel, Done leaves. */}
               <button onClick={onExit} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
             {/* The same block the study summary ends with, in the same place.
                 Only after a session something was marked in: a run the grader
                 sat out end to end rated no cards, so it scheduled none. */}
-            {nextSteps && tally.correct + tally.partial + tally.incorrect > 0 && (
+            {nextSteps && answered > 0 && (
               <div className="mt-8">{nextSteps}</div>
             )}
             {/* Under the two study buttons, never over them: the reader who
@@ -834,7 +943,7 @@ function RecallMode({
                 a run where the grader was down end to end proved nothing, and
                 selling off the back of it would be selling off a claim the
                 screen has just finished retracting two lines above. */}
-            {offer && tally.correct + tally.partial + tally.incorrect > 0 && (
+            {offer && done && answered > 0 && (
               <div className="mt-8 text-left">{offer}</div>
             )}
           </div>

@@ -1227,6 +1227,10 @@ const si: Dictionary = {
     dueTodayLabel: { one: "📅 අද නියමිත — කාඩ්පත් {count}ක්", other: "📅 අද නියමිත — කාඩ්පත් {count}ක්" },
     rated: "ශ්‍රේණිගත {done}/{total}",
     sessionComplete: "සැසිය අවසන්",
+    sessionPaused: "විරාම කර ඇත",
+    ratedSoFar: "ඔබ කාඩ්පත් {total}න් {done}ක් ශ්‍රේණිගත කළා. එය ගිය ආකාරය මෙන්න:",
+    answeredSoFar: "ඔබ කාඩ්පත් {total}න් {done}කට පිළිතුරු දුන්නා. එය ගිය ආකාරය මෙන්න:",
+    keepStudying: "ඉගෙනීම දිගටමත්",
     reviewedAll: "ඔබ කාඩ්පත් {total}ම පුනරීක්ෂණය කළා. එය ගිය ආකාරය මෙන්න:",
     focusNext: {
       one: "ඊළඟට අවධානය යොමු කළ යුතු කාඩ්පත් {count}ක් — එය නියමිත වූ විට පරතර පුනරාවර්තනය නැවත ගෙන එයි.",

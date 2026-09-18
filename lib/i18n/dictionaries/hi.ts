@@ -1215,6 +1215,10 @@ const hi: Dictionary = {
     dueTodayLabel: { one: "📅 आज के लिए — {count} कार्ड", other: "📅 आज के लिए — {count} कार्ड" },
     rated: "{done}/{total} रेट किए",
     sessionComplete: "सत्र पूरा",
+    sessionPaused: "रुका हुआ",
+    ratedSoFar: "आपने {total} में से {done} कार्ड रेट किए। ऐसा रहा:",
+    answeredSoFar: "आपने {total} में से {done} कार्ड के उत्तर दिए। ऐसा रहा:",
+    keepStudying: "पढ़ना जारी रखें",
     reviewedAll: "आपने सभी {total} कार्ड की समीक्षा की। ऐसा रहा:",
     focusNext: {
       one: "आगे जिस {count} कार्ड पर ध्यान दें — स्पेस्ड रिपिटीशन उसे समय आने पर वापस लाएगा।",

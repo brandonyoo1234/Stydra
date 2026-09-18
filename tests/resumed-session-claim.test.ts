@@ -181,6 +181,32 @@ const OPENS_BY_RESUMING =
   /^(?:continue|resume|keep|carry on|pick up|jump back|get back)\b[^.!?]{0,24}\b(?:study|studying|studies|reviewing|revising|learning|where you left off|where you were)\b/i;
 
 /**
+ * The one kind of label allowed to offer a resumption: one drawn *inside* a
+ * live session, where the thing being resumed is React state a few lines away
+ * and not a row nobody writes.
+ *
+ * `pack.keepStudying` is the button on the paused summary the study and recall
+ * overlays now draw when Exit is pressed part-way through. Pressing it returns
+ * to the card the student was on with the session's ratings intact — the
+ * overlay never unmounted, so "keep studying" is a true description of what the
+ * button does, for the seconds it is on screen.
+ *
+ * This is the narrow exemption the docblock below anticipated, arriving from a
+ * direction it did not: the record is in memory rather than in a column. So it
+ * is not a free pass. The test directly beneath re-earns it on every run — the
+ * key must be printed from exactly one file, that file must be the pack screen,
+ * and every place it is printed must be the handler that goes back to the card.
+ * A copy of this label on a dashboard, where no session is running, fails.
+ *
+ * The wider fix is RETURN's N2 in `.claude/million/w3/RETURN.md` — a half-done
+ * pack re-deals from card 1, and nothing anywhere remembers a position between
+ * visits. When that ships, the record stops being in memory and this exemption
+ * should be replaced by the column-backed rule the docblock below describes,
+ * not extended to cover it.
+ */
+const RESUMES_IN_MEMORY = new Set(["pack.keepStudying"]);
+
+/**
  * Columns that would record when a student last opened a particular pack.
  *
  * The premise of the second rule, written down so it is checked rather than
@@ -326,8 +352,40 @@ test("no label offers to resume something the app keeps no record of", () => {
   // The rule, over the whole dictionary rather than over this screen: `en` is
   // where a sentence enters the product, and the next one will not be here.
   const offered = CORPUS
-    .filter(([, text]) => OPENS_BY_RESUMING.test(text))
+    .filter(([path, text]) => OPENS_BY_RESUMING.test(text) && !RESUMES_IN_MEMORY.has(path))
     .map(([path, text]) => `${path} = ${text}`);
   assert.deepEqual(offered, [],
     "a label offers to continue a session, and nothing in the app knows one happened");
+});
+
+test("the one label that does offer it is drawn inside the session it resumes", () => {
+  // The exemption is a claim about where a string is printed, so it is checked
+  // by looking, every run. An exemption nobody re-earns is a hole.
+  assert.ok(RESUMES_IN_MEMORY.size > 0, "the exemption set is empty; drop it rather than leave it");
+
+  for (const key of RESUMES_IN_MEMORY) {
+    const label = leafAt(DICTIONARIES.en, key);
+    assert.ok(label, `${key} is exempted and is not a sentence in en.ts`);
+    assert.ok(OPENS_BY_RESUMING.test(label),
+      `${key} is exempted from a rule it does not trip — the exemption is stale`);
+
+    const printed = TREE.filter(([, body]) =>
+      new RegExp(`t\\("${key.replace(/\./g, "\\.")}"[,)]`).test(withoutComments(body)));
+    assert.deepEqual(printed.map(([path]) => path), ["app/pack/[id]/page.tsx"],
+      `${key} is printed from ${printed.length} files; the exemption covers the session overlay only`);
+
+    // Every occurrence sits in the handler that returns to the card. The
+    // overlay is still mounted at that point — `pausedOnce` is what makes the
+    // paused panel a once-per-session interposition rather than a screen.
+    const body = withoutComments(printed[0][1]);
+    assert.match(body, /pausedOnce/,
+      `${printed[0][0]} prints ${key} without the paused-session guard the exemption rests on`);
+    const uses = [...body.matchAll(new RegExp(`t\\("${key.replace(/\./g, "\\.")}"[,)]`, "g"))];
+    assert.ok(uses.length > 0, `${key}: the scan found no printed use to check`);
+    for (const use of uses) {
+      const before = body.slice(Math.max(0, use.index - 220), use.index);
+      assert.match(before, /setPaused\(false\)/,
+        `${key} is printed somewhere that does not go back to the card it claims to resume`);
+    }
+  }
 });

@@ -18,6 +18,14 @@
  * So the flawless claim now needs the whole deck behind it, and what nothing
  * graded is counted out loud rather than falling through the gap between the
  * two branches.
+ *
+ * Both of those now also wait for `done`. The summary is no longer only drawn
+ * at the end — pressing Exit part-way through draws the same panel over a live
+ * session — and on a paused deck the subtraction counts every card not reached
+ * yet as ungraded. "17 answers weren't graded" is the wrong sentence for
+ * seventeen cards nobody has seen, and "you knew every card cold" is a worse
+ * one. The revisit branch deliberately stays ungated: a card the student
+ * actually got wrong is a card to revisit whenever you say it.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -43,8 +51,8 @@ test("the flawless claim is made from one place, and only with the deck behind i
   assert.equal(uses.length, 1, `the flawless claim is printed from ${uses.length} places`);
   assert.match(
     PACK,
-    /\) : ungraded === 0 \? \(\s*\n\s*<p[^>]*>\{t\("pack\.flawlessRecall"\)\}<\/p>\s*\n\s*\) : null\}/,
-    "the flawless claim no longer requires that every card was graded",
+    /\) : done && ungraded === 0 \? \(\s*\n\s*<p[^>]*>\{t\("pack\.flawlessRecall"\)\}<\/p>\s*\n\s*\) : null\}/,
+    "the flawless claim no longer requires a finished deck with every card graded",
   );
 });
 
@@ -60,8 +68,8 @@ test("the branch it used to fall out of still asks the same question", () => {
 });
 
 test("the ungraded answers are said out loud, in the colour of a caveat", () => {
-  const start = PACK.indexOf("{ungraded > 0 && (");
-  assert.notEqual(start, -1, "the ungraded line moved or vanished");
+  const start = PACK.indexOf("{done && ungraded > 0 && (");
+  assert.notEqual(start, -1, "the ungraded line moved, vanished, or stopped waiting for a finished deck");
   const block = PACK.slice(start, PACK.indexOf("</p>", start));
   assert.match(block, /color: "#F59E0B"/, "the caveat is painted as neutral chrome");
   assert.match(block, /t\("pack\.recallUngraded", \{ count: ungraded \}\)/,

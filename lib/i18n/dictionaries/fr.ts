@@ -1225,6 +1225,10 @@ const fr: Dictionary = {
     },
     rated: "{done}/{total} notées",
     sessionComplete: "Session terminée",
+    sessionPaused: "En pause",
+    ratedSoFar: "Vous avez évalué {done} cartes sur {total}. Voici comment ça s’est passé :",
+    answeredSoFar: "Vous avez répondu à {done} cartes sur {total}. Voici comment ça s’est passé :",
+    keepStudying: "Continuer à réviser",
     reviewedAll: "Vous avez révisé les {total} cartes. Voici comment ça s’est passé :",
     focusNext: {
       one: "{count} carte sur laquelle vous concentrer ensuite — la répétition espacée la fera revenir quand ce sera le moment.",

@@ -1222,6 +1222,10 @@ const pt: Dictionary = {
     dueTodayLabel: { one: "📅 Para hoje — {count} cartão", other: "📅 Para hoje — {count} cartões" },
     rated: "{done}/{total} avaliados",
     sessionComplete: "Sessão concluída",
+    sessionPaused: "Em pausa",
+    ratedSoFar: "Você avaliou {done} de {total} cartões. Veja como foi:",
+    answeredSoFar: "Você respondeu {done} de {total} cartões. Veja como foi:",
+    keepStudying: "Continuar estudando",
     reviewedAll: "Você revisou todos os {total} cartões. Veja como foi:",
     focusNext: {
       one: "{count} cartão para focar a seguir — a repetição espaçada vai trazê-lo de volta na hora certa.",
