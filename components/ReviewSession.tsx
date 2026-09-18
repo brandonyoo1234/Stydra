@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { gradeCard, type Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
+import { trackFirstStudy } from "@/lib/first-study";
 import type { QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -210,11 +211,14 @@ export function ReviewSession({
         ease,
         reviewCount,
         nextReview,
-      }).then(({ error }) => {
+      }).then(({ error, created }) => {
         // Sticky, and only ever set. Clearing it on the next card that saved
         // said "saved" about a card that wasn't — and the student walks away
         // believing a schedule that lost one.
         if (error) failed();
+        // Most ratings in this app happen on this screen, so most first studies
+        // are reported from here. Fire-and-forget; see lib/first-study.ts.
+        else void trackFirstStudy(supabase, userId, created);
       }, failed);
     },
     [userId, card, session, current, total, raise]

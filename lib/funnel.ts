@@ -30,7 +30,7 @@ import { isInAppBrowser } from "./webview";
  * `db/funnel-events.sql`. A name that isn't here is a row the database refuses,
  * and TypeScript is what makes that a compile error instead.
  *
- * Five are Meta's own names lowercased; nine exist only in our table. The
+ * Five are Meta's own names lowercased; eleven exist only in our table. The
  * distinction is not visible from here on purpose — the caller's job is to say
  * what happened, and the server's is to decide who gets told.
  *
@@ -50,6 +50,24 @@ import { isInAppBrowser } from "./webview";
  * /share/[share_id]. Both are first-party only — a share is not a conversion
  * anyone's ad bought — and together they are the one referral rate the log can
  * answer: how many links it takes to put a pack in a second library.
+ *
+ * `first_study` and `return_visit` are the two the retention work is measured
+ * against, and they are the two this log did not have. `first_pack` says an
+ * account holds material; it says nothing about whether anyone ever sat down
+ * with it, and 25 of the 37 accounts that built a pack never came back — a
+ * sentence assembled by hand out of `packs` and `study_sessions` because no
+ * event said it. `first_study` is the first recall session an account ever
+ * opens, once per account, and `return_visit` is a signed-in visit that starts
+ * on a later day than the one before it, once per day. Together they are the
+ * denominator and the numerator of the only question Wave 2 is trying to move.
+ *
+ * `return_visit` is also the one event in this list whose campaign fields are
+ * *not* the first touch. Every other row answers "which advert bought this
+ * account"; this one answers "what brought them back today", which is a push
+ * notification or a reminder or nothing at all, and reporting it under the
+ * advert that created the account six weeks ago would make every return look
+ * like Meta's. lib/return-visit.ts spells all seven fields explicitly for
+ * that reason — see the note there.
  */
 export type FunnelEvent =
   | "page_view"
@@ -65,7 +83,9 @@ export type FunnelEvent =
   | "claim_lost"
   | "first_pack"
   | "share_created"
-  | "share_saved";
+  | "share_saved"
+  | "first_study"
+  | "return_visit";
 
 export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "page_view",
@@ -82,6 +102,8 @@ export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "first_pack",
   "share_created",
   "share_saved",
+  "first_study",
+  "return_visit",
 ];
 
 /**

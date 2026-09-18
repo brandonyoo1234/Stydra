@@ -3,7 +3,7 @@
   "name": "Stydra — AI Study Workspace",
   "short_name": "Stydra",
   "description": "Turn your notes into flashcards, quizzes, and a study plan — in seconds.",
-  "start_url": "/",
+  "start_url": "/?utm_source=pwa&utm_medium=app",
   "display": "standalone",
   "background_color": "#0A1510",
   "theme_color": "#0A1510",
@@ -15,8 +15,8 @@
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Daily review", "url": "/review", "description": "Review today's due cards" },
-    { "name": "New pack", "url": "/upload", "description": "Create a study pack from your notes" }
+    { "name": "Daily review", "url": "/review?utm_source=pwa&utm_medium=shortcut", "description": "Review today's due cards" },
+    { "name": "New pack", "url": "/upload?utm_source=pwa&utm_medium=shortcut", "description": "Create a study pack from your notes" }
   ],
   "categories": ["education", "productivity"]
 }
