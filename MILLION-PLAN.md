@@ -348,6 +348,40 @@ With this batch Wave 1 is complete — all eight agents merged.
 - Reminder cron: never-built-a-pack nudge (push first), static subjects.
   (retention#7, product#14)
 
+#### Batch A status (merged 2026-09-18 from `million/w2a-int`)
+
+Gate on the integrated tree: tsc 0 errors, `npm run build` 76/76 static pages,
+eslint silent, `npm test` fail 0 / pass 5,076.
+
+- **R — reminder subjects, tagged links, never-built-a-pack nudge. SHIPPED.**
+  Every link in every reminder now goes through `reminderUrl` and carries
+  `utm_source=reminder` + medium + campaign, so a return can finally be
+  attributed; until now all of them were untagged. The AI subject call is
+  **deleted**, not made opt-in: the templated path was the branch that only ran
+  with no `ANTHROPIC_API_KEY`, i.e. never in production, so every rule its tests
+  proved was being proved about dead code. Subjects now always come from the ten
+  dictionaries. The no-pack nudge is gated four ways (no pack, never emailed,
+  not signup day, within 14 days of signup), so the 62-account backlog is
+  deliberately *not* mailed. Kill switch `REMINDER_NOPACK=0`, default on.
+- **H — exam countdown, streak keeper, grace day, install-after-first-session.
+  SHIPPED.** The install prompt now waits for a completed session and a "no"
+  expires instead of being permanent.
+- **S — exam-aware scheduler. SHIPPED.** `clampToExam` shortens an interval so
+  no card is scheduled past the student's exam; wired through the pack screen,
+  `/review` and `/weak-spots`. A pack with no exam date, or a failed date read,
+  schedules exactly as before.
+- **V — `first_study` and `return_visit` funnel events. SHIPPED DARK.** The code
+  is live but **the two names are refused by the production CHECK constraint
+  until `db/funnel-events.sql` is re-run** — see owner-items.md. Verified by
+  reading the write path: `logEvent` swallows transport and server failures
+  (`try/catch` + `.catch(() => {})`), `track()` never rethrows, and both call
+  sites are fire-and-forget, so the refusal costs a log row and cannot break a
+  rating, a page load or surface an error. Until the SQL is run the two events
+  simply do not accumulate.
+
+Not in this batch: **P, T and L are deferred to the next session** and branch
+from R, S and V respectively.
+
 ### Wave 3 — depth and polish
 - Landing page length/perf (lazy below-fold), real screenshots. (live#17,
   live#19, activation#17, live#13, live#7)
@@ -400,6 +434,7 @@ share_saved per pack.
 
 - 2026-09-18 — audit complete (143 findings), plan written, Wave 1 launched.
 - 2026-09-18 — Wave 1 batch 1 (A, B, E, F) merged and pushed to `main`. The first-pack-at-Pro-size note was held back until W1-D ships. Four owner/operator actions are listed under §6 "Batch 1 status". C1, C2, D and G are next.
+- 2026-09-18 — **Wave 2 batch A merged and pushed to `main`** from `million/w2a-int` (R, H, S, V; `--no-ff`, all four independent). Gate: tsc 0, build 76/76, eslint silent, `npm test` fail 0 / pass 5,076. One conflict, in `HANDOFF-CONVERSION.md`: R and H each bumped the key-parity number to a different value (1,466 vs 1,462) and **neither was right** — the true merged leaf count is **1,469**, recomputed with the same counter `tests/docs.test.ts` uses rather than taking a side. Reminder links are tagged for the first time; the exam clamp is live; the AI subject call is gone. `first_study`/`return_visit` are **dark until the owner re-runs `db/funnel-events.sql`** — the refusal is silent by construction and costs only log rows. **P, T and L are deferred to the next session and branch from `million/w2-R`, `million/w2-S` and `million/w2-V`** — those three branches are kept for that reason.
 - 2026-09-18 — **Wave 1 complete.** Batch 2 (C1, C2, D, G) plus the off-audit `million/sec-profiles` merged and pushed to `main` from `million/w1-int-2`: tsc 0 errors, build 76/76 static pages, eslint silent, `npm test` fail 0 / pass 5,000. The reverse trial ships, so the held-back Free-card note is back on both landing surfaces; /upgrade is readable signed out; Pro yearly is written and waits on one Lemon Squeezy variant; no in-flow prompt sells Max any more. Three owner actions under §6 "Batch 2 status" — **the Supabase `db/public-profiles.sql` paste is a live security hole until it is run.** Next: verify production, then re-ask the loop question and schedule Wave 2.
 
 ---
