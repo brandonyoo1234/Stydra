@@ -14,6 +14,15 @@ import {
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { readQuizAnswer } from "@/lib/quiz-answer";
+import { readSourceText, requestPackId } from "@/lib/pack-source";
+import { adminClient } from "@/lib/supabase-admin";
+
+/**
+ * The least source text worth sending under a heading that calls it the
+ * document. Two or three paragraphs; below that the deck is the better
+ * evidence, and the notes only mislead.
+ */
+const GROUNDING_FLOOR_CHARS = 500;
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -75,7 +84,49 @@ The "correct" field is the 0-based index of the correct option in the options ar
   // is the tell — an indent argument does nothing to a string, and was written
   // for the array this field looks like and isn't. It cost tokens on every
   // quiz, and every quiz in the app is written from this one prompt.
-  const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\nSOURCE FLASHCARDS:\n${flashcards}`;
+  //
+  // With the source notes in front of it the model is writing about the
+  // document rather than about a summary of it, so the notes go first and the
+  // cards stay as the floor the quiz has to cover. `MAX_PACK_TEXT_CHARS` is
+  // what this route already accepts as a deck, so the two together are held
+  // inside the bound the deck alone used to have: no request to the provider
+  // gets larger than one that was already allowed.
+  //
+  // What is left of the bound once the deck has had its share. A deck at the
+  // ceiling leaves nothing, and a heading over a few words of a lecture is
+  // worse than no heading: the model reads it as the whole document and writes
+  // questions about a fragment. So there is a floor, and under it the notes are
+  // left out entirely rather than sent as a stub — which is also the state
+  // every pack is in today, so `grounding` is `""` and the message below is
+  // the same bytes it has always been.
+  const room = Math.max(0, MAX_PACK_TEXT_CHARS - flashcards.length);
+
+  // The document the pack was built from, when there is one. Optional at every
+  // step: a client that doesn't send `packId`, a pack belonging to someone
+  // else, a pack saved before `packs.source_text` existed and a database that
+  // still has no such column all arrive here as null, and null is today's
+  // behaviour — ten questions written from ten cards. See lib/pack-source.ts.
+  //
+  // In its own `try` because this runs after the attempt has been counted, and
+  // the grounding is an extra rather than the quiz: a database that is slow or
+  // down at this moment should cost the student the notes, not the quiz. The
+  // read answers `{ error }` for everything PostgREST can name, so what this
+  // catches is the layer underneath — a socket, a DNS failure, an abort — and
+  // the quiz carries on from the cards. See tests/escaped-throw.test.ts.
+  let source: string | null = null;
+  try {
+    const packId = requestPackId(body.packId);
+    if (packId !== null && room >= GROUNDING_FLOOR_CHARS) {
+      source = await readSourceText(() => adminClient("quiz"), packId, user.id, room);
+    }
+  } catch (err) {
+    console.error("[quiz] the source notes could not be read", err);
+  }
+
+  const grounding = source
+    ? `SOURCE NOTES — the document this pack was built from. Write the questions from it, using the flashcards to see what has already been picked out as important. Do not ask about anything the notes do not support.\n${source}\n\n`
+    : "";
+  const userMessage = `Write exactly 10 multiple-choice questions covering the breadth of this material on "${title}". Test understanding, not just memorization.\n\n${grounding}SOURCE FLASHCARDS:\n${flashcards}`;
 
   // Wrapped from the model call down, because everything below this point runs
   // after the quiz has been counted: this covers the read that has to happen
