@@ -559,3 +559,21 @@ link it from the hero.** The content already exists in all ten languages, the
 renderer already exists, it invents nothing, it is not under the `/try` copy
 freeze, and it is the only change here that puts *real finished output* in
 front of a stranger before they are asked for anything at all.
+
+---
+
+## U4's freeze: released 2026-09-18, verified not recalled
+
+The rule is META-ADS-RUNBOOK.md:445 — "no changes to any funnel surface between
+launch and readout." It protects a measurement. So the question is not what the
+rule says, it is whether a measurement is running.
+
+`ads_get_ad_entities` on account 943554044723985, all five ads, 2026-09-18:
+every one `effective_status: PAUSED`. Nothing has delivered in seven days. The
+destination split the freeze was written for (runbook:1370) never ran — the ads
+were shut off on 2026-09-13, the day it would have fired.
+
+There is no readout pending because there is no launch running. **U4 is
+releasable.** If the owner restarts a campaign, the freeze comes back with it
+and `/try` copy is frozen again from that moment — this release is for the
+current dark period, not forever.
