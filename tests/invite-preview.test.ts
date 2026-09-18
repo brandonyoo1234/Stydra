@@ -8,6 +8,15 @@
  * a token forged against a pack id somebody picked. So the head reads the
  * invite through the API route's own GET, and every answer that isn't a live
  * invite gets the neutral head.
+ *
+ * Which makes the head a second consumer of a body written for the page, and
+ * the two want different amounts of it. The route now sends the first few
+ * cards so the page can show a stranger the pack rather than describe it; an
+ * unfurl is not that screen. It is cached by the chat app, quoted into replies
+ * and forwarded on, so a card that landed in one would still be travelling
+ * long after the invite it came from expired — and the reader of a forward
+ * never asked for it. The head takes the title and the count and leaves the
+ * rest in the response object, which is what the last test below is for.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -23,8 +32,19 @@ test("the invite head reads the invite through the route's own checks", () => {
   // No database of its own: a `.from(` here is a second copy of the checks.
   assert.doesNotMatch(LAYOUT, /\.from\(|adminClient|pack_invites/, "the head reads the invite table itself");
   // Anonymous, so the answer is what any link holder gets — never a viewer's
-  // standing, and never the cards.
+  // standing.
   assert.doesNotMatch(LAYOUT, /authorization|Bearer/i);
+});
+
+test("the head takes the title and the count out of that answer and nothing else", () => {
+  // The route's body grew a card sample for the page. Reaching for it here
+  // would put somebody's flashcards into an OpenGraph description, which is
+  // the one place the app's output gets cached by strangers, quoted into
+  // replies and forwarded past the invite's expiry. The head's own type is
+  // what stops it — `body` is declared with two optional fields — so the
+  // check is that no third name appears.
+  assert.match(LAYOUT, /let body: \{ title\?: unknown; cardCount\?: unknown \} \| null/);
+  assert.doesNotMatch(LAYOUT, /previewCards/, "the unfurl is reading the card sample");
 });
 
 test("an invite nobody can read gets the neutral head, still fetchable and unindexed", async () => {

@@ -621,17 +621,23 @@ test("signing in from an invite comes back to the invite", () => {
   // didn't, so a signed-out visitor who used it signed in and landed on the
   // homepage with the invite they were reading nowhere in sight.
   //
-  // All three write it through `signInHref` now instead of spelling the query
-  // string out, so what has to hold is what the builder is handed: a bare
+  // They write it through a builder now instead of spelling the query string
+  // out, so what has to hold is what the builder is handed: a bare
   // `signInHref()` — or a `?redirect=` pointing anywhere but here — is the same
   // dropped invite by a shorter route.
+  //
+  // `signupPath` counts as one of them. The signed-out reader's own control is
+  // an offer of an account rather than a sign-in, and it is the press this
+  // whole screen exists to earn — landing that reader on the homepage instead
+  // of back on the pack they were invited to is exactly the defect above,
+  // wearing the other half of /auth.
   const invite = withoutComments(read(INVITE));
   const links = authHrefs(invite);
   assert.notEqual(links.length, 0, "the sign-in link moved");
   for (const link of links) {
     assert.match(
-      link.text, /(?:signInHref\(|redirect=)[^\n]*\/invite\//,
-      `a sign-in link from the invite page drops the invite: ${link.text}`,
+      link.text, /(?:signInHref\(|signupPath\(|redirect=)[^\n]*\/invite\//,
+      `a link to /auth from the invite page drops the invite: ${link.text}`,
     );
   }
 });

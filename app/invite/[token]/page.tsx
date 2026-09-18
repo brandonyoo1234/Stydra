@@ -12,6 +12,8 @@ import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { backToAppHref } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
+import { signupPath } from "@/lib/auth-intent";
+import { type Flashcard } from "@/lib/pack-shape";
 import { loadFailure, loadFailureView, routeJoinFailure } from "@/lib/invite-join";
 import { type Standing } from "@/lib/invite-standing";
 import { packName } from "@/lib/pack-name";
@@ -26,14 +28,26 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * The page used to read `pack_invites` itself and embed `packs(...)` — which
  * came back null under RLS for exactly the person an invite is for, because a
  * pack is readable by its owner and its members and an invitee is neither yet.
- * The invite loop has never worked from the outside. It's a server read now,
- * and the count arrives already counted: the visitor is being shown a door, so
- * they don't need the cards behind it.
+ * The invite loop has never worked from the outside. It's a server read now.
  */
 type InviteInfo = {
   packId: number;
   title: string;
   cardCount: number;
+  /**
+   * The opening of the pack, capped by the route — see PREVIEW_CARDS there.
+   *
+   * Optional because a page can outlive the deployment that answered it: a tab
+   * opened before this field existed, or a client transition landing on an
+   * older instance, gets a body without it. Absent means "nothing to show", not
+   * "an empty pack", and the panel simply doesn't draw — the same direction
+   * SharePackView falls in, where a missing field costs a panel and never
+   * invents one. `?? []` at the point of use rather than a default here,
+   * because a default would make an absent field indistinguishable from a pack
+   * whose every card was unreadable, and those deserve the same screen but for
+   * different reasons.
+   */
+  previewCards?: Flashcard[];
   /**
    * Where this reader already stands with the pack — and "we couldn't find
    * out" is one of the four answers. The two panels below claim the reader has
@@ -150,17 +164,23 @@ function InviteScreen({ token }: { token: string }) {
     setAttempt((n) => n + 1);
   }
 
+  /**
+   * Join, for a reader who is signed in. The signed-out reader never gets here.
+   *
+   * This used to open with `if (!signedIn) router.push(signInHref(...))`: the
+   * one button on the screen sent a stranger to "Welcome back" and asked them
+   * for a password they had never set. The destination was wrong — being
+   * invited is what having no account looks like — but so was the shape. The
+   * fix is not the same push with the signup mark on it: a handler that decides
+   * for itself which of /auth's two jobs this reader came for is the app making
+   * a claim about somebody who pressed nothing that said so, and it would be
+   * wrong for every classmate in the group chat who does have an account.
+   *
+   * So the signed-out half of this screen is a link now, with its own label,
+   * and the mark rides on a destination whose words the reader read first.
+   * tests/auth-label-matches-intent.test.ts holds both halves of that rule.
+   */
   async function joinPack() {
-    if (!signedIn) {
-      // Send them to auth, come back after. `signInHref` encodes the
-      // destination into the query string; the segment inside it is encoded
-      // here, for the same reason the two requests above encode it. The token
-      // is whatever was in the address bar, and a `#` in it survives the query
-      // string only to truncate the path again on the push back — landing the
-      // reader on a different invite, or on none, having done what we asked.
-      router.push(signInHref(`/invite/${encodeURIComponent(token)}`));
-      return;
-    }
     if (!invite) return;
     // Whatever the last press said is about the last press.
     setJoinErrorKey(null);
@@ -178,7 +198,13 @@ function InviteScreen({ token }: { token: string }) {
 
       if (!result.ok) {
         if (result.status === 401) {
-          // The session expired between load and click. Encoded, as above.
+          // The session expired between load and click. Unmarked `signInHref`
+          // and not `signupPath`, and this is the one place on the screen where
+          // that is the right way round: a session that lapsed is evidence of
+          // an account, so the signup form would greet this reader with "Create
+          // your account" and then reject their own address as already taken.
+          // A navigation the app performs still may not claim otherwise — see
+          // the note on joinPack. Encoded, as above.
           router.push(signInHref(`/invite/${encodeURIComponent(token)}`));
           return;
         }
@@ -208,6 +234,25 @@ function InviteScreen({ token }: { token: string }) {
   // the point of drawing it is what put "Invalid invite" over a thirty-second
   // deadline of ours.
   const failure = errorKey ? loadFailureView(errorKey) : null;
+
+  // The opening of the pack, and what is left behind it. Both derived rather
+  // than held: how much of a pack a link holder is shown is the route's
+  // decision, and this screen's only job is to say honestly what it was handed
+  // and what it wasn't. `Math.max` because the two numbers come from one row
+  // but not from one expression — the count is the stored array's length and
+  // the sample is what survived being read as cards, so a pack of three cards
+  // with one unreadable shows two and has one left, while a body from before
+  // this field existed shows none and has all of them.
+  const preview = invite?.previewCards ?? [];
+  const restCount = invite ? Math.max(0, invite.cardCount - preview.length) : 0;
+  // The two panels below that claim the reader already has this pack are drawn
+  // for exactly these two answers, and the line selling the rest of it is for
+  // everyone else. "Joining gives you the whole pack" reads as a bug to the
+  // person who made the pack, and as an offer of something they already have
+  // to the classmate who joined last week. The sample above it is still worth
+  // drawing for both — it is how either of them confirms which pack this link
+  // is, which is the one thing a bare title has never settled.
+  const alreadyIn = invite?.standing === "owner" || invite?.standing === "member";
 
   if (loading) {
     return (
@@ -284,16 +329,63 @@ function InviteScreen({ token }: { token: string }) {
               {t("invite.meta", { count: invite.cardCount })}
             </p>
 
-            <div className="panel rows mt-8 p-5 text-left">
-              <p className="label pb-3">{t("invite.whatYouGet")}</p>
-              {["perkAccess", "perkProgress", "perkQuiz", "perkSync"].map((key) => (
-                // `key` not `t` — the i18n `t` is in scope here and must not be shadowed.
-                <div key={key} className="flex items-start gap-3 py-2.5 text-sm" style={{ color: S.prose }}>
-                  <Icon name="check" size={16} weight={2.25} style={{ color: S.primary, marginTop: 1 }} />
-                  {t(`invite.${key}`)}
-                </div>
-              ))}
-            </div>
+            {/* What used to be here was four ticks: full access, your own
+                progress, AI quiz mode, synced updates. Every one of them true,
+                and all four of them a promise made by the party asking for the
+                signup — which is the one party whose word a stranger has no
+                reason to take. The pack itself is the only evidence on this
+                page that isn't ours, and it was sitting one column away in a
+                read the route was already making.
+
+                So: the first few cards, as they are, question and answer both.
+                A reader who recognises the subject knows in one glance whether
+                this is their module or somebody else's, and a reader who
+                doesn't has learned something before being asked for anything.
+                The claim under it is the four ticks compressed to one line,
+                which is the right weight for a claim once there is proof above
+                it.
+
+                Drawn only when there is something to draw. A pack whose cards
+                the route couldn't read, and a body from a deployment that
+                didn't send them, both land here with an empty list and get the
+                page as it was — a title, a count and a button — rather than an
+                empty panel headed "The first 0 cards". */}
+            {preview.length > 0 && (
+              <div className="panel rows mt-8 p-5 text-left">
+                <p className="label pb-3">{t("invite.previewCount", { count: preview.length })}</p>
+                {preview.map((card, index) => (
+                  // Keyed by position, like the shared pack view: these cards
+                  // are a fixed slice that arrives once and never reorders, so
+                  // the index is the identity. Nothing here is editable and
+                  // nothing is removed from the middle.
+                  <div key={index} className="py-3">
+                    <p className="text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.prose }}>
+                      {/* Labelled, because a question and an answer set in the
+                          same block are two sentences until something says
+                          which is which — and on a pack in a language the
+                          reader is still learning, that is not obvious. The
+                          answer is shown rather than hidden behind a tap: this
+                          is not the study screen, and a card the reader has to
+                          work for is not evidence. */}
+                      <span className="label mr-2">{t("pack.answer")}</span>
+                      {card.answer}
+                    </p>
+                  </div>
+                ))}
+                {restCount > 0 && (
+                  <p className="pt-3 text-xs tnum" style={{ color: S.muted }}>
+                    {t("invite.previewMore", { count: restCount })}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!alreadyIn && (
+              <p className="mx-auto mt-6 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+                {t("invite.previewRest")}
+              </p>
+            )}
 
             {invite.standing === "owner" ? (
               <div className="mt-6 rounded-xl p-4" style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
@@ -312,6 +404,56 @@ function InviteScreen({ token }: { token: string }) {
                   {t("invite.openPack")}
                 </Link>
               </div>
+            ) : !signedIn ? (
+              <div className="mt-6 space-y-3">
+                {/* A link, not a button that decides. Being invited is what
+                    having no account looks like — this reader heard of Stydra
+                    ninety seconds ago in a group chat — so the offer is an
+                    account, and `signupPath` carries the `?mode=signup` mark
+                    that opens /auth as the form that makes one rather than as
+                    "Welcome back", which is the wrong greeting for the only
+                    person an invite link is ever for.
+
+                    The mark rides on a destination the reader can read the
+                    label of, which is the whole reason this is an anchor. A
+                    press on a word that says "Create a free account" is the
+                    reader saying they have none; the same jump made by a
+                    handler under a word that said "Join" would be the app
+                    deciding that on their behalf, and it would be wrong for
+                    every classmate in the group who already has one.
+
+                    The segment is encoded, for the same reason the two requests
+                    above encode it: the token is whatever was in the address
+                    bar, and a `#` in it survives the query string only to
+                    truncate the path again on the way back — landing the reader
+                    on a different invite, or on none, having done what we
+                    asked. */}
+                <Link href={signupPath(`/invite/${encodeURIComponent(token)}`)}
+                  className="btn-glow flex items-center justify-center px-5 py-3 text-sm">
+                  {t("invite.joinFree")}
+                </Link>
+                <p className="text-xs text-center" style={{ color: S.muted }}>
+                  {t("invite.redirectNote")}
+                </p>
+                {/* The other door, and it has to be visible without being the
+                    offer. The link above says "create an account", which is
+                    right for nearly everyone who opens an invite and wrong for
+                    the member of the same study group who already has one — and
+                    they had no way through this screen that didn't start by
+                    telling them to sign up. Unmarked `signInHref`, so it lands
+                    on "Welcome back" and comes back here; `auth.haveAccount` is
+                    the sentence /auth already uses for this exact swap, in all
+                    ten languages, rather than an eleventh way of saying it. The
+                    nav carries the same link — this one is here because a reader
+                    who has just decided is looking at the button, not at the top
+                    of the page. */}
+                <p className="text-xs text-center">
+                  <Link href={signInHref(`/invite/${encodeURIComponent(token)}`)}
+                    className="relative tap underline" style={{ color: S.accent }}>
+                    {t("auth.haveAccount")}
+                  </Link>
+                </p>
+              </div>
             ) : (
               <div className="mt-6 space-y-3">
                 {/* "Join pack" is a claim that the reader is not in this pack,
@@ -325,11 +467,9 @@ function InviteScreen({ token }: { token: string }) {
                   className="btn-glow w-full px-5 py-3 text-sm disabled:opacity-60">
                   {joining
                     ? t("invite.joining")
-                    : !signedIn
-                      ? t("invite.signInToJoin")
-                      : invite.standing === "outsider"
-                        ? t("invite.joinPack")
-                        : t("invite.openPack")}
+                    : invite.standing === "outsider"
+                      ? t("invite.joinPack")
+                      : t("invite.openPack")}
                 </button>
                 {joinErrorKey && (
                   // role="alert" — nothing here moves focus and the button
@@ -339,11 +479,6 @@ function InviteScreen({ token }: { token: string }) {
                   // above it is still there for.
                   <p role="alert" className="text-sm text-center" style={{ color: "#F87171" }}>
                     {t(joinErrorKey)}
-                  </p>
-                )}
-                {!signedIn && (
-                  <p className="text-xs text-center" style={{ color: S.muted }}>
-                    {t("invite.redirectNote")}
                   </p>
                 )}
               </div>

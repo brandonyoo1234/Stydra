@@ -242,7 +242,12 @@ function countedReads(): string[] {
 
 test("the reads that want a number and nothing else all go through the wrapper", () => {
   assert.deepEqual(countedReads(), [
-    "app/api/invite/[token]/route.ts",
+    // The invite route was here, and left for the opposite of the usual
+    // reason. It now shows a link holder the opening of the pack rather than
+    // only describing it, so the cards are in hand on that request anyway and
+    // `storedCardCount` reads the number off the array it already has. Going
+    // through the wrapper as well would have named `flashcards` in the select
+    // twice and asked the database to generate a number beside it.
     "app/api/leaderboard/route.ts",
     // The dashboard was here for its joined packs, which it read as a title and
     // a count. That is the read that made a shared pack's due cards unreachable
@@ -314,11 +319,14 @@ test("the screens that count cards don't also ask for them", () => {
  * the moment somebody writes the fifth `checkCards(cards, …, "flashcards")`.
  */
 function columnList(text: string): string[] | null {
-  // Interpolations are set aside first, because one can hold parentheses of its
-  // own — the invite route's select is `packs(${PACK_COLUMNS[need](column)})` —
-  // and the paren-splitting below would tear that in half, fail to parse the
-  // halves, and quietly declare the whole string not a column list. Which is
-  // the read this section exists to be able to see.
+  // Interpolations are set aside first, because one can hold parentheses of
+  // its own — `packs(${PACK_COLUMNS[need](column)})`, which is how the invite
+  // route named its columns while it was picking them by verb and by column
+  // both — and the paren-splitting below would tear that in half, fail to
+  // parse the halves, and quietly declare the whole string not a column list.
+  // Which is the read this section exists to be able to see. Still allowed for
+  // though no select in the tree is written that way today: the rule is that
+  // an interpolation is opaque, and it was a call before it was a lookup.
   const holes: string[] = [];
   const flat = text.replace(/\$\{[^{}]*\}/g, (hole) => `$${holes.push(hole) - 1}$`);
   const parts = flat.replace(/[()]/g, ",").split(",").map((p) => p.trim()).filter(Boolean);
@@ -387,6 +395,17 @@ const WANTS_THE_CARDS: Record<string, { reads: number; why: string }> = {
   "lib/account-export.ts": { reads: 2, why: "the export is the student's cards; the type and the value" },
   "lib/pack-content.ts": { reads: 2, why: "what the model is given to write from" },
   "lib/shared-pack.ts": { reads: 1, why: "a shared link opens onto the cards" },
+  // The newest entry, and the one that reverses a decision this file made.
+  // The invite route counted through `readCounted` precisely so a stranger's
+  // page view wouldn't drag a whole deck across the wire — and then the page
+  // it fed showed that stranger four bullet points promising what was in the
+  // pack, which is the party asking for the signup vouching for itself. It
+  // sends the opening of the deck now: the first few cards, capped in the
+  // route, question and answer both. That is a read of the cards in order to
+  // render cards, which is the one reason this table accepts — but it is paid
+  // for on an unauthenticated request, so the cap lives on the server and the
+  // test below is what holds it there.
+  "app/api/invite/[token]/route.ts": { reads: 1, why: "the invite shows the opening of the pack, not a list of promises" },
 };
 
 test("a column list is told apart from a sentence with the same word in it", () => {
@@ -404,8 +423,10 @@ test("a column list is told apart from a sentence with the same word in it", () 
   // reaches a select before anyone knows which of the two it will be.
   assert.deepEqual(columnList("title, ${column}, user_id"), ["title", "${column}", "user_id"]);
   // And one holding parentheses, which is the shape the invite route's select
-  // is actually written in. Splitting on those before the hole is set aside
-  // makes that list unparseable, and an unparseable list is never audited.
+  // was written in. Splitting on those before the hole is set aside makes that
+  // list unparseable, and an unparseable list is never audited — which is how
+  // a read on the service role, for a stranger holding a link, stayed out of
+  // this audit until the parser learned the shape.
   assert.deepEqual(
     columnList("pack_id, packs(${PACK_COLUMNS[need](column)}, flashcards)"),
     ["pack_id", "packs", "${PACK_COLUMNS[need](column)}", "flashcards"],
@@ -540,17 +561,54 @@ test("no write asks for back what it just sent", () => {
   );
 });
 
-test("the invite a stranger opens is a door, not a copy of what's behind it", () => {
-  // The route's own docblock has said that since it was written, about what it
-  // sends back, while what it fetched was the pack. On the service role: RLS is
-  // off for it, so the size of that read is whatever the pack is, for a request
-  // made by someone who has not joined anything yet and may never.
+test("the invite a stranger opens shows the opening of the pack, not the pack", () => {
+  // This test used to say the route must never name the card column at all,
+  // and that was the right rule for a page that described the pack in bullet
+  // points. The page shows cards now, so the rule it needs is the other one:
+  // the deck is read, and a bounded piece of it is what leaves.
+  //
+  // Everything turns on where that bound is applied. The token is a bearer
+  // credential, so anyone holding a forwarded link is inside this code path —
+  // no account, no membership, and nothing rate-limiting them but the
+  // platform. A cap applied by the page would be no cap at all: the body is
+  // what the network sees, and the page is a file a reader can decline to run.
+  // So the slice happens in the route, and `previewCards` is the only field
+  // the body carries any of the deck in.
   const code = withoutComments(src("app/api/invite/[token]/route.ts"));
-  assert.doesNotMatch(
-    code, new RegExp(`\\b${CARDS_COLUMN}\\b`),
-    "the invite route names the card column again",
+
+  // A named constant rather than a digit, and a small one. That number is the
+  // whole of what this route promises an owner who shared a link.
+  const cap = /const PREVIEW_CARDS = (\d+);/.exec(code);
+  assert.ok(cap, "the route has no named cap on how much of the pack it sends");
+  const cards = Number(cap[1]);
+  assert.ok(cards >= 1 && cards <= 5, `the invite sends ${cards} cards, which is not a sample`);
+
+  // And the cap is applied on the way into the body, by the one function that
+  // builds the field. A `.slice` somewhere else in the file would not be this.
+  assert.match(
+    code, /previewCards: openingCards\(invite\.pack\.flashcards\)/,
+    "the sample the body carries is not the one that stops at the cap",
   );
-  assert.match(code, /cardCount\(/, "the count it prints is being arrived at some other way");
+  const walk = code.indexOf("function openingCards(");
+  assert.ok(walk > 0, "the sample is not built by a function that can stop");
+  const body = code.slice(walk, code.indexOf("\n}", walk));
+  assert.match(
+    body, /length === PREVIEW_CARDS\) break;/,
+    "the walk over the deck does not stop at the cap, so the cap is a slice of a full read",
+  );
+
+  // The count is still a count and not the sample's length: a pack of forty
+  // has to read as forty under a preview of three, or the page's own "and N
+  // more" is arithmetic on a number that already lied.
+  assert.match(
+    code, /cardCount: storedCardCount\(/,
+    "the count it prints is being arrived at some other way",
+  );
+
+  // The half that has not changed. POST joins somebody to a pack and has no
+  // business reading what is in it, so the two verbs still ask for different
+  // columns and only one of them asks for these.
+  assert.match(code, /join: "user_id"/, "the join read has grown a reason to see the cards");
 });
 
 // ── and the migration that makes the first branch worth taking ──────────────
