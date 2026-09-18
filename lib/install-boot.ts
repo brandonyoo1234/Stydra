@@ -103,10 +103,46 @@ export function isIOSAgent(userAgent: string): boolean {
   return /iphone|ipad|ipod/i.test(userAgent);
 }
 
-/** True once the student has closed the banner. A blocked read is not a dismissal. */
-export function installDismissed(): boolean {
+/**
+ * How long a "no" lasts.
+ *
+ * It used to last forever: the key held the string "1" and nothing ever
+ * cleared it. One dismissal, at any moment, on any screen, retired the install
+ * banner from that device permanently — and the moment it was usually asked at
+ * was the worst one available, on the second screen of a first visit, before a
+ * card had been rated (see FIRST_SESSION_KEY below). So the students most
+ * likely to have said no are exactly the ones who had not yet seen anything to
+ * say yes to, and the app had no way left to ask them again.
+ *
+ * A week is long enough that "no" is respected rather than nagged past, and
+ * short enough that a student who has since built the habit gets asked once
+ * more, at a point where the question finally makes sense.
+ */
+const DISMISS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * True while a recent dismissal stands. A blocked read is not a dismissal.
+ *
+ * The stored value is the time of the dismissal. Anything that is not a number
+ * within the window reads as expired, which is what retires the legacy "1":
+ * `Number("1")` is a millisecond in 1970, so every dismissal written before
+ * this change is stale on sight and those devices are offered the banner once
+ * more. Garbage and an unset clock land the same way, and "offer it again" is
+ * the recoverable direction to be wrong in — the student can always say no
+ * again, whereas a wrong "dismissed" is silent and permanent.
+ *
+ * The comparison is absolute so that a dismissal stamped in the future — a
+ * device whose clock was wrong and has since been corrected — expires too,
+ * instead of suppressing the banner until the bogus date arrives.
+ *
+ * `now` is a default parameter, so `installDismissed.length` is still 0 and
+ * the head script's stub can call it with no arguments.
+ */
+export function installDismissed(now: number = Date.now()): boolean {
   try {
-    return !!localStorage.getItem(INSTALL_DISMISS_KEY);
+    const raw = localStorage.getItem(INSTALL_DISMISS_KEY);
+    if (!raw) return false;
+    return Math.abs(now - Number(raw)) < DISMISS_WINDOW_MS;
   } catch {
     return false; // private mode
   }
@@ -114,9 +150,50 @@ export function installDismissed(): boolean {
 
 export function rememberInstallDismissed(): void {
   try {
-    localStorage.setItem(INSTALL_DISMISS_KEY, "1");
+    localStorage.setItem(INSTALL_DISMISS_KEY, String(Date.now()));
   } catch {
     /* private mode — the banner comes back next load, which is the harmless way to be wrong */
+  }
+}
+
+/**
+ * Set once the student has actually studied something on this device.
+ *
+ * "Install this app" is a question about a habit, and it was being asked of
+ * people who had not yet formed one — on the second screen of a first visit,
+ * before a single card had been rated. A student who has never seen what the
+ * app does has no way to answer it except by dismissing it, and a dismissal is
+ * remembered forever, so the one prompt we get was being spent on the worst
+ * possible moment to ask.
+ */
+export const FIRST_SESSION_KEY = "stydra-first-session-done";
+
+/**
+ * Whether this device has a finished session behind it.
+ *
+ * Unlike `installDismissed`, a blocked read answers "no". The two defaults
+ * point the same way — at not showing the banner — and that is deliberate: a
+ * browser that will not talk about storage is a browser that cannot install a
+ * progressive web app to anywhere the student will find it again.
+ */
+export function firstSessionDone(): boolean {
+  try {
+    return !!localStorage.getItem(FIRST_SESSION_KEY);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Called when a card is rated, which is the smallest thing that is honestly
+ * studying. Idempotent, and cheap enough to call per card rather than asking
+ * every caller to work out which rating was the first one.
+ */
+export function markFirstSessionDone(): void {
+  try {
+    localStorage.setItem(FIRST_SESSION_KEY, "1");
+  } catch {
+    /* private mode — the banner stays away, which is the harmless way to be wrong */
   }
 }
 
@@ -179,11 +256,17 @@ export function onInstallOffer(deliver: (e: BeforeInstallPromptEvent) => void): 
 export function preHydrationInstallScript(): string {
   return [
     "try{",
-    `var K=${JSON.stringify(INSTALL_DISMISS_KEY)},W=${MOBILE_MAX_WIDTH};`,
+    `var K=${JSON.stringify(INSTALL_DISMISS_KEY)},W=${MOBILE_MAX_WIDTH},D=${DISMISS_WINDOW_MS};`,
     "addEventListener('beforeinstallprompt',function(e){",
     // A storage read throws in some privacy modes; a blocked read is not a
     // dismissal, so it must not skip the capture.
-    "try{if(localStorage.getItem(K))return;}catch(_){}",
+    //
+    // The same window `installDismissed` applies, by the same expression: a
+    // dismissal is a timestamp and it goes stale after D. `Number` of the
+    // legacy "1", or of anything unparseable, is not within D of now — NaN
+    // fails the comparison — so those fall through to the capture, which is
+    // the side that keeps the event rather than dropping it.
+    "try{var v=localStorage.getItem(K);if(v&&Math.abs(Date.now()-Number(v))<D)return;}catch(_){}",
     "try{if(matchMedia('(display-mode: standalone)').matches)return;}catch(_){}",
     "if(navigator.standalone===true)return;",
     "if(innerWidth>=W)return;",

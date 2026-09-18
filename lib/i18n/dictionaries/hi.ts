@@ -54,7 +54,7 @@ const hi: Dictionary = {
     installStydra: "Stydra इंस्टॉल करें",
     getTheApp: "ऐप पाएँ",
     iosHint: "शेयर पर टैप करें, फिर “Add to Home Screen” चुनें।",
-    installHint: "तेज़ पहुँच और फ़ुल-स्क्रीन पढ़ाई के लिए Stydra इंस्टॉल करें।",
+    installHint: "Stydra को अपनी होम स्क्रीन पर जोड़ें — आपके बकाया कार्ड बस एक टैप दूर होंगे।",
     install: "इंस्टॉल करें",
   },
   nav: {

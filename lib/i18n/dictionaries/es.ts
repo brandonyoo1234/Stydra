@@ -57,7 +57,7 @@ const es: Dictionary = {
     installStydra: "Instalar Stydra",
     getTheApp: "Descarga la app",
     iosHint: "Toca Compartir y luego «Añadir a pantalla de inicio».",
-    installHint: "Instala Stydra para acceder más rápido y estudiar a pantalla completa.",
+    installHint: "Añade Stydra a tu pantalla de inicio y tus tarjetas pendientes estarán a un toque.",
     install: "Instalar",
   },
   nav: {

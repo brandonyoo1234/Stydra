@@ -101,7 +101,7 @@ const en = {
     installStydra: "Install Stydra",
     getTheApp: "Get the app",
     iosHint: "Tap Share, then “Add to Home Screen”.",
-    installHint: "Install Stydra for faster access and full-screen studying.",
+    installHint: "Add Stydra to your home screen and your due cards are one tap away.",
     install: "Install",
   },
   nav: {

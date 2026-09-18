@@ -51,7 +51,7 @@ const zh: Dictionary = {
     installStydra: "安装 Stydra",
     getTheApp: "获取应用",
     iosHint: "点按「分享」，然后选择「添加到主屏幕」。",
-    installHint: "安装 Stydra，打开更快，全屏学习。",
+    installHint: "把 Stydra 添加到主屏幕，到期卡片一点即开。",
     install: "安装",
   },
   nav: {

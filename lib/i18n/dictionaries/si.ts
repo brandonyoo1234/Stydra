@@ -57,7 +57,7 @@ const si: Dictionary = {
     installStydra: "Stydra ස්ථාපනය කරන්න",
     getTheApp: "යෙදුම ලබාගන්න",
     iosHint: "Share ඔබා, පසුව “Add to Home Screen” තෝරන්න.",
-    installHint: "වේගවත් ප්‍රවේශයට සහ පූර්ණ තිර අධ්‍යයනයට Stydra ස්ථාපනය කරන්න.",
+    installHint: "Stydra ඔබේ මුල් තිරයට එක් කරන්න — නියමිත කාඩ්පත් එක් ස්පර්ශයකින් විවෘත වේ.",
     install: "ස්ථාපනය කරන්න",
   },
   nav: {

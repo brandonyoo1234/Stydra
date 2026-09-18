@@ -60,7 +60,7 @@ const ko: Dictionary = {
     installStydra: "Stydra 설치",
     getTheApp: "앱으로 받기",
     iosHint: "공유 버튼을 누른 뒤 “홈 화면에 추가”를 선택하세요.",
-    installHint: "Stydra를 설치하면 더 빠르게 열고 전체 화면으로 공부할 수 있어요.",
+    installHint: "Stydra를 홈 화면에 추가하면 복습할 카드를 한 번에 열 수 있어요.",
     install: "설치",
   },
   nav: {

@@ -57,7 +57,7 @@ const fr: Dictionary = {
     installStydra: "Installer Stydra",
     getTheApp: "Obtenir l’application",
     iosHint: "Touchez Partager, puis « Sur l’écran d’accueil ».",
-    installHint: "Installez Stydra pour un accès plus rapide et des révisions en plein écran.",
+    installHint: "Ajoutez Stydra à votre écran d'accueil : vos cartes à réviser seront à portée de main.",
     install: "Installer",
   },
   nav: {

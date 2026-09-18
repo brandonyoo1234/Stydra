@@ -57,7 +57,7 @@ const de: Dictionary = {
     installStydra: "Stydra installieren",
     getTheApp: "Hol dir die App",
     iosHint: "Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
-    installHint: "Installiere Stydra für schnelleren Zugriff und Lernen im Vollbild.",
+    installHint: "Leg Stydra auf den Startbildschirm – deine fälligen Karten sind dann nur einen Tipp entfernt.",
     install: "Installieren",
   },
   nav: {

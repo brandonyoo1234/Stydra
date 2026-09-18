@@ -51,7 +51,7 @@ const ja: Dictionary = {
     installStydra: "Stydra をインストール",
     getTheApp: "アプリを入手",
     iosHint: "共有をタップして「ホーム画面に追加」を選んでください。",
-    installHint: "Stydra をインストールすると、すばやく開けて全画面で学習できます。",
+    installHint: "Stydra をホーム画面に追加すれば、期限の来たカードにすぐ移れます。",
     install: "インストール",
   },
   nav: {

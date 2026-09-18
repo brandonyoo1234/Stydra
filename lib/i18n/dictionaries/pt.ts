@@ -57,7 +57,7 @@ const pt: Dictionary = {
     installStydra: "Instalar o Stydra",
     getTheApp: "Baixe o app",
     iosHint: "Toque em Compartilhar e depois em “Adicionar à Tela de Início”.",
-    installHint: "Instale o Stydra para acesso mais rápido e estudo em tela cheia.",
+    installHint: "Adicione o Stydra à sua tela de início e seus cartões pendentes ficam a um toque.",
     install: "Instalar",
   },
   nav: {
