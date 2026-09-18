@@ -14,6 +14,7 @@ import { useI18n } from "@/app/language-provider";
 
 
 import { buildReviewQueue, type QueueProgress } from "@/lib/review-queue";
+import { readExamDates } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
@@ -46,6 +47,9 @@ export default function ReviewPage() {
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Pack -> exam date, for the clamp in `gradeCard`. Its own state and not
+  // part of `loadFailed`: see `readExamDates`.
+  const [examDates, setExamDates] = useState<ReadonlyMap<number, string>>(new Map());
   const [reloadKey, setReloadKey] = useState(0);
   // Held here rather than inside the session, because the Retry below is
   // what destroys the session. See `useSessionWarnings`.
@@ -80,7 +84,7 @@ export default function ReviewPage() {
       }
       setUserId(userData.user.id);
 
-      const [packsRes, progressRes] = await Promise.all([
+      const [packsRes, progressRes, exams] = await Promise.all([
         // Owned packs and joined ones, newest first — see lib/study-packs.ts.
         // The progress read below is the whole account's, so a `packs` read
         // filtered to `user_id` was the narrower half of a join, and every card
@@ -101,8 +105,16 @@ export default function ReviewPage() {
             .select("pack_id, card_index, review_count, next_review")
             .eq("user_id", userData.user.id), "id",
         ),
+        // Last, and unlike the two above it this one cannot fail the load.
+        // A missing exam date costs a longer interval on cards that are in the
+        // queue either way; it does not make the queue wrong. `readExamDates`
+        // answers an empty Map rather than rejecting, which also keeps a
+        // dropped connection here from taking the whole `Promise.all` down.
+        readExamDates(supabase, userData.user.id),
       ]);
       if (!alive) return;
+
+      setExamDates(exams);
 
       // supabase-js reports a dropped connection in `error`, not by throwing,
       // so an unchecked failure arrives here as an empty queue and this screen
@@ -218,6 +230,7 @@ export default function ReviewPage() {
           banner={sessionBanner}
           queueIncomplete={loadFailed}
           warnings={warnings}
+          examDates={examDates}
         />
       </main>
     </div>

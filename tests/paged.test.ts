@@ -599,6 +599,8 @@ test("every paged read in the app pages on a primary key", () => {
     "app/signed-in-home.tsx: fetchAllRows",
     "app/weak-spots/page.tsx: fetchAllRows",
     "lib/account-export.ts: fetchAllRows",
+    // The exam dates /review and /weak-spots clamp their intervals against.
+    "lib/exam-dates.ts: fetchAllRows",
     "lib/friendship.ts: fetchAllRows",
     "lib/pack-delete.ts: fetchAllRows",
     "lib/pack-members.ts: fetchAllRows",

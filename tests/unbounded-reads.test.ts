@@ -254,6 +254,13 @@ test("every read whose length is an account's business is one this suite can fin
     "lib/pack-delete.ts packs",
     "lib/pack-members.ts pack_members",
     "lib/streak.ts study_sessions",
+    // One row per pack, read so the scheduler can shorten an interval that
+    // would otherwise land past the exam. Paged like the rest, but alone among
+    // these in not reporting `complete` to its callers: a page it didn't get
+    // costs a pack its clamp, which is a longer interval on cards that were in
+    // the queue either way — not a count, a queue or a library rendered short.
+    // See lib/exam-dates.ts.
+    "lib/exam-dates.ts exam_dates",
     // And the library itself, for the four screens that study across packs —
     // the dashboard, the home, /review and /weak-spots each had its own copy of
     // this pair until they were the same read. The joined-pack read beside these
