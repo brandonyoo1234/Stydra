@@ -5,6 +5,7 @@ import { scrubFbclid } from "@/lib/retention";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
 import { activationSubject, buildSubject, noPackSubject, sendActivationEmail, sendNoPackEmail, sendReminderEmail } from "@/lib/reminders";
+import { runPushSends } from "@/lib/push-send";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
 import { activationPack, activeWindowDays, dormantVerdict, dueByUser, noPackEnabled, noPackNudge, outOfTime, prefsVerdict, profilesByUser, sendOrder, startersByUser, type DueRow, type PackRow, type ReminderProfile, type StarterPack } from "@/lib/reminder-queue";
@@ -42,6 +43,11 @@ import { getDaysUntilExam } from "@/lib/spaced-repetition";
  */
 
 export const dynamic = "force-dynamic";
+// Spelled out rather than left to the default, now that the push half signs
+// VAPID tokens and encrypts payloads with `node:crypto` through web-push:
+// neither exists on the edge runtime, and a segment config that drifts would
+// fail at send time, at 16:00, with nobody watching.
+export const runtime = "nodejs";
 // Kept in step with REMINDER_MAX_DURATION_S by tests/reminder-queue.test.ts.
 // A literal because route segment config is read without being run — and 60
 // used to sit here, which on Fluid compute was a fifth of the platform's own
@@ -290,10 +296,13 @@ export async function GET(req: Request) {
   // `created_at` comes back in this response already, so the no-pack nudge's
   // window costs no read of its own: the fortnight it is bounded to is the age
   // of the account, and this is where the app learns that.
-  const userList = await fetchAllPages<{ id: string; email?: string; createdAt?: string }>(
+  // `app_metadata` comes back in this response too, and it is where a student's
+  // push subscriptions live (lib/push-store.ts) — so the push half below costs
+  // this job no read of its own either.
+  const userList = await fetchAllPages<{ id: string; email?: string; createdAt?: string; appMetadata?: unknown }>(
     async (page) => {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: PAGE_SIZE });
-      return { data: data?.users?.map((u) => ({ id: u.id, email: u.email, createdAt: u.created_at })) ?? null, error };
+      return { data: data?.users?.map((u) => ({ id: u.id, email: u.email, createdAt: u.created_at, appMetadata: u.app_metadata })) ?? null, error };
     },
     PAGE_SIZE
   );
@@ -378,7 +387,14 @@ export async function GET(req: Request) {
   // card. Empty for everybody who is already studying, which is why the branch
   // below can be a map lookup rather than a second pass over the run.
   const starters = dueRead.starters;
-  const studyDays = await studyDaysFor(admin, [...due.keys()]);
+  // Everyone with cards due, plus everyone who holds a pack — the second half
+  // is for the push pass, whose streak-at-risk message is by definition about
+  // students with *nothing* due tonight, and so about people the first half
+  // never covered. It cannot change an email: the only two readers of this map
+  // in the loop below are `dormantVerdict` and `streakFromDays`, both asked
+  // only of students who are in `due` already, whose entries are identical
+  // either way. One more chunked read of a table this job already reads.
+  const studyDays = await studyDaysFor(admin, [...new Set([...due.keys(), ...dueRead.holders])]);
   // Only students with something due can get the subject line this feeds, so
   // an empty map is a run where nobody has an exam booked, not a broken read.
   const examDays = await examDaysByUser(admin);
@@ -617,5 +633,31 @@ export async function GET(req: Request) {
     }
   }
 
-  return Response.json(dryRun ? { ...stats, scrubbed, wouldEmail } : { ...stats, scrubbed });
+  // ── Push ──
+  // After the email loop, never inside it. The two channels share an audience
+  // and a set of maps and nothing else: this pass reads what the loop above
+  // already fetched, writes only `app_metadata`, and never touches
+  // `last_reminder_sent` — so no push, delivered or failed, can change who
+  // gets an email tomorrow. lib/push-send.ts has the reasoning.
+  //
+  // Not gated on `dryRun`: that flag means "no Resend key, so send no mail",
+  // and push is the channel that exists because the mail domain's reputation
+  // is spent. Its own switch is whether a VAPID key pair resolves at all.
+  const push = await runPushSends({
+    admin,
+    today,
+    users,
+    profiles: pmap,
+    prefsKnown,
+    due,
+    holders: dueRead.holders,
+    holdersKnown: dueRead.holdersKnown,
+    studyDays,
+    examDays,
+    spent: () => outOfTime(startedAt, Date.now()),
+  });
+
+  return Response.json(
+    dryRun ? { ...stats, ...push, scrubbed, wouldEmail } : { ...stats, ...push, scrubbed },
+  );
 }

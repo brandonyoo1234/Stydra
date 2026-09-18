@@ -294,7 +294,13 @@ test("a truncated run says so in its own response", () => {
 test("the read the whole run depends on goes through the paging helper", () => {
   // Not a hand-rolled loop that breaks on error: that is what dropped the
   // failure on the floor, and it was the read every other number derives from.
-  assert.match(CRON, /fetchAllPages<\{ id: string; email\?: string; createdAt\?: string \}>\(/);
+  // The three fields the run derives its numbers from, and the helper they
+  // come through. Open at the end on purpose: the row type grows whenever this
+  // job finds another use for a field `listUsers` already returns — the push
+  // half reads `app_metadata` out of this same response — and a pin that spelt
+  // out the whole shape would turn every such addition into a red test that
+  // says nothing about paging.
+  assert.match(CRON, /fetchAllPages<\{ id: string; email\?: string; createdAt\?: string[;}]/);
   assert.doesNotMatch(CRON, /for \(let page = 1; page <= 50; page\+\+\)/);
 });
 
