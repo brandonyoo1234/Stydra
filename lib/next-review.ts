@@ -1,4 +1,6 @@
-import { dayKey } from "./dates";
+import { dateFromKey, dayKey } from "./dates";
+import { formatDate } from "./i18n/format";
+import type { Locale } from "./i18n/config";
 
 /**
  * When the next batch of cards comes back, and how many of them there are.
@@ -70,4 +72,21 @@ export function nextReview(
     if (scheduled === day) count++;
   }
   return { day, count };
+}
+
+/**
+ * A YYYY-MM-DD key, printed in the reader's language.
+ *
+ * Through `dateFromKey` rather than `new Date(day)`, which parses a bare key
+ * as UTC midnight and prints as the day before for every reader west of
+ * Greenwich — the whole class of bug lib/dates.ts exists to keep out of here.
+ *
+ * Here rather than in the one component that used to hold it, because the day
+ * is now named on two summaries — the pack overlay's and the daily review's —
+ * and two spellings of the same date is how one of them starts printing
+ * yesterday.
+ */
+export function reviewDayLabel(locale: Locale, day: string): string {
+  const d = dateFromKey(day);
+  return d ? formatDate(locale, d, { weekday: "short", month: "short", day: "numeric" }) : "";
 }

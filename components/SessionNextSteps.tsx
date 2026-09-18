@@ -6,13 +6,10 @@ import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
 import { NewTabLink } from "@/components/NewTabLink";
 import { PushAsk } from "@/components/PushAsk";
-import { formatDate } from "@/lib/i18n/format";
-import { dateFromKey } from "@/lib/dates";
-import type { Locale } from "@/lib/i18n/config";
 import { googleCalendarUrl } from "@/lib/calendar-link";
 import { isIOSAgent } from "@/lib/install-boot";
 import { SITE_ORIGIN } from "@/lib/public-pages";
-import type { ScheduledReview } from "@/lib/next-review";
+import { reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
 
 /**
  * The end of a session, and how the student hears about the next one.
@@ -116,7 +113,7 @@ export function SessionNextSteps({
       {next && (
         <p className="tnum flex items-center gap-2 text-sm" style={{ color: S.text }}>
           <Icon name="calendar" size={16} style={{ color: S.primary }} />
-          {t("pack.nextReviewCards", { count: next.count, date: dayLabel(locale, next.day) })}
+          {t("pack.nextReviewCards", { count: next.count, date: reviewDayLabel(locale, next.day) })}
         </p>
       )}
 
@@ -191,16 +188,4 @@ export function SessionNextSteps({
       )}
     </div>
   );
-}
-
-/**
- * A YYYY-MM-DD key, printed in the reader's language.
- *
- * Through `dateFromKey` rather than `new Date(day)`, which parses a bare key
- * as UTC midnight and prints as the day before for every reader west of
- * Greenwich — the whole class of bug lib/dates.ts exists to keep out of here.
- */
-function dayLabel(locale: Locale, day: string): string {
-  const d = dateFromKey(day);
-  return d ? formatDate(locale, d, { weekday: "short", month: "short", day: "numeric" }) : "";
 }
