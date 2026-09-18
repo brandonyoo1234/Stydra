@@ -14,6 +14,7 @@ import { useI18n } from "@/app/language-provider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { pageLanguage } from "@/lib/i18n";
 import { readPlan } from "@/lib/profile";
+import { trackReturnVisit } from "@/lib/return-visit";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { needsSession } from "@/lib/protected-routes";
 import { signInHref } from "@/lib/safe-path";
@@ -320,6 +321,13 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     let unwatchHint = () => {};
     let gone = false;
     let asked = false;
+    // Read now, synchronously, and not inside the async block below. The query
+    // is what says *what brought them back* — a reminder, a push, the installed
+    // icon — and by the time the auth SDK has loaded and answered, a signed-in
+    // student may already have been replaced onto another route with a bare
+    // URL. The landing page's own stripping does the same. One string, captured
+    // at the only moment it is still true.
+    const arrivedWith = typeof window === "undefined" ? "" : window.location.search;
     const readSession = () => {
       // Both the hint watcher and the navigation effect below can call this,
       // and more than once. A second client is a second onAuthStateChange
@@ -333,6 +341,11 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         setAuth(user ? "in" : "out");
         setUserId(user?.id ?? null);
         if (user) {
+          // The one line every signed-in page passes, which is what makes it
+          // the place a return is counted. Synchronous, guarded per day per
+          // account, and it sends nothing on the day the account was made —
+          // see lib/return-visit.ts.
+          trackReturnVisit(user, arrivedWith);
           // The one place a free default is the right one: this is chrome, and
           // hiding a tab is a smaller wrong than showing a locked one. But it is
           // the *initial* value that says so — writing a failed read in as free

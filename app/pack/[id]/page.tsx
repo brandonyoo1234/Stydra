@@ -9,6 +9,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
 import { saveCardRating } from "@/lib/card-progress";
+import { trackFirstStudy } from "@/lib/first-study";
 import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
@@ -1580,10 +1581,14 @@ function PackScreen({ id }: { id: string }) {
     // `existing` still decides the interval — that's what the row is read for —
     // but no longer decides INSERT versus UPDATE. `saveCardRating` settles that
     // against the database instead of against this page's snapshot of it.
-    const { error } = await saveCardRating(supabase, {
+    const { error, created } = await saveCardRating(supabase, {
       userId, packId: pack.id, cardIndex, ease, reviewCount, nextReview,
     });
     if (error) setWriteError(t("pack.progressNotSaved"));
+    // The account's first recall, if it is one. Not awaited: it costs a count
+    // query the first time and nothing afterwards, and a rating must never wait
+    // on a measurement. See lib/first-study.ts.
+    else void trackFirstStudy(supabase, userId, created);
 
     setCardProgress((prev) => {
       const filtered = prev.filter((p) => p.card_index !== cardIndex);

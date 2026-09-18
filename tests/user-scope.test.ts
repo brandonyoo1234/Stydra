@@ -82,6 +82,19 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // would swallow the one event that says whether an advert ever reached a
   // real pack.
   "stydra-first-pack": "PER_USER",
+  // Whether this account's first recall session has already been counted. The
+  // same mark as the pack above it, one milestone later, and scoped for the
+  // same reason — except that here the scoping is load-bearing twice over: the
+  // mark is also what stops the `card_progress` read behind it from being
+  // issued on every rating, and an unscoped one would answer that question for
+  // the wrong student.
+  "stydra-first-study": "PER_USER",
+  // The local day this account was last seen on this browser, which is what
+  // makes the next visit a return rather than a second page. One student's own
+  // history and nothing else, and unscoped it would be read as somebody's
+  // first morning back the moment a second person signs in on the school
+  // computer — a return counted against an account that never left.
+  "stydra-last-visit": "PER_USER",
   // Which pack this account just claimed, so Back from it lands on the pack
   // instead of the "your pack didn't survive" page. One student's own history,
   // and scoped for the shared-computer reason: the second person to sign in

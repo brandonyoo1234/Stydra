@@ -33,7 +33,10 @@ create table if not exists funnel_events (
   -- complete_registration, initiate_checkout, purchase) and seven exist only
   -- here (page_view, upgrade_shown, demo_refused, demo_sample, signup_submitted,
   -- claim_lost, first_pack) — nine with share_created and share_saved, the two
-  -- ends of the share loop. The first-party-only ones are the ones that carry the
+  -- ends of the share loop, and eleven with first_study and return_visit, the
+  -- two the retention work is measured against: the first recall session an
+  -- account ever opens, and a signed-in visit on a later day than the one
+  -- before it. The first-party-only ones are the ones that carry the
   -- denominators: a landing→demo rate needs the landing views, and Meta is
   -- never told about those because volume costs money and answers nothing it
   -- optimises on. demo_sample is a press of /try's "sample notes" button — a
@@ -46,7 +49,7 @@ create table if not exists funnel_events (
     'page_view', 'view_content', 'lead', 'complete_registration',
     'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
     'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
-    'share_created', 'share_saved'
+    'share_created', 'share_saved', 'first_study', 'return_visit'
   )),
 
   -- The same uuid the browser's pixel call used, so Meta can fold the two
@@ -91,9 +94,12 @@ create table if not exists funnel_events (
 alter table funnel_events add column if not exists refusal_code text;
 alter table funnel_events add column if not exists webview boolean;
 
--- And for a table created before demo_sample, signup_submitted, share_created
--- or share_saved joined the taxonomy: the inline check above only applies on
--- create, so an existing table keeps the list it was made with. Re-issued
+-- And for a table created before demo_sample, signup_submitted, share_created,
+-- share_saved, first_study or return_visit joined the taxonomy: the inline check
+-- above only applies on create, so an existing table keeps the list it was made
+-- with — which is why THIS BLOCK HAS TO BE RE-RUN whenever a name is added, or
+-- every row carrying the new name is refused with 23514 and dropped by
+-- app/api/events/route.ts with a 204 nothing on the screen can see. Re-issued
 -- under the name Postgres gives an inline column check (<table>_<column>_check), so this replaces rather than
 -- duplicates.
 --
@@ -109,7 +115,7 @@ alter table funnel_events add constraint funnel_events_event_check check (event 
   'page_view', 'view_content', 'lead', 'complete_registration',
   'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
   'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
-  'share_created', 'share_saved'
+  'share_created', 'share_saved', 'first_study', 'return_visit'
 ));
 
 -- Every rate query is "count of event X in a window", and every drill-down
