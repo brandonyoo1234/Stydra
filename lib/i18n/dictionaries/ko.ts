@@ -60,7 +60,7 @@ const ko: Dictionary = {
     installStydra: "Stydra 설치",
     getTheApp: "앱으로 받기",
     iosHint: "공유 버튼을 누른 뒤 “홈 화면에 추가”를 선택하세요.",
-    installHint: "Stydra를 설치하면 더 빠르게 열고 전체 화면으로 공부할 수 있어요.",
+    installHint: "Stydra를 홈 화면에 추가하면 복습할 카드를 한 번에 열 수 있어요.",
     install: "설치",
   },
   nav: {
@@ -474,6 +474,9 @@ const ko: Dictionary = {
     firstPackSub: "필기를 붙여 넣으면 Stydra가 플래시카드와 가이드, 퀴즈로 바꿔 줍니다.",
     aheadStreakSub: "지금은 복습할 것이 없습니다. 내일 다시 오거나, 새 팩으로 앞서 나가 보세요.",
     aheadNoStreakSub: "복습할 것이 없습니다. 오늘 아무 팩이나 공부해 연속 기록에 불을 켜세요.",
+    keepStreakHeading: "{streak}일 연속 기록을 이어가세요",
+    keepStreakSub: "복습할 것은 없지만, 아무 팩이나 몇 분만 공부하면 연속 기록이 이어집니다.",
+    keepStreakCta: "그래도 공부하기",
     startReview: "복습 시작",
     newPackPlus: "+ 새 팩",
     createFirstPack: "첫 팩 만들기",

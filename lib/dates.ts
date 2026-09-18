@@ -213,11 +213,18 @@ export function daysBefore(from: Date, n: number): string {
  * anchoring on one of those would pin the streak at 1 for as long as the row
  * lives, so they are dropped instead.
  *
+ * One missed day is bridged rather than fatal — see the grace note in the walk
+ * below for what that costs and why it is on by default rather than a flag:
+ * the reminder cron, the dashboard and the home all name the same number, and a
+ * streak that exists on one screen and not another is worse than either rule.
+ *
  * Lives here rather than in lib/streak.ts because it's calendar arithmetic and
  * that is what this file is — and because the dashboard and the home page call
  * it directly, over rows they already hold, rather than reading
  * `study_sessions` a second time through `getStreak`.
  */
+export const GRACE_WINDOW_DAYS = 7;
+
 export function streakFromDays(days: string[], today: Date = new Date()): number {
   const tomorrow = localDateKey(shiftDays(today, 1));
   // One entry per day, newest first. The check-then-insert in logStudySession
@@ -229,15 +236,41 @@ export function streakFromDays(days: string[], today: Date = new Date()): number
   // anything above tomorrow is already gone, so this is the clock the student
   // was actually looking at when the newest of these rows was written.
   const anchor = unique[0] === tomorrow ? shiftDays(today, 1) : today;
-
-  const offset =
-    unique[0] === localDateKey(anchor) ? 0 : unique[0] === daysBefore(anchor, 1) ? 1 : -1;
-  if (offset === -1) return 0; // last session is older than yesterday
+  const studied = new Set(unique);
 
   let streak = 0;
-  for (const day of unique) {
-    if (day !== daysBefore(anchor, offset + streak)) break;
-    streak++;
+  // Today is where the walk starts unless nothing has been studied yet today,
+  // which is not a missed day — the day isn't over. That allowance is as old as
+  // this function and the long note above is why.
+  let offset = studied.has(daysBefore(anchor, 0)) ? 0 : 1;
+  // Where the last bridged day sits, so a grace can be spent rather than had.
+  let bridged: number | null = null;
+
+  for (;;) {
+    if (studied.has(daysBefore(anchor, offset))) {
+      streak++;
+      offset++;
+      continue;
+    }
+    // One missed day does not end a streak, once a week. Nothing else about
+    // this screen matters if the number it exists to protect is deleted by a
+    // late shift or a flight, and 25 of the 37 students who have built a pack
+    // never came back — the day after the first miss is exactly where they go.
+    //
+    // The grace is spent, not free: it bridges a run of exactly one day (a gap
+    // of two is a streak that really did end), the day beyond it has to have
+    // been studied, and it cannot be used again until a full week further back.
+    // So an every-other-day habit reads as what it is rather than as an
+    // unbroken streak, and two misses in a row never both count.
+    const bridgeable =
+      studied.has(daysBefore(anchor, offset + 1)) &&
+      (bridged === null || offset - bridged > GRACE_WINDOW_DAYS);
+    if (!bridgeable) break;
+    bridged = offset;
+    // Not counted. The number is study days, never calendar days — a streak of
+    // 12 may span 13 dates, and only one of those two is a claim about the
+    // student.
+    offset++;
   }
   return streak;
 }

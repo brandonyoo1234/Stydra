@@ -7,6 +7,7 @@ import { readPlan, saveExamDate } from "@/lib/profile";
 import { planRank, PLAN_CARDS } from "@/lib/plan";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { logStudySession } from "@/lib/streak";
+import { markFirstSessionDone } from "@/lib/install-boot";
 import { saveCardRating } from "@/lib/card-progress";
 import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
@@ -1591,6 +1592,11 @@ function PackScreen({ id }: { id: string }) {
     // though the student then sat and rated forty cards. This is a second
     // chance at it, and it's idempotent per day, so nothing double-counts.
     logStudySession(supabase, userId);
+    // A rated card is a session, and the install banner waits for one before
+    // it asks — see lib/install-boot.ts for what asking sooner was costing.
+    // Below the two calls above rather than between them: they are a pair, and
+    // tests/failed-read-study.test.ts holds them adjacent on purpose.
+    markFirstSessionDone();
   }
 
   // ── Exam date (set from pack page) ──────────────────────────────

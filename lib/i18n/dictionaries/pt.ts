@@ -57,7 +57,7 @@ const pt: Dictionary = {
     installStydra: "Instalar o Stydra",
     getTheApp: "Baixe o app",
     iosHint: "Toque em Compartilhar e depois em “Adicionar à Tela de Início”.",
-    installHint: "Instale o Stydra para acesso mais rápido e estudo em tela cheia.",
+    installHint: "Adicione o Stydra à sua tela de início e seus cartões pendentes ficam a um toque.",
     install: "Instalar",
   },
   nav: {
@@ -459,6 +459,9 @@ const pt: Dictionary = {
     firstPackSub: "Cole suas anotações e veja o Stydra transformá-las em flashcards, um guia e um quiz.",
     aheadStreakSub: "Nada pendente agora. Volte amanhã — ou adiante-se com um novo pacote.",
     aheadNoStreakSub: "Nada pendente. Estude qualquer pacote hoje para acender sua sequência.",
+    keepStreakHeading: "Mantenha sua sequência de {streak} dias",
+    keepStreakSub: "Nada pendente, mas alguns minutos em qualquer pacote mantêm sua sequência viva.",
+    keepStreakCta: "Estudar mesmo assim",
     startReview: "Começar revisão",
     newPackPlus: "+ Novo pacote",
     createFirstPack: "Crie seu primeiro pacote",

@@ -51,7 +51,7 @@ const ja: Dictionary = {
     installStydra: "Stydra をインストール",
     getTheApp: "アプリを入手",
     iosHint: "共有をタップして「ホーム画面に追加」を選んでください。",
-    installHint: "Stydra をインストールすると、すばやく開けて全画面で学習できます。",
+    installHint: "Stydra をホーム画面に追加すれば、期限の来たカードにすぐ移れます。",
     install: "インストール",
   },
   nav: {
@@ -440,6 +440,9 @@ const ja: Dictionary = {
     firstPackSub: "ノートを貼り付ければ、Stydra がフラッシュカード、ガイド、クイズに変えます。",
     aheadStreakSub: "今は予定がありません。明日また来るか——新しいパックで先に進みましょう。",
     aheadNoStreakSub: "予定はありません。連続記録に火を灯すため、今日どれかのパックを学びましょう。",
+    keepStreakHeading: "{streak}日の連続記録を守りましょう",
+    keepStreakSub: "予定はありませんが、どれかのパックを数分学べば連続記録は途切れません。",
+    keepStreakCta: "それでも学習する",
     startReview: "復習を始める",
     newPackPlus: "+ 新しいパック",
     createFirstPack: "最初のパックを作成",

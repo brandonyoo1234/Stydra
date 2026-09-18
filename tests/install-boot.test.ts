@@ -27,6 +27,9 @@ import {
   INSTALL_STASH,
   MOBILE_MAX_WIDTH,
   canOfferInstall,
+  firstSessionDone,
+  markFirstSessionDone,
+  FIRST_SESSION_KEY,
   clearStashedInstallEvent,
   installDismissed,
   isIOSAgent,
@@ -270,17 +273,30 @@ test("the script offers an install in exactly the cases the component does", () 
   // matrix that agrees about the width rule by never reaching it.
   assert.ok(widths.includes(MOBILE_MAX_WIDTH - 1) && widths.includes(MOBILE_MAX_WIDTH),
     "the widths have to straddle the cut-off");
+  // Every shape the key is found in out in the world: never dismissed, said
+  // no today, said no last month, and the literal "1" that every dismissal
+  // written before the timestamp change still holds. The two sides are fed the
+  // *same string* and the component's answer comes from the real
+  // `installDismissed` rather than a restatement of its rule here — that is
+  // the whole point, and the older `dismissed: !!stored` would now be wrong
+  // about three of these four.
+  const now = Date.now();
+  const storedValues = [null, String(now), String(now - 30 * 864e5), "1"];
   let matrix = 0;
   let offered = 0;
-  for (const stored of [null, "1"]) {
+  for (const stored of storedValues) {
     for (const displayMode of [false, true]) {
       for (const navigatorStandalone of [false, true]) {
         for (const width of widths) {
           const r = runScript({ stored, displayMode, navigatorStandalone, width });
           r.fire!();
           const caught = INSTALL_STASH in r.window;
+          let dismissed = false;
+          withGlobal("localStorage", {
+            getItem: (k: string) => (k === INSTALL_DISMISS_KEY ? stored : null),
+          }, () => { dismissed = installDismissed(); });
           const expected = canOfferInstall({
-            dismissed: !!stored,
+            dismissed,
             standalone: displayMode || navigatorStandalone,
             width,
           });
@@ -297,7 +313,7 @@ test("the script offers an install in exactly the cases the component does", () 
       }
     }
   }
-  assert.equal(matrix, 2 * 2 * 2 * widths.length);
+  assert.equal(matrix, storedValues.length * 2 * 2 * widths.length);
   // Both answers actually happened, so "they agree" is not two functions that
   // have quietly stopped saying no — or stopped saying yes.
   assert.ok(offered > 0 && offered < matrix, `${offered} of ${matrix} offered`);
@@ -358,6 +374,102 @@ test("a stored dismissal reads back as one", () => {
     assert.equal(installDismissed(), true);
     assert.deepEqual([...store.keys()], [INSTALL_DISMISS_KEY]);
   });
+});
+
+test("a no lasts a week, and the old forever-no has run out", () => {
+  const DAY = 864e5;
+  const store = new Map<string, string>();
+  const stub = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  };
+
+  withGlobal("localStorage", stub, () => {
+    rememberInstallDismissed();
+    const at = Number(store.get(INSTALL_DISMISS_KEY));
+    // A timestamp, not a flag. The flag is what made the dismissal permanent.
+    assert.ok(Number.isFinite(at) && Math.abs(Date.now() - at) < 5000,
+      `expected a recent timestamp, got ${store.get(INSTALL_DISMISS_KEY)}`);
+
+    // Inside the week it still stands: this is a respected no, not a nag.
+    assert.equal(installDismissed(at + 6 * DAY), true, "6 days");
+    // And on the far side of it the banner may ask once more.
+    assert.equal(installDismissed(at + 8 * DAY), false, "8 days");
+  });
+
+  // The value on every device that dismissed the old banner. It has to read as
+  // expired — those are precisely the students who were asked before they had
+  // studied anything, and under the old rule they could never be asked again.
+  for (const legacy of ["1", "", "yes", "NaN"]) {
+    store.set(INSTALL_DISMISS_KEY, legacy);
+    withGlobal("localStorage", stub, () => {
+      assert.equal(installDismissed(), false, `legacy ${JSON.stringify(legacy)}`);
+    });
+  }
+
+  // A dismissal stamped in the future — a device with a wrong clock, since
+  // corrected — expires rather than suppressing the banner until it arrives.
+  store.set(INSTALL_DISMISS_KEY, String(Date.now() + 400 * DAY));
+  withGlobal("localStorage", stub, () => {
+    assert.equal(installDismissed(), false, "a dismissal from next year");
+  });
+});
+
+test("the banner waits for a session, and a blocked read keeps it waiting", () => {
+  const store = new Map<string, string>();
+  withGlobal("localStorage", {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  }, () => {
+    // The state every new student is in: nothing rated, so nothing to ask
+    // about. This is the whole point of the flag — the prompt used to land on
+    // the second screen of a first visit.
+    assert.equal(firstSessionDone(), false);
+    markFirstSessionDone();
+    assert.equal(firstSessionDone(), true);
+    // Rating a card calls this, so it is called per card and not per session.
+    markFirstSessionDone();
+    assert.deepEqual([...store.keys()], [FIRST_SESSION_KEY]);
+  });
+
+  // A browser that will not talk about storage answers "no session" rather
+  // than "no opinion", which is the opposite default from `installDismissed`
+  // and deliberate: there is nowhere useful to install to from a window whose
+  // storage does not survive it. It must not throw into a card rating either.
+  withGlobal("localStorage", {
+    getItem() { throw new Error("blocked"); },
+    setItem() { throw new Error("blocked"); },
+  }, () => {
+    assert.equal(firstSessionDone(), false);
+    assert.doesNotThrow(() => markFirstSessionDone());
+  });
+});
+
+test("the two flags are different keys, so studying is not a dismissal", () => {
+  // They are both "1" in the same storage, and a shared key would have meant
+  // the first rated card silently dismissed the banner forever.
+  assert.notEqual(FIRST_SESSION_KEY, INSTALL_DISMISS_KEY);
+  const store = new Map<string, string>();
+  withGlobal("localStorage", {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  }, () => {
+    markFirstSessionDone();
+    assert.equal(installDismissed(), false, "studying dismissed the banner");
+    rememberInstallDismissed();
+    assert.equal(firstSessionDone(), true, "dismissing the banner unstudied the day");
+  });
+});
+
+test("every screen that rates a card marks the session done", () => {
+  // The flag is only as good as its call sites, and there are exactly two
+  // places a card is rated. A third would have to opt in here.
+  const raters = ["components/ReviewSession.tsx", "app/pack/[id]/page.tsx"];
+  for (const file of raters) {
+    const code = src(file);
+    assert.match(code, /markFirstSessionDone\(\)/, `${file} rates cards and never marks the session`);
+    assert.match(code, /from "@\/lib\/install-boot"/, `${file} does not import it`);
+  }
 });
 
 test("only Apple's phones and tablets take the instructions branch", () => {
@@ -429,10 +541,11 @@ test("the module exports nothing the two callers do not use", () => {
   // here is either read by the head script's callers or by the component, and
   // a leftover from an earlier draft is a second way to do the same thing.
   assert.deepEqual(Object.keys(installBoot).sort(), [
-    "INSTALL_DISMISS_KEY", "INSTALL_READY_EVENT", "INSTALL_STASH", "MOBILE_MAX_WIDTH",
-    "canOfferInstall", "clearStashedInstallEvent", "installDismissed", "isIOSAgent",
-    "onInstallOffer", "preHydrationInstallScript", "readStashedInstallEvent",
-    "rememberInstallDismissed", "requestInstall",
+    "FIRST_SESSION_KEY", "INSTALL_DISMISS_KEY", "INSTALL_READY_EVENT", "INSTALL_STASH",
+    "MOBILE_MAX_WIDTH", "canOfferInstall", "clearStashedInstallEvent", "firstSessionDone",
+    "installDismissed", "isIOSAgent", "markFirstSessionDone", "onInstallOffer",
+    "preHydrationInstallScript", "readStashedInstallEvent", "rememberInstallDismissed",
+    "requestInstall",
   ]);
 });
 

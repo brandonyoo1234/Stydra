@@ -6,6 +6,7 @@ import { gradeCard, type Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
 import type { QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
+import { markFirstSessionDone } from "@/lib/install-boot";
 import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
@@ -188,6 +189,10 @@ export function ReviewSession({
       logStudySession(supabase, userId).then((recorded) => {
         raise(recorded ? "dayRecorded" : "dayMissed");
       });
+      // A rated card is a session, and the install banner waits for one before
+      // it asks — see lib/install-boot.ts for what asking sooner was costing.
+      // Below the pair above, matching the pack screen's copy of this.
+      markFirstSessionDone();
 
       const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
 

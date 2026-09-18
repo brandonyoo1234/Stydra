@@ -600,6 +600,7 @@ test("every paged read in the app pages on a primary key", () => {
     "app/review/page.tsx: fetchAllRows",
     "app/signed-in-home.tsx: fetchAllRows",
     "app/signed-in-home.tsx: fetchAllRows",
+    "app/signed-in-home.tsx: fetchAllRows",
     "app/weak-spots/page.tsx: fetchAllRows",
     "lib/account-export.ts: fetchAllRows",
     "lib/friendship.ts: fetchAllRows",

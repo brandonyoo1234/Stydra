@@ -54,7 +54,7 @@ const hi: Dictionary = {
     installStydra: "Stydra इंस्टॉल करें",
     getTheApp: "ऐप पाएँ",
     iosHint: "शेयर पर टैप करें, फिर “Add to Home Screen” चुनें।",
-    installHint: "तेज़ पहुँच और फ़ुल-स्क्रीन पढ़ाई के लिए Stydra इंस्टॉल करें।",
+    installHint: "Stydra को अपनी होम स्क्रीन पर जोड़ें — आपके बकाया कार्ड बस एक टैप दूर होंगे।",
     install: "इंस्टॉल करें",
   },
   nav: {
@@ -456,6 +456,9 @@ const hi: Dictionary = {
     firstPackSub: "अपने नोट्स पेस्ट करें और देखें Stydra उन्हें फ़्लैशकार्ड, एक गाइड और एक क्विज़ में बदल देता है।",
     aheadStreakSub: "अभी कुछ बकाया नहीं। कल फिर आएँ — या एक नए पैक से आगे बढ़ें।",
     aheadNoStreakSub: "कुछ बकाया नहीं। अपनी स्ट्रीक जलाने के लिए आज कोई भी पैक पढ़ें।",
+    keepStreakHeading: "अपनी {streak} दिन की स्ट्रीक बनाए रखें",
+    keepStreakSub: "कुछ भी बकाया नहीं है, लेकिन किसी भी पैक पर कुछ मिनट आपकी स्ट्रीक बचाए रखते हैं।",
+    keepStreakCta: "फिर भी पढ़ें",
     startReview: "समीक्षा शुरू करें",
     newPackPlus: "+ नया पैक",
     createFirstPack: "अपना पहला पैक बनाएँ",

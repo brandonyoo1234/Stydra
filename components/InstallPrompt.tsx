@@ -11,6 +11,7 @@ import { ownsScreen } from "@/lib/owns-screen";
 import { holdBottomReserve } from "@/lib/bottom-reserve";
 import {
   canOfferInstall,
+  firstSessionDone,
   clearStashedInstallEvent,
   installDismissed,
   isIOSAgent,
@@ -61,6 +62,14 @@ export function InstallPrompt() {
   const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    // Before the capture rules, because it is the cheapest and the newest:
+    // the head script still stashes the event for a student who has not
+    // studied yet — `beforeinstallprompt` fires once, early, and an event not
+    // caught then is gone for that page load — but nothing draws a banner from
+    // it until there is a session behind them. So the two agree about what is
+    // worth catching, and this side alone decides when to ask.
+    if (!firstSessionDone()) return;
+
     const offerable = canOfferInstall({
       dismissed: installDismissed(),
       standalone:
@@ -109,7 +118,13 @@ export function InstallPrompt() {
   // /onboarding are one decision each and this banner is a second one beside
   // it — on the username screen it drew an Install button next to Continue.
   // See lib/owns-screen.ts.
-  const visible = show && !ownsScreen(pathname);
+  // "/" and "/try" are not in `OWNS_SCREEN` and must not be: `ownsScreen` also
+  // gates the sidebar, and the signed-in home lives at "/", so adding them
+  // there would strip the navigation off the home screen. Named here instead.
+  // Both are screens built around a single conversion — the landing page's
+  // sign-up and /try's "Save my cards" — and a banner offering a second thing
+  // to press is the one thing they cannot afford.
+  const visible = show && !ownsScreen(pathname) && !["/", "/try"].includes(pathname ?? "");
 
   // Above the `return null` below, so the hook order is the same on every
   // render; `barRef.current` is null on the renders that draw nothing.

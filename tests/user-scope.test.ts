@@ -110,6 +110,17 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-theme": "DEVICE",
   "stydra-lang": "DEVICE",
   "stydra-install-dismissed": "DEVICE",
+  // Whether anyone has finished a study session on this device yet, which is
+  // what the install banner now waits for before it asks. The browser's, and
+  // for the same reason as the dismissal it sits beside: what both of them
+  // gate is whether to offer to install the app *here*, and an installed app
+  // is a property of the device, not of the account that happened to ask for
+  // it. The shared-computer case argues the same way — the second student on
+  // a borrowed phone may see the banner one session early, whereas scoping it
+  // would ask the first student to install an app onto a phone that is not
+  // theirs. Unscoped also keeps it writable from /try, where a card can be
+  // rated with no account and so no name to scope with.
+  "stydra-first-session-done": "DEVICE",
   // The "open this in your browser" strip, closed. The browser's, and
   // pointedly so: it is only ever set inside an in-app browser, which is a
   // session that is thrown away when the app closes.

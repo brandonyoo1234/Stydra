@@ -57,7 +57,7 @@ const de: Dictionary = {
     installStydra: "Stydra installieren",
     getTheApp: "Hol dir die App",
     iosHint: "Tippe auf Teilen und dann auf „Zum Home-Bildschirm“.",
-    installHint: "Installiere Stydra für schnelleren Zugriff und Lernen im Vollbild.",
+    installHint: "Leg Stydra auf den Startbildschirm – deine fälligen Karten sind dann nur einen Tipp entfernt.",
     install: "Installieren",
   },
   nav: {
@@ -459,6 +459,9 @@ const de: Dictionary = {
     firstPackSub: "Füge deine Notizen ein und sieh zu, wie Stydra sie in Karteikarten, einen Leitfaden und ein Quiz verwandelt.",
     aheadStreakSub: "Gerade nichts fällig. Komm morgen wieder — oder leg mit einem neuen Paket vor.",
     aheadNoStreakSub: "Nichts fällig. Lerne heute ein beliebiges Paket, um deine Serie zu entfachen.",
+    keepStreakHeading: "Halte deine {streak}-Tage-Serie am Leben",
+    keepStreakSub: "Nichts ist fällig, aber ein paar Minuten in einem beliebigen Paket halten deine Serie am Leben.",
+    keepStreakCta: "Trotzdem lernen",
     startReview: "Wiederholung starten",
     newPackPlus: "+ Neues Paket",
     createFirstPack: "Erstelle dein erstes Paket",

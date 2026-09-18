@@ -51,7 +51,7 @@ const zh: Dictionary = {
     installStydra: "安装 Stydra",
     getTheApp: "获取应用",
     iosHint: "点按「分享」，然后选择「添加到主屏幕」。",
-    installHint: "安装 Stydra，打开更快，全屏学习。",
+    installHint: "把 Stydra 添加到主屏幕，到期卡片一点即开。",
     install: "安装",
   },
   nav: {
@@ -439,6 +439,9 @@ const zh: Dictionary = {
     firstPackSub: "粘贴你的笔记，看着 Stydra 把它们变成抽认卡、一份指南和一个测验。",
     aheadStreakSub: "现在没有待办。明天再来——或用一个新学习包提前准备。",
     aheadNoStreakSub: "没有待办。今天学任何学习包来点燃你的连续记录。",
+    keepStreakHeading: "保持你 {streak} 天的连续记录",
+    keepStreakSub: "没有待办，但在任何学习包上花几分钟就能延续你的连续记录。",
+    keepStreakCta: "仍然学习",
     startReview: "开始复习",
     newPackPlus: "+ 新学习包",
     createFirstPack: "创建你的首个学习包",

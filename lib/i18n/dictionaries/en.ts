@@ -101,7 +101,7 @@ const en = {
     installStydra: "Install Stydra",
     getTheApp: "Get the app",
     iosHint: "Tap Share, then “Add to Home Screen”.",
-    installHint: "Install Stydra for faster access and full-screen studying.",
+    installHint: "Add Stydra to your home screen and your due cards are one tap away.",
     install: "Install",
   },
   nav: {
@@ -565,6 +565,13 @@ const en = {
     firstPackSub: "Paste your notes and watch Stydra turn them into flashcards, a guide and a quiz.",
     aheadStreakSub: "Nothing due right now. Come back tomorrow — or get ahead with a new pack.",
     aheadNoStreakSub: "Nothing due. Study any pack today to light your streak.",
+    // Shown instead of "all clear" when there is a streak and today has no
+    // session in it yet. Not "your streak ends today" — a grace day may still
+    // be unspent, and a heading that turns out to be untrue tomorrow teaches a
+    // student to ignore this one.
+    keepStreakHeading: "Keep your {streak}-day streak going",
+    keepStreakSub: "Nothing is due, but a few minutes on any pack keeps the streak alive.",
+    keepStreakCta: "Study anyway",
     startReview: "Start review",
     newPackPlus: "+ New pack",
     createFirstPack: "Create your first pack",

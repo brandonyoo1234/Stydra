@@ -70,13 +70,43 @@ test("a streak survives the morning before you've studied", () => {
   assert.equal(streakFromDays(thirty, TODAY), 30);
 });
 
-test("a missed day ends the streak", () => {
-  // Studied today, and the three days before last — the gap at day 1 stops it.
-  assert.equal(streakFromDays([day(0), day(2), day(3), day(4)], TODAY), 1);
+// ───────────────────────────────────────────────────────── the grace day
+//
+// One missed day is bridged and the bridge is spent. These six are the whole
+// rule; `streakFromDays` carries the reasoning.
+
+test("one missed day is bridged, not fatal", () => {
+  // Studied today, and the three days before last — the gap at day 1 is the
+  // late shift this grace exists for, and the four study days still count.
+  assert.equal(streakFromDays([day(0), day(2), day(3), day(4)], TODAY), 4);
 });
 
-test("a gap older than yesterday is a broken streak, not a stale one", () => {
-  assert.equal(streakFromDays([day(2), day(3), day(4)], TODAY), 0);
+test("a bridged day is not itself a study day", () => {
+  // Three dates, four calendar days. The number is the days they studied.
+  assert.equal(streakFromDays([day(0), day(2), day(3)], TODAY), 3);
+});
+
+test("yesterday missed, today not opened yet, and the streak still stands", () => {
+  // The oldest way to lose a streak: miss a day, and by the time you look the
+  // app has already deleted it, so there is nothing left to come back for.
+  assert.equal(streakFromDays([day(2), day(3), day(4)], TODAY), 3);
+});
+
+test("two missed days in a row end the streak", () => {
+  assert.equal(streakFromDays([day(0), day(3), day(4)], TODAY), 1);
+});
+
+test("a second grace inside the week is not granted", () => {
+  // Gaps at day 1 and day 4. The first is bridged; the second is a week too
+  // soon, so the walk stops there rather than sewing an every-other-day habit
+  // into an unbroken streak.
+  assert.equal(streakFromDays([day(0), day(2), day(3), day(5), day(6)], TODAY), 3);
+});
+
+test("a second grace a full week further back is granted", () => {
+  // Gaps at day 1 and day 10 — more than seven days apart, so both bridge.
+  const days = [day(0), ...[2, 3, 4, 5, 6, 7, 8, 9].map(day), day(11), day(12)];
+  assert.equal(streakFromDays(days, TODAY), 11);
 });
 
 test("a duplicate day doesn't cut the streak short", () => {
@@ -323,7 +353,8 @@ test("an account that has genuinely never studied has a streak of zero", async (
 
 test("consecutive days are counted, and a gap ends the count", async () => {
   const { db } = fakeDb({
-    pages: [{ data: [realDay(0), realDay(1), realDay(2), realDay(4)].map((d) => ({ studied_at: d })) }],
+    // A gap of two days, so the grace day in `streakFromDays` doesn't bridge it.
+    pages: [{ data: [realDay(0), realDay(1), realDay(2), realDay(5)].map((d) => ({ studied_at: d })) }],
   });
   assert.equal(await getStreak(db, USER), 3);
 });

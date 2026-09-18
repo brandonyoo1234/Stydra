@@ -733,7 +733,7 @@ test("every paged read on a screen is traced to the name holding its result", ()
     "app/profile/page.tsx": ["packsComplete", "easyRes", "membersRes", "joinedRes"],
     "app/quiz/page.tsx": ["complete"],
     "app/review/page.tsx": ["packsRes", "progressRes"],
-    "app/signed-in-home.tsx": ["packsRes", "progressRes", "sessionsRes"],
+    "app/signed-in-home.tsx": ["packsRes", "progressRes", "sessionsRes", "examRes"],
     "app/voice-tutor/page.tsx": ["packsComplete"],
     "app/weak-spots/page.tsx": ["packsRes", "progressRes"],
   }, "a screen started or stopped paging, or the binder stopped following one — a read that isn't found here is a read nothing below can check");
