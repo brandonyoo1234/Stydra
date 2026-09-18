@@ -1,0 +1,1 @@
+retention#10: done - clampToExam in lib/spaced-repetition.ts caps the next interval at max(1, floor(daysUntilExam/2)) while the exam is ahead; wired into the pack study session and, via readExamDates + a new optional ReviewSession prop, into /review and /weak-spots. No schema, no env, no new strings or error codes.

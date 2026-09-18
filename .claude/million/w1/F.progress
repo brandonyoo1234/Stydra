@@ -1,0 +1,11 @@
+growth#0: done - /api/share returns the cards to signed-out readers (signedIn:false); only Save asks for an account
+market#3: done - same change as growth#0: shared packs readable without an account, Save/quiz gated
+growth#2: done - signed-out closing CTA -> /try?utm_source=share&utm_medium=pack; nav logo -> /try when signed out
+growth#16: done - unknown share ids call notFound() (real 404) via a cached readSharedPack shared with metadata
+growth#11: done - saved copies keep study_guide/key_concepts; friend-request part skipped (needs a relationship table = migration)
+growth#12: done - share_created (pack page) and share_saved (share view) funnel events + SQL check list; owner must re-run db/funnel-events.sql
+growth#11: correction - the auto friend request was skipped because the brief scoped it out (an unasked social write in the friends area, outside F), not for a migration
+growth#9: done - /invite/ removed from robots disallow; invite layout generateMetadata names pack + card count via the route's own GET (noindex, follow); crawl-contract + new invite-preview test
+growth#6: done - KAKAOTALK and " Line/" added to IN_APP_TOKENS (Google button hidden, BrowserHint shown) + UA rows and an "Online" negative; kakaotalk://web/openExternal redirect skipped (lands on app/auth, owned by G)
+growth#8: done - llms.txt share line now true and scoped (cards open signed out; saving takes a free account); test pins it to /api/share signed-out response; other claims checked (prices/quotas generated, no trial, no audio on free/pro)
+gate: tsc 0 errors, eslint silent, npm test pass 4891 fail 0; also fixed og-url (invite canonical+og:url) and removed now-unused share.gateMeta/gateBlurb from all 10 locales (+ HANDOFF key count, fallback-grammar counted-key tripwire)

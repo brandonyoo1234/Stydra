@@ -1,0 +1,1337 @@
+[
+ {
+  "lens": "market",
+  "summary": "Every consumer AI study app that got past $1M did two things Stydra doesn't do yet. First, it put a price in front of nearly every new user right after the first result. Second, it got students in with high-volume organic short videos, not paid ads. Coconote reached $1M ARR in 4 months with no paid ads, about 25 part-time creators, a trial and roughly 80% of buyers on annual plans. Turbo AI's founder posted 3\u20134 videos a day and got its first 300k users and $500k before running any paid ad. Cal AI showed its paywall to 87% of users. Stydra has shown a price to only 12 of its 99 accounts. Its pack-page offer appears only after a user finishes a graded recall session, and the nudge waits for a second pack that 25 of 37 pack-makers never build. On top of that Stydra has no annual plan, no trial, and three tiers where competitors sell one. The one sharing loop it has (a shared pack link) puts a sign-up wall in front of the classmate before they see a single card, while Quizlet lets logged-out visitors use every study mode. For scale: $1M ARR at $7.99/mo is about 10,400 paying subscribers, and at RevenueCat's freemium median of 2.1% (mobile data) that means roughly 500k signups against 99 so far. So the biggest gap is getting people in (distribution), then how and when the offer is shown, not UI polish. Revenue figures for Turbo and Cal AI (Latka, Starter Story) are third-party estimates. The Coconote and RevenueCat numbers come from the founders or the reports themselves.",
+  "findings": [
+   {
+    "title": "No organic short-video creator engine; every comparable $1M study app grew on founder/creator videos, not paid ads",
+    "severity": 5,
+    "area": "virality",
+    "evidence": "Turbo AI: founder posted 3-4 videos/day in lecture halls, brought 'first 300,000 users and $500,000 in revenue... before they ever ran a paid ad' (https://techcrunch.com/2025/10/23/20-year-old-dropouts-built-ai-notetaker-turbo-ai-to-5-million-users/ ; https://www.inc.com/diana-bocco/student-founders-entrepreneurs-ai-startup-venture-capital-funding/91380311); Turbo creator program pays '$20+ a video plus performance bonuses' (https://turbocreators.com/). Coconote: $1M ARR in 4 months, 'no paid ads', ~25-30 part-time creators with 5K-10K followers (https://subclub.com/episode/bootstrapped-to-67m-arr-and-an-exit-to-quizlet-in-2-years-brett-bauman-zack-hargett-coconote ; https://www.revenuecat.com/blog/growth/brett-zack-coconote-sub-club-podcast-2026/). StudyFetch: 225 ambassador TikTok/IG accounts, ~100 TikToks + ~50 IG videos/day, $108K MRR (https://www.socialgrowthengineers.com/ai-study-app-hits-1b-views-over-225-accounts). Cal AI: ~250 influencers on monthly retainer (https://blog.funnelfox.com/cal-ai-influencer-marketing/, third-party). Stydra: ~\u20a970k paid Meta, 27/27 paid visitors to / did nothing, organic signups 4/22 vs paid 1/50. $1M ARR / ($7.99x12) \u2248 10,430 subs; at the RevenueCat 2026 freemium D35 median of 2.1% that is ~500k signups (https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026).",
+    "fix": "Keep Meta paused. The founder posts 2-3 native TikTok/Reels a day of a real lecture going to notes, cards and a quiz, the way Arora did. Recruit 5-10 student creators at a flat ~$20/video plus a bonus per signup, each with their own ?utm_source=<creator> link (the campaign carry in lib/use-campaign-carry.ts already keeps utm through signup). Start before October midterms. StudyFetch reports finals-season returns (1 in 6 users came back for 3+ sessions, https://www.studyfetch.com/blog/studyfetch-helps-millions-of-students-learn-responsibly-with-ai-in-2025-2). Judge it by signups per creator link, not views.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "The price is shown to almost nobody: offer sits behind a 2nd pack or a finished recall session",
+    "severity": 5,
+    "area": "pricing",
+    "evidence": "Only 12/99 accounts ever saw a price; 25/37 pack-makers left after one pack. UpgradeNudge renders only on app/signed-in-home.tsx:643 and app/dashboard/page.tsx:1077, gated by packsCount >= NEXT_PUBLIC_UPGRADE_NUDGE_AT (=2; lib/upgrade-nudge.ts). The pack-page ProOffer (app/pack/[id]/page.tsx:1979-2020) only renders inside the recall results screen after a graded session: `{offer && tally.correct + tally.partial + tally.incorrect > 0 && ...}` (app/pack/[id]/page.tsx:690-692). /try 'deliberately never sells an upgrade' (app/try/page.tsx:1136). Comps: Cal AI shows its paywall to 87% of users (https://superwall.com/case-studies/cal-ai). Coconote allows one free note, then a paywall with trial, and moving login after the paywall removed a \u226510% drop-off (Sub Club link above). RevenueCat 2026: hard paywall 10.7% vs freemium 2.1% D35 conversion, 12-month retention 27% vs 28% (no retention penalty), most hard-paywall conversions happen Day 0 (https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026). Caveat: that data is mobile app-store, not web.",
+    "fix": "Show the existing ProOffer on the pack page the first time a free owner opens a freshly generated pack, above the cards and not behind recall completion, with a plain 'Keep studying free' dismiss. Set NEXT_PUBLIC_UPGRADE_NUDGE_AT=1 in Vercel (NUDGE_AT accepts any integer \u22651, lib/upgrade-nudge.ts) so the dashboard nudge also appears after pack 1. Hold the quota and prices unchanged so the only variable is exposure; the upgrade_shown funnel event already measures it.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No annual plan: monthly-only, while comparable apps take ~80% of buyers on annual",
+    "severity": 4,
+    "area": "pricing",
+    "evidence": "lib/checkout.ts:20-22 defines exactly two checkout URLs (pro, max), both monthly. lib/plan.ts:363-366 statePrice hardcodes '/ month'. rg for annual/yearly across app/lib/components finds no plan. Comps: Coconote 'around 80% of people subscribe to the annual tier' ($99\u2192$129/yr vs $19.99/mo; Sub Club link). Quizlet $35.99/yr vs $7.99/mo (https://www.itechguides.com/how-to-get-quizlet-plus-for-free-as-a-student-legitimate-options-in-2026/). Knowt Ultra $149.99/yr vs $24.99/mo (https://knowt.com/plans). Photomath $69.99/yr vs $9.99/mo (https://www.myengineeringbuddy.com/blog/photomath-reviews-alternatives-pricing-offerings/). StudyFetch Premium $99.99/yr (https://dupple.com/reviews/study-fetch). Cal AI $29/yr (https://getlatka.com/blog/how-cal-ai-achieved-35-million-revenue-in-just-one-year). RevenueCat Education 2026: annual plans dominate category revenue, median yearly $44.99 (https://www.revenuecat.com/state-of-subscription-apps-2026-education). Fees: Lemon Squeezy charges 5% + 50\u00a2, plus 1.5% international and 0.5% subscription (https://docs.lemonsqueezy.com/help/getting-started/fees). A non-US $7.99 monthly charge loses ~$1.06 (13%) each month; a $59.99 annual charge loses ~$4.70 (7.8%) once. Students also churn at summer break, and annual billing covers that gap.",
+    "fix": "In Lemon Squeezy, add a yearly variant to the Pro product (e.g. $59.99/yr \u2248 $5/mo) with 'Pro' in its variant name, so the webhook's planFromVariant maps it with no code change (lib/subscription.ts:45-49). Add a third CHECKOUT_BASE entry for it in lib/checkout.ts. On /upgrade and in the pack-page offer, show Pro annual (per-month equivalent) as the highlighted option next to Pro monthly.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "A shared pack link shows the classmate a sign-up wall with zero cards",
+    "severity": 4,
+    "area": "virality",
+    "evidence": "app/api/share/[share_id]/route.ts:80 answers anonymous readers `{ requiresAuth: true, title, cardCount }` with 401. app/share/[share_id]/SharePackView.tsx:341-372 renders only 'Create free account' / 'Log in'. app/robots.ts:9-11 calls the group-chat share 'the one acquisition surface this app has'. Quizlet: without an account 'you can still use all of the same study modes' (https://quizlet.com/blog/dont-have-a-quizlet-account-heres-why-wed-like-you-to-create-one). Knowt's free tier leads with 'Browse 5 million resources' (https://knowt.com/plans). Stydra's own /try proves value-before-signup works for its funnel.",
+    "fix": "In the share route, return the pack's flashcards to anonymous readers (the owner already chose to share the link) and render the existing flip-card list in SharePackView. Move the signup gate to the actions that need an account: 'Save to my packs', quiz/recall grading and tutor. Keep index:false for now.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The offer sells more packs, which 34 of 37 pack-makers never needed",
+    "severity": 3,
+    "area": "pricing",
+    "evidence": "PLAN_PACK_QUOTA.free = 3/month (lib/plan.ts:129-132), and only 3 accounts ever hit it. Pack-page offer copy: 'Free is {packs} study packs a month. Pro makes them unlimited\u2026' (lib/i18n/dictionaries/en.ts:1520). Nudge body ends on 'unlimited packs' (en.ts:94). Competitors cap what the first session actually uses: StudyFetch free = 1 study set, 2 uploads, 10 tutor chats (https://dupple.com/reviews/study-fetch); Turbo free \u2248 1 PDF upload and ~10 chats (reviewer estimate, https://makeanapplike.com/product/turbolearn-ai); Coconote allows 1 free note (Sub Club link). Stydra already computes the concrete gap for the user's own notes: upload.proWouldMake with PLAN_CARDS.pro (app/upload/page.tsx:1399).",
+    "fix": "Change only the pack-offer and nudge copy to lead with what this user just hit, e.g. 'These notes made 10 cards on Free; Pro makes 25 from the same notes, plus an uncapped tutor.' Reuse the proWouldMake string/count in the pack offer. Don't change quotas until more than 12 people have seen an offer.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No working channel brings one-pack users back; comparable apps run lifecycle push/email offers",
+    "severity": 4,
+    "area": "retention",
+    "evidence": "25/37 pack-makers never returned. public/sw.js (167 lines) has no push handler (rg push/notification finds nothing), and app/api/cron/reminders/route.ts sends through Resend from stydra.xyz, which bounces at Gmail. Cal AI runs 46 paywall trigger points including 'Lifecycle messaging (push/email connected paywalls)' and 'Win-back flows' (https://superwall.com/case-studies/cal-ai). StudyFetch shows exam-driven return: 1 in 6 users came back for 3+ sessions during finals (https://www.studyfetch.com/blog/studyfetch-helps-millions-of-students-learn-responsibly-with-ai-in-2025-2). Stydra already stores exam dates (lib/profile.ts:516 saveExamDate, app/dashboard/page.tsx:124), but only on the dashboard.",
+    "fix": "Send the existing cron reminders from a sender that isn't blacklisted (e.g. a Google Workspace mailbox on stydra.xyz, or a transactional ESP with warmed shared IPs), and only send two triggers: 'review is due' and '3 days before your exam'. Nothing else until delivery is confirmed in Gmail.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "Onboarding asks nothing (no exam, no date) and ends on a username instead of an offer",
+    "severity": 3,
+    "area": "onboarding",
+    "evidence": "app/onboarding/page.tsx:334-448 uses only accountCreated \u2192 youreIn \u2192 whatHappens \u2192 feat\u00d74 \u2192 createFirst \u2192 noNotesHint \u2192 chooseUsername/packSaved \u2192 continue. Coconote went from 5 to 13-15 onboarding screens (personalisation questions) for +16% trial starts, and put the paywall before login (https://www.revenuecat.com/blog/growth/brett-zack-coconote-sub-club-podcast-2026/). Cal AI ran 61 onboarding paywall experiments (https://superwall.com/case-studies/cal-ai).",
+    "fix": "Add two questions to onboarding: 'What are you studying for?' and 'When is it?'. Write the date through the existing saveExamDate (lib/profile.ts:516), which gives the reminder cron a reason to email. Then show the Pro offer framed against that date. No new tables.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No trial on any plan; comparable apps put a short card-required trial on the annual plan only",
+    "severity": 3,
+    "area": "pricing",
+    "evidence": "lib/plan.ts:403-406 TRIAL_DAYS = 0 for every plan (trial removed 2026-08-24, lib/plan.ts:389-394). lib/subscription.ts:33 LIVE = ['active','past_due'] no longer entitles on_trial. The removal happened with zero real customers, so no conversion data was behind it. Quizlet: 7-day trial on annual, 'the monthly plan is not eligible' (itechguides link above). Knowt: 3-day trial on annual only (https://knowt.com/plans). Cal AI: 3-day trial on $29/yr (Latka link above). Mindgrasp: 4-day trial with card (https://fast.io/resources/mindgrasp-ai-review-2026/). RevenueCat 2026: 50.3% of Education trials are 5-9 days (Education report link above).",
+    "fix": "Once the annual variant exists, give only that variant a 7-day card-required trial in Lemon Squeezy, and keep monthly trial-free. Set TRIAL_DAYS.pro to 7 (the table drives the badge/terms copy) and add 'on_trial' back to LIVE in lib/subscription.ts:33.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Pro is priced at the bottom of the AI-study market, and the discount only covers the first payment",
+    "severity": 2,
+    "area": "pricing",
+    "evidence": "PRICE_USD.pro = 7.99 (lib/plan.ts:352-356); LAUNCH30 = 30% off the first payment (lib/checkout.ts:192), so the first charge is $5.59, of which ~$0.89 (16%) goes to Lemon Squeezy fees. Comps: Turbo ~$20/mo (TechCrunch link above), App Store IAP $9.99/week and a '$7.49/mo, 50% off forever' promo (https://makeanapplike.com/product/turbolearn-ai). Coconote $19.99/mo, and raising its price increased both users and revenue (Sub Club link). Knowt Ultra $24.99/mo. RevenueCat Education median monthly $9.99. RevenueCat 2025: higher-priced apps have a higher median download-to-paid (2.66% vs 1.49%) (https://www.revenuecat.com/state-of-subscription-apps-2025).",
+    "fix": "Don't lower the monthly price or deepen LAUNCH30. Put the 'cheap' number in the annual plan (\u2248$5/mo billed yearly). Point the launch discount at annual, or retire it once annual ships.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Three paid choices on first-purchase surfaces where competitors sell one",
+    "severity": 2,
+    "area": "pricing",
+    "evidence": "app/upgrade/page.tsx:290 and :327 render Pro and Max cards. The pack offer links 'Compare all three plans' (en.ts:1522). Max ($24.99) mostly adds 7 podcasts/month (lib/plan.ts:156-160). Comps sell one paid tier: Turbo 'Unlimited' (makeanapplike link), Knowt 'Ultra' (knowt.com/plans), Photomath 'Plus', Coconote a single plan (Sub Club).",
+    "fix": "On first-purchase surfaces (pack-page ProOffer, UpgradeNudge), offer only Pro monthly vs Pro annual. Leave Max lower on /upgrade for people who look for it.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "User-made packs can never become search traffic (share pages are noindex)",
+    "severity": 2,
+    "area": "seo",
+    "evidence": "app/share/[share_id]/page.tsx:59, :84, :102 set robots index:false, justified because 'to an anonymous visitor that page is a sign-in wall' (app/robots.ts:12-15). Quizlet and Knowt use public user content as a free-tier and search surface ('Browse 5 million resources', https://knowt.com/plans). Coconote's public note pages are indexed (a coconote.app/notes/370155fe-... page came up in this audit's web search). With 59 packs total this is a later lever, not a now lever.",
+    "fix": "After the share page shows cards (see the share-link finding), add an owner opt-in 'Make public' flag. Only packs with that flag get index:true and a sitemap entry; everything else stays noindex.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Web-only, while most comparable apps convert through App Store installs and native paywalls",
+    "severity": 2,
+    "area": "mobile",
+    "evidence": "Stydra ships only a PWA (public/manifest.json, public/sw.js), and 77% of paid traffic came from Instagram Reels in-app browsers. Turbo: 100K+ downloads in 117 days (https://www.socialgrowthengineers.com/turbolearn-ai-note-taker-80k-mrr-100k-dl-in-117-days). StudyFetch: 190K downloads in 30 days (SGE 225-accounts link). Cal AI and Coconote monetise through iOS paywalls (Superwall case study; Sub Club).",
+    "fix": "Defer. Don't build native before the organic video engine and the first-value offer are producing signups. When that happens, the minimal path is wrapping the existing PWA (TWA for Android / Capacitor for iOS) rather than a rewrite.",
+    "effort": "L",
+    "needs_owner": true
+   },
+   {
+    "title": "Cancelling goes straight to Lemon Squeezy with no save offer",
+    "severity": 1,
+    "area": "retention",
+    "evidence": "lib/checkout.ts:31 MANAGE_SUBSCRIPTION = 'https://app.lemonsqueezy.com/my-orders' is where 'manage plan' leads. Coconote: offering a 7-day extension at cancel 'recovered 25% of people from canceling' and beat discounts and pausing (https://www.revenuecat.com/blog/growth/brett-zack-coconote-sub-club-podcast-2026/). Irrelevant until there is a first real subscriber.",
+    "fix": "Once paying users exist, put one interstitial in front of the manage-plan link offering an extra free week (a one-off 100%-off-next-payment discount in Lemon Squeezy), then continue to the Lemon Squeezy portal.",
+    "effort": "S",
+    "needs_owner": false
+   }
+  ]
+ },
+ {
+  "lens": "product",
+  "summary": "AI cost is not what stands between Stydra and revenue. At list prices a Sonnet 4.6 pack costs about $0.04, so a typical free user costs $0.10\u20130.20 a month and a typical Pro user $1\u20132, against $7.99. The gap is a thin first pack plus nothing that brings a student back. A free pack is hard-capped at exactly 10 basic Q/A cards, with no source anchors, no cloze and no practice test beyond 10 MCQs rewritten from those same cards. The source notes are thrown away when the pack is saved. From one paste, that first pack is not clearly better than what free ChatGPT gives. The one thing ChatGPT lacks is spaced repetition over time, and it never reaches students: there is no web push, reminder email bounces at Gmail, and no calendar hook. That fits 25 of 37 pack-makers never returning. The upsell is generic copy at the foot of the page instead of \"this pack was cut at 10 cards\". Pricing is monthly-only with no trial, and Max ($24.99) is set apart mainly by 7 browser-robot-voice podcasts. There are no study or return events in the funnel, so nobody can yet say whether one-pack users ever studied. Fix order: a return channel, a fuller first pack, a contextual upsell on the cut-off pack, saving source text for tests and PDF chat, then an exam-shaped offer.",
+  "findings": [
+   {
+    "title": "Spaced repetition has no delivery channel, so students never come back",
+    "severity": 5,
+    "area": "retention",
+    "evidence": "lib/spaced-repetition.ts:54-64 computes daysUntilReview (1/3/7/14/30), and exam dates are stored, but a grep for PushManager, requestPermission and web-push across app, lib, components and public finds nothing. The only outbound nudge is the Resend cron (vercel.json:5, \"0 16 * * *\"), and that mail mostly bounces at Gmail (brief: domain reputation). Business facts: 25 of 37 pack-makers built one pack and never returned. Without a return channel, the one thing free ChatGPT can't do (scheduled review) never reaches the student.",
+    "fix": "Right after the first study session on app/pack/[id]/page.tsx, add an 'Add my reviews to Google Calendar' button. It is a plain calendar.google.com/calendar/render?action=TEMPLATE link per due date (day 1, 3, 7) and for the exam date, pointing back to /pack/[id]?due=1, and it needs no infra. Web push for installed PWAs can come after.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "A free pack is hard-capped at exactly 10 cards, so the first impression is thin",
+    "severity": 4,
+    "area": "product",
+    "evidence": "lib/plan.ts:78-82 PLAN_CARDS = {free:10, pro:25, max:Infinity}. app/api/generate/route.ts:92-97 then tells the model 'build exactly 10 flashcards \u2014 no more, no fewer' even for 80,000 characters of notes (MAX_NOTES_CHARS). Free ChatGPT will turn the same paste into 30+ cards. 25 of 37 users only ever saw this 10-card pack.",
+    "fix": "Set PLAN_CARDS.free to 25, or give a user's first pack Pro's count: in cardTarget() use the pro value when the user has 0 packs. That adds about $0.01\u20130.02 output per pack. Keep the free limit on packs per month and tutor messages instead.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The upsell is generic instead of pointing at the cards this pack just lost",
+    "severity": 4,
+    "area": "pricing",
+    "evidence": "app/pack/[id]/page.tsx:1979 offersUpgrade = isOwner && !editMode && plan === 'free' renders the generic ProOffer (lines 62-95). The copy at lib/i18n/dictionaries/en.ts:1520 is 'Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards\u2026'. Only 12 accounts ever saw a price, and none of them were told that their own pack was cut short.",
+    "fix": "When plan is free and flashcards.length equals PLAN_CARDS.free, show one line directly under the card list: 'This pack stopped at 10 cards. Pro builds 25 from the same notes.' Link it to checkout. Add the key to all 10 locales.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Source notes are discarded, which blocks real practice tests, 'more cards' and PDF chat",
+    "severity": 4,
+    "area": "product",
+    "evidence": "app/notes/page.tsx:299-307 inserts only user_id, title, study_guide, key_concepts and flashcards; app/upload/page.tsx:847 and :988 insert the generated pack the same way. No source_text column exists anywhere (grep is empty). As a result the quiz is built only from the saved flashcards (app/api/quiz/route.ts:78, 'SOURCE FLASHCARDS') and the tutor sees at most 15 cards per pack (lib/card-context.ts:69).",
+    "fix": "Add a `source_text text` column to packs and write notes.slice(0,80000) in the three inserts. Pass it (truncated) to the quiz and chat routes when present. That turns 'Chat with your PDF' and a 'Generate 15 more cards' button (Pro) into small follow-ups.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "Practice test is 10 MCQs rewritten from the same 10 flashcards",
+    "severity": 3,
+    "area": "product",
+    "evidence": "app/api/quiz/route.ts:78 reads 'Write exactly 10 multiple-choice questions\u2026\\n\\nSOURCE FLASHCARDS:\\n${flashcards}' (Haiku, max_tokens 3000 at :94-95). For a free pack the quiz re-asks the 10 facts the student just flipped through. There is no mixed-format or cross-pack exam, even though exam dates are stored.",
+    "fix": "Once source_text exists, feed it to the quiz prompt. Add a Pro-only 'Exam practice test' on packs with an exam date: 20 questions mixing MCQ and short answer, graded through the existing /api/grade.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Monthly-only with no trial doesn't match how students buy (around exams)",
+    "severity": 3,
+    "area": "pricing",
+    "evidence": "lib/plan.ts:403 TRIAL_DAYS is 0 for every plan. lib/checkout.ts CHECKOUT_BASE has one monthly Lemon Squeezy link each for pro and max. PRICE_USD (plan.ts:352) is 7.99 and 24.99. Business facts: 0 real paying customers, and only 3 users ever hit the quota.",
+    "fix": "In Lemon Squeezy, create a one-time 'Exam pass \u2014 30 days of Pro' product at about $6.99. Add it as a second link in lib/checkout.ts and show it in the ProOffer when the pack has an exam date. Don't build a trial system.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "/try showcases the cheap model (Haiku, 6 cards), not the product's Sonnet output",
+    "severity": 3,
+    "area": "onboarding",
+    "evidence": "app/api/try/route.ts:45 DEMO_SYSTEM asks for 'exactly 6 flashcards', and :265-266 uses model: AI_MODEL (claude-haiku-4-5-20251001, lib/ai-error.ts:47) with max_tokens outputTokens(1300). The signed-in product uses AI_GENERATE_MODEL = claude-sonnet-4-6 (ai-error.ts:60). /try is the planned landing page for the next ads.",
+    "fix": "Change model to AI_GENERATE_MODEL in app/api/try/route.ts:265, which moves the cost from about $0.007 to about $0.02 per demo at the 500/day cap. Then time notes-to-first-card, which was about 20s on Haiku. If it gets much slower, keep Haiku and raise the demo to 10 cards instead.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Funnel has no study or return events, so the one-pack drop-off can't be diagnosed",
+    "severity": 3,
+    "area": "retention",
+    "evidence": "lib/funnel.ts:50-60 FunnelEvent is page_view, view_content, lead, complete_registration, initiate_checkout, purchase, upgrade_shown, demo_refused, demo_sample, signup_submitted, claim_lost and first_pack. There is no first_study, quiz_done, tutor_used or returned_day_n. Whether the 25 one-pack users ever flipped a card is unknown from events.",
+    "fix": "Now: run one SQL query on the dashboard counting card_progress rows per user for the 25 one-pack accounts. In code: add a 'first_study' FunnelEvent fired on the first card_progress write, plus 'return_visit' when a pack page opens on a later calendar day than the pack was created.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Max ($24.99) is set apart mainly by 7 robot-voice podcasts a month",
+    "severity": 3,
+    "area": "pricing",
+    "evidence": "lib/plan.ts:156-160 PLAN_PODCAST_QUOTA = {free:0, pro:0, max:7}. The podcast is a short Haiku script (app/api/podcast/route.ts:82-83, about $0.003) read aloud by the browser's window.speechSynthesis (lib/speech.ts:107-108). Max's other perk is uncapped cards, but generate already says 'usually 25-40' (generate/route.ts:96), barely above Pro's 25.",
+    "fix": "Set PLAN_PODCAST_QUOTA.pro to 7 (the cost is negligible) and take Max off the pricing and offer surfaces until it has a real differentiator. One paid plan is easier to choose.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No lecture audio upload; recording only works live in browsers that support SpeechRecognition",
+    "severity": 3,
+    "area": "product",
+    "evidence": "app/notes/page.tsx:137 recognitionRef is a SpeechRecognitionLike behind a `supported` flag (lines 60 and 97). There is no MediaRecorder and no audio file input anywhere. A recorded lecture or voice memo can't be turned into a pack, and most paid traffic arrives in Instagram's in-app browser.",
+    "fix": "Don't build this yet. If one-pack users' replies mention recordings, add an audio upload that goes to a speech-to-text vendor and then the existing generate flow, gated to Pro. Until then, hide the record button when `supported` is false instead of offering a dead end.",
+    "effort": "L",
+    "needs_owner": true
+   },
+   {
+    "title": "Cards carry no source anchor, so students can't check them against the lecture",
+    "severity": 2,
+    "area": "trust",
+    "evidence": "app/api/generate/route.ts, GenItem card type ~line 103: { t:'card'; question; answer }. The JSONL contract has no page, slide or quote field. The 'sourced' claim that would set packs apart from ChatGPT output can't be shown.",
+    "fix": "Add an optional `src` string to the card line in JSONL_CONTRACT: 'the \u226410-word phrase or slide/page number from the source this card is based on'. Render it as a muted caption under the answer in study mode, and ignore it when missing.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Only basic Q/A cards: no cloze, no image occlusion, and diagrams are lost",
+    "severity": 2,
+    "area": "product",
+    "evidence": "generate/route.ts GenItem allows only question/answer cards. TEACHING_GUIDANCE asks for one-idea cards and about a third definition cards. lib/vision-extract.ts:26 transcribes text (handwriting included) but does not describe diagrams, so a labelled figure on a slide becomes no card at all.",
+    "fix": "Cheapest step: add one line to TEACHING_GUIDANCE asking for some fill-in-the-blank questions ('The ___ converts\u2026'). No new type or UI is needed. Add a line to the vision prompt: 'For diagrams, list each label and what it points to.' Skip image occlusion.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Photo solver makes two sequential Haiku vision calls with no math formatting",
+    "severity": 2,
+    "area": "product",
+    "evidence": "app/api/solve/route.ts:126-132 awaits the hint call (Haiku, 1000) before :175-176 the solution call (Haiku, 2000), and both send the same base64 image. There is no thinking. app/solve/page.tsx:147 renderText renders plain lines, and there is no KaTeX or math renderer in package.json, so any LaTeX shows as raw \\frac{}{}.",
+    "fix": "Run both fetches with Promise.all. Add 'Write math in plain Unicode (x\u00b2, \u221a, \u00bd, \u2264), never LaTeX' to both prompts. If accuracy complaints show up, switch only the solution call to AI_GENERATE_MODEL (about $0.03 per solve at the 40/mo Pro cap).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Tutor refuses direct answers, which pushes students back to ChatGPT",
+    "severity": 2,
+    "area": "product",
+    "evidence": "app/api/chat/route.ts:183, in the system prompt: 'Never just give the answer \u2014 always make them work for it a little'. Free users also get only 10 tutor messages a month (lib/plan.ts:182 PLAN_CHAT_QUOTA).",
+    "fix": "Replace line 183 with 'If the student asks directly, give the answer clearly, then ask one short check question.' That keeps the teaching loop without stonewalling a student the night before an exam.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Reminder cron keeps mailing a bouncing domain and pays Haiku for each subject line",
+    "severity": 2,
+    "area": "retention",
+    "evidence": "vercel.json:5 runs /api/cron/reminders daily. lib/reminders.ts:195-214 makes a Haiku call (max_tokens 40, :214) to write each subject. The brief says these emails mostly bounce at Gmail, and every further bounce deepens the stydra.xyz reputation hole the channel needs to climb out of.",
+    "fix": "Use a static localized subject template instead of the Haiku call. Pause the cron (remove it from vercel.json) until sending is fixed, and rely on the calendar-link return channel meanwhile.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Unit economics are fine, so don't cut quality to save cents",
+    "severity": 2,
+    "area": "cost",
+    "evidence": "Estimates at list price (Sonnet 4.6 $3/$15, Haiku 4.5 $1/$5 per 1M tokens). A typical pack is about 4k in and 1.6k out, roughly $0.036. The worst case is 80k chars in (MAX_NOTES_CHARS) and 8000 out (generate/route.ts:200), about $0.18. Other calls: quiz ~$0.009, chat turn ~$0.01, grade ~$0.0006 per card (grade/route.ts:77-78), solve ~$0.01. Typical free user \u2248 $0.10\u20130.20/mo; typical Pro \u2248 $1\u20132/mo. Pro's theoretical worst case at fair-use caps (rate-limit.ts:114 generate 50/mo \u00d7 FAIR_USE_HEADROOM.pro 3 at plan.ts:213, plus chat and grade) is about $45/mo, which only abuse would reach.",
+    "fix": "No change. Keep FAIR_USE_HEADROOM as the abuse guard, and spend the margin on the free first pack (25 cards) and on Sonnet for /try instead of downgrading models.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Chat is not grounded in the student's documents (no 'chat with your PDF')",
+    "severity": 2,
+    "area": "product",
+    "evidence": "lib/card-context.ts:69 and :209 TUTOR_CARDS_PER_PACK = 15 and TUTOR_PACKS = 12. The tutor sees flashcard Q/A pairs, not the uploaded PDF or notes, because those are never stored (app/notes/page.tsx:299-307). Students expect PDF chat from competing study apps.",
+    "fix": "After source_text lands, have app/api/chat/route.ts include the open pack's source_text (cap ~20k chars) when chatting from a pack page, and label the entry 'Ask about this document'.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Anki/Quizlet export already exists but isn't mentioned in any sales copy",
+    "severity": 1,
+    "area": "copy",
+    "evidence": "lib/export.ts:76 cardsToCsv and app/pack/[id]/page.tsx:1656 already export CSV with a BOM, readable by Anki and Quizlet import. The Pro offer copy (en.ts:1520) and the pack offer don't mention it. Students coming from Quizlet look for exactly this.",
+    "fix": "Don't build .apkg. Add 'Export to Anki or Quizlet' as a line on the free plan's feature list and landing page. It lowers the lock-in fear that keeps people from investing in a pack.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Scanned PDFs stop at about 12 pages of transcription",
+    "severity": 1,
+    "area": "product",
+    "evidence": "lib/vision-extract.ts:100-108 uses an 8000-token budget, which the file itself calls 'somewhere around a dozen dense pages'. MAX_PDF_BYTES is 8MB (lib/vision-limits.ts:39). The comment at :44-49 shows truncation is detected, but a 40-slide scanned lecture still becomes a pack of the first third.",
+    "fix": "When the stop_reason is max_tokens, offer 'Build a second pack from pages 13+' by re-calling with a page-range instruction. Leave it until a user actually hits it.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "cache_control on the generate and /try prompts is a no-op (below the cache minimum)",
+    "severity": 1,
+    "area": "cost",
+    "evidence": "generate's system prompt is about 2832 chars (~700 tokens), under Sonnet 4.6's 1024-token minimum cacheable prefix, and /try's DEMO_SYSTEM is 1601 chars (~400 tokens), under Haiku 4.5's 4096 minimum. Both still set cache_control (generate/route.ts:203). The comment at generate/route.ts:82-87 justifies keeping the card count out of the system prompt to protect a cache entry that never forms.",
+    "fix": "No cost action needed; the savings would be under $0.002 per pack. Correct the comment at generate/route.ts:82-87 so future decisions aren't built on caching that doesn't happen.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Stale comments label generate as Haiku although it runs on Sonnet 4.6",
+    "severity": 1,
+    "area": "cost",
+    "evidence": "lib/rate-limit.ts:114 reads 'generate: { perMinute: 4, perMonth: 50 }, // study packs (Haiku, core feature)', but app/api/generate/route.ts:199 uses AI_GENERATE_MODEL = 'claude-sonnet-4-6' (lib/ai-error.ts:60). Anyone sizing caps from the comment underestimates per-pack cost about 3x.",
+    "fix": "Change the comment at rate-limit.ts:114 to '(Sonnet 4.6, core feature)'.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Don't switch generate to Sonnet 5 as a quality fix",
+    "severity": 1,
+    "area": "cost",
+    "evidence": "lib/ai-error.ts:60 AI_GENERATE_MODEL = 'claude-sonnet-4-6'. The project's model-choice note records that Sonnet 5 produces ~30% more tokens for the same text and needs thinking: {type:'disabled'} in this raw-fetch call. Pack quality is limited by the 10-card cap and missing sources, not by the model.",
+    "fix": "Keep claude-sonnet-4-6. Fix the card count, sources and cloze instructions first, and revisit the model only if cards are judged wrong, not thin.",
+    "effort": "S",
+    "needs_owner": false
+   }
+  ]
+ },
+ {
+  "lens": "growth",
+  "summary": "Stydra has no organic growth engine running. Its one free loop is a shared pack, and strangers can't read one: /api/share sends a signed-out visitor a 401 with just the title and card count, and the page asks them to \"Sign in to view this pack\". The classmate hits a sign-up wall before seeing a single card, which is the same wall that stopped all 27 paid visitors on \"/\". Nothing public can be indexed either: every share page is noindex, the sitemap has 21 URLs, and there's no library of public packs. That library (Quizlet and Knowt user sets) is what fills the search results for queries like \"AP Biology unit 1 flashcards\". On top of that there's no referral reward, no affiliate tracking, no native share sheet, no share prompt after a pack or quiz, and nothing tracks shares, so the viral rate can't even be measured. The search index I could query shows only the homepage, with an old title, and Stydra isn't in the directories that rank for \"Anki alternatives\". The basic SEO is sound (titles, canonicals, the 10-language hreflang cluster and OG images all check out live), so the gap is content and loops, not markup. The biggest lever is also the smallest code change: show shared cards to anyone with the link and point the call to action at /try. After that, an opt-in public pack flag plus 20\u201330 reviewed sample packs is the only realistic way into search.",
+  "findings": [
+   {
+    "title": "Shared packs are hidden behind sign-up, so the only free acquisition loop fails before the visitor sees any cards",
+    "severity": 5,
+    "area": "virality",
+    "evidence": "app/api/share/[share_id]/route.ts:80 returns `{ requiresAuth: true, title, cardCount }` with status 401 to any request without a token. app/share/[share_id]/SharePackView.tsx:344-366 then shows a gate with only the title, card count and 'Create free account' / 'Log in'. The copy (lib/i18n/dictionaries/en.ts:739) reads \"Sign in to view this pack...\". This isn't an RLS limit: lib/shared-pack.ts:86 already reads `id, user_id, title, flashcards` with the service role, and the gate was a deliberate choice in commit b691c67 (2026-07-10). Business context: 27/27 paid visitors who hit an account wall before any value did nothing.",
+    "fix": "In route.ts, return `{ pack: { id, title, flashcards }, owner: false }` to signed-out callers too, keeping the token branch only to work out `owner`. In SharePackView, render the card list whenever `pack` is set, whether or not the visitor is signed in, and delete the `gate` branch. In runSavePack (SharePackView.tsx:254), send a signed-out visitor to `signUpHref`, not `logInHref`, so 'Save to my packs' becomes the sign-up moment. Leave noindex as it is. The share link is already something the owner chose to hand out.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No indexable public packs and no programmatic SEO; the site is 21 URLs against Quizlet/Knowt's user-set moat",
+    "severity": 4,
+    "area": "seo",
+    "evidence": "`curl -s https://stydra.xyz/sitemap.xml` lists 21 <loc> entries: 12 marketing/legal pages and 9 locale homepages. Every branch of app/share/[share_id]/page.tsx (lines 59, 84, 102) sets `robots: { index: false }`. The live /llms.txt says \"There is no question bank, no pre-made course library\". A web search for 'AP Biology unit 1 flashcards' returns 8 Quizlet user sets (e.g. quizlet.com/254758279/ap-biology-unit-1-exam-flash-cards/) and knowt.com/exams/AP/view/AP-Biology/Unit-1_Chemistry-of-Life-flashcards, with no Stydra result.",
+    "fix": "Add `is_public boolean not null default false` to `packs`, plus a 'List publicly' checkbox in the share panel (app/pack/[id]/page.tsx around line 2337). When `is_public` is true, share page.tsx sets `index: true`, passes the flashcards from readSharedPack into SharePackView so the cards are in the server HTML, and adds a CTA to /try. app/sitemap.ts appends public packs to PUBLIC_PAGES. The owner then seeds 20\u201330 hand-reviewed packs, one per exam syllabus unit (AP Bio/Chem/Psych, GCSE, MCAT), built from his own notes or CC-BY OpenStax with credit. Keep it curated, not mass-produced, to stay inside SEO-PLAN.md's no-content-mill rule.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "No share-page CTA leads to /try, the no-signup demo",
+    "severity": 4,
+    "area": "virality",
+    "evidence": "SharePackView.tsx:313: the nav button is `signedIn ? \"/dashboard\" : signUpHref`. Lines 355-366: the gate's buttons are signup and login only. Line 469: the closing CTA 'Make my own pack \u2014 free' links to `/upload`. Live counts on the homepage show `/try` is the funnel's demo path (4 links on /, 3 on each use-case page), and the 2026-09-13 decision chose /try as the destination because it puts value before the account.",
+    "fix": "Once the cards are visible to signed-out visitors (finding 1), a signed-out visitor should get a closing CTA linking to `/try?utm_source=share&utm_medium=pack`, labelled with the existing string share.ctaButton. Keep '/upload' only for signed-in visitors. Point the nav logo link (line 308) at /try when signed out.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Nothing prompts sharing, and phones get no native share sheet",
+    "severity": 3,
+    "area": "virality",
+    "evidence": "`rg 'navigator\\.share|canShare' app components lib` returns 0 hits. The only way to share is a ghost-styled 'Share' button in the pack header (app/pack/[id]/page.tsx:2277, handler at 1662) that mints a link and shows a copy field. No share prompt appears after generation, on the dashboard, or on the quiz result: `rg 't(\"pack.(share|invite)' app/dashboard app/upload app/quiz components` finds nothing. Traffic is mostly mobile (77% Instagram Reels).",
+    "fix": "Show one card after a user's first pack loads (and on the quiz result screen): 'Studying with classmates? Send them this pack, free to open.' Its button calls generateShareLink(), then `navigator.share?.({ title: pack.title, url: shareUrl })`, falling back to the existing copyLink(). Put the same navigator.share call in the header Share button.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Search index shows only the homepage, with a stale title; several URLs never had indexing requested",
+    "severity": 3,
+    "area": "seo",
+    "evidence": "A `site:stydra.xyz` web search returns only https://stydra.xyz/ with the snippet \"The last study app you'll ever need\". The live <title> is \"Stydra \u2014 Stop re-reading. Start remembering.\" A search for `\"Stydra vs Anki\"` returns no Stydra page, although /vs/anki is live with a correct title and canonical. SEO-PLAN.md:112-114: \"still to request: /hi, /vs/anki, /vs/solvely, and the six remaining locale homepages\", and Bing Webmaster Tools is still not set up.",
+    "fix": "Owner, in Google Search Console: URL Inspection, then Request indexing for /vs/anki, /vs/solvely, /hi, /fr, /pt, /de, /zh, /ja, /ko, /si (about 10/day quota, so two days). Verify Bing Webmaster Tools (import from GSC) and submit the sitemap. Run `npm run indexnow` after the next deploy.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "No referral reward and no affiliate tracking, so neither users nor the influencer can be paid for bringing signups",
+    "severity": 3,
+    "area": "virality",
+    "evidence": "`rg -i 'referral|[?&]ref=|lemonSqueezyAffiliateConfig|lmsqueezy.com/affiliate'` over app/lib/components finds nothing. The pack-invite join writes `invited_by: null` (app/api/invite/[token]/route.ts:293). lib/plan.ts:377-381 has no reward entitlement. Lemon Squeezy has built-in affiliates that need only a store-slug config and https://lmsqueezy.com/affiliate.js (docs.lemonsqueezy.com/help/affiliates-for-merchants/getting-referrals).",
+    "fix": "Step 1, no product code: the owner turns on Lemon Squeezy Affiliates, adds the two-line config + affiliate.js script to app/layout.tsx (and allows lmsqueezy.com in the CSP), and gives the Sinhala influencer a tracked link that pays commission on paid plans. Step 2, only once finding 1 produces share-sourced signups: give the sharer +3 packs this month when a signup that landed on their /share link builds a first pack. Store `referred_by` at signup and add it to the allowance in lib/usage-month.ts readAllowance.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "KakaoTalk in-app browser isn't detected, so Google sign-in is shown there and fails with 403",
+    "severity": 3,
+    "area": "virality",
+    "evidence": "lib/webview.ts:59-63 `IN_APP_TOKENS` covers only FB/Instagram/Threads/TikTok, with no 'KAKAOTALK' or LINE token. app/auth/page.tsx:134 `showGoogle = GOOGLE_AUTH_ENABLED && !inAppBrowser`, so a share or invite link opened inside KakaoTalk shows the Google button. Google blocks OAuth there with '403 disallowed_useragent' (devtalk.kakao.com/t/oauth-403/117012). KakaoTalk is the default way links get shared in Korea.",
+    "fix": "Add \"KAKAOTALK\" (and \" Line/\") to IN_APP_TOKENS so the Google button is hidden and BrowserHint shows. Optionally, when the UA contains KAKAOTALK, send the auth page to `kakaotalk://web/openExternal?url=` + encodeURIComponent(location.href) so it reopens in the system browser.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Missing from AlternativeTo and similar directories that rank for 'Anki alternatives'",
+    "severity": 3,
+    "area": "seo",
+    "evidence": "A search for `\"Stydra vs Anki\"` shows alternativeto.net/software/anki/, studley.ai/blog/anki-alternatives and lexielearn.com/anki-alternative ranking. Fetching alternativeto.net/software/anki/ shows no Stydra listing (first 10: AnkiDroid, RemNote, Memrise, Mochi, LibreLingo, Mnemosyne, Quizlet, AnkiApp, Brainscape, AnkiMobile). The domain has no backlinks to speak of; SEO-PLAN.md itself says ranking depends on domain authority.",
+    "fix": "Owner, about an hour: list Stydra on AlternativeTo as an alternative to Anki, Quizlet and TurboLearn, then on There's An AI For That, Futurepedia and Product Hunt. Link each listing to /try with `?utm_source=<directory>` so signups can be attributed.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "llms.txt tells AI assistants that shared packs open without an account, which is false",
+    "severity": 2,
+    "area": "trust",
+    "evidence": "lib/llms-txt.ts:210 \"A share link that opens a pack for classmates without an account.\" The line is live at https://stydra.xyz/llms.txt, but route.ts:80 returns 401 to anonymous visitors. This breaks SEO-PLAN.md rule 1: every claim must be one the app can be held to today.",
+    "fix": "Ship finding 1, which makes the line true. Otherwise change it to \"A share link classmates can open after a free sign-up.\"",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Invite links get no rich preview: robots.txt blocks /invite/ and the title is generic",
+    "severity": 2,
+    "area": "virality",
+    "evidence": "Live robots.txt has `Disallow: /invite/`. app/robots.ts:8-11 itself says a Disallow is honoured by Facebook, X and Discord and \"would kill the link preview in the group chat\", which is why /share is left fetchable. app/invite/[token]/layout.tsx has static metadata only: title \"Study group invite\", no pack title, no OG image.",
+    "fix": "Remove \"/invite/\" from robots.ts's disallow list; the layout already sets `index: false`. Update tests/crawl-contract.test.ts to match. Add a generateMetadata to an app/invite/[token]/page wrapper that loads the invite and uses its pack title and card count, the same way app/share/[share_id]/page.tsx does.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Friends and leaderboard have no way to bring in someone who isn't already a user",
+    "severity": 2,
+    "area": "virality",
+    "evidence": "app/friends/page.tsx:241 only searches existing usernames (`.ilike(\"username\", ...)`); the placeholder is 'Search by username\u2026' (en.ts:1195). app/api/leaderboard/route.ts:57 ranks accepted friends only, and the empty state is 'No friends yet' (en.ts:1130). With 99 accounts, username search almost never finds a classmate.",
+    "fix": "Add an 'Invite a friend' button to the friends empty state and the leaderboard empty state. It shares `https://stydra.xyz/try?ref=<username>` through navigator.share or copy. On sign-up with `ref` stored, send a pending friend request to that user, reusing planFriendRequest.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Saving a shared pack gives a flashcards-only copy with no connection to the sharer",
+    "severity": 2,
+    "area": "retention",
+    "evidence": "SharePackView.tsx:266 inserts the copy with `study_guide: []`, `key_concepts: []`. lib/shared-pack.ts:86 selects only `id, user_id, title, flashcards`. No friend request or `referred_by` link to the pack owner is created, although the route knows `ownerId`.",
+    "fix": "Add `study_guide, key_concepts` to the select in readSharedPack and to the share API's response, and copy them into the insert. After a successful save, send a friend request from the saver to ownerId so the two start with a leaderboard rival.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Share and invite actions aren't tracked, so the viral rate can't be measured",
+    "severity": 2,
+    "area": "analytics",
+    "evidence": "lib/funnel.ts:40-60: the `FunnelEvent` union covers page_view through first_pack, with no share or invite events. generateShareLink (app/pack/[id]/page.tsx:1662) and runSavePack (SharePackView.tsx) fire nothing. Only the landing path is kept, as `/share/*` (lib/attribution.ts:286).",
+    "fix": "Add \"share_created\" and \"share_saved\" to FunnelEvent and FUNNEL_EVENTS, and fire them from generateShareLink and from runSavePack's success branch. Then viral rate = share_saved per share_created per pack-maker.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No Stories-format result card; the only branded share asset is the link-preview image",
+    "severity": 2,
+    "area": "virality",
+    "evidence": "The ImageResponse files (`rg -ln ImageResponse app lib`) are all 1200x630 route OG images. The share card is branded (app/share/[share_id]/opengraph-image.tsx:62 draws 'Stydra'), but the quiz result has no shareable image. The pack's only export is CSV (app/pack/[id]/page.tsx:1655), which carries no attribution. The audience is 77% Instagram Reels.",
+    "fix": "Add one app/api/og/result route that returns a 1080x1920 ImageResponse ('9/10 on <pack title>, stydra.xyz/try'). On the quiz result screen, add a 'Share result' button that fetches it and calls `navigator.share({ files: [png] })`, falling back to download. Leave the CSV alone: a watermark row would break Anki/Quizlet imports.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Homepage links to only 3 of the 8 intent/comparison pages",
+    "severity": 1,
+    "area": "seo",
+    "evidence": "The live HTML of https://stydra.xyz/ links to /pdf-to-flashcards, /youtube-to-notes and /vs/turbolearn. It has no links to /free-flashcard-maker, /powerpoint-to-flashcards, /handwritten-notes-to-flashcards, /vs/anki or /vs/solvely, so the site's strongest page passes them no link authority.",
+    "fix": "Add the five missing links to the landing page footer's link list (app/landing-page.tsx), next to the three already there.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Sitemap lastmod dates are stale",
+    "severity": 1,
+    "area": "seo",
+    "evidence": "lib/public-pages.ts:73 gives '/' `updated: \"2026-07-28\"` and line 79 gives /pdf-to-flashcards the same date. git log shows app/landing-page.tsx last changed 2026-09-12 and components/UseCasePage.tsx 2026-09-17. Google disregards lastmod on sites where it proves inaccurate.",
+    "fix": "Bump the `updated` dates in PUBLIC_PAGES whenever a page's copy changes (today: '/' \u2192 2026-09-12, use-case pages \u2192 2026-09-17), then run `npm run indexnow`.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Unknown share IDs return HTTP 200 instead of 404",
+    "severity": 1,
+    "area": "seo",
+    "evidence": "`curl -s -o /dev/null -w '%{http_code}' https://stydra.xyz/share/abc123xyz` gives 200, with the title \"This study pack isn't available\" and noindex. It's a soft 404, harmless while noindex but wrong once public packs are indexed.",
+    "fix": "In app/share/[share_id]/page.tsx Page, call readSharedPack and `notFound()` when status is 'missing'. Do this together with finding 2, which already moves the pack read into the server component.",
+    "effort": "S",
+    "needs_owner": false
+   }
+  ]
+ },
+ {
+  "lens": "retention",
+  "summary": "Once a student has built their first pack, the app itself has a decent reason to come back. The signed-in home leads with \"N cards ready for review\", a daily-goal ring and a streak, and /review deals cards nobody has rated yet. The problem is that nothing reaches the student outside the app. There is no web push at all: no pushManager code anywhere, and the live https://stydra.xyz/sw.js only handles install, activate and fetch. The only outbound channel is email through Resend from stydra.xyz, which Gmail rejects for low domain reputation (5 of 7 bounced; \"refused 65 times out of 66\"). A student who never rated a card gets exactly one activation email in the life of the account. Paid signups (77% came through the Instagram in-app browser) are stuck in Instagram's cookie jar. The install prompt is hidden from them, and the \"open in your browser\" hint is suppressed exactly when they are claiming a pack. The moment of highest intent, the end of the first study session, asks for nothing: no \"remind me\", no exam date, not even when the next review is. The strongest habit hook a student has, their exam date, sits below the whole flashcard list, is never asked for and is used by neither the home screen, the reminders nor the scheduler. XP and the leaderboard reward library size, not coming back. The big levers, in order: (1) web push through the existing service worker, asked for at session end; (2) ask for the exam date right after the first pack and show a countdown on the home screen and in every reminder; (3) a way back for students who signed up inside Instagram. Email repair (Postmaster Tools, DMARC reports, a reply-to address, only mail people asked for) is owner work and slow, so it should not be the plan.",
+  "findings": [
+   {
+    "title": "No web push anywhere, and the only outbound channel (email) mostly bounces",
+    "severity": 5,
+    "area": "retention",
+    "evidence": "grep for pushManager|web-push|showNotification|vapid|Notification.requestPermission across app/components/lib/public returns 0 files. public/sw.js registers only install (line 62), activate (80) and fetch (108). The live site matches: `curl https://stydra.xyz/sw.js | grep -oE 'addEventListener\\(\"[a-z]+\"'` returns install/activate/fetch only. The service worker is already registered (app/loading-wrapper.tsx:301). The only sender is lib/reminders.ts:450 (Resend). RESUME.md:190-198 records 7 reminders sent 2026-08-25: 1 delivered, 1 suppressed, 5 bounced with 'very low reputation of the sending domain'. REMINDERS-SETUP.md:94 says Gmail 'refused 65 times out of 66'. So the due-cards signal the home screen computes (app/signed-in-home.tsx:491-570) reaches nobody who doesn't open the app on their own. The Next docs for this version ship the recipe: node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md \u00a72 (web push; iOS 16.4+ only when installed to the home screen).",
+    "fix": "Follow the PWA guide \u00a72-3. (1) `web-push` dependency; generate VAPID keys; set NEXT_PUBLIC_VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in Vercel. (2) db/push-subscriptions.sql: push_subscriptions(user_id, endpoint unique, p256dh, auth, created_at), with RLS so users insert and delete only their own rows. (3) public/sw.js: add a `push` listener \u2192 showNotification(title, {body, data:{url}}) and a `notificationclick` listener \u2192 clients.openWindow(url). (4) POST app/api/push/subscribe (requireAuth) that upserts the row. (5) In app/api/cron/reminders/route.ts, just before the send at line 502, send the same due/activation text as a push to that user's subscriptions, linking /review, and delete a subscription on a 404/410. Keep email as the fallback. Ask for permission only from the session-complete screen (next finding), never on page load.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "The end of a study session asks for nothing: no next-review date, reminder opt-in or exam date",
+    "severity": 5,
+    "area": "retention",
+    "evidence": "The pack study session's completion screen, app/pack/[id]/page.tsx:352-384, shows only an easy/medium/hard tally, 'focusNext' and two buttons, 'Study again' and 'Done'. The daily review's completion screen, components/ReviewSession.tsx:331-373, shows a streak line and a link to /dashboard. Neither says when the next review is (the scheduler already knows: lib/spaced-repetition.ts:52-75, where hard/medium means tomorrow and easy means 3 days), neither offers any reminder channel, and neither asks for an exam date. For 25 of 37 pack-makers, this was the last screen they ever saw.",
+    "fix": "Add one small block to both completion screens: 'Next review: tomorrow (N cards)' plus a 'Remind me' button. On Android/desktop it requests notification permission and subscribes (previous finding). On iOS when not standalone it shows the existing pwa.iosHint ('Tap Share, then Add to Home Screen'). In an in-app browser it renders the existing <BrowserHint/>. If the pack has no exam date, also show one date input that saves through the existing saveExamDate (lib/profile.ts:516). Add the new i18n keys to all 10 dictionaries.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Exam date, a student's strongest reason to return, is buried, never asked for and used by nothing that drives return",
+    "severity": 4,
+    "area": "retention",
+    "evidence": "The only exam-date input on the pack page is the 'Study plan' section at app/pack/[id]/page.tsx:2732-2770, placed below the full flashcard list (flashcards section starts at 2658), behind a ghost button reading 'Set exam date to get your study plan' (en.ts:1389). grep 'exam' returns 0 hits in app/upload, app/onboarding and app/claim. The onboarding page (app/onboarding/page.tsx:318-383) spends its step on a feature list instead. grep -c exam app/signed-in-home.tsx = 0, so there is no countdown on the home screen. lib/reminders.ts and app/api/cron/reminders/route.ts contain no 'exam', so reminders never mention it.",
+    "fix": "(1) On the upload success screen (app/upload/page.tsx ~1408, next to 'Start studying'), add 'When's your exam?' with a date input saving through saveExamDate. (2) On signed-in-home, read `exam_dates` for the nearest future date and put 'Biology exam in 9 days' above the due heading (line ~511). (3) In the cron, read exam_dates and, when one exists, use an 'exam in N days, M cards due' subject/push body instead of buildSubject.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Signups inside the Instagram webview have no way back: install prompt hidden, browser hint suppressed, password-only login",
+    "severity": 4,
+    "area": "retention",
+    "evidence": "lib/install-boot.ts:94-99: canOfferInstall returns false for any in-app browser, so no install prompt, and with it no future push on iOS. <BrowserHint/> is rendered only in app/auth/page.tsx:507, app/try/page.tsx:2344 and app/voice-tutor/page.tsx:1188, and on /auth it is deliberately hidden for anyone mid-claim (`!midClaim && !holdsStash`). That is exactly the /try \u2192 'Save my cards' path paid visitors take. No signed-in screen (signed-in-home, pack, review) renders it. app/auth/page.tsx offers only signInWithOAuth (303; Google is blocked in the webview) and signInWithPassword (385), with no email-code/magic-link login. So the account's session lives in Instagram's cookie jar, and returning tomorrow in Safari means remembering a password typed inside Instagram. Per the brief, 77% of paid traffic was Instagram Reels.",
+    "fix": "After sign-in, render the existing <BrowserHint/> (gated by lib/use-in-app-browser.ts useInAppBrowser()) at the top of app/signed-in-home.tsx and on both session-complete screens. Change the growth.webview copy for signed-in users to 'Open stydra.xyz in Safari/Chrome and sign in with {email} \u2014 your cards will be waiting'. Its copy-link button already carries the full URL.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Email reputation has not been worked on: no Postmaster Tools verification, no DMARC reports, no Reply-To, no MX on the From domain",
+    "severity": 4,
+    "area": "retention",
+    "evidence": "`dig TXT stydra.xyz @8.8.8.8` \u2192 empty: no google-site-verification TXT, so Gmail Postmaster Tools is not TXT-verified and reputation is being guessed at. `dig TXT _dmarc.stydra.xyz` \u2192 \"v=DMARC1; p=none;\", no rua=, so no aggregate reports. `dig MX stydra.xyz` \u2192 empty, so replies to the From address reminders@stydra.xyz (lib/reminders.ts:38) cannot be delivered. The Resend payload (lib/reminders.ts:453-468) sets no reply_to. The return path is set up correctly: send.stydra.xyz has SPF include:amazonses.com and MX feedback-smtp.us-east-1.amazonses.com, and resend._domainkey exists. The cause recorded is reputation, not configuration (RESUME.md:190-198).",
+    "fix": "Owner: (1) verify stydra.xyz in Gmail Postmaster Tools (add its TXT record) and watch domain reputation there. (2) Change DMARC to `v=DMARC1; p=none; rua=mailto:<owner inbox>`. (3) Add `reply_to: '<owner's monitored address>'` to the Resend body at lib/reminders.ts:453; replies are a positive engagement signal. (4) Until Postmaster shows reputation above Bad, only send mail a student explicitly asked for (the 'Remind me by email' choice from the session-complete finding). Low volume of wanted mail is what rebuilds reputation. Don't count on a new sending subdomain as a quick fix, because it starts with no reputation either. Make push the main channel.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "A streak dies silently whenever nothing is due, and the home screen tells the student to wait",
+    "severity": 3,
+    "area": "retention",
+    "evidence": "A card rated easy on first review is next due in 3 days (lib/spaced-repetition.ts:58). A free pack is 10 cards (lib/plan.ts PLAN_CARDS.free). With dueCount 0 and a live streak, the home hero shows 'All clear \u2014 you're ahead' / 'Nothing due right now. Come back tomorrow' (en.ts:544,548), and its only buttons are '+ New pack' and 'Browse packs' (signed-in-home.tsx:538-566). The cron skips anyone with nothing due (route.ts:429-431 \u2192 skippedNoDue) and only reads study days for users who have due cards (route.ts:314). lib/dates.ts:203 resets the streak to 0 after one missed day. Opening a pack does count as a study day (app/pack/[id]/page.tsx:1236), but nothing points the student there.",
+    "fix": "In signed-in-home.tsx's hero, when dueCount===0 && streak>0 && today is not in study days, replace the heading with 'Keep your {streak}-day streak' and link the primary CTA to `/pack/${newestPack.id}`. In the cron, compute studyDaysFor over all users with a pack (not just due.keys()) and send a 'streak at risk' push to users with streak\u22652 who haven't studied today, linking that pack.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The install prompt appears 2.5 s into the first visit, before any value, and one dismissal is permanent",
+    "severity": 3,
+    "area": "retention",
+    "evidence": "components/InstallPrompt.tsx:63-80 shows the bar after setTimeout 2500 on iOS (or on beforeinstallprompt) on any page, signed out included. It is mounted globally from app/loading-wrapper.tsx:553 and only hidden where ownsScreen(pathname) is true. The pitch is 'Install Stydra for faster access and full-screen studying.' (en.ts:104). A dismissal writes INSTALL_DISMISS_KEY to localStorage (lib/install-boot.ts:115) and it is never offered again. On iOS, installing is the precondition for web push, so a visitor who dismisses it on the landing page can never be reminded.",
+    "fix": "In InstallPrompt's effect (line 63), also require authHint()==='in' plus a localStorage flag set on the first completed session (or trigger it from that screen). Change the pwa.installHint copy to 'Add Stydra to your home screen to get a reminder when your cards are due'. Store a timestamp in INSTALL_DISMISS_KEY and re-offer after 7 days instead of never.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "62 of 99 accounts never built a pack, and the reminder system never contacts them",
+    "severity": 3,
+    "area": "retention",
+    "evidence": "The activation email is built only from `packs` rows: startersByUser iterates packs (lib/reminder-queue.ts:396-416). A user with no pack has starter = null and dueToday = 0, so route.ts:429-431 skips them as skippedNoDue every night. Per the brief, 99 accounts exist and only 37 ever built a pack.",
+    "fix": "Add a third kind in the cron. Condition: no packs row, account created within 14 days, last_reminder_sent null. Send one templated message (same single-send rule as activation) linking /upload: 'Paste one page of notes and get 10 flashcards in 20 seconds'. Deliver as push if subscribed, email otherwise. Add a test next to tests/reminder-activation.test.ts.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "XP and the leaderboard reward library size, never reviewing, so coming back earns nothing",
+    "severity": 3,
+    "area": "retention",
+    "evidence": "lib/gamification.ts:23-25: `xpFromCards(totalCards) { return totalCards * 10; }`. It is used for the home level (signed-in-home.tsx:299,715) and the friends leaderboard (app/leaderboard/page.tsx:119; the comment at 267-270 admits XP is 'the size of a person's library, which nothing here has read a single review of'). A free user is capped at 3 packs \u00d7 10 cards a month, so daily review adds 0 XP.",
+    "fix": "Change to xp = cards*10 + studyDays*20. signed-in-home already loads the study_sessions rows (line 266), and app/api/leaderboard/route.ts already uses the admin client, so it can count study_sessions per friend id with the same chunked read it uses for packs (line 88). Update leaderboard.footer copy in all 10 locales.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "A single activation email for the life of the account, and dormant students are held forever after one send",
+    "severity": 3,
+    "area": "retention",
+    "evidence": "activationPack returns null once lastSent is set (lib/reminder-queue.ts:439-440). dormantVerdict returns 'held' for anyone emailed before who hasn't studied within REMINDER_ACTIVE_WITHIN_DAYS (reminder-queue.ts:333-335; REMINDERS-SETUP.md:84-94 says 14 is set in production). Since about 1 in 7 emails arrived, most of the 25 one-pack students likely got zero effective touches, and the rules now block any further contact.",
+    "fix": "Once push exists, give push a separate short sequence: day 1, day 3 and day 7 after the first pack, then stop for good. Store the step in a new `profiles.push_nudge_step` smallint (write it with saveProfile) instead of reusing last_reminder_sent. Leave the email rules as they are.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The spaced-repetition scheduler ignores the exam date, so a student can be told they're 'all clear' days before the exam",
+    "severity": 3,
+    "area": "retention",
+    "evidence": "lib/spaced-repetition.ts:52-75, getNextReviewDate(ease, reviewCount) schedules 3/7/14/30 days for easy with no exam input. gradeCard (105-114) takes no exam date either. The pack page already loads examDate (app/pack/[id]/page.tsx:1288), but the value never reaches grading.",
+    "fix": "Add an optional `examDate` parameter to gradeCard/getNextReviewDate and clamp daysUntilReview to max(1, floor(getDaysUntilExam(examDate)/2)) while the exam is in the future. Pass examDate from the pack page's rating handler (and from ReviewSession where the pack's date is known). Add a unit test.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The due-cards email links to /dashboard instead of /review, and neither reminder link is tagged, so reminder-driven returns can't be counted",
+    "severity": 2,
+    "area": "retention",
+    "evidence": "lib/reminders.ts:242: `const studyUrl = `${APP_URL}/dashboard`` for the 'N cards due' mail, while the activation mail uses /review (line 338). Neither URL carries utm_*, even though funnel page_view rows record utm_source/medium/campaign (lib/funnel.ts:443-447). There is no way to tell whether a reminder ever brought anyone back.",
+    "fix": "Set studyUrl to `${APP_URL}/review?utm_source=reminder&utm_medium=email&utm_campaign=due` at line 242, and to `...&utm_campaign=activation` at line 338. Use utm_medium=push for push notifications.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Reminders go out once a day at 16:00 UTC for every locale",
+    "severity": 2,
+    "area": "retention",
+    "evidence": "vercel.json cron schedule is \"0 16 * * *\". The cron reads profiles without any timezone (route.ts:263 selects user_id, username, reminders_enabled, last_reminder_sent, language). The due date is the server's date (route.ts:214 `localDateKey()`). 16:00 UTC is 01:00 in Korea (ko locale), 21:30 in Sri Lanka (si locale), and 09:00 US Pacific.",
+    "fix": "When push is subscribed, also store `Intl.DateTimeFormat().resolvedOptions().timeZone` on the subscription row. Run the cron hourly (\"0 * * * *\") and send only to users whose local hour is 18. The existing last_reminder_sent same-day check already prevents repeats.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "A streak has no grace day: one missed day resets it to zero",
+    "severity": 2,
+    "area": "retention",
+    "evidence": "lib/dates.ts:201-203, streakFromDays returns 0 when the last session is older than yesterday ('offset === -1'). Nothing protects a streak, and the home screen shows the drop to 0 with 'Nothing reviewed yet today'.",
+    "fix": "In streakFromDays, allow a single one-day gap per 7-day window (treat day-2 as contiguous once per week). This is a one-function change with a test in the existing dates tests. It stops the streak-reset churn that Duolingo-style loops are known for.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "'Reviewed today' and the daily-goal ring are per-device localStorage counters",
+    "severity": 1,
+    "area": "retention",
+    "evidence": "lib/daily.ts:54-80: getReviewedToday/incrementReviewedToday read and write localStorage (scopedKey PREFIX+day). signed-in-home.tsx:300 builds the goal ring from that number. A student who reviews in the Instagram webview or on their phone and then opens a laptop or Safari sees 0/N and 'Nothing reviewed yet today'.",
+    "fix": "When localStorage has no entry for today but today is in study days (already loaded at signed-in-home.tsx:266), show the ring as met instead of 0. The exact count isn't recoverable without a rated_at column.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The manifest start_url is untagged, so home-screen launches can't be told apart",
+    "severity": 1,
+    "area": "retention",
+    "evidence": "public/manifest.json: \"start_url\": \"/\" and the shortcut \"url\": \"/review\" carry no parameter. The funnel records utm_source on page_view (lib/funnel.ts:443), but installed-app opens look identical to typed visits.",
+    "fix": "Set start_url to \"/?utm_source=pwa\" and the shortcuts to \"/review?utm_source=pwa\". Keep \"id\": \"/\" unchanged so existing installs aren't treated as a new app.",
+    "effort": "S",
+    "needs_owner": false
+   }
+  ]
+ },
+ {
+  "lens": "activation",
+  "summary": "The biggest activation blocker is that every primary button on \"/\" (nav Get started, hero Start free, final CTA, Get Pro) goes to the email+password signup wall. The value-first /try demo is only a ghost secondary link, which fits 27 of 27 paid visitors to \"/\" doing nothing. For the 77% of paid traffic arriving in Instagram's in-app browser, that wall hides Google sign-in and opens with an \"Open this in your browser\" card, so the first thing they're told to do is leave. The /try path does deliver value before signup, but the handoff after it is broken in three ways. The claimed pack is a thin 6-card stub with no study guide or concepts. The pasted notes are deliberately wiped, so the \"paste the same notes\" bridge makes the user re-paste from scratch. And the demo is quietly charged as 1 of the 3 free packs, so rebuilding it properly puts the user at 2/3 and at the upgrade nudge after one real pack. From the landing page it takes about 8 screens and taps to flip a first card: auth, username, a feature-list screen, tab choice, a 200-character minimum, the generate wait, the ready panel, then a pack overview with six equal buttons. Retention is the measured leak (25 of 37 pack-makers never returned), and nothing in the first session is built to bring anyone back. Onboarding captures no subject or exam date, the exam-date prompt sits at the very bottom of the pack page, and the session-complete screen offers only \"Study again / Done\" with no next-due time, reminder or exam-date ask. Fix the landing CTA, the /try \u2192 full-pack carry-over and the session-complete return hook first. They are all small code changes and none needs a dashboard.",
+  "findings": [
+   {
+    "title": "Every primary CTA on \"/\" sends cold visitors to the signup wall, not the no-account demo",
+    "severity": 5,
+    "area": "onboarding",
+    "evidence": "app/landing-page.tsx:520 nav \"Get started\" -> signupPath(); :544-549 hero primary \"Start free\" -> signupPath(); :551 \"Try it free - no account\" -> /try is only the ghost secondary button; the final CTA repeats this at :950/:956. The live HTML at https://stydra.xyz shows href=\"/auth?mode=signup\" on Start free, Get started and Get Pro. Owner data: 27/27 paid visitors to \"/\" did nothing; organic 4/22 vs paid 1/50.",
+    "fix": "Point the hero primary CTA and the nav \"Get started\" at /try, keep \"Log in\" going to /auth, and make the signup link the secondary text link. Better still, render the /try paste box plus \"Try the sample\" button directly in the hero so the first tap produces cards.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "/try -> signup -> claim ends on a thin 6-card pack and the user has to re-paste notes that were deliberately wiped",
+    "severity": 4,
+    "area": "onboarding",
+    "evidence": "app/claim/page.tsx:222-232 inserts the claimed pack with study_guide: [] and key_concepts: [] plus only the 6 demo cards. app/try/page.tsx:770-782 calls savePendingPack(...) and then clearPendingNotes(), throwing away the pasted notes. The pack-page demo bridge (app/pack/[id]/page.tsx:2575-2593; copy en.ts:1565 \"Paste or upload the same notes and Stydra builds you a full pack.\") links to plain /upload, but app/upload/page.tsx:318-326 only restores notes when ?draft=try is present.",
+    "fix": "Stop calling clearPendingNotes() when the pack is stashed; clear the notes only after a successful /upload generation. Change the bridge href to /upload?draft=try so the notes arrive pre-filled and the user gets a one-tap \"Build the full pack\".",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The free /try demo is charged as 1 of the 3 free packs, so a claimed user hits the upgrade nudge after one real pack",
+    "severity": 4,
+    "area": "pricing",
+    "evidence": "app/api/generate/route.ts:148-161: on the first generation after signup, claimAnonPack(user.id, hashIp(...), existingAnonId(request), undefined, !carryFailed) folds the anonymous demo into api_usage, which is what lib/usage-month.ts counts toward the quota. So demo + rebuilding the same notes = 2/3 used, which meets NEXT_PUBLIC_UPGRADE_NUDGE_AT=2 (lib/upgrade-nudge.ts:74,87; components/LastFreePack.tsx). The landing eyebrow promises \"One free pack - no signup, no card\" (en.ts growth.try.eyebrow).",
+    "fix": "Don't write the claimed demo into api_usage (keep the anon_try_usage row for abuse limits only), so a new account starts at 0 of 3. If a charge is kept for abuse reasons, exclude claimed demo rows from the quota and nudge counts.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The first study session ends with no reason to return: no next-due time, reminder or exam-date ask",
+    "severity": 4,
+    "area": "retention",
+    "evidence": "app/pack/[id]/page.tsx:352-384: the session-complete screen shows only an easy/medium/hard tally plus \"Study again\" / \"Done\" (copy en.ts:1434-1441). There is no web push anywhere in the repo. Owner data: 25 of 37 pack-makers never came back.",
+    "fix": "On that screen add one line with the next review time (e.g. \"8 cards due tomorrow\", from the existing spaced-repetition due data) and an inline optional exam-date input that saves to the existing exam_dates table, plus an \"Add to Home Screen\" ask on iOS. Keep \"Done\" as the secondary action.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Onboarding captures only a username: no subject, goal or exam date, and the exam date is buried at the bottom of the pack page",
+    "severity": 4,
+    "area": "onboarding",
+    "evidence": "app/onboarding/page.tsx:84-107 and 552-576: step 1 has one field, a username pre-filled from the email. Step 2 (:318-379) is a 4-feature list, a \"Create my first study pack\" button and DemoPackOffer. The only exam-date entry point is \"Set exam date to get your study plan\" (en.ts:1389), rendered after the study guide, concepts and flashcards (app/pack/[id]/page.tsx:2735-2753). So there is nothing to power reminders, deadline urgency or a personalised paywall.",
+    "fix": "Replace step 2's feature list with one optional \"When is your exam?\" date field (plus an optional subject), saved to exam_dates or the profile, then go straight to /upload. Show the pack-page exam-date prompt right under the header when no date is set.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "In Instagram's in-app browser the signup page leads with \"Open this in your browser\" and has no Google button",
+    "severity": 3,
+    "area": "mobile",
+    "evidence": "app/auth/page.tsx:507 renders <BrowserHint /> above the \"Create account\" heading for anyone not mid-claim. Its copy (en.ts growth.webview) says \"Open this in your browser ... Open it there now and it stays signed in.\" app/auth/page.tsx:133-134 sets showGoogle = GOOGLE_AUTH_ENABLED && !inAppBrowser, leaving email plus a typed password (:571-630). Paid traffic was 77% IG Reels, and every landing CTA feeds this page.",
+    "fix": "Once the landing CTA points to /try, this matters less. For /auth, move BrowserHint below the form (as /try already does at app/try/page.tsx:2342-2346) and shorten it to one line, so an in-app visitor can sign up in place first.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "About 8 screens and taps from landing to the first card flip",
+    "severity": 3,
+    "area": "onboarding",
+    "evidence": "Path: / -> /auth (email + password, app/auth/page.tsx:399-411) -> /onboarding username (app/onboarding/page.tsx:552-576) -> onboarding step 2 feature list (:318-379) -> /upload tab choice (app/upload/page.tsx:1116-1127) -> paste at least 200 characters (NOTES_MIN_CHARS, lib/notes-limits.ts:54) -> streamed generation with Sonnet 4.6, max_tokens 8000 (lib/ai-error.ts:60) -> ready panel (app/upload/page.tsx:1370-1420) -> pack overview -> tap Study.",
+    "fix": "Cut two screens. After the username, router.replace('/upload') and skip the step-2 feature screen (keep DemoPackOffer as a link on /upload). Make \"Start studying\" open study mode directly (see the next finding).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "\"Start studying\" opens a busy pack overview instead of the first card",
+    "severity": 3,
+    "area": "product",
+    "evidence": "app/upload/page.tsx:1409 links \"Start studying\" to /pack/${packId}, and the pack page reads no ?study param. The header row (app/pack/[id]/page.tsx:2124-2280) shows Study, Recall, Study with Tutor (with a Pro lock pill), Quiz, Invite and Share at once, followed by the long study guide (:2598) before the flashcards (:2660).",
+    "fix": "Link to /pack/${packId}?study=1 and, on the pack page, call setStudyMode(true) on mount when that param is present, so the first tap after generation is the first card.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The upgrade price is shown on every free user's very first pack, competing with Start studying",
+    "severity": 2,
+    "area": "pricing",
+    "evidence": "app/upload/page.tsx:466: offersUpgrade = saved && packId !== null && !streaming && plan === \"free\" has no count condition. The ready panel (:1385-1395) shows \"Pro would make 25 cards ... Upgrade to Pro - $7.99/mo\" on pack #1, before the user has studied anything.",
+    "fix": "Add a condition such as `used >= 2` (or reuse lastFreePackShows) so the price line first appears after the second pack. On pack #1 leave \"Start studying\" as the only action.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Contradictory speed promises on the landing hero",
+    "severity": 2,
+    "area": "copy",
+    "evidence": "lib/i18n/dictionaries/en.ts: the landing reassurance says \"First pack in ~2 minutes\", badges.generate says \"~8s to generate\", and how.step2Desc says \"generated in about eight seconds\". Real generation uses claude-sonnet-4-6 with max_tokens 8000 and a 120s deadline (lib/ai-error.ts:60, AI_GENERATE_DEADLINE_MS=120_000). A visitor who expects 8 seconds and waits much longer reads it as broken.",
+    "fix": "Pick one honest number measured from production logs (e.g. \"cards appear in seconds, full pack in under a minute\") and use it in all three strings across the locales.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "iOS \"install the app\" banner appears 2.5s after landing on / and /try, before any value, and one dismissal hides it forever",
+    "severity": 2,
+    "area": "mobile",
+    "evidence": "components/InstallPrompt.tsx shows on iOS 2.5s after mount. lib/owns-screen.ts:21 suppresses it only on /auth and /onboarding. The dismissal is stored permanently (lib/install-boot.ts:94-99). So an organic Safari visitor dismisses it on the landing page and never sees it again after their first pack, when it would help them come back.",
+    "fix": "Add \"/\" and \"/try\" to the suppressed routes in lib/owns-screen.ts and trigger the prompt after the first completed study session.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The sample pack counts as \"first pack\", inflating built-a-pack and activation numbers",
+    "severity": 2,
+    "area": "analytics",
+    "evidence": "components/DemoPackOffer.tsx inserts the canned \"Photosynthesis (sample pack)\" (lib/demo-packs/en.ts:9) into packs and calls trackFirstPack(userId). The owner's \"37 built a pack\" / \"25 built one pack\" figures can include people who only clicked the sample, which would mask how many never made their own.",
+    "fix": "Remove the trackFirstPack call from DemoPackOffer (or fire a separate sample_pack event), and exclude titles ending in \"(sample pack)\" when counting pack-makers.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No social proof anywhere on the landing page",
+    "severity": 2,
+    "area": "trust",
+    "evidence": "app/landing-page.tsx:809-810 comment: \"Stydra has no real users to quote yet\". The page has no testimonials, counts or reviews, which cold IG Reels visitors rely on before handing over an email.",
+    "fix": "Don't invent quotes. Add an honest live number (e.g. \"59 study packs built\" from a cached count of packs) near the hero CTA, or rely on the embedded demo as proof.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The /upload file tab gives no hint that a photo of paper notes works",
+    "severity": 2,
+    "area": "onboarding",
+    "evidence": "en.ts uploads.tabFile (line 1595) = \"Upload file\", next to \"Paste notes\" and \"YouTube\" (app/upload/page.tsx:1116-1127), although images are accepted (lib/upload-file-kind.ts:68). /try tells the same user \"Notes on paper? Use a photo instead\", and a phone user without typed notes stops at the 200-character paste minimum.",
+    "fix": "Rename the tab to \"Photo / file\" (with a camera emoji) in all locales and add accept=\"image/*\" hint text under it.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "A new user's first creation screen opens with a \"0 of 3\" quota meter",
+    "severity": 1,
+    "area": "pricing",
+    "evidence": "app/upload/page.tsx:1061-1066 renders UsageMeter and LastFreePack above the creation form for all free users, including one with zero packs, framing the first action around scarcity.",
+    "fix": "Render UsageMeter only when used >= 1.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The username step is pitched as a social feature at the moment the user wants their first pack",
+    "severity": 1,
+    "area": "copy",
+    "evidence": "en.ts onboarding chooseUsernameSub: \"This is how friends will find you on Stydra. Just one quick step.\" The screen blocks the path to /upload (app/onboarding/page.tsx:261 router.replace(next) only after it's submitted).",
+    "fix": "Change the copy to \"We picked a name for you - change it anytime\" with the pre-filled name, and make Continue the obvious single tap (or auto-accept the freeNameFor name and let users edit it in settings).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The 38-word hero subtitle is long for a phone-sized first screen",
+    "severity": 1,
+    "area": "copy",
+    "evidence": "en.ts landing hero subtitle is 210 characters / 38 words under \"Stop re-reading. / Start remembering.\" On a ~375px screen it pushes the CTA pair further down on IG Reels traffic.",
+    "fix": "Cut it to one line of 12 words or fewer, e.g. \"Paste your notes. Get flashcards and a quiz in seconds.\"",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The landing page ships ~313KB of brotli JS to in-app browsers before the first tap",
+    "severity": 1,
+    "area": "perf",
+    "evidence": "curl of https://stydra.xyz: 112KB HTML, 18 script tags totalling ~313KB brotli (the /try HTML is 31.8KB with ~269KB brotli JS). app/landing-page.tsx is a 1106-line \"use client\" component. TTFB is fine (~0.17s, x-vercel-cache HIT), so the cost is parse and hydrate time on low-end phones inside the IG webview.",
+    "fix": "Keep the hero (headline plus CTA links) server-rendered and split below-the-fold sections into dynamic imports. This is low priority compared with the CTA destination change.",
+    "effort": "M",
+    "needs_owner": false
+   }
+  ]
+ },
+ {
+  "lens": "risk",
+  "summary": "I found no simple way to get Pro for free. The plan column is revoked from signed-in users in db/profiles-plan-grant.sql, the Lemon Squeezy webhook checks its HMAC signature with a constant-time compare, deepdive and podcast are gated on the server, no server secret appears in a NEXT_PUBLIC_ variable, and podcasts use the browser's voice, so there is no ElevenLabs bill. The real money risks are quieter. Payments that arrive without a matched user_id get a 200 reply and only a log line, so a real buyer can pay and never be upgraded. Every quota is checked by counting rows before inserting one, so a free user who sends 50 requests at once gets 50 Sonnet packs. Pro and Max usage ceilings were sized for Haiku (the comment at rate-limit.ts:114 still says Haiku) but packs now run on Sonnet, so a heavy subscriber can cost more than they pay. The top of the funnel is fragile: one script can use up the whole /try demo pool, uploads over about 4.25 MB (common for lecture PDFs) are refused, and the daily reminder emails keep sending from a domain Gmail already rejects. Anyone can also post fake purchase and registration events to /api/events; those rows feed the owner's funnel numbers, and registration and checkout events are passed on to Meta. With 0 paying customers the costs are small today, but before any ad money goes behind /try, the webhook email fallback, the metering race, the /try per-IP daily cap and the events forgery are each small fixes. Separately, the owner needs to confirm in Supabase that users cannot delete their own api_usage rows, because every quota depends on that and the policy is not in the repo.",
+  "findings": [
+   {
+    "title": "Uploads over ~4.25 MB are refused, and many lecture PDFs and slide decks are bigger than that",
+    "severity": 3,
+    "area": "reliability",
+    "evidence": "lib/upload-limits.ts:42 sets PLATFORM_LIMIT_BYTES to 4.5 MB (Vercel's body limit) and :50 sets MAX_UPLOAD_BYTES to 4.5 MB minus 256 KB. :137 refuses any selection above that, and app/upload/page.tsx:552 applies the check to every chosen file. The server-side 40 MB limit (lib/input-limits.ts:85 MAX_PDF_UPLOAD_BYTES) can never be reached through Vercel. unpdf is already a dependency (package.json:23).",
+    "fix": "For text PDFs, pull the text out in the browser (unpdf or pdfjs) and POST only the text to /api/generate, which already accepts 80k characters (lib/notes-limits.ts:69). Keep the server upload path for scanned pages only. For PPTX, either do the same or upload to a Supabase Storage signed URL and extract from there.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Paid but never upgraded: checkouts with no user_id or a bad user_id get a 200 and only a log line",
+    "severity": 3,
+    "area": "trust",
+    "evidence": "app/api/webhooks/lemonsqueezy/route.ts:87-91 returns {ok:true, unmatched:true} when custom user_id is missing, and :106-111 logs 'PAID BUT NOT MATCHED' and returns 200 for a non-UUID. Because of the 200, Lemon Squeezy never retries and nobody is alerted. The buy URLs in lib/checkout.ts (stydra.lemonsqueezy.com/checkout/buy/863b1269-..., /45142fc4-...) are public, so buying from the Lemon Squeezy storefront or from a pasted bare link carries no user_id. user_email is already in the payload type (route.ts:59) but is never used for matching.",
+    "fix": "When user_id is missing or invalid, look up the account by data.attributes.user_email with the admin client and grant the plan to that user. If nothing matches, return 500 so Lemon Squeezy retries and the failure shows up in its dashboard. Also turn off the public storefront/product page in Lemon Squeezy.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Quotas check the count before inserting, so parallel requests get unlimited Sonnet packs",
+    "severity": 3,
+    "area": "security",
+    "evidence": "lib/rate-limit.ts:331-334 counts the last minute and the month in parallel, :340/:345 compare, and only then does :351 insert the api_usage row. enforcePlanQuota counts separately at :585-598. In app/api/generate/route.ts the quota check runs at :165 and the rate limit at :173, before a claude-sonnet-4-6 call with max_tokens outputTokens(8000) (:200; lib/ai-error.ts:60). If a free user fires 50 requests at once, every one sees 0 of 3 packs and 0 of 4 per minute, so all 50 run: about $0.18 each for up to 80k characters in and 8k tokens out. The same race applies to solve, chat, extract and youtube.",
+    "fix": "Insert first: write the api_usage row, then count including that row, and if the count is over the limit, void the row and return 429/403. That is a small reorder inside meterRequest and enforcePlanQuota. It can also be done atomically in one Postgres function using pg_advisory_xact_lock(hashtext(user_id||route)).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "One script can use up the /try demo pool, so real visitors are told the demo hit today's limit",
+    "severity": 3,
+    "area": "reliability",
+    "evidence": "lib/anon-quota.ts:43 allows 1 lifetime pack per anon cookie, but the client sets that cookie. Remove it and only DEFAULT_IP_PER_HOUR=25 (:109) and the rolling global cap DEFAULT_GLOBAL_PER_DAY=200 (:46, env override) remain. app/api/try/photo/route.ts:110 (claimDemoRead, lib/anon-quota.ts:352-397) draws from the same global pool with no cookie check at all. Both claims count before inserting (:363-392). A single IP hits 200 in 8 hours; 8 IPs do it in under an hour. After that, every visitor gets code demo_day_global (photo/route.ts:120-131), including the ad traffic planned for /try.",
+    "fix": "Add a per-IP daily cap (for example 5 per 24h per ip_hash) next to the hourly check, lower IP_PER_HOUR to about 5, and send an alert whenever global_limit is returned so the owner can raise ANON_TRY_GLOBAL_PER_DAY.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Every quota depends on api_usage RLS, which is not in the repo",
+    "severity": 2,
+    "area": "security",
+    "evidence": "The only db/*.sql files that mention api_usage are db/api-usage-index.sql and db/anon-try.sql, and neither has a CREATE POLICY or GRANT for api_usage. Metering runs with the caller's own JWT (lib/rate-limit.ts:201 callerClient, :351 insert), and the publishable key is public. If an authenticated DELETE policy exists, any user can reset their monthly quota with a single REST call. If the INSERT check is missing, a user can fill another user's quota with rows. Separately, db/profiles-plan-grant.sql revokes UPDATE on profiles, but only if that file was actually run.",
+    "fix": "In the Supabase SQL editor, run: select * from pg_policies where tablename in ('api_usage','profiles'); and select has_column_privilege('authenticated','public.profiles','plan','UPDATE'). api_usage should allow only SELECT and INSERT with check (user_id = auth.uid()). Commit that policy SQL to db/.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Anyone can post fake purchase and complete_registration events to the public /api/events endpoint",
+    "severity": 2,
+    "area": "security",
+    "evidence": "app/api/events/route.ts:155-172: rowFrom accepts any FUNNEL_EVENTS value, including 'purchase' (lib/funnel.ts:68), and takes any UUID user_id from the body. It inserts with the service-role client (:398-400) without authentication. :422-458 passes complete_registration, lead and initiate_checkout (lib/capi.ts:117-122) to Meta CAPI with an email and fbc taken from the body. The caps are in memory per server instance and keyed on the client's anon_id (:80-82, :99). Real purchases are already written on the server (lib/purchase.ts:371, :399).",
+    "fix": "Remove 'purchase' from the events the public route accepts. For complete_registration and initiate_checkout, require a Bearer token and take user_id from requireAuth, not from the body.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Pro and Max usage ceilings were sized for Haiku, but packs run on Sonnet, so one subscriber can cost more than their price",
+    "severity": 2,
+    "area": "cost",
+    "evidence": "lib/rate-limit.ts:114 reads 'generate: { perMinute: 4, perMonth: 50 }, // study packs (Haiku...)', but generate uses claude-sonnet-4-6 with 8000 output tokens (lib/ai-error.ts:60, generate/route.ts:200). With FAIR_USE_HEADROOM pro 3 / max 8 (lib/plan.ts:213-216), Pro gets 150 packs a month at up to about $0.18 each, roughly $27 against $7.99 ($5.59 with LAUNCH30). Max gets 400, roughly $72 against $24.99. Chat allows 300\u00d73 turns, each with up to 150k characters of context (lib/input-limits.ts:158), about $0.04 per turn on Haiku.",
+    "fix": "Set the generate caps so the worst case costs less than the price: for example, a per-plan generate perMonth of Pro 60 and Max 200 (the youtube limit already has a paidPerMonth pattern). Enable prompt caching on the tutor's pack context.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "When a limit or plan check fails, the request is allowed, so a Supabase hiccup gives free users Max limits",
+    "severity": 2,
+    "area": "cost",
+    "evidence": "lib/rate-limit.ts:205 makes planOf return null on any read error. :595 and :610-611 have enforcePlanQuota return null (allowed) when the count or the catch fails. :758 has enforcePlanFeature skip the gate when plan is null. :352-354 has meterRequest return 'ok' when the insert fails. lib/plan.ts:93-95 makes cardTarget(null) return PLAN_CARDS.max, so generate/route.ts:208 asks for an unlimited card count.",
+    "fix": "On AI-cost routes, return 503 'try again' when the plan or count can't be read instead of allowing the request. At minimum, change cardTarget(null) to return PLAN_CARDS.free.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Daily reminder emails keep going out from a domain Gmail rejects, with no bounce handling",
+    "severity": 2,
+    "area": "reliability",
+    "evidence": "vercel.json runs /api/cron/reminders every day ('0 16 * * *'). lib/reminders.ts:38 sends FROM reminders@stydra.xyz through api.resend.com (:450). A grep for bounce, complain or suppress in lib/reminders.ts and the cron route finds nothing. Business fact: Resend emails to Gmail bounce with a low-reputation error. Each further bounce lowers the domain's reputation more, and these reminders are the retention tool for the 25 of 37 users who never came back.",
+    "fix": "Pause the cron by removing CRON_SECRET in Vercel (the route returns 503 when it is unset, route.ts:190-192) until sending works. Then send from a subdomain such as mail.stydra.xyz, add a Resend bounce webhook that sets reminders_enabled=false, and watch Google Postmaster Tools.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Lemon Squeezy variant names are matched by substring to pick the plan, so renaming a variant breaks upgrades",
+    "severity": 2,
+    "area": "trust",
+    "evidence": "lib/subscription.ts:45-48: planFromVariant lowercases variant_name and checks includes('max'), then includes('pro'). If neither matches, webhook/route.ts:122-127 logs 'PAID BUT NOT UPGRADED' and returns 500. A variant named 'Default', 'Monthly' or 'Annual' leaves a payer on free, and a name like 'Promo' maps to Pro.",
+    "fix": "Map data.attributes.variant_id using LS_VARIANT_PRO and LS_VARIANT_MAX env vars, and use the name only as a fallback.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Deleting an account does not cancel the Lemon Squeezy subscription, so the user keeps being billed for a deleted account",
+    "severity": 2,
+    "area": "trust",
+    "evidence": "app/api/delete-account/route.ts:75 loops over USER_SCOPED_TABLES and :146 calls auth.admin.deleteUser, with no Lemon Squeezy API call and no plan check. The only safeguard is a warning line (lib/i18n/dictionaries/en.ts:917 cancelBillingFirst, app/settings/page.tsx:1026). Later renewal webhooks carry a user_id that no longer exists. This invites refund requests and chargebacks.",
+    "fix": "Before deleting, read the profile. If plan != 'free' and the subscription is still active, return 409 with code cancel_billing_first and a link to MANAGE_SUBSCRIPTION. An alternative is to cancel through the Lemon Squeezy API with LS_API_KEY.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "A new signup can be charged one of their 3 free packs for a stranger's demo on the same IP",
+    "severity": 2,
+    "area": "trust",
+    "evidence": "lib/anon-quota.ts:555-556: claimAnonPack looks for a demo by anon_id, then falls back to oldestUnclaimed(..., 'ip_hash', ipHash). generate/route.ts:161 runs this on every generate call. On campus Wi-Fi or carrier NAT, where most students are, the first pack a new user makes can claim someone else's demo and record an extra 'generate' usage row.",
+    "fix": "Remove the ip_hash fallback and claim by anon_id only.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Free accounts get YouTube (Supadata) and vision extraction allowances that are not tied to the 3-pack limit",
+    "severity": 2,
+    "area": "cost",
+    "evidence": "lib/rate-limit.ts:142 lets a free user make 60 youtube transcript calls a month, and :120 allows 30 'extract' calls, which include scanned PDFs up to 8 MB sent to Haiku vision (lib/vision-limits.ts:39). The routes apply only the rate limit, with no plan quota. Free signups are not throttled, so each new account adds another 60 Supadata calls.",
+    "fix": "Lower free youtube to about 10 a month and free extract to about 10 a month (3 packs rarely need more). Check the Supadata plan's monthly credit allowance.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "No check for test_mode on Lemon Squeezy events",
+    "severity": 1,
+    "area": "trust",
+    "evidence": "grep -rn test_mode --include='*.ts' app lib returns nothing. The payload type at webhooks/lemonsqueezy/route.ts:59 never reads meta.test_mode. If a test-mode webhook points at production with the same secret, a test-card checkout grants a real plan.",
+    "fix": "Add: if (payload.meta?.test_mode && process.env.LS_ALLOW_TEST_MODE !== '1') return 200 {ignored:'test_mode'}. Confirm in Lemon Squeezy that the test webhook does not use the production URL and secret.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Paused subscriptions and refunded payments keep the paid plan",
+    "severity": 1,
+    "area": "trust",
+    "evidence": "lib/subscription.ts:33 LIVE=['active','past_due'] and :35 DEAD=['expired','unpaid']. :129 says 'Anything else (paused, ...) leaves the' plan unchanged, so a paused subscription or a subscription_payment_refunded event keeps Pro or Max.",
+    "fix": "Add 'paused' to DEAD, and downgrade to free on the subscription_payment_refunded event.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The IP hash salt has a public default, so stored IP hashes can be reversed",
+    "severity": 1,
+    "area": "security",
+    "evidence": "lib/anon-quota.ts:158: const salt = process.env.ANON_IP_SALT ?? 'stydra-anon-try'. The salt is in the public code, so if the env var is unset, all 4 billion IPv4 hashes in anon_try_usage can be brute-forced, and they are effectively stored personal data.",
+    "fix": "Set ANON_IP_SALT to a random secret in Vercel, and make hashIp log an error when it is missing in production.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "The unsubscribe token key falls back to the service-role key or a hardcoded dev key",
+    "severity": 1,
+    "area": "security",
+    "evidence": "lib/reminders.ts:65: return process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'insecure-dev-key'. If both are unset, anyone can mint unsubscribe tokens. Otherwise the service-role secret is reused for a second purpose.",
+    "fix": "Use a dedicated UNSUB_SECRET env var and refuse to create links when it is unset.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "The cron secret is compared with a plain !== instead of a constant-time compare",
+    "severity": 1,
+    "area": "security",
+    "evidence": "app/api/cron/reminders/route.ts:195: if (auth !== `Bearer ${secret}`) return 401. The webhook already uses timingSafeEqual.",
+    "fix": "Compare with crypto.timingSafeEqual on equal-length buffers, the same way the webhook route does.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No Content-Security-Policy header",
+    "severity": 1,
+    "area": "security",
+    "evidence": "next.config.ts headers set frame-ancestors none, X-Frame-Options DENY, nosniff, Referrer-Policy and Permissions-Policy, but no script-src policy. The Supabase session lives in browser storage, so any XSS through rendered pack or model text can steal the access token.",
+    "fix": "Start with Content-Security-Policy-Report-Only allowing script-src 'self' plus the Meta pixel and Supabase hosts, then enforce it once reports are clean.",
+    "effort": "M",
+    "needs_owner": false
+   }
+  ]
+ },
+ {
+  "lens": "monetization",
+  "summary": "Price is not what stands between Stydra and revenue. $7.99/mo is below the Education monthly median of $9.99 (RevenueCat SOSA 2026), checkout pre-fills email, user_id and LAUNCH30 (lib/checkout.ts:276), and the refund and trust copy (7-day refund, cancel any time, Lemon Squeezy line) matches /terms. The problem is that almost nobody on free ever feels a limit. Free already covers the whole product: 3 packs, 10 cards, the tutor, quizzes, recall, sharing and 5 solves. Only 3 people ever hit the ceiling and 25 of 37 left after one pack, and the only paid signal after a first pack is one line of text on /upload, which people coming from /try never see. There is no annual, weekly or student price anywhere. Max at $24.99 rests on the device's built-in voice and \"priority support\", yet it sits as a second button in every in-flow prompt, and Lemon Squeezy's own checkout tells buyers Pro is \"10 packs per month\". Taps to pay: a signed-in phone user on a pack scrolls to the page foot, taps Get Pro, then types card, expiry, CVC, name and ZIP and taps Pay (about 7 taps and 30 keystrokes, fewer if Apple Pay or Google Pay show in the Instagram browser). A signed-out \"Get Pro\" tap on the landing page loses the intent entirely: signup, then username, then /dashboard, 14+ steps. After paying, an Instagram user is left on Lemon Squeezy's unedited confirmation page and the plan switches with no welcome. Change set: (1) on the first pack, show free users their 10 cards plus 15 locked ones behind \"Unlock all 25 \u2014 Pro\"; (2) add Pro Yearly at $39.99 ($3.33/mo, \"save 58%\") as the default /upgrade button with $7.99 monthly as the anchor, and move LAUNCH30 to yearly ($27.99 first year); (3) take Max out of in-flow prompts; (4) fix the Lemon Squeezy descriptions and confirmation button, and add no card-required trial until email delivery works (Resend bounces, and on_trial does not grant access). Side effect: fetching the live checkout created anonymous Lemon Squeezy carts (one pre-filled with test@example.com plus LAUNCH30); no order was placed.",
+  "findings": [
+   {
+    "title": "Paid value is never felt in the first session, so the paywall almost never bites",
+    "severity": 5,
+    "area": "pricing",
+    "evidence": "lib/plan.ts:78 PLAN_CARDS free 10 / pro 25; lib/plan.ts:129 PLAN_PACK_QUOTA free 3; lib/upgrade-nudge.ts:74 threshold from NEXT_PUBLIC_UPGRADE_NUDGE_AT=2. Business data: only 3 users ever hit the 3-pack ceiling, 12 ever saw a price, 25 of 37 pack-makers built one pack and never returned. After a first pack, the only paid signal is a text line on /upload, app/upload/page.tsx:1397-1399 ('Pro would have made 25 cards from these notes', gated on offersUpgrade at :466), which /try claimants landing on /pack never see; on /pack the ProOffer sits at the page foot (app/pack/[id]/page.tsx:2879).",
+    "fix": "On a free user's pack, show the 10 cards plus locked or blurred tiles for the other 15 Pro would make, with one CheckoutLink 'Unlock all 25 cards \u2014 Pro'. Cheapest version: render 15 placeholder tiles, no extra AI cost. Stronger version: generate PLAN_CARDS.pro for free users and hide cards 11-25 on the client; accept the leak, and check that no save-path cap rejects more than 10 cards. Leave the 3-pack quota as it is.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "No annual plan and no weekly or student price anchor",
+    "severity": 4,
+    "area": "pricing",
+    "evidence": "rg for annual|yearly|semester|weekly|student across app/lib/components: no billing hits. lib/plan.ts:352 PRICE_USD pro 7.99 / max 24.99 only; BILLING_TERMS (lib/plan.ts:491) says monthly. Live LS checkout JSON: the Pro variant 799 and Max variant 2499 are both monthly. The only anchors are en.ts:1153 'less than one hour with a tutor' and 'First month 30% off'. Benchmark: RevenueCat SOSA 2026 Education, annual median $44.99, 59-66% of subscribers choose annual, annual drives most category revenue. Quizlet Plus is $35.99/yr against $7.99/mo (quizlet.com/upgrade).",
+    "fix": "Owner creates an LS variant 'Stydra Pro Yearly' at $39.99/yr; the name contains 'pro', so planFromVariant in lib/subscription.ts already maps it. Add a pro_yearly buy URL to CHECKOUT_BASE (lib/checkout.ts:20), make it the primary Pro button on /upgrade with '$3.33/mo, billed $39.99/yr (save 58%)', and show $7.99 monthly beside it as the anchor. No student tier.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "Lemon Squeezy checkout describes Pro as '10 packs per month', contradicting 'unlimited'",
+    "severity": 4,
+    "area": "trust",
+    "evidence": "Live checkout JSON from https://stydra.lemonsqueezy.com/checkout/buy/863b1269-a3fc-429b-8c0d-90c2b0049fc5: the product and Pro variant description, and og:description, read '10 packs per month, 25 flashcards per pack, deep dive articles, friends, leaderboard, quiz mode and share packs publicly'. Friends, leaderboard, quiz and share are free features. The Max variant says 'Unlimited packs, unlimited flashcards...', which implies Pro is capped. The app says the opposite: lib/plan.ts:129 PLAN_PACK_QUOTA pro Infinity; en.ts:1153 'Pro is unlimited study packs'. The same og text previews when a student uses CopyCheckoutLink to send a parent the payment link.",
+    "fix": "In the LS dashboard, rewrite the Pro product and variant description to 'Unlimited study packs, 25 flashcards per pack, unlimited AI tutor, 40 photo solves a month, deep-dive articles.' Rewrite Max to match lib/plan.ts, without implying Pro is capped.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Landing-page 'Get Pro' and 'Get Max' buttons drop purchase intent at signup",
+    "severity": 3,
+    "area": "checkout",
+    "evidence": "app/landing-page.tsx:325, :344, :361: the Free, Pro and Max plan cards all use href signupPath() with no redirect, so after signup the user lands on /dashboard (landingFor in lib/safe-path.ts falls back to /dashboard, via /onboarding). components/LocalizedLanding.tsx:399 signUpHref = signupPath('/upload') is used for all three plan CTAs in the 9 localized landings. Someone who tapped 'Get Pro' has to find Upgrade again: 14+ interactions instead of about 7.",
+    "fix": "Use signupPath('/upgrade') for the Pro and Max cards in app/landing-page.tsx and components/LocalizedLanding.tsx. /upgrade is already in PROTECTED_ROUTES (lib/protected-routes.ts:35), so the sign-in redirect round-trips; confirm /onboarding forwards the redirect.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No offer when a study session, quiz or review ends, the moment value peaks",
+    "severity": 3,
+    "area": "product",
+    "evidence": "app/pack/[id]/page.tsx:353: the StudyMode 'Session complete' summary renders no offer. The offer prop is passed only to RecallMode (:2020, drawn under the recall summary ~:641), plus the page-foot ProOffer (:2879). rg for CheckoutLink|UpgradePrompt|ProOffer in app/quiz/[id] and app/review: 0 hits.",
+    "fix": "Pass the same offer={offersUpgrade ? <ProOffer .../> : null} to StudyMode and render it under the session-complete summary, as RecallMode does. Leave quiz and review alone for now.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Max ($24.99) is not credible and splits every upgrade prompt",
+    "severity": 3,
+    "area": "pricing",
+    "evidence": "Max's exclusive feature is audio recaps read by the device voice: en.ts:325 maxF3 'read aloud by your device's built-in voice', app/podcast/page.tsx:392 window.speechSynthesis, capped at 7/mo by lib/plan.ts:156 PLAN_PODCAST_QUOTA. The rest is 'Unlimited flashcards', 'Priority support' and 'First access'. Yet components/UpgradePrompt.tsx:82-88 adds a Max button to every free quota prompt (upload, tutor, solve), UpgradeWall shows Max even on the pro-required deepdive wall, and the free home banner shows Pro and Max side by side. en.ts:575 tells Pro users 'On Pro \u00b7 want unlimited?' although Pro already has unlimited packs and tutor.",
+    "fix": "Remove the Max button from UpgradePrompt kind 'free', from UpgradeWall when requiredPlan is 'pro', and from the free home banner. Keep Max on /upgrade as the price anchor and on the podcast wall. Change onProPrefix to 'Want audio recaps and unlimited cards?' in all 10 locale dictionaries. Do not reprice Max until Pro sells.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The pack-page Pro offer leads with 'unlimited packs' to users who still have packs left",
+    "severity": 2,
+    "area": "copy",
+    "evidence": "app/pack/[id]/page.tsx:88-110 ProOffer body: 'Free is {packs} study packs a month. Pro makes them unlimited, with more flashcards..., an uncapped AI tutor and deep-dive articles'. It shows whenever the owner is on free (:1979), including a first-pack user with 2 of 3 packs left, and 25 of 37 users never made a second pack, so the pack cap is the one thing they don't need.",
+    "fix": "Lead with what this pack is missing: 'This pack has 10 cards. Pro makes 25 from the same notes, plus an AI tutor with no cap \u2014 $7.99 a month.' Update en.ts and the 9 other dictionaries.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "LAUNCH30 is hidden in small print and has no deadline",
+    "severity": 2,
+    "area": "pricing",
+    "evidence": "lib/checkout.ts:192 and :276 append checkout[discount_code]=LAUNCH30 to every checkout. The live LS JSON shows discount_total 240, total 559, recurring 799. The CTAs still read 'Upgrade to Pro \u2014 $7.99/mo' (UpgradeNudge) and 'Get Pro \u2014 {price} a month' (ProOffer); the 30% appears only in CheckoutTrust and /upgrade secondary lines. On a monthly plan with a 7-day refund, a one-time 30% off the first month adds no urgency and no commitment.",
+    "fix": "Now: put the discounted price on the primary CTA ('Get Pro \u2014 $5.59 first month'). Once yearly exists, restrict LAUNCH30 to the yearly variant in LS ($27.99 first year).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "After purchase: unedited LS confirmation page, no route back, no welcome",
+    "severity": 2,
+    "area": "retention",
+    "evidence": "Live LS checkout JSON: product.confirmationTitle, confirmationMessage and confirmationButtonText are all ''. components/CheckoutLink.tsx: in in-app browsers (useInAppBrowser) checkout opens in the same tab, so 77%-IG-Reels traffic ends on lemonsqueezy.com with no link back to Stydra. lib/use-plan-refresh.ts updates the plan silently; rg for a 'welcome to Pro' or 'You're on Pro' toast finds nothing outside the settings billing line (en.ts:897).",
+    "fix": "LS dashboard, product, confirmation modal: title 'You're on Stydra Pro', button text 'Start using Pro', button link https://stydra.xyz/dashboard. Optionally show a one-line toast 'You're on Pro \u2014 packs are now unlimited' when usePlanRefresh sees the plan change.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "'upgrade_shown' fires on page load, not when the offer is actually seen",
+    "severity": 2,
+    "area": "analytics",
+    "evidence": "lib/use-funnel.ts useFunnelOnce tracks inside useEffect whenever `when` is true, with no visibility check. app/pack/[id]/page.tsx:1980 fires upgrade_shown when offersUpgrade is true on load, while the ProOffer renders at the page foot (:2879), below every card. The '12 ever saw a price' figure behind pricing decisions is therefore an upper bound.",
+    "fix": "For the pack-foot ProOffer, fire upgrade_shown from an IntersectionObserver on the offer element instead of on load.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "A refunded buyer keeps Pro until the subscription expires",
+    "severity": 1,
+    "area": "checkout",
+    "evidence": "lib/subscription.ts:109: `if (!event.startsWith(\"subscription_\")) return { kind: \"ignore\" }`, so order_refunded is ignored; only expired or unpaid set the plan to free. app/terms/page.tsx:147 and en.ts:319 riskBody promise a 7-day refund on the first payment.",
+    "fix": "No code: when issuing a refund in LS, also cancel the subscription with 'end immediately' so subscription_expired fires. Write it down in the owner runbook.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "The pack-quota wall doesn't say when the quota resets",
+    "severity": 1,
+    "area": "copy",
+    "evidence": "lib/rate-limit.ts:635: 'You've used all ${quota} free packs this month. Upgrade to Pro for unlimited packs\u2026' has no reset date, while the podcast quota message at :654 says 'Resets on the 1st.' The quota is calendar-month (lib/usage-month monthStartIso).",
+    "fix": "Append 'Resets on the 1st.' to the pack-quota message and its i18n key in all 10 dictionaries, so waiting is a visible, honest alternative next to the Pro button.",
+    "effort": "S",
+    "needs_owner": false
+   }
+  ]
+ },
+ {
+  "lens": "live",
+  "summary": "The site is technically healthy. Server response is about 110\u2013160 ms warm, there are no console errors, and the /try demo turned 169 real words of notes into 6 good cards in 9.0 s. The problem is not the code but what a skeptical phone visitor has to believe and do. The first screen's filled primary button (\"Start free\") is an account wall, and \"Try it free \u2014 no account\" is a ghost button beside it. The headline doesn't say the product makes flashcards from notes. The page has no real screenshots and no social proof, and admits \"Stydra is new\". The demo only proves \"flashcards\", which Turbolearn and Knowt already give away, not the \"Stydra teaches\" difference the page argues for over 12,700 px. Buy intent is dropped: Get Pro/Get Max go to plain signup and then /onboarding, and a signed-out /upgrade shows \"Welcome back\" with no plans. Returning phone users can't find \"Log in\" in the header, which matters most because 25 of 37 pack-makers never came back. The demo pack lives only in this browser's localStorage while email signup appears to require confirmation. A student who confirms from the Gmail app lands in a different browser, where the cards they were promised no longer exist. Fix the order first (demo, then value, then account, then a retained pack), then add proof. Price and performance come after.",
+  "findings": [
+   {
+    "title": "Hero primary CTA is an account wall; the no-account demo is the ghost button",
+    "severity": 4,
+    "area": "onboarding",
+    "evidence": "app/landing-page.tsx:545 filled 'Start free' -> signupPath() (/auth?mode=signup); :551 '/try' uses btn-ghost. Same pattern repeated at :950/:956. Business data: 27/27 paid visitors to / did nothing, while /try on mobile got me to 6 cards with zero friction.",
+    "fix": "Swap the two classes at :545/:551 and :950/:956: make the /try link the btn-glow primary labelled 'Paste notes \u2192 get 6 flashcards (no account)' and demote 'Start free' to btn-ghost.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Demo pack can be lost at signup: localStorage-only pack plus email confirmation opens in another browser",
+    "severity": 4,
+    "area": "retention",
+    "evidence": "lib/pending-pack.ts:81,189 stores the demo pack only in localStorage; app/try/page.tsx:2331 comment says it lives 'in this webview's localStorage ... and nowhere else'. app/auth/page.tsx:437-438 shows auth.checkEmail when the user has no email_confirmed_at (comment :430-435 implies confirmation is on). Google sign-in is hidden in IG webviews, so paid traffic uses email; the confirm link opens from the Gmail app in Safari/Chrome, where /claim finds no pack (app/claim/page.tsx:189-205). Resend/stydra.xyz mail is known to bounce at Gmail.",
+    "fix": "In Supabase Auth > Providers > Email, check 'Confirm email' and which SMTP sends it. Simplest fix: turn confirmation off (or allow unconfirmed sign-in) so /claim runs in the same webview immediately. Otherwise POST the pending pack to the server before signUp and put its id in emailRedirectTo.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "'Log in' is hidden in the mobile header; returning users only find it in the footer",
+    "severity": 4,
+    "area": "retention",
+    "evidence": "app/landing-page.tsx:515 className='relative tap hidden px-3 py-2 text-sm font-medium sm:block'. At 375px the header shows logo icon, globe, an unlabelled green dot and 'Get started'. The only visible Log in link was in the footer at y\u224812211 of a 12,680px page. Return is the biggest leak (25/37 pack-makers built one pack and never came back).",
+    "fix": "Change 'hidden ... sm:block' to always visible at :515 (e.g. 'px-2 py-2 text-sm'), and if space is tight hide the ThemePicker below sm instead.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "The /try demo only shows flip cards and never demonstrates the 'teaches' difference the page sells",
+    "severity": 4,
+    "area": "product",
+    "evidence": "On https://stydra.xyz/try (mobile) 169 words of cellular-respiration notes gave 6 tap-to-reveal cards ('Cellular Respiration: ATP Production'), then went straight to 'Save my 6 cards \u2014 free.' No quiz, recall grading or tutor. The landing page's argument is 'Other apps generate. Stydra teaches.' / 'Reading your notes again isn't studying.'",
+    "fix": "On /try, after the cards, add one 'Type the answer from memory' step on card 1 that grades the typed answer (reuse the app's existing grading call) before the save box, so the visitor feels the retrieval-practice difference before the account ask.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Get Pro / Get Max drop purchase intent and route to onboarding",
+    "severity": 3,
+    "area": "pricing",
+    "evidence": "app/landing-page.tsx:344 (Pro) and :361 (Max) use href: signupPath() with no redirect, the same as Free at :325. lib/safe-path.ts:97-101 signupDestination() goes to '/onboarding' when there is no redirect.",
+    "fix": "At :344 and :361 use signupPath('/upgrade') (optionally '/upgrade?plan=pro|max'), so a visitor who clicked a paid plan lands on checkout after signup.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Signed-out /upgrade shows a generic 'Welcome back' sign-in with no plans or prices",
+    "severity": 3,
+    "area": "pricing",
+    "evidence": "https://stydra.xyz/upgrade on mobile and desktop: the server sends title 'Upgrade your plan', then the client redirects to /auth?redirect=%2Fupgrade, which reads 'Welcome back / Sign in or create an account to start studying'. On desktop it's a small card on an empty dark screen. /upgrade is in lib/protected-routes.ts.",
+    "fix": "When redirect=/upgrade, have app/auth/page.tsx show a plan-aware heading ('Create a free account to upgrade to Pro \u2014 $7.99/mo, 30% off your first month') and default to signup mode rather than sign-in.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Headline doesn't say what the product is within 3 seconds",
+    "severity": 3,
+    "area": "copy",
+    "evidence": "H1 on https://stydra.xyz is 'Stop re-reading. Start remembering.' 'AI flashcards from your notes' only appears in a 6-line subhead on a 375px screen, and the brand name is hidden below 420px (landing-page.tsx:492), so a phone visitor sees neither a product name nor a product category above the fold.",
+    "fix": "Keep the H1 and add a one-line eyebrow above it in en.ts hero copy: 'Paste your notes \u2192 flashcards + a quiz in seconds'. Or rewrite the H1 to 'Turn your notes into flashcards that quiz you.'",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "No proof: zero screenshots of the real app, zero user quotes, and an explicit 'no reviews' line",
+    "severity": 3,
+    "area": "trust",
+    "evidence": "Every product visual on / is an HTML mock (hero reel, '12-day streak kept', 2:04 audio player). Copy on / and in the /try save box says 'Stydra is new, so you won't find invented five-star reviews on this page.' Compared with Turbolearn/Knowt landing pages this reads as unproven to a 17-year-old.",
+    "fix": "Replace one mock section with 2\u20133 real phone screenshots of a generated pack/quiz, and add any genuine replies from the 28-person outreach as quotes (with permission). Delete the 'no invented reviews' line from the /try save box, where it adds doubt at the moment of the ask.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "/vs pages still say the AI tutor is Pro-only, contradicting the free plan's 10 tutor replies",
+    "severity": 3,
+    "area": "copy",
+    "evidence": "app/vs/turbolearn/page.tsx:88 'The AI tutor \u2014 typed or spoken \u2014 and deep-dive articles are on Pro'; app/vs/anki/page.tsx:106 and app/vs/solvely/page.tsx:100 say the same. lib/plan.ts:183 gives free 10 tutor replies, and en.ts:1717 (/try planNote) advertises them. The landing Free card (en.ts:321 freeF1\u2013F6) doesn't mention them.",
+    "fix": "Edit the three FAQ lines to 'Free includes 10 AI tutor replies a month; unlimited is on Pro; audio recap is on Max', and add 'freeF7: 10 AI tutor replies a month' to the landing Free card in en.ts and all locales.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Speed claims contradict each other and the measured result",
+    "severity": 2,
+    "area": "copy",
+    "evidence": "Hero 'in seconds'; microcopy 'First pack in ~2 minutes'; step 02 'about eight seconds'; mock '~8s to generate'; /pdf-to-flashcards title 'free, in about a minute'. Measured on /try: first card after 5.9s, /api/try total 9044ms.",
+    "fix": "Pick one claim, 'about 10 seconds', and replace the other strings in lib/i18n/dictionaries/en.ts (and the /pdf-to-flashcards metadata title).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "About 6 seconds of a near-empty 'Building your pack\u2026 writing\u2026' screen during the demo",
+    "severity": 2,
+    "area": "perf",
+    "evidence": "On /try (mobile), after 'Get my 6 flashcards' the only feedback was 'Building your pack\u2026 writing\u2026' and one skeleton for ~6s, then the page jumped to the results. /pdf-to-flashcards promises 'Cards appear as they're generated rather than after a spinner'.",
+    "fix": "Show 6 skeleton cards with the notes' first detected heading as the pack title, plus rotating step text ('Reading notes \u2192 Finding key facts \u2192 Writing cards'). Or stream the cards if /api/try can already yield them.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "/try save box is a wall of text, and 'just an email and a password' ignores Google sign-in",
+    "severity": 2,
+    "area": "onboarding",
+    "evidence": "After the pack on /try: heading 'Save my 6 cards \u2014 free.', a paragraph, the button 'Save my pack & keep studying', 'Free account. No card \u2014 just an email and a password.', a full plan/pricing note, a retrieval-practice paragraph, the 'no invented reviews' line, and 'This demo wrote 6 cards with a fast model...'. About 7 blocks around one button.",
+    "fix": "Keep the heading, the button and one line: 'Free \u2014 Google or email, no card.' Move the pricing note and the model caveat behind a 'What's free?' disclosure.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "'Get my 6 flashcards' stays active after the one allowed demo, and a second try hits a hard error",
+    "severity": 2,
+    "area": "onboarding",
+    "evidence": "After generating on /try the textarea and button stayed enabled. lib/anon-quota.ts ANON_PACKS_PER_IP = 1 per cookie; app/api/try/route.ts:125 returns demo_ip_used 'You've already used your free demo pack...'. I didn't click it, to avoid spending on AI.",
+    "fix": "Once a pack exists in state, replace the generate button with 'Make more packs free \u2014 create account' (signupPath('/claim')) rather than letting the visitor run into the error.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Comparison table on phones shows only Stydra's all-green column",
+    "severity": 2,
+    "area": "mobile",
+    "evidence": "On / at 375px the comparison table is 560px wide inside a 327px overflow box. Only the Stydra column (all checks) is visible without horizontal scrolling, so it reads as a one-sided checklist. The header says 'Turbo AI' while the link says 'TurboLearn AI', and it's dated 'August 2026' while /vs/turbolearn says 'July 2026'.",
+    "fix": "Below sm, render the table as stacked rows ('Feature \u2014 Stydra \u2713 / TurboLearn \u2713 / Solvely \u2717'), use 'TurboLearn AI' in the header, and use one date.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "LAUNCH30 is invisible on public pricing",
+    "severity": 2,
+    "area": "pricing",
+    "evidence": "lib/checkout.ts:192 DISCOUNT_CODE defaults to 'LAUNCH30'. The discount percent is only shown in app/upgrade/page.tsx:260 and components/CheckoutTrust.tsx, both behind sign-in. The landing Pro card shows $7.99 with no launch price.",
+    "fix": "On the landing Pro/Max cards add a one-line badge from DISCOUNT_PERCENT: '30% off your first month \u2014 $5.59' (also usable in ad copy).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Max ($24.99) sells device text-to-speech that doesn't match the podcast-style mock",
+    "severity": 2,
+    "area": "pricing",
+    "evidence": "Landing Max card: 'Audio recaps (exclusive) \u2014 read aloud by your device's built-in voice' and '7 audio recaps a month'. The toolkit section shows a '2-minute spoken recap' with a 2:04 player mock that looks like produced audio.",
+    "fix": "Either relabel the mock as 'read aloud by your phone's voice', or drop Max from the landing pricing grid until it has a distinct value, leaving Free vs Pro as the one choice.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Personal Gmail is the public contact on /vs and privacy pages",
+    "severity": 2,
+    "area": "trust",
+    "evidence": "brandonyoo3147@gmail.com appears in app/vs/turbolearn/page.tsx:291, app/vs/anki/page.tsx:295, app/vs/solvely/page.tsx:299 and app/privacy/page.tsx:403,476,500.",
+    "fix": "Create a support@stydra.xyz forwarder (Cloudflare/ImprovMX) and replace the address in those 6 places.",
+    "effort": "S",
+    "needs_owner": true
+   },
+   {
+    "title": "Mobile landing page is 12,680px (about 15.6 screens) with three sections making the same claim",
+    "severity": 2,
+    "area": "copy",
+    "evidence": "On / at 375px: scrollHeight 12,680px, pricing starts around y\u22487600. 'Other apps generate. Stydra teaches.', 'Where Stydra is actually different.' and 'Reading your notes again isn't studying.' repeat the same argument.",
+    "fix": "Merge the three into one section in app/landing-page.tsx and move pricing up directly after 'How it works'.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Pro description leads with browser caveats",
+    "severity": 2,
+    "area": "copy",
+    "evidence": "en.ts:323 Pro feature 'Unlimited AI tutor replies \u2014 ... text anywhere, live voice in Safari or Chrome'. The pricing card reads as a list of limitations to an Instagram-webview visitor.",
+    "fix": "Shorten to 'Unlimited AI tutor \u2014 type or talk' and move the browser note to the FAQ.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "324KB of compressed JS on first load for mostly in-app-browser traffic",
+    "severity": 2,
+    "area": "perf",
+    "evidence": "Home loads 18 JS chunks, about 324KB compressed and 1.16MB uncompressed (network entries on https://stydra.xyz). HTML is 17.7KB and the server responds in 110\u2013162ms, so the cost is client JS. 77% of paid delivery is Instagram Reels webviews on mid-range phones.",
+    "fix": "Lazy-load (next/dynamic, ssr:false) the below-the-fold AppPreview reel, comparison table and FAQ accordion components in app/landing-page.tsx.",
+    "effort": "M",
+    "needs_owner": false
+   },
+   {
+    "title": "Pricing is monthly only",
+    "severity": 1,
+    "area": "pricing",
+    "evidence": "Landing pricing and /upgrade show only $7.99/mo Pro and $24.99/mo Max, with no annual or semester option. Students often buy for an exam season.",
+    "fix": "Add one Lemon Squeezy variant, 'Pro \u2014 4 months $24', and a toggle on the Pro card. No other plans are needed.",
+    "effort": "M",
+    "needs_owner": true
+   },
+   {
+    "title": "Brand name hidden on phones narrower than 420px",
+    "severity": 1,
+    "area": "mobile",
+    "evidence": "app/landing-page.tsx:492 '<span className=\"font-display hidden text-lg font-bold min-[420px]:block\">Stydra</span>'. At 375px the header is only an icon.",
+    "fix": "Remove 'hidden' and 'min-[420px]:block' at :492 (drop the unlabelled theme button on mobile if space is tight).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Above-the-fold logo is lazy-loaded and rendered blank at first paint",
+    "severity": 1,
+    "area": "perf",
+    "evidence": "The header logo is <img loading=\"lazy\">. In the first mobile screenshot of https://stydra.xyz the logo slot was empty.",
+    "fix": "Set loading=\"eager\" (or priority on next/image) for the header logo in app/landing-page.tsx.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Unlabelled green-dot theme button in the mobile header",
+    "severity": 1,
+    "area": "mobile",
+    "evidence": "At 375px the header shows a green dot whose accessible name is 'Switch theme: Forest'. It has no visible label and takes the space where 'Log in' should be.",
+    "fix": "Hide <ThemePicker/> below sm in the header (keep it in settings/footer).",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Signup screen is titled 'Sign in \u00b7 Stydra' and shows 'Forgot password?'",
+    "severity": 1,
+    "area": "onboarding",
+    "evidence": "https://stydra.xyz/auth?mode=signup&redirect=/claim has the document title 'Sign in \u00b7 Stydra', and the signup form shows a 'Forgot password?' link. The first load took 940ms (cold start), then 121ms.",
+    "fix": "In app/auth/page.tsx set the title from mode ('Create account \u00b7 Stydra') and render 'Forgot password?' only when mode !== 'signup'.",
+    "effort": "S",
+    "needs_owner": false
+   },
+   {
+    "title": "Desktop nav links hidden below 1280px",
+    "severity": 1,
+    "area": "copy",
+    "evidence": "app/landing-page.tsx:496 'ml-6 hidden items-center gap-6 ... xl:flex'. At 1024px the desktop header shows only globe, 'Themes', Log in and Get started, with no Pricing link.",
+    "fix": "Change xl:flex to lg:flex at :496, or at least keep a 'Pricing' anchor visible from md.",
+    "effort": "S",
+    "needs_owner": false
+   }
+  ]
+ }
+]

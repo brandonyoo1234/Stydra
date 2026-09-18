@@ -1,0 +1,14 @@
+risk#1: done - webhook matches by buyer email when user_id missing/invalid; paid+unmatched or unreadable user list -> 500 (downgrade with no match -> 200 unmatched)
+risk#9: done - LS_VARIANT_PRO/LS_VARIANT_MAX variant_id lists checked first, name fallback; Pro Yearly -> pro
+risk#13: done - meta.test_mode ignored (200 {ignored:test_mode}) unless LS_ALLOW_TEST_MODE=1
+risk#14: done - paused is DEAD; subscription_payment_refunded with status refunded -> free (partial_refund keeps), ownership via attributes.subscription_id
+product#20: done - generate comment now says Sonnet 4.6 (with the per-pack cost derivation)
+risk#6: done - generate perMonth 50->10 so scaled Pro 30 / Max 80; test pins cap x worst pack (~$0.19) < firstPaymentUsd(PRICE_USD) (LAUNCH30 price)
+risk#12: done - free extract 30->10 and youtube 60->10; extract paidPerMonth {pro 90, max 240} keeps subscribers' ceilings
+risk#2: done - meterRequest inserts then counts (refund on refusal), plan quota rechecked after the row lands, 503 usage_unavailable on model routes when plan/count unreadable (doc/youtube and the plan gate still fail open)
+risk#5: done - /api/events drops purchase; complete_registration/initiate_checkout need a Bearer token (requireAuth) and use its user id + email; lib/funnel logEvent sends those two via fetch with getAuthHeaders, so onboarding/claim/CheckoutLink callers all carry it
+risk#17: done - cron bearer compared via sameSecret (sha256 + timingSafeEqual), lib/secret-compare.ts + tests/secret-compare.test.ts
+risk#16: done - unsubscribe links signed with UNSUB_SECRET (CRON_SECRET still verifies old links and signs until UNSUB_SECRET is set); service-role key and hardcoded dev key removed; no key => no token, senders return error
+risk#15: done - hashIp logs console.error once per instance when ANON_IP_SALT is unset and NODE_ENV=production; hash/default unchanged; tests/anon-ip-salt.test.ts
+product#19: done - generate/route.ts cardCountInstruction comment now says the ~700-token system prompt is under the cache minimum so no cache forms; marker left in place (audit: <$0.002/pack)
+risk#10: done - /api/delete-account reads the plan first and answers 409 cancel_billing_first + manageUrl (portal or LS my-orders) before any mutation; settings shows the link and a press-again line, second press sends billingCancelled:true (no status column tells cancelled-in-period from renewing, migration banned)

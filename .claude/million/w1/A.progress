@@ -1,0 +1,21 @@
+activation#0: done - "/" nav, hero and final CTA btn-glow now open /try; signupPath() demoted to btn-ghost; test in demo-reachable
+live#0: done - same change as activation#0 (hero + closing CTA class swap); localized landings already led with /try, their nav now a btn-glow /try too
+live#6: done - hero eyebrow "Notes → flashcards + a quiz in about 20 seconds" in all 10 locales, rendered above the H1
+live#2: done - mobile header shows Log in always (en + localized landings)
+live#21: done - brand name always visible in the landing header
+live#23: done - ThemePicker wrapped hidden below sm in the landing header
+live#4: done - Pro/Max cards -> signupPath('/upgrade?plan=pro|max') on "/" and on LocalizedLanding
+monetization#3: done - same as live#4, covers the 9 localized landings; tests in demo-reachable + auth-return counts updated
+activation#9: done - one speed claim "about 20 seconds" (badge, step2Desc, finalCta; reassurance dropped the ~2 min) in 10 locales
+live#9: done - same claim on /pdf-to-flashcards title/intro/CTA and /free-flashcard-maker CTA; handwritten page left at a minute (vision)
+live#14: done - Pro card note from DISCOUNT_PERCENT via upgrade.firstMonth + new lib/launch-price.ts (same rule as upgrade firstPayment, price-truth test)
+live#8: done - /vs turbolearn/anki/solvely FAQs quote PLAN_CHAT_QUOTA.free tutor replies on Free; freeF8 bullet added; pricing-truth tests
+live#22: done - NavLogo eager prop, loading="eager" on "/" and localized landing headers
+live#25: done - landing section anchors xl:flex -> lg:flex
+growth#14: done - footer Guides now links all 8 intent/comparison pages (added powerpoint, handwritten, vs/anki, vs/solvely)
+activation#16: done - hero subtitle cut to "Paste notes, PDFs or lectures. Stydra quizzes you until it sticks." in 10 locales
+product#17: done - freeF7 "Export to Anki or Quizlet" on the Free list (en + 9 locales, landing + localized)
+live#18: done - proDesc shortened to "Unlimited packs and an AI tutor that knows your own notes."; proF5 keeps the Safari/Chrome voice note (voice-qualified test)
+free-first-pack: done - Free card note "first pack built at full Pro size - {PLAN_CARDS.pro} cards" (depends on W1-D reverse trial)
+activation#12: skipped - no invented social proof (owner rule)
+live#24: skipped - app/auth/** is G's area

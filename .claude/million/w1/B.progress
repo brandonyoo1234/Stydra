@@ -1,0 +1,11 @@
+risk#11: done - claimAnonPack links by anon_id only, no ip_hash fallback, no query without the cookie
+activation#2: done - claimed demo never written to api_usage (claimAnonPack no longer charges)
+risk#3: done - IP_PER_HOUR 25->5, new IP_PER_DAY 10 (ANON_TRY_IP_PER_DAY) on demo+photo, throttled [try] ALERT demo_day_global log on global_limit
+activation#11: done - DemoPackOffer no longer calls trackFirstPack; first-pack test now forbids it there
+activation#1: done - /try keeps notes when the pack shows; /upload clears them only after a save lands; pack bridge -> /upload?draft=try
+live#1: done (partial) - /claim with no pack -> /upload?carry=lost&draft=try; Supabase Confirm-email/SMTP left as owner actions
+product#6: done - /api/try now on AI_GENERATE_MODEL (Sonnet first card 3.5s / six 8.6s vs Haiku 2.0s / 4.6s, inside the 15s bound, ~$0.008/demo); footnote in 10 locales no longer says fast model
+live#12: done - after a stranger's real demo pack is on screen the generate button is replaced by MoreCta ('Make more packs free — create an account' -> signupPath('/claim'); scrolls to copy-first panel when carryBlocked); also aligned CARRY_LOST_SIGNUP with /claim's lost landing (&draft=try)
+live#11: done - f1c0a25 save box = heading + button + one line (Google-or-email only when /auth shows Google, else email-only); saveBody/planNote/proof/footnote behind a 'What's free?' <details>; tests/save-box-short
+live#10: done - ca9e139 building screen shows max(6 - cards, 1) skeletons + role=status step line (reading -> facts at 1.5s -> writing at 3.5s or first card); growth.try.writing removed; tests/building-screen
+live#3: skipped - a typed-answer graded step on /try needs a new unauthenticated AI grading call with its own caps/metering (cost + abuse surface); out of scope this wave
