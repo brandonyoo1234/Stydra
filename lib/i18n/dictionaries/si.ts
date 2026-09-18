@@ -973,6 +973,7 @@ const si: Dictionary = {
     billingYearly: "වාර්ෂිකව",
     yearlyNote: "වසරකට වරක් {total} — {percent}% ක් ඉතිරියි",
     freeStrip: "ඔබ සිටින්නේ නොමිලේ සැලසුමේ: මසකට අධ්‍යයන පැක් {packs}ක්, එකකට ෆ්ලෑෂ්කාඩ් {cards}ක්.",
+    freeStripOut: "නොමිලේ සැලසුම: මසකට අධ්‍යයන පැක් {packs}ක්, එකකට ෆ්ලෑෂ්කාඩ් {cards}ක්; ඔබේ පළමු පැක් එකේ කාඩ් {first}ක්.",
     payer: {
       copy: "ගෙවීම් සබැඳිය පිටපත් කරන්න",
       copied: "ගෙවීම් සබැඳිය පිටපත් විය",
