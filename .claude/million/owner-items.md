@@ -241,3 +241,62 @@ Wave 1 batch 2 one below — one paste, not two.)*
 
   To undo: `alter table public.packs drop column is_public;` — and take any
   entries out of `CURATED` if you seeded it by hand.
+
+## From Wave 2 area P (web push, 2026-09-18, branch million/w2-P)
+
+- [PUSH, 0 pastes — required for nothing] Web push works the day this deploys.
+  There is no SQL, no new table, no new column and no required environment
+  variable. Subscriptions are stored in `auth.users.app_metadata.push` through
+  the service role, and the VAPID key pair is derived from `CRON_SECRET`, which
+  production already has because `app/api/cron/reminders` refuses to run
+  without it. Same secret, same keys, every deploy.
+
+  So this section is not a to-do. It is one decision you may want to make
+  later, and one warning attached to it.
+
+- [PUSH, optional and SET-ONCE] Vercel → Settings → Environment Variables, all
+  three or none:
+
+  ```
+  VAPID_PUBLIC_KEY=<base64url, 65 bytes, from `npx web-push generate-vapid-keys`>
+  VAPID_PRIVATE_KEY=<base64url, 32 bytes, same command, same run>
+  VAPID_SUBJECT=mailto:you@yourdomain
+  ```
+
+  **Read this before you set them.** A push subscription is created in the
+  browser *against* a specific public key and can never be used with another
+  one: the push service rejects a request signed by a key the subscription was
+  not made with. So setting `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` **after
+  students have subscribed invalidates every subscription that exists**, and
+  the same is true of ever changing them again, or of rotating `CRON_SECRET`
+  while the derived pair is in use. This is a set-once decision.
+
+  It is not silent, and it is not permanent: `lib/push-client.ts` stores the
+  key each browser subscribed against, notices on the next visit that the
+  served key has changed, and re-subscribes. But only on a device that opens
+  the app again — which is exactly the students push exists to reach, and the
+  ones least likely to come back on their own. Expect to lose the reminders of
+  everyone who was already gone.
+
+  Setting only one of `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` switches push
+  off entirely and logs `[push] VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must
+  both be set`, rather than half-signing with a key nobody holds.
+
+  `VAPID_SUBJECT` alone is safe at any time — it is the contact address in the
+  signed token, not part of the identity a subscription is bound to. It
+  defaults to the site origin, which push services accept.
+
+  Why you might set them anyway: the derived pair ties push delivery to
+  `CRON_SECRET`, so rotating that secret after an incident would also silence
+  every reminder. Explicit keys separate the two. There is no hurry — do it
+  before the first students subscribe, or accept the loss above, or never.
+
+  What happens if you never set them: nothing. Push keeps working on the
+  derived pair, indefinitely.
+
+- [PUSH, nothing to do — what to watch] The cron's JSON response now carries
+  `pushSent`, `pushGone` and `pushFailed`. `pushGone` counts subscriptions the
+  push service reported as 404/410 and the run deleted; a steady trickle is
+  normal (uninstalled browsers, cleared site data). `pushSent` staying at 0
+  while students are visibly subscribing means the key pair and the stored
+  subscriptions disagree — see the set-once warning above.
