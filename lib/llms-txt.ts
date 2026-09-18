@@ -70,6 +70,8 @@ const PAGE_NOTES: Record<string, string> = {
   "/": "What Stydra is, what it makes from your material, and what each plan costs.",
   "/try":
     "The no-account demo. Paste text and get a real pack back — no sign-up, no card, no email.",
+  "/example":
+    "A finished pack in full — the notes that went in, then the sixteen cards, seven-step guide and ten concepts that came out. Nothing is asked for, not even notes.",
   "/free-flashcard-maker":
     "Making flashcards from your own notes: how the cards are written and how Recall Mode grades them.",
   "/pdf-to-flashcards":

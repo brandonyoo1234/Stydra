@@ -182,9 +182,9 @@ test("the sample notes clear the minimum they are offered as an answer to", () =
   // "Use sample notes" exists so a visitor with nothing to paste can still see
   // the product work. A sample that trips the minimum would be the worst
   // possible first impression, and nothing else would have caught it.
-  const page = src("app/try/page.tsx");
-  const m = page.match(/^const SAMPLE = `([\s\S]*?)`;$/m);
-  assert.ok(m, "SAMPLE moved");
+  const page = src("lib/demo-packs/sample-notes.ts");
+  const m = page.match(/^export const EN_SAMPLE_NOTES = `([\s\S]*?)`;$/m);
+  assert.ok(m, "EN_SAMPLE_NOTES moved");
   assert.equal(demoNotesHint(m[1]), null, "the sample notes get a hint of their own");
 });
 

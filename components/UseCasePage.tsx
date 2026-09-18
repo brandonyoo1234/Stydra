@@ -33,6 +33,7 @@ import type { ReactNode } from "react";
 /** Public pages worth linking to from the bottom of every use-case page. */
 const SIBLINGS = [
   { href: "/", label: "What Stydra is" },
+  { href: "/example", label: "A finished pack, no signup" },
   { href: "/free-flashcard-maker", label: "Free flashcard maker" },
   { href: "/pdf-to-flashcards", label: "PDF to flashcards" },
   { href: "/youtube-to-notes", label: "YouTube lecture to notes" },

@@ -204,6 +204,7 @@ test("every screen that isn't deliberately public is behind the gate", () => {
   const PUBLIC = new Set([
     "/", // landing
     "/try", // the no-signup demo
+    "/example", // the finished pack, which asks for nothing at all
     "/auth",
     "/claim", // where signing up from the demo lands
     "/reset-password",

@@ -671,6 +671,23 @@ const ko: Dictionary = {
   },
   // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:
   // this copy has to work when the rest of the page tree has already failed.
+  example: {
+    eyebrow: "샘플 팩",
+    title: "Stydra가 돌려주는 건 이겁니다",
+    intro: "이 페이지를 위해 따로 쓴 건 하나도 없습니다. 위가 노트고, 아래가 그 노트로 Stydra가 만든 팩입니다. 데모가 만드는 것과 같습니다. 전부 읽고 카드를 한 장씩 뒤집어 본 다음, 자기 노트를 붙일지 정하세요.",
+    notesHeading: "넣은 것",
+    notesCaption: "생물 노트 네 단락을 그대로 붙여 넣은 것.",
+    packHeading: "나온 것",
+    packCaption: "위 글에서 쓴 것이지, 문제 은행에서 가져온 게 아닙니다.",
+    counts: "가이드 {steps}단계 · 핵심 개념 {concepts}개 · 카드 {cards}장",
+    cardsHeading: "카드",
+    guideHeading: "학습 가이드",
+    conceptsHeading: "핵심 개념",
+    ctaHeading: "이제 진짜 외워야 하는 걸로 해 보세요",
+    cta: "내 노트 붙여넣기",
+    ctaNote: "무료이고, 데모는 계정을 묻지 않습니다.",
+    heroLink: "완성된 팩 먼저 보기",
+  },
   notFound: {
     title: "이 페이지는 남아 있지 않습니다.",
     body: "찾으시는 페이지가 없거나 옮겨졌습니다. 팩은 안전하니 돌아가서 계속 공부하세요.",

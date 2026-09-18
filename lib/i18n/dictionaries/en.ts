@@ -772,6 +772,30 @@ const en = {
   },
   // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:
   // this copy has to work when the rest of the page tree has already failed.
+  /**
+   * The page that shows a finished pack to somebody who hasn't started
+   * anything — app/example/page.tsx. Every word here describes an artifact
+   * that already exists in this repo; nothing on that page is a claim about
+   * other people, because the landing page promises there are no invented
+   * reviews and that has to keep being true.
+   */
+  example: {
+    eyebrow: "A sample pack",
+    title: "This is what Stydra gives back",
+    intro: "Nothing on this page was written for it. These are the notes, and this is the pack Stydra made out of them — the same one the demo builds. Read all of it, flip every card, then decide whether to paste anything of your own.",
+    notesHeading: "What went in",
+    notesCaption: "Four paragraphs of biology notes, pasted exactly as they are.",
+    packHeading: "What came back",
+    packCaption: "Written from the text above, not from a question bank.",
+    counts: "{steps} guide steps · {concepts} key concepts · {cards} flashcards",
+    cardsHeading: "Flashcards",
+    guideHeading: "Study guide",
+    conceptsHeading: "Key concepts",
+    ctaHeading: "Now try it on something you actually have to learn",
+    cta: "Paste your own notes",
+    ctaNote: "Free, and the demo doesn’t ask for an account.",
+    heroLink: "Or look at a finished pack first",
+  },
   notFound: {
     title: "This page didn’t stick.",
     body: "The page you’re looking for doesn’t exist or has moved. Your packs are safe — head back and keep studying.",

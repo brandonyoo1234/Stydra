@@ -73,6 +73,10 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/", updated: "2026-07-28", changeFrequency: "weekly", priority: 1 },
   // The no-signup demo is the highest-intent entry point we have.
   { path: "/try", updated: "2026-08-25", changeFrequency: "weekly", priority: 0.9 },
+  // The same proof without the demo's one condition — that you have notes on
+  // you. Ranks for "what do the flashcards look like", which is the question
+  // asked by someone deciding whether to bother.
+  { path: "/example", updated: "2026-09-18", changeFrequency: "monthly", priority: 0.85 },
   // Non-branded search intent — someone with this problem who has never heard
   // of Stydra. See components/UseCasePage.tsx.
   { path: "/free-flashcard-maker", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
@@ -259,6 +263,7 @@ export const SITE_CARD = {
 const GENERATED_CARDS: readonly string[] = [
   "/",
   "/try",
+  "/example",
   "/free-flashcard-maker",
   "/pdf-to-flashcards",
   "/youtube-to-notes",

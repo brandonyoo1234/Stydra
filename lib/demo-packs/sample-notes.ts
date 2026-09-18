@@ -23,6 +23,28 @@ import { type Locale } from "@/lib/i18n/config";
  * reached on first paint by the page that owns the button, and a static import
  * of a pack would put a locale's prose in that page's bundle.
  */
+/**
+ * The English sample notes — the text every file in this directory is a
+ * translation of, and the only one written out here rather than fetched.
+ *
+ * `sampleNotes("en")` still answers `null`, because its callers read `null` as
+ * "paste the English one" and a locale whose chunk the network dropped has to
+ * reach the same answer. This is that one, named so a second page can paste it
+ * without keeping its own copy: app/try/page.tsx offers it as a button and
+ * components/ExamplePack.tsx prints it beside the pack it produced.
+ *
+ * tests/demo-limits.test.ts reads it out of this file to check it clears the
+ * demo's own minimum length — the sample tripping the "that's too short" hint
+ * would be the worst first impression the product can make.
+ */
+export const EN_SAMPLE_NOTES = `Photosynthesis converts light energy into chemical energy stored in glucose. It happens in two linked stages inside the chloroplast.
+
+The light-dependent reactions occur in the thylakoid membranes. Chlorophyll absorbs photons, which excite electrons and drive them along the electron transport chain. Water is split (photolysis), releasing oxygen as a by-product and replacing the lost electrons. The energy carried by those electrons pumps protons into the thylakoid space, creating a gradient. As protons flow back out through ATP synthase, ATP is made — this is chemiosmosis. NADP+ is reduced to NADPH.
+
+The Calvin cycle takes place in the stroma and does not need light directly. The enzyme RuBisCO fixes carbon dioxide onto a five-carbon sugar, RuBP. The resulting molecules are reduced using the ATP and NADPH from the light reactions to form G3P, some of which becomes glucose while the rest regenerates RuBP so the cycle can continue.
+
+Three factors can each become the limiting factor: light intensity, carbon dioxide concentration, and temperature. Whichever is in shortest supply caps the overall rate — increasing the others will not help until the limiting factor is addressed.`;
+
 const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ sampleNotes: string }>> = {
   es: () => import("@/lib/demo-packs/es"),
   fr: () => import("@/lib/demo-packs/fr"),

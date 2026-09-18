@@ -59,7 +59,7 @@ import { readStashedPack } from "@/lib/pending-pack";
 // carried across signup for a long time; the text it was built from had no way
 // across at all, so a refused press threw the paste away with it.
 import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
-import { sampleNotes } from "@/lib/demo-packs/sample-notes";
+import { EN_SAMPLE_NOTES, sampleNotes } from "@/lib/demo-packs/sample-notes";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
@@ -89,13 +89,15 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
-const SAMPLE = `Photosynthesis converts light energy into chemical energy stored in glucose. It happens in two linked stages inside the chloroplast.
-
-The light-dependent reactions occur in the thylakoid membranes. Chlorophyll absorbs photons, which excite electrons and drive them along the electron transport chain. Water is split (photolysis), releasing oxygen as a by-product and replacing the lost electrons. The energy carried by those electrons pumps protons into the thylakoid space, creating a gradient. As protons flow back out through ATP synthase, ATP is made — this is chemiosmosis. NADP+ is reduced to NADPH.
-
-The Calvin cycle takes place in the stroma and does not need light directly. The enzyme RuBisCO fixes carbon dioxide onto a five-carbon sugar, RuBP. The resulting molecules are reduced using the ATP and NADPH from the light reactions to form G3P, some of which becomes glucose while the rest regenerates RuBP so the cycle can continue.
-
-Three factors can each become the limiting factor: light intensity, carbon dioxide concentration, and temperature. Whichever is in shortest supply caps the overall rate — increasing the others will not help until the limiting factor is addressed.`;
+/**
+ * The notes "Use sample notes" pastes for an English reader.
+ *
+ * It lived here as a literal until /example needed the same paragraphs on a
+ * page that isn't this one, and two copies of prose is two copies to keep in
+ * step. It now sits beside the nine translations of itself, which is where a
+ * reader looking for "the sample notes" would go first.
+ */
+const SAMPLE = EN_SAMPLE_NOTES;
 
 /**
  * Whether the box holds the sample and nothing else. One edit and it is the

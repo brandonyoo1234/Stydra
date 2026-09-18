@@ -602,6 +602,16 @@ export default function Home() {
               <p className="mt-4 text-sm" style={{ color: S.muted }}>
                 {t("landing.hero.reassurance")}
               </p>
+              {/* The third road out of the hero, and deliberately the quiet
+                  one: a text link, not a third button. It is for the visitor
+                  who won't paste anything until they've seen what comes back —
+                  the only one of the three who is asked for nothing at all, not
+                  even notes. See app/example/page.tsx. */}
+              <p className="mt-2 text-sm">
+                <Link href="/example" className="underline underline-offset-4" style={{ color: S.muted }}>
+                  {t("example.heroLink")}
+                </Link>
+              </p>
             </div>
             <div className="lg:col-span-6">
               <AppPreview />

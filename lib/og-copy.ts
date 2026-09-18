@@ -79,6 +79,16 @@ export const OG_CARDS = {
     headline: ["Paste your notes.", "Get real flashcards."],
     chips: ["No account", "No card", "Output in seconds"],
   },
+  // The one card that promises no work at all. Every other page here asks the
+  // reader to bring something -- notes, a PDF, a lecture -- and this one asks
+  // for nothing, which is the whole reason the page exists; the chips say so
+  // in three words rather than describing the pack.
+  "/example": {
+    alt: "A finished Stydra pack — the notes that went in, and the cards that came out",
+    eyebrow: "A real pack, in full",
+    headline: ["See what comes back", "before you paste anything."],
+    chips: ["16 flashcards", "Study guide", "No signup"],
+  },
   "/free-flashcard-maker": {
     alt: "Free AI flashcard maker — make flashcards from your own notes",
     eyebrow: "Free flashcard maker",
