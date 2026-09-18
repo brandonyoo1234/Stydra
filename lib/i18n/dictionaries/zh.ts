@@ -291,6 +291,7 @@ const zh: Dictionary = {
       feedback: "反馈",
       privacy: "隐私",
       terms: "条款",
+      legalEnglish: "我们的隐私政策和服务条款仅提供英文版本。",
       copyright: "© 2026 Stydra。保留所有权利。",
       builtFor: "为想要真正记住的学生打造。",
     },

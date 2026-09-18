@@ -370,6 +370,12 @@ const en = {
       feedback: "Feedback",
       privacy: "Privacy",
       terms: "Terms",
+      // Under the Privacy and Terms links on the nine translated landing
+      // pages, where those two links are new. Both documents are English-only
+      // by deliberate decision — see the docblock in components/CopyEmail.tsx
+      // — and a reader is owed that before the tap, not after it. Not rendered
+      // on the English footer, where it would say nothing.
+      legalEnglish: "Our Privacy Policy and Terms of Service are available in English only.",
       copyright: "© 2026 Stydra. All rights reserved.",
       builtFor: "Built for students who want to actually remember.",
     },

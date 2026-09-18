@@ -470,9 +470,25 @@ test("the layout draws the strip once, and the standing control is reachable wit
   const choices = withoutComments(src("components/PrivacyChoices.tsx"));
   assert.match(choices, /setConsent\("denied"\)/, "the standing control cannot turn measurement off");
   assert.match(choices, /bootPixel\(\)/, "the standing control cannot turn measurement back on");
+  // The literal used to sit in app/landing-page.tsx's own footer markup, which
+  // is why this looked there. It moved into components/PublicFooter.tsx when
+  // the nine translated landing pages were given a footer at all — /es, /fr,
+  // /pt, /de, /hi, /zh, /ja, /ko and /si had been rendering a price and a live
+  // checkout button under no Terms, no Privacy and no way back to this switch,
+  // and those nine are the pages the ads point at. So the link is checked where
+  // it is written now, and both surfaces are checked for rendering the
+  // component that carries it: one page reaching it was what this assertion
+  // stood for, and ten reaching it is what it should have been asking.
   assert.match(
-    withoutComments(src("app/landing-page.tsx")),
-    /href="\/privacy#choices"/,
+    withoutComments(src("components/PublicFooter.tsx")),
+    /"\/privacy#choices"/,
     "no public page links to the standing control",
   );
+  for (const rel of ["app/landing-page.tsx", "components/LocalizedLanding.tsx"]) {
+    assert.match(
+      withoutComments(src(rel)),
+      /<(PublicFooter|LegalLinks)\b/,
+      `${rel} renders no footer, so the standing control is unreachable from it`,
+    );
+  }
 });

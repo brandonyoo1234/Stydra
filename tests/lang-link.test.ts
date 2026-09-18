@@ -267,8 +267,35 @@ function subtree(entry: string): string[] {
  */
 const TRANSLATED_ISLANDS: readonly string[] = ["components/PrivacyChoices.tsx"];
 
-/** Does this file put anything on screen in the reader's language? */
-const speaksTheReadersLanguage = (rel: string) => /\bt\(|\buseI18n\b/.test(code(rel));
+/**
+ * Does this file put anything on screen in the reader's language?
+ *
+ * `useI18n` is the whole question, because it is the only place the reader's
+ * own choice enters the app: `app/language-provider.tsx` exports it as the one
+ * reader of `LanguageContext`, and nothing else in `app`, `components` or `lib`
+ * touches that context. The other way to get words out of a dictionary —
+ * `translate(locale, …)` / `getDictionary(locale)` — takes the locale it is
+ * given, and on these pages that locale comes from the URL segment, which is
+ * exactly what makes them fixed.
+ *
+ * This used to also count a bare `t(` anywhere in the file, and that was a
+ * proxy for the same question rather than the question. It stopped being a
+ * good one when components/PublicFooter.tsx started rendering on both the
+ * English landing page and the nine translated ones: it calls `t(…)` and
+ * sources nothing, because `t` is a parameter. On `/` its caller hands it the
+ * reader's `useI18n`; on `/es` its caller hands it `translate("es", …)`. The
+ * file speaks whichever language it is handed, and the walk is a walk over the
+ * whole subtree, so whoever hands it one is in the subtree too and is counted
+ * there. Reading the callee as evidence about the caller was double-counting a
+ * thing the walk already sees.
+ *
+ * Which is to say the narrowing is not a hole: a page that renders translated
+ * words has to obtain them somewhere, there is one somewhere for the reader's
+ * language, and it is named here. Checked against every route on disk, this
+ * predicate reproduces FIXED_LANGUAGE_PATHS exactly — it is not a rule bent
+ * around one file.
+ */
+const speaksTheReadersLanguage = (rel: string) => /\buseI18n\b/.test(code(rel));
 
 test("a translated control inside a fixed-language page declares its own language", () => {
   // The whole price of being in TRANSLATED_ISLANDS. Without it the exemption

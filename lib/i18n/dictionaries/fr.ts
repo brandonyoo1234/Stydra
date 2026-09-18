@@ -296,6 +296,7 @@ const fr: Dictionary = {
       feedback: "Retours",
       privacy: "Confidentialité",
       terms: "Conditions",
+      legalEnglish: "Notre politique de confidentialité et nos conditions d’utilisation ne sont disponibles qu’en anglais.",
       copyright: "© 2026 Stydra. Tous droits réservés.",
       builtFor: "Conçu pour les étudiants qui veulent vraiment retenir.",
     },
