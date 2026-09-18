@@ -563,8 +563,10 @@ test("every paged read in the app pages on a primary key", () => {
   // recognising a shape it stays green with a smaller list under it. Named, the
   // read that goes missing is the one printed.
   assert.deepEqual(reads.map(([where]) => where).sort(), [
-    // One through the cron's own wrapper — the streak walk, where a short read
-    // costs a duller subject line — plus the wrapper's own call. The five that
+    // Two through the cron's own wrapper — the streak walk, where a short read
+    // costs a duller subject line, and the exam dates, where it costs the
+    // countdown and the mail goes out as an ordinary one — plus the wrapper's
+    // own call. Both are held on those terms on purpose. The five that
     // go direct are the ones whose truncation the run has to answer for rather
     // than log: the four behind the due count and the activation branch, where a
     // short pack list makes a pack look like one the student left and the email
@@ -572,6 +574,7 @@ test("every paged read in the app pages on a primary key", () => {
     // a student mid-course look like one who has never started, which is the one
     // person the activation nudge must never go to — and the profile prefs,
     // where a short read makes an opt-out look like consent.
+    "app/api/cron/reminders/route.ts: fetchAll",
     "app/api/cron/reminders/route.ts: fetchAll",
     "app/api/cron/reminders/route.ts: fetchAllRows",
     "app/api/cron/reminders/route.ts: fetchAllRows",

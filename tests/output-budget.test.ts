@@ -102,7 +102,9 @@ test("every ceiling on language-instructed output is sized for that language", (
   }
 });
 
-test("the thirteen ceilings, and the English budget each one keeps", () => {
+// Twelve, not thirteen: the reminder cron's subject line was the thirteenth
+// until it stopped being written by a model at all. See lib/reminders.ts.
+test("the twelve ceilings, and the English budget each one keeps", () => {
   assert.deepEqual(
     tokenCeilings()
       .map(([file, value]) => `${file}: ${value}`)
@@ -122,9 +124,6 @@ test("the thirteen ceilings, and the English budget each one keeps", () => {
       "app/api/solve/route.ts: outputTokens(2000, language)",
       "app/api/study-plan/route.ts: outputTokens(1200, language)",
       "app/api/try/route.ts: outputTokens(1300, language)",
-      // A subject line, in the student's language, where the too-long check
-      // can't see a truncation because a cut-off subject is shorter.
-      "lib/reminders.ts: outputTokens(40, ctx.locale)",
       // The exemption above, named here too so it can't disappear unnoticed.
       "lib/vision-extract.ts: maxTokens",
     ],

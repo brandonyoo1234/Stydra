@@ -1533,6 +1533,14 @@ const de: Dictionary = {
     subjectDue: "{due} Karten sind fällig — fünf Minuten, dann sitzen sie",
     subjectForget: "Diese {due} Karten vergisst du, wenn du heute nicht wiederholst",
     subjectReady: "{due} Karten warten auf Stydra auf dich",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "Prüfung in {days} Tagen — {due} Karten zu wiederholen",
+    subjectExamTomorrow: "Deine Prüfung ist morgen — {due} Karten zu wiederholen",
     greeting: "Hallo {name},",
     cardsDue: "Karten heute fällig",
     cardDue: "Karte heute fällig",
@@ -1547,6 +1555,16 @@ const de: Dictionary = {
     activationLine: "Bewerte ein paar Karten, dann plant Stydra sie für dich ein. So entsteht die tägliche Wiederholung.",
     activationCta: "Wiederholen starten →",
     activationWhy: "Du bekommst das einmal, weil auf Stydra ein Paket liegt, das du noch nicht wiederholt hast.",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "Aus einer Seite Notizen werden in 20 Sekunden Karteikarten",
+    noPackHeadline: "Dein erstes Paket dauert 20 Sekunden",
+    noPackLine: "Füg eine Seite Notizen ein oder fotografier sie, und Stydra schreibt die Karten und plant die Wiederholungen für dich.",
+    noPackCta: "Erstes Paket erstellen →",
+    noPackWhy: "Du bekommst das einmal, weil du dich bei Stydra angemeldet und noch kein Paket erstellt hast.",
   },
   unsub: {
     invalidTitle: "Ungültiger Link",

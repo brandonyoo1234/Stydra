@@ -3,7 +3,7 @@
 // `studiedWithin` is named for its first caller and is really "is any of these
 // day keys inside the last N days", which is exactly the question a pack's age
 // is. Reading either date any other way is what tests/day-key.test.ts is for.
-import { dayKey, studiedWithin } from "./dates";
+import { dayKey, localDateKey, studiedWithin } from "./dates";
 
 /**
  * Who the daily reminder reaches, and when the run has to stop.
@@ -360,8 +360,14 @@ export const ACTIVATION_WITHIN_DAYS = 14;
  */
 export const ACTIVATION_TITLE_MAX = 80;
 
-/** The pack an activation mail names, and the day it was made. */
-export type StarterPack = { title: string; createdAt: string };
+/**
+ * The pack an activation mail names, the day it was made, and its id.
+ *
+ * The id is not for the message — the screen it links to deals whatever that
+ * student has — it is for the link's `pack=`, so a return can be attributed to
+ * the pack that earned it rather than to "a reminder, some night".
+ */
+export type StarterPack = { id: number; title: string; createdAt: string };
 
 /** `packs`, at the columns the starter question is asked of. */
 export type PackRow = {
@@ -410,7 +416,7 @@ export function startersByUser(
     const title = typeof p.title === "string" ? p.title.trim().slice(0, ACTIVATION_TITLE_MAX) : "";
     const seen = newest.get(p.user_id);
     if (seen && seen.createdAt >= createdAt) continue;
-    newest.set(p.user_id, { title, createdAt });
+    newest.set(p.user_id, { id: p.id, title, createdAt });
   }
   return newest;
 }
@@ -440,6 +446,71 @@ export function activationPack(input: {
   if (!pack || lastSent) return null;
   const days = input.windowDays ?? ACTIVATION_WITHIN_DAYS;
   return studiedWithin([dayKey(pack.createdAt)], days, input.today) ? pack : null;
+}
+
+// ── The no-pack nudge ──────────────────────────────────────────────────────
+
+/**
+ * Whether tonight is the one night this account hears from us.
+ *
+ * The two messages above both need something the student made. The daily
+ * reminder needs a `card_progress` row; the activation nudge needs a pack. An
+ * account that signed up and built nothing has neither, so it was counted
+ * under `skippedNoDue` on its first night and on every night after — for ever,
+ * and with no other channel, since email is the only one this app has. That is
+ * not an edge: 62 of 99 accounts were in it when this was written, which is
+ * most of what the advertising bought.
+ *
+ * Four conditions, and each is a way this could have become a mailshot:
+ *
+ *   • No pack of their own and none they were added to. `holdsPack` is asked
+ *     of both tables, because a student studying somebody else's pack is not
+ *     an account that never started.
+ *   • Never written to. `last_reminder_sent` is the cap and the same one the
+ *     activation nudge uses: null is the only value that passes, the cron
+ *     writes a timestamp on a successful send, and nothing writes it back. One
+ *     per account for the life of the account, with no counter to drift.
+ *   • Not on the day they signed up. Somebody who registered this afternoon
+ *     and has not built a pack yet is in the middle of doing it, or asleep;
+ *     mail tonight is the product interrupting its own onboarding.
+ *   • Inside the fortnight. Past `ACTIVATION_WITHIN_DAYS`, "your first pack
+ *     takes 20 seconds" is not a nudge to a new account, it is a cold mailshot
+ *     to a stranger who signed up in March — the volume-without-signal a
+ *     sending domain on "very low reputation" cannot afford, and the reason
+ *     the backlog of old accounts is deliberately out of scope.
+ *
+ * Pure, and takes its clock, so all four can be tested without a cron.
+ */
+export function noPackNudge(input: {
+  /** Owns or has been added to at least one pack. */
+  holdsPack: boolean;
+  /** `auth.users.created_at` — the signup, which is all these accounts have. */
+  createdAt?: string | null;
+  /** `profiles.last_reminder_sent`, or null for someone we've never emailed. */
+  lastSent?: string | null;
+  windowDays?: number;
+  today?: Date;
+}): boolean {
+  if (input.holdsPack || input.lastSent) return false;
+  const signedUp = dayKey(input.createdAt);
+  // No parseable signup day, no window — and the window is the whole of what
+  // keeps this one nudge from being a mailshot at every account ever made.
+  if (!signedUp) return false;
+  if (signedUp >= localDateKey(input.today)) return false;
+  return studiedWithin([signedUp], input.windowDays ?? ACTIVATION_WITHIN_DAYS, input.today);
+}
+
+/**
+ * The kill switch, read the way `REMINDER_ACTIVE_WITHIN_DAYS` is read.
+ *
+ * Default on, because a feature that ships off ships untested. It is here at
+ * all because this is the only mail in the app that goes to somebody who has
+ * never used the product, and stydra.xyz is still earning its delivery back —
+ * so the owner needs one line of environment between them and a bad week,
+ * rather than a deploy.
+ */
+export function noPackEnabled(raw: string | undefined): boolean {
+  return raw !== "0";
 }
 
 /**

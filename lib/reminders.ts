@@ -1,11 +1,8 @@
 import crypto from "crypto";
 
-import { anthropicFetch, AI_DEADLINE_MS, AI_MODEL } from "./ai-error";
 import { fetchWithDeadline } from "./fetch-deadline";
 import { loadDictionary, translate } from "./i18n";
-import { DEFAULT_LOCALE, LOCALE_ENGLISH_NAMES, type Locale } from "./i18n/config";
-import { outputTokens } from "./i18n/content-language";
-import { readProse } from "./model-json";
+import { type Locale } from "./i18n/config";
 import { SITE_ORIGIN } from "./public-pages";
 import { unsubPath } from "./unsub";
 
@@ -20,7 +17,7 @@ import { unsubPath } from "./unsub";
  * subscriptions → scale.
  *
  * Everything degrades safely: no RESEND_API_KEY ⇒ dry-run (nothing sends);
- * no ANTHROPIC_API_KEY ⇒ templated subject instead of an AI-personalized one.
+ * no UNSUB_SECRET ⇒ the send is refused rather than made unsubscribable.
  *
  * All of the copy comes from the `email` namespace of the dictionaries. It used
  * to be written inline, in English, for everyone — in a product that ships in
@@ -43,6 +40,13 @@ export type ReminderCtx = {
   username?: string | null;
   /** The student's own language, from profiles.language. */
   locale: Locale;
+  /**
+   * Days until this student's nearest exam, or null/undefined when they have
+   * none. The cron reads `exam_dates`; nothing else in this module knows the
+   * date itself, and it never reaches the subject line as text — only as a
+   * number of days, which is the part that is ours to write.
+   */
+  examDays?: number | null;
 };
 
 /**
@@ -127,21 +131,6 @@ export function verifyUnsubToken(token: string): string | null {
  * can still produce a subject that renders as a fragment with the rest missing.
  * One line, no stray quotes, no leading whitespace.
  */
-export function cleanSubject(raw: string): string {
-  return raw
-    .replace(/[\r\n\t\u2028\u2029]+/g, " ")
-    // Emoji last, because the prompt asking for none of them is a request and
-    // this is the header itself. Gmail refused 65 of 66 of these emails for
-    // the sending domain's reputation, and a daily 🧠 in the subject line is
-    // part of what a mailbox provider is reading when it decides a new domain
-    // is sending bulk mail. Variation selectors and zero-width joiners go with
-    // the glyph they modify, or removing a two-part emoji leaves its seam
-    // behind as a stray box.
-    .replace(/[\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D]/gu, "")
-    .replace(/\s{2,}/g, " ")
-    .replace(/^["'\s]+|["'\s]+$/g, "");
-}
-
 /**
  * Is there a streak here worth putting in front of the student?
  *
@@ -165,103 +154,119 @@ const SUBJECT_KEYS = {
   plain: ["subjectDue", "subjectForget", "subjectReady"],
 } as const;
 
-function fallbackSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string, string | number>) => string): string {
+function templateSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string, string | number>) => string): string {
   const pool = hasStreak(ctx.streak) ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
   const key = pool[Math.floor(Math.random() * pool.length)];
   return t(key, { due: ctx.due, streak: ctx.streak, next: ctx.streak + 1 });
 }
 
 /**
- * What the model is asked for, kept out here so it can be read.
+ * How close an exam has to be before it becomes the subject line.
  *
- * It was written inline, and inline is where it drifted from every other
- * sentence in this file: it stated the streak and asked for urgency about
- * losing it no matter what the number was. For a student on zero — which is
- * most of the people this email goes to, since not having studied is what puts
- * them on the list — that is an instruction to write "don't lose your 0-day
- * streak", above a body whose first line is the one for someone starting over.
- *
- * The templated subject has had the gate since it was written. So has the
- * body. But the template only runs with no ANTHROPIC_API_KEY set, which is to
- * say never in production, and the test that covers this rule ran on that
- * path — so the guarantee was real everywhere except where it mattered.
+ * The same fortnight `ACTIVATION_WITHIN_DAYS` uses, and for a related reason:
+ * past it a countdown is not news, it is a fact the student already knows and
+ * a subject line that will say the same thing again tomorrow. Inside it, the
+ * date is the single strongest reason this account has to come back tonight,
+ * and it is the one thing the six lines above cannot say.
  */
-export function subjectPrompt(ctx: ReminderCtx, language: string): string {
-  const streaked = hasStreak(ctx.streak);
-  return (
-    `Write ONE email subject line (max 55 characters) telling a student that their spaced-repetition flashcards are ready to review on a study app called Stydra. ` +
-    (streaked
-      ? `They have ${ctx.due} cards due today and a ${ctx.streak}-day study streak, which they keep by reviewing today. `
-      : `They have ${ctx.due} cards due today. ` +
-        // Spelled out rather than left to the absence of the word. A streak is
-        // the first thing a model reaches for on a study app — the one this
-        // student does not have.
-        `Do not mention a streak. `) +
-    // This used to ask for casual, funny, and urgent, with an emoji, and it
-    // got what it asked for: "Your brain called—41 Stydra cards are
-    // evaporating 🧠". Gmail refused 65 of the 66 reminders this app sent in
-    // fifteen days, every one of them for the sending domain's reputation
-    // rather than a bad address. A new domain writing like that to a list of
-    // strangers is indistinguishable from the thing spam filters exist to
-    // stop, and an undelivered subject line is not funny to anybody.
-    `Plain and factual, the way one person writes to another. No emoji, no exclamation marks, no capitalised words, no marketing phrases, and nothing that manufactures alarm about forgetting. ` +
-    `Return ONLY the subject line, on one line, no quotes. ` +
-    // The student picked this language in the app. A perfect English
-    // subject on a Sinhala account is worse than the template.
-    `Write it in ${language}.`
-  );
+export const EXAM_SUBJECT_WITHIN_DAYS = 14;
+
+/**
+ * The countdown this subject line may use, or null for the ordinary one.
+ *
+ * One rule, asked twice: `buildSubject` needs it to choose the sentence and
+ * `dueCampaign` needs it to tag the link, and a second copy of the bounds is a
+ * mail whose subject names an exam while its link is filed under `due`.
+ *
+ * The day of the exam itself (0) and every day after are out. An exam date
+ * stays set once the day passes — see `getDaysUntilExam`, which answers -3 for
+ * a student who still has the pack open — so a negative number here is routine
+ * and means the deadline this email would count down to is already gone.
+ */
+function examDaysInWindow(ctx: ReminderCtx): number | null {
+  const days = ctx.examDays;
+  if (typeof days !== "number" || !Number.isFinite(days)) return null;
+  if (days < 1 || days > EXAM_SUBJECT_WITHIN_DAYS) return null;
+  // One card under an exam countdown oversells what is behind the link, and
+  // this is the message that has to still be worth opening next week.
+  if (ctx.due < 2) return null;
+  return Math.round(days);
 }
 
 /**
- * Generate a punchy, personalized subject line with Claude Haiku (cheap/fast).
- * Falls back to a templated subject on any error or when no key is set.
+ * Which of the two the daily reminder is, for the subject and for the link.
+ *
+ * Exported because the two halves of one message have to agree about it: the
+ * body's `utm_campaign` is how a return gets counted, and counting an exam
+ * night as an ordinary one is how the strongest reason anybody came back
+ * becomes invisible in the numbers.
+ */
+export function dueCampaign(ctx: ReminderCtx): "due" | "exam" {
+  return examDaysInWindow(ctx) === null ? "due" : "exam";
+}
+
+/**
+ * The subject line, from the dictionaries.
+ *
+ * It used to be written by Haiku, one call per student per night, with the six
+ * templates above standing behind it for the runs where the key was missing or
+ * the answer came back cut in half. Three things were wrong with that. It is a
+ * paid model call on the one message in this app that nobody is waiting for,
+ * made to rewrite sentences that were already written and already translated
+ * into ten languages. Its output was the only line in this email that nobody
+ * could read before it left — on a domain whose entire problem is what mailbox
+ * providers make of its mail, and which has had 65 of 66 sends refused for
+ * exactly that. And the templates, being the branch that only ran with no API
+ * key set, were the branch that never ran in production: every rule they keep
+ * was a rule the real subject line did not have to follow.
+ *
+ * So the templates are the subject line now, and `cleanSubject` went with the
+ * call it was written for — it took the newlines, quotes and emoji out of an
+ * answer we did not write, and every subject this returns is one of ours.
+ * tests/reminder-email.test.ts holds the ten dictionaries to that rule
+ * instead, once, rather than paying to enforce it on every send.
  */
 export async function buildSubject(ctx: ReminderCtx): Promise<string> {
   const t = await copyFor(ctx.locale);
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key || process.env.REMINDERS_AI === "0") return fallbackSubject(ctx, t);
-  const language = LOCALE_ENGLISH_NAMES[ctx.locale] ?? LOCALE_ENGLISH_NAMES[DEFAULT_LOCALE];
-  try {
-    const res = await anthropicFetch("reminders", {
-      method: "POST",
-      // The one call in the app with no caller signal, deliberately. Everywhere
-      // else forwards `request.signal`, so a student who closes the tab stops
-      // paying for tokens they will never see. Nobody is watching this one: the
-      // subject line is for an email that goes out whether or not Vercel's
-      // scheduler is still holding the connection, and relaying that hang-up
-      // would swap a written subject for the template on every student left in
-      // the batch. tests/ai-error.ts names this file as the exception.
-      headers: {
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: AI_MODEL,
-        // 40 is a 55-character English subject with room to spare. It is a
-        // third of one in Sinhala — and a cut-off subject is *shorter*, so the
-        // 80-character sanity check below waves it through and it ships.
-        max_tokens: outputTokens(40, ctx.locale),
-        messages: [{ role: "user", content: subjectPrompt(ctx, language) }],
-      }),
-    }, AI_DEADLINE_MS);
-    if (!res.ok) return fallbackSubject(ctx, t);
-    // `readProse` rather than `content[0].text`: every text block, and
-    // `stop_reason` read as its own fact. The ceiling here is 40 English
-    // tokens for "max 55 characters", which a model that gets chatty reaches —
-    // and a subject line cut mid-word is the one place in the app where saying
-    // so is impossible. It is the first thing an inbox shows, there is no room
-    // for a note beside it, and nobody is on a screen to read one. So this is
-    // the one truncation the app throws away: the handwritten subject below is
-    // whole, and whole beats generated.
-    const { text: written, truncated } = readProse(await res.json());
-    if (truncated) return fallbackSubject(ctx, t);
-    const text = cleanSubject(written);
-    if (!text || text.length > 80) return fallbackSubject(ctx, t);
-    return text;
-  } catch {
-    return fallbackSubject(ctx, t);
+  const days = examDaysInWindow(ctx);
+  if (days === null) return templateSubject(ctx, t);
+  return days === 1
+    ? t("subjectExamTomorrow", { due: ctx.due })
+    : t("subjectExam", { days, due: ctx.due });
+}
+
+/** Which message a link came out of. `utm_campaign`, and the names are the log. */
+export type ReminderCampaign = "due" | "exam" | "activation" | "nopack";
+
+/**
+ * Where a reminder's links point, tagged so a return can be counted.
+ *
+ * Every link in every one of these messages goes through here, which is the
+ * only reason the tags can be trusted: an untagged link is not one missing
+ * decoration, it is a student who came back and was recorded as having arrived
+ * from nowhere. Until now that was all of them, and the question this channel
+ * exists to answer — does any of this mail bring anybody back — had nothing
+ * behind it at all.
+ *
+ * `medium` is a parameter rather than the constant "email" because the same
+ * messages go out over web push next, and telling the two apart is the whole
+ * point of the tag. `packId` rides along when the message is about one pack,
+ * so a return can be attributed to the pack that earned it.
+ */
+export function reminderUrl(
+  path: "/review" | "/upload",
+  campaign: ReminderCampaign,
+  opts: { medium?: "email" | "push"; packId?: number | null } = {},
+): string {
+  const params = new URLSearchParams({
+    utm_source: "reminder",
+    utm_medium: opts.medium ?? "email",
+    utm_campaign: campaign,
+  });
+  if (typeof opts.packId === "number" && Number.isFinite(opts.packId)) {
+    params.set("pack", String(Math.trunc(opts.packId)));
   }
+  return `${APP_URL}${path}?${params.toString()}`;
 }
 
 // ── Email body ─────────────────────────────────────────────────────────────
@@ -269,7 +274,10 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
 
 export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): string {
   const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
-  const studyUrl = `${APP_URL}/dashboard`;
+  // /review, not /dashboard: `buildReviewQueue` deals exactly the cards this
+  // email counted, and a student who came back to be handed a home screen has
+  // to find them again. Tagged, like every other link that leaves here.
+  const studyUrl = reminderUrl("/review", dueCampaign(ctx));
   // The dictionary string is ours; the username is not. Escape the value going
   // in, not the sentence coming out, or the markup below gets escaped with it.
   const greeting = ctx.username
@@ -293,7 +301,7 @@ export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): s
           <p style="margin:0 0 20px;color:#a1a1aa;font-size:15px;line-height:1.5">${line}</p>
         </td></tr>
         <tr><td style="padding:4px 32px 32px">
-          <a href="${studyUrl}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">${escapeHtml(t("cta"))}</a>
+          <a href="${escapeHtml(studyUrl)}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">${escapeHtml(t("cta"))}</a>
         </td></tr>
         <tr><td style="padding:16px 32px 28px;border-top:1px solid #1e1e22">
           <p style="margin:0;color:#5b5b63;font-size:12px;line-height:1.5">${escapeHtml(t("why"))}
@@ -320,7 +328,7 @@ export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   lines.push(`${ctx.due} ${ctx.due === 1 ? t("cardDue") : t("cardsDue")}`);
   lines.push(hasStreak(ctx.streak) ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
   // The arrow is a button affordance; in text it's just a stray character.
-  lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${APP_URL}/dashboard`);
+  lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", dueCampaign(ctx))}`);
   lines.push("", "—", `${t("why")} ${t("unsubscribe")}: ${unsubUrl}`);
   return lines.join("\n");
 }
@@ -342,6 +350,12 @@ export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): s
 export type ActivationCtx = {
   /** Their own pack's title, trimmed and bounded; "" when it has none. */
   packTitle: string;
+  /**
+   * `packs.id` of that pack, for the link's `pack=`. Attribution only — the
+   * screen the link opens deals whatever is due — so an absent id costs the
+   * tag and nothing else.
+   */
+  packId?: number | null;
   username?: string | null;
   /** The student's own language, from profiles.language. */
   locale: Locale;
@@ -365,7 +379,7 @@ export function activationHtml(ctx: ActivationCtx, unsubToken: string, t: Transl
   // /review, not /dashboard: it is the screen that deals these cards.
   // buildReviewQueue offers never-seen cards, which is exactly what this
   // student has and what the message says is waiting for them.
-  const studyUrl = `${APP_URL}/review`;
+  const studyUrl = reminderUrl("/review", "activation", { packId: ctx.packId });
   const greeting = ctx.username
     ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
     : "";
@@ -389,7 +403,7 @@ export function activationHtml(ctx: ActivationCtx, unsubToken: string, t: Transl
           <p style="margin:0 0 20px;color:#a1a1aa;font-size:15px;line-height:1.5">${escapeHtml(t("activationLine"))}</p>
         </td></tr>
         <tr><td style="padding:4px 32px 32px">
-          <a href="${studyUrl}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">${escapeHtml(t("activationCta"))}</a>
+          <a href="${escapeHtml(studyUrl)}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">${escapeHtml(t("activationCta"))}</a>
         </td></tr>
         <tr><td style="padding:16px 32px 28px;border-top:1px solid #1e1e22">
           <p style="margin:0;color:#5b5b63;font-size:12px;line-height:1.5">${escapeHtml(t("activationWhy"))}
@@ -409,8 +423,82 @@ export function activationText(ctx: ActivationCtx, unsubToken: string, t: Transl
   lines.push(t("activationHeadline"));
   if (ctx.packTitle) lines.push(t("activationPack", { title: ctx.packTitle }));
   lines.push("", t("activationLine"));
-  lines.push("", `${t("activationCta").replace(/\s*→\s*$/, "")}: ${APP_URL}/review`);
+  lines.push("", `${t("activationCta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", "activation", { packId: ctx.packId })}`);
   lines.push("", "—", `${t("activationWhy")} ${t("unsubscribe")}: ${unsubUrl}`);
+  return lines.join("\n");
+}
+
+// ── The no-pack nudge ──────────────────────────────────────────────────────
+//
+// The third message, and the last account this cron had nothing to say to.
+// The daily reminder needs cards with a date on them; the activation nudge
+// needs a pack. An account that signed up and never built one has neither, so
+// it was filed under `skippedNoDue` on its first night and on every night
+// after — and that is the majority of the accounts this product has: 62 of 99
+// at the time this was written, most of them bought.
+//
+// It names no pack and counts nothing, because there is nothing of theirs to
+// name. What it has instead is the one thing they have not seen: how little it
+// takes to get the first one. Capped at one per account for the life of the
+// account by `last_reminder_sent`, the same mark the activation nudge is
+// capped by, and bounded to accounts that signed up inside the fortnight —
+// mail to a stranger who signed up in March is the volume-without-signal this
+// sending domain cannot afford. See `noPackNudge` in lib/reminder-queue.ts.
+
+export type NoPackCtx = {
+  username?: string | null;
+  /** The student's own language, from profiles.language. */
+  locale: Locale;
+};
+
+/** Written, not generated, for the reason `activationSubject` gives. */
+export async function noPackSubject(locale: Locale): Promise<string> {
+  const t = await copyFor(locale);
+  return t("subjectNoPack");
+}
+
+export function noPackHtml(ctx: NoPackCtx, unsubToken: string, t: Translate): string {
+  const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
+  // /upload, not /review: there is nothing to review. The one action this
+  // account has never taken is the one the link opens.
+  const startUrl = reminderUrl("/upload", "nopack");
+  const greeting = ctx.username
+    ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
+    : "";
+  return `<!doctype html><html lang="${ctx.locale}"><body style="margin:0;background:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a;padding:32px 16px">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:460px;background:#111113;border:1px solid #26262b;border-radius:16px;overflow:hidden">
+        <tr><td style="padding:32px 32px 8px">
+          <div style="font-size:20px;font-weight:700;color:#fff;letter-spacing:-0.02em">Stydra</div>
+        </td></tr>
+        <tr><td style="padding:8px 32px 0">
+          ${greeting}
+          <div style="font-size:26px;font-weight:800;color:#10B981;letter-spacing:-0.02em;margin:2px 0 12px">${escapeHtml(t("noPackHeadline"))}</div>
+          <p style="margin:0 0 20px;color:#a1a1aa;font-size:15px;line-height:1.5">${escapeHtml(t("noPackLine"))}</p>
+        </td></tr>
+        <tr><td style="padding:4px 32px 32px">
+          <a href="${escapeHtml(startUrl)}" style="display:inline-block;background:#10B981;color:#04120c;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:9999px">${escapeHtml(t("noPackCta"))}</a>
+        </td></tr>
+        <tr><td style="padding:16px 32px 28px;border-top:1px solid #1e1e22">
+          <p style="margin:0;color:#5b5b63;font-size:12px;line-height:1.5">${escapeHtml(t("noPackWhy"))}
+            <a href="${escapeHtml(unsubUrl)}" style="color:#7a7a83;text-decoration:underline">${escapeHtml(t("unsubscribe"))}</a>.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+  </body></html>`;
+}
+
+/** The same message as plain text, for the reason `emailText` gives. */
+export function noPackText(ctx: NoPackCtx, unsubToken: string, t: Translate): string {
+  const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
+  const lines: string[] = [];
+  if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
+  lines.push(t("noPackHeadline"));
+  lines.push("", t("noPackLine"));
+  lines.push("", `${t("noPackCta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/upload", "nopack")}`);
+  lines.push("", "—", `${t("noPackWhy")} ${t("unsubscribe")}: ${unsubUrl}`);
   return lines.join("\n");
 }
 
@@ -421,6 +509,7 @@ function escapeHtml(s: string): string {
 // ── Send (Resend REST — no SDK dependency) ─────────────────────────────────
 export type SendArgs = ReminderCtx & { to: string; userId: string; subject: string };
 export type SendActivationArgs = ActivationCtx & { to: string; userId: string; subject: string };
+export type SendNoPackArgs = NoPackCtx & { to: string; userId: string; subject: string };
 
 /**
  * Returns "sent" | "dry-run" | "error:<msg>". Dry-run when RESEND_API_KEY is
@@ -460,12 +549,34 @@ export async function sendActivationEmail(args: SendActivationArgs): Promise<str
 }
 
 /**
- * The one POST, shared by both messages.
+ * The nudge to an account that never built a pack. Same return values and the
+ * same unsubscribe token as the other two: one opt-out covers everything this
+ * cron sends, because `prefsVerdict` is what reads the answer and it is asked
+ * once, before any of the three branches.
+ */
+export async function sendNoPackEmail(args: SendNoPackArgs): Promise<string> {
+  const t = await copyFor(args.locale);
+  const token = unsubTokenOrNull(args.userId);
+  if (!token) return NO_UNSUB_KEY;
+  return postEmail({
+    to: args.to,
+    subject: args.subject,
+    html: noPackHtml(args, token, t),
+    text: noPackText(args, token, t),
+    token,
+    locale: args.locale,
+  });
+}
+
+/**
+ * The one POST, shared by all three messages.
  *
  * Not a tidiness: the headers below are the difference between landing in an
  * inbox and being scored as bulk, and a second sender written next to this one
  * rather than through it is exactly where that pair goes missing. There is one
- * place to get it right, so there is one place to get it wrong.
+ * place to get it right, so there is one place to get it wrong. Two messages
+ * became three without this file growing a second `fetch`, which is the whole
+ * argument for it.
  */
 async function postEmail(args: {
   to: string;

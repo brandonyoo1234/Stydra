@@ -1896,6 +1896,14 @@ const en = {
     subjectDue: "{due} cards are due — five minutes to lock them in",
     subjectForget: "You’ll forget these {due} cards unless you review today",
     subjectReady: "{due} cards ready for review on Stydra",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "Exam in {days} days — {due} cards to review",
+    subjectExamTomorrow: "Your exam is tomorrow — {due} cards to review",
     greeting: "Hi {name},",
     cardsDue: "cards due today",
     cardDue: "card due today",
@@ -1920,6 +1928,16 @@ const en = {
     activationLine: "Rate a few cards and Stydra starts scheduling them for you — that’s how the daily review builds up.",
     activationCta: "Start reviewing →",
     activationWhy: "You get this once, because you have a pack on Stydra you haven’t started reviewing.",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "Turn a page of notes into flashcards in 20 seconds",
+    noPackHeadline: "Your first pack takes 20 seconds",
+    noPackLine: "Paste a page of notes or snap a photo of one, and Stydra writes the flashcards and schedules the reviews for you.",
+    noPackCta: "Make my first pack →",
+    noPackWhy: "You get this once, because you signed up for Stydra and haven’t made a pack yet.",
   },
   /**
    * The unsubscribe page — the last screen the reminder email leads to.

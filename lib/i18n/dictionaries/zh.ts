@@ -1469,6 +1469,14 @@ const zh: Dictionary = {
     subjectDue: "{due} 张卡片到期了 —— 五分钟就能记牢",
     subjectForget: "今天不复习，这 {due} 张卡片就忘了",
     subjectReady: "Stydra 上有 {due} 张卡片等你复习",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "距离考试还有 {days} 天 —— {due} 张卡片待复习",
+    subjectExamTomorrow: "明天就考试了 —— {due} 张卡片待复习",
     greeting: "{name}，你好：",
     cardsDue: "张卡片今天到期",
     cardDue: "张卡片今天到期",
@@ -1483,6 +1491,16 @@ const zh: Dictionary = {
     activationLine: "先给几张卡片打个分，Stydra 就会开始替你安排复习时间。每天的复习就是这样攒起来的。",
     activationCta: "开始复习 →",
     activationWhy: "这封邮件只发一次，因为 Stydra 上有一个学习包你还没开始复习。",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "一页笔记，20 秒变成一套卡片",
+    noPackHeadline: "第一个学习包只要 20 秒",
+    noPackLine: "粘贴一页笔记，或者拍张照片，Stydra 就会写好卡片并安排好复习时间。",
+    noPackCta: "创建第一个学习包 →",
+    noPackWhy: "这封邮件只发一次，因为你注册了 Stydra，却还没有创建学习包。",
   },
   unsub: {
     invalidTitle: "链接无效",

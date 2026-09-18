@@ -1536,6 +1536,14 @@ const si: Dictionary = {
     subjectDue: "කාඩ්පත් {due}ක් ඉතිරියි — මිනිත්තු පහකින් හිතේ තියාගන්න",
     subjectForget: "අද පුනරීක්ෂණය නොකළොත් මේ කාඩ්පත් {due} අමතක වෙනවා",
     subjectReady: "Stydra හි කාඩ්පත් {due}ක් පුනරීක්ෂණයට සූදානම්",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "විභාගයට තව දින {days}යි — පුනරීක්ෂණයට කාඩ්පත් {due}ක්",
+    subjectExamTomorrow: "ඔබේ විභාගය හෙටයි — පුනරීක්ෂණයට කාඩ්පත් {due}ක්",
     greeting: "ආයුබෝවන් {name},",
     cardsDue: "කාඩ්පත් අද පුනරීක්ෂණයට",
     cardDue: "කාඩ්පත අද පුනරීක්ෂණයට",
@@ -1550,6 +1558,16 @@ const si: Dictionary = {
     activationLine: "කාඩ්පත් කිහිපයකට ශ්‍රේණිගත කිරීමක් දුන් විට Stydra ඒවා ඔබ වෙනුවෙන් කාලසටහන් කරන්න පටන් ගන්නවා. දෛනික පුනරීක්ෂණය හැදෙන්නේ එහෙමයි.",
     activationCta: "පුනරීක්ෂණය අරඹන්න →",
     activationWhy: "මෙය ලැබෙන්නේ එක් වරයි, Stydra හි ඔබ තවම පුනරීක්ෂණය කර නැති පැකේජයක් ඇති නිසා.",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "සටහන් පිටුවක් තත්පර 20කින් කාඩ්පත් බවට",
+    noPackHeadline: "ඔබේ පළමු පැකේජයට තත්පර 20යි",
+    noPackLine: "සටහන් පිටුවක් අලවන්න, නැත්නම් ඡායාරූපයක් ගන්න — Stydra කාඩ්පත් හදලා පුනරීක්ෂණ කාලසටහනත් හදනවා.",
+    noPackCta: "පළමු පැකේජය හදන්න →",
+    noPackWhy: "මෙය ලැබෙන්නේ එක් වරයි, ඔබ Stydra හි ලියාපදිංචි වී තවම පැකේජයක් සාදා නැති නිසා.",
   },
   unsub: {
     invalidTitle: "වලංගු නොවන සබැඳියක්",

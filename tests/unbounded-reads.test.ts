@@ -229,6 +229,11 @@ test("every read whose length is an account's business is one this suite can fin
     // which is what stops the email counting rows in a pack they were removed
     // from. Both are whole-table reads on a job that already walks the progress
     // table, and both page for the same reason it does.
+    // Every exam date in the system, one column pair, so the subject line can
+    // count down to the nearest one. The only read in this job whose truncation
+    // costs nothing but a duller sentence — which is exactly why it is the one
+    // that must not be allowed to grow into a whole-table read nobody paged.
+    "app/api/cron/reminders/route.ts exam_dates",
     "app/api/cron/reminders/route.ts pack_members",
     "app/api/cron/reminders/route.ts packs",
     "app/api/cron/reminders/route.ts profiles",

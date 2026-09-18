@@ -1531,6 +1531,14 @@ const pt: Dictionary = {
     subjectDue: "{due} cartões para revisar — cinco minutos para fixar",
     subjectForget: "Você vai esquecer estes {due} cartões se não revisar hoje",
     subjectReady: "{due} cartões prontos para revisão no Stydra",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "Prova em {days} dias — {due} cartões para revisar",
+    subjectExamTomorrow: "Sua prova é amanhã — {due} cartões para revisar",
     greeting: "Oi, {name}!",
     cardsDue: "cartões para hoje",
     cardDue: "cartão para hoje",
@@ -1545,6 +1553,16 @@ const pt: Dictionary = {
     activationLine: "Avalie alguns cartões e o Stydra começa a agendá-los para você. É assim que a revisão diária se forma.",
     activationCta: "Começar a revisar →",
     activationWhy: "Você recebe isto uma única vez, porque tem um pacote no Stydra que ainda não começou a revisar.",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "Uma página de anotações vira cartões em 20 segundos",
+    noPackHeadline: "Seu primeiro pacote leva 20 segundos",
+    noPackLine: "Cole uma página de anotações ou tire uma foto dela, e o Stydra escreve os cartões e agenda as revisões para você.",
+    noPackCta: "Criar meu primeiro pacote →",
+    noPackWhy: "Você recebe isto uma única vez, porque se cadastrou no Stydra e ainda não criou nenhum pacote.",
   },
   unsub: {
     invalidTitle: "Link inválido",

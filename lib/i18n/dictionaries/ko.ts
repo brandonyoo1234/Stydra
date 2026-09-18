@@ -1609,6 +1609,14 @@ const ko: Dictionary = {
     subjectDue: "복습할 카드 {due}장 — 5분이면 확실히 익힐 수 있어요",
     subjectForget: "오늘 복습하지 않으면 이 {due}장을 잊게 됩니다",
     subjectReady: "Stydra에 복습할 카드 {due}장이 준비돼 있습니다",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "시험까지 {days}일 — 복습할 카드 {due}장",
+    subjectExamTomorrow: "시험이 내일입니다 — 복습할 카드 {due}장",
     greeting: "{name}님, 안녕하세요.",
     cardsDue: "오늘 복습할 카드",
     cardDue: "오늘 복습할 카드",
@@ -1623,6 +1631,16 @@ const ko: Dictionary = {
     activationLine: "카드 몇 장을 평가하면 Stydra가 복습 일정을 잡기 시작합니다. 매일의 복습은 그렇게 쌓입니다.",
     activationCta: "복습 시작하기 →",
     activationWhy: "이 메일은 한 번만 보냅니다. Stydra에 아직 복습을 시작하지 않은 팩이 있기 때문입니다.",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "필기 한 페이지가 20초 만에 카드가 됩니다",
+    noPackHeadline: "첫 팩은 20초면 만들어집니다",
+    noPackLine: "필기를 붙여 넣거나 사진만 찍으면 Stydra가 카드를 만들고 복습 일정까지 잡아 줍니다.",
+    noPackCta: "첫 팩 만들기 →",
+    noPackWhy: "이 메일은 한 번만 보냅니다. Stydra에 가입하신 뒤 아직 팩을 만들지 않으셨기 때문입니다.",
   },
   unsub: {
     invalidTitle: "잘못된 링크",

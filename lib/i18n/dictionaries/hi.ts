@@ -1524,6 +1524,14 @@ const hi: Dictionary = {
     subjectDue: "{due} कार्ड बाकी हैं — पाँच मिनट में पक्के कर लीजिए",
     subjectForget: "आज रिवीज़न नहीं किया तो ये {due} कार्ड भूल जाएँगे",
     subjectReady: "Stydra पर {due} कार्ड रिवीज़न के लिए तैयार हैं",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "परीक्षा में {days} दिन बाकी — {due} कार्ड रिवीज़न के लिए",
+    subjectExamTomorrow: "आपकी परीक्षा कल है — {due} कार्ड रिवीज़न के लिए",
     greeting: "नमस्ते {name},",
     cardsDue: "कार्ड आज बाकी हैं",
     cardDue: "कार्ड आज बाकी है",
@@ -1538,6 +1546,16 @@ const hi: Dictionary = {
     activationLine: "कुछ कार्ड को रेटिंग दीजिए और Stydra उन्हें आपके लिए शेड्यूल करने लगेगा। रोज़ का रिवीज़न ऐसे ही बनता है।",
     activationCta: "रिवीज़न शुरू करें →",
     activationWhy: "यह मेल एक ही बार आता है, क्योंकि Stydra पर आपका एक पैक है जिसका रिवीज़न आपने शुरू नहीं किया।",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "नोट्स का एक पन्ना 20 सेकंड में कार्ड बन जाता है",
+    noPackHeadline: "आपका पहला पैक 20 सेकंड में बन जाएगा",
+    noPackLine: "नोट्स का एक पन्ना चिपकाइए या उसकी फ़ोटो खींचिए, और Stydra कार्ड बनाकर रिवीज़न भी शेड्यूल कर देगा।",
+    noPackCta: "पहला पैक बनाएँ →",
+    noPackWhy: "यह मेल एक ही बार आता है, क्योंकि आपने Stydra पर साइन अप किया है पर अभी तक कोई पैक नहीं बनाया।",
   },
   unsub: {
     invalidTitle: "अमान्य लिंक",

@@ -76,7 +76,7 @@ test("a student who has rated a card is not a starter", () => {
   // she is not somebody who needs to be told her flashcards exist.
   const starters = startersByUser([pack(1, ANA), pack(2, BEN)], new Set([ANA]));
   assert.equal(starters.get(ANA), undefined);
-  assert.deepEqual(starters.get(BEN), { title: "Biology 101", createdAt: daysAgo(1) });
+  assert.deepEqual(starters.get(BEN), { id: 2, title: "Biology 101", createdAt: daysAgo(1) });
 });
 
 test("the pack named is the newest one they own", () => {
@@ -131,14 +131,14 @@ test("a title long enough to be a paragraph is cut before it reaches an inbox", 
 test("one send per account, ever", () => {
   // `last_reminder_sent` is the entire cap. Any value at all means we have
   // written to this person once, and the nudge is a once.
-  const starter = { title: "Biology 101", createdAt: daysAgo(1) };
+  const starter = { id: 1, title: "Biology 101", createdAt: daysAgo(1) };
   assert.deepEqual(activationPack({ pack: starter, lastSent: null, today: TODAY }), starter);
   assert.equal(activationPack({ pack: starter, lastSent: "2026-08-12T22:00:00Z", today: TODAY }), null);
 });
 
 test("the pack has to be recent enough for the sentence to be true", () => {
-  const inside = { title: "a", createdAt: daysAgo(ACTIVATION_WITHIN_DAYS - 1) };
-  const outside = { title: "a", createdAt: daysAgo(ACTIVATION_WITHIN_DAYS + 1) };
+  const inside = { id: 1, title: "a", createdAt: daysAgo(ACTIVATION_WITHIN_DAYS - 1) };
+  const outside = { id: 2, title: "a", createdAt: daysAgo(ACTIVATION_WITHIN_DAYS + 1) };
   assert.deepEqual(activationPack({ pack: inside, lastSent: null, today: TODAY }), inside);
   assert.equal(activationPack({ pack: outside, lastSent: null, today: TODAY }), null);
 });
@@ -214,7 +214,9 @@ test("the nudge is only considered when nothing is due", () => {
   // prevents, and it is cheap: a starter has no `card_progress` row, so their
   // due count is zero by construction.
   assert.match(CRON, /dueToday > 0 \|\| !stats\.activationKnown\s*\?\s*null/);
-  assert.match(CRON, /if \(dueToday <= 0 && !starter\)/);
+  // The third message is on the same rule, and under this one: a student with
+  // no pack at all cannot have a starter pack, so the two can never both fire.
+  assert.match(CRON, /if \(dueToday <= 0 && !starter && !nopack\)/);
 });
 
 test("a truncated read of who has studied stops the nudge instead of guessing", () => {
@@ -231,7 +233,7 @@ test("the dormancy gate is not asked of a starter", () => {
   // either — the gate would hold back the one message that could get them to,
   // and hold it back for ever, since being away is what keeps them outside the
   // window.
-  assert.match(CRON, /const dormant = starter \? null : dormantVerdict\(\{/);
+  assert.match(CRON, /const dormant = starter \|\| nopack \? null : dormantVerdict\(\{/);
 });
 
 test("the run says which mail it sent, and how many of each", () => {
@@ -240,7 +242,7 @@ test("the run says which mail it sent, and how many of each", () => {
   for (const stat of ["withActivation", "dormantFirstContact", "activationKnown"]) {
     assert.match(CRON, new RegExp(`stats\\.${stat}|${stat}:`), `${stat} is not reported`);
   }
-  assert.match(CRON, /kind: starter \? "activation" : "due"/);
+  assert.match(CRON, /kind: starter \? "activation" : nopack \? "nopack" : "due"/);
 });
 
 test("the time budget is checked before the nudge is composed, like every other send", () => {
@@ -256,10 +258,11 @@ test("the time budget is checked before the nudge is composed, like every other 
 
 // ── The copy ───────────────────────────────────────────────────────────────
 
-const ctx = (over: Partial<{ packTitle: string; username: string | null; locale: Locale }> = {}) => ({
+const ctx = (over: Partial<{ packTitle: string; username: string | null; locale: Locale; packId: number | null }> = {}) => ({
   packTitle: "Biology 101",
   username: "Ana",
   locale: "en" as Locale,
+  packId: 7,
   ...over,
 });
 
@@ -372,10 +375,28 @@ test("both parts carry the unsubscribe link, in the reader's language", async ()
   }
 });
 
-test("the button goes where the cards are", async () => {
+test("the button goes where the cards are, and says where it came from", async () => {
   // /review, not /dashboard: `buildReviewQueue` deals cards nobody has rated,
   // which is every card this student has. A nudge that lands on a screen with
   // nothing to do on it is worse than no nudge.
+  //
+  // And it is tagged, in both parts. This message goes to the accounts adverts
+  // bought, so whether it brings any of them back is the one number this whole
+  // branch exists to produce — and an untagged link produces none of it.
   const tr = await copyFor("en");
-  assert.match(activationHtml(ctx(), "tok", tr), /href="[^"]*\/review"/);
+  const html = activationHtml(ctx(), "tok", tr);
+  assert.match(html, /href="[^"]*\/review\?utm_source=reminder&amp;utm_medium=email&amp;utm_campaign=activation/);
+  // The pack it names, so a return can be credited to the pack that earned it.
+  assert.match(html, /pack=7/);
+  assert.ok(activationText(ctx(), "tok", tr).includes("utm_campaign=activation&pack=7"));
+});
+
+test("a starter with no pack id still gets a tagged link", async () => {
+  // `packId` is the one field here that can be absent — it comes off a row the
+  // read may not have reached — and a missing id must cost the credit, not the
+  // link.
+  const tr = await copyFor("en");
+  const html = activationHtml(ctx({ packId: null }), "tok", tr);
+  assert.match(html, /utm_campaign=activation/);
+  assert.ok(!html.includes("pack="), html.slice(0, 300));
 });
