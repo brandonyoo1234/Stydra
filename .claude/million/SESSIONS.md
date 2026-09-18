@@ -1,0 +1,216 @@
+# The marathon, split into sessions
+
+The owner's standing instruction (2026-09-18): **work in bounded sessions.** A
+session that runs until its context is exhausted burns tokens re-reading its own
+history and hands off badly. So every session in this marathon follows the same
+rule, and every session is responsible for teaching the next one the rule.
+
+## THE RULE — read this first, every session
+
+1. **Do one bounded chunk of work, not "as much as possible".** A chunk is
+   sized so that it finishes with context to spare: roughly **one workflow wave
+   of 4–6 agents**, plus whatever small fixes I do myself. When a wave would
+   need more than ~6 agents, split it into batches and ship one.
+2. **Ship what you finish.** A session ends with work merged, gated and pushed
+   to `main` — never with a half-merged worktree. Green gate means: `npx tsc
+   --noEmit` 0 errors, `npm run build` succeeds, `npx eslint app components lib
+   scripts tests` prints nothing, `npm test 2>&1 | grep -E "^(✖|ℹ (pass|fail))"
+   | sort -u` shows fail 0.
+3. **Stop while you still have room.** When the chunk is shipped, stop. Do not
+   start another wave "since there's context left" — that is exactly how the
+   last session died mid-flight and left two worktrees dirty.
+4. **Write the handoff before you stop.** Append a session entry below, update
+   the NEXT SESSION block, and make sure `owner-items.md` has every paste/login
+   the owner owes. The handoff is the deliverable, not an afterthought.
+5. **Never ask the owner a blocking question.** Full autonomy stands: prices,
+   limits, copy, plan structure are all mine to change. Things only the owner
+   can do (a DB migration, an env var, a Lemon Squeezy dashboard action, a
+   login) go in `owner-items.md` with the exact SQL or value — they never stop
+   the work.
+6. **The next session starts by reading this file**, not by re-deriving state.
+   `MILLION-PLAN.md` is the plan; this file is the position in it.
+
+## Where everything lives
+
+| What | Where |
+| --- | --- |
+| The plan and all 143 audit findings | `MILLION-PLAN.md` (§6 wave tables, §9 dated log, Appendix A findings) |
+| Per-area briefs | `.claude/million/w1/*.md`, `.claude/million/w2/*.md` |
+| Per-area progress | the matching `*.progress` files |
+| Everything the owner must do by hand | `.claude/million/owner-items.md` |
+| Position in the marathon | this file |
+
+## Session log
+
+### Session 1–3 (2026-09-18) — audit and Wave 1
+143-finding audit written to `MILLION-PLAN.md`. Wave 1 shipped in two batches of
+four (A front door, B try→claim, E money safety, F share | C1 pack conversion,
+C2 return hooks, D generate/onboarding, G upgrade/auth/yearly) plus a security
+fix. `origin/main` = `46dcba6`. Gate green: 76/76 pages, 5000 tests. Production
+verified on stydra.xyz. Batch 2 died to a session limit mid-flight and was
+recovered by a continuation workflow that triaged the uncommitted work rather
+than restarting it — **that recovery pattern is why rule 3 exists.**
+
+### Session 4 (2026-09-18) — /upgrade defects, Wave 2 restructured
+Fixed the five production defects the Wave 1 verifier found, all on `/upgrade`:
+the Free card listed six of eight features and never mentioned the first pack
+being built at Pro size; Max's button did not carry the first-month price its
+card announced; the phone layout gave a signed-out visitor no Free information
+at all (the card is hidden below 640px and the strip only rendered when signed
+in); and the nav's only action was "Sign in", which lands on "Welcome back", for
+a page whose every button sends the reader to signup. New key
+`upgrade.freeStripOut` in all ten locales. Shipped as `adb34db`.
+
+Wave 2's original 7-agent run had died with the session. Restructured it into
+two batches along its own dependency edges and ran batch A:
+
+- **Batch A (this session):** R reminder cron, H home retention, S exam-aware
+  scheduler, V funnel measurement — four independent areas, then integrate,
+  gate, push, verify.
+- **Batch B (next session):** P web push (branches from R), T grounded
+  quiz/tutor via `packs.source_text` (branches from S), L public pack library
+  (branches from V). Once batch A is on `main`, all three branch from
+  `origin/main` and run in parallel with no chain.
+
+### Session 5 (2026-09-18) — Wave 2 batch A integrated and pushed
+
+Merged R, H, S, V (`--no-ff`, all four independent) on `million/w2a-int` and
+pushed to `main` as `79c1638`. Auto-deploys stydra.xyz. Local `main`
+fast-forwarded; the integration worktree is removed; **`million/w2-R`, `-S` and
+`-V` are kept** because batch B's P, T and L were briefed to branch from them —
+though they are now all in `main`, so P/T/L can branch from `origin/main`
+instead, which is simpler and is what the batch B note below already says.
+
+Gate on the integrated tree: tsc 0 errors, build **76/76** static pages, eslint
+silent, `npm test` **fail 0 / pass 5,076**.
+
+One conflict, and it is the interesting one. Both R and H bumped the key-parity
+number in `HANDOFF-CONVERSION.md`, to 1,466 and 1,462 — **both wrong**, because
+each counted its own additions against the shared base. The true merged leaf
+count is **1,469**, recomputed with the same counter `tests/docs.test.ts` uses.
+Taking either side would have shipped a number that reads as measured.
+
+What shipped, and what did not:
+
+- **R, H, S — fully live.** Reminder links are tagged for the first time
+  (`utm_source=reminder`), so a return can be attributed at all; the AI subject
+  call is deleted rather than flagged off, because the templated branch only ran
+  with no `ANTHROPIC_API_KEY` and was therefore never the production path; the
+  exam clamp stops a card being scheduled past the exam on all three screens.
+- **V — shipped DARK.** `first_study` and `return_visit` are refused by the
+  production CHECK constraint until the owner re-runs `db/funnel-events.sql`.
+  Verified from the code that the refusal is harmless: `logEvent` swallows both
+  transport and server failures, `track()` never rethrows, and both call sites
+  are fire-and-forget, so it costs log rows and cannot break a rating or a page
+  load. `trackReturnVisit` is called unguarded in the signed-in auth callback —
+  that path was checked specifically for this reason.
+
+Checked and clean: no secrets, no debug leftovers, no hardcoded prices or card
+counts, no English left in the nine non-English dictionaries, no paid-feature
+leak. The cron's constant-time bearer check is untouched and unauthenticated
+requests still get 401; with no `CRON_SECRET` it is 503-dormant. Every reminder
+CTA goes through `reminderUrl`; unsubscribe links are deliberately untagged.
+
+Two things worth the owner's eye, both in `owner-items.md`:
+
+- `db/funnel-events.sql` is the required paste — without it the whole of V is
+  inert.
+- The new never-built-a-pack email defaults **ON** and the cron is genuinely
+  live (`CRON_SECRET`, `RESEND_API_KEY`, `REMINDERS_FROM` all confirmed set in
+  Vercel Production). It is gated four ways — no pack, never emailed, not the
+  signup day, within 14 days of signup — so the 62-account backlog is **not**
+  mailed, but on a domain still earning its reputation back the switch is
+  `REMINDER_NOPACK=0`.
+
+### Session 6 (2026-09-18) — two sev-2 fixes, then Wave 2 batch B
+
+The owner said to stop stopping: "dont stop until i say so since imma be out for
+a long time." The bounded-session rule below still stands as the *shape* of the
+work — one chunk, shipped green, handoff written — but this session runs through
+several chunks instead of ending after one. That is a deliberate exception on
+the owner's word, not the rule being dropped, and the handoff is still written
+as each chunk lands so a session limit costs nothing.
+
+**Shipped first: the two sev-2 defects batch A's verifier found.** `4beab32`.
+
+1. The reminder cron answered a caller with no `CRON_SECRET` set with `503
+   {"error":"CRON_SECRET not set — reminder cron is disabled"}`. Dormant is
+   right; saying so to an unauthenticated stranger is not — it discloses that
+   the endpoint exists and that nothing is guarding it, at the one moment that
+   is worth knowing. Unset and wrongly-guessed now share the constant-time
+   branch and the same opaque 401. Latent in production (the secret is set) and
+   it would not have been latent on the next environment.
+2. `utm_source=pwa` was becoming the permanent first touch inside an iOS
+   home-screen install. `firstTouch` is write-once, so Android and desktop were
+   safe (same storage container as the original click) — but an iOS install
+   gets a fresh container, so the first page view inside it recorded the app
+   itself as the advert that brought the user. That corrupts attribution for
+   precisely the most engaged cohort there is. `lib/attribution.ts` now refuses
+   exactly one source, `APP_LAUNCH_SOURCE = "pwa"`: not knowing beats knowing
+   wrong. The refusal sits in `firstTouch`, not in `parseAttribution`, which
+   stays a parser — the funnel still sees the tag on the page view. Four tests,
+   three behavioural against a three-property fake browser plus one that fails
+   if the manifest stops carrying the tag the rule is written against.
+
+Gate: tsc 0, build 76/76, eslint silent, **fail 0 / pass 5,081**.
+
+Also removed 13 merged worktrees (all of Wave 1, all of batch A, plus
+`million/sec-profiles`) after confirming every branch is an ancestor of `main`.
+The branches are kept; only the trees are gone.
+
+**Then launched Wave 2 batch B** — P web push, T grounded quiz/tutor on
+`packs.source_text`, L public library — as one 5-agent workflow: three fixers in
+parallel from `origin/main` (no chain: R, S and V are all merged), an
+integrator, and a production verifier. Each fixer creates its own worktree at
+`.claude/worktrees/w2-<KEY>`.
+
+**And launched the Wave 3 re-audit in parallel with it**, four read-only
+auditors writing `.claude/million/w3/{MONEY,GROWTH,RETURN,TRUST}.md`. The point
+of overlapping them is that batch B takes hours and the audit costs almost no
+machine: Wave 3 can start the moment B lands. Each brief ranks its findings by
+expected impact and numbers them (M1…, G1…, N1…, U1…) so a wave can reference
+them.
+
+The framing given to all four, which is the honest state of the business: 99
+accounts, 37 pack-makers, **25 of 37 built exactly one pack and never came
+back**, zero paying customers, and only ~12 accounts have ever seen a price.
+The bottleneck is return, not the paywall.
+
+## NEXT SESSION — paste this
+
+> Continue the Stydra $1M marathon. Read `.claude/million/SESSIONS.md` first —
+> it has the session rule and the current position — then do the next chunk and
+> stop when it is shipped and the handoff is written.
+
+That is the whole prompt. Everything else is in the files.
+
+### What the next session should do
+
+1. Confirm batch A actually landed: `git fetch origin && git log --oneline -5`
+   should show `79c1638` on `main`. Batch A (R, H, S, V) is **done and pushed** —
+   read the Session 5 entry above before planning anything, especially the two
+   owner items it flags.
+2. Run Wave 2 **batch B** as one workflow: P, T, L in parallel from
+   `origin/main` — R, S and V are all merged into `main` now, so P/T/L branch
+   from `origin/main` and nothing branches from a branch — then an integrator
+   and a production verifier: 5 agents.
+   Their briefs are `.claude/million/w2/{P,T,L}.md`. The chain bases
+   (`million/w2-R`, `-S`, `-V`) are already merged into `main`, so nothing
+   branches from a branch this time. Copy
+   `workflows/scripts/million-w2-batchA.js` and change the key list, the
+   `SPECIFIC` map (the P/T/L entries are in `million-wave-2.js`), and the
+   worktree map — batch B's worktrees do not exist yet, so give those agents
+   `isolation: 'worktree'` instead of a `WT` path, or have them create their own.
+3. Stop there, write the handoff, and let the session after that start the
+   re-audit loop the owner asked for ("what's still stopping $1M") as Wave 3.
+
+### The hard constraint that shapes every wave
+
+I cannot change the production database or environment variables — the auto-mode
+classifier blocks production changes, and env vars are the owner's. So no
+migrations, no new tables or columns, no new required env vars. Code that needs
+one ships **inert**: it reads the column or flag, and on the missing-object
+error (`PGRST204` / `42703` / `PGRST205` / `42P01`) falls back to today's
+behaviour exactly once, silently, without a retry storm. Then the exact SQL goes
+in `owner-items.md`. Several features are sitting dark this way right now, which
+is why that file is the highest-leverage thing the owner can act on.
