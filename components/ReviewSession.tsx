@@ -65,10 +65,21 @@ export function ReviewSession({
   banner,
   queueIncomplete = false,
   warnings,
+  examDates,
 }: {
   userId: string | null;
   cards: SessionCard[];
   title: string;
+  /**
+   * The student's exam date per pack, when they have set one — `readExamDates`
+   * in lib/exam-dates.ts builds it.
+   *
+   * Optional, and absent means today's schedule. This session draws from every
+   * pack at once, so the date can't be a single value the way it is on the pack
+   * screen; and the page that owns the read is also the page that decides what
+   * a failed read means, which here is an empty Map rather than a banner.
+   */
+  examDates?: ReadonlyMap<number, string>;
   /**
    * Required rather than optional: a session with nowhere to put a failed
    * write is a session that swallows it, and defaulting to state of its own
@@ -194,7 +205,12 @@ export function ReviewSession({
       // Below the pair above, matching the pack screen's copy of this.
       markFirstSessionDone();
 
-      const { reviewCount, nextReview } = gradeCard(ease, card.reviewCount);
+      // The exam only ever shortens the interval (`clampToExam`), so a pack
+      // with no date on it — or a load that couldn't read the dates — is
+      // scheduled exactly as it was before.
+      const { reviewCount, nextReview } = gradeCard(
+        ease, card.reviewCount, new Date(), examDates?.get(card.packId) ?? null,
+      );
 
       // The session carries on either way — interrupting a review over a
       // failed write would be worse than a stale schedule. But it gets said:
@@ -222,7 +238,7 @@ export function ReviewSession({
         if (error) failed();
       }, failed);
     },
-    [userId, card, session, current, total, raise]
+    [userId, card, session, current, total, raise, examDates]
   );
 
   useEffect(() => {

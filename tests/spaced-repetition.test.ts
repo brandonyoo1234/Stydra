@@ -13,6 +13,8 @@ import {
   gradeCard,
   getDaysUntilExam,
   getReadinessScore,
+  clampToExam,
+  EASES,
 } from "../lib/spaced-repetition";
 
 /** A Date at a given LOCAL wall-clock time, whatever the host timezone is. */
@@ -167,4 +169,85 @@ test("a lapse zeroes the stored count, and only a lapse does", () => {
   assert.equal(gradeCard("easy", 9, at(2026, 7, 1)).reviewCount, 10);
   // Hard always means tomorrow, however far up the ladder the card had climbed.
   assert.equal(gradeCard("hard", 9, at(2026, 7, 1)).nextReview, "2026-07-02");
+});
+
+/**
+ * The exam clamp. The ladder above is written for a student with no deadline,
+ * and four easy ratings put a card thirty days out — which, a week before an
+ * exam, is the same as deleting it. Every case here is the rule in one line:
+ * half the days left, floored, never longer than the ladder asked for, and
+ * never applied once the date has gone by.
+ */
+const NOW = at(2026, 7, 1, 9);
+
+test("an exam in the future pulls the interval in to half the days left", () => {
+  // The table. `days` is what the ladder picked, `left` is the exam, `want` is
+  // what the card actually gets.
+  const cases: [days: number, examDate: string | null, want: number, why: string][] = [
+    [30, null, 30, "no exam: the ladder stands"],
+    [30, "", 30, "no exam, spelled as an empty column"],
+    [30, "2026-12-01", 30, "exam 153 days out: half of that is longer than the ladder"],
+    [30, "2026-07-11", 5, "exam in 10 days: floor(10/2)"],
+    [30, "2026-07-08", 3, "exam in 7 days: floor(7/2), the half-day is dropped"],
+    [3, "2026-07-04", 1, "exam in 3 days: a new easy card comes back tomorrow"],
+    [30, "2026-07-02", 1, "the day before: floor(1/2) is 0, and 0 is today"],
+    [30, "2026-07-01", 30, "exam today: nothing left to schedule before it"],
+    [30, "2026-06-27", 30, "exam passed: identical to no exam, not a 1-day pin"],
+    [30, "not a date", 30, "unreadable column: identical to no exam"],
+    [1, "2026-07-11", 1, "the clamp only ever shortens"],
+    [1, "2026-12-01", 1, "and never stretches a hard card toward a distant exam"],
+  ];
+  for (const [days, examDate, want, why] of cases) {
+    assert.equal(clampToExam(days, examDate, NOW), want, why);
+  }
+});
+
+test("a card rated with an exam a week out is scheduled inside the exam window", () => {
+  // The finding, end to end: /review said "All caught up!" for the six days
+  // that decide the grade because a card rated easy four times went 30 days
+  // away, straight past the exam.
+  assert.equal(getNextReviewDate("easy", 3, NOW), "2026-07-31", "without a date");
+  assert.equal(getNextReviewDate("easy", 3, NOW, "2026-07-08"), "2026-07-04", "with one");
+  assert.equal(gradeCard("easy", 3, NOW, "2026-07-08").nextReview, "2026-07-04");
+});
+
+test("a passed exam schedules exactly like no exam, on every rung", () => {
+  // The case worth pinning: a date stays set after the day goes by, so every
+  // student with an old exam on a pack goes through this branch on every
+  // rating. Clamping on a negative number would pin the whole deck to tomorrow.
+  for (const ease of EASES) {
+    for (const count of [0, 1, 2, 3, 9]) {
+      const plain = getNextReviewDate(ease, count, NOW);
+      for (const examDate of [null, undefined, "", "2026-06-27", "2026-07-01", "not a date"]) {
+        assert.equal(
+          getNextReviewDate(ease, count, NOW, examDate), plain,
+          `${ease}/${count} with exam ${String(examDate)} should match the plain ladder`,
+        );
+      }
+    }
+  }
+});
+
+test("hard is never lengthened by an exam, however far out it is", () => {
+  for (const examDate of ["2026-07-02", "2026-07-11", "2026-12-01"]) {
+    assert.equal(getNextReviewDate("hard", 9, NOW, examDate), "2026-07-02");
+  }
+});
+
+test("an exam shortens the interval without touching the stored count", () => {
+  // The count means consecutive successful recalls. An exam is a deadline, not
+  // evidence about how well the card is known, so the ladder position survives
+  // it — and a lapse still resets, exam or no exam.
+  assert.deepEqual(gradeCard("easy", 3, NOW, "2026-07-11"), { reviewCount: 4, nextReview: "2026-07-06" });
+  assert.deepEqual(gradeCard("hard", 9, NOW, "2026-07-11"), { reviewCount: 0, nextReview: "2026-07-02" });
+});
+
+test("the clamp counts local calendar days across a DST boundary", () => {
+  // Same reason as the countdown above: a 23- or 25-hour day makes an unrounded
+  // division land either side of the whole number. Eight days out clamps to 4,
+  // and the interval is then walked with setDate, so the key is 4 dates on.
+  assert.equal(clampToExam(30, "2026-03-15", at(2026, 3, 7, 12)), 4);
+  assert.equal(getNextReviewDate("easy", 3, at(2026, 3, 7, 12), "2026-03-15"), "2026-03-11");
+  assert.equal(clampToExam(30, "2026-11-08", at(2026, 10, 31, 12)), 4);
+  assert.equal(getNextReviewDate("easy", 3, at(2026, 10, 31, 12), "2026-11-08"), "2026-11-04");
 });

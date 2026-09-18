@@ -48,8 +48,16 @@ export function toEase(value: unknown): Ease | null {
  *
  * `now` is injectable so the schedule can be tested against a fixed clock
  * rather than whatever day the suite happens to run on.
+ *
+ * `examDate` is the student's date for this pack, when they have set one. It
+ * can only ever shorten the interval the ladder picked — see `clampToExam`.
  */
-export function getNextReviewDate(ease: Ease, reviewCount: number, now: Date = new Date()): string {
+export function getNextReviewDate(
+  ease: Ease,
+  reviewCount: number,
+  now: Date = new Date(),
+  examDate?: string | null,
+): string {
   const next = new Date(now);
   let daysUntilReview = 1;
 
@@ -67,6 +75,8 @@ export function getNextReviewDate(ease: Ease, reviewCount: number, now: Date = n
     // Hard cards come back tomorrow
     daysUntilReview = 1;
   }
+
+  daysUntilReview = clampToExam(daysUntilReview, examDate, now);
 
   // setDate walks local calendar days, so a DST boundary inside the interval
   // doesn't shift the result — unlike adding milliseconds, which would.
@@ -101,15 +111,21 @@ export function getNextReviewDate(ease: Ease, reviewCount: number, now: Date = n
  * the scheduler needs it to mean: consecutive successful recalls. Rows written
  * before this fix carry inflated counts and will read as further along the
  * ladder than they are, until their first lapse resets them.
+ *
+ * `examDate` is optional and passed straight through to the ladder, where it
+ * can only shorten the interval. It does not touch `reviewCount`: an exam is a
+ * deadline, not evidence about how well the card is known, so a card rated easy
+ * the week of the exam still climbs a rung even though it comes back tomorrow.
  */
 export function gradeCard(
   ease: Ease,
   priorCount: number,
-  now: Date = new Date()
+  now: Date = new Date(),
+  examDate?: string | null
 ): { reviewCount: number; nextReview: string } {
   return {
     reviewCount: ease === "hard" ? 0 : priorCount + 1,
-    nextReview: getNextReviewDate(ease, priorCount, now),
+    nextReview: getNextReviewDate(ease, priorCount, now, examDate),
   };
 }
 
@@ -148,6 +164,49 @@ export function getDaysUntilExam(examDate: string, now: Date = new Date()): numb
 
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((exam.getTime() - today.getTime()) / 86_400_000);
+}
+
+/**
+ * `days` from the ladder, shortened so the card comes back before the exam.
+ *
+ * The ladder is written for a student with no deadline: rate four cards easy
+ * four times and they go thirty days away. Set an exam for a week on Friday and
+ * that is the same as deleting them — /review says "All caught up!" for the six
+ * days that actually decide the grade, on the one product whose promise is that
+ * it remembers for you. The student who most needs the cards is the one the
+ * schedule goes quiet on.
+ *
+ * Half the remaining days, floored, is the rule: it leaves room for at least
+ * one more sighting after this one, and it tightens on its own as the date
+ * approaches — ten days out is five, four days out is two, the day before is
+ * tomorrow. `Math.max(1, …)` is what keeps the last day from collapsing to
+ * `floor(1 / 2) === 0`, which would schedule the card for today, and today is
+ * already behind the session the student is sitting in.
+ *
+ * Three things it deliberately does not do:
+ *
+ * **It never lengthens.** `Math.min` only. A hard card is due tomorrow whatever
+ * the exam says, and an exam three months out must not push a new card past the
+ * three days the forgetting curve asks for.
+ *
+ * **A passed exam is the same as no exam.** A date stays set after the day goes
+ * by — `getDaysUntilExam` answers -4 for a student who still has the pack open —
+ * and clamping on a negative number would pin every card to tomorrow forever.
+ * The exam day itself (0) is the same: there is nothing left to schedule before.
+ *
+ * **Garbage is the same as no exam.** `getDaysUntilExam` answers 0 for anything
+ * `dayKey` can't read, so an unparseable column falls through the `left > 0`
+ * gate into today's behaviour rather than into a one-day interval.
+ */
+export function clampToExam(
+  days: number,
+  examDate?: string | null,
+  now: Date = new Date(),
+): number {
+  if (!examDate) return days;
+  const left = getDaysUntilExam(examDate, now);
+  if (left <= 0) return days;
+  return Math.min(days, Math.max(1, Math.floor(left / 2)));
 }
 
 /**

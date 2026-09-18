@@ -2,6 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
+import { readExamDates } from "@/lib/exam-dates";
 import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
 import { readStudyPacks } from "@/lib/study-packs";
 import { isSessionOutage } from "@/lib/supabase-errors";
@@ -36,6 +37,9 @@ export default function WeakSpotsPage() {
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Pack -> exam date, for the clamp in `gradeCard`. Its own state and not
+  // part of `loadFailed`: see `readExamDates`.
+  const [examDates, setExamDates] = useState<ReadonlyMap<number, string>>(new Map());
   const [reloadKey, setReloadKey] = useState(0);
   // Held here rather than inside the session, because the Retry below is
   // what destroys the session. See `useSessionWarnings`.
@@ -63,7 +67,7 @@ export default function WeakSpotsPage() {
       }
       setUserId(userData.user.id);
 
-      const [packsRes, progressRes] = await Promise.all([
+      const [packsRes, progressRes, exams] = await Promise.all([
         // Owned packs and joined ones — see lib/study-packs.ts. A weak card is
         // a rating joined to the pack that holds it, and the ratings below are
         // read for the whole account, so filtering this side to `user_id` meant
@@ -79,8 +83,16 @@ export default function WeakSpotsPage() {
             .eq("user_id", userData.user.id)
             .eq("ease", "hard"), "id",
         ),
+        // Last, and unlike the two above it this one cannot fail the load.
+        // A missing exam date costs a longer interval on cards that are on the
+        // list either way; it does not make the list wrong. `readExamDates`
+        // answers an empty Map rather than rejecting, which also keeps a
+        // dropped connection here from taking the whole `Promise.all` down.
+        readExamDates(supabase, userData.user.id),
       ]);
       if (!alive) return;
+
+      setExamDates(exams);
 
       // A failed read is an empty queue, and an empty queue here reads as
       // "no weak spots" — congratulating a student for having fixed nothing,
@@ -244,6 +256,7 @@ export default function WeakSpotsPage() {
           banner={sessionBanner}
           queueIncomplete={loadFailed}
           warnings={warnings}
+          examDates={examDates}
         />
       </main>
     </div>
