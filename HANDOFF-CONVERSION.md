@@ -99,6 +99,12 @@ nobody runs, and the feature it belongs to
 just quietly doesn't work. `tests/docs.test.ts` fails if a new one lands without
 being named here.
 
+One file sits outside that ordering on purpose. `db/pack-source-text.sql` is
+optional, it is not a numbered step, and nothing is waiting on it: the code that
+uses the column probes for it, finds it absent and behaves exactly as the app
+behaves today. Run it when you like, or never — see
+[the notes a pack was built from](#pack-source-text).
+
 ---
 
 <a id="public-profiles"></a>
@@ -1823,6 +1829,65 @@ If any of them *does* return rows before you run it, that's worth a look first �
 `exam_dates` has no "written at" column, so the file keeps the later exam date,
 and `card_progress` keeps the row that brings the card back soonest. Both are
 guesses about what you meant rather than records of it.
+
+---
+
+<a id="pack-source-text"></a>
+
+## Optional — `db/pack-source-text.sql` (nothing is waiting on it)
+
+**Safe to run at any time, including right now, including twice.** It is one
+`add column if not exists` on `packs`, it takes no lock worth the name, it
+changes no policy and it breaks nothing if you never run it. It is not numbered
+because no deploy and no feature is blocked on it.
+
+**What it is for.** A student pastes a lecture, `/api/generate` turns it into a
+title, a study guide, a dozen key concepts and some flashcards, and the lecture
+itself is dropped — the browser held it in a textarea and the textarea went with
+the tab. So `/api/quiz` writes ten questions about ten cards, and the tutor
+answers "what did the lecture say about X" out of what it knows about X in
+general. The cards are a lossy summary by construction: one idea per card, and
+the reason anybody pastes six thousand words is that there were more ideas in
+them than fit on cards. With this column both read the document instead.
+
+**What to paste.** The whole of
+[db/pack-source-text.sql](db/pack-source-text.sql), which is this plus a
+schema-cache reload and a verify query:
+
+```sql
+alter table public.packs add column if not exists source_text text;
+```
+
+**Why the app does not need it.** `lib/pack-source.ts` asks for the column,
+recognises the one error that means "no such column" — `42703`, or `PGRST204`
+from PostgREST's cached schema — remembers it for the life of the process and
+falls back to the behaviour the app has today. On a database without the column
+that costs one failed request per serverless instance and per browser tab, then
+nothing: no retries, no console line per request, and no word of it on screen.
+There is no new UI, no new error copy and no new dictionary key, because there
+is nothing for a student to be told.
+
+**The one thing to know before you decide when.** Packs that already exist gain
+nothing. The text was never stored, so there is nothing to backfill — a pack
+made before this runs reads as "no source notes", which is the same answer as
+"no column", which is the quiz and the tutor exactly as they work now. Only
+packs saved *after* it carry their notes. That is the argument for running it
+early rather than carefully: the sooner it is there, the more packs have a
+document behind them.
+
+**How to check.** Straight after, every row is null and that is correct:
+
+```sql
+select count(*) as packs, count(source_text) as with_notes from public.packs;
+```
+
+Build one pack from `/upload` or `/notes` and run it again — `with_notes` should
+be 1. If it stays 0, either the deploy carrying `lib/pack-source.ts` has not
+landed yet or PostgREST is still serving its old schema; `notify pgrst, 'reload
+schema';` is at the bottom of the file for the second case.
+
+**To undo it.** `alter table public.packs drop column source_text;`. The app
+goes back to the probe-and-fall-back path on its own, with no deploy.
 
 ---
 

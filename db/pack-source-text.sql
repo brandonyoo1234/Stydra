@@ -1,0 +1,62 @@
+-- Keep the notes a pack was built from. Safe to run at any time, and twice.
+-- Reversible: alter table public.packs drop column source_text;
+--
+-- A student pastes a lecture, /api/generate turns it into a title, a study
+-- guide, a dozen key concepts and some flashcards, and the lecture is then
+-- dropped: the browser held it in a textarea, the textarea went with the tab.
+-- Everything downstream therefore works from the cards, which are a lossy
+-- summary of the material by construction — one idea per card, and the reason
+-- the student pasted six thousand words is that there were more ideas in them
+-- than fit on cards.
+--
+-- So /api/quiz writes ten questions about ten cards, and the tutor answers
+-- "what did the lecture say about X" out of what it knows about X in general.
+-- With this column, both read the document instead.
+--
+-- `text`, not `varchar(n)`: the cap belongs in the application, where it is the
+-- same number /api/generate already accepts as `notes` — 80,000 characters,
+-- MAX_NOTES_CHARS in lib/notes-limits.ts — so what is stored is exactly what
+-- was generated from and never more. A length constraint here would be a
+-- second copy of that number, free to drift from it, and its failure mode is a
+-- refused write on a save the student has already been told succeeded.
+--
+-- Storage: text is TOASTed and compressed out of line above about 2KB, so a
+-- long lecture costs roughly a third of its characters and a pack row stays the
+-- size it is today. Nothing reads this column except lib/pack-source.ts, and it
+-- is never in a select the pack screens make, so no existing read gets heavier.
+--
+-- Nothing breaks if you never run it. lib/pack-source.ts asks for the column,
+-- recognises the one error that means "no such column" (`42703`, or `PGRST204`
+-- from PostgREST's cached schema), remembers it for the life of the process and
+-- behaves exactly as the app behaves today. On a database without the column
+-- that costs one failed request per serverless instance and per browser tab,
+-- then nothing, and no student ever sees a word about it.
+--
+-- One thing to know before you decide when: packs that already exist gain
+-- nothing. The text was never stored, so there is nothing to backfill — the
+-- grounding applies to packs saved after this runs, and every older pack keeps
+-- working from its cards exactly as it does now. Which is the argument for
+-- running it early rather than carefully: the sooner it is there, the more
+-- packs have notes behind them.
+
+alter table public.packs add column if not exists source_text text;
+
+-- Only the owner. `packs` already has row-level security and the app's own
+-- read goes through the service role with an explicit `user_id` filter
+-- (lib/pack-source.ts), so this adds no policy — the column inherits the
+-- table's, which is what we want: a member of a shared pack sees its cards and
+-- not the student's original document.
+
+-- PostgREST serves from a cached copy of the schema and answers PGRST204 until
+-- it reloads. Supabase reloads on DDL by itself; this is the belt to that pair
+-- of braces, and costs nothing if the reload already happened.
+notify pgrst, 'reload schema';
+
+-- Check afterwards. Immediately, every row is null and that is correct:
+--
+--   select count(*) as packs, count(source_text) as with_notes from public.packs;
+--
+-- Then build one pack from /upload or /notes and run it again — `with_notes`
+-- should be 1. If it stays 0, the deploy carrying lib/pack-source.ts has not
+-- landed, or PostgREST is still serving the old schema (run the notify above
+-- on its own).
