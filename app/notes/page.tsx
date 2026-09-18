@@ -25,6 +25,7 @@ import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
+import { saveSourceText } from "@/lib/pack-source";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
@@ -318,6 +319,13 @@ export default function LiveNotesPage() {
 
     setPackId(savedData.id);
     setSaved(true);
+    // The transcript this pack was generated from, kept so the quiz and the
+    // tutor can answer out of the lecture rather than out of its cards. From
+    // the ref for the reason `copyTranscript` reads it: a phrase the mic
+    // resolved during the save is part of what was generated from. Not
+    // awaited — `true` here is the student's "your notes are safe", and it is
+    // about the pack, which is already in. See lib/pack-source.ts.
+    void saveSourceText(supabase, savedData.id, userData.user.id, transcriptRef.current);
     return true;
   }
 
