@@ -12,7 +12,8 @@ import {
   yearlyPerMonthUsd, yearlySavingsPercent,
 } from "@/lib/plan";
 import {
-  DISCOUNT_PERCENT, YEARLY_AVAILABLE, managePlanUrl, paidPlanNamed, type Billing, type PaidPlan,
+  DISCOUNT_PERCENT, YEARLY_AVAILABLE, firstPaymentUsd, managePlanUrl, paidPlanNamed,
+  type Billing, type PaidPlan,
 } from "@/lib/checkout";
 import { launchPriceLabel, priceLabel } from "@/lib/launch-price";
 import { signupPath } from "@/lib/auth-intent";
@@ -24,6 +25,7 @@ import { NewTabLink } from "@/components/NewTabLink";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
+import { track } from "@/lib/pixel-boot";
 import { Icon } from "@/components/Icon";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
@@ -262,7 +264,23 @@ export default function UpgradePage() {
   const buy = (paid: PaidPlan, label: string, className: string) => (
     <>
       {signedOut ? (
-        <Link href={signupPath(`/upgrade?plan=${paid}`)} className={className}>{label}</Link>
+        // The one press on this page that says "yes, that one, at that price",
+        // and until now it produced no row at all: `initiate_checkout` is
+        // fired inside CheckoutLink, which this branch never reaches, so the
+        // strongest intent signal the product can generate was invisible on
+        // the only page an advert would point at. `checkout_intent` is a name
+        // Meta is never told, because a press is not a payment. It is dark
+        // until db/funnel-events.sql is re-run — the row is refused and
+        // dropped — and fire-and-forget either way: `track` swallows its own
+        // failures, so a refused event cannot cost the visitor the signup they
+        // just pressed towards.
+        <Link
+          href={signupPath(`/upgrade?plan=${paid}`)}
+          className={className}
+          onClick={() => track("checkout_intent", { value: firstPaymentUsd(listPriceUsd(paid, billing)), currency: "USD" })}
+        >
+          {label}
+        </Link>
       ) : (
         <CheckoutLink plan={paid} userId={userId} email={email} billing={billing} className={className}>
           {label}

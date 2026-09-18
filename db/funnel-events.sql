@@ -49,7 +49,13 @@ create table if not exists funnel_events (
     'page_view', 'view_content', 'lead', 'complete_registration',
     'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
     'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
-    'share_created', 'share_saved', 'first_study', 'return_visit'
+    'share_created', 'share_saved', 'first_study', 'return_visit',
+    -- The signed-out press of a buy button on /upgrade. Not initiate_checkout:
+    -- no form opened, and that name is relayed to Meta as a conversion. Not
+    -- upgrade_shown either, which is the denominator this would be measured
+    -- against. Until this statement is re-run the client fires it and the
+    -- constraint refuses it, which costs a 204 and nothing else.
+    'checkout_intent'
   )),
 
   -- The same uuid the browser's pixel call used, so Meta can fold the two
@@ -115,7 +121,8 @@ alter table funnel_events add constraint funnel_events_event_check check (event 
   'page_view', 'view_content', 'lead', 'complete_registration',
   'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
   'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
-  'share_created', 'share_saved', 'first_study', 'return_visit'
+  'share_created', 'share_saved', 'first_study', 'return_visit',
+  'checkout_intent'
 ));
 
 -- Every rate query is "count of event X in a window", and every drill-down

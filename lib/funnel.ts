@@ -68,6 +68,20 @@ import { isInAppBrowser } from "./webview";
  * advert that created the account six weeks ago would make every return look
  * like Meta's. lib/return-visit.ts spells all seven fields explicitly for
  * that reason — see the note there.
+ *
+ * `checkout_intent` is the newest and is DARK until db/funnel-events.sql is
+ * re-run: the CHECK constraint in production does not know the name yet, so
+ * every row is refused and /api/events drops it with a 204. That is the whole
+ * cost, and it is deliberate. The alternative was to overload a name the
+ * constraint already accepts, and both candidates were worse than silence:
+ * `initiate_checkout` and `view_content` are relayed to Meta as conversions
+ * that did not happen, and `upgrade_shown` is the denominator the pricing
+ * page's own shown→checkout rate is measured against — firing a second one on
+ * a click would change the meaning of every query already written against it.
+ * An uncounted event is a gap; a miscounted one is a wrong answer. It is kept
+ * out of CAPI_EVENTS and PIXEL_EVENTS on purpose: pressing a buy button while
+ * signed out is intent, not a checkout, and an ad account told otherwise
+ * optimises towards a payment nobody made.
  */
 export type FunnelEvent =
   | "page_view"
@@ -85,7 +99,8 @@ export type FunnelEvent =
   | "share_created"
   | "share_saved"
   | "first_study"
-  | "return_visit";
+  | "return_visit"
+  | "checkout_intent";
 
 export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "page_view",
@@ -104,6 +119,7 @@ export const FUNNEL_EVENTS: readonly FunnelEvent[] = [
   "share_saved",
   "first_study",
   "return_visit",
+  "checkout_intent",
 ];
 
 /**

@@ -9,6 +9,7 @@ import { nudgeApplies, nudgeShows, nudgeThreshold } from "@/lib/upgrade-nudge";
 import { PLAN_CARDS } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
@@ -156,6 +157,8 @@ export default function UpgradeNudge({
   // screen rather than one per component that happens to hold a price.
   useFunnelOnce("upgrade_shown", shows && !reported, { userId: userId ?? undefined });
 
+  const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
+
   if (!shows) return null;
 
   return (
@@ -188,7 +191,10 @@ export default function UpgradeNudge({
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <CheckoutLink plan="pro" userId={userId} email={email}
               className="btn-glow inline-flex items-center gap-2 px-4 py-2 text-sm">
-              {t("nudge.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
+              {/* What the checkout this opens will actually charge. The
+                  recurring price is in the trust block below, which is
+                  already on this card. */}
+              {first ? t("nudge.ctaFirst", { first }) : t("nudge.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
             </CheckoutLink>
             <button onClick={dismiss} className="relative tap text-sm font-medium transition hover:underline"
               style={{ color: S.muted }}>
@@ -199,7 +205,7 @@ export default function UpgradeNudge({
               never opened /upgrade buys from. The refund, the processor and
               the discount are that page's answers to the three things asked
               at a card form; this is the same answers, at the button. */}
-          <CheckoutTrust />
+          <CheckoutTrust plan="pro" />
         </div>
       </div>
     </div>

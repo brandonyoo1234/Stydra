@@ -4,6 +4,7 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { lastFreePackShows, nudgeTimingConfigured } from "@/lib/upgrade-nudge";
 
@@ -46,6 +47,8 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
   // renders that showed a price and not the mounts that might have.
   useFunnelOnce("upgrade_shown", shows, { userId: userId ?? undefined });
 
+  const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
+
   if (!shows) return null;
 
   return (
@@ -55,13 +58,13 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
         <CheckoutLink plan="pro" userId={userId} email={email}
           className="relative tap font-medium underline underline-offset-4"
           style={{ color: S.primary }}>
-          {t("nudge.cta")}
+          {first ? t("nudge.ctaFirst", { first }) : t("nudge.cta")}
         </CheckoutLink>
       </p>
       {/* A sibling of the sentence, not part of it: the trust block is three
           paragraphs of its own, and a `<div>` inside a `<p>` closes the `<p>`
           in every browser's parser. */}
-      <CheckoutTrust className="mt-2" />
+      <CheckoutTrust plan="pro" className="mt-2" />
     </>
   );
 }
