@@ -33,6 +33,7 @@ import { routesOnDisk, sources } from "./source-scan";
 import { safeInternalPath, signInHref } from "../lib/safe-path";
 import { uploadModeFrom } from "../lib/upload-mode";
 import { PUBLIC_PAGES } from "../lib/public-pages";
+import { LIBRARY_LISTED, LIBRARY_PATH } from "../lib/public-library";
 import { PROTECTED_ROUTES, needsSession } from "../lib/protected-routes";
 import { withoutComments } from "./strip-comments";
 import { DEFAULT_LOCALE, LOCALES, localeHomePath } from "../lib/i18n/config";
@@ -157,6 +158,14 @@ test("every search landing page is in the sitemap it is checked against", () => 
     .map(([rel]) => `/${rel.slice("app/".length, -"/page.tsx".length)}`);
   assert.ok(landing.length >= 3, `only found ${landing.length} search landing pages — the scan is wrong`);
   for (const p of landing) {
+    // /library is the one page here whose contents are a list that can be
+    // empty, and an empty page in the sitemap is Search Console's soft 404. So
+    // the rule for it is the same rule conditioned: submitted exactly when it
+    // has something to list. lib/public-library.ts is why that list is empty.
+    if (p === LIBRARY_PATH) {
+      assert.equal(paths.has(p), LIBRARY_LISTED, `${p} is submitted iff it lists something`);
+      continue;
+    }
     assert.ok(paths.has(p), `${p} is not submitted for crawling`);
   }
 });
@@ -224,6 +233,10 @@ test("every screen that isn't deliberately public is behind the gate", () => {
     "/vs/turbolearn", // the comparison pages
     "/vs/anki",
     "/vs/solvely",
+    // The public shelf of curated packs. Public to read by definition — it is
+    // a page for a stranger who has never heard of this product — and it never
+    // shows anything a signed-out visitor could not already open.
+    "/library",
     "/share/[share_id]", // a shared pack
     "/invite/[token]", // a friend's invite
     // The translated landing pages. Built from LOCALES rather than typed out:
