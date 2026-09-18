@@ -1,0 +1,153 @@
+# Area G — GROWTH. Wave 3.
+
+Branch `million/w3-G`, one commit `c762e8f`, worktree
+`/Users/brandon/memora/.claude/worktrees/w3-G`. Not pushed, not merged.
+Base `origin/main` f77c5b0. Nothing outside the worktree was touched except
+this file.
+
+G2 (the invite page hides the goods): done - The panel that drew four ticks —
+    full access, your own progress, AI quiz mode, synced updates — now draws
+    the first three cards of the actual pack, question and answer both, headed
+    "The first 3 cards" with "and 21 more cards" under them, and the four
+    promises compressed to one line ("Joining gives you the whole pack — study
+    guide, AI quiz, and your own progress, tracked separately"). A reader who
+    recognises the subject now knows in one glance whether this is their
+    module. The cards come from `previewCards` on the GET body, sliced in
+    `app/api/invite/[token]/route.ts` and not on the screen: an invite token is
+    a bearer credential, so a cap applied by a client is not a cap. `const
+    PREVIEW_CARDS = 3` and `openingCards()` walks the stored array from the
+    front and breaks at the cap, so a 500-card pack coerces three cards, not
+    500.
+
+G2 (signed-out reader pushed to the log-in form): done - The one button said
+    "Sign in to join" and `router.push(signInHref(...))` landed a stranger on
+    "Welcome back", asking somebody who heard of Stydra ninety seconds ago in a
+    group chat for a password they never set. The signed-out arm is now a
+    `<Link href={signupPath("/invite/<token>")}>` labelled "Create a free
+    account", with the returning classmate's own door under it as a small
+    secondary link to `signInHref` labelled `auth.haveAccount` — the sentence
+    /auth already uses for this swap in ten languages, so no eleventh key was
+    minted. Both carry the invite path back, so the reader lands on this pack.
+    NOT done as the same `router.push` with `?mode=signup` on it: a handler
+    that decides for itself which of /auth's two jobs the reader came for is
+    the app making a claim about somebody who pressed nothing that said so,
+    and `tests/auth-label-matches-intent.test.ts` refuses exactly that. The 401
+    branch still pushes `signInHref` — a lapsed session is evidence of an
+    account.
+
+G2 (`invite.signInToJoin` becomes a join-and-create label): done - Renamed to
+    `invite.joinFree` and rewritten in all ten locales: "Create a free
+    account", es "Crea una cuenta gratis", fr "Créer un compte gratuit"
+    (infinitive, per `tests/i18n.test.ts`), pt "Cria uma conta grátis", de
+    "Kostenloses Konto erstellen", hi "मुफ़्त खाता बनाएँ", zh "创建免费账户",
+    ja "無料アカウントを作成", ko "무료 계정 만들기", si "නොමිලේ ගිණුමක් සාදන්න".
+    `invite.redirectNote` reworded to promise the return trip.
+
+Dictionaries: done, NET ZERO - Five leaves out (`whatYouGet`, `perkAccess`,
+    `perkProgress`, `perkQuiz`, `perkSync`), five in (`previewCount` and
+    `previewMore` as {one, other}, `previewRest`), `signInToJoin` renamed.
+    **`en.ts` is still 1,474 leaves**, so the parity line at
+    `HANDOFF-CONVERSION.md:2154` needs no edit and `tests/docs.test.ts` is
+    green on this branch — unlike w3-M (1,481) and w3-U (1,475). The
+    integrator's recomputed number should not move on my account. No numeral
+    is spelled into any value; both plural keys send `{count}` and are in
+    `tests/fallback-grammar.test.ts`'s list (47, was 45). zh/ja/ko carry `other`
+    only, per the plural convention.
+
+Stale comments naming the deleted keys: skipped - `lib/study-packs.ts:9`,
+    `lib/study-packs.ts:101` and `tests/shared-pickers.test.ts:4` still mention
+    `growth.invite.perkProgress` / `perkQuiz` in prose. All three are comments,
+    `withoutComments` means no test reads them, and both files are shared
+    infrastructure that another Wave 3 area may be holding this hour. A
+    one-word doc fix is not worth a three-way conflict. Whoever next edits
+    those files should drop the two names.
+
+## What an unauthenticated holder of a leaked token can now see
+
+Before: the pack **title** and a **card count**. After: the title, the count,
+and the **question and answer of up to the first three cards** the pack
+contains (the first three that survive `coerceCard`; a pack of fewer than three
+sends what it has, and a pack of none sends an empty array and the panel does
+not render). Nothing else — no card beyond the third ever leaves the route, no
+`flashcards` field is on the body, and `standing`, `expires_at` and the owner
+check are unchanged. The token still expires on its own schedule and a revoked
+or expired token answers as it did before.
+
+The **link-preview head is deliberately excluded**. `app/invite/[token]/layout.tsx`
+still takes only `title` and `cardCount` off the body and its docblock now says
+why: an unfurl is cached, quoted and forwarded by Facebook, X, KakaoTalk and
+Discord, so a card that landed in one would still be travelling after the
+invite expired. A body a reader fetched is a different exposure from a card
+sitting in a chat thread's cache.
+
+## The read cost, said plainly
+
+GET now selects `title, flashcards, user_id` where it used to select the title
+and a generated count column via `readCounted`. That is the exact read
+`lib/pack-counts.ts` was introduced to remove from this route, and it is now
+made on the service role for an anonymous link holder. It is one query either
+way — `storedCardCount` takes the count off the array that arrived — but the
+row is bigger, and how much bigger is the size of the pack. This is a
+deliberate trade for the three cards, not an oversight: I could not send a
+sample without reading the column the sample comes from. POST is untouched and
+still selects `user_id` alone, so joining costs what it always did.
+`tests/invite-expiry.test.ts` keeps `COUNT_SLOT` armed for the day some verb on
+this route wants the count without the cards again.
+
+No `OWNER ITEM`. No migration, no new column, no new env var, no new API error
+code — `PACK_COLUMNS.render` names only columns that exist today, and nothing
+in this branch is inert or waiting on anybody.
+
+## Gate, run from inside the worktree
+
+- `npx tsc --noEmit` — 0 errors
+- `npm run build` — ✓ Compiled successfully, 76/76 static pages
+- `npx eslint app components lib scripts tests` — silent, exit 0
+- `npm test` — **fail 0 / pass 5,083**
+
+Fully green, `tests/docs.test.ts` included. If the merged branch goes red on
+the parity line, it is M's seven keys or U's one, not mine.
+
+## Tests changed, and why each is a move and not a workaround
+
+Ten test files are in the commit. Five of them are guards that had to learn the
+new shape:
+
+1. `tests/pack-counts.test.ts` — the invite route left `countedReads()` and
+   joined `WANTS_THE_CARDS`. The new test asserts the cap is a **stop**, not a
+   slice: `openingCards` must `break` at `PREVIEW_CARDS`, the constant must be
+   1..5, and `cardCount` must still be the whole pack.
+2. `tests/invite-expiry.test.ts` — its column-list parser required an arrow
+   function, which the old lists only used because one was a function of the
+   count column's name. The arrow is optional now; nothing else relaxed.
+3. `tests/sign-in-return.test.ts` — two floors drop, 26→25 navigations and 9→8
+   to sign-in. A `router.push` becoming a labelled link is the one legitimate
+   reason those go down, and the note in the file says so.
+4. `tests/signup-last-mile.test.ts` — now accepts `signupPath(` as a control
+   that carries the invite back, because it is the press this screen exists to
+   earn.
+5. `tests/auth-label-matches-intent.test.ts` — the `signInToJoin` login
+   assertion is replaced by `labelIntent(["Create a free account"]) ===
+   "signup"`. It is the shortest label in the app that must read as signup.
+
+Two more were **fixtures answering a read the route no longer makes**:
+`tests/token-outage.test.ts` and `tests/invite-standing-is-known.test.ts` both
+stubbed `packs: { card_count: 24 }` with no cards. Both now hold a real 24-card
+deck, and token-outage's test is renamed to what it is actually about — a
+sample goes out, the column never does — asserting `cardCount === 24`,
+`flashcards === undefined`, `previewCards.length === 3`, and that the first one
+is the first card of the deck.
+
+The remaining three are bookkeeping: `tests/dictionary-keys.test.ts` (the perk
+row leaves `COMPUTED`), `tests/fallback-grammar.test.ts` (47), and
+`tests/invite-preview.test.ts`, which gains a guard that the **layout** still
+destructures only `{ title, cardCount }` and never mentions `previewCards` —
+that is the exposure decision above, written down as a test so a later edit has
+to argue with it.
+
+## Not touched, on purpose
+
+`app/pack/[id]/page.tsx` and `app/share/[share_id]/SharePackView.tsx` — read
+the second one for its card-panel pattern and copied the shape, changed
+neither. `.claude/million/owner-items.md` — not edited, as instructed.
+`HANDOFF-CONVERSION.md` — not edited at all, parity line or otherwise.
