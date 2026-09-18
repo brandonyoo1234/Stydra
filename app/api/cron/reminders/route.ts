@@ -390,10 +390,20 @@ export async function GET(req: Request) {
   // Everyone with cards due, plus everyone who holds a pack — the second half
   // is for the push pass, whose streak-at-risk message is by definition about
   // students with *nothing* due tonight, and so about people the first half
-  // never covered. It cannot change an email: the only two readers of this map
-  // in the loop below are `dormantVerdict` and `streakFromDays`, both asked
-  // only of students who are in `due` already, whose entries are identical
-  // either way. One more chunked read of a table this job already reads.
+  // never covered. One more chunked read of a table this job already reads.
+  //
+  // It cannot change who gets an email, and it is worth saying exactly why,
+  // because the honest version is narrower than "the map only grew". Two lines
+  // in the loop below read it. `dormantVerdict` is the one that can hold a
+  // send back, and it is asked only of a student who is neither a starter nor
+  // a no-pack nudge — which is to say only of a student with cards due, who
+  // was in `due.keys()` before this line changed and whose entry is byte for
+  // byte the one they had. `streakFromDays` is now asked of starters too, and
+  // some of them will answer with a real streak where they answered zero
+  // yesterday; it reaches nothing, because the only send that carries `streak`
+  // is the plain due reminder, and a starter never takes that branch. The one
+  // place the new number is visible at all is the `streak` field of a `dryRun`
+  // listing — a diagnostic printed on a run that sends nothing.
   const studyDays = await studyDaysFor(admin, [...new Set([...due.keys(), ...dueRead.holders])]);
   // Only students with something due can get the subject line this feeds, so
   // an empty map is a run where nobody has an exam booked, not a broken read.
