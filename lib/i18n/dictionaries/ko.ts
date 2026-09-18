@@ -1056,6 +1056,7 @@ const ko: Dictionary = {
     billingYearly: "연 결제",
     yearlyNote: "일 년에 한 번 {total} 결제 — {percent}% 절약",
     freeStrip: "현재 무료 플랜입니다: 월 {packs}개의 학습 팩, 팩당 플래시카드 {cards}장.",
+    freeStripOut: "무료 플랜: 월 {packs}개의 학습 팩, 팩당 플래시카드 {cards}장. 첫 팩은 {first}장입니다.",
     payer: {
       copy: "결제 링크 복사",
       copied: "결제 링크를 복사했습니다",

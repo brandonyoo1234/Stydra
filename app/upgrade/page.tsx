@@ -207,6 +207,12 @@ export default function UpgradePage() {
   // an offer at all. The standing price is true of everyone.
   const proFirst = launchPriceLabel(proUsd, proLabel);
   const proCta = proFirst ? `${t("landing.pricing.proCta")} · ${proFirst}` : t("landing.pricing.proCta");
+  // Max's card announces a first-month price too, so its button carries the
+  // same number Pro's does. A discount stated on one card and withheld from
+  // the button beside it reads as the smaller of the two offers.
+  const maxLabel = t("landing.pricing.priceMax");
+  const maxFirst = launchPriceLabel(PRICE_USD.max, maxLabel);
+  const maxCta = maxFirst ? `${t("landing.pricing.maxCta")} · ${maxFirst}` : t("landing.pricing.maxCta");
 
   /**
    * Which card wears the highlighted panel: the one the link asked for, and
@@ -429,8 +435,17 @@ export default function UpgradePage() {
       key: "free", usd: PRICE_USD.free,
       name: t("landing.pricing.freeName"), price: t("landing.pricing.priceFree"),
       period: t("landing.pricing.forever"), desc: t("landing.pricing.freeDesc"),
-      features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5"), t("landing.pricing.freeF6")],
+      features: [t("landing.pricing.freeF1"), t("landing.pricing.freeF2"), t("landing.pricing.freeF3"), t("landing.pricing.freeF4"), t("landing.pricing.freeF5"), t("landing.pricing.freeF6"), t("landing.pricing.freeF7"), t("landing.pricing.freeF8")],
       highlight: false, paid: false,
+      // The money page owes Free the same account of itself that "/" and
+      // /terms give, or the reader discovers on the terms page that Free was
+      // better than the page selling against it said. The first-pack rule
+      // belongs here most of all: it is the one Free fact that argues for Pro.
+      note: (
+        <p className="tnum mt-1.5 text-xs" style={{ color: S.muted }}>
+          {t("landing.pricing.freeFirstPack", { cards: PLAN_CARDS.pro })}
+        </p>
+      ),
       order: "order-3 sm:order-none", display: "hidden sm:flex",
       cta: <>{plan === "free" && currentPill}</>,
     },
@@ -465,7 +480,7 @@ export default function UpgradePage() {
         <>
           {plan === "max" && currentPill}
           {!signedOut && plan === null && skeleton(t("landing.pricing.maxCta"), t("landing.pricing.priceMax"), false)}
-          {(signedOut || plan === "free") && buy("max", t("landing.pricing.maxCta"), ghostClass)}
+          {(signedOut || plan === "free") && buy("max", maxCta, ghostClass)}
           {/* Anybody already paying goes through the portal, which prorates
               what they've already paid — a second checkout charges twice for
               overlapping months. Same rule as the home toolkit and the walls.
@@ -504,10 +519,20 @@ export default function UpgradePage() {
             {t("review.dashboardNav")}
           </Link>
         )}
+        {/* This page's one nav action used to be "Sign in", which lands on
+            "Welcome back" — written for somebody who has been here before.
+            Since Wave 1 the reader may never have had an account, and the
+            buttons below all send them to signup, so the nav agrees with them
+            and keeps sign-in beside it for the returning payer. */}
         {signedOut && (
-          <Link href={signInHref("/upgrade")} className="btn-ghost px-4 py-2 text-sm">
-            {t("common.signIn")}
-          </Link>
+          <>
+            <Link href={signInHref("/upgrade")} className="btn-ghost px-4 py-2 text-sm">
+              {t("common.signIn")}
+            </Link>
+            <Link href={signupPath("/upgrade")} className="btn-ghost px-4 py-2 text-sm">
+              {t("share.signUpFree")}
+            </Link>
+          </>
         )}
       </nav>
 
@@ -586,9 +611,18 @@ export default function UpgradePage() {
               on a 600px-tall screen is a page of scrolling between Max and the
               end; what the line has to say is the quota they are up against,
               in the plan tables' own numbers. */}
-          {plan === "free" && (
+          {/* The stranger gets the same line, in the third person. Wave 1
+              opened this page to people with no account, and the two halves of
+              the phone layout disagreed about them: the Free card is display-
+              gated off below 640px because this strip was meant to cover it,
+              but the strip only ever rendered for a signed-in free user. A
+              signed-out phone got neither, and then read "Everything in Free,
+              plus:" with no Free anywhere on the page. */}
+          {(plan === "free" || signedOut) && (
             <p className="tnum sm:hidden order-3 rounded-lg px-4 py-3 text-center text-sm" style={{ border: LINE, color: S.muted }}>
-              {t("upgrade.freeStrip", { packs: PLAN_PACK_QUOTA.free, cards: PLAN_CARDS.free })}
+              {signedOut
+                ? t("upgrade.freeStripOut", { packs: PLAN_PACK_QUOTA.free, cards: PLAN_CARDS.free, first: PLAN_CARDS.pro })
+                : t("upgrade.freeStrip", { packs: PLAN_PACK_QUOTA.free, cards: PLAN_CARDS.free })}
             </p>
           )}
         </div>

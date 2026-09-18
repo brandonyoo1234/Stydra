@@ -939,6 +939,7 @@ const ja: Dictionary = {
     billingYearly: "年払い",
     yearlyNote: "年に一度 {total} のお支払い——{percent}% お得",
     freeStrip: "現在は無料プランです：月に{packs}つの学習パック、1パック{cards}枚のカード。",
+    freeStripOut: "無料プラン：月に{packs}つの学習パック、1パック{cards}枚のカード。最初のパックは{first}枚。",
     payer: {
       copy: "支払いリンクをコピー",
       copied: "支払いリンクをコピーしました",

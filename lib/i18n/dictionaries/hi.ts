@@ -961,6 +961,7 @@ const hi: Dictionary = {
     billingYearly: "सालाना",
     yearlyNote: "{total}, साल में एक बार — {percent}% की बचत",
     freeStrip: "आप मुफ़्त प्लान पर हैं: महीने में {packs} स्टडी पैक, हर पैक में {cards} फ़्लैशकार्ड।",
+    freeStripOut: "मुफ़्त प्लान: महीने में {packs} स्टडी पैक, हर पैक में {cards} फ़्लैशकार्ड — और आपका पहला पैक {first} कार्ड का होता है।",
     payer: {
       copy: "भुगतान लिंक कॉपी करें",
       copied: "भुगतान लिंक कॉपी हो गया",

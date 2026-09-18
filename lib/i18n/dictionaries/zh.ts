@@ -937,6 +937,7 @@ const zh: Dictionary = {
     billingYearly: "按年",
     yearlyNote: "{total}，每年支付一次——省 {percent}%",
     freeStrip: "你正在使用免费方案：每月 {packs} 个学习包，每包 {cards} 张卡片。",
+    freeStripOut: "免费方案：每月 {packs} 个学习包，每包 {cards} 张卡片；第一个学习包有 {first} 张。",
     payer: {
       copy: "复制付款链接",
       copied: "已复制付款链接",
