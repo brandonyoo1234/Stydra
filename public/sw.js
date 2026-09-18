@@ -165,3 +165,125 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+/*
+ * Push.
+ *
+ * Everything below is independent of the caching above — a push arrives with
+ * no page open and no fetch in flight, and none of the cache helpers are
+ * involved. It is here rather than in its own worker because a scope may only
+ * have one, and /sw.js is the one this app registers.
+ *
+ * The rule the browser enforces: a push event MUST show a notification. Chrome
+ * and Firefox both surface a "this site sent a background push" system
+ * notification when one doesn't, and repeat offences cost the site its
+ * permission. So every path out of the handler ends in showNotification,
+ * including the ones where the payload was unreadable.
+ */
+const PUSH_FALLBACK = {
+  title: "Stydra",
+  body: "Your cards are ready",
+  url: "/review",
+};
+
+/** The payload, or the fallback — never a throw, and never nothing shown. */
+function pushPayload(event) {
+  let data = null;
+  try {
+    data = event.data ? event.data.json() : null;
+  } catch {
+    // Not JSON. An old client, a test ping from a push service console, or a
+    // future payload shape; all of them still owe the user a notification.
+    data = null;
+  }
+  const d = data && typeof data === "object" ? data : {};
+  return {
+    title: typeof d.title === "string" && d.title ? d.title : PUSH_FALLBACK.title,
+    body: typeof d.body === "string" && d.body ? d.body : PUSH_FALLBACK.body,
+    url: typeof d.url === "string" && d.url ? d.url : PUSH_FALLBACK.url,
+    // A tag collapses yesterday's unread reminder into today's rather than
+    // stacking a column of them on the lock screen.
+    tag: typeof d.tag === "string" && d.tag ? d.tag : "stydra-reminder",
+  };
+}
+
+self.addEventListener("push", (event) => {
+  const p = pushPayload(event);
+  event.waitUntil(
+    self.registration.showNotification(p.title, {
+      body: p.body,
+      tag: p.tag,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { url: p.url },
+    }),
+  );
+});
+
+/** Same-origin only: the URL comes off the wire, and this opens it. */
+function clickTarget(notification) {
+  const data = notification && notification.data;
+  // A string or nothing. `new URL(42, origin)` is a valid same-origin "/42",
+  // which is a page this app does not have — the fallback is the honest answer
+  // for anything that isn't a URL.
+  const raw = data && typeof data.url === "string" && data.url ? data.url : PUSH_FALLBACK.url;
+  try {
+    const u = new URL(raw, self.location.origin);
+    return u.origin === self.location.origin ? u.href : new URL(PUSH_FALLBACK.url, self.location.origin).href;
+  } catch {
+    return new URL(PUSH_FALLBACK.url, self.location.origin).href;
+  }
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const href = clickTarget(event.notification);
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((list) => {
+        // Reuse a tab the student already has open rather than stacking a new
+        // one on every reminder — and navigate it, because a focused tab
+        // sitting on /dashboard is not the review they just tapped.
+        for (const client of list) {
+          if (client.url === href && "focus" in client) return client.focus();
+        }
+        const open = list.find((c) => "focus" in c);
+        if (open && "navigate" in open) {
+          return open.navigate(href).then((c) => (c && c.focus ? c.focus() : c));
+        }
+        return self.clients.openWindow(href);
+      })
+      .catch(() => self.clients.openWindow(href)),
+  );
+});
+
+/*
+ * The push service rotated this subscription out from under us.
+ *
+ * The new subscription has to reach the server, and this worker cannot send
+ * it: /api/push/subscribe authenticates on a bearer token that lives in the
+ * page, not here. So re-subscribe (which is the half only the worker can do)
+ * and tell any open page to POST it. With no page open — the usual case, since
+ * this fires in the background — nothing is lost: lib/push-client.ts compares
+ * the live endpoint against the last one it posted every time the app opens,
+ * and re-posts on a mismatch.
+ */
+self.addEventListener("pushsubscriptionchange", (event) => {
+  const old = event.oldSubscription;
+  const options = (old && old.options) || null;
+  event.waitUntil(
+    (options
+      ? self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: options.applicationServerKey,
+        })
+      : Promise.resolve(null)
+    )
+      .then(() => self.clients.matchAll({ type: "window", includeUncontrolled: true }))
+      .then((list) => {
+        for (const client of list) client.postMessage({ type: "stydra-push-resubscribe" });
+      })
+      .catch(() => {}),
+  );
+});

@@ -55,6 +55,10 @@ const hi: Dictionary = {
     getTheApp: "ऐप पाएँ",
     iosHint: "शेयर पर टैप करें, फिर “Add to Home Screen” चुनें।",
     installHint: "Stydra को अपनी होम स्क्रीन पर जोड़ें — आपके बकाया कार्ड बस एक टैप दूर होंगे।",
+    remindMe: "दोहराने की याद दिलाएँ",
+    remindersOn: "रिमाइंडर चालू",
+    remindNotNow: "अभी नहीं",
+    remindBlocked: "आपके ब्राउज़र की सेटिंग में नोटिफ़िकेशन ब्लॉक हैं।",
     install: "इंस्टॉल करें",
   },
   nav: {
@@ -1559,6 +1563,10 @@ const hi: Dictionary = {
     noPackLine: "नोट्स का एक पन्ना चिपकाइए या उसकी फ़ोटो खींचिए, और Stydra कार्ड बनाकर रिवीज़न भी शेड्यूल कर देगा।",
     noPackCta: "पहला पैक बनाएँ →",
     noPackWhy: "यह मेल एक ही बार आता है, क्योंकि आपने Stydra पर साइन अप किया है पर अभी तक कोई पैक नहीं बनाया।",
+    pushDueBody: "अभी पाँच मिनट दीजिए और ये पक्के हो जाएँगे।",
+    pushStreakTitle: "आपकी {streak} दिन की लय आज रात टूट जाएगी",
+    pushStreakBody: "एक छोटा दोहराव इसे बचा लेगा।",
+    pushNoPackBody: "नोट्स का एक पन्ना चिपकाइए, कार्ड Stydra बना देगा।",
   },
   unsub: {
     invalidTitle: "अमान्य लिंक",

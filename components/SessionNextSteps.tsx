@@ -5,6 +5,7 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
 import { NewTabLink } from "@/components/NewTabLink";
+import { PushAsk } from "@/components/PushAsk";
 import { formatDate } from "@/lib/i18n/format";
 import { dateFromKey } from "@/lib/dates";
 import type { Locale } from "@/lib/i18n/config";
@@ -35,6 +36,7 @@ import type { ScheduledReview } from "@/lib/next-review";
  * about Supabase.
  */
 export function SessionNextSteps({
+  userId,
   packId,
   packTitle,
   next,
@@ -42,6 +44,8 @@ export function SessionNextSteps({
   onSaveExam,
   className,
 }: {
+  /** Whose reminders these would be — see components/PushAsk. */
+  userId: string | null;
   packId: number;
   /** For the calendar event's title, so it doesn't read "Review:" in a diary. */
   packTitle: string;
@@ -172,6 +176,13 @@ export function SessionNextSteps({
           )}
         </div>
       )}
+
+      {/* The reminder offer, under the calendar links and for the same reason
+          they are here: this is the moment a student has a next review and no
+          way to hear about it. A calendar event is a string that works today;
+          push is the channel that survives the tab being closed, and asking
+          anywhere earlier spends the one permission prompt this app gets. */}
+      <PushAsk userId={userId} className="mt-3" />
 
       {iosHint && (
         <p className="mt-3 text-xs" style={{ color: S.muted }}>

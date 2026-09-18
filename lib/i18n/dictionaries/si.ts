@@ -58,6 +58,10 @@ const si: Dictionary = {
     getTheApp: "යෙදුම ලබාගන්න",
     iosHint: "Share ඔබා, පසුව “Add to Home Screen” තෝරන්න.",
     installHint: "Stydra ඔබේ මුල් තිරයට එක් කරන්න — නියමිත කාඩ්පත් එක් ස්පර්ශයකින් විවෘත වේ.",
+    remindMe: "මතක් කරන්න කියන්න",
+    remindersOn: "මතක් කිරීම් ක්‍රියාත්මකයි",
+    remindNotNow: "දැන් නොවේ",
+    remindBlocked: "ඔබේ බ්‍රව්සර සැකසුම්වල දැනුම්දීම් අවහිර කර ඇත.",
     install: "ස්ථාපනය කරන්න",
   },
   nav: {
@@ -1571,6 +1575,10 @@ const si: Dictionary = {
     noPackLine: "සටහන් පිටුවක් අලවන්න, නැත්නම් ඡායාරූපයක් ගන්න — Stydra කාඩ්පත් හදලා පුනරීක්ෂණ කාලසටහනත් හදනවා.",
     noPackCta: "පළමු පැකේජය හදන්න →",
     noPackWhy: "මෙය ලැබෙන්නේ එක් වරයි, ඔබ Stydra හි ලියාපදිංචි වී තවම පැකේජයක් සාදා නැති නිසා.",
+    pushDueBody: "දැන් මිනිත්තු පහක් දුන්නොත් ඒවා හොඳින් මතක තියෙනවා.",
+    pushStreakTitle: "ඔබේ දින {streak} අඛණ්ඩතාව අද රෑ නැවතේ",
+    pushStreakBody: "කෙටි පුනරීක්ෂණයක් එය රැක ගනී.",
+    pushNoPackBody: "සටහන් පිටුවක් අලවන්න — කාඩ්පත් Stydra ලියයි.",
   },
   unsub: {
     invalidTitle: "වලංගු නොවන සබැඳියක්",

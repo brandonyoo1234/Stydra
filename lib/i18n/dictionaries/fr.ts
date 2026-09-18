@@ -58,6 +58,10 @@ const fr: Dictionary = {
     getTheApp: "Obtenir l’application",
     iosHint: "Touchez Partager, puis « Sur l’écran d’accueil ».",
     installHint: "Ajoutez Stydra à votre écran d'accueil : vos cartes à réviser seront à portée de main.",
+    remindMe: "Me rappeler de réviser",
+    remindersOn: "Rappels activés",
+    remindNotNow: "Pas maintenant",
+    remindBlocked: "Les notifications sont bloquées dans les réglages de votre navigateur.",
     install: "Installer",
   },
   nav: {
@@ -1569,6 +1573,10 @@ const fr: Dictionary = {
     noPackLine: "Il vous suffit de coller une page de notes ou d’en prendre une photo : Stydra rédige les cartes et planifie les révisions pour vous.",
     noPackCta: "Créer mon premier pack →",
     noPackWhy: "Vous recevez ce message une seule fois, parce que vous vous êtes inscrit sur Stydra sans avoir encore créé de pack.",
+    pushDueBody: "Cinq minutes maintenant et elles sont acquises.",
+    pushStreakTitle: "Votre série de {streak} jours s’arrête ce soir",
+    pushStreakBody: "Une révision rapide suffit à la préserver.",
+    pushNoPackBody: "Collez une page de notes, Stydra rédige les cartes.",
   },
   unsub: {
     invalidTitle: "Lien non valide",

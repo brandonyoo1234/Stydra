@@ -52,6 +52,10 @@ const zh: Dictionary = {
     getTheApp: "获取应用",
     iosHint: "点按「分享」，然后选择「添加到主屏幕」。",
     installHint: "把 Stydra 添加到主屏幕，到期卡片一点即开。",
+    remindMe: "提醒我复习",
+    remindersOn: "提醒已开启",
+    remindNotNow: "以后再说",
+    remindBlocked: "浏览器设置里已阻止通知。",
     install: "安装",
   },
   nav: {
@@ -1504,6 +1508,10 @@ const zh: Dictionary = {
     noPackLine: "粘贴一页笔记，或者拍张照片，Stydra 就会写好卡片并安排好复习时间。",
     noPackCta: "创建第一个学习包 →",
     noPackWhy: "这封邮件只发一次，因为你注册了 Stydra，却还没有创建学习包。",
+    pushDueBody: "现在花五分钟，就能记牢。",
+    pushStreakTitle: "你的 {streak} 天连续记录今晚就断了",
+    pushStreakBody: "一次快速复习就能保住。",
+    pushNoPackBody: "粘贴一页笔记，Stydra 就能写出卡片。",
   },
   unsub: {
     invalidTitle: "链接无效",
