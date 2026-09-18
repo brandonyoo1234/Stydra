@@ -1,0 +1,128 @@
+# Area M (money) — Wave 3
+
+Branch `million/w3-M`, worktree `.claude/worktrees/w3-M`, commit `2705409`.
+Not pushed, not merged.
+
+## Brief items
+
+M2: done - Every checkout button in my area now quotes the first payment
+($5.59) instead of the list price ($7.99) the form never charged, and the
+recurring price moved into the trust line directly under it. New shared helper
+`firstPaymentOf(plan, listPriceLabel)` in `lib/launch-price.ts` rewrites the
+translator's own price label — "$7.99", "7,99 $", "US$ 7,99" — swapping only the
+numeral, so no number is typed into any dictionary and every sentence falls back
+to the recurring price the moment `DISCOUNT_PERCENT` hits 0. Six surfaces
+changed: `UpgradePrompt` (quota refusal), `UpgradeWall` (Pro and Max), 
+`UpgradeNudge` (home card), `LastFreePack` (packs-meter line), and both of
+`ProOffer`'s branches in `app/pack/[id]/page.tsx`. `CheckoutTrust` gained an
+optional `plan` prop and now prints `upgrade.discountThen` ("First month 30%
+off … $7.99 a month after that.") in place of `upgrade.discountLine` whenever
+the button above states a first payment — it recomputes the condition from the
+same helper rather than taking a boolean, so button and line cannot disagree.
+Seven new keys in all ten locales (70 strings), each in its own register: fr
+infinitive, pt "Assinar o Pro" on the pack page vs "Fazer upgrade para Pro" on
+the wall, de "Pro holen" vs "Auf Pro upgraden", and so on. A reader now sees,
+e.g. on the pack page: **"Get Pro — $5.59 first month"** with **"First month 30%
+off — applied automatically at checkout. $7.99 a month after that."** beneath
+it, and the form that opens agrees with the button for the first time.
+
+M2 (partial): skipped - Four surfaces outside my area still quote the list
+price on a checkout button and were deliberately left alone:
+`app/upload/page.tsx` (another wave holds it this hour — explicitly forbidden),
+`app/settings/page.tsx`, `app/profile/page.tsx`, `app/signed-in-home.tsx`. The
+last three use `common.upgradePro` / `common.upgradeMax`; `common.upgradeProFirst`
+now exists and is a one-line change at each of those three call sites for
+whoever owns them. I did *not* add `common.upgradeMaxFirst`, because
+`tests/dictionary-keys.test.ts` fails on any `en` leaf nothing names and the
+only caller of `common.upgradeMax` is `app/signed-in-home.tsx`.
+
+M6: done, DARK - The signed-out "Get Pro" on /upgrade was a plain `<Link>`, so
+it reached none of the tracking inside `CheckoutLink` and produced no funnel row
+at all. It now fires `checkout_intent`, a new name added to `FunnelEvent` /
+`FUNNEL_EVENTS` (`lib/funnel.ts`) and to both CHECK lists in
+`db/funnel-events.sql`, and kept out of `CAPI_EVENTS` and `PIXEL_EVENTS` on
+purpose — a press is not a payment, and an ad account told otherwise optimises
+towards a sale nobody made. **It is inert until the owner re-runs the SQL
+below:** production's constraint does not know the name, so `/api/events` drops
+the row with a 204 and a `console.error`, and `track` swallows its own failures,
+so a refused event cannot cost the visitor the signup they just pressed towards.
+I did not take the audit's zero-owner-action option (a second `upgrade_shown`
+carrying a refusal code) — it would have changed the meaning of every
+shown→checkout query already written. An uncounted event is a gap; a miscounted
+one is a wrong answer.
+
+## Gate, run from inside the worktree
+
+- `npx tsc --noEmit` — 0 errors
+- `npm run build` — ✓ Compiled successfully, 76/76 static pages
+- `npx eslint app components lib scripts tests` — silent, exit 0
+- `npm test` — **fail 1 / pass 5,081**
+
+The one failure is `tests/docs.test.ts` → "the key-parity number the handoff
+quotes is the number of keys". My seven keys take `en.ts` from 1,474 leaves to
+**1,481**, and the brief reserves that line in `HANDOFF-CONVERSION.md` for the
+integrator to recompute once across all merged branches, so I did not touch it.
+1,481 is this branch alone; do not take it as the merged number.
+
+Two other tests failed mid-way and were genuinely mine, both now fixed and
+green — worth knowing because neither is obvious:
+
+1. `tests/lang-link.test.ts` → "FIXED_LANGUAGE_PATHS is exactly the pages that
+   never speak the reader's language". The scan decides whether a page
+   translates by looking for a literal `t(` anywhere in its import tree, and
+   `lib/launch-price.ts` is imported by the landing page and therefore by all
+   ten locale pages. My first draft passed the translator in as a parameter
+   named `t`, which made ten fixed-language pages read as translated ones and
+   would have taken `<html lang>` with it. The helper now takes the resolved
+   label instead of the function that resolves it, which is also the tidier
+   signature. **Anything added to `lib/launch-price.ts`, `lib/plan.ts` or
+   `lib/checkout.ts` has this constraint.**
+2. `tests/clickable-elements.test.ts` → the keyboard scan could not see inside
+   `next/link` and asked to be checked by hand. Mine is the only `<Link onClick>`
+   in the tree. Rather than exempt the name I taught the scan the half that
+   matters: a `<Link>` with an `href` is an anchor, takes focus and fires its
+   onClick from Enter; one without an href is exactly the mouse-only control
+   the scan exists to catch, and still fails.
+
+## Verified
+
+`firstPaymentOf` rendered against the real dictionaries in en/fr/pt/ja/si:
+`$7.99 → $5.59`, `7,99 $ → 5,59 $`, `US$ 7,99 → US$ 5,59`, and Max
+`$24.99 → $17.49`. $5.59 matches what the live Lemon Squeezy form charges.
+Not verified: nothing was rendered in a browser or checked in production —
+this is a local gate only.
+
+## OWNER ITEM
+
+`checkout_intent` is refused by production's CHECK constraint until this runs.
+Until then the signed-out press on /upgrade stays uncounted, exactly as it is
+today — nothing else changes and nothing breaks. Safe to run twice; batch it
+with any other pending DB work rather than raising it alone. Paste into the
+Supabase SQL editor:
+
+```sql
+alter table funnel_events drop constraint if exists funnel_events_event_check;
+alter table funnel_events add constraint funnel_events_event_check check (event in (
+  'page_view', 'view_content', 'lead', 'complete_registration',
+  'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
+  'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
+  'share_created', 'share_saved', 'first_study', 'return_visit',
+  'checkout_intent'
+));
+```
+
+Expect `Success. No rows returned`. To check it took:
+
+```sql
+select 1 from funnel_events limit 0;  -- table exists
+select pg_get_constraintdef(oid)
+from pg_constraint
+where conname = 'funnel_events_event_check';
+```
+
+The returned definition should contain `'checkout_intent'`. This is the same
+statement already in `db/funnel-events.sql` (which this branch edits), so if
+that file is being pasted whole for another reason, this is covered.
+
+Not written to `.claude/million/owner-items.md` — three agents appending to one
+file this hour is three conflicts. The integrator should fold this block in.

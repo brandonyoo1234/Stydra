@@ -1,0 +1,18 @@
+retention#0: done - push ships working with no owner paste; VAPID from VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY when both set, else hkdfSync-derived from CRON_SECRET (already in prod). lib/push-keys.ts.
+retention#9: done - the permission ask lives only on the two session summaries (components/PushAsk.tsx), never on first load, never twice; a "not now" is remembered per account.
+retention#12: done - subscriptions in auth.users.app_metadata.push via the service role (lib/push-store.ts). No push_subscriptions table: a migration this wave cannot run would make the detection seam dead code.
+retention#5: done - SEND half only, as a pass after the email loop in app/api/cron/reminders/route.ts. Three kinds: due, streak-at-risk, day 1/3/7 no-pack. Reuses batch A's due/holders/studyDays/examDays maps, adds no reads.
+retention#4: done - every push link carries utm_medium=push plus a campaign through reminderUrl; utm_source now follows the medium so "push" sits beside "facebook" in a readout.
+push-no-email-change: done - structural, not careful: the pass runs after the loop, is handed read-only maps, and writes only app_metadata, never profiles.last_reminder_sent.
+push-410-sweep: done - 404/410 removes that subscription; every other failure is left alone and retried tomorrow.
+push-runtime: done - export const runtime = "nodejs" spelled out on the cron route; web-push needs node:crypto.
+push-scoped-keys: dark - the three local push keys are scoped per account (scopedKey). On a shared computer the second student's browser is already subscribed while the server has never heard of them; unscoped, syncPush posts nothing and the first student keeps getting reminders on a machine they left. Cost: PushAsk needs a userId, threaded through SessionNextSteps and ReviewSession.
+push-disable: skipped - disablePush and the route's DELETE were written and then deleted; nothing called them. Revocation is the settings reminders toggle (push honours prefsVerdict) plus the 410 sweep when a student revokes permission in the browser.
+push-settings-toggle: skipped - a second switch beside the existing reminders toggle for the same decision. prefsVerdict already gates push.
+push-hourly: skipped - REMINDER_HOURLY plus an hourly vercel.json schedule needs Vercel Pro; the brief says leave vercel.json alone until then.
+push-table-mode: skipped - detectTable/table-mode from the brief. Dead code until SQL is pasted, and app_metadata needs no paste at all.
+i18n-vars: dark - lib/push-send.ts spells out its own translate(locale, `email.${key}`) instead of borrowing copyFor, because tests/i18n-vars reads a file's namespace off the line that writes it; borrowed, {streak} would have gone unchecked.
+tests/reminder-queue.test.ts: dark - its fetchAllPages pin spelled out the whole row shape, so adding appMetadata reddened a paging test. Loosened to the three fields the run derives from, open at the end.
+tests/user-scope.test.ts: done - 7 new literals classified: 3 push storage keys PER_USER, the resubscribe message type and the 3 notification tags NOT_STORAGE.
+HANDOFF-CONVERSION.md: done - en.ts leaf count 1,469 -> 1,477 (8 new keys: 4 in pwa, 4 in email).
+owner-items.md: done - appended the optional set-once VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY/VAPID_SUBJECT block with the warning that setting them after subscriptions exist invalidates them. No SQL, no required env var.

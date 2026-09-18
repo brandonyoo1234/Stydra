@@ -12,6 +12,7 @@ import { ThemePicker } from "@/components/ThemePicker";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { NavLogo } from "@/components/NavLogo";
+import { LegalLinks, SupportContact } from "@/components/PublicFooter";
 import { ScrollStory } from "@/components/ScrollStory";
 import { useScrolled } from "@/lib/use-scrolled";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -959,7 +960,14 @@ export default function Home() {
               <span className="font-semibold" style={{ color: S.text }}>
                 {t("landing.pricing.riskTitle")}
               </span>{" "}
-              {t("landing.pricing.riskBody")}
+              {t("landing.pricing.riskBody")}{" "}
+              {/* "Email us within 7 days" named a channel this page did not
+                  supply: no address, no `mailto:`, nothing. /upgrade prints it
+                  right here and a signed-out reader cannot reach /upgrade
+                  without first making an account, so the one line a buyer acts
+                  on before paying was unactionable at the moment of the
+                  decision. */}
+              <SupportContact t={t} />
             </span>
           </p>
         </section>
@@ -1131,25 +1139,17 @@ export default function Home() {
                   {t("landing.nav.getStarted")}
                 </Link>
               </li>
-              <li>
-                <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
-                  {t("landing.footer.privacy")}
-                </Link>
-              </li>
-              <li>
-                <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
-                  {t("landing.footer.terms")}
-                </Link>
-              </li>
-              {/* The standing way back to the ad-measurement switch, for the
-                  reader the consent strip never asks and the one who already
-                  answered it. components/PrivacyChoices.tsx is what the anchor
-                  lands on; /try's micro-footer carries the same key. */}
-              <li>
-                <Link href="/privacy#choices" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
-                  {t("common.privacyChoices")}
-                </Link>
-              </li>
+              {/* Privacy, Terms, Feedback and the privacy switch, from
+                  components/PublicFooter.tsx — the same four rows the nine
+                  translated landing pages now render, so neither page can gain
+                  or lose one without the other.
+
+                  Feedback is in that set, which means it appears twice in this
+                  footer: once in Product, between FAQ and the guides, and once
+                  here. That is deliberate. A buyer looking for "how do I reach
+                  a human about money" reads the legal column, and it used to
+                  answer with two documents and a privacy switch. */}
+              <LegalLinks t={t} />
             </ul>
           </nav>
           </div>

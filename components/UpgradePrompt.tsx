@@ -6,6 +6,7 @@ import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
+import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
 /**
@@ -49,6 +50,12 @@ export function UpgradePrompt({
 }) {
   const { t } = useI18n();
 
+  // What the form will actually charge on the first payment, or null when
+  // there is no discount running. See firstPaymentOf: the checkout URL has
+  // always carried the launch code, so the recurring price was never the
+  // number this button opened.
+  const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
+
   // The denominator for wall→checkout. Fired only for the branch that offers
   // a price: the "plan" branch sends an existing subscriber to their billing
   // portal, which is not an upgrade being shown to anybody.
@@ -82,14 +89,18 @@ export function UpgradePrompt({
           this screen cannot afford to ask for. */}
       <div className="mt-3 flex items-center gap-3 flex-wrap">
         <CheckoutLink plan="pro" userId={userId} email={email} className="btn-glow px-3 py-1.5 text-xs">
-          {t("common.upgradePro")}
+          {/* The first payment, not the recurring one — the discount is on the
+              URL this button opens, and a price that drops on the next screen
+              buys nothing but suspicion. What happens in month two is the line
+              underneath, which is where a second number belongs. */}
+          {first ? t("common.upgradeProFirst", { first }) : t("common.upgradePro")}
         </CheckoutLink>
       </div>
       {/* Under the buttons rather than beside them. These two appear the
           instant a quota refuses the work somebody is in the middle of, which
           is the furthest they will ever be from having read /upgrade — and the
           three questions that page answers are the ones a refusal raises. */}
-      <CheckoutTrust className="mt-3" />
+      <CheckoutTrust className="mt-3" plan="pro" />
     </>
   );
 }

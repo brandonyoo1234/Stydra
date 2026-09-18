@@ -47,6 +47,8 @@ import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { DISCOUNT_PERCENT } from "@/lib/checkout";
+import { firstPaymentOf } from "@/lib/launch-price";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { SessionNextSteps } from "@/components/SessionNextSteps";
 import { SharePromptCard } from "@/components/SharePromptCard";
@@ -86,7 +88,14 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * `landing.pricing.pricePro` — the string tests/price-truth.test.ts checks
  * against PRICE_USD.pro in every one of the ten languages. Nothing is typed
  * here, and nothing is claimed here that the plan tables do not already say: no
- * deadline, no scarcity, no discount, no second price.
+ * deadline and no scarcity.
+ *
+ * The discount is the exception, and it is not a claim — it is what the form
+ * this button opens has always charged. `firstPaymentOf` rewrites the same
+ * price label down to the first payment, so the button states the number the
+ * checkout will show and the trust block underneath states what the months
+ * after it cost. Both sides come off PRICE_USD and DISCOUNT_PERCENT; the day
+ * the code is retired, both fall back to the recurring price together.
  *
  * What it leads with is this pack, not the plan. The body used to open "Free is
  * 3 study packs a month" to a reader who had built one — the pack ceiling is
@@ -124,6 +133,8 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
 }) {
   const { t } = useI18n();
   const price = t("landing.pricing.pricePro");
+  // What a first payment actually settles at, or null with no code running.
+  const first = firstPaymentOf("pro", price);
   const box = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -163,7 +174,7 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
           {t("pack.offer.proSizeLine", { free: PLAN_CARDS.free })}{" "}
           <CheckoutLink plan="pro" userId={userId} email={email}
             className="relative tap underline underline-offset-4" style={{ color: S.accent }}>
-            {t("pack.offer.cta", { price })}
+            {first ? t("pack.offer.ctaFirst", { first }) : t("pack.offer.cta", { price })}
           </CheckoutLink>
         </p>
         {/* The short promise alone, not the full CheckoutTrust block. This
@@ -175,6 +186,18 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
         <p className="mt-2 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.prose }}>
           {t("upgrade.trustShort")}
         </p>
+        {/* And, when the link above states a first payment, what the months
+            after it cost. One line, not the block — but not nothing either:
+            a button naming only the discounted price, over a branch with no
+            trust block to carry the recurring one, would be the same surprise
+            this change exists to remove, pointed the other way. Guarded by
+            `first` rather than by DISCOUNT_PERCENT alone, so the sentence and
+            the label it explains appear and disappear together. */}
+        {first && (
+          <p className="tnum mt-1.5 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.primary }}>
+            {t("upgrade.discountThen", { percent: DISCOUNT_PERCENT, price })}
+          </p>
+        )}
       </section>
     );
   }
@@ -215,7 +238,13 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <CheckoutLink plan="pro" userId={userId} email={email}
           className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
-          {capped ? t("pack.offer.capCta", { cards: PLAN_CARDS.pro }) : t("pack.offer.cta", { price })}
+          {/* The first payment on both labels. The capped one keeps the count
+              of cards this deck lost, which is what the reader is looking at;
+              the price beside it is the one the checkout opens with, and the
+              recurring price is in the trust block directly below. */}
+          {capped
+            ? (first ? t("pack.offer.capCtaFirst", { cards: PLAN_CARDS.pro, first }) : t("pack.offer.capCta", { cards: PLAN_CARDS.pro }))
+            : (first ? t("pack.offer.ctaFirst", { first }) : t("pack.offer.cta", { price }))}
         </CheckoutLink>
         {/* The free row's own numbers, and the tier above this one, are on
             /upgrade. A reader who wants to compare before paying should not
@@ -238,7 +267,7 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
           all carried CheckoutTrust since Wave 1; this was the surface that
           never got it. No new copy and no new keys: the same component, the
           same sentences. */}
-      <CheckoutTrust className="mt-3" />
+      <CheckoutTrust className="mt-3" plan="pro" />
     </section>
   );
 }

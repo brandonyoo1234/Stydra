@@ -103,6 +103,21 @@ test("everything with a click handler can also be reached from a keyboard", () =
       const handler = braced(source, m.index + "onClick=".length);
       const where = `${path}: <${name} onClick={${handler.trim().slice(0, 60)}}>`;
 
+      // next/link is the one component that takes an onClick and is defined
+      // outside this repo, so the walk below cannot read what it renders. It
+      // renders an `<a href>` — but only when it is given an href, which is
+      // the half worth checking rather than assuming: an href is what makes it
+      // land in the tab order and fire this handler from Enter, and a <Link>
+      // without one is the mouse-only control this whole scan is about.
+      if (name === "Link") {
+        assert.match(
+          attrs, /\bhref=/,
+          `${where} — <Link> renders an anchor, and an anchor with no href takes ` +
+          `no focus and answers no key. Give it an href, or use a <button type="button">.`,
+        );
+        continue;
+      }
+
       // A custom component — the tag says nothing about what it renders, so
       // check the thing it renders instead (below, once).
       if (/^[A-Z]/.test(name)) {
