@@ -100,6 +100,10 @@ not in that list answers 500 "Unrecognized plan variant" — the customer is
 charged and never gets the plan. Either name works if you add the new id to
 `LS_VARIANT_PRO`; the name is the one that needs no second env var.
 
+This is not hypothetical. I read your production environment: **neither
+`LS_VARIANT_PRO` nor `LS_VARIANT_MAX` is set**, so name-matching is the only
+path your webhook has today — for the existing variants too.
+
 The whole yearly path is written, tested and env-gated: the monthly/yearly
 toggle, the "$5.00/month, billed yearly" figure and the 37% savings line all
 stay hidden until that variable exists. $59.99 against $7.99×12 = $95.88 is the
@@ -176,6 +180,14 @@ and never sat down with it. That is the drop-off the whole of Wave 2 aims at.
   numbers are a floor, not a count, for the first few months.
 - **One flag on your own account.** Subscription `2483027`, on your school
   account, has never expired. You may still be billing yourself $7.99/month.
+- **Do not rotate `CRON_SECRET` casually.** `UNSUB_SECRET` is not set in your
+  production environment, and the unsubscribe signer falls back to
+  `CRON_SECRET` — so every unsubscribe link in every reminder already sent is
+  signed with it. Rotate it and those links stop verifying, and a broken
+  unsubscribe gets answered with the Spam button, on a domain that cannot
+  afford another complaint. If you ever want to rotate it, set `UNSUB_SECRET`
+  to the *current* `CRON_SECRET` value first, then rotate: the verifier
+  accepts both keys, so old links keep working.
 
 ---
 
