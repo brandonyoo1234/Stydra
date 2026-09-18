@@ -37,14 +37,17 @@ Additive and reversible. Adds `profiles.reminders_enabled` (default true) and
 ```
 curl -H "Authorization: Bearer $CRON_SECRET" https://stydra.xyz/api/cron/reminders
 ```
-Returns JSON: `{ dryRun: true, users, withDue, withActivation, wouldEmail: [{user, kind, due, streak, locale, subject}] }`.
+Returns JSON: `{ dryRun: true, users, withDue, withActivation, withNoPack, wouldEmail: [{user, kind, due, streak, locale, subject}] }`.
 That's the exact set of people who'd be nudged today — no email sent.
 
 **5. Go live** when the dry-run looks right: add `RESEND_API_KEY`, redeploy. The cron
 now sends one email per user with due cards, once/day.
 
 ## Knobs
-- `REMINDERS_AI=0` — disable the Claude-generated subject line (use templates only).
+- `REMINDER_NOPACK=0` — send no first-pack nudges. The subject lines are
+  written, not generated, so there is no longer a knob for that: see
+  `buildSubject` in [lib/reminders.ts](lib/reminders.ts) for why the model
+  call went.
 - Cron time: edit the `schedule` in `vercel.json` (cron is UTC; `0 16 * * *` ≈ US morning).
 
 ## Sensible next step (not built yet)
@@ -106,3 +109,50 @@ reminders. `activationKnown: false` means the read of who has ever rated a card
 came back truncated and the nudge was skipped for the night on purpose — a lost
 page there reads as "this student has never started", which is the one wrong
 answer that sends mail to somebody mid-course.
+
+## The third message: the first-pack nudge
+
+The two messages above both need something of the student's to talk about — the
+daily one needs cards with a date on them, the activation one needs a pack. The
+majority of this product's accounts have neither. They signed up, never built
+anything, and were filed under `skippedNoDue` on their first night and on every
+night after, which is to say the product has never once spoken to most of the
+people who joined it.
+
+So there is a third. It goes to an account with **no pack of its own and none
+shared with it**, created inside the same fortnight, and only while
+`profiles.last_reminder_sent` is null — `noPackNudge` in
+`lib/reminder-queue.ts` is the whole rule and it is a pure function, so
+`tests/reminder-nopack.test.ts` can hold it to its bounds without a database.
+
+- **One per account, ever**, by the same mark the activation nudge uses. No new
+  column, no counter: the send that qualifies is the send that disqualifies.
+- **It names nothing and counts nothing**, because there is nothing of theirs to
+  name. What it offers instead is the size of the first step, which is the one
+  thing they have not seen.
+- **It links `/upload`.** There is no review to open.
+- **It is bounded to the fortnight** and it is **off if the read of who owns a
+  pack came back short** (`noPackKnown: false` in the run's JSON). A lost page
+  there reads as "this student has never made a pack", and that is a mail to
+  somebody with a shelf full of them.
+- **`REMINDER_NOPACK=0` turns it off** without a deploy. It is the only cold mail
+  this app sends and stydra.xyz's delivery reputation is poor, so the switch is
+  there to be used.
+
+## Subject lines, and where a return gets counted
+
+The subject line used to be written by Haiku, one call per student per night.
+It is now the dictionaries — `buildSubject` in `lib/reminders.ts` picks the
+sentence, and the ten locales carry it. That deletes a paid model call from the
+one message nobody is waiting for, and it means every subject that leaves here
+is one somebody read first, which on a domain with this delivery record is the
+part that matters. When an exam is inside `EXAM_SUBJECT_WITHIN_DAYS` (14) the
+countdown becomes the subject instead: the date is the strongest reason any of
+these accounts has to come back tonight.
+
+Every link in all three messages goes through `reminderUrl`, so each one carries
+`utm_source=reminder`, a `utm_medium` and a `utm_campaign` (`due`, `exam`,
+`activation` or `nopack`), plus `pack=<id>` when the mail is about one pack.
+Until now they carried nothing, which meant a student who came back because of
+this channel was recorded as having arrived from nowhere — and the only question
+this cron exists to answer is whether any of it brings anybody back.

@@ -2057,7 +2057,7 @@ until then `/api/try` uses the in-repo fallback salt.
 | --- | --- | --- |
 | `SUPABASE_SERVICE_ROLE_KEY` **for Preview** | Currently Production-only, so `/try` and share pages are dead on preview deployments. Only matters if you test on preview URLs. I left this alone deliberately — it means copying an existing secret around, which is yours to do. | Optional |
 | `NEXT_PUBLIC_APP_URL` | Only used for links in reminder emails ([lib/reminders.ts:17](lib/reminders.ts:17)), and it already falls back to `https://stydra.xyz`. Nothing to do. | Skip |
-| `REMINDERS_AI` | Optional flag for the reminders cron. Skip unless you're using it. | Skip |
+| `REMINDER_NOPACK` | Kill switch for the reminder cron's third message, the once-ever nudge to an account that signed up and never built a pack. Set it to `0` to send none of them. Unset means on, which is the intent — but it is the only cold mail this app sends, and stydra.xyz's delivery reputation is the reason you might not want it. | Optional |
 
 ### Local development
 
@@ -2151,7 +2151,7 @@ asked:
 
 Every string in the app is translated in every locale (si, es, fr, pt, de, hi, zh,
 ja, ko), not just falling back to English. Korean was added last and is the tenth.
-A parity check confirms 1,459/1,459 keys present in each, with `{n}`/`{count}`
+A parity check confirms 1,466/1,466 keys present in each, with `{n}`/`{count}`
 placeholders intact — and it runs in `npm test`, so a key added to English in one
 locale and forgotten in the other nine fails the build rather than shipping.
 

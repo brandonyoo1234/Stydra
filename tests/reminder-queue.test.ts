@@ -273,9 +273,13 @@ test("the run stops starting sends rather than abandoning one", () => {
   assert.match(CRON, /outOfTime\(startedAt, Date\.now\(\)\)/);
   assert.match(CRON, /const startedAt = Date\.now\(\);/);
   const stop = CRON.indexOf("outOfTime(startedAt");
+  // The subject line used to be a paid model call and this was the money. It
+  // is a dictionary lookup now, and the ordering still matters: the send is
+  // what the budget is for, and composing a message for somebody the run will
+  // not reach is work done for nobody.
   const spend = CRON.indexOf("await buildSubject(");
-  assert.ok(stop !== -1 && spend !== -1, "the check or the spend is gone");
-  assert.ok(stop < spend, "the clock is checked after the money is spent");
+  assert.ok(stop !== -1 && spend !== -1, "the check or the send is gone");
+  assert.ok(stop < spend, "the clock is checked after the work is done");
 });
 
 test("a truncated run says so in its own response", () => {
@@ -290,7 +294,7 @@ test("a truncated run says so in its own response", () => {
 test("the read the whole run depends on goes through the paging helper", () => {
   // Not a hand-rolled loop that breaks on error: that is what dropped the
   // failure on the floor, and it was the read every other number derives from.
-  assert.match(CRON, /fetchAllPages<\{ id: string; email\?: string \}>\(/);
+  assert.match(CRON, /fetchAllPages<\{ id: string; email\?: string; createdAt\?: string \}>\(/);
   assert.doesNotMatch(CRON, /for \(let page = 1; page <= 50; page\+\+\)/);
 });
 
@@ -396,12 +400,12 @@ test("tomorrow's key counts, because a browser east of us writes one", () => {
   assert.equal(studiedWithin(["2027-01-01"], 14, today), false);
 });
 
-test("the cron asks the gate before it pays for a subject line", () => {
-  // A student held back should cost a map lookup, not a Haiku call and a send.
+test("the cron asks the gate before it composes anything", () => {
+  // A student held back should cost a map lookup and nothing else.
   assert.match(CRON, /activeWindowDays\(process\.env\.REMINDER_ACTIVE_WITHIN_DAYS\)/);
   const gate = CRON.indexOf("stats.skippedDormant++");
   const spend = CRON.indexOf("await buildSubject(");
-  assert.ok(gate > 0 && spend > gate, "the gate must come before the model call");
+  assert.ok(gate > 0 && spend > gate, "the gate must come before the send");
 });
 
 test("holding a student back is not the same as reminding them", () => {

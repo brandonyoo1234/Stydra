@@ -9,8 +9,8 @@
  * The failure mode these cover is silent in every direction. `translate` falls
  * back to English per key, so a locale whose dictionary was never loaded sends
  * a perfectly ordinary English email and logs nothing. A cron that forgets to
- * select `profiles.language` does the same. And a subject line is model output
- * going straight into a mail header.
+ * select `profiles.language` does the same. And every link in here is the only
+ * evidence this channel will ever produce that somebody came back.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -19,12 +19,13 @@ import { join } from "node:path";
 
 import {
   buildSubject,
-  cleanSubject,
   copyFor,
+  dueCampaign,
   emailHtml,
   emailText,
+  EXAM_SUBJECT_WITHIN_DAYS,
   hasStreak,
-  subjectPrompt,
+  reminderUrl,
   type ReminderCtx,
 } from "../lib/reminders";
 import { LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
@@ -32,9 +33,9 @@ import en from "../lib/i18n/dictionaries/en";
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** No API key ⇒ no network; the templated subject is what we're asserting on. */
-process.env.REMINDERS_AI = "0";
-delete process.env.ANTHROPIC_API_KEY;
+// Deliberately left set where a run already has one. Nothing in this file may
+// reach the network any more, and the test below is what holds that.
+
 
 function ctx(over: Partial<ReminderCtx> = {}): ReminderCtx {
   return { due: 12, streak: 0, username: "Nimal", locale: "en", ...over };
@@ -42,153 +43,77 @@ function ctx(over: Partial<ReminderCtx> = {}): ReminderCtx {
 
 // ── The subject is a mail header ───────────────────────────────────────────
 
-test("cleanSubject folds a multi-line answer onto one line", () => {
-  assert.equal(cleanSubject("Line one\nLine two"), "Line one Line two");
-  assert.equal(cleanSubject("a\r\nb\tc d"), "a b c d");
-});
+/*
+ * This used to be a page of tests about reading a model's answer: folding the
+ * newlines out of it, stripping the quotes it wrapped itself in, taking the
+ * emoji back out of a header on a domain that had 65 of 66 sends refused. The
+ * call is gone — `buildSubject` says why — and with it the only thing in this
+ * app that could put an unreviewed sentence in a mail header.
+ *
+ * The guarantee is worth keeping, so it moved down a level. Every subject that
+ * ships is one of ours, written into ten dictionaries, and these hold the
+ * dictionaries to the rules the cleaner used to enforce a sentence at a time —
+ * once, at no cost per send.
+ */
 
-test("cleanSubject strips the quotes a model wraps its answer in", () => {
-  assert.equal(cleanSubject('"12 cards are waiting"'), "12 cards are waiting");
-  assert.equal(cleanSubject("  'Don't lose the streak'  "), "Don't lose the streak");
-});
-
-test("cleanSubject leaves an apostrophe inside the sentence alone", () => {
-  assert.equal(cleanSubject("You'll forget these"), "You'll forget these");
-});
-
-test("cleanSubject collapses runs of whitespace", () => {
-  assert.equal(cleanSubject("12   cards    due"), "12 cards due");
-});
-
-test("cleanSubject takes the emoji out of the header", () => {
-  // The prompt asks for none; this is the header itself. Gmail refused 65 of
-  // the 66 reminders this app sent in fifteen days on the sending domain's
-  // reputation, and a daily glyph in the subject is part of what it reads.
-  assert.equal(cleanSubject("Your brain called—41 cards are evaporating 🧠"), "Your brain called—41 cards are evaporating");
-  assert.equal(cleanSubject("🔥 Don't break your 6-day streak"), "Don't break your 6-day streak");
-  // Two-part emoji: the joiner and the skin tone have to go with the glyph,
-  // or what is left is a stray box rather than a clean sentence.
-  assert.equal(cleanSubject("Review time 👩🏽‍🎓 today"), "Review time today");
-  assert.equal(cleanSubject("Ready ❤️"), "Ready");
-});
-
-test("cleanSubject leaves the words and the punctuation of a sentence alone", () => {
-  // The discrimination that matters: an em dash, an accent and a non-Latin
-  // script are not decoration, and a rule that reached them would empty the
-  // subject line of every locale this app ships in.
-  assert.equal(cleanSubject("41 cards are due — five minutes"), "41 cards are due — five minutes");
-  assert.equal(cleanSubject("Révisez vos 4 cartes aujourd'hui"), "Révisez vos 4 cartes aujourd'hui");
-  assert.equal(cleanSubject("කාඩ්පත් 4ක් ඉතිරියි"), "කාඩ්පත් 4ක් ඉතිරියි");
-  assert.equal(cleanSubject("{streak}日連続 — カードが4枚"), "{streak}日連続 — カードが4枚");
-});
-
-test("the model is told not to write the mail that got refused", async () => {
-  // Every one of those bounces was the domain's reputation, not a bad
-  // address, and the prompt is where the reputation was being spent: it used
-  // to ask for casual, funny, urgent, with an emoji.
-  const prompt = await promptSentFor({ streak: 6, due: 4 });
-  assert.match(prompt, /No emoji/);
-  assert.doesNotMatch(prompt, /funny/);
-  assert.doesNotMatch(prompt, /urgency/);
-});
-
-test("no templated subject in any locale carries an emoji", async () => {
-  // The other half of the same rule: cleanSubject covers what a model writes,
-  // and these six keys are what the app sends when no model answers. One of
-  // them opened with a flame in all ten locales until Gmail started refusing
-  // them. Every key, not the random pick fallbackSubject makes — a one-in-
-  // three subject line is not a covered one.
-  const keys = ["subjectStreak", "subjectStreakNext", "subjectStreakShort", "subjectDue", "subjectForget", "subjectReady"];
+/** Every `email.subject*` key, rendered, in every language we ship. */
+async function everySubject(): Promise<{ locale: string; key: string; subject: string }[]> {
+  const out: { locale: string; key: string; subject: string }[] = [];
+  const keys = Object.keys(en.email).filter((k) => k.startsWith("subject"));
+  assert.ok(keys.length >= 10, `only ${keys.length} subject keys — did the section move?`);
   for (const locale of LOCALES) {
     const t = await copyFor(locale);
     for (const key of keys) {
-      const subject = t(key, { due: 4, streak: 6, next: 7 });
-      assert.ok(subject.length > 0, `email.${key} is missing in ${locale}`);
-      assert.doesNotMatch(
-        subject,
-        /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
-        `email.${key} in ${locale} still carries an emoji`,
-      );
+      out.push({ locale, key, subject: t(key, { due: 4, streak: 6, next: 7, days: 3 }) });
     }
   }
-});
-
-test("cleanSubject survives an empty answer", () => {
-  assert.equal(cleanSubject(""), "");
-  assert.equal(cleanSubject('""'), "");
-});
-
-// ── The subject the model writes ───────────────────────────────────────────
-
-/**
- * Runs `buildSubject` against a Messages response instead of the network.
- *
- * Both switches are read at call time, so they are set here and put back: every
- * other test in this file asserts on the templated subject and would start
- * asserting on the stub. `anthropicFetch` goes through global `fetch`, which is
- * the only seam — and the only one worth having, since what is under test is
- * how the response is *read*.
- */
-async function withModelReply(reply: unknown, run: () => Promise<string>): Promise<string> {
-  const realFetch = globalThis.fetch;
-  const realAi = process.env.REMINDERS_AI;
-  process.env.ANTHROPIC_API_KEY = "test-key";
-  delete process.env.REMINDERS_AI;
-  globalThis.fetch = (async () =>
-    new Response(JSON.stringify(reply), { headers: { "content-type": "application/json" } })) as typeof fetch;
-  try {
-    return await run();
-  } finally {
-    globalThis.fetch = realFetch;
-    delete process.env.ANTHROPIC_API_KEY;
-    if (realAi === undefined) delete process.env.REMINDERS_AI;
-    else process.env.REMINDERS_AI = realAi;
-  }
+  return out;
 }
 
-test("a subject the model finished is the one that gets sent", async () => {
-  const subject = await withModelReply(
-    { content: [{ type: "text", text: '"12 cards are about to slip away"' }], stop_reason: "end_turn" },
-    () => buildSubject(ctx({ due: 12 })),
-  );
-  assert.equal(subject, "12 cards are about to slip away");
+test("no subject line in any locale carries an emoji", async () => {
+  // One of them opened with a flame in all ten locales until Gmail started
+  // refusing them, and a daily glyph in a subject line is part of what a
+  // reputation score reads. Every key, not the random pick `templateSubject`
+  // makes — a one-in-three subject line is not a covered one.
+  for (const { locale, key, subject } of await everySubject()) {
+    assert.ok(subject.length > 0, `email.${key} is missing in ${locale}`);
+    assert.doesNotMatch(
+      subject,
+      /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u,
+      `email.${key} in ${locale} still carries an emoji`,
+    );
+  }
 });
 
-test("a subject the model ran out of room for is thrown away", async () => {
-  // The one truncation in the app that isn't labelled instead. Everywhere else
-  // a cut answer is kept and `errors.partialAnswer` says so — but that note
-  // needs a screen to sit on and a reader in front of it, and a subject line
-  // has neither. The 80-character check below can't catch this either: a cut
-  // subject is *shorter*, so it waves one through. The handwritten one wins
-  // because it is whole.
-  const t = await copyFor("en");
-  const templated = new Set(
-    Object.keys(en.email)
-      .filter((k) => k.startsWith("subject"))
-      .map((k) => t(k, { due: 12, streak: 6, next: 7 })),
-  );
-  const subject = await withModelReply(
-    { content: [{ type: "text", text: "12 cards are about to sl" }], stop_reason: "max_tokens" },
-    () => buildSubject(ctx({ due: 12, streak: 6 })),
-  );
-  assert.ok(templated.has(subject), `shipped a subject that stops mid-word: ${subject}`);
+test("no subject line is a header with two lines in it", async () => {
+  // What `cleanSubject` was for. A newline in a mail header is not a cosmetic
+  // problem: it is where the header ends and something else begins.
+  for (const { locale, key, subject } of await everySubject()) {
+    assert.doesNotMatch(subject, /[\r\n\t]/, `email.${key} in ${locale} has a line break in it`);
+    assert.doesNotMatch(subject, /^["'].*["']$/, `email.${key} in ${locale} is wrapped in quotes`);
+    assert.doesNotMatch(subject, /\{\w+\}/, `email.${key} in ${locale} left a placeholder unrendered`);
+  }
 });
 
-test("the subject is every text block, not whichever block came first", async () => {
-  // `content[0]` is the prose today and a thinking block the day extended
-  // thinking is switched on — at which point the subject reads as empty and
-  // every reminder email quietly falls back, forever, with nothing logged.
-  const subject = await withModelReply(
-    {
-      content: [
-        { type: "thinking", thinking: "They have 12 due and a 6-day streak." },
-        { type: "text", text: "Your 12 cards miss you" },
-      ],
-      stop_reason: "end_turn",
-    },
-    () => buildSubject(ctx({ due: 12 })),
-  );
-  assert.equal(subject, "Your 12 cards miss you");
+test("writing a subject line costs nothing and asks nobody", async () => {
+  // The point of the deletion, and the one assertion that can prove it: with a
+  // key set — which is production — the subject still comes back without a
+  // request being made. A reinstated model call fails here rather than in the
+  // bill.
+  const realFetch = globalThis.fetch;
+  const realKey = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  globalThis.fetch = (async () => {
+    throw new Error("the reminder subject went to the network");
+  }) as typeof fetch;
+  try {
+    const subject = await buildSubject(ctx({ due: 12, streak: 6 }));
+    assert.ok(subject.length > 0);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = realKey;
+  }
 });
 
 // ── The fallback subject speaks the student's language ─────────────────────
@@ -237,75 +162,20 @@ test("a student with no streak is never offered one they don't have — template
   assert.equal(seen.size, 3, "the same nudge lands in the inbox every day");
 });
 
-// ── …and the same rule on the path that actually runs ──────────────────────
-
-/*
- * The test above is real and it covers nothing that ships. `buildSubject`
- * returns the template only when ANTHROPIC_API_KEY is unset, and in production
- * it is set — so the subject a student receives is written by a model, from a
- * prompt, and the prompt is where the rule was missing. It stated the streak
- * and asked for urgency about losing it at any number, including zero.
- *
- * Which is most of the list. The reminder goes to people who have cards due
- * and have not come back, and not having come back for two days is exactly
- * what a zero streak is. So the largest group of recipients got a subject line
- * about a streak they don't have, sitting directly above a body paragraph
- * written for someone starting from nothing.
- *
- * Reaching it means reading the request, not the answer.
- */
-
-/** The prompt buildSubject actually puts on the wire. */
-async function promptSentFor(over: Partial<ReminderCtx>): Promise<string> {
-  let sent = "";
-  const realFetch = globalThis.fetch;
-  const realAi = process.env.REMINDERS_AI;
-  process.env.ANTHROPIC_API_KEY = "test-key";
-  delete process.env.REMINDERS_AI;
-  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
-    sent = JSON.parse(String(init?.body)).messages[0].content;
-    return new Response(
-      JSON.stringify({ content: [{ type: "text", text: "ok" }], stop_reason: "end_turn" }),
-      { headers: { "content-type": "application/json" } },
-    );
-  }) as typeof fetch;
-  try {
-    await buildSubject(ctx(over));
-  } finally {
-    globalThis.fetch = realFetch;
-    delete process.env.ANTHROPIC_API_KEY;
-    if (realAi === undefined) delete process.env.REMINDERS_AI;
-    else process.env.REMINDERS_AI = realAi;
-  }
-  assert.ok(sent.length > 80, "no prompt reached the request — the stub missed it");
-  return sent;
-}
-
-test("the model is not asked to write about a streak that isn't there", async () => {
-  const prompt = await promptSentFor({ streak: 0, due: 4 });
-  assert.doesNotMatch(prompt, /\d+-day study streak/, "the prompt states a streak of zero");
-  assert.doesNotMatch(prompt, /which they keep/, "the model is told to defend a streak of zero");
-  // Not left to the absence of the word: urgency on a study app is a streak
-  // unless the model is told otherwise, and it has the due count to build one.
-  assert.match(prompt, /Do not mention a streak/);
-});
-
-test("the model is still asked to protect a streak there is one to protect", async () => {
-  const prompt = await promptSentFor({ streak: 6, due: 4 });
-  assert.match(prompt, /6-day study streak/);
-  assert.match(prompt, /which they keep by reviewing today/);
-  assert.doesNotMatch(prompt, /Do not mention a streak/);
-});
-
-test("the subject and the paragraph under it can't disagree", () => {
+test("the subject and the paragraph under it can't disagree", async () => {
   // One day is not a streak, and the body has always said so — `freshLine` at
-  // 1, `streakLine` at 2. The prompt has to turn over on the same number or
+  // 1, `streakLine` at 2. The subject has to turn over on the same number or
   // the email argues with itself in the two lines a student reads first.
   assert.equal(hasStreak(0), false);
   assert.equal(hasStreak(1), false);
   assert.equal(hasStreak(2), true);
-  assert.doesNotMatch(subjectPrompt(ctx({ streak: 1 }), "English"), /1-day study streak/);
-  assert.match(subjectPrompt(ctx({ streak: 2 }), "English"), /2-day study streak/);
+  const t = await copyFor("en");
+  const streaky = new Set(
+    ["subjectStreak", "subjectStreakNext", "subjectStreakShort"].map((k) => t(k, { due: 4, streak: 1, next: 2 })),
+  );
+  for (let i = 0; i < 60; i++) {
+    assert.ok(!streaky.has(await buildSubject(ctx({ streak: 1, due: 4 }))), "a one-day streak was sold as a streak");
+  }
 });
 
 test("nothing in the email decides what a streak is on its own", () => {
@@ -317,10 +187,11 @@ test("nothing in the email decides what a streak is on its own", () => {
     /streak\s*>=\s*2/,
     "a second copy of the rule — call hasStreak()",
   );
-  // Five: the four call sites and the declaration they all point at.
+  // Four: the three call sites and the declaration they all point at. It was
+  // five while a prompt was one of the readers.
   assert.ok(
-    (src.match(/hasStreak\(/g) ?? []).length >= 5,
-    "the subject, the prompt, the HTML body and the text body all ask this",
+    (src.match(/hasStreak\(/g) ?? []).length >= 4,
+    "the subject, the HTML body and the text body all ask this",
   );
 });
 
@@ -403,7 +274,10 @@ test("the plain-text part is actually plain text", async () => {
   assert.ok(!/<[a-z/][^>]*>/i.test(text), `markup in the text part: ${text}`);
   assert.ok(!text.includes("→"), "the button arrow was carried into the text part");
   assert.ok(text.includes("12"), "the due count is missing");
-  assert.ok(text.includes("/dashboard"), "nothing to click");
+  // /review, not /dashboard: `buildReviewQueue` deals exactly the cards this
+  // email counted, and the dashboard is one more screen between a student who
+  // opened the mail and the thing it asked them to do.
+  assert.ok(text.includes("/review?utm_source=reminder"), "nothing to click, or nothing that counts");
 });
 
 test("the send helper puts a text part in the Resend payload", () => {
@@ -413,20 +287,152 @@ test("the send helper puts a text part in the Resend payload", () => {
   assert.match(payload, /\btext,/, "html-only mail is scored as bulk by Gmail and Yahoo");
 });
 
+// ── The exam countdown ────────────────────────────────────────────────────
+
+/*
+ * The one thing this email can say that a student cannot argue with. Everything
+ * else in the subject line is a number we chose to show them; the exam is a
+ * date they typed in themselves, and it is the strongest reason anybody on this
+ * list has to come back tonight rather than at the weekend.
+ *
+ * Which makes the bounds the whole test. A countdown that runs too early says
+ * the same thing every night for a month; one that runs past the day is
+ * counting down to a date that has gone.
+ */
+
+test("an exam inside the fortnight becomes the subject line", async () => {
+  const t = await copyFor("en");
+  const subject = await buildSubject(ctx({ due: 12, streak: 6, examDays: 3 }));
+  assert.equal(subject, t("subjectExam", { days: 3, due: 12 }));
+  assert.ok(subject.includes("3"), subject);
+});
+
+test("the day before the exam is its own sentence", async () => {
+  // "Exam in 1 days" is the seam a student reads as a machine talking, on the
+  // single highest-value night this email has.
+  const t = await copyFor("en");
+  assert.equal(await buildSubject(ctx({ due: 12, examDays: 1 })), t("subjectExamTomorrow", { due: 12 }));
+});
+
+test("an exam too far off, on the day, or already past is not a countdown", async () => {
+  const t = await copyFor("en");
+  const templates = new Set(
+    Object.keys(en.email)
+      .filter((k) => k.startsWith("subject") && !k.startsWith("subjectExam") && k !== "subjectNoPack")
+      .map((k) => t(k, { due: 12, streak: 6, next: 7 })),
+  );
+  // 0 is the morning of the exam — by then it is not news — and a date stays
+  // set after it passes, so `getDaysUntilExam` answering a negative is routine.
+  for (const examDays of [EXAM_SUBJECT_WITHIN_DAYS + 1, 60, 0, -3, null, undefined, NaN]) {
+    const subject = await buildSubject(ctx({ due: 12, streak: 6, examDays }));
+    assert.ok(templates.has(subject), `examDays=${examDays} wrote a countdown: ${subject}`);
+  }
+});
+
+test("one card is not worth an exam countdown", async () => {
+  // The subject has to still be worth opening next week. A student with a
+  // single card due, told their exam is in three days, learns that this email
+  // will say that whatever is behind it.
+  const t = await copyFor("en");
+  const templates = new Set(
+    Object.keys(en.email)
+      .filter((k) => k.startsWith("subject") && !k.startsWith("subjectExam") && k !== "subjectNoPack")
+      .map((k) => t(k, { due: 1, streak: 6, next: 7 })),
+  );
+  assert.ok(templates.has(await buildSubject(ctx({ due: 1, streak: 6, examDays: 3 }))));
+});
+
+test("every locale can count down to an exam", async () => {
+  for (const locale of LOCALES) {
+    for (const examDays of [1, 5]) {
+      const subject = await buildSubject(ctx({ locale, due: 9, examDays }));
+      assert.ok(!subject.includes("{"), `${locale}: unrendered placeholder in ${subject}`);
+      assert.ok(!subject.includes("email."), `${locale}: raw key leaked as ${subject}`);
+      assert.ok(subject.includes("9"), `${locale}: the due count is missing from ${subject}`);
+      if (examDays === 5) assert.ok(subject.includes("5"), `${locale}: no countdown in ${subject}`);
+    }
+  }
+});
+
+// ── Tagged links ──────────────────────────────────────────────────────────
+
+/*
+ * Every link this channel sends went out untagged until now, which is why the
+ * question it exists to answer — does any of this mail bring anybody back —
+ * has never had anything behind it. An untagged link is not one missing a
+ * decoration: it is a student who came back and was recorded as arriving from
+ * nowhere.
+ */
+
+test("a reminder link says which message it came out of", () => {
+  const url = reminderUrl("/review", "due");
+  assert.ok(url.includes("/review?"), url);
+  const q = new URLSearchParams(url.slice(url.indexOf("?") + 1));
+  assert.equal(q.get("utm_source"), "reminder");
+  assert.equal(q.get("utm_medium"), "email");
+  assert.equal(q.get("utm_campaign"), "due");
+  assert.equal(q.get("pack"), null);
+});
+
+test("the same builder tags the push half, which is why it takes a medium", () => {
+  // The seam P lands on: the messages are the same, and telling the two
+  // channels apart is the entire point of the tag.
+  const q = new URLSearchParams(reminderUrl("/review", "activation", { medium: "push", packId: 42 }).split("?")[1]);
+  assert.equal(q.get("utm_medium"), "push");
+  assert.equal(q.get("utm_campaign"), "activation");
+  assert.equal(q.get("pack"), "42");
+});
+
+test("a pack id that isn't one is left off rather than written as junk", () => {
+  for (const packId of [null, undefined, NaN, Infinity]) {
+    const url = reminderUrl("/review", "activation", { packId });
+    assert.ok(!url.includes("pack="), `${packId} reached the link as ${url}`);
+  }
+  assert.ok(reminderUrl("/review", "activation", { packId: 7.9 }).includes("pack=7"));
+});
+
+test("the subject and the link agree about which night this is", async () => {
+  // Two halves of one message, one rule. A subject that names an exam over a
+  // link filed under `due` is how the strongest reason anybody came back
+  // becomes invisible in the numbers.
+  assert.equal(dueCampaign(ctx({ due: 12, examDays: 3 })), "exam");
+  assert.equal(dueCampaign(ctx({ due: 12, examDays: 30 })), "due");
+  assert.equal(dueCampaign(ctx({ due: 12, examDays: null })), "due");
+  assert.equal(dueCampaign(ctx({ due: 1, examDays: 3 })), "due");
+  const t = await copyFor("en");
+  const html = emailHtml(ctx({ due: 12, examDays: 3 }), "tok", t);
+  assert.ok(html.includes("utm_campaign=exam"), "the exam night's link is filed as an ordinary one");
+});
+
+test("the HTML escapes the query string it now has", async () => {
+  // A bare `&` in an href is an entity reference that never closed, and it is
+  // the character a query string is made of.
+  const t = await copyFor("en");
+  const html = emailHtml(ctx(), "tok", t);
+  assert.ok(html.includes("utm_source=reminder&amp;utm_medium=email"), "unescaped & in the href");
+  for (const href of html.match(/href="[^"]*"/g) ?? []) {
+    assert.ok(!href.replace(/&amp;/g, "").includes("&"), `a raw & survived into ${href}`);
+  }
+});
+
+test("the text part keeps the query string raw", async () => {
+  const t = await copyFor("en");
+  const text = emailText(ctx(), "tok", t);
+  assert.ok(text.includes("utm_source=reminder&utm_medium=email&utm_campaign=due"), text);
+  assert.ok(!text.includes("&amp;"), "an HTML entity reached the plain-text part");
+});
+
 // ── The plumbing that makes any of it reach a real inbox ───────────────────
 
-test("every locale has an English name to put in the prompt", () => {
+test("every locale has an English name", () => {
+  // No longer read from here — the subject line is written, not prompted — but
+  // lib/i18n/content-language.ts and lib/llms-txt.ts both index this table by
+  // locale, and a missing entry there is `undefined` in a shipped sentence.
   for (const locale of LOCALES) {
     const name = LOCALE_ENGLISH_NAMES[locale as Locale];
     assert.ok(name && /^[A-Za-z ]+$/.test(name), `${locale}: ${name}`);
   }
   assert.equal(Object.keys(LOCALE_ENGLISH_NAMES).length, LOCALES.length);
-});
-
-test("the subject prompt names the language to write in", () => {
-  const src = readFileSync(join(ROOT, "lib", "reminders.ts"), "utf8");
-  assert.match(src, /Write it in \$\{language\}/, "the model is never told the language");
-  assert.match(src, /LOCALE_ENGLISH_NAMES\[ctx\.locale\]/);
 });
 
 test("the cron reads the student's language and passes it on", () => {

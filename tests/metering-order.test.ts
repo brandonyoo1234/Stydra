@@ -126,9 +126,11 @@ const SPENDS = spendingNames();
  * around it — which means an unmetered one isn't failing them, it is absent
  * from them. The bill it runs up is the same either way.
  *
- * Reading the imported name rather than the module is the difference between
- * `cron/reminders`, which calls `buildSubject`, and `reminders/unsubscribe`,
- * which imports `verifyUnsubToken` out of the same file and spends nothing.
+ * Reading the imported name rather than the module is the difference between a
+ * route that calls a spending helper and one that imports a cheap function out
+ * of the same file — lib/reminders.ts exports both kinds, and did so back when
+ * the subject line was a model call and the unsubscribe check next to it was
+ * arithmetic.
  */
 const spending = () =>
   routes().filter((r) => [...SPENDS].some((n) => new RegExp(`\\b${n}\\s*\\(`).test(r.src)));
@@ -145,7 +147,10 @@ test("the call graph still reaches the routes that spend", () => {
   // provider hostname, matched zero routes, and passed. A detector for
   // unmetered spending that finds no spending at all is indistinguishable from
   // a clean bill of health.
-  for (const n of ["transcribeImage", "transcribeScannedPdf", "buildSubject"]) {
+  // Two, not three: `buildSubject` was the third until the reminder cron
+  // stopped paying for its subject lines, and both of these are the photo path
+  // — the one place a lib still reaches the model on a route's behalf.
+  for (const n of ["transcribeImage", "transcribeScannedPdf"]) {
     assert.ok(SPENDS.has(n), `${n} calls the model and the walk didn't find it`);
   }
   assert.ok(spending().length >= 12, `only ${spending().length} routes look like they spend`);
@@ -166,10 +171,10 @@ test("every route that calls a model counts the call", () => {
     // the lifetime pack — reading the photo must not spend the demo the photo
     // is for.
     "try/photo",
-    // Nobody's request and nobody's quota: the nightly job, whose bound is one
-    // subject line per user per day, enforced by the last_reminder_sent marker
-    // it writes. A per-caller limiter here would be counting against Vercel.
-    "cron/reminders",
+    // `cron/reminders` was the third, back when it paid for a subject line per
+    // student per night. It buys nothing now — the subjects come out of the
+    // dictionaries — so the exemption went with the spend rather than sitting
+    // here excusing whatever lands in that file next.
   ]);
   const spends = spending();
   assert.deepEqual(

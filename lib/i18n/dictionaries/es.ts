@@ -1531,6 +1531,14 @@ const es: Dictionary = {
     subjectDue: "Tienes {due} tarjetas pendientes — cinco minutos para fijarlas",
     subjectForget: "Olvidarás estas {due} tarjetas si no repasas hoy",
     subjectReady: "{due} tarjetas listas para repasar en Stydra",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "Tu examen es en {days} días — {due} tarjetas por repasar",
+    subjectExamTomorrow: "Tu examen es mañana — {due} tarjetas por repasar",
     greeting: "Hola {name}:",
     cardsDue: "tarjetas para hoy",
     cardDue: "tarjeta para hoy",
@@ -1545,6 +1553,16 @@ const es: Dictionary = {
     activationLine: "Califica unas cuantas tarjetas y Stydra empezará a programarlas por ti. Así se arma el repaso diario.",
     activationCta: "Empezar a repasar →",
     activationWhy: "Recibes esto una sola vez, porque tienes un pack en Stydra que aún no has empezado a repasar.",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "Convierte una página de apuntes en tarjetas en 20 segundos",
+    noPackHeadline: "Tu primer pack tarda 20 segundos",
+    noPackLine: "Pega una página de apuntes o hazle una foto, y Stydra escribe las tarjetas y programa los repasos por ti.",
+    noPackCta: "Crear mi primer pack →",
+    noPackWhy: "Recibes esto una sola vez, porque te registraste en Stydra y aún no has creado ningún pack.",
   },
   unsub: {
     invalidTitle: "Enlace no válido",

@@ -1534,6 +1534,14 @@ const fr: Dictionary = {
     subjectDue: "{due} cartes à revoir — cinq minutes pour les ancrer",
     subjectForget: "Vous oublierez ces {due} cartes si vous ne révisez pas aujourd’hui",
     subjectReady: "{due} cartes prêtes à être révisées sur Stydra",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "Examen dans {days} jours — {due} cartes à revoir",
+    subjectExamTomorrow: "Votre examen est demain — {due} cartes à revoir",
     greeting: "Bonjour {name},",
     cardsDue: "cartes à revoir aujourd’hui",
     cardDue: "carte à revoir aujourd’hui",
@@ -1548,6 +1556,16 @@ const fr: Dictionary = {
     activationLine: "Évaluez quelques cartes et Stydra se met à les programmer pour vous. C’est comme ça que la révision quotidienne se construit.",
     activationCta: "Commencer à réviser →",
     activationWhy: "Vous recevez ce message une seule fois, parce qu’un pack vous attend sur Stydra sans avoir été révisé.",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "Une page de notes devient un jeu de cartes en 20 secondes",
+    noPackHeadline: "Votre premier pack prend 20 secondes",
+    noPackLine: "Il vous suffit de coller une page de notes ou d’en prendre une photo : Stydra rédige les cartes et planifie les révisions pour vous.",
+    noPackCta: "Créer mon premier pack →",
+    noPackWhy: "Vous recevez ce message une seule fois, parce que vous vous êtes inscrit sur Stydra sans avoir encore créé de pack.",
   },
   unsub: {
     invalidTitle: "Lien non valide",

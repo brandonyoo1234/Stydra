@@ -4,23 +4,29 @@ import { sameSecret } from "@/lib/secret-compare";
 import { scrubFbclid } from "@/lib/retention";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { chunkIds, fetchAllPages, fetchAllRows, PAGE_SIZE, type PagedQuery } from "@/lib/paged";
-import { activationSubject, buildSubject, sendActivationEmail, sendReminderEmail } from "@/lib/reminders";
+import { activationSubject, buildSubject, noPackSubject, sendActivationEmail, sendNoPackEmail, sendReminderEmail } from "@/lib/reminders";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
-import { activationPack, activeWindowDays, dormantVerdict, dueByUser, outOfTime, prefsVerdict, profilesByUser, sendOrder, startersByUser, type DueRow, type PackRow, type ReminderProfile, type StarterPack } from "@/lib/reminder-queue";
+import { activationPack, activeWindowDays, dormantVerdict, dueByUser, noPackEnabled, noPackNudge, outOfTime, prefsVerdict, profilesByUser, sendOrder, startersByUser, type DueRow, type PackRow, type ReminderProfile, type StarterPack } from "@/lib/reminder-queue";
+import { getDaysUntilExam } from "@/lib/spaced-repetition";
 
 /**
  * Daily re-engagement cron.
  *
  * For every user with spaced-repetition cards due today, send one email nudge
- * (AI-personalized subject) to pull them back into the review loop. This is the
- * retention engine: Stydra's "N cards due" signal, delivered instead of just
- * displayed. Triggered by Vercel Cron (see vercel.json) once per day.
+ * to pull them back into the review loop. This is the retention engine:
+ * Stydra's "N cards due" signal, delivered instead of just displayed.
+ * Triggered by Vercel Cron (see vercel.json) once per day. When the student has
+ * an exam inside the fortnight the subject counts down to it instead, which is
+ * the strongest reason anybody here has to come back tonight — see
+ * `examDaysByUser` below and `buildSubject`.
  *
- * There is a second message, sent at most once in the life of an account: a
+ * Two more messages go out, each at most once in the life of an account. A
  * student who has a pack and has never rated a card has nothing due — ever —
  * and so was skipped by the run above on every night of that account's life.
- * That is every account an advert buys. See `startersByUser`.
+ * That is every account an advert buys. See `startersByUser`. And a student who
+ * never built a pack has neither a count nor a pack to be told about, which was
+ * most of the accounts this product had: see `noPackNudge`.
  *
  * It carries one thing that is not about email. This is the only daily job the
  * app has, so the `fbclid` retention scrub runs from here too — first, before
@@ -52,9 +58,10 @@ export const maxDuration = 300;
  * Thin wrapper over the shared helper: this job would rather send a partial
  * batch than none, so a failed page is logged and dropped here instead of
  * propagated. That trade is only sound where a missing row costs decoration.
- * The streak walk is the last read in this file it holds for — a streak that
- * reads low writes a duller subject line. The three reads it does not hold for
- * go direct: the user list, the due count, and the profile prefs each decide
+ * Two reads in this file are held on those terms, the streak walk and the exam
+ * dates, and both cost the same thing when they come up short: a duller subject
+ * line on a mail that still goes out. The three reads it does not hold for go
+ * direct: the user list, the due count, and the profile prefs each decide
  * whether an email is sent at all, and each answers for its own truncation
  * above rather than logging it here.
  */
@@ -97,6 +104,9 @@ async function dueCounts(
   counts: Map<string, number>;
   starters: Map<string, StarterPack>;
   startersKnown: boolean;
+  /** Everyone who owns a pack or was added to one. */
+  holders: Set<string>;
+  holdersKnown: boolean;
   complete: boolean;
   rows: number;
 }> {
@@ -138,6 +148,18 @@ async function dueCounts(
     // them a message about a pack they have already opened. So a short read of
     // it turns the whole branch off for the run rather than narrowing it.
     startersKnown: rated.complete && owned.complete,
+    // Both tables, because a student studying a pack somebody shared with them
+    // is not an account that never started, and the nudge reading this says
+    // "your first pack takes 20 seconds" to whoever is left.
+    holders: new Set([
+      ...owned.rows.map((r) => r.user_id),
+      ...joined.rows.map((r) => r.user_id),
+    ]),
+    // The same rule as `startersKnown`, for the same reason and in the same
+    // direction: a short read of either table makes a student who has packs
+    // look like one who has none, which is the one mail that must never go out.
+    // So it turns the branch off for the run rather than guessing.
+    holdersKnown: owned.complete && joined.complete,
     complete: progress.complete && owned.complete && joined.complete,
     rows: owned.rows.length + joined.rows.length,
   };
@@ -183,6 +205,43 @@ async function studyDaysFor(admin: SupabaseClient, userIds: string[]): Promise<M
   return days;
 }
 
+/**
+ * How many days each of these students has until their nearest exam.
+ *
+ * The one fact this email can carry that the student cannot argue with, and
+ * the only reason to come back tonight rather than at the weekend. They typed
+ * the date in themselves — `saveExamDate` writes one row per pack — so all
+ * this does is find the soonest one that has not already passed.
+ *
+ * Through `fetchAll`, so a failed page is logged and dropped: a missing row
+ * here costs a subject line that counts nothing down, and the mail still goes
+ * out. That is the whole reason this read is allowed to exist at all, and it
+ * is why it is not allowed to throw — nobody should miss a reminder because
+ * the table their exam dates live in had a bad night.
+ *
+ * Dates past today are dropped rather than reported as negative: an exam date
+ * stays set once the day is gone, so `getDaysUntilExam` answering -3 is
+ * routine and means nothing to count down to. It answers 0 for a date it
+ * cannot parse too, and the same floor throws both away.
+ */
+async function examDaysByUser(admin: SupabaseClient): Promise<Map<string, number>> {
+  const rows = await fetchAll<{ user_id: string; exam_date: string }>(
+    () => admin.from("exam_dates").select("user_id, exam_date"), "id",
+  );
+  const now = new Date();
+  const soonest = new Map<string, number>();
+  for (const r of rows) {
+    if (!r.user_id) continue;
+    const day = dayKey(r.exam_date);
+    if (!day) continue;
+    const days = getDaysUntilExam(day, now);
+    if (days < 1) continue;
+    const seen = soonest.get(r.user_id);
+    if (seen === undefined || days < seen) soonest.set(r.user_id, days);
+  }
+  return soonest;
+}
+
 export async function GET(req: Request) {
   // ── Auth ──
   // Dormant-by-default: with no CRON_SECRET set, this endpoint does nothing at
@@ -226,10 +285,13 @@ export async function GET(req: Request) {
   // engine did not run at all is a number that has a perfectly ordinary
   // explanation. `perPage` is the same constant the helper counts in: a short
   // page is how it knows it has reached the end, so the two cannot drift.
-  const userList = await fetchAllPages<{ id: string; email?: string }>(
+  // `created_at` comes back in this response already, so the no-pack nudge's
+  // window costs no read of its own: the fortnight it is bounded to is the age
+  // of the account, and this is where the app learns that.
+  const userList = await fetchAllPages<{ id: string; email?: string; createdAt?: string }>(
     async (page) => {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: PAGE_SIZE });
-      return { data: data?.users?.map((u) => ({ id: u.id, email: u.email })) ?? null, error };
+      return { data: data?.users?.map((u) => ({ id: u.id, email: u.email, createdAt: u.created_at })) ?? null, error };
     },
     PAGE_SIZE
   );
@@ -315,11 +377,21 @@ export async function GET(req: Request) {
   // below can be a map lookup rather than a second pass over the run.
   const starters = dueRead.starters;
   const studyDays = await studyDaysFor(admin, [...due.keys()]);
+  // Only students with something due can get the subject line this feeds, so
+  // an empty map is a run where nobody has an exam booked, not a broken read.
+  const examDays = await examDaysByUser(admin);
   // Null unless a deployment set it. See activeWindowDays: this is the warm-up
   // dial, and what it holds back is mail to students who stopped studying —
   // the sends least likely to be opened, on a domain whose whole problem is
   // that nobody opens its mail.
   const activeWithin = activeWindowDays(process.env.REMINDER_ACTIVE_WITHIN_DAYS);
+  // On unless a deployment turns it off, which is the only shape a switch can
+  // have here without becoming an env var somebody has to set for the cron to
+  // work at all. What it turns off is the one message in this job that goes to
+  // somebody who has never used the product — and on a sending domain with
+  // this one's reputation, that is a decision an owner may want to make
+  // without a deploy. REMINDER_NOPACK=0, and nothing else reads it.
+  const nopackOn = noPackEnabled(process.env.REMINDER_NOPACK);
 
   const stats = {
     dryRun,
@@ -360,6 +432,15 @@ export async function GET(req: Request) {
     // failed, and on that run nobody gets the nudge rather than the wrong
     // person getting it.
     activationKnown: dueRead.startersKnown,
+    // Students getting the one-time nudge who have no pack at all: they signed
+    // up inside the fortnight, built nothing, and until this existed were the
+    // one group this job had never said a word to.
+    withNoPack: 0,
+    // The pair of the two above, for the branch that has no pack to look at.
+    // False when a page of `packs` or `pack_members` failed, and on that run
+    // nobody gets it: a student whose packs went missing from the read is
+    // exactly who must not be told they have never made one.
+    noPackKnown: dueRead.holdersKnown && nopackOn,
     // The window in force, so a run says which rule it applied rather than
     // leaving that to be reconstructed from the dashboard.
     activeWithin,
@@ -383,7 +464,7 @@ export async function GET(req: Request) {
   // `kind` because the two messages read identically here otherwise: an
   // activation nudge is a line with `due: 0` on it, which is exactly what a bug
   // in the due count would also look like.
-  const wouldEmail: { user: string; kind: "due" | "activation"; due: number; streak: number; locale: string; subject: string }[] = [];
+  const wouldEmail: { user: string; kind: "due" | "activation" | "nopack"; due: number; streak: number; locale: string; subject: string }[] = [];
 
   // Longest wait first. Any order at all is stable across runs, so a run that
   // can't reach everyone would otherwise serve the same prefix every day and
@@ -429,15 +510,25 @@ export async function GET(req: Request) {
     const starter = dueToday > 0 || !stats.activationKnown
       ? null
       : activationPack({ pack: starters.get(u.id), lastSent: u.lastSent });
-    if (dueToday <= 0 && !starter) {
+    // The third message, and the last account this job had nothing to say to.
+    // Below `starter` and exclusive with it by construction: a student with no
+    // pack at all cannot have a starter pack, and `holders` is read rather than
+    // inferred from `starters` being empty, because that map is also empty for
+    // everyone who is already studying. Same cap as the other nudge, off the
+    // same mark — one per account for the life of the account.
+    const nopack = dueToday > 0 || starter || !stats.noPackKnown
+      ? false
+      : noPackNudge({ holdsPack: dueRead.holders.has(u.id), createdAt: u.createdAt, lastSent: u.lastSent });
+    if (dueToday <= 0 && !starter && !nopack) {
       stats.skippedNoDue++;
       continue;
     }
     if (starter) stats.withActivation++;
+    else if (nopack) stats.withNoPack++;
     else stats.withDue++;
 
     // The engagement gate, above the clock check because it costs a map lookup
-    // and saves a model call and a send. A student held back here isn't marked
+    // and saves a send on a domain that cannot spare one. A student held back here isn't marked
     // as reminded, so they keep their place at the front of tomorrow's queue
     // and hear from us again the day they come back.
     //
@@ -446,7 +537,7 @@ export async function GET(req: Request) {
     // message that could get them to — for ever, since being away is what keeps
     // them outside the window. `dormantVerdict` has the floor the gate itself
     // needed for the same reason.
-    const dormant = starter ? null : dormantVerdict({
+    const dormant = starter || nopack ? null : dormantVerdict({
       windowDays: activeWithin,
       studyDays: studyDays.get(u.id) ?? [],
       lastSent: u.lastSent,
@@ -488,23 +579,28 @@ export async function GET(req: Request) {
     // are what turn the absence into an answer the next time the reader is
     // actually there.
     const locale = isLocale(prof?.language) ? prof.language : DEFAULT_LOCALE;
-    // The nudge's subject is written, not generated. The model is told a card
-    // count and there is no honest one to tell it here — the number of cards a
-    // starter has needs the `flashcards` jsonb this job never reads — and a
-    // subject line that names a number the screen disagrees with is the failure
-    // dueByUser already exists to stop.
+    // All three subjects come out of the dictionaries now; `buildSubject` says
+    // what used to be here instead and why it went. The two nudges name no
+    // number at all, because there is no honest one to name — the number of
+    // cards a pack holds needs the `flashcards` jsonb this job never reads, and
+    // a subject that names a number the screen disagrees with is the failure
+    // `dueByUser` already exists to stop.
     const subject = starter
       ? await activationSubject(locale)
-      : await buildSubject({ due: dueToday, streak, username: prof?.username, locale });
+      : nopack
+        ? await noPackSubject(locale)
+        : await buildSubject({ due: dueToday, streak, username: prof?.username, locale, examDays: examDays.get(u.id) ?? null });
 
     if (dryRun) {
-      wouldEmail.push({ user: u.id.slice(0, 8), kind: starter ? "activation" : "due", due: dueToday, streak, locale, subject });
+      wouldEmail.push({ user: u.id.slice(0, 8), kind: starter ? "activation" : nopack ? "nopack" : "due", due: dueToday, streak, locale, subject });
       continue;
     }
 
     const result = starter
-      ? await sendActivationEmail({ to: u.email, userId: u.id, username: prof?.username, packTitle: starter.title, locale, subject })
-      : await sendReminderEmail({ to: u.email, userId: u.id, username: prof?.username, due: dueToday, streak, locale, subject });
+      ? await sendActivationEmail({ to: u.email, userId: u.id, username: prof?.username, packTitle: starter.title, packId: starter.id, locale, subject })
+      : nopack
+        ? await sendNoPackEmail({ to: u.email, userId: u.id, username: prof?.username, locale, subject })
+        : await sendReminderEmail({ to: u.email, userId: u.id, username: prof?.username, due: dueToday, streak, locale, subject, examDays: examDays.get(u.id) ?? null });
     if (result === "sent") {
       stats.sent++;
       // saveProfile, not a bare update: an UPDATE matching no rows is not an

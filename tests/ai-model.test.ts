@@ -89,7 +89,6 @@ test("every call to the provider is one of the two models, in a known place", ()
       "app/api/solve/route.ts: AI_MODEL",
       "app/api/study-plan/route.ts: AI_MODEL",
       "app/api/try/route.ts: AI_GENERATE_MODEL",
-      "lib/reminders.ts: AI_MODEL",
       "lib/vision-extract.ts: AI_MODEL",
     ],
     "a call to the model appeared, moved, or changed which model it asks for",

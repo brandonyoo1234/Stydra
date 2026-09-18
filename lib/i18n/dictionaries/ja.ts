@@ -1471,6 +1471,14 @@ const ja: Dictionary = {
     subjectDue: "カードが{due}枚たまっています — 5分で覚え直せます",
     subjectForget: "今日復習しないと、この{due}枚は忘れます",
     subjectReady: "Stydraで{due}枚のカードが復習待ちです",
+    // The exam countdown, which is the strongest reason this account has to
+    // come back tonight and the one thing the six lines above cannot say. Two
+    // sentences rather than one with a number in it: "in 1 days" is the kind
+    // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
+    // in lib/reminders.ts is the fortnight, and the day of the exam itself is
+    // out — by then the countdown is not news.
+    subjectExam: "試験まであと{days}日 — 復習するカードが{due}枚",
+    subjectExamTomorrow: "試験は明日です — 復習するカードが{due}枚",
     greeting: "{name}さん、",
     cardsDue: "枚が今日の復習対象",
     cardDue: "枚が今日の復習対象",
@@ -1485,6 +1493,16 @@ const ja: Dictionary = {
     activationLine: "何枚か評価すると、Stydraが復習の予定を組み始めます。毎日の復習はそうやって積み上がります。",
     activationCta: "復習を始める →",
     activationWhy: "このメールは一度だけ届きます。Stydraにまだ復習していないパックがあるためです。",
+    // The no-pack nudge — the third message, for an account that signed up and
+    // never built anything. It has no pack to name and no cards to count, so
+    // what it offers instead is the size of the first step. Once per account,
+    // ever: `noPackNudge` in lib/reminder-queue.ts only fires while
+    // last_reminder_sent is null, and the cron writes it on the way out.
+    subjectNoPack: "ノート1ページが20秒でカードになります",
+    noPackHeadline: "最初のパックは20秒でできます",
+    noPackLine: "ノートを貼り付けるか、写真を撮るだけです。Stydraがカードを作り、復習の予定まで組みます。",
+    noPackCta: "最初のパックを作る →",
+    noPackWhy: "このメールは一度だけ届きます。Stydraに登録したまま、まだパックを作っていないためです。",
   },
   unsub: {
     invalidTitle: "リンクが無効です",

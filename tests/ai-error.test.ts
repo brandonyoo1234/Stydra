@@ -390,12 +390,14 @@ test("a buffered call lets go of its caller once it has the answer", async () =>
  * Nothing in a type check says so, because the parameter it goes in is
  * `RequestInit`, where every field is optional.
  */
-const NO_CALLER = new Map([
-  [
-    "lib/reminders.ts",
-    "the caller is the reminder cron; the email goes out whether or not the scheduler is still connected",
-  ],
-]);
+/*
+ * Empty, and worth keeping empty. The one entry this held was the reminder
+ * cron, whose subject line was written by Haiku on a request nobody was
+ * waiting on — so there was no reader to abandon and no signal to forward.
+ * That call is gone (lib/reminders.ts `buildSubject` says why), and with it
+ * the only paid call in the app that no student was sitting in front of.
+ */
+const NO_CALLER = new Map<string, string>();
 
 test("every call to the model forwards the signal of whoever asked for it", () => {
   const missing: string[] = [];
