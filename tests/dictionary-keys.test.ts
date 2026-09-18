@@ -116,7 +116,6 @@ const COMPUTED: Record<string, readonly string[] | "*"> = {
   "achievements.${}.title": ACHIEVEMENTS.map((a) => a.id),
   "dashboard.${}": ["loadIncomplete", "loadFailed"], // the union at app/dashboard/page.tsx
   "email.${}": "*", // a whole namespace behind a prefix — lib/reminders.ts's copyFor
-  "invite.${}": ["perkAccess", "perkProgress", "perkQuiz", "perkSync"],
   "landing.comparison.${}": CAPABILITIES.map(capabilityKey),
   // Both surfaces of the landing FAQ build their keys off this one list —
   // tests/faq.test.ts is what says the list is the dictionary's whole run.

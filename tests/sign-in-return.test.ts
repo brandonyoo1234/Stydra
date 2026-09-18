@@ -138,14 +138,20 @@ test("the sweep actually finds them", () => {
   const navs = navigations();
   // 27 when this was written, 26 since /profile and /settings stopped writing
   // their own post-sign-out redirect and lib/sign-out.ts started doing it for
-  // all three buttons. A floor is not a count: it is here so a scan that has
-  // stopped resolving can't pass by matching nothing, and moving it down for a
-  // consolidation is the one legitimate reason to touch it.
-  assert.ok(navs.length >= 26, `only ${navs.length} navigations found — the scan stopped resolving`);
+  // all three buttons, 25 since /invite's signed-out join became a link the
+  // reader presses instead of a push the app decides. A floor is not a count:
+  // it is here so a scan that has stopped resolving can't pass by matching
+  // nothing, and moving it down for a consolidation — or for a navigation that
+  // turned back into words on screen — is the one legitimate reason to touch it.
+  assert.ok(navs.length >= 25, `only ${navs.length} navigations found — the scan stopped resolving`);
   // Nine on the day this was written: the gate, CheckoutLink, /settings,
   // /voice-tutor, /onboarding twice, /claim's four-second fallback, and
-  // /invite's two. A floor, so adding a screen only raises it.
-  assert.ok(toSignIn().length >= 9, `only ${toSignIn().length} sign-in navigations found`);
+  // /invite's two. Eight since 2026-09-18: /invite's signed-out push is a link
+  // the reader presses now, because the app was deciding on its own that an
+  // invited stranger wants the sign-up form (tests/auth-label-matches-intent).
+  // A navigation becoming a word on screen is the one legitimate reason this
+  // number goes down. A floor otherwise, so adding a screen only raises it.
+  assert.ok(toSignIn().length >= 8, `only ${toSignIn().length} sign-in navigations found`);
   // Named, because a scan that lost the file this rule was written for would
   // still pass on totals alone.
   const files = new Set(toSignIn().map((n) => n.rel));

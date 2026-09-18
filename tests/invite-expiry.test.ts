@@ -114,15 +114,18 @@ const ROUTE = "app/api/invite/[token]/route.ts";
  */
 const COUNT_SLOT = "${column}";
 
-/** The `mode: (column) => "col, col"` map the route selects with, off the source. */
+/** The `mode: "col, col"` map the route selects with, off the source. */
 function packColumns(code: string): Record<string, string[]> {
   const at = code.indexOf("const PACK_COLUMNS");
   assert.ok(at >= 0, "the route stopped naming its column lists");
   const body = code.slice(at, code.indexOf("\n};", at));
   const out: Record<string, string[]> = {};
-  // Each entry is a function of the count column's name, so the list is behind
-  // an arrow — including the one that ignores the argument it is given.
-  for (const m of body.matchAll(/^\s*(\w+):\s*\([^)]*\)\s*=>\s*[`"]([^`"]*)[`"],$/gm)) {
+  // A list is a plain string now that neither verb asks for the count column,
+  // whose name is the one thing the route could not spell for itself. The arrow
+  // is still matched, and optional: the day a verb needs `readCounted` again the
+  // list goes back to being a function of that name, and COUNT_SLOT below is
+  // still armed for it.
+  for (const m of body.matchAll(/^\s*(\w+):\s*(?:\([^)]*\)\s*=>\s*)?[`"]([^`"]*)[`"],$/gm)) {
     out[m[1]] = m[2].split(",").map((c) => c.trim()).filter(Boolean);
   }
   return out;

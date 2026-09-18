@@ -304,10 +304,14 @@ test("a phrase that opens like a label but is a paragraph is not a label", () =>
   assert.equal(labelIntent([EN.get("auth.errEmailTaken")!]), null);
   // And the short ones still read as what they are, in both directions.
   assert.equal(labelIntent([EN.get("share.logIn")!]), "login");
-  assert.equal(labelIntent([EN.get("invite.signInToJoin")!]), "login");
   assert.equal(labelIntent([EN.get("auth.login")!]), "login");
   assert.equal(labelIntent([EN.get("share.myDashboard")!, EN.get("share.signUpFree")!]), "signup");
   assert.equal(labelIntent([EN.get("share.createFreeAccount")!]), "signup");
+  // The invite screen's own offer, which used to read "Sign in to join" and is
+  // now the account it always meant. It is checked here because it is the
+  // shortest label in the app that has to come out "signup" — one word longer
+  // and this rule would stop reading it, and the link under it carries the mark.
+  assert.equal(labelIntent([EN.get("invite.joinFree")!]), "signup");
 });
 
 test("the walk is still reading the tree", () => {

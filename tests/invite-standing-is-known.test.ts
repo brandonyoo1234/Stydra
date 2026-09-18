@@ -301,6 +301,12 @@ let server: Server;
 const READER = "11111111-1111-4111-8111-111111111111";
 const TOKEN = "header.payload.signature";
 
+/** Twenty-four cards, which is what this pack's count has always meant here. */
+const DECK = Array.from({ length: 24 }, (_, i) => ({
+  question: `Question ${i + 1}`,
+  answer: `Answer ${i + 1}`,
+}));
+
 before(async () => {
   server = createServer((req, res) => {
     const url = req.url ?? "";
@@ -321,7 +327,12 @@ before(async () => {
         pack_id: 12,
         expires_at: "2099-01-01T00:00:00.000Z",
         created_by: owner,
-        packs: { title: "Cell biology", card_count: 24, user_id: owner },
+        // The cards themselves, not `card_count`: GET shows the link holder the
+        // first few of them now, so the column it selects is the array, and the
+        // count it prints is that array's length. A fixture still answering with
+        // the generated column would be answering a read this route no longer
+        // makes — and every assertion below about 24 would be about nothing.
+        packs: { title: "Cell biology", flashcards: DECK, user_id: owner },
       });
     }
     if (url.startsWith("/rest/v1/pack_members")) {
