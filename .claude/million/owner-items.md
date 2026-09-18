@@ -1,6 +1,14 @@
-# Owner items discovered during the marathon (fold into MILLION-PLAN §7)
+# Owner items discovered during the marathon — the append-only record
 
-- [SECURITY, 1 paste] Supabase SQL editor: run `db/public-profiles.sql` once the million/sec-profiles code is deployed (the code works before and after). Until then any signed-in account can read every user's Lemon Squeezy customer-portal link, plan, subscription id and ad attribution through the open "Public profiles are viewable by authenticated users" policy. Verified 2026-09-18. I was blocked (auto-mode classifier: production change) from running it myself.
+> **Read `OWNER-DO-THIS.md` instead if you are here to do something.** That file
+> is this one ranked: the same items, in the order worth doing, deduplicated,
+> with the three logins that cover all of them. This file is the raw log each
+> wave appends to, in the order the waves found things — which is not the order
+> you should work in. Waves append at the bottom; the ranked file is rewritten
+> whenever the ranking changes.
+
+*(The original standalone security entry that was here is the same item as the
+Wave 1 batch 2 one below — one paste, not two.)*
 
 ## From Wave 1 batch 2 (integration, 2026-09-18)
 
