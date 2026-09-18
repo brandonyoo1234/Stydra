@@ -99,9 +99,15 @@ export async function trackFirstStudy(
     // Two rows is the whole question: one means this rating is the only thing
     // the account has ever stored, and anything else — two cards, or two rows
     // of one card from a lost insert race — means it isn't the first.
+    // The column is the one being filtered on deliberately. Nothing here is
+    // about a particular card, and tests/duplicate-progress-order.test.ts
+    // builds its corpus of duplicate-row cases from every `card_progress`
+    // select that names `card_index` — the reads that have to pick one of a
+    // card's copies. This one picks no card, so naming one would file an
+    // existence probe among the reads of a card's history.
     const { data, error } = await supabase
       .from("card_progress")
-      .select("card_index")
+      .select("user_id")
       .eq("user_id", userId)
       .limit(2);
     // A read we don't trust is not a first study. Saying nothing is the whole

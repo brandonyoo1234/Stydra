@@ -18,6 +18,10 @@ export type Call = {
    *  sake of counting it, which is how a subscription id ends up in a page's
    *  network response. */
   columns?: string;
+  /** The ceiling a read named, when it named one. PostgREST truncates at 1000
+   *  rows and says nothing, so "how many did this ask for" is a fact about
+   *  whether the answer can be trusted — see tests/unbounded-reads.test.ts. */
+  limit?: number;
 };
 
 /**
@@ -65,6 +69,10 @@ export function fakeWriteClient(answers: Result[]) {
           },
           or(filters: string) {
             call.or.push(filters);
+            return chain;
+          },
+          limit(n: number) {
+            call.limit = n;
             return chain;
           },
           select: (columns?: string) => {
