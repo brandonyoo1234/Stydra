@@ -315,6 +315,7 @@ const ko: Dictionary = {
       feedback: "의견 보내기",
       privacy: "개인정보 처리방침",
       terms: "이용약관",
+      legalEnglish: "개인정보처리방침과 이용약관은 영어로만 제공됩니다.",
       copyright: "© 2026 Stydra. 모든 권리 보유.",
       builtFor: "정말로 기억하고 싶은 학생들을 위해 만들었습니다.",
     },

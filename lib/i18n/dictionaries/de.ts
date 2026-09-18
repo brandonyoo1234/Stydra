@@ -290,6 +290,7 @@ const de: Dictionary = {
       feedback: "Feedback",
       privacy: "Datenschutz",
       terms: "Bedingungen",
+      legalEnglish: "Unsere Datenschutzerklärung und unsere Nutzungsbedingungen liegen nur auf Englisch vor.",
       copyright: "© 2026 Stydra. Alle Rechte vorbehalten.",
       builtFor: "Gebaut für Studierende, die wirklich behalten wollen.",
     },

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { Icon } from "@/components/Icon";
 import { S } from "@/lib/theme-tokens";
+import { PublicFooter, SupportContact } from "@/components/PublicFooter";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
@@ -115,12 +116,20 @@ function Band({
   eyebrow,
   title,
   desc,
+  note,
   children,
   id,
 }: {
   eyebrow: string;
   title: string;
   desc?: string;
+  /**
+   * One line directly under `desc`, for when the description makes a promise
+   * the reader has to be able to act on. Only the pricing band uses it, and
+   * only because `landing.pricing.riskBody` says "email us" — see the docblock
+   * on `SupportContact`.
+   */
+  note?: React.ReactNode;
   children: React.ReactNode;
   id?: string;
 }) {
@@ -143,6 +152,7 @@ function Band({
           {desc}
         </p>
       ) : null}
+      {note}
       <div className="mt-8">{children}</div>
     </section>
   );
@@ -602,6 +612,17 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
           eyebrow={L.pricing.eyebrow}
           title={L.pricing.title}
           desc={L.pricing.riskBody}
+          /* `riskBody` is the refund promise — "email us within 7 days" — and
+             until now this page answered it with no address, no `mailto:` and
+             no contact link anywhere on the document. The one page that got it
+             right was /upgrade, which is behind the account wall. */
+          note={
+            <SupportContact
+              t={(key, vars) => translate(locale, key, vars)}
+              href={(href) => inLang(href, locale)}
+              className="mt-2 block text-sm"
+            />
+          }
           id="pricing"
         >
           <div className="grid gap-5 sm:grid-cols-3 sm:grid-rows-[auto_auto_auto_1fr_auto]">
@@ -683,45 +704,60 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
       </main>
 
       {/*
-        The language switcher, as links rather than as the client-side picker.
+        A real footer, where there was a language nav and a copyright line.
 
-        Two jobs, and the crawler's is the one that could not be done any other
-        way. `alternates.languages` in the page's metadata declares these ten to
-        Google; a crawler that follows links needs them in the body as well, and
-        a set of pages that only reference each other through `<link>` tags in
-        the head is a set of pages with no internal links at all. The reader's
-        job is the ordinary one: someone who lands on the wrong translation can
-        leave it in one click, without hunting for a control that needs
-        JavaScript to appear.
+        This page sells: it renders the three-plan table with a live $7.99 and
+        a "Get Pro" button that opens the signup half of the checkout. It did
+        that with no Terms link, no Privacy link, no way to reach a person and
+        no `<footer>` element on the document at all — and it is nine pages,
+        the nine the advertising is aimed at. components/PublicFooter.tsx
+        carries the four links and the note about which language the two legal
+        documents are in; the language switcher moves inside it, unchanged.
 
-        `hrefLang` on each anchor because these links are exactly what the
-        attribute is for, and `rel` is left off: these are alternates, not
-        `nofollow` — being followed is the point.
+        `inLang` on every link in it: a Sinhala reader who opens the feedback
+        form has to find it in Sinhala, which is the same rule every other exit
+        from this page is already on.
       */}
-      <nav
-        aria-label={dict.nav.language}
-        className="mx-auto max-w-3xl px-5 pb-10 sm:px-6"
-        style={{ borderTop: `1px solid ${S.border}` }}
-      >
-        <ul className="flex flex-wrap gap-x-5 gap-y-1 pt-6 text-sm">
-          {LOCALES.filter((l) => l !== locale).map((l) => (
-            <li key={l}>
-              <Link
-                href={localeHomePath(l)}
-                hrefLang={bcp47(l)}
-                lang={bcp47(l)}
-                className="py-1.5 no-underline"
-                style={{ color: S.primary }}
-              >
-                {LOCALE_NAMES[l]}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-xs" style={{ color: S.muted }}>
-          {L.footer.copyright}
-        </p>
-      </nav>
+      <PublicFooter
+        t={(key, vars) => translate(locale, key, vars)}
+        href={(href) => inLang(href, locale)}
+        languageNav={
+          /*
+            The language switcher, as links rather than as the client-side
+            picker.
+
+            Two jobs, and the crawler's is the one that could not be done any
+            other way. `alternates.languages` in the page's metadata declares
+            these ten to Google; a crawler that follows links needs them in the
+            body as well, and a set of pages that only reference each other
+            through `<link>` tags in the head is a set of pages with no internal
+            links at all. The reader's job is the ordinary one: someone who
+            lands on the wrong translation can leave it in one click, without
+            hunting for a control that needs JavaScript to appear.
+
+            `hrefLang` on each anchor because these links are exactly what the
+            attribute is for, and `rel` is left off: these are alternates, not
+            `nofollow` — being followed is the point.
+          */
+          <nav aria-label={dict.nav.language} className="mt-8">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              {LOCALES.filter((l) => l !== locale).map((l) => (
+                <li key={l}>
+                  <Link
+                    href={localeHomePath(l)}
+                    hrefLang={bcp47(l)}
+                    lang={bcp47(l)}
+                    className="py-1.5 no-underline"
+                    style={{ color: S.primary }}
+                  >
+                    {LOCALE_NAMES[l]}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        }
+      />
     </div>
   );
 }
