@@ -1,0 +1,135 @@
+# Area U — TRUST. Wave 3.
+
+Branch `million/w3-U`, one commit `4cf39de`, worktree
+`/Users/brandon/memora/.claude/worktrees/w3-U`. Not pushed, not merged.
+
+U3: done - The nine translated landings (/es /fr /pt /de /hi /zh /ja /ko /si)
+    now render a real <footer> carrying Feedback, Privacy, Terms and Your
+    privacy choices, a sentence saying the two legal documents are in English,
+    the unchanged language switcher, and the copyright. Every link carries
+    `?lang=` so the funnel after the tap stays in the reader's language. New
+    shared module `components/PublicFooter.tsx`, rendered from
+    `components/LocalizedLanding.tsx` in place of the bare language nav and
+    from `app/landing-page.tsx`'s "Account & legal" column, so the two surfaces
+    cannot drift. Cost: NO new translation of the four links — all four keys
+    already existed in all ten dictionaries, as the brief predicted.
+U2: done - The refund promise now prints the address it names. `riskBody` says
+    "email us within 7 days" in all ten languages on a page that had no
+    address, no mailto: and no contact link at all. `SupportContact` renders
+    the existing `components/CopyEmail.tsx` button (the address is its own
+    label in every state, success and failure) beside a `/feedback` link,
+    directly under the promise, on all ten landings. Two routes, neither a bare
+    mailto: — ~77% of paid traffic is inside Instagram's in-app browser, where
+    mailto: often does nothing and does it silently. `/feedback` also joins the
+    English footer's legal column, which previously answered "how do I reach a
+    human about money" with two documents and a privacy switch.
+U3 (contract question): done - Chose LABEL THE LINKS, not a banner on
+    /terms and /privacy, and not a machine translation. One new key,
+    `landing.footer.legalEnglish`, in all ten locales: a sentence in the
+    reader's own language sitting under the two links that lead to English.
+    Why: those two pages are locale-unaware server components, so a translated
+    banner needs a client island and paints English first — and by then the
+    reader has already tapped. The link is where the decision is made. No
+    numerals in any of the ten values; no Latin-script words in the hi/zh/ja/ko/si
+    ones.
+M7 (OK/FAILED into the dictionaries): skipped - My brief called this "cheap to
+    fix while you are in there". It is not cheap, and it is not mine this hour.
+    It is 2 keys x 10 locales, a signature change to the exported pure
+    `copyLabel(rest, state)`, and a rewrite of `tests/copy-address-stays.test.ts`,
+    which asserts the `OK` and `FAILED` identifiers exist in
+    `components/CopyEmail.tsx` and are read only inside `copyLabel`'s body.
+    More to the point, `git worktree list` shows `w3-M` live at the same base
+    and MONEY's M7 owns that file, so doing it here buys a guaranteed
+    three-way conflict for a string two pages show for two seconds.
+New guard: done - `tests/priced-page-has-a-legal-floor.test.ts`, 9 tests. The
+    audit's defect was invisible to all ~5,000 existing tests, and that is the
+    part worth fixing: every rule on these pages asked a question about a
+    string. A missing footer is absent markup, and checking the words that are
+    there never finds the block that isn't.
+
+## OVERLAP THE INTEGRATOR MUST RESOLVE — read before merging
+
+**MONEY's M7 concrete change #1 is the same edit as my U2 on
+`app/landing-page.tsx`.** Both put the support address under
+`landing.pricing.riskBody` at what was lines 946-953. If `w3-M` also shipped
+it, take ONE side, not both, or the pricing card prints the address twice.
+
+Mine is one line inside that block — `<SupportContact t={t} />` — with
+everything else behind `components/PublicFooter.tsx`, specifically so this is
+easy to drop in favour of M's if M's is better. If M's version is taken, keep
+`components/PublicFooter.tsx` anyway: U3 (the nine translated pages) depends on
+it and M7 does not touch `components/LocalizedLanding.tsx`.
+
+`tests/priced-page-has-a-legal-floor.test.ts` asserts the address appears within
+400 characters after the promise in BOTH landing surfaces, so whichever side is
+taken, that test is what proves the merge did not drop it.
+
+## Gate, run from inside the worktree
+
+- `npx tsc --noEmit` — 0 errors
+- `npm run build` — Compiled successfully, 76/76 static pages
+- `npx eslint app components lib scripts tests` — silent
+- `npm test` — **fail 1 / pass 5,090**
+
+The one red is `tests/docs.test.ts`, "the key-parity number the handoff quotes
+is the number of keys". `HANDOFF-CONVERSION.md:2154` says 1,474/1,474; this
+branch's one new key makes it **1,475**. The brief forbids me touching that
+line and says the integrator recomputes it once across the whole wave — so it
+is left red on purpose. Everything else is green. Recompute with the counter
+`tests/docs.test.ts` uses; do not add 1 to 1,474 and assume, because M and G
+may each have added keys too.
+
+Two other tests were changed rather than worked around, and both ended up
+stricter. Neither was a red I caused by breaking behaviour:
+
+- `tests/lang-link.test.ts` derived "does this page speak the reader's
+  language?" from `t(` appearing anywhere in the page's import subtree. A
+  shared footer that takes `t` as a *parameter* defeats that: it calls `t(…)`
+  and sources nothing, so `/es` began reading as translated when it is
+  fixed-Spanish by its URL and `<html lang="es">` is correct. `useI18n` is the
+  only place the reader's own choice enters this app — `app/language-provider.tsx`
+  exports the single reader of `LanguageContext` and nothing else touches it —
+  so the predicate now asks for that. Checked: it reproduces
+  `FIXED_LANGUAGE_PATHS` exactly across every route on disk, which is what
+  makes it a narrowing and not a hole punched for one file.
+- `tests/pixel-boot.test.ts` asserted the standing privacy control was
+  reachable by grepping `app/landing-page.tsx` for the href literal. The
+  literal moved into the shared footer, so the assertion moved with it and now
+  ALSO requires both landing surfaces to render that footer. One page reaching
+  the control is what it stood for; ten is what it should have been asking.
+
+## Verified in the built output, not from the source
+
+All nine prerendered pages in `.next/server/app/{es,fr,pt,de,hi,zh,ja,ko,si}.html`
+carry exactly one `<footer>`, plus `/terms?lang=xx`, `/privacy?lang=xx`,
+`/feedback?lang=xx` (twice — the contact and the footer row),
+`/privacy?lang=xx#choices`, and the address. Read the rendered text back in si,
+ja, fr, es and de to confirm the English-only sentence is in the reader's
+script and the refund promise is followed by the address.
+
+## OWNER ITEM — a support address that is not a personal Gmail
+
+Not blocking. Nothing in this branch waits on it; every link above works today.
+
+The address the app prints to a buyer asking for a refund is
+`brandonyoo3147@gmail.com`, hardcoded at `components/CopyEmail.tsx:5`. Until
+now it appeared only on /terms and /privacy. This change puts it under the
+price on all ten landing pages, which is the right fix and also means a
+personal Gmail is now the published support channel of a paid product.
+
+There is no SQL to paste and no env var to set — the address is a constant in
+one file, so changing it is a one-line code edit, not an owner action. What is
+an owner action is deciding what it should be and making that mailbox exist:
+
+1. Create a real inbound mailbox or forwarder — e.g. `support@` on a domain
+   you control — pointed at the Gmail you already read.
+2. **Not `@stydra.xyz`.** That domain's outbound mail bounced 5 of 7 sends with
+   `550-5.7.1 very low reputation of the sending domain`, and its inbound has
+   never been verified as receiving anything. If you use it at all, use it
+   inbound-only via a forwarder, verify a test message actually arrives, and
+   keep sending from the Gmail.
+3. Tell me the address and I will change the one constant. Ten locales are
+   unaffected — the address is not a translated string.
+
+Until then the Gmail stands, which is strictly better than what the nine
+translated pages had, which was nothing.

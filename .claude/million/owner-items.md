@@ -300,3 +300,69 @@ Wave 1 batch 2 one below — one paste, not two.)*
   normal (uninstalled browsers, cleared site data). `pushSent` staying at 0
   while students are visibly subscribing means the key pair and the stored
   subscriptions disagree — see the set-once warning above.
+
+---
+
+## From Wave 3 area M (money, 2026-09-18, branch million/w3-M)
+
+**One SQL paste. Not blocking — until it runs, one new funnel event is silently
+refused and everything else behaves exactly as it does today.**
+
+`checkout_intent` is the signed-out press on `/upgrade` — the moment someone who
+has no account decides the price is worth it. Production's CHECK constraint on
+`funnel_events` does not list it, so those rows are rejected and that press stays
+uncounted. Nothing breaks; the number just stays missing.
+
+Paste into the Supabase SQL editor. Safe to run twice. Batch it with any other
+pending DB work rather than raising it alone:
+
+```sql
+alter table funnel_events drop constraint if exists funnel_events_event_check;
+alter table funnel_events add constraint funnel_events_event_check check (event in (
+  'page_view', 'view_content', 'lead', 'complete_registration',
+  'initiate_checkout', 'purchase', 'upgrade_shown', 'demo_refused',
+  'demo_sample', 'signup_submitted', 'claim_lost', 'first_pack',
+  'share_created', 'share_saved', 'first_study', 'return_visit',
+  'checkout_intent'
+));
+```
+
+Expect `Success. No rows returned`. To check it took:
+
+```sql
+select pg_get_constraintdef(oid)
+from pg_constraint
+where conname = 'funnel_events_event_check';
+```
+
+The returned definition should contain `'checkout_intent'`. This is the same
+statement now in `db/funnel-events.sql`, so if that file is ever pasted whole,
+this is covered.
+
+---
+
+## From Wave 3 area U (trust, 2026-09-18, branch million/w3-U)
+
+**No SQL, no env var. A decision, not a paste.**
+
+The address the app prints to a buyer asking for a refund is
+`brandonyoo3147@gmail.com`, hardcoded at `components/CopyEmail.tsx:5`. It used
+to appear only on `/terms` and `/privacy`. It now sits under the price on all
+ten landing pages — which is the correct fix, and also means a personal Gmail is
+the published support channel of a paid product.
+
+Changing it is a one-line code edit I can make. What only you can do is decide
+what it should be and make that mailbox exist:
+
+1. Create a real inbound mailbox or forwarder — e.g. `support@` on a domain you
+   control — pointed at the Gmail you already read.
+2. **Not `@stydra.xyz`.** That domain's outbound mail bounced 5 of 7 sends with
+   `550-5.7.1 very low reputation of the sending domain`, and its inbound has
+   never been verified as receiving anything. If you use it at all, use it
+   inbound-only via a forwarder, verify a test message actually arrives, and
+   keep sending from the Gmail.
+3. Tell me the address and I change the one constant. The ten locales are
+   unaffected — the address is not a translated string.
+
+Until then the Gmail stands, which is strictly better than what the nine
+translated landing pages had, which was nothing.
