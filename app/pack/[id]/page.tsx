@@ -1563,7 +1563,12 @@ function PackScreen({ id }: { id: string }) {
     // month". `progressForCard` answers with the row db/one-row-per-key.sql
     // keeps, which is the one claiming the least progress.
     const existing = progressForCard(cardProgress, cardIndex);
-    const { reviewCount, nextReview } = gradeCard(ease, existing?.review_count ?? 0);
+    // `examDate` only ever shortens the interval (`clampToExam`), so a pack
+    // with no date set, or one whose exam read failed and left it null, is
+    // scheduled exactly as before.
+    const { reviewCount, nextReview } = gradeCard(
+      ease, existing?.review_count ?? 0, new Date(), examDate,
+    );
 
     // The rating is applied to local state either way — interrupting a study
     // session over a failed write would be worse than a stale count. But it
