@@ -99,23 +99,34 @@ export function mergeSubs(existing: PushSub[], next: PushSub): PushSub[] {
  * Returns false rather than throwing: every caller is either an API route that
  * turns it into `server_error`, or the cron, which must not abort a whole run
  * because one account's write failed.
+ *
+ * The `try` is what makes that sentence true rather than nearly true. These two
+ * calls answer `{ error }` for everything GoTrue can name, but they reject on
+ * the layer underneath it — a socket reset, a DNS failure, an abort — and the
+ * cron's push pass has no per-user catch of its own. Without this, one
+ * unreachable moment on one account ends the pass, and the ninety-odd students
+ * after that one in the list get no notification that night.
  */
 async function patchMeta(
   admin: SupabaseClient,
   userId: string,
   patch: (meta: AppMetadata) => AppMetadata | null,
 ): Promise<boolean> {
-  const { data, error } = await admin.auth.admin.getUserById(userId);
-  if (error || !data?.user) return false;
-  const meta = (data.user.app_metadata ?? {}) as AppMetadata;
-  const next = patch({ ...meta });
-  // null means "nothing changed" — skip the write rather than spend a round
-  // trip re-issuing this user's tokens for an identical value.
-  if (!next) return true;
-  const { error: writeError } = await admin.auth.admin.updateUserById(userId, {
-    app_metadata: next,
-  });
-  return !writeError;
+  try {
+    const { data, error } = await admin.auth.admin.getUserById(userId);
+    if (error || !data?.user) return false;
+    const meta = (data.user.app_metadata ?? {}) as AppMetadata;
+    const next = patch({ ...meta });
+    // null means "nothing changed" — skip the write rather than spend a round
+    // trip re-issuing this user's tokens for an identical value.
+    if (!next) return true;
+    const { error: writeError } = await admin.auth.admin.updateUserById(userId, {
+      app_metadata: next,
+    });
+    return !writeError;
+  } catch {
+    return false;
+  }
 }
 
 /** Store a subscription for this user. Idempotent on endpoint. */
@@ -126,10 +137,16 @@ export function saveSub(admin: SupabaseClient, userId: string, sub: PushSub): Pr
 /**
  * Drop one endpoint.
  *
- * Called by /api/push/subscribe's DELETE when a student turns reminders off,
- * and by the cron when a push service answers 404 or 410 — the two codes that
- * mean the subscription is gone for good, as opposed to a 429 or a 5xx, which
- * mean try again tomorrow.
+ * Called by the cron when a push service answers 404 or 410 — the two codes
+ * that mean the subscription is gone for good, as opposed to a 429 or a 5xx,
+ * which mean try again tomorrow.
+ *
+ * There is deliberately no route behind this. Turning reminders off is the
+ * switch that was already in Settings: `prefsVerdict` gates the push pass from
+ * the same `profiles` row the email half reads, so one "no" silences both
+ * channels — which is what a student who turned reminders off meant. The
+ * `endpoint === null` arm below is for the caller that would drop every device
+ * at once if that switch ever moves in here.
  */
 export function removeSub(
   admin: SupabaseClient,
