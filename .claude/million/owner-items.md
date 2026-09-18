@@ -130,3 +130,47 @@ Wave 1 batch 2 one below — one paste, not two.)*
   one message nobody is waiting for; it is now written copy from the ten
   dictionaries. If that variable is still set in Vercel it is inert and you can
   delete it whenever you like.
+
+## From Wave 2 area T (grounded quiz and tutor, 2026-09-18, branch million/w2-T)
+
+- [QUALITY, 1 paste — optional, nothing is waiting on it] Supabase SQL editor:
+
+  ```sql
+  alter table public.packs add column if not exists source_text text;
+  ```
+
+  Safe to run at any time, including before million/w2-T is on `main`, and safe
+  to run twice. One `add column if not exists`, no lock worth the name, no
+  policy change, and the app is correct on both sides of the moment you run it.
+  The whole file — the same statement plus `notify pgrst, 'reload schema';` and
+  a verify query — is `db/pack-source-text.sql`, and the long version of this
+  note is in HANDOFF-CONVERSION.md under "Optional — db/pack-source-text.sql".
+
+  What it buys: today a student pastes a lecture, the generator turns it into a
+  title, a study guide, key concepts and cards, and the lecture is dropped —
+  the browser held it in a textarea and the textarea went with the tab. So the
+  quiz writes ten questions about ten cards, and the tutor answers "what did the
+  lecture say about X" out of what it knows about X in general. The cards are a
+  lossy summary by construction. With the column, both read the document.
+
+  What happens if you never run it: nothing. `lib/pack-source.ts` asks for the
+  column, recognises the one error that means "no such column" (`42703`, or
+  `PGRST204` from PostgREST's cached schema), remembers it for the life of the
+  process and falls back to exactly today's behaviour — one failed request per
+  serverless instance and per browser tab, then silence. No new screen, no new
+  error copy, no new dictionary key: there is nothing for a student to be told.
+
+  The size cap is 80,000 characters, which is `MAX_NOTES_CHARS` — the exact
+  number `/api/generate` already accepts as `notes`. So what gets stored is what
+  the model was given and never more; the cap is in the application rather than
+  in the column type so there is one copy of that number.
+
+  The one thing to know before deciding when: packs that already exist gain
+  nothing. The text was never stored, so there is nothing to backfill, and a
+  pack made before the paste reads as "no source notes" — which is the same
+  answer as "no column", which is the quiz and the tutor as they work today.
+  Only packs saved after it carry their notes. That is the argument for running
+  it early rather than carefully.
+
+  To undo: `alter table public.packs drop column source_text;`. The app returns
+  to the fallback on its own, with no deploy.
