@@ -118,6 +118,24 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // school computer this is the one carried value that would silently rewrite
   // the next student's countdown and study plan with somebody else's deadline.
   "stydra-exam-intent": "PER_USER",
+  // The VAPID public key this browser's push subscription was created against.
+  // One student's own state and scoped for the sharpest form of the
+  // shared-computer reason: a subscription belongs to the browser, but the
+  // server files it under an account. Unscoped, the second student to sign in
+  // on the school computer would find a key already stored, `syncPush` would
+  // decide nothing had changed, and nothing would ever be posted for them —
+  // while the first student kept getting reminders on a machine they left.
+  "stydra-push-key": "PER_USER",
+  // The endpoint that was posted for this account, so a browser that quietly
+  // re-subscribed is noticed and sent again. The other half of the key above
+  // and scoped with it, for the same reason and to the same name.
+  "stydra-push-endpoint": "PER_USER",
+  // This account's "not now" to the reminder offer, remembered so the one
+  // permission prompt the app gets is not spent twice. One student's answer to
+  // a question, exactly like the share prompt above: the next person to sign in
+  // has never been asked, and inheriting a refusal they never gave is how a
+  // return channel silently fails to exist for them.
+  "stydra-push-dismissed": "PER_USER",
 
   // The browser's, the tab's, or the not-yet-signed-up visitor's.
   "stydra-theme": "DEVICE",
@@ -199,6 +217,15 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // that says what kind of file it is. Nothing is stored in this browser.
   "stydra-cards": "NOT_STORAGE",
   "stydra-account-export": "NOT_STORAGE",
+  // Nor this: the `postMessage` type the service worker sends the page when the
+  // push service has swapped a subscription underneath it. A message name.
+  "stydra-push-resubscribe": "NOT_STORAGE",
+  // Nor these three: the `tag` on a notification, which is what lets tonight's
+  // reminder replace last night's on the lock screen instead of stacking under
+  // it. They live in the notification tray, not in this browser's storage.
+  "stydra-due": "NOT_STORAGE",
+  "stydra-streak": "NOT_STORAGE",
+  "stydra-nopack": "NOT_STORAGE",
 };
 
 /** Every file the app is built from, named the way the scans below read it. */

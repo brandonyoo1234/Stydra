@@ -61,6 +61,10 @@ const ko: Dictionary = {
     getTheApp: "앱으로 받기",
     iosHint: "공유 버튼을 누른 뒤 “홈 화면에 추가”를 선택하세요.",
     installHint: "Stydra를 홈 화면에 추가하면 복습할 카드를 한 번에 열 수 있어요.",
+    remindMe: "복습 알림 받기",
+    remindersOn: "알림 켜짐",
+    remindNotNow: "나중에",
+    remindBlocked: "브라우저 설정에서 알림이 차단돼 있어요.",
     install: "설치",
   },
   nav: {
@@ -1666,6 +1670,10 @@ const ko: Dictionary = {
     noPackLine: "필기를 붙여 넣거나 사진만 찍으면 Stydra가 카드를 만들고 복습 일정까지 잡아 줍니다.",
     noPackCta: "첫 팩 만들기 →",
     noPackWhy: "이 메일은 한 번만 보냅니다. Stydra에 가입하신 뒤 아직 팩을 만들지 않으셨기 때문입니다.",
+    pushDueBody: "지금 5분이면 확실히 남습니다.",
+    pushStreakTitle: "{streak}일 연속 기록이 오늘 밤 끊깁니다",
+    pushStreakBody: "짧게 한 번 복습하면 이어집니다.",
+    pushNoPackBody: "필기 한 페이지만 붙여 넣으면 Stydra가 카드를 만듭니다.",
   },
   unsub: {
     invalidTitle: "잘못된 링크",

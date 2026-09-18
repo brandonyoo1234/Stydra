@@ -312,3 +312,32 @@ export function charsToGo(text: string, floor: number): number {
 export function formatMonthShort(locale: Locale, date: Date): string {
   return formatDate(locale, date, { month: "short" });
 }
+
+/**
+ * The IANA zone this browser is in, or null when it won't say.
+ *
+ * A zone is not a format, but it comes out of the same object, and the rule
+ * that keeps `Intl.` to this one file is deliberately a rule with no
+ * exceptions — so the push client asks here rather than reaching for the
+ * constructor itself. What it is for: a reminder is worth sending in the
+ * evening, and the server has no other way to know when that is for a
+ * particular student.
+ */
+export function browserTimeZone(): string | null {
+  return safely(() => new Intl.DateTimeFormat().resolvedOptions().timeZone || null, () => null);
+}
+
+/**
+ * Whether a string names a time zone this runtime knows.
+ *
+ * There is no list to check against — `Intl` throws a RangeError for a zone it
+ * doesn't have, and that throw is the answer. The caller is a route storing
+ * whatever a browser sent it, so the question is asked about a string from
+ * outside, and "no" has to be an answer rather than a crash.
+ */
+export function isTimeZone(tz: string): boolean {
+  return safely(() => {
+    new Intl.DateTimeFormat("en", { timeZone: tz });
+    return true;
+  }, () => false);
+}
