@@ -1829,6 +1829,7 @@ const en = {
       carryBlocked:
         "Copy your cards first — this browser won’t hold them through signup. Create your free account, then paste them straight in.",
       copyCards: "Copy my cards",
+      shareCards: "Send these cards",
       // Said to a student who is already signed in. The demo is a public page
       // that four marketing pages link to, so this is not a rare visitor.
       signedInNav: "Go to the app",

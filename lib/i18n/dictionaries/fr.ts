@@ -1459,6 +1459,7 @@ const fr: Dictionary = {
       carryBlocked:
         "Copiez vos cartes d’abord : ce navigateur ne les gardera pas pendant l’inscription. Créez votre compte gratuit, puis collez-les directement.",
       copyCards: "Copier mes cartes",
+      shareCards: "Envoyer ces cartes",
       signedInNav: "Aller à l’app",
       signedInNotice:
         "Vous êtes déjà connecté. Dans l’app, les mêmes notes donnent un pack plus complet — plus de cartes, un guide de révision et les concepts clés — et il s’enregistre tout seul.",

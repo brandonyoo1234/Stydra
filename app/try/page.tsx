@@ -920,6 +920,52 @@ export default function TryPage() {
     reportCopy(copyTimer, setCopied, (await copyText(text)) ? "ok" : "failed");
   }
 
+  /**
+   * Hand this pack to somebody else — the one thing this page could not do.
+   *
+   * A visitor who has just watched their own notes become cards is the most
+   * convinced this product ever gets anybody, and until now the only control
+   * that moment offered was a signup link. There was no way to send the cards
+   * to the friend sitting the same exam, which is the single most natural
+   * thing a student would want to do with them.
+   *
+   * The sheet where there is one, the clipboard where there isn't, and a
+   * cancelled sheet counts as handled — the same three rules as `sharePack` in
+   * app/pack/[id]/page.tsx, and for the same reason: three quarters of this
+   * traffic is a phone, where sending a link is the system sheet and not a
+   * long-press on a text field. The cards go in `text` as well as the link, so
+   * the recipient is handed something worth reading before they are handed
+   * somewhere to go.
+   *
+   * The link is this page's own path, deliberately stripped of its query.
+   * Forwarding the sender's `utm_*` would make the friend's visit read as
+   * another click on whatever advert brought the sender — one ad credited with
+   * two arrivals, and the referral it actually was recorded nowhere. Rebuilt
+   * from `pathname` rather than typed as "/try" so a localised demo sends the
+   * demo the sender was actually reading.
+   *
+   * No funnel event fires here. `funnel_events.event` is a CHECK list and a
+   * new name is a migration the owner has to run (db/funnel-events.sql), so a
+   * press logs nothing; what is measurable is the arrival, through the
+   * `utm_source` on the link — which `firstTouch` keeps, because unlike
+   * APP_LAUNCH_SOURCE a shared pack genuinely is an introduction to this
+   * product.
+   */
+  async function shareCards() {
+    const name = title || t("upload.untitledPack");
+    const text = flashcardsAsText(name, cards);
+    const url = `${window.location.origin}${window.location.pathname}?utm_source=demo_share&utm_medium=cards`;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: name, text, url });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    reportCopy(copyTimer, setCopied, (await copyText(`${text}\n\n${url}`)) ? "ok" : "failed");
+  }
+
   // One at a time — see lib/single-flight.ts. This one is uncapped per
   // visitor beyond the daily limit, so a double-tap spends two of the demo's
   // shared daily budget on one stranger.
@@ -2224,12 +2270,32 @@ export default function TryPage() {
                       </Link>
                     </>
                   ) : (
-                    <Link
-                      href={carry(signupPath("/claim"))}
-                      className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
-                    >
-                      {t("growth.try.saveCta")}
-                    </Link>
+                    <>
+                      <Link
+                        href={carry(signupPath("/claim"))}
+                        className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
+                      >
+                        {t("growth.try.saveCta")}
+                      </Link>
+                      {/* Second, and secondary — the account is still the ask.
+                          But the friend sitting the same exam is the cheapest
+                          visitor this product will ever get, and this is the
+                          only moment anybody is holding cards worth sending.
+                          Not offered on the sample branch: those six cards
+                          were written in advance, and letting a visitor pass
+                          them off as a pack they made is the one thing
+                          `sampleBody` exists to prevent. */}
+                      <button
+                        onClick={() => void shareCards()}
+                        className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
+                      >
+                        {copied === "ok"
+                          ? t("pack.copied")
+                          : copied === "failed"
+                            ? t("pack.copyFailed")
+                            : t("growth.try.shareCards")}
+                      </button>
+                    </>
                   )}
                   {/* One visitor gets a second button, and it is the account.
                       "Try other notes" empties the box and runs the demo
