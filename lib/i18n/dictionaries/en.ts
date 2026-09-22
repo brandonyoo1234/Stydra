@@ -793,6 +793,16 @@ const en = {
     ctaTitle: "Turn your own notes into a pack like this",
     ctaBody: "Paste notes, a PDF, or a YouTube lecture — get flashcards, a quiz and a study guide in seconds. Free, no card.",
     ctaButton: "Make my own pack — free",
+    /**
+     * The one line on this page addressed to the person who sent the link.
+     *
+     * "Opened", not "classmates" and not "people": the count behind it is raw
+     * opens with no dedupe table behind them, so the same reader twice is two.
+     * See lib/shared-pack.ts. The owner's own visits are the one thing it
+     * excludes, because those are the ones that would make it a lie — you open
+     * your own link to check it worked.
+     */
+    linkOpens: { one: "Your link has been opened {count} time", other: "Your link has been opened {count} times" },
     clickToSeeQuestion: "Click to see question",
   },
   // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:

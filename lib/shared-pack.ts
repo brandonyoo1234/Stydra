@@ -9,6 +9,7 @@ import {
   type KeyConcept,
   type StudyStep,
 } from "@/lib/pack-shape";
+import { isMissingColumn } from "@/lib/pack-counts";
 
 /**
  * A pack looked up by its share id. Server-only — see lib/supabase-admin.ts.
@@ -124,4 +125,153 @@ export async function readSharedPack(
       ownerId: row.user_id,
     },
   };
+}
+
+/**
+ * `packs.share_opens` — the column this counter lives in, which does not exist
+ * yet. See `readShareOpens` for what happens until it does.
+ */
+const OPENS_COLUMN = "share_opens";
+
+/**
+ * Whether this process has learned that `packs.share_opens` is not there.
+ *
+ * One direction only, the same shape lib/pack-counts.ts keeps for
+ * `packs.card_count` and for the same reason: on a database that has the
+ * column every read succeeds, so a "yes" would be state nothing consults. The
+ * "no" is what is worth keeping — otherwise every view of every share link
+ * pays a failed round trip forever on a database where the migration is never
+ * run.
+ */
+let opensColumnMissing = false;
+
+/** Forget what was learned. For tests, which need to start from either side. */
+export function forgetShareOpensColumn(): void {
+  opensColumnMissing = false;
+}
+
+/**
+ * How many times a shared link has been opened, or null when we don't know.
+ *
+ * WHAT THIS IS FOR
+ *
+ * The sender is paid nothing. A student pastes a link into the group chat and
+ * receives silence: a receiver who presses Save gets a *fork* — a brand-new
+ * `packs` row of their own (`runSavePack`) — so the sender's pack is untouched
+ * and nothing anywhere accrues a single visible signal back to the person who
+ * sent it. `pack_members` is the other loop's counter and a share link can
+ * never increment it. So the only reason to send a link is altruism, which is
+ * a real motive among classmates and is not a loop: nothing compounds, and
+ * nothing ever tells the sender it worked.
+ *
+ * A number is the cheapest thing that does. It is not a reward and is not
+ * meant to be one — it is the difference between a link that vanished and a
+ * link four people opened.
+ *
+ * WHY IT READS AS NULL TODAY
+ *
+ * `packs.share_opens` has not been created. There is no migration in this
+ * change by design (see .claude/million/w4/RULES.md, "ship dark"): the read
+ * below answers `42703` / `PGRST204`, this module writes that down once, and
+ * every later call returns null without asking again. Null is drawn as
+ * nothing at all, so until the owner runs the statement this is exactly
+ * today's screen. The statement is one line and it is in G.progress.
+ *
+ * WHAT THE NUMBER MEANS, STATED PLAINLY
+ *
+ * Opens, not people. There is no dedupe table and inventing one would be a
+ * second migration, so a classmate who opens the link twice counts twice and
+ * the copy on the screen says "opened", never "classmates". The one inflation
+ * that would have made the number a lie the owner tells themselves — the
+ * owner reloading their own link, which is what you do after pasting it — is
+ * excluded at the caller, which is the only place that knows: the route has
+ * verified who is reading. The link previews don't count either, because this
+ * is called from the API route alone and a crawler that renders the OG image
+ * never reaches it.
+ *
+ * It undercounts under load: `countShareOpen` reads and then writes rather
+ * than incrementing in place, because incrementing in place is an RPC and an
+ * RPC is a second migration. Two opens in the same instant record one. That is
+ * the safe direction for a number whose whole job is to be believed.
+ *
+ * @param db the seam for tests, as `readSharedPack` takes it: `undefined`
+ *   means the service-role client, an explicit null means no credentials.
+ */
+export async function readShareOpens(
+  context: string,
+  shareId: string,
+  db?: SupabaseClient | null,
+): Promise<number | null> {
+  if (opensColumnMissing) return null;
+  // Bounded before it becomes a query, for the reason `readSharedPack` bounds
+  // it: the id is whatever was in the address bar.
+  if (!shareId || shareId.length > 64) return null;
+
+  const client = db === undefined ? adminClient(context) : db;
+  if (!client) return null;
+
+  // limit(2) and the same length check as the pack read: a share id matching
+  // two rows has no right answer, and a count read off whichever row PostgREST
+  // returned first would be a number about a pack the owner isn't looking at.
+  const { data, error } = await client
+    .from("packs")
+    .select(OPENS_COLUMN)
+    .eq("share_id", shareId)
+    .limit(2);
+
+  if (error) {
+    // Only the missing column teaches this anything. A timeout or a policy
+    // denial says nothing about the schema, and latching on one would silence
+    // the counter for the life of the instance over a blip.
+    if (isMissingColumn(error)) opensColumnMissing = true;
+    return null;
+  }
+  if (!data || data.length !== 1) return null;
+
+  const value = (data[0] as Record<string, unknown>)[OPENS_COLUMN];
+  // A whole number that isn't negative, or nothing. The column's default is 0
+  // and nothing but the line below writes it, so anything else is a column
+  // that isn't what this thinks it is — and "no number" beats a wrong one on a
+  // screen whose whole point is that the number can be believed.
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/**
+ * Record that somebody other than the owner opened this link.
+ *
+ * Read then write, which is not atomic — see `readShareOpens` for why an
+ * in-place increment is out of reach without a second migration, and why
+ * losing a simultaneous open is the direction to lose in.
+ *
+ * Silent throughout. This is a counter on somebody else's feedback line, and
+ * nothing about it is worth failing a page load for: the reader came for the
+ * cards. A missing column leaves by the read, having latched the flag, so the
+ * write is never even attempted on a database without the column.
+ *
+ * Never awaited for its answer by anything that draws a screen. The caller
+ * pays one round trip for it, which is the honest cost of the feature and the
+ * reason it is only asked for on the one surface that has a reader in front of
+ * it.
+ */
+export async function countShareOpen(
+  context: string,
+  shareId: string,
+  db?: SupabaseClient | null,
+): Promise<void> {
+  const before = await readShareOpens(context, shareId, db);
+  if (before === null) return;
+
+  const client = db === undefined ? adminClient(context) : db;
+  if (!client) return;
+
+  const { error } = await client
+    .from("packs")
+    .update({ [OPENS_COLUMN]: before + 1 })
+    .eq("share_id", shareId);
+
+  // The write names the column in its payload, so PostgREST answers a missing
+  // one from its schema cache (PGRST204) rather than from Postgres. Latched
+  // here too: the read can succeed against a cache that has the column while
+  // the write finds it gone, in the window either side of a migration.
+  if (error && isMissingColumn(error)) opensColumnMissing = true;
 }

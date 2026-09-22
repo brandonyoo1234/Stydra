@@ -624,6 +624,7 @@ const pt: Dictionary = {
     ctaTitle: "Transforme suas próprias anotações em um baralho como este",
     ctaBody: "Cole anotações, um PDF ou uma aula do YouTube — receba cartões, um quiz e um guia de estudo em segundos. Grátis, sem cartão.",
     ctaButton: "Criar meu próprio baralho — grátis",
+    linkOpens: { one: "Seu link foi aberto {count} vez", other: "Seu link foi aberto {count} vezes" },
     clickToSeeQuestion: "Clique para ver a pergunta",
   },
   example: {

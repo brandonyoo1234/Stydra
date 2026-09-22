@@ -677,6 +677,7 @@ const ko: Dictionary = {
     ctaTitle: "내 필기도 이런 팩으로",
     ctaBody: "필기나 PDF, 유튜브 강의를 넣으면 몇 초 만에 플래시카드와 퀴즈, 학습 가이드가 나옵니다. 무료, 카드 등록 없이.",
     ctaButton: "내 팩 만들기 — 무료",
+    linkOpens: { other: "링크가 {count}번 열렸습니다" },
     clickToSeeQuestion: "눌러서 질문 보기",
   },
   // Route-level error boundary (app/error.tsx). Kept tiny and self-contained:

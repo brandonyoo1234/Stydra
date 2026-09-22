@@ -131,7 +131,14 @@ test("the nav waits until it knows who is reading", () => {
   // The logo is the other way out. For a visitor with no account "/" is a
   // homepage pitch; /try is the product, and makes a pack before it asks for
   // anything.
-  assert.match(nav, /<Link href=\{signedIn === false \? "\/try" : "\/"\}/);
+  //
+  // The same constant the closing panel uses, not a second copy of the path.
+  // It used to be a bare "/try", which is the same destination reached by the
+  // same reader for the same reason and recorded as a different one — a loop
+  // judged on one number, reporting it in two halves, one of them unnamed.
+  // The value itself is checked where it is declared, in the closing-CTA test
+  // below.
+  assert.match(nav, /<Link href=\{signedIn === false \? SIGNED_OUT_CTA : "\/"\}/);
 });
 
 test("the one destination the exits share still carries the pack", () => {
@@ -152,16 +159,37 @@ test("the one destination the exits share still carries the pack", () => {
   // that rule) and the next thing to wrap it belongs to whoever writes it.
   const named = /const backHere = `(\/share\/\$\{[^`]*share_id[^`]*\})`;/.exec(code);
   assert.ok(named, "the shared destination stopped naming the pack the reader is looking at");
-  assert.match(code, /const signUpHref = signupPath\(backHere\);/, "the signup exits stopped reading it");
+  // The signup exit carries the mark as well as the pack, and the mark is
+  // appended to what `signupPath` built rather than folded into `backHere`.
+  // Which is the whole point of it: `signup_utm_source` is written at
+  // app/auth/page.tsx from `firstTouch()` at the moment the account is made, so
+  // a mark on the `redirect=` destination would arrive one navigation after the
+  // row it is supposed to describe.
+  const tagged = /const signUpHref = `\$\{signupPath\(backHere\)\}&\$\{(\w+)\}`;/.exec(code);
+  assert.ok(tagged, "the signup exits stopped reading it, or stopped saying a share sent them");
+  const tag = new RegExp(`const ${tagged[1]} = "([^"]+)";`).exec(code);
+  assert.ok(tag, "the mark stopped being one named constant");
   assert.match(code, /const logInHref = signInHref\(backHere\);/, "the log in exits stopped reading it");
+  // Not on the log in link: that control's label says the reader already has an
+  // account, so there is no signup here to attribute, and a first touch written
+  // for a returning student would name this link as the reason for an account
+  // that predates it.
+  assert.doesNotMatch(code, /const logInHref = `/, "a returning student's account is attributed to this link");
+
   const here = named[1].replace(/\$\{[^}]*\}/, "abc123");
-  for (const built of [signupPath(here), signInHref(here)]) {
+  for (const built of [`${signupPath(here)}&${tag[1]}`, signInHref(here)]) {
     const url = new URL(built, "https://stydra.app");
     assert.equal(url.pathname, "/auth");
     assert.equal(url.searchParams.get("redirect"), "/share/abc123", `${built} no longer comes back to the pack`);
   }
+  // The mark reaches /auth as /auth's own parameters — which is what
+  // `firstTouch` reads — and not as something buried inside the encoded
+  // `redirect=`, where nothing would ever look at it.
+  const signUp = new URL(`${signupPath(here)}&${tag[1]}`, "https://stydra.app");
+  assert.equal(signUp.searchParams.get("utm_source"), "share");
+  assert.equal(signUp.searchParams.get("utm_medium"), "pack_signup");
   // And only the one about a stranger claims to know why they are there.
-  assert.equal(new URL(signupPath(here), "https://stydra.app").searchParams.get("mode"), "signup");
+  assert.equal(signUp.searchParams.get("mode"), "signup");
   assert.equal(new URL(signInHref(here), "https://stydra.app").searchParams.get("mode"), null);
 });
 
@@ -200,6 +228,50 @@ test("a signed-out reader's closing CTA goes to the demo, tagged as a share", ()
   const cta = closingCta();
   assert.match(cta, /\{signedIn === false \? \(\s*<Link href=\{SIGNED_OUT_CTA\}/);
   assert.match(cta, /\) : \(\s*<Link href="\/upload"/, "a reader with an account lost the way to their own upload");
+});
+
+// ── Forwarding it again ────────────────────────────────────────────────────
+
+test("the reader can forward the pack the way the phone in their hand forwards things", () => {
+  // This is the one screen a new person actually lands on, and the only way
+  // off it with the pack was a clipboard button — the desktop gesture. Three
+  // quarters of this app's delivery is Instagram on a phone, where a copied
+  // URL has to be pasted into an app the reader then has to go and find, and
+  // the sheet is one tap to the group chat. /pack/[id] has had the sheet for
+  // rounds; the capability was in the codebase and never reached here.
+  const start = code.indexOf("async function shareLink()");
+  assert.notEqual(start, -1, "the share page lost its forwarding gesture");
+  const body = withoutComments(code.slice(start, code.indexOf("return (", start)));
+
+  assert.match(body, /typeof navigator\.share === "function"/, "the sheet is gone, or is feature-detected by user agent");
+  assert.match(body, /await navigator\.share\(\{ title: packTitle, url \}\)/, "the sheet is offered the pack without its name");
+  // A dismissed sheet is a cancel, not a failure. Answering it by shoving the
+  // link into the clipboard and claiming "Copied!" is the app talking over a
+  // reader who just chose none of the apps it offered them.
+  assert.match(
+    body,
+    /if \(e instanceof DOMException && e\.name === "AbortError"\) return;/,
+    "a dismissed sheet falls through to the clipboard and claims it copied",
+  );
+  // Everything that is not a cancel still copies — desktop, and the in-app
+  // browsers with no sheet, and Safari refusing a share it no longer counts as
+  // part of a gesture.
+  assert.match(body, /reportCopy\(copyTimer, setCopied, \(await copyText\(url\)\) \? "ok" : "failed"\)/);
+  // Nothing is appended to the URL. A mark on a link a classmate passes on by
+  // hand would credit this page for an arrival it did not cause.
+  assert.match(body, /const url = window\.location\.href;/);
+
+  // And it is on a button a phone can see, labelled for what it does.
+  const branch = packBranch();
+  const at = branch.indexOf("void shareLink()");
+  assert.notEqual(at, -1, "the forwarding gesture is wired to nothing");
+  const open = branch.lastIndexOf("<button", at);
+  const button = branch.slice(open, branch.indexOf("</button>", at));
+  assert.doesNotMatch(button, /\bhidden\b/, "the only way to forward the pack is hidden on a phone");
+  assert.match(button, /t\("pack\.share"\)/, "the button names the clipboard, which is the one thing the press no longer does");
+  // The press that copied still says so; the press that opened the sheet says
+  // nothing, so a dismissed sheet leaves the button exactly as it was.
+  assert.match(button, /copied === "ok" \? t\("pack\.copied"\) : copied === "failed" \? t\("pack\.copyFailed"\)/);
 });
 
 // ── The pack ends up in their account ──────────────────────────────────────

@@ -624,6 +624,7 @@ const fr: Dictionary = {
     ctaTitle: "Transformez vos propres notes en un paquet comme celui-ci",
     ctaBody: "Collez des notes, un PDF ou un cours YouTube — obtenez des cartes, un quiz et un guide de révision en quelques secondes. Gratuit, sans carte bancaire.",
     ctaButton: "Créer mon propre paquet — gratuit",
+    linkOpens: { one: "Votre lien a été ouvert {count} fois", other: "Votre lien a été ouvert {count} fois" },
     clickToSeeQuestion: "Cliquez pour voir la question",
   },
   example: {

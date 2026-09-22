@@ -159,12 +159,17 @@ test("the corpus reaches every counted key in every locale", () => {
   // the calendar-month meter, so the sentence could not be shown on the pack
   // after it without claiming "that was your first pack" to anyone making
   // their second pack of any later month. A sentence that cannot be aimed is a
-  // sentence that ships wrong.
+  // sentence that ships wrong. Then 2026-09-23: share.linkOpens, the only
+  // sentence a shared link has ever said back to the person who sent it —
+  // how many times it was opened by somebody who is not them. Drawn from one
+  // upwards, so like the two invite sentences its zero form is unreachable on
+  // screen and is checked here anyway; it reads "0 times" in English and, in
+  // French, "0 fois" off the one form, which is the right French for it.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 47, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 48, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

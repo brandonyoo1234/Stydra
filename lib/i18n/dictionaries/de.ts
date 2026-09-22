@@ -620,6 +620,7 @@ const de: Dictionary = {
     ctaTitle: "Mach aus deinen eigenen Notizen ein Set wie dieses",
     ctaBody: "Füge Notizen, ein PDF oder eine YouTube-Vorlesung ein — und erhalte in Sekunden Karteikarten, ein Quiz und einen Lernleitfaden. Kostenlos, ohne Kreditkarte.",
     ctaButton: "Mein eigenes Set erstellen — kostenlos",
+    linkOpens: { one: "Dein Link wurde {count}-mal geöffnet", other: "Dein Link wurde {count}-mal geöffnet" },
     clickToSeeQuestion: "Zum Anzeigen der Frage klicken",
   },
   example: {

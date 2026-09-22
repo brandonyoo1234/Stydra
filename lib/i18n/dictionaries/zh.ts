@@ -591,6 +591,7 @@ const zh: Dictionary = {
     ctaTitle: "把你自己的笔记变成这样的卡包",
     ctaBody: "粘贴笔记、PDF 或 YouTube 课程 — 几秒内获得闪卡、测验和学习指南。免费，无需信用卡。",
     ctaButton: "创建我自己的卡包 — 免费",
+    linkOpens: { other: "你的链接被打开了 {count} 次" },
     clickToSeeQuestion: "点击查看问题",
   },
   example: {

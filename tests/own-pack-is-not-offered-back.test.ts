@@ -390,8 +390,17 @@ type Scene = { owner: unknown; reader: string | null; auth: "user" | "rejected" 
 let scene: Scene = { owner: null, reader: null, auth: "user" };
 let server: Server;
 
-/** The columns the last read of `packs` actually asked for. */
+/**
+ * The columns the read that fetched the pack asked for.
+ *
+ * The first `packs` read of a request, not the last: the route makes a second,
+ * unrelated one for the share-open counter when the reader turns out to own
+ * the pack, and "the last projection" would then be that one — an assertion
+ * about the owner column passing or failing on a query that has nothing to do
+ * with it.
+ */
 let selected: string[] = [];
+let projections = 0;
 
 before(async () => {
   server = createServer((req, res) => {
@@ -412,10 +421,11 @@ before(async () => {
       // the half of this that a stub answering the whole row would hide: a read
       // that forgets to name the owner column comes back without one, and the
       // owner of every pack in the app is then a stranger to it.
-      selected = (url.searchParams.get("select") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+      const cols = (url.searchParams.get("select") ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+      if (projections++ === 0) selected = cols;
       const row: Record<string, unknown> = { id: 7, user_id: scene.owner, title: "Photosynthesis", flashcards: CARDS };
       const projected: Record<string, unknown> = {};
-      for (const col of selected) if (col in row) projected[col] = row[col];
+      for (const col of cols) if (col in row) projected[col] = row[col];
       return json(200, [projected]);
     }
 
@@ -440,6 +450,7 @@ type Answer = { status: number; body: Record<string, unknown>; text: string };
 async function open(token: string | null): Promise<Answer> {
   const real = console.error;
   console.error = () => {};
+  projections = 0;
   try {
     const req = new Request("https://stydra.test/api/share/sh_abcdef", {
       headers: token ? { authorization: `Bearer ${token}` } : {},
@@ -504,6 +515,15 @@ test(`the route answers ${OWNER_FIELD} from the verified reader and the owner co
       `${label} (owner ${JSON.stringify(s.owner)}, reader ${JSON.stringify(s.reader)}) was told ${JSON.stringify(r.body[OWNER_FIELD])}`,
     );
     assert.equal(typeof r.body[OWNER_FIELD], "boolean", `${label} got an answer the page cannot read as a fact`);
+    // The same fact, spent: how many people opened this link is the sender's
+    // feedback and nobody else's business, so it rides on exactly the branch
+    // that just proved who is asking. Null here rather than a number, because
+    // the stub has no such column — which is also production today; see
+    // tests/share-open-count.test.ts for the counter itself.
+    assert.equal(
+      "opens" in r.body, owns,
+      `${label} ${owns ? "was not told" : "was told"} how many times the link has been opened`,
+    );
   }
 });
 

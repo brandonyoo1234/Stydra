@@ -624,6 +624,7 @@ const es: Dictionary = {
     ctaTitle: "Convierte tus propios apuntes en un mazo como este",
     ctaBody: "Pega apuntes, un PDF o una clase de YouTube — obtén tarjetas, un test y una guía de estudio en segundos. Gratis, sin tarjeta.",
     ctaButton: "Crear mi propio mazo — gratis",
+    linkOpens: { one: "Tu enlace se ha abierto {count} vez", other: "Tu enlace se ha abierto {count} veces" },
     clickToSeeQuestion: "Haz clic para ver la pregunta",
   },
   example: {
