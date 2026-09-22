@@ -592,6 +592,7 @@ const ja: Dictionary = {
     ctaTitle: "自分のノートをこんなパックに変えましょう",
     ctaBody: "ノート、PDF、YouTube の講義を貼るだけ — 数秒でフラッシュカード、クイズ、学習ガイドができます。無料、カード不要。",
     ctaButton: "自分のパックを作る — 無料",
+    linkOpens: { other: "リンクが {count} 回開かれました" },
     clickToSeeQuestion: "クリックして問題を表示",
   },
   example: {

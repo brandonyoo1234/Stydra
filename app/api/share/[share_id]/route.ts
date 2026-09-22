@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { authClient } from "@/lib/auth-api";
 import { isTokenRejected } from "@/lib/supabase-errors";
-import { readSharedPack } from "@/lib/shared-pack";
+import { countShareOpen, readShareOpens, readSharedPack } from "@/lib/shared-pack";
 
 /**
  * Shared-pack access. The cards are for anyone holding the link.
@@ -39,6 +39,15 @@ import { readSharedPack } from "@/lib/shared-pack";
  * button for the account they are already signed in to. Which is the harm
  * lib/auth-api.ts was fixed for on the other thirty-eight routes; the
  * discrimination is `isTokenRejected` and it belongs here for the same reason.
+ *
+ * It is also the one place that can count an open honestly. The number belongs
+ * to the sender and the sender is the one visitor who must not be in it — you
+ * paste your own link and then open it to check it worked — and "is this the
+ * owner" is decided here, from a verified id, and nowhere else. Every other
+ * surface that answers for a shared link is reached by a crawler fetching the
+ * preview, which is not a person opening anything. See lib/shared-pack.ts for
+ * what the counter is for and why it reads as nothing until the owner runs one
+ * statement.
  */
 export async function GET(
   req: Request,
@@ -76,10 +85,20 @@ export async function GET(
       // treat it as a fact. See lib/invite-standing.ts for the shape of the
       // same question on the invite side, where a membership read can fail and
       // the answer really does have a fourth value.
+      const owner = userData.user.id === ownerId;
+      // The sender's own visits are not opens. This is the only branch that
+      // can tell, so it is the only branch that gets to skip the count.
+      if (!owner) countLater(share_id);
       return NextResponse.json({
         pack: { id, title, flashcards, studyGuide, keyConcepts },
-        owner: userData.user.id === ownerId,
+        owner,
         signedIn: true,
+        // Only the owner is told, and only the owner pays the read. A second
+        // query rather than a column on the pack read above, because a column
+        // that does not exist yet fails the select it is named in — and named
+        // in that one, it would take the whole pack down with it for every
+        // visitor. Null when we don't know, which today is always.
+        ...(owner ? { opens: await readShareOpens("share-api", share_id) } : {}),
       });
     }
     // The error this used to drop. A token GoTrue read and refused means the
@@ -93,9 +112,42 @@ export async function GET(
     }
   }
 
+  // A reader we could not identify is a reader, and the classmate who has no
+  // account is the one this whole page exists for. Counted.
+  countLater(share_id);
+
   // No `owner`: a reader the route could not identify is told nothing about
   // who wrote the pack, and the page reads a missing field as "not yours".
   return NextResponse.json({ pack: { id, title, flashcards }, signedIn: false });
+}
+
+/**
+ * Count this open after the reader has their cards, never before.
+ *
+ * `after` and not an await: `countShareOpen` is a read and then a write, and
+ * this is the request that draws the pack a stranger was sent. There is no
+ * deadline on the service-role client (see lib/supabase-admin.ts), so an
+ * awaited write is a share page that hangs for as long as Supabase does — on
+ * the one screen where a first-time visitor decides what this app is. A
+ * `void`ed promise would be the other mistake: the function is frozen the
+ * moment the response is sent, so the write would usually never land and the
+ * number would be quietly, unevenly wrong. `after` is the platform's answer to
+ * exactly this.
+ *
+ * The throw it is wrapped in is real and documented: `after` raises E468 when
+ * it is called outside a request scope, and this handler is called outside one
+ * on purpose — tests/own-pack-is-not-offered-back.ts drives the real GET
+ * against a local HTTP server standing in for PostgREST. Losing the count
+ * there costs nothing; letting it become a 500 would cost a stranger their
+ * friend's pack. Nothing about a counter is worth failing a page load for,
+ * which is the same reason `countShareOpen` itself never throws.
+ */
+function countLater(shareId: string): void {
+  try {
+    after(() => countShareOpen("share-api", shareId));
+  } catch {
+    // Not in a request. Nothing to count, nothing to say.
+  }
 }
 
 /**

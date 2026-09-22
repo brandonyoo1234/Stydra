@@ -94,6 +94,20 @@ const SCOPED_OTHERWISE: Record<string, string> = {
   // eight lines earlier, so the row is the caller's most recent by
   // construction. The read is what scopes it; the delete only carries the id.
   "lib/rate-limit.ts:delete:api_usage": "deletes the id an owner-scoped read returned",
+  // The one write in the app that is *meant* to land on somebody else's row: a
+  // classmate opening a shared link adds one to the sender's open count, and
+  // the classmate usually has no account at all, so there is no owner to name
+  // and naming the reader would be naming the wrong person.
+  //
+  // What aims it is the share id, which is not a row id: it is a random secret
+  // that exists only in the link its owner chose to publish, so holding it is
+  // the permission. `readShareOpens` runs first and refuses unless the id
+  // matches exactly one pack — the same limit(2) the pack read uses — so a
+  // colliding or absent share id produces no write rather than a write to two
+  // strangers' rows. And the payload is a single integer counter, not the
+  // student's own content: the worst a held link can do to a pack is make its
+  // owner's own feedback number too high.
+  "lib/shared-pack.ts:update:packs": "aimed by the share secret, after a read that proved it matches one pack",
 };
 
 /**

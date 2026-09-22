@@ -155,6 +155,19 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // only place that has both the owner column and a verified reader id; see
   // the panel at the bottom of this file for what it changes and why.
   const [ownPack, setOwnPack] = useState(false);
+  /**
+   * How many times somebody else opened this link, when the route says.
+   *
+   * Null is "we were not told", and that is what every deployment says today:
+   * the column it comes from has not been created, the route answers without
+   * the field, and this stays null and draws nothing. See lib/shared-pack.ts
+   * — the feature is inert until one statement is run, and inert here means
+   * this page is byte-for-byte the page it was.
+   *
+   * Only ever set from the owner's own answer, so there is nothing here for a
+   * stranger's screen to leak: the route sends the field to the owner alone.
+   */
+  const [opens, setOpens] = useState<number | null>(null);
   const [savingPack, setSavingPack] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -224,7 +237,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         setSignedIn(Boolean(headers.Authorization));
         // Encoded — see `backHere` above for what the raw spelling asks for.
         const res = await fetchWithDeadline(`/api/share/${encodeURIComponent(share_id)}`, { headers, signal: leaveSignal() });
-        const r = await readApi<{ pack?: Pack; owner?: unknown; signedIn?: unknown }>(res);
+        const r = await readApi<{ pack?: Pack; owner?: unknown; signedIn?: unknown; opens?: unknown }>(res);
         if (!alive) return;
         if (r.ok && r.data.pack) {
           const p = r.data.pack;
@@ -244,6 +257,10 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           // the docblock above already accepts, rather than a screen telling a
           // stranger the pack in front of them is theirs.
           setOwnPack(r.data.owner === true);
+          // A number or nothing. `typeof` rather than a truthiness check
+          // because the route may answer null — "the column isn't there" — and
+          // because a string that happens to be a numeral is not a count.
+          setOpens(typeof r.data.opens === "number" ? r.data.opens : null);
           // `coerceStoredCards`, the same reader lib/shared-pack.ts counted the
           // deck with on the way out — not `coerceCards`, which is for a pack a
           // model has just written and drops anything it can't salvage. This is
@@ -503,7 +520,26 @@ export default function SharePackView({ share_id }: { share_id: string }) {
               <div className="mt-6 rounded-xl p-4"
                 style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm font-medium" style={{ color: S.text }}>{t("invite.ownPack")}</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium" style={{ color: S.text }}>{t("invite.ownPack")}</p>
+                    {/* The only thing this page has ever told the person who
+                        sent the link. A pack pasted into a group chat pays its
+                        sender nothing back — Save makes the reader a fork, so
+                        the original never moves — and a loop whose only signal
+                        is silence is not a loop.
+
+                        Drawn from one onwards, not from zero. The owner
+                        reaches this panel by opening their own link, which is
+                        what you do the second after you paste it, and a zero
+                        read then means "nobody has had the chance yet" rather
+                        than "nobody came". Null means we were not told at all;
+                        both draw nothing, which is this page as it stands. */}
+                    {opens !== null && opens > 0 && (
+                      <p className="mt-1 text-xs" style={{ color: S.prose }}>
+                        {t("share.linkOpens", { count: opens })}
+                      </p>
+                    )}
+                  </div>
                   {/* The original, by its own id — the point of the panel is
                       that there is nothing here to create. */}
                   <Link href={`/pack/${pack.id}`} className="btn-glow inline-flex items-center px-4 py-2 text-sm shrink-0">
