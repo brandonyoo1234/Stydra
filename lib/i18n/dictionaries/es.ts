@@ -1200,6 +1200,8 @@ const es: Dictionary = {
     backToPackBtn: "Volver al pack",
   },
   pack: {
+    notYoursTitle: "Este pack pertenece a la cuenta de otra persona",
+    notYoursBody: "Si un compañero te lo envió, pídele el enlace para compartir: ese se abre sin cuenta.",
     loadFailed: "No pudimos cargar este pack ahora mismo. Comprueba tu conexión e inténtalo de nuevo.",
     historyFailed: "No pudimos cargar tu progreso en este pack, así que los números de abajo no son tu historial y una valoración todavía no se guardará.",
     generatePlan: "Generar plan",

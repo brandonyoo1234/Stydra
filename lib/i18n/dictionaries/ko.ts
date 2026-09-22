@@ -1291,6 +1291,8 @@ const ko: Dictionary = {
     backToPackBtn: "팩으로 돌아가기",
   },
   pack: {
+    notYoursTitle: "이 팩은 다른 사람의 계정에 있습니다",
+    notYoursBody: "친구가 보낸 거라면 대신 공유 링크를 달라고 하세요. 계정 없이도 열립니다.",
     loadFailed: "지금은 이 팩을 불러오지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.",
     historyFailed: "이 팩의 학습 기록을 불러오지 못했습니다. 아래 숫자는 회원님의 기록이 아니며, 지금은 평가를 저장할 수 없습니다.",
     generatePlan: "계획 만들기",

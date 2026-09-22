@@ -17,6 +17,7 @@ import { readPlan } from "@/lib/profile";
 import { trackReturnVisit } from "@/lib/return-visit";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { needsSession } from "@/lib/protected-routes";
+import PackNotYours from "@/components/PackNotYours";
 import { signInHref } from "@/lib/safe-path";
 import { railReserve, clearOfRail } from "@/lib/tutor-rail";
 import { ownsScreen } from "@/lib/owns-screen";
@@ -273,6 +274,23 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   // on the second one would throw every signed-in student out to /auth for the
   // few hundred milliseconds it takes to read their session.
   const [auth, setAuth] = useState<"unknown" | "in" | "out">("unknown");
+  /**
+   * The gate's other answer, for `/pack/<id>` only — see the redirect below
+   * and components/PackNotYours.
+   *
+   * State rather than something derived at render, because the decision has
+   * three conditions in it and two of them are refs: it belongs at the one
+   * point that already weighs them, next to the `router.replace` it replaces.
+   */
+  const [strangerPack, setStrangerPack] = useState<string | null>(null);
+  // Read back under the same condition that raised it rather than cleared by a
+  // second effect. Signing in elsewhere, or walking off the pack, takes the
+  // explainer down on the render that changed either one — this wrapper does
+  // not remount on a client-side navigation, so state left standing here would
+  // outlive the situation it describes, and an effect that clears it would do
+  // so a render late.
+  const showsStrangerPack =
+    strangerPack !== null && auth !== "in" && pathname.startsWith("/pack/");
   const loggedIn = auth === "in";
   // Has the SDK actually answered? "out" now has two sources — a session read
   // that came back empty, and lib/auth-hint's guess from localStorage — and
@@ -492,8 +510,34 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     // suspends — and this wrapper is above every page, so a boundary here would
     // put one around the whole app. The mock check above reads it for the same
     // reason.
+    // Everywhere but here, "no session" means somebody walked into their own
+    // app and needs to sign back in, and the sign-in form is the right answer.
+    // A `/pack/` URL is the one route a person can be handed by somebody else,
+    // and the sign-in form is a wrong answer given confidently: it says nothing
+    // about what they were sent, and it is not what they were sent. The
+    // explainer names the situation and offers both readings of it — the
+    // stranger's and the lapsed owner's, whose way back carries the same
+    // destination the bounce would have carried.
+    //
+    // No id is read to decide this, so it cannot be asked which ids exist.
+    //
+    // Written out at both navigations rather than hoisted into a variable
+    // above them: tests/sign-in-return reads the destination where the
+    // navigation is, and a gate whose destination is a name it cannot follow
+    // is one the sweep stops being able to check.
+    // The cascading render the rule is about is the one this branch replaces:
+    // a `router.replace` re-renders the whole app and then loads another
+    // screen. It happens once, for a signed-out visitor on one route, and the
+    // decision needs the session read and the stale-token check above it —
+    // neither of which can be answered while rendering.
+    if (pathname.startsWith("/pack/")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setStrangerPack(signInHref(`${pathname}${window.location.search}`));
+      return;
+    }
     router.replace(signInHref(`${pathname}${window.location.search}`));
   }, [auth, pathname, router]);
+
 
   // Every signed-in student, free included — see the note on AITutorChrome
   // above. `plan` still decides the fifth tab in BottomNav, which is a nudge
@@ -548,7 +592,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
           transition: "opacity var(--dur-slow) var(--ease-out)",
           marginRight: railReserve(showSidebar, collapsed),
         }}>
-        {children}
+        {showsStrangerPack ? <PackNotYours signIn={strangerPack!} /> : children}
       </div>
       {/* Chrome appears as soon as the splash starts fading, so it crossfades in with the content */}
       {/* Desktop sidebar and mobile bottom sheet, off one conversation */}

@@ -37,6 +37,8 @@ import { trackFirstPack } from "@/lib/first-pack";
 import { saveSourceText } from "@/lib/pack-source";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
 import { saveExamDate } from "@/lib/profile";
 import { clearExamIntent, readExamIntent } from "@/lib/exam-intent";
@@ -503,6 +505,16 @@ function UploadForm() {
     userId: userId ?? undefined,
     email: userEmail ?? undefined,
   });
+  /**
+   * What the form will actually charge on the first payment, or null when no
+   * discount is running. Same call and same fallback as
+   * components/UpgradePrompt, deliberately: the button below and the trust
+   * block under it both ask `firstPaymentOf`, so the two cannot disagree about
+   * whether a first payment is being stated — and a locale whose price label
+   * holds no numeral to rewrite gets `null` from both ends and they fall back
+   * together.
+   */
+  const firstPayment = firstPaymentOf("pro", t(PRICE_KEY.pro));
   const [editingStep, setEditingStep] = useState<number | null>(null);
   const [editingConcept, setEditingConcept] = useState<number | null>(null);
   const [editingCard, setEditingCard] = useState<number | null>(null);
@@ -1540,7 +1552,8 @@ function UploadForm() {
                   </p>
                 )}
                 {offersUpgrade && !firstFreePack && (
-                  <p className="mb-5 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
+                  <div className="mb-5 max-w-[var(--measure)]">
+                  <p className="text-sm" style={{ color: S.prose }}>
                     {/* Every free pack that isn't the reverse-trial one gets
                         the same sentence, because that is the only one this
                         screen can say and still be telling the truth.
@@ -1561,9 +1574,24 @@ function UploadForm() {
                     <CheckoutLink plan="pro" userId={userId} email={userEmail}
                       className="relative tap underline underline-offset-4"
                       style={{ color: S.primary }}>
-                      {t("common.upgradePro")}
+                      {/* The first payment, not the recurring one. The discount
+                          is already on the URL this link opens, and a price
+                          that drops on the next screen buys nothing but
+                          suspicion. What arrives in month two is the line
+                          underneath, which is where a second number belongs. */}
+                      {firstPayment ? t("common.upgradeProFirst", { first: firstPayment }) : t("common.upgradePro")}
                     </CheckoutLink>
                   </p>
+                  {/* The rest of M3. This was the last checkout entry point in
+                      the app with no refund promise and no processor name
+                      anywhere on the screen — and of all of them it is the one
+                      reached by someone least likely to have seen /upgrade,
+                      because they came here to make a pack and have been on
+                      exactly two screens since signing up. Nothing new is
+                      promised: every sentence in the block is one the pricing
+                      page already makes, from the same keys. */}
+                  <CheckoutTrust className="mt-2" plan="pro" />
+                  </div>
                 )}
 
                 <div className="flex gap-3 flex-wrap">

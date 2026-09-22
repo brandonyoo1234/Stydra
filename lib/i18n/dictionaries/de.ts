@@ -1199,6 +1199,8 @@ const de: Dictionary = {
     backToPackBtn: "Zurück zum Paket",
   },
   pack: {
+    notYoursTitle: "Dieses Paket gehört zum Konto einer anderen Person",
+    notYoursBody: "Wenn jemand aus deinem Kurs dir das geschickt hat, frag nach dem Link zum Teilen — der öffnet sich ohne Konto.",
     loadFailed: "Dieses Paket konnte gerade nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
     historyFailed: "Wir konnten deinen Fortschritt für dieses Paket nicht laden – die Zahlen unten sind nicht dein Verlauf, und eine Bewertung wird noch nicht gespeichert.",
     generatePlan: "Plan erstellen",

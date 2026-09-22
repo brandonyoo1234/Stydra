@@ -1469,6 +1469,8 @@ const en = {
     backToPackBtn: "Back to pack",
   },
   pack: {
+    notYoursTitle: "This pack belongs to someone’s account",
+    notYoursBody: "If a classmate sent you this, ask them for the share link instead — it opens without an account.",
     loadFailed: "We couldn’t load this pack just now. Check your connection and try again.",
     historyFailed: "We couldn’t load your progress for this pack, so the counts below aren’t your history and a rating won’t save yet.",
     generatePlan: "Generate plan",

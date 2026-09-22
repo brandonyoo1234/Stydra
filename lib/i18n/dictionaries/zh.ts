@@ -1163,6 +1163,8 @@ const zh: Dictionary = {
     backToPackBtn: "返回学习包",
   },
   pack: {
+    notYoursTitle: "这个学习包属于别人的账号",
+    notYoursBody: "如果是同学发给你的，向他要一个分享链接——那个不用账号就能打开。",
     loadFailed: "暂时无法加载这个学习包。请检查网络连接后重试。",
     historyFailed: "我们无法加载你在这个学习包中的进度，所以下面的数字不是你的记录，现在评分也不会保存。",
     generatePlan: "生成计划",

@@ -1200,6 +1200,8 @@ const pt: Dictionary = {
     backToPackBtn: "Voltar ao pacote",
   },
   pack: {
+    notYoursTitle: "Este pacote pertence à conta de outra pessoa",
+    notYoursBody: "Se um colega enviou isto, peça a ele o link de compartilhamento: esse abre sem conta.",
     loadFailed: "Não foi possível carregar este pacote agora. Verifique sua conexão e tente de novo.",
     historyFailed: "Não conseguimos carregar seu progresso neste pacote, então os números abaixo não são seu histórico e uma avaliação ainda não será salva.",
     generatePlan: "Gerar plano",
