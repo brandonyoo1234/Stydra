@@ -26,7 +26,7 @@ import { markRegistered } from "@/lib/first-pack";
 import { authCheckResult } from "@/lib/auth-screen";
 import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
 import { useSingleFlight } from "@/lib/single-flight";
-import { checkUsername, normalizeUsername, USERNAME_MAX } from "@/lib/username";
+import { checkUsername, usernameFromEmail, withDigits, USERNAME_MAX } from "@/lib/username";
 import type { User } from "@supabase/supabase-js";
 import { type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
@@ -37,29 +37,6 @@ import { localDateKey } from "@/lib/dates";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
-
-/**
- * The local part of an address, in the shape a username has to be in — or
- * nothing, when no shape of it would pass `checkUsername`.
- *
- * Everything after a plus is the address's tag, not the person; the dots are
- * what Gmail ignores and what the charset refuses, along with anything else
- * that isn't a letter, a digit or an underscore. Cut to the maximum rather
- * than refused for it, because a long address still names its owner.
- */
-function usernameFromEmail(email: string | null | undefined): string | null {
-  const local = email?.split("@")[0] ?? "";
-  const name = normalizeUsername(local.split("+")[0])
-    .replace(/[^a-z0-9_]/g, "")
-    .slice(0, USERNAME_MAX);
-  return checkUsername(name).error ? null : name;
-}
-
-/** `name` with `digits` on the end, still no longer than a username may be. */
-function withDigits(name: string, digits: number): string {
-  const suffix = String(Math.floor(Math.random() * 9 * 10 ** (digits - 1)) + 10 ** (digits - 1));
-  return `${name.slice(0, USERNAME_MAX - suffix.length)}${suffix}`;
-}
 
 function Onboarding() {
   const router = useRouter();

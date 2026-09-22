@@ -235,18 +235,22 @@ function UploadForm() {
    * Read at first render like the two above, for the same reason.
    */
   const [carryNotYours] = useState(() => searchParams.get("carry") === "notyours");
-  /**
-   * The same fact, told to the server, once, on the generation below.
-   *
-   * /api/generate folds the anonymous /try demo into this account on its first
-   * generation so the free plan's three packs include the one they already
-   * watched being made — and behind a carrier NAT it finds that demo by IP,
-   * which is precisely the visitor standing here. Both banners above mean the
-   * demo did NOT land in this account. Without this the fold charges a pack
-   * for cards nobody received, and the first pack a new student actually keeps
-   * costs two of their three. Absent for everyone else, who did get theirs.
-   */
-  const carry = carryLost ? "lost" : carryNotYours ? "notyours" : null;
+  /* Neither banner is told to the server, and the `carry` field that used to
+     tell it is gone from the generation below.
+
+     It was there to stop /api/generate folding the anonymous /try demo into
+     this account: the fold found the demo by IP, which behind a campus or
+     carrier NAT is precisely the visitor standing here, and it charged a pack
+     for cards nobody received. Both halves of that have since gone —
+     `claimAnonPack` claims by the signed cap cookie and nothing else, and it
+     writes no `api_usage` row at all, because the demo is a preview of the
+     first pack rather than one of the free plan's three. Nothing is left to
+     suppress, and the route never grew a reader: it was a field on every
+     generation this screen sent that no code anywhere looked at.
+
+     The leak is still counted, just below, where it is a first-party event
+     about how many people lose the pack rather than an instruction to a
+     route. */
   // The stashed cards are the only thing this screen can honestly offer that
   // visitor: not their pack, but the text of it, in one press, into the box
   // directly below. Same state machine as every other copy control in the app
@@ -927,7 +931,7 @@ function UploadForm() {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ notes, stream: true, language: locale, ...(carry ? { carry } : {}) }),
+        body: JSON.stringify({ notes, stream: true, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       if (!res.ok) {
         // Streaming route, so the success path owns res.body and only the

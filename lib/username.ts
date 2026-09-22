@@ -74,3 +74,40 @@ export function checkUsername(raw: string): { name: string; error: UsernameError
   if (!USERNAME_PATTERN.test(name)) return { name, error: "usernameCharset" };
   return { name, error: null };
 }
+
+/** `name` with `digits` on the end, still no longer than a username may be. */
+export function withDigits(name: string, digits: number): string {
+  const suffix = String(Math.floor(Math.random() * 9 * 10 ** (digits - 1)) + 10 ** (digits - 1));
+  return `${name.slice(0, USERNAME_MAX - suffix.length)}${suffix}`;
+}
+
+/**
+ * The local part of an address, in the shape a username has to be in — or
+ * nothing, when nothing in the address names anybody.
+ *
+ * Everything after a plus is the address's tag, not the person; the dots are
+ * what Gmail ignores and what the charset refuses, along with anything else
+ * that isn't a letter, a digit or an underscore. Cut to the maximum rather
+ * than refused for it, because a long address still names its owner.
+ *
+ * And padded rather than refused for the opposite. `jw@`, `mk@`, `ty@` — two
+ * initials is an ordinary address and a common one, and the stem it leaves is
+ * under USERNAME_MIN, so this used to hand back null and that student got the
+ * empty box this whole function exists to avoid. Too short is not "the address
+ * names nobody"; it is a name with room after it, which is what `withDigits`
+ * is already for one line up. Two digits at least, so the result reads like a
+ * name somebody picked rather than a serial number, and so the padded stem has
+ * the same shape as the two collision candidates built from it.
+ *
+ * Null is kept for the case it was written for: a local part with no letter,
+ * digit or underscore anywhere in it. Digits alone are not a name — they are a
+ * number this screen made up — and suggesting one is worse than asking.
+ */
+export function usernameFromEmail(email: string | null | undefined): string | null {
+  const stem = normalizeUsername((email?.split("@")[0] ?? "").split("+")[0])
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, USERNAME_MAX);
+  if (!stem) return null;
+  const name = stem.length < USERNAME_MIN ? withDigits(stem, Math.max(2, USERNAME_MIN - stem.length)) : stem;
+  return checkUsername(name).error ? null : name;
+}
