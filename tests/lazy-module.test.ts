@@ -135,8 +135,47 @@ test("the shell asks the hint before it asks the network", () => {
   const code = withoutComments(src("app/loading-wrapper.tsx"));
   assert.match(code, /if \(authHint\(\) === "out" && !finishingSignIn\)/,
     "every ad visitor was fetching the auth chunk to be told they have no session");
-  assert.match(code, /if \(!verified\.current && authHint\(\) === "in"\) return;/,
-    "signing in is a same-tab write, and the gate bouncing on the stale guess is a loop back to /auth");
+});
+
+test("the gate bounces on an answer and never on the guess", () => {
+  // The loop this is about, end to end. supabase-js, when localStorage is
+  // present but not writable — storage full, blocked site data, some in-app
+  // webviews — swaps in a memory store without saying so. The sign-up succeeds
+  // and no `sb-*-auth-token` key is written, so lib/auth-hint says "out" for as
+  // long as the tab lives. The shell believed it, never loaded the SDK, and
+  // bounced /onboarding to /auth; /auth asked the SDK, found the session in
+  // memory, and replaced back. Nothing in the circuit wrote the key or verified
+  // anything, so it did not terminate: a real account, no pack, and the student
+  // gave up inside it.
+  //
+  // Three things hold the fix, and each one alone is the loop again.
+  const code = withoutComments(src("app/loading-wrapper.tsx"));
+  const open = code.indexOf('if (auth !== "out" || !pathname || !needsSession(pathname)) return;');
+  assert.ok(open > 0, "the gate moved — this test is about that effect");
+  const close = code.indexOf("}, [auth, pathname, router", open);
+  assert.ok(close > open, "the gate's dependencies moved");
+  const gate = code.slice(open, close);
+
+  // One: it asks. The hint is a guess and this screen is behind a session, so
+  // the SDK was always going to load here — the pages an advert pays for are
+  // not, which is the whole reason the hint exists.
+  assert.match(gate, /if \(!verified\) readSessionRef\.current\(\);/,
+    "the gate acts on a guess nobody has checked, on the one screen where checking is free");
+  // Two: it waits. A guessed "out" and a verified "out" are the same value, so
+  // nothing else on this path can tell them apart.
+  const bounce = gate.indexOf("router.replace(signInHref(");
+  assert.ok(bounce > 0, "the gate stopped sending a signed-out visitor anywhere");
+  assert.match(gate.slice(0, bounce), /if \(!verified\) return;/,
+    "the bounce happens before the answer it is waiting for");
+  // Three: it runs again when the answer lands. `verified` has to be state and
+  // has to be a dependency — as a ref it was neither, and the wait above would
+  // simply never end for the visitor it is written for.
+  assert.match(code, /const \[verified, setVerified\] = useState\(false\);/,
+    "a ref cannot re-run the effect that is waiting on it");
+  assert.match(code.slice(close, close + 40), /^\}, \[auth, pathname, router, verified\]\);/,
+    "the gate waits on a value it does not depend on, which is a wait with no end");
+  // And the guess decides nothing here any more.
+  assert.equal(/authHint\(\)/.test(gate), false, "the gate is reading the guess again");
 });
 
 test("nothing in the shell reads a third auth state", () => {

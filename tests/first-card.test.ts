@@ -68,6 +68,12 @@ const BUILDS: { file: string; id: string; why: string }[] = [
   { file: "app/notes/page.tsx", id: "packId", why: "the pack a recording just made" },
   { file: "app/signed-in-home.tsx", id: "newestPack.id", why: "the streak CTA's pack" },
   { file: "app/quiz/[id]/page.tsx", id: "id", why: "the pack a finished quiz was about" },
+  // The demo's own save, which a signed-out visitor never reaches — they go
+  // through /claim, which is already on this list. This is the student who was
+  // already signed in and ran the demo anyway, which /try explicitly says they
+  // may: the same insert, and for a long time the only one of the six that
+  // landed on an overview page.
+  { file: "app/try/page.tsx", id: "data.id", why: "the pack a signed-in student saved from the demo" },
 ];
 
 for (const { file, id, why } of BUILDS) {
@@ -91,10 +97,10 @@ test("the parameter every one of those links carries is one the pack screen stil
   assert.match(
     code,
     /params\.has\("study"\)/,
-    `${PACK} stopped reading ?study=1. Four screens build that link; nothing ` +
-      `else in the app tells the student a card is waiting, so dropping the ` +
-      `handler turns all four into links to an overview page and no test but ` +
-      `this one would have said so.`,
+    `${PACK} stopped reading ?study=1. ${BUILDS.length} screens build that ` +
+      `link; nothing else in the app tells the student a card is waiting, so ` +
+      `dropping the handler turns every one of them into a link to an overview ` +
+      `page and no test but this one would have said so.`,
   );
 });
 

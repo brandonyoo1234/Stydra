@@ -1188,7 +1188,15 @@ export default function TryPage() {
         setSaveFailed(true);
         return;
       }
-      router.push(`/pack/${data.id}`);
+      // `?study=1`, the same landing /claim builds for the same row — see
+      // tests/first-card.test.ts. The overview screen is for somebody coming
+      // back to a pack; this student watched these six cards being written and
+      // has one thing left to do. It is also the only thing that writes
+      // card_progress, and card_progress is the whole of what the reminder cron
+      // can see: a pack nobody rated is a pack nothing is ever due from.
+      // Harmless when the deck is empty — the pack screen's handler returns
+      // without dealing.
+      router.push(`/pack/${data.id}?study=1`);
     } catch (e) {
       // A dropped connection rejects rather than returning an error. Without
       // this the button would stay disabled with nothing said.

@@ -296,7 +296,13 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   // that came back empty, and lib/auth-hint's guess from localStorage — and
   // only the first of them has verified anything. The gate below is the one
   // place that difference decides something irreversible.
-  const verified = useRef(false);
+  //
+  // State and not a ref, which it was: a verified "out" and a guessed "out" are
+  // the same value of `auth`, so the read landing changes nothing the gate
+  // depends on and the effect would never run again to act on the answer it
+  // asked for. That is only survivable while the gate can reach the answer some
+  // other way, and the browser this exists for cannot — see below.
+  const [verified, setVerified] = useState(false);
   // The session read, published by the mount effect so the navigation effect
   // can start it without re-running the mount effect (and its splash timers).
   const readSessionRef = useRef<() => void>(() => {});
@@ -355,7 +361,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       void loadSupabase().then(async (supabase) => {
         const { data } = await supabase.auth.getSession();
         const user = data.session?.user;
-        verified.current = true;
+        setVerified(true);
         setAuth(user ? "in" : "out");
         setUserId(user?.id ?? null);
         if (user) {
@@ -402,8 +408,9 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         // session straight on.
         .catch((error) => {
           console.error("[shell] couldn't check the session:", error);
-          verified.current = true;
-          if (!gone) setAuth("out");
+          if (gone) return;
+          setVerified(true);
+          setAuth("out");
         });
     };
     // Handed to the navigation effect below, which has to be able to start this
@@ -491,12 +498,29 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     if (process.env.NODE_ENV === "development" && typeof window !== "undefined" &&
         new URLSearchParams(window.location.search).has("mock")) return;
     if (auth !== "out" || !pathname || !needsSession(pathname)) return;
-    // "out" from the hint is not "out" from the session. The effect above has
-    // started the real read by now; bouncing on the guess in the meantime is
-    // the loop described there. Only until the SDK answers — once `verified` is
-    // set, "out" means a session was looked for and not found, and a stale
-    // token left in localStorage stops being able to hold this gate open.
-    if (!verified.current && authHint() === "in") return;
+    // "out" from the hint is not "out" from the session, and this is the one
+    // place that difference decides something a visitor cannot undo. So ask,
+    // and decide on the answer.
+    //
+    // This used to wait only when the hint said "in" — a stale token, where the
+    // read was already running and bouncing on the guess would have raced it.
+    // It let the opposite case through, and that one does not terminate. When
+    // localStorage is present but not writable — storage full, site data
+    // blocked, some in-app webviews — supabase-js silently swaps in a memory
+    // store, so a sign-up succeeds and no `sb-*-auth-token` key is ever
+    // written. The hint reads the keys, so it says "out" forever. The mount
+    // effect believed it and never loaded the SDK, so nothing ever verified
+    // anything; this gate replaced /onboarding with /auth; /auth asked the SDK,
+    // found the session sitting in memory, and replaced back. Neither side ever
+    // learned, and a student with a real account and no pack sat in that circuit
+    // until they gave up. It is exactly the shape of an account that never made
+    // one.
+    //
+    // Starting the read here rather than arming one for every visitor keeps the
+    // hint doing the job it was added for: this runs only where
+    // `needsSession` is true, and the SDK loads on those screens anyway. The
+    // marketing pages an advert pays for still never fetch it.
+    if (!verified) readSessionRef.current();
     // Where they were going, so they land there instead of on a generic
     // dashboard after signing in. `signInHref` vets and encodes it, and its
     // neighbour `hereNow` is where the argument for carrying the query lives —
@@ -531,12 +555,20 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     // decision needs the session read and the stale-token check above it —
     // neither of which can be answered while rendering.
     if (pathname.startsWith("/pack/")) {
+      // Drawn on the guess, because this one is reversible: `showsStrangerPack`
+      // re-reads `auth` on every render, so the explainer goes the moment a
+      // session turns up, and the read above is what makes sure one can. The
+      // bounce below waits; this does not, because a stranger following a
+      // shared link is the common case and the explainer is the whole page.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setStrangerPack(signInHref(`${pathname}${window.location.search}`));
       return;
     }
+    // Not yet: the read above is in flight, and `verified` is a dependency, so
+    // this effect runs again the moment it lands.
+    if (!verified) return;
     router.replace(signInHref(`${pathname}${window.location.search}`));
-  }, [auth, pathname, router]);
+  }, [auth, pathname, router, verified]);
 
 
   // Every signed-in student, free included — see the note on AITutorChrome
