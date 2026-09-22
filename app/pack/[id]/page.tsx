@@ -586,20 +586,42 @@ function StudyMode({
                 twenty-five is not a perfect run, it is a tenth of one, so the
                 paused panel says nothing rather than something congratulatory
                 and false. */}
+            {/* Where Done goes, and why the two panels disagree about it.
+                Closing to the pack page is closing to a list of cards. `/` is
+                the only screen in the app that says tomorrow is different —
+                the due hero counts the cards waiting, and with nothing due it
+                says so in words — and the first session never reaches it:
+                signup lands on /onboarding, onboarding pushes /upload, and the
+                upload banner links straight into this pack.
+
+                So the paused panel's Done goes there and says so in its label,
+                because a button that navigates without announcing it is a
+                button that lost somebody's place. The finished panel's does
+                not: that student earned "Study again" and the return date
+                under it, and bouncing them off the pack would take away the
+                screen they chose. `onExit` still runs on the way out — `/`
+                loads its own bundle behind a spinner, and an overlay sitting
+                there looking untapped reads as a dead button.
+
+                And the first button is "Keep studying", never "Study again":
+                nothing has ended, and it returns to the card they were on with
+                the session's ratings intact, which `restart` would throw
+                away. */}
             <div className="mt-7 flex gap-3 justify-center">
               {allDone ? (
                 <button onClick={restart}
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.studyAgain")}</button>
               ) : (
-                /* Not "Study again" — nothing has ended. This returns to the
-                   card they were on with the session's ratings intact, which
-                   `restart` would throw away. */
                 <button onClick={() => setPaused(false)}
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
               )}
-              {/* `onExit`, never `exit`: from this panel, Done leaves. */}
-              <button onClick={onExit}
-                className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
+              {allDone ? (
+                <button onClick={onExit}
+                  className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
+              ) : (
+                <Link href="/" onClick={onExit}
+                  className="btn-ghost px-5 py-2.5 text-sm">{t("pack.doneSeeToday")}</Link>
+              )}
             </div>
             {/* Between the buttons and the price: the student has just rated
                 cards, so this is the moment the schedule they made is real and
@@ -1180,6 +1202,32 @@ async function requestRemoval(packId: number, memberId: string) {
   );
 }
 
+/**
+ * The deck a half-finished pack resumes into: the cards this account has never
+ * rated, and then the rest of the pack behind them.
+ *
+ * `isDue` answers "no date is not due", quite correctly — so a card with no
+ * `card_progress` row is not due, will never become due, and was named on none
+ * of the buttons on this screen. Its only mention anywhere was a grey number in
+ * the stat row under the deck. A student who rated ten of twenty-five and came
+ * back a day later was handed card one again, with the fifteen they had never
+ * seen buried behind it.
+ *
+ * Out here rather than in the component so the effect that reads `?study=1` can
+ * build the deck from the state it already depends on, instead of depending on
+ * an array rebuilt on every render.
+ */
+function resumeOrderOf(
+  row: { id: number; title: string; flashcards: Flashcard[] },
+  progress: CardProgress[],
+) {
+  const pairs = (cards: { question: string; answer: string; cardIndex: number }[]) =>
+    cards.map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
+  const unrated = pairs(unseenCards(row, progress));
+  const first = new Set(unrated.map((p) => p.idx));
+  return [...unrated, ...pairs(studyableCards(row)).filter((p) => !first.has(p.idx))];
+}
+
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return <PackScreen key={id} id={id} />;
@@ -1224,7 +1272,26 @@ function PackScreen({ id }: { id: string }) {
     flashcards: Flashcard[];
   } | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const [studyMode, setStudyMode] = useState(false);
+  /**
+   * The deck the study overlay is open over, or null when it is closed.
+   *
+   * This was a boolean, and the overlay was always dealt `studyPairs` — the
+   * whole pack, in index order, from card one. That is what "there is no
+   * resume" looks like in code: a student who rated ten of twenty-five and came
+   * back a day later was handed card one again, with the fifteen they had never
+   * seen buried behind it and named on no button in the app.
+   *
+   * The same shape `duePairs` and `weakSpotsPairs` already use, and for the
+   * same reason they use it. The array has to be frozen at the moment it is
+   * dealt: `onRate` maps the session's index back through it, and the unrated
+   * list shrinks with every rating, so a live array would re-point the ratings
+   * of a session that was already running.
+   */
+  const [studyDeal, setStudyDeal] = useState<{
+    pairs: { card: Flashcard; idx: number }[];
+    /** Which entrance this was, for the label the overlay's header prints. */
+    kind: "all" | "unrated";
+  } | null>(null);
   const [recallMode, setRecallMode] = useState(false);
   const [weakSpotsMode, setWeakSpotsMode] = useState(false);
   const [weakSpotsPairs, setWeakSpotsPairs] = useState<{ card: Flashcard; idx: number }[]>([]);
@@ -1375,6 +1442,23 @@ function PackScreen({ id }: { id: string }) {
   // rows for a card index, which reads the first row and misses a second one
   // that is the due one, and it offered blank cards the daily review skips.
   const dueCardPairs = pairsOf(dueCards(packRow, cardProgress, today));
+
+  // Cards this account has never rated, and the reason a half-done pack used to
+  // have no way back into itself. `isDue` answers "no date is not due", quite
+  // correctly — so a card with no `card_progress` row is not due, will never
+  // become due, and appeared on none of the buttons above. Its only mention
+  // anywhere was a grey number in the stat row under the whole deck.
+  //
+  // Nothing new is read for this: `unseenCards` is a pure function over rows
+  // this screen already holds, and it already had a caller here — the study
+  // plan's prompt, which is not a way to study anything.
+  const unratedPairs = pairsOf(unseenCards(packRow, cardProgress));
+  // Whether the pack is actually half-done. A pack nobody has rated yet is not
+  // a resume — every card is unrated there, and a button counting all of them
+  // is the Study button wearing a number. A pack rated all the way through has
+  // nothing to resume either. In between is the state 25 of the first 37
+  // accounts to build a pack are sitting in.
+  const unratedResumable = unratedPairs.length > 0 && unratedPairs.length < studyPairs.length;
 
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -1657,21 +1741,28 @@ function PackScreen({ id }: { id: string }) {
    */
   const dealtFromUrl = useRef(false);
   useEffect(() => {
-    // Gated on the deck the overlay will be dealt, in the spelling the rest of
-    // this screen opens a session in: `?study=1` on a pack with nothing to
-    // study would otherwise deal <StudyMode> an empty array.
-    if (studyPairs.length > 0 && !dealtFromUrl.current && !loading) {
-      const params = new URLSearchParams(window.location.search);
-      if (!params.has("study")) return;
-      dealtFromUrl.current = true;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
-      setStudyMode(true);
-      params.delete("study");
-      const query = params.toString();
-      window.history.replaceState(null, "",
-        `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
-    }
-  }, [loading, studyPairs.length]);
+    if (dealtFromUrl.current || loading) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("study")) return;
+    // Gated on the deck the overlay will be dealt: `?study=1` on a pack with
+    // nothing to study would otherwise deal <StudyMode> an empty array. Built
+    // here rather than read off the render, because the param has to survive
+    // until the cards have loaded and the deck is worth dealing.
+    const deck = resumeOrderOf({ id: packId ?? 0, title, flashcards }, cardProgress);
+    if (deck.length === 0) return;
+    dealtFromUrl.current = true;
+    // The unrated cards first, not the pack from card one. This is the link the
+    // upload banner's "Start studying" points at, the link the home screen's
+    // streak CTA points at, and the link the calendar event fires on days
+    // later — every one of which is a student arriving to make progress, and
+    // two of the three are a student arriving for the second time.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
+    setStudyDeal({ pairs: deck, kind: "all" });
+    params.delete("study");
+    const query = params.toString();
+    window.history.replaceState(null, "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
+  }, [loading, packId, title, flashcards, cardProgress]);
 
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
@@ -2441,13 +2532,13 @@ function PackScreen({ id }: { id: string }) {
       )}
 
       {/* Study modes */}
-      {studyMode && studyPairs.length > 0 && (
+      {studyDeal && studyDeal.pairs.length > 0 && (
         <StudyMode
-          flashcards={studyPairs.map((p) => p.card)}
-          cardProgress={remapProgress(studyPairs)}
-          onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
-          onExit={() => setStudyMode(false)}
-          modeLabel={t("pack.allCards")}
+          flashcards={studyDeal.pairs.map((p) => p.card)}
+          cardProgress={remapProgress(studyDeal.pairs)}
+          onRate={(sessionIdx, ease) => rateCard(studyDeal.pairs[sessionIdx].idx, ease)}
+          onExit={() => setStudyDeal(null)}
+          modeLabel={studyDeal.kind === "unrated" ? t("pack.notStudiedLabel") : t("pack.allCards")}
           nextSteps={nextSteps}
           offer={offersUpgrade
             ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
@@ -2576,7 +2667,7 @@ function PackScreen({ id }: { id: string }) {
               {!editMode && (
                 <div className="flex gap-2 flex-wrap mt-4">
                     {studyPairs.length > 0 && (
-                      <button onClick={() => setStudyMode(true)}
+                      <button onClick={() => setStudyDeal({ pairs: [...studyPairs], kind: "all" })}
                         className="btn-glow px-4 py-2 text-sm">
                         {t("pack.study")}
                       </button>
@@ -2767,8 +2858,22 @@ function PackScreen({ id }: { id: string }) {
             </div>
 
             {/* ── Smart action bar ───────────────────────────────── */}
-            {!editMode && (dueCardPairs.length > 0 || hardCardPairs.length > 0) && (
+            {!editMode && (unratedResumable || dueCardPairs.length > 0 || hardCardPairs.length > 0) && (
               <div className="mb-6 flex flex-wrap gap-2">
+                {/* First in the row, and the only one of the three that is
+                    about a session that was started and not finished. A pack
+                    where nothing has been rated does not get it — there it
+                    would be the Study button wearing a number — and nor does a
+                    pack that has been rated all the way through. It appears
+                    exactly when a student left cards behind, which is the
+                    state 25 of the first 37 accounts are in. */}
+                {unratedResumable && (
+                  <button onClick={() => setStudyDeal({ pairs: [...unratedPairs], kind: "unrated" })}
+                    className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
+                    style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
+                    <Icon name="arrowRight" size={16} /> {t("pack.notStudiedYet", { count: unratedPairs.length })}
+                  </button>
+                )}
                 {dueCardPairs.length > 0 && (
                   <button onClick={() => { setDuePairs([...dueCardPairs]); setDueMode(true); }}
                     className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
@@ -3185,7 +3290,7 @@ function PackScreen({ id }: { id: string }) {
                           style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>
                           <Icon name="pencil" size={16} /> {t("pack.recall")}
                         </button>
-                        <button onClick={() => setStudyMode(true)}
+                        <button onClick={() => setStudyDeal({ pairs: [...studyPairs], kind: "all" })}
                           className="btn-ghost px-3 py-1.5 text-xs">
                           {t("pack.studyMode")}
                         </button>

@@ -411,10 +411,8 @@ const fr: Dictionary = {
       one: "Avec Pro, ces notes auraient donné {count} carte.",
       other: "Avec Pro, ces notes auraient donné {count} cartes.",
     },
-    firstPackWasPro: {
-      one: "C’était votre premier pack, créé à la taille complète de Pro. Les packs gratuits suivants donnent {count} carte.",
-      other: "C’était votre premier pack, créé à la taille complète de Pro. Les packs gratuits suivants donnent {count} cartes.",
-    },
+    firstPackReturns:
+      "Évaluez chaque carte une fois : elle revient le jour où vous êtes sur le point de l’oublier. C’est ce qui compose la révision de demain.",
     untitledPack: "Pack de révision",
     myPacks: "Mes packs",
     heading: "Transformez vos notes en pack de révision",
@@ -1249,6 +1247,8 @@ const fr: Dictionary = {
     hard: "Difficile",
     studyMode: "Mode révision",
     allCards: "Toutes les cartes",
+    notStudiedLabel: "Pas encore étudiées",
+    notStudiedYet: { one: "Continuer — {count} carte restante", other: "Continuer — {count} cartes restantes" },
     weakSpotsLabel: { one: "🎯 Points faibles — {count} carte", other: "🎯 Points faibles — {count} cartes" },
     dueTodayLabel: {
       one: "📅 À réviser aujourd’hui — {count} carte",
@@ -1268,6 +1268,7 @@ const fr: Dictionary = {
     perfectRun: "Parcours parfait — vous connaissiez toutes les cartes. 🔥",
     studyAgain: "Réviser à nouveau",
     done: "Terminé",
+    doneSeeToday: "Terminer — voir le plan du jour",
     question: "Question",
     answer: "Réponse",
     tapToFlip: "Touchez pour retourner",
