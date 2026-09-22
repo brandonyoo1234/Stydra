@@ -525,15 +525,16 @@ const en = {
       one: "Pro would have made {count} card from these notes.",
       other: "Pro would have made {count} cards from these notes.",
     },
-    // The same banner, on the one pack where the line above would be a lie:
-    // a new account's first pack is built at Pro's size (isFirstFreePack in
-    // lib/rate-limit.ts), so "Pro would have made 25 cards" would be printed
-    // under 25 cards. Same offer, opposite tense — the size is what they are
-    // about to lose rather than what they missed. {count} is PLAN_CARDS.free.
-    firstPackWasPro: {
-      one: "That was your first pack, built at full Pro size. Free packs after it make {count} card.",
-      other: "That was your first pack, built at full Pro size. Free packs after it make {count} cards.",
-    },
+    // The green banner on a brand-new account's first pack, in place of a
+    // price. This is the screen after first success, and it used to answer
+    // "should I come back and make another one?" with "next time you get 60%
+    // less" — before the student had any evidence the first one was worth
+    // making. The downgrade is true and it stays in the product; it moves one
+    // pack later, to the banner of a pack that is actually 10 cards. The space
+    // it leaves is the one thing nothing on this screen said: the cards come
+    // back. No count — the number is printed directly above this line.
+    firstPackReturns:
+      "Rate each card once, and it comes back on the day you’re about to forget it. That’s what tomorrow’s review is built from.",
     untitledPack: "Study Pack",
     myPacks: "My packs",
     heading: "Turn your notes into a study pack",

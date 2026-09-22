@@ -461,7 +461,12 @@ test("the dashboard badge is the shared answer, not its own", () => {
 test("the pack screen's due button is the shared answer too", () => {
   assert.match(PACK, /const packRow = \{ id: packId \?\? 0, title, flashcards \};/);
   assert.match(PACK, /dueCards\(packRow, cardProgress, today\)/);
-  assert.doesNotMatch(PACK, /isDue/, "`.find` over the rows reads the first one, not the due one");
+  // Comments stripped, which the other two lines do not need: this one is
+  // about what the screen computes, and `isDue` is also the name the prose on
+  // that screen uses to explain why the shared answer is the right one. A rule
+  // that forbids a word from appearing in a sentence is not the rule anyone
+  // meant to write.
+  assert.doesNotMatch(withoutComments(PACK), /isDue/, "`.find` over the rows reads the first one, not the due one");
 });
 
 test("the pill over the pack list counts the pack list", () => {

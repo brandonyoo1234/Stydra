@@ -431,7 +431,8 @@ const ko: Dictionary = {
       "계정 없이 이 브라우저에서 만들어져서 이 계정 것이라고 확인할 수 없었습니다 — 그래서 붙지 않았어요. 본인 것이라면 아래에서 카드를 복사해 여기에 붙여 넣으세요. 몇 초면 다시 만들어집니다.",
     carryCopy: "카드 복사하기",
     proWouldMake: { other: "Pro였다면 같은 필기로 카드 {count}장을 만들었을 거예요." },
-    firstPackWasPro: { other: "첫 팩이라 Pro와 같은 분량으로 만들었어요. 이후 무료 팩은 카드 {count}장입니다." },
+    firstPackReturns:
+      "카드를 한 번 평가하면 잊어버릴 무렵에 다시 나옵니다. 내일의 복습은 그렇게 만들어집니다.",
     untitledPack: "학습 팩",
     myPacks: "내 팩",
     heading: "필기를 학습 팩으로",

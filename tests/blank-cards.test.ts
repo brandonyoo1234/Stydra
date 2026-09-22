@@ -80,10 +80,17 @@ function deckOrigin(source: string, ident: string, seen = new Set<string>()): st
  * Containment, not proximity: the `{` has to be one the character is actually
  * inside. Conditions holding a `||` are skipped — a block that opens when
  * *either* of two decks has cards guarantees nothing about one of them.
+ *
+ * The gate is read down to the root of whatever it counts, so a deck held in a
+ * state object — `studyDeal.pairs`, one binding for the deck and the label that
+ * names it — is gated by `studyDeal.pairs.length > 0` and still answers to
+ * `studyDeal`. It is the root that gets traced, so a gate counting somebody
+ * else's cards is no more accepted than it was: the origin still has to be the
+ * queue function the overlay's own deck came out of.
  */
 function gateOrigins(source: string, at: number): Set<string> {
   const out = new Set<string>();
-  for (const m of source.matchAll(/\{[^{}|]{0,120}?\b(\w+)\.length > 0 &&/g)) {
+  for (const m of source.matchAll(/\{[^{}|]{0,120}?\b(\w+)(?:\.\w+)*\.length > 0 &&/g)) {
     if (m.index >= at || blockEnd(source, m.index) <= at) continue;
     const from = deckOrigin(source, m[1]);
     if (from) out.add(from);
@@ -232,6 +239,26 @@ test("the rule can tell a deck that skips blanks from one dealt the raw array", 
     deckFault(screen({ gate: "" })) ?? "",
     /can open over an empty/,
     "a deck that filtered everything out leaves the overlay with no card to draw"
+  );
+  assert.equal(
+    deckFault(screen({
+      binding: "const [studyDeal, setStudyDeal] = useState(null);\n  const snapshot = pairsOf(studyableCards(packRow));",
+      deck: "studyDeal.pairs.map((p) => p.card)",
+      gate: "studyDeal.pairs.length > 0 &&",
+      button: "{snapshot.length > 0 && (<button onClick={() => setStudyDeal({ pairs: [...snapshot], kind: 'all' })}>Study</button>)}",
+    })),
+    null,
+    "a deck held in a state object beside the label that names it is still a deck from the queue"
+  );
+  assert.match(
+    deckFault(screen({
+      binding: "const [studyDeal, setStudyDeal] = useState(null);\n  const snapshot = pairsOf(studyableCards(packRow));\n  const other = flashcards.map((c, idx) => ({ card: c, idx }));",
+      deck: "studyDeal.pairs.map((p) => p.card)",
+      gate: "other.length > 0 &&",
+      button: "{snapshot.length > 0 && (<button onClick={() => setStudyDeal({ pairs: [...snapshot], kind: 'all' })}>Study</button>)}",
+    })) ?? "",
+    /can open over an empty/,
+    "counting a different array is not a gate on this one, however deep the deck is held"
   );
   assert.match(
     deckFault(screen({ button: "<button onClick={() => setStudyMode(true)}>Study</button>" })) ?? "",

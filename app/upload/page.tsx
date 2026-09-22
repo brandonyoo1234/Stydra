@@ -482,7 +482,24 @@ function UploadForm() {
    * and are never on screen together.
    */
   const offersUpgrade = saved && packId !== null && !streaming && plan === "free";
-  useFunnelOnce("upgrade_shown", offersUpgrade, {
+  /**
+   * That the pack on screen is the one a new free account gets at Pro's size —
+   * `isFirstFreePack` in lib/rate-limit.ts, which is the only way a free pack
+   * comes out over the free ceiling. The card count above is the answer; no
+   * second read is needed to know which pack this is.
+   *
+   * It is the first screen of first success, and what it used to say there was
+   * that the next pack makes 60% fewer cards. True, and the wrong screen for
+   * it: the student has not yet studied a single card, so it is the app's
+   * answer to "is this worth coming back to" given before there is any
+   * evidence. The sentence moves one pack later — see the banner below.
+   */
+  const firstFreePack = offersUpgrade && flashcards.length > PLAN_CARDS.free;
+  // Only where a price is actually drawn. The event's whole contract is that it
+  // counts screens that showed one, and the first pack now shows none — left
+  // as it was, it would report an offer to twenty-five students who were never
+  // made one, which is the denominator every read of this funnel divides by.
+  useFunnelOnce("upgrade_shown", offersUpgrade && !firstFreePack, {
     userId: userId ?? undefined,
     email: userEmail ?? undefined,
   });
@@ -1508,20 +1525,39 @@ function UploadForm() {
                     "build exactly ${target} flashcards" with target =
                     cardTarget(plan) — so this is what the same notes on Pro
                     would have produced, not an estimate of it. */}
-                {offersUpgrade && (
+                {/* The first pack gets the return statement instead of a
+                    price. Nothing on this screen said the cards come back —
+                    the two buttons below say "Start studying" and "Take a
+                    quiz", the exam field offers a countdown, and the only
+                    sentence about the future was the downgrade. A student who
+                    finishes these 25 cards is shown a price at the end of the
+                    session anyway (the summary's ProOffer), so this is not the
+                    app's last chance to make the offer; it is its only chance
+                    to say what studying buys them tomorrow. */}
+                {firstFreePack && (
                   <p className="mb-5 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
-                    {/* A free account's first pack is built at Pro's size —
-                        lib/rate-limit.ts's isFirstFreePack — so on that one
-                        screen "Pro would have made 25 cards" is a sentence
-                        printed under 25 cards. Which pack this is doesn't need
-                        a second read to answer: the count on the screen above
-                        is the answer, and a pack past the free ceiling is one
-                        the reverse trial paid for. The offer is the same offer;
-                        only the reason changes, from what they could have had
-                        to what they are about to stop having. */}
-                    {flashcards.length > PLAN_CARDS.free
-                      ? t("upload.firstPackWasPro", { count: PLAN_CARDS.free })
-                      : t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
+                    {t("upload.firstPackReturns")}
+                  </p>
+                )}
+                {offersUpgrade && !firstFreePack && (
+                  <p className="mb-5 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
+                    {/* Every free pack that isn't the reverse-trial one gets
+                        the same sentence, because that is the only one this
+                        screen can say and still be telling the truth.
+                        "That was your first pack, built at full Pro size" used
+                        to live here, keyed off `usage.used === 2`. It read as
+                        a fact about the account and it is not one: `usage` is
+                        the CALENDAR-MONTH meter (lib/usage-month.ts, reset at
+                        midnight UTC on the 1st) against a 3-pack free quota,
+                        while the oversized pack is a LIFETIME event — it is
+                        `isFirstFreePack` in lib/rate-limit.ts, which fires on
+                        `count === 0` generate rows ever. So the second pack of
+                        every month matched, and a student in their third month
+                        read "that was your first pack" above a Buy button,
+                        about a pack of 10 they had just watched come out. The
+                        page holds no lifetime signal to key it off instead, so
+                        the sentence goes rather than ships wrong. */}
+                    {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
                     <CheckoutLink plan="pro" userId={userId} email={userEmail}
                       className="relative tap underline underline-offset-4"
                       style={{ color: S.primary }}>

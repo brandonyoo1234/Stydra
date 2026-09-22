@@ -400,7 +400,8 @@ const zh: Dictionary = {
       "它是在这个浏览器上、没有账号的情况下生成的，我们无法确认它属于这个账号——所以没有并进来。如果是你的，用下面的按钮复制卡片，再粘贴到这里；几秒钟就能重新生成。",
     carryCopy: "复制卡片",
     proWouldMake: { other: "同样这些笔记，Pro 会生成 {count} 张卡片。" },
-    firstPackWasPro: { other: "这是你的第一个学习包，按 Pro 的完整规模生成。之后的免费学习包只有 {count} 张卡片。" },
+    firstPackReturns:
+      "给每张卡片评一次分，它就会在你快要忘记的那天回来。明天的复习就是这样来的。",
     untitledPack: "学习包",
     myPacks: "我的学习包",
     heading: "把你的笔记变成一个学习包",

@@ -149,11 +149,17 @@ test("the corpus reaches every counted key in every locale", () => {
   // itself: pack.notStudiedYet is the resume button's label, and its count is
   // the cards this account has never rated — which is never 0 while the
   // button is on screen, but reads at 1 and at 2 like any other.
+  // 46 until upload.firstPackWasPro was deleted rather than moved. It named a
+  // lifetime event — the one pack a new free account gets at Pro's size — but
+  // the only counter its screen holds is the calendar-month meter, so the
+  // sentence could not be shown on the pack after it without claiming "that
+  // was your first pack" to anyone making their second pack of any later
+  // month. A sentence that cannot be aimed is a sentence that ships wrong.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 46, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 45, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

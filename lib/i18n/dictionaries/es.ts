@@ -411,10 +411,8 @@ const es: Dictionary = {
       one: "Con Pro, estos apuntes habrían dado {count} tarjeta.",
       other: "Con Pro, estos apuntes habrían dado {count} tarjetas.",
     },
-    firstPackWasPro: {
-      one: "Ese fue tu primer pack, creado con el tamaño completo de Pro. Los packs gratis siguientes traen {count} tarjeta.",
-      other: "Ese fue tu primer pack, creado con el tamaño completo de Pro. Los packs gratis siguientes traen {count} tarjetas.",
-    },
+    firstPackReturns:
+      "Califica cada tarjeta una vez y volverá el día en que estés a punto de olvidarla. De eso se construye el repaso de mañana.",
     untitledPack: "Pack de estudio",
     myPacks: "Mis packs",
     heading: "Convierte tus apuntes en un pack de estudio",
