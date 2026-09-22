@@ -835,6 +835,7 @@ const zh: Dictionary = {
     clear: "清除",
     savedToLibrary: "已保存到你的库",
     notSaved: "无法将你的学习包保存到你的库。你的转录内容还在——请再试一次。",
+    noticeCutOff: "学习包还没做完，连接就断了。已经到达的内容在下面——你的转录内容还在，可以再生成剩下的部分。",
     saveAgain: "保存到库",
     saving: "保存中…",
     openPack: "打开学习包",

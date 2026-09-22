@@ -1127,6 +1127,17 @@ const en = {
     clear: "Clear",
     savedToLibrary: "Saved to your library",
     notSaved: "Your pack couldn’t be saved to your library. Your transcript is still here — try saving again.",
+    /**
+     * The connection went while the pack was still arriving.
+     *
+     * Not `upload.noticeTruncated`, which is the model reaching its ceiling —
+     * an outcome, and a complete one. This is a pack that was interrupted, and
+     * the cards below it are the ones that made it across. It says the
+     * transcript is still here because it is: the draft is deliberately not
+     * cleared on this path, since half a pack means the rest of the lecture is
+     * still only in it.
+     */
+    noticeCutOff: "The connection dropped before your pack was finished. What arrived is below — your transcript is still here, so you can make the rest again.",
     saveAgain: "Save to library",
     saving: "Saving…",
     openPack: "Open pack",

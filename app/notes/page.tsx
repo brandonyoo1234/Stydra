@@ -75,6 +75,23 @@ export default function LiveNotesPage() {
    * be more. Same rule and same sentence as /upload's notice.
    */
   const [truncated, setTruncated] = useState(false);
+  /**
+   * The stream stopped before the pack did.
+   *
+   * Different from `truncated` in the only way that matters to the person
+   * reading it: nothing upstream decided this. A phone that changed cell, a
+   * laptop lid, a stall long enough for `readWithStallDeadline` to give up —
+   * the model was still writing and the bytes stopped arriving.
+   *
+   * It exists because the alternative was throwing the pack away. This screen
+   * accumulated the whole stream into a local and put it into state once at
+   * the end, so a drop at card twenty of twenty-four discarded all twenty —
+   * and the route had already metered the pack, so a free account was down to
+   * two for the month with nothing to show for the third. A lecture is not
+   * re-recordable, which makes this the worst screen in the app to lose a
+   * generation on.
+   */
+  const [cutOff, setCutOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /**
    * The pack generated but the insert didn't land.
@@ -488,6 +505,25 @@ export default function LiveNotesPage() {
     if (!transcript.trim()) { say(t("notes.noTranscript")); return; }
     setGenerating(true);
     setSaveFailed(false);
+    // Clear the last pack before the new one starts arriving, because the new
+    // one now arrives a card at a time and would otherwise be read on top of
+    // it. The same reset /upload does at the same point.
+    setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
+    setTitle(""); setPackId(null); setSaved(false);
+    setTruncated(false); setCutOff(false);
+
+    // Accumulated out here rather than inside the try, so the catch can see
+    // what had arrived before the stream stopped. React state is async and
+    // goes stale across a read loop, so the locals stay the source of truth
+    // and the state is written from them — which is also why `handleItem`
+    // copies the array on every push.
+    const acc = {
+      title: "",
+      steps: [] as StudyStep[],
+      concepts: [] as KeyConcept[],
+      cards: [] as Flashcard[],
+      truncated: false,
+    };
 
     try {
       say(null);
@@ -590,32 +626,36 @@ export default function LiveNotesPage() {
 
       if (!res.body) throw new Error("200 with no body to read");
 
-      // Accumulate in locals and put the pack in state once, at the end, the
-      // way the non-streaming answer did. Each line is coerced rather than
-      // cast — the stream is model output, and a line that can't be salvaged
-      // is dropped while the other twenty-three cards still land.
-      const acc = {
-        title: "",
-        steps: [] as StudyStep[],
-        concepts: [] as KeyConcept[],
-        cards: [] as Flashcard[],
-        truncated: false,
-      };
+      // Into state as each line lands, not into a local that is handed over at
+      // the end. Two reasons, and they are the two defects this replaces.
+      //
+      // The pack takes sixty to a hundred and fifty seconds to write, and for
+      // all of it this screen showed one spinner and the word "Generating" —
+      // on a phone, after a fifty-minute lecture, with no way to tell a slow
+      // generation from a dead one. /upload has shown its cards appearing
+      // since it learned to stream; this screen streamed and watched the
+      // bytes in private.
+      //
+      // And whatever has arrived is now somewhere the catch below can keep.
+      //
+      // Each line is coerced rather than cast — the stream is model output,
+      // and a line that can't be salvaged is dropped while the other
+      // twenty-three cards still land.
       const handleItem = (parsed: unknown) => {
         const obj = parsed as { t?: unknown; title?: unknown };
         if (!obj || typeof obj !== "object") return;
         if (obj.t === "title") {
           const title = coerceTitle(obj.title, "");
-          if (title) acc.title = title;
+          if (title) { acc.title = title; setTitle(title); }
         } else if (obj.t === "step") {
           const step = coerceStep(obj, acc.steps.length);
-          if (step) acc.steps.push(step);
+          if (step) { acc.steps.push(step); setStudyGuide([...acc.steps]); }
         } else if (obj.t === "concept") {
           const concept = coerceConcept(obj);
-          if (concept) acc.concepts.push(concept);
+          if (concept) { acc.concepts.push(concept); setKeyConcepts([...acc.concepts]); }
         } else if (obj.t === "card") {
           const card = coerceCard(obj);
-          if (card) acc.cards.push(card);
+          if (card) { acc.cards.push(card); setFlashcards([...acc.cards]); }
         } else if (obj.t === TRUNCATED_T) {
           // The route's last line, sent when the model reached its ceiling
           // rather than the end of the pack. Everything above this arrived
@@ -664,10 +704,11 @@ export default function LiveNotesPage() {
         throw new UserFacingError(t("upload.errEmpty"));
       }
 
+      // The cards, concepts and steps are already on screen — `handleItem` put
+      // each one there as it landed. What is left is the fallback title, for a
+      // stream that never sent one, and the cut-short notice, which is the
+      // last line of the stream and so cannot be known before here.
       setTitle(data.title);
-      setStudyGuide(acc.steps);
-      setKeyConcepts(acc.concepts);
-      setFlashcards(acc.cards);
       setTruncated(acc.truncated);
 
       // `savePack` answers false rather than throwing, but its own auth read
@@ -691,6 +732,53 @@ export default function LiveNotesPage() {
       }
     } catch (err) {
       console.error("[notes] generation failed:", err);
+
+      // A pack that was half-written when the connection went is still a pack.
+      // Keeping it is not generosity: /api/generate metered this the moment it
+      // answered 200, so the month is already one lighter, and the transcript
+      // it was made from is of something that happened once. Throwing twenty
+      // cards away to show a red box is the most expensive thing this screen
+      // could do with them.
+      //
+      // Asked with `isEmptyPack`, the same rule the success path above uses
+      // and the route's `isKeptItem` mirrors, so "is this a pack" has one
+      // answer on both sides of the failure. Everything that throws before the
+      // stream opens — a quota refusal, a 401, a proxy's error page — has an
+      // empty `acc` by construction and falls through to the sentence below,
+      // unchanged.
+      const partial: GeneratedPack = {
+        title: acc.title || t("upload.untitledPack"),
+        study_guide: acc.steps,
+        key_concepts: acc.concepts,
+        flashcards: acc.cards,
+      };
+      if (!isEmptyPack({
+        title: partial.title,
+        study_guide: acc.steps,
+        key_concepts: acc.concepts,
+        flashcards: acc.cards,
+      })) {
+        setTitle(partial.title);
+        setCutOff(true);
+        // Amber, not red: there is a pack below and it is real. The red banner
+        // this replaces lives inside `{!hasResults && …}` anyway, so on this
+        // path it was a sentence with nowhere to render — the same defect
+        // `saveFailed` exists to fix.
+        say(null);
+        let stored = false;
+        try {
+          stored = await savePack(partial);
+        } catch (e) {
+          console.error("[notes] save after a cut-off generation failed:", e);
+        }
+        // The draft is deliberately not cleared on this path, even when the
+        // save lands. A complete pack means the transcript has been fully
+        // used; half a pack means the rest of the lecture is still only in
+        // that draft.
+        setSaveFailed(!stored);
+        return;
+      }
+
       say(userMessage(err, t("common.error")));
     } finally {
       setGenerating(false);
@@ -822,7 +910,11 @@ export default function LiveNotesPage() {
           </div>
         )}
 
-        {!hasResults && (
+        {/* `!generating` as well as `!hasResults`, because the pack now arrives
+            a card at a time and the screen turns into the results view to show
+            it. Without this the transcript box, the Generate button and the
+            record controls sat above their own output for two minutes. */}
+        {!hasResults && !generating && (
           <>
             {/* Recording controls */}
             <div className="panel mb-6 p-6" style={recording ? { borderColor: S.primary } : undefined}>
@@ -1019,14 +1111,44 @@ export default function LiveNotesPage() {
           </>
         )}
 
-        {/* Results */}
-        {hasResults && (
+        {/* Results — and the pack as it arrives, which is the same view */}
+        {(hasResults || generating) && (
           <div>
+            {/* What the sixty-to-a-hundred-and-fifty seconds used to be: one
+                spinner on the Generate button. The same banner and the same
+                four sentences /upload has shown since it learned to stream —
+                the keys are already in all ten locales, and a second set of
+                words for the same four states is a second set to keep true. */}
+            {generating && (
+              <div className="mb-8 flex items-center gap-3 rounded-xl px-4 py-3.5"
+                style={{ background: "color-mix(in srgb, var(--primary) 10%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-t-transparent"
+                  style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold" style={{ color: S.text }}>
+                    {flashcards.length > 0
+                      ? t("upload.streamCards")
+                      : keyConcepts.length > 0
+                        ? t("upload.streamConcepts")
+                        : studyGuide.length > 0
+                          ? t("upload.streamGuide")
+                          : t("upload.streamReading")}
+                  </p>
+                  <p className="label tnum mt-0.5">
+                    {t("upload.streamCounts", {
+                      steps: studyGuide.length,
+                      concepts: keyConcepts.length,
+                      cards: flashcards.length,
+                    })}
+                  </p>
+                </div>
+              </div>
+            )}
             {/* Above the title and the Save to library button, not below the
                 pack: this is the sentence that explains why that button is
                 there, and a student who has started reading the study guide
                 has stopped looking at the top of the screen. */}
-            {saveFailed && (
+            {saveFailed && !generating && (
               <div className="mb-6 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>
@@ -1039,7 +1161,7 @@ export default function LiveNotesPage() {
                 /upload's is: nothing failed, the pack below is real, it just
                 isn't all of one. Same sentence, same rule — TRUNCATED_T is one
                 line and this key already exists in all ten locales. */}
-            {truncated && (
+            {truncated && !generating && (
               <div className="mb-6 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
@@ -1048,6 +1170,19 @@ export default function LiveNotesPage() {
               </div>
             )}
 
+            {/* Beside the cut-short notice above and deliberately not merged
+                with it. That one says the model stopped; this one says the
+                connection did, and only one of them is somebody's fault. */}
+            {cutOff && !generating && (
+              <div className="mb-6 rounded-xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
+                  {t("notes.noticeCutOff")}
+                </p>
+              </div>
+            )}
+
+            {!generating && (
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="font-semibold font-display text-2xl">{title}</h2>
@@ -1093,6 +1228,7 @@ export default function LiveNotesPage() {
                 </button>
               </div>
             </div>
+            )}
 
             {studyGuide.length > 0 && (
               <section className="mb-8">

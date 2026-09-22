@@ -869,6 +869,7 @@ const pt: Dictionary = {
     clear: "Limpar",
     savedToLibrary: "Salvo na sua biblioteca",
     notSaved: "Não foi possível salvar seu pacote na sua biblioteca. Sua transcrição continua aqui — tente salvar de novo.",
+    noticeCutOff: "A conexão caiu antes de o seu pacote ficar pronto. O que chegou está abaixo — sua transcrição continua aqui, então você pode fazer o resto de novo.",
     saveAgain: "Salvar na biblioteca",
     saving: "Salvando…",
     openPack: "Abrir pacote",

@@ -40,7 +40,7 @@ const SCREENS = [
     file: "app/notes/page.tsx",
     src: NOTES,
     /** The branch that has replaced the one `error` is drawn in. */
-    opens: "{hasResults && (",
+    opens: "{(hasResults || generating) && (",
     said: 't("notes.notSaved")',
   },
   {

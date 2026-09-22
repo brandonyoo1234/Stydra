@@ -958,6 +958,7 @@ const ko: Dictionary = {
     clear: "지우기",
     savedToLibrary: "라이브러리에 저장했습니다",
     notSaved: "팩을 라이브러리에 저장하지 못했습니다. 받아쓴 내용은 그대로 있으니 다시 저장해 보세요.",
+    noticeCutOff: "팩이 완성되기 전에 연결이 끊겼습니다. 도착한 부분은 아래에 있습니다 — 받아쓴 내용은 그대로 있으니 나머지는 다시 만들 수 있습니다.",
     saveAgain: "라이브러리에 저장",
     saving: "저장 중…",
     openPack: "팩 열기",

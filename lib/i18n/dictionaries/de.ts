@@ -868,6 +868,7 @@ const de: Dictionary = {
     clear: "Löschen",
     savedToLibrary: "In deiner Bibliothek gespeichert",
     notSaved: "Dein Paket konnte nicht in deiner Bibliothek gespeichert werden. Deine Mitschrift ist noch da – versuch es noch einmal.",
+    noticeCutOff: "Die Verbindung ist abgebrochen, bevor dein Paket fertig war. Was angekommen ist, steht unten – deine Mitschrift ist noch da, du kannst den Rest noch einmal erstellen.",
     saveAgain: "In Bibliothek speichern",
     saving: "Wird gespeichert…",
     openPack: "Paket öffnen",

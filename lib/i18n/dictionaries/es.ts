@@ -869,6 +869,7 @@ const es: Dictionary = {
     clear: "Borrar",
     savedToLibrary: "Guardado en tu biblioteca",
     notSaved: "No se pudo guardar tu pack en tu biblioteca. Tu transcripción sigue aquí: inténtalo de nuevo.",
+    noticeCutOff: "Se cortó la conexión antes de que tu pack estuviera terminado. Lo que llegó está abajo: tu transcripción sigue aquí, así que puedes volver a crear el resto.",
     saveAgain: "Guardar en la biblioteca",
     saving: "Guardando…",
     openPack: "Abrir pack",

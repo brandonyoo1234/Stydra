@@ -869,6 +869,7 @@ const fr: Dictionary = {
     clear: "Effacer",
     savedToLibrary: "Enregistré dans votre bibliothèque",
     notSaved: "Votre pack n’a pas pu être enregistré dans votre bibliothèque. Votre transcription est toujours là — réessayez.",
+    noticeCutOff: "La connexion a été coupée avant la fin de votre pack. Ce qui est arrivé se trouve ci-dessous — votre transcription est toujours là, vous pouvez refaire le reste.",
     saveAgain: "Enregistrer dans la bibliothèque",
     saving: "Enregistrement…",
     openPack: "Ouvrir le pack",
