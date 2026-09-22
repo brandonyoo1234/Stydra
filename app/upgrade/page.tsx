@@ -380,7 +380,9 @@ export default function UpgradePage() {
   // refund and closes on the cancel promise, in that order: the thing standing
   // between a reader and this button is the money, and the cancel flow is what
   // reassures them once they have already decided the money is survivable. It
-  // says "email us", so the address is right there, one tap to copy — a
+  // says "email us", so the address is right there — and one tap both opens a
+  // composer and copies the address, because a good share of this app's traffic
+  // arrives inside an in-app browser where `mailto:` can silently do nothing. A
   // promise with no way to act on it is a smaller promise than it reads. Same
   // words as the landing page, by the shared keys.
   const objections = (

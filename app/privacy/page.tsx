@@ -114,11 +114,15 @@ export default function PrivacyPage() {
                of the same style attribute, so a colour fix meant seven edits and
                six chances to miss one.
                They were <button>s and are <a href="mailto:"> now, so a tap opens
-               a composer as well as copying the address — the reset below is
-               what keeps them looking identical either way, and is why the
-               button properties are still here. */
+               a composer as well as copying the address. That is what took the
+               button reset out of this rule: background/border/padding/cursor/
+               font-inherit existed to make a <button> look like the prose around
+               it, and every one of those five is already the browser's own
+               default for an anchor. What is left is what the control actually
+               asks for, which is the same three declarations .privacy-content a
+               gives every other link — said again here so the address is pinned
+               rather than inherited. */
             .privacy-content .copy-email {
-              background: none; border: none; padding: 0; cursor: pointer; font: inherit;
               color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
             }
             .privacy-content .copy-email:hover { color: var(--text); }
@@ -357,7 +361,7 @@ const PRIVACY_HTML_HEAD = `
 </div>
 
 <div id="ai"><strong><span data-custom-class="heading_1"><h2>5. Do we offer artificial intelligence-based products?</h2></span></strong>
-<p data-custom-class="body_text"><em><strong>In Short:</strong> We offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies.</em></p>
+<p data-custom-class="body_text"><em><strong>In Short:</strong> We offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies. What you send them is used to produce your result and is not used to train them.</em></p>
 <p data-custom-class="body_text">As part of our Services, we offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies (collectively, &ldquo;AI Products&rdquo;). The terms in this Privacy Notice govern your use of the AI Products within our Services.</p>
 <p data-custom-class="body_text"><strong>Use of AI Technologies</strong></p>
 <p data-custom-class="body_text">We provide the AI Products through a third-party service provider (&ldquo;AI Service Provider&rdquo;): <strong>Anthropic</strong>. Your input, output, and personal information will be shared with and processed by this AI Service Provider. You must not use the AI Products in any way that violates its terms or policies.</p>

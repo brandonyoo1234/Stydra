@@ -82,6 +82,12 @@ covered it.
 > the outcome; the five requirements are left exactly as they were written, so
 > what was asked for can still be read against what answers it.
 >
+> That commit's subject line is "Let the demo read a photograph of the notes",
+> which is about something else entirely — searching `git log` for "consent"
+> finds nothing, and the hash is the only way back to it. It carries
+> `components/ConsentStrip.tsx`, `components/PrivacyChoices.tsx`, `proxy.ts`
+> and the rewrite of `lib/pixel-boot.ts`.
+>
 > | # | what it required | what answers it today |
 > |---|---|---|
 > | 1 | block the pixel *before* it initialises | `preHydrationPixelScript()` in `lib/pixel-boot.ts` parks Meta's snippet on `window` under `PIXEL_BOOT_GLOBAL` and calls it only when the transcribed rule says `granted`. Pending and denied mean no `fbevents.js` request, no `fbq`, and therefore no `_fbp` — Meta's cookie is written by the file that is never fetched. |
@@ -142,6 +148,11 @@ required regardless of which posture is chosen.
 Fill this in before the traffic test starts. Nothing above changes behavior on
 its own — the pixel is inert until `NEXT_PUBLIC_META_PIXEL_ID` is set.
 
+**Read to the end of this section before acting on it.** The four answers below
+are the decision as it stood on 2026-08-25 and are kept in that form; two of
+them have since been overtaken by code that shipped, and what overtook them is
+written immediately underneath.
+
 - Campaign geo: non-EU only (Posture A) — **yes**. The markets the ten-locale
   copy is aimed at are the cheap-CPM ones anyway, so the geo limit costs the
   test nothing.
@@ -157,3 +168,30 @@ its own — the pixel is inert until `NEXT_PUBLIC_META_PIXEL_ID` is set.
 
 The German locale therefore stays out of the campaign entirely, and French runs
 only to CA / MA / SN, exactly as the locale table in META-ADS-RUNBOOK.md says.
+
+### What happened after that date — recorded 2026-09-23
+
+Added rather than written over the four answers above. A2 was genuinely the
+plan on 2026-08-25, and editing that away would leave a document that has never
+been wrong and therefore cannot be trusted about anything.
+
+- **Posture B was built, on 2026-09-07.** The section above has the mechanism
+  and the files. This is the part a reader of this document could not have
+  known: it describes the consent strip as the thing that would have to be
+  built, and it has been shipped and live since.
+- **The organic-EU gap is no longer closed by A2. It is closed by the
+  mechanism.** An EEA/UK visitor who has not answered the strip is `pending`
+  (`consentFrom`, `lib/funnel.ts`), and `pending` loads no pixel and relays no
+  event — the same as a `denied`. A2 was a decision to carry a risk the code
+  has since stopped taking, so the A2 line is history now and not the posture.
+  What survives of it is the *shape* of the decision: outside the EEA and the
+  UK the default is still `granted`, with `/privacy#choices` as the opt-out,
+  and that line is argued in the Posture B block above.
+- **The bar this document set on EU spend is therefore met.** "Posture B is
+  built first if that changes" was the condition; it is built. Whether to
+  actually spend in the EEA is an owner's question and this document does not
+  answer it — a consent mechanism is not a lawyer's sign-off, and nothing here
+  ever claimed to be one.
+- **What did not change:** the campaign geo is still non-EU, the German locale
+  is still out of the campaign, and the French markets are still CA / MA / SN.
+  Nothing above moves a budget.
