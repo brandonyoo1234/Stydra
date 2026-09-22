@@ -788,3 +788,89 @@ scratchpad backup (never `git checkout --`, which would have deleted the whole
 uncommitted change).
 
 Gate: tsc 0 · eslint silent · **5231 pass / 0 fail** · build 81/81.
+
+---
+
+## Session 13 — the activation cliff, and the screens that go quiet on a bad line
+
+### Why this wave
+
+The funnel work says the bottleneck is **return, not the paywall**: 25 of 37
+pack-makers built one pack and never came back, and 27 of 27 paid visitors
+landed and made nothing. So the wave was aimed at the place a first visit
+actually dies — the minutes between pasting a lecture and holding a pack — and
+at the failures a phone on a train produces, which is the connection this
+product's traffic arrives on. A workflow (`wf_be34bcfe-202`) read /upload,
+/notes, /api/generate, the extractors and /onboarding for flaws; thirteen were
+confirmed by reading the code rather than by trusting the finding text.
+
+### What shipped
+
+Five commits, each gated and pushed:
+
+- **`ce6cc15`** — a phone's own photo is downscaled before the upload, instead
+  of being refused for being what the camera made.
+- **`600267f`** — both extract buttons said "Extract & generate pack →" and
+  neither has ever generated a pack; an extraction that overwrites a paste now
+  keeps it, with one press to put it back; and a file that came back under
+  NOTES_MIN_CHARS blames the file rather than the box. (`upload.extractText`,
+  `upload.restoreNotes`, `uploads.tooLittleText`; `tooLittleMaterial` in
+  lib/notes-limits.ts, deliberately not `!canGenerate`.)
+- **`54a032b`** — /notes waited in silence through a whole generation and threw
+  away a pack whose stream died. It now writes the pack to the screen as the
+  lines land — the accumulator is hoisted above the `try`, which is the whole
+  trick — and a cut-off generation is **kept and saved**, with its own sentence
+  (`notes.noticeCutOff`) rather than the truncation one: the model reaching its
+  ceiling and the train entering a tunnel are different facts. The draft is
+  **not** cleared on that path, because half a pack means the rest of the
+  lecture is only in the draft.
+- **`30e1a28`** — one red panel answered two failures. A stream that dies at
+  card twenty leaves the same shape as an insert that didn't land, and got the
+  same headline and the same Retry save button. The headline now names the
+  failure, and when it is the generation the panel offers the generation —
+  which was previously unreachable, because `hasContent` hides the input view
+  the moment a card lands and the only control left clears the notes. It asks
+  once, like "New pack", in the same sentence.
+- **`fbea8ec`** — /upload sent `carry` on every generation and nothing read it;
+  `usernameFromEmail` gave up on `jw@`, `mk@`, `ty@` and left the empty box the
+  suggestion exists to avoid.
+
+### Rules this wave paid for
+
+1. **A JSON field nobody reads is silent.** `carry` survived both halves of its
+   own justification being fixed — it typechecks, serialises and arrives, and
+   `body.carry` is simply never mentioned on the other side.
+   `tests/generate-body.test.ts` now checks both directions and bans the
+   `...(cond ? { x } : {})` spread that hid it.
+2. **A helper in a client component cannot be tested.** `usernameFromEmail` and
+   `withDigits` lived in `app/onboarding/page.tsx`, which this suite cannot
+   import; that is *why* the defect arrived untested. They moved to
+   `lib/username.ts`, which owns the rules they apply.
+3. **Locate a JSX block by the `{` you found, not the next one.** The first run
+   of `tests/generation-retry.test.ts` reported the fix missing because
+   `block(src, indexOf("{", at + 1))` walked a nested expression. A scan that
+   passes by not looking also fails by not looking.
+4. **A test that pins a whole handler pins the wrong thing.**
+   `tests/partial-extraction.test.ts` broke on a legitimate addition; it was
+   narrowed to its actual meaning (the box must write the box; no keystroke may
+   *store* any of the three warnings closed) and mutation-tested to prove the
+   replacement is stricter, not weaker.
+5. **Say when a guard is unreachable instead of claiming a test covers it.**
+   `usernameFromEmail`'s closing `checkUsername` cannot fail as the function now
+   stands, so it is checked as source, with the reason written down: it is the
+   one place the three rules are asked rather than reimplemented.
+
+### Mutation-tested
+
+4 (extract step) · 14 (notes stream, after one MISS was strengthened) · 9
+(generation retry) · 4 (generate body) · 9 (username from email). **All caught**,
+every file verified byte-identical to a scratchpad backup afterwards.
+
+Gate at `fbea8ec`: tsc 0 · eslint silent · **5274 pass / 0 fail** · build 81/81.
+
+### Declined, with reasons
+
+The 58-instance tap-target sweep; "fixing" the dormancy gate and the
+`studiedWithin` window; moving the reminder cron's hour (a fixed UTC hour cannot
+be evening everywhere — see Session 11); re-fixing the carrier-NAT demo cap,
+which was already fixed at the source and is what made `carry` dead.
