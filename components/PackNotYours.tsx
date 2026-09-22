@@ -39,11 +39,18 @@ export default function PackNotYours({ signIn }: { signIn: string }) {
       <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--prose)" }}>
         {t("pack.notYoursBody")}
       </p>
+      {/* `min-h-11` on both: `px-5 py-2.5` alone renders 39px, and the person
+          reading this was handed a link on a phone. Measured on the deployed
+          page at 375px, not read off the classes. */}
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Link href="/try" className="btn-glow px-5 py-2.5 text-sm">
+        <Link
+          href="/try"
+          className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
           {t("landing.nav.tryFree")}
         </Link>
-        <Link href={signIn} className="btn-ghost px-5 py-2.5 text-sm">
+        <Link
+          href={signIn}
+          className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
           {t("landing.nav.login")}
         </Link>
       </div>
