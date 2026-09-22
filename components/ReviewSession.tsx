@@ -14,6 +14,8 @@ import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { Confetti } from "@/components/Confetti";
 import { PushAsk } from "@/components/PushAsk";
 import { useI18n } from "@/app/language-provider";
+import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
+import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { START, flipCard, rateCard, sessionProgress, type SessionState } from "@/lib/review-session";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
@@ -130,9 +132,30 @@ export function ReviewSession({
    */
   queueIncomplete?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [session, setSession] = useState(START);
   const [confetti, setConfetti] = useState(false);
+  /**
+   * The days this session actually put on the calendar.
+   *
+   * `/review` is where most ratings in this app happen, and it is the screen a
+   * student who did come back lands on — the home's primary button points at
+   * it. It ended with a tally and "Back to dashboard": nothing about a third
+   * session, on the one screen that had just written the schedule for one.
+   *
+   * The pack screen names its day off `card_progress` rows it already holds.
+   * This screen has no such table — it draws from every pack at once and never
+   * loads their progress — so the rows are the ones it writes itself, and only
+   * the ones that landed. A session where every write failed shows no line at
+   * all, which is the honest end of that: the warning above the tiles is
+   * already saying the ratings are gone, and a return date under it would be
+   * promising a schedule nothing holds.
+   *
+   * State rather than a ref because these arrive *after* the last card is
+   * rated — `saveCardRating` resolves a round trip later than `finished` is
+   * set — and a ref written then would never redraw the panel.
+   */
+  const [landed, setLanded] = useState<{ card_index: number; next_review: string }[]>([]);
   // Two separate writes with separate consequences, kept apart for that reason
   // and kept outside this component for another: the Retry above the card
   // destroys everything held in here, and neither of these is a claim that
@@ -238,9 +261,18 @@ export function ReviewSession({
         // said "saved" about a card that wasn't — and the student walks away
         // believing a schedule that lost one.
         if (error) failed();
-        // Most ratings in this app happen on this screen, so most first studies
-        // are reported from here. Fire-and-forget; see lib/first-study.ts.
-        else void trackFirstStudy(supabase, userId, created);
+        else {
+          // Most ratings in this app happen on this screen, so most first
+          // studies are reported from here. Fire-and-forget; see
+          // lib/first-study.ts.
+          void trackFirstStudy(supabase, userId, created);
+          // Keyed on the position in the queue, not on `card.cardIndex`.
+          // `nextReview` counts distinct `card_index` values, and this screen
+          // draws from every pack at once — card 0 of four packs is four
+          // cards and one index, and keying on it would have reported them as
+          // one. A queue position is unique by construction.
+          setLanded((rows) => [...rows, { card_index: current, next_review: nextReview }]);
+        }
       }, failed);
     },
     [userId, card, session, current, total, raise, examDates]
@@ -344,6 +376,12 @@ export function ReviewSession({
     </p>
   );
 
+  // Folded once, here, rather than inside the panel: `nextReview` walks the
+  // rows and this component redraws on every keypress of the session behind it.
+  // Overdue folds into today the same way the pack screen's does — a card the
+  // scheduler wanted yesterday is waiting now, not last Tuesday.
+  const upcoming = soonestReview(landed, localDateKey());
+
   if (finished) {
     return (
       <>
@@ -400,6 +438,19 @@ export function ReviewSession({
               next date, and nothing else on this screen can tell them when.
               See components/PushAsk — it draws nothing on a first load, after
               a no, or once the browser has already answered. */}
+          {/* The day the next session is, said out loud, on the screen that
+              just scheduled it. Under the tiles because the tiles are what the
+              student did and this is what it bought them; above the push ask
+              because the ask only makes sense once there is a date to be
+              reminded of. `landed` holds only the ratings Postgres kept, so a
+              session that failed to save says nothing here rather than naming
+              a day the database does not have. */}
+          {upcoming && (
+            <p className="tnum mt-6 flex items-center justify-center gap-2 text-sm" style={{ color: S.text }}>
+              <Icon name="calendar" size={16} aria-hidden style={{ color: S.primary }} />
+              {t("pack.nextReviewCards", { count: upcoming.count, date: reviewDayLabel(locale, upcoming.day) })}
+            </p>
+          )}
           <PushAsk userId={userId} className="mt-6 justify-center" />
           <a href="/dashboard" className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
             {t("review.backToDashboardArrow")}

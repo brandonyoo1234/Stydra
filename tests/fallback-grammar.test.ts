@@ -145,11 +145,21 @@ test("the corpus reaches every counted key in every locale", () => {
   // built at Pro's size, upload.firstPackWasPro, whose count is
   // PLAN_CARDS.free; and the session summary got pack.nextReviewCards, the
   // number of cards the deck brings back on the day it is next due. 45 until
-  // 2026-09-18, when the invite screen stopped promising four perks and started
-  // showing the first cards of the pack instead: invite.previewCount heads the
-  // sample and invite.previewMore counts what is under it. Both are drawn only
-  // above zero, so their zero forms are unreachable by construction and the
-  // corpus checks them anyway.
+  // the return round gave a half-finished pack a way back into itself:
+  // pack.notStudiedYet is the resume button's label, and its count is the
+  // cards this account has never rated — which is never 0 while the button is
+  // on screen, but reads at 1 and at 2 like any other. Then 2026-09-18, when
+  // the invite screen stopped promising four perks and started showing the
+  // first cards of the pack instead: invite.previewCount heads the sample and
+  // invite.previewMore counts what is under it. Both are drawn only above
+  // zero, so their zero forms are unreachable by construction and the corpus
+  // checks them anyway. And one came back off: upload.firstPackWasPro was
+  // deleted rather than moved. It named a lifetime event — the one pack a new
+  // free account gets at Pro's size — but the only counter its screen holds is
+  // the calendar-month meter, so the sentence could not be shown on the pack
+  // after it without claiming "that was your first pack" to anyone making
+  // their second pack of any later month. A sentence that cannot be aimed is a
+  // sentence that ships wrong.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules

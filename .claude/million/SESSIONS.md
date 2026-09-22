@@ -335,6 +335,52 @@ That is the whole prompt. Everything else is in the files.
    U2–U8 — U9 is now answered (see Session 7) and U1 item 1 shipped as
    `/example`.
 
+### Session 8 (2026-09-18) — the checkout's missing trust line, and Wave 4 out
+
+Ran continuous rather than stopping at a chunk boundary: the owner said "dont
+stop until i say so since imma be out for a long time." The bounded-session
+infrastructure stays; the halt does not. Recorded as a deliberate exception on
+the owner's own word, not as a quiet drift.
+
+**Shipped (`be3ae37`).** Three signed-in surfaces — `/settings`, `/profile`, and
+the plan banner on the signed-in home — opened a Lemon Squeezy checkout with no
+refund promise and no processor name anywhere on the screen. None of the three
+was in M3's list; they were found by walking every checkout entry point rather
+than the audit's. All three now carry `CheckoutTrust`. Plus U5: the buy buttons
+were the only controls on either landing page under the 44px touch floor, 39px
+measured at 375px, while every footer link on the same page already carried
+`min-h-11`.
+
+**The rule that made it a zero-key change**, and the reason it is worth keeping:
+a surface with ONE plan button states the first payment on the button and gets
+`<CheckoutTrust plan="..."/>`, which names the recurring price underneath. A
+surface with TWO plan buttons keeps the recurring price on both and gets
+`<CheckoutTrust/>` bare — that block can only name one recurring price, and
+quoting Pro's $7.99 under a Max button that just said $17.49 is worse than the
+silence it replaces. Ten locales of translation avoided by choosing which
+existing key to call, not by writing a new one.
+
+**U4's freeze released, by reading and not by recalling.** The `/try` copy
+freeze (META-ADS-RUNBOOK.md:445) protects a live measurement. Checked Meta's own
+API: all five ads `PAUSED`, nothing delivered in seven days, and the destination
+split it was written for never ran. No launch means no readout means nothing to
+protect. Written up at the end of `w3/TRUST.md`. **If the owner restarts a
+campaign the freeze returns with it** — this release is for the dark period.
+
+**Wave 4 dispatched**, four agents off `be3ae37`, each in its own worktree with
+a shared `w4/RULES.md` and an explicit forbidden-files list:
+`w4-M` (M4, M5, M8, M9) · `w4-G` (G1, G3, G4, G5, **U4**) · `w4-U` (U6, M7#2,
+M7#3) · `w4-S` (G6, the use-case page tree).
+
+U4 went to the growth agent rather than the trust agent for a file reason, not a
+thematic one: it is a `/try` change and G1 already owns `/try` this wave. **Route
+by file, not by area name** — two agents in one file is a merge conflict that
+neither of them can see coming.
+
+Still open when the wave went out: `w3-N` (RETURN, N2–N7) running, two commits
+down; M3's remaining half at `app/upload/page.tsx:1514` waiting on it; U8 held
+back deliberately because it lives in `app/pack/[id]/page.tsx`, which is N's.
+
 ### Cheap tricks this marathon has earned
 
 - **Check a production column with no credentials.** PostgREST validates the
