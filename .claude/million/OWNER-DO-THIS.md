@@ -6,17 +6,24 @@ and it is the one to work from. Nothing here is waiting on me: all of the code
 for every item below is written, tested and on `main`. These are the doors I
 cannot open.
 
+> **Read item 2 first even if you do nothing else today.** The site now quotes
+> **$19.99/month for Pro** and **$39.99 for Max**, and your Lemon Squeezy
+> variants still charge $7.99 and $24.99. Anyone who buys right now is charged
+> *less* than the page quoted — which is the harmless direction, and the reason
+> I shipped the code half first — but the site is stating a price the store
+> does not take, and only you can close that.
+
 **Three logins cover everything on this page.** You do not need any others, and
 I never need your password for any of them:
 
 | Login | What it unlocks here |
 | --- | --- |
-| Supabase → SQL editor (project `memora`) | items 1 and 2, and the read-only query in 6 |
-| Vercel → Settings → Environment Variables (Production) | items 3, 5a |
-| Lemon Squeezy → Products | item 4 |
+| Supabase → SQL editor (project `memora`) | items 1, 3, 6, and the read-only query in 9 |
+| Vercel → Settings → Environment Variables (Production) | items 4, 7, 8a, 8b |
+| Lemon Squeezy → Products & Subscriptions | items 2, 5, 7, 8c |
 
-Total time for items 1–4, which is everything that matters: **about 40 minutes**,
-and 10 of it is the first three pastes.
+Total time for items 1–5, which is everything that matters: **about an hour**,
+and 10 minutes of it is the first three pastes.
 
 ---
 
@@ -42,7 +49,41 @@ After it runs, the header's three verification queries prove it — the last one
 is the real proof: `GET /rest/v1/public_profiles?select=user_id,plan` must come
 back `42703`.
 
-## 2. Turn the retention measurement on — Supabase SQL editor, 1 paste
+## 2. Make the store charge what the site says — Lemon Squeezy, ~10 minutes
+
+Change the **Pro** variant to **$19.99/month** and the **Max** variant to
+**$39.99/month**. Nothing else; same products, same variant ids, so the webhook
+keeps resolving them and no existing subscription changes plan.
+
+**Why the number moved.** `.claude/million/w5/ECONOMICS.md` is the long version;
+the short one is a single sentence from it: *at $7.99 a subscriber can carry at
+most about $21 of acquisition cost, and Meta has so far cost $46 to produce a
+single registration.* $1M ARR at $7.99 is 10,430 subscribers and 834 net-new
+every month forever. At $19.99 it is **4,169** and the allowable CAC is **$59**.
+
+This is not a revenue increase and I want to be honest that it is not. **Nobody
+has ever paid either price.** What changes is what you are allowed to spend to
+find the first customer — the difference between an impossible CAC target and a
+merely hard one. The risk it carries is real too: $19.99 is above Quizlet Plus,
+and if price were the thing stopping people, this makes it worse. The measured
+evidence says price is not the thing stopping people — 25 of 37 people who
+built a pack never came back, and only 12 accounts in this product's life have
+seen a price at all.
+
+**Max at $39.99 is not aesthetic.** After the ceiling cuts that shipped with
+this, a Max subscriber's worst possible month is $36.40 of model spend. At
+$24.99 you net $23.24, so Max was underwater at the ceiling it sells. At $39.99
+you net about $37.50.
+
+**LAUNCH30 still applies**, so a first month is $13.99 for Pro and $27.99 for
+Max. Those are the figures the site prints and the figures the Meta pixel
+reports, so the moment you change the variants the two sides agree again.
+
+If you want to overrule the number, tell me any figure and I move it — it is one
+constant in `lib/plan.ts` and ten dictionaries, one edit, about five minutes.
+What I would not do is leave the store and the site disagreeing for long.
+
+## 3. Turn the retention measurement on — Supabase SQL editor, 1 paste
 
 Take the `alter ... drop constraint / add constraint` block from
 `db/funnel-events.sql` (it is also quoted in `owner-items.md`) and run it.
@@ -74,7 +115,7 @@ group by event;
 
 Zero rows for both, with traffic in that window, means it did not take.
 
-## 3. Show the price to everyone who builds a pack — Vercel, 1 line + redeploy
+## 4. Show the price to everyone who builds a pack — Vercel, 1 line + redeploy
 
 Set `NEXT_PUBLIC_UPGRADE_NUDGE_AT=1` in Production, then **redeploy** — it is
 substituted at build time, so saving the variable alone does nothing.
@@ -92,10 +133,45 @@ conversion rate, 0 out of 12 happens about half the time. There is no conversion
 rate to diagnose yet because there is no denominator; this item is how you get
 one.
 
-## 4. Create the yearly plan — Lemon Squeezy + Vercel, ~20 minutes
+Worth doing *after* item 2, not before: the point of it is to get a denominator,
+and a denominator collected across a price change measures two things at once.
 
-Create a **Pro yearly variant at $59.99/year**, copy its checkout link, and set
-it as `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY` in Vercel Production.
+## 5. Cancel subscription 2483027 — Lemon Squeezy, 2 minutes
+
+It sits on your own school account, was created by the 2026-08-30 self-test,
+and has never expired. **It may still be billing you $7.99/month.**
+
+It is the only confirmed money *leaving* for Lemon Squeezy in the whole of the
+economics audit, and it is one of the three `plan='pro'` rows that make the
+database look like it has customers. Cancelling it is worth $95.88 a year and a
+paid-plan count that means what it says. Three separate agents flagged it
+independently, which is usually a sign something is actually there.
+
+Comp yourself with the `comped` path instead if you want the plan on that
+account — it costs nothing and does not show up as a sale.
+
+## 6. Turn the share counter on — Supabase SQL editor, 1 paste
+
+```sql
+alter table packs add column if not exists share_opens integer not null default 0;
+```
+
+Safe to run twice. No index: it is read one row at a time by `share_id`, which
+is already how the pack behind a link is found.
+
+Until it runs the counter is dark and **nothing on any screen changes**. After
+it, a shared link starts telling its sender how many times somebody else opened
+it — the one number that turns sharing from a favour into a reason to share
+again. Existing packs start at 0 and 0 is not drawn, so nothing claims a
+history it does not have. Nothing else in the app writes this column, which is
+also what makes any number in it evidence that the feature ran.
+
+## 7. Create the yearly plan — Lemon Squeezy + Vercel, ~20 minutes
+
+Create a **Pro yearly variant at $149.99/year**, copy its checkout link, and set
+it as `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY` in Vercel Production. ($149.99 against
+$19.99×12 = $239.88 is the 37% the card already claims, and $12.50/month is the
+figure it prints.)
 
 **Put "Pro" in the variant name.** The webhook resolves the plan from the
 variant id when `LS_VARIANT_PRO` lists it and otherwise from the variant *name*
@@ -109,19 +185,23 @@ This is not hypothetical. I read your production environment: **neither
 path your webhook has today — for the existing variants too.
 
 The whole yearly path is written, tested and env-gated: the monthly/yearly
-toggle, the "$5.00/month, billed yearly" figure and the 37% savings line all
-stay hidden until that variable exists. $59.99 against $7.99×12 = $95.88 is the
-37%.
+toggle, the "$12.50/month, billed yearly" figure and the 37% savings line all
+stay hidden until that variable exists.
 
-Worth doing even with zero customers, because it is the only pricing lever that
-raises the first sale's value instead of arguing about the price: a yearly buyer
-is worth 7.5 monthly ones up front and cannot churn in month two.
+**It dropped from 4 to 7 on the strength of the audit, and you should know why.**
+A year collected up front is $141.49 net against $18.49 a month, which breaks
+even at **7.97 months** of monthly lifetime. It is worth having only if monthly
+churn runs above about 12%, and it costs 37% of ARR per subscriber who would
+have stayed anyway — the $1M headcount goes from 4,169 to 6,670. With zero
+customers there is no churn number, so this is a bet, not a calculation. It is
+still worth building because a yearly buyer cannot churn in month two and a
+first sale worth $141 is a different kind of evidence than one worth $18.
 
 ---
 
-## 5. Judgement calls — no wrong answer, and nothing breaks if you skip them
+## 8. Judgement calls — no wrong answer, and nothing breaks if you skip them
 
-**5a. The never-made-a-pack email.** The reminder cron now sends a third
+**8a. The never-made-a-pack email.** The reminder cron now sends a third
 message: one nudge, once per account ever, to somebody who signed up in the last
 14 days and never built a pack. It defaults **ON**. It is the only mail this app
 sends to someone who has never used the product, and stydra.xyz bounced 5 of 7
@@ -141,26 +221,49 @@ afterwards instead, from the run's JSON or the Vercel log: `withNoPack` is how
 many got it; `noPackKnown: false` means the branch deliberately sat out that run
 because the read of who owns a pack came back short.
 
-**5b. The support address.** Your personal Gmail is the published support and
-refund address, and the exposure has grown since I first wrote this: it was
-`/privacy` and the three `/vs/*` pages, and it now also sits under the price on
-all ten landing pages. That was the right fix — nine of those pages previously
-gave a buyer no way to reach anyone at all — but it does mean a personal inbox
-is now the support channel of a paid product on fourteen indexable surfaces.
-It is one constant, in `components/CopyEmail.tsx`; tell me an address and I
-change it in one edit, and no translation is affected. A
-role address would be better — but **do not point it at stydra.xyz until that
-domain's mail is verified as receiving.** A refund address that silently drops
-mail is worse than a personal one, and that domain's mail is not healthy. This
-is the one item where the obvious fix is the wrong move, which is why I left it.
+**8b. The support address.** Your personal Gmail is the published support and
+refund address, on fourteen indexable surfaces: `/privacy`, the three `/vs/*`
+pages, and under the price on all ten landing pages. Nine of those pages
+previously gave a buyer no way to reach anyone at all, so the spread was the
+right fix — but it does mean a personal inbox is the support channel of a paid
+product.
 
-**5c. Lemon Squeezy checkout copy.** The confirmation modal's title, message and
+**You can now move all fourteen with one Vercel variable.** Set
+`NEXT_PUBLIC_SUPPORT_EMAIL` in Production and redeploy; `lib/support.ts` reads
+it and falls back to `brandonyoo3147@gmail.com`, so unset, nothing changes and
+nothing is waiting on you. There is no `.env.example` in the repo, so this line
+is the only record that the variable exists.
+
+**Do not point it at stydra.xyz unless that address is an inbound mailbox or a
+forwarder.** Outbound mail from that domain is dead on reputation — five of
+seven bounced `550-5.7.1` with DKIM/SPF/DMARC all correct. A refund address that
+cannot reply is worse than a personal one that can.
+
+**8c. Lemon Squeezy checkout copy.** The confirmation modal's title, message and
 button should point back to stydra.xyz. Dashboard-only; no code is waiting on
 it.
 
+**8d. What a Sinhala subscriber costs.** Sinhala runs about 2.8 characters per
+token against English's 4, so the same pack costs 2.8× as much to generate. A
+Sinhala Pro subscriber at the 30-pack ceiling costs **$16.08** — which was
+*above* the old $7.09 of net revenue and is comfortably below the new $18.49.
+The price rise fixed this by accident; it is listed so that if you ever bring
+the price back down, you bring this back with it. The alternative, if you want
+it, is a shorter pack for non-Latin locales — cheaper output, not the same
+output cheaper, which is why I did not ship it blind.
+
+**8e. A classroom tier, when a teacher says yes.** $1M ARR is 926 classrooms at
+$90/month against 4,169 individuals, and the allowable CAC per classroom is
+about **$528** — the only lever in the whole audit that makes $1M a number a
+one-person company could plausibly reach. It needs a new Lemon Squeezy product
+*and* a schema migration, and the measured evidence for classroom demand is
+currently zero. **Do not let me build it until one teacher has said yes.** If
+one ever does, that conversation is worth more than everything else on this
+page.
+
 ---
 
-## 6. Read-only, whenever you are curious
+## 9. Read-only, whenever you are curious
 
 The question the two new events will answer going forward can be asked about the
 past today, with no code and no deploy:
@@ -178,7 +281,7 @@ and never sat down with it. That is the drop-off the whole of Wave 2 aims at.
 
 ---
 
-## 7. Two things to know, no action
+## 10. Things to know, no action
 
 - **`REMINDERS_AI` is dead code now.** The reminder subject line used to be a
   paid Haiku call, one per student per night, on the one message nobody is
@@ -188,8 +291,6 @@ and never sat down with it. That is the drop-off the whole of Wave 2 aims at.
   launches from iPhones installed before the PWA tagging deploy stay untagged
   forever; Android picks it up on its own update check. So `utm_source=pwa`
   numbers are a floor, not a count, for the first few months.
-- **One flag on your own account.** Subscription `2483027`, on your school
-  account, has never expired. You may still be billing yourself $7.99/month.
 - **Do not rotate `CRON_SECRET` casually.** `UNSUB_SECRET` is not set in your
   production environment, and the unsubscribe signer falls back to
   `CRON_SECRET` — so every unsubscribe link in every reminder already sent is
@@ -198,12 +299,25 @@ and never sat down with it. That is the drop-off the whole of Wave 2 aims at.
   afford another complaint. If you ever want to rotate it, set `UNSUB_SECRET`
   to the *current* `CRON_SECRET` value first, then rotate: the verifier
   accepts both keys, so old links keep working.
+- **The hidden monthly ceilings got smaller and nobody will notice.** Grading
+  went from 2,000 a month to 400, the tutor from 300 turns to 150, scanned-PDF
+  extraction from 90 to 30 on Pro. Those are 13 graded cards, 15 tutor turns
+  and one scanned PDF a day — above anything anyone has ever done here, and
+  the old numbers were $12, $17 and $8 a month of exposure per subscriber
+  against $7 of revenue. If a real power user ever appears and hits one, that
+  is a good problem and I will raise it that week.
+- **Two numbers in the audit are assumptions, not readings.** The Anthropic
+  model prices come from a table cached 2026-06-24, and the Lemon Squeezy fee
+  (5% + $0.50) was never read off a settlement. A 2× error in either moves
+  every per-pack figure — and changes nothing about item 2, which rests on
+  ₩70,028 of ad spend you paid in won and a price tag we set ourselves.
 
 ---
 
 *Ranking rationale, so you can disagree with it:* 1 is first on risk, not size.
-2 is first on value — it is the only item that changes what you can learn. 3 is
-first on effort — one line, one redeploy, and it is the only exposure lever left
-that needed nothing from me. 4 is the only item that changes revenue per sale
-rather than the number of sales, which matters because at your volume the number
-of sales is not yet measurable.
+2 is first on consequence — it is the only item that changes whether the
+business can arithmetically work, and the only one where the site is currently
+saying something the store does not do. 3 is first on value: it is the only item
+that changes what you can *learn*. 4 is first on effort, and sits after 2 on
+purpose so the denominator it collects means one thing. 5 is the cheapest
+certain win on the page. 6 and 7 are real but neither is load-bearing.
