@@ -38,6 +38,7 @@ import {
   ACTIVATION_TITLE_MAX,
   ACTIVATION_WITHIN_DAYS,
   activationPack,
+  activationWindowDays,
   dormantVerdict,
   startersByUser,
   type PackRow,
@@ -399,4 +400,87 @@ test("a starter with no pack id still gets a tagged link", async () => {
   const html = activationHtml(ctx({ packId: null }), "tok", tr);
   assert.match(html, /utm_campaign=activation/);
   assert.ok(!html.includes("pack="), html.slice(0, 300));
+});
+
+/* --------------------------------------------- the window as a dial */
+
+/**
+ * The fortnight is the right default and was the wrong permanent rule.
+ *
+ * Bounding this mail to accounts an advert is currently buying is what keeps
+ * it from being a resurrection blast on a domain still earning its delivery.
+ * But the bound is silent and permanent: every account older than it is out of
+ * reach for ever, and here that set is most of the people who have ever made a
+ * pack — one pack each, months ago, never sent this message, no way to send it
+ * that did not involve editing a constant and shipping a deploy. A deploy to
+ * send an email is a thing that does not happen.
+ *
+ * The dial fails the opposite way to `activeWindowDays`, and that asymmetry is
+ * the part worth testing. A typo there turns a gate off and sends more mail to
+ * people who asked for it; a typo here, read the same way, would mean "no
+ * bound" — one bad character in a dashboard field and every dormant account
+ * the product has ever had gets mail on the same night. So anything that is
+ * not a positive whole number means fourteen: the answer that was true before
+ * anybody touched it.
+ */
+test("the activation window is fourteen days until a deployment says otherwise", () => {
+  assert.equal(activationWindowDays(undefined), ACTIVATION_WITHIN_DAYS);
+  assert.equal(activationWindowDays("400"), 400);
+  assert.equal(activationWindowDays(" 30 "), 30);
+  assert.equal(activationWindowDays("1"), 1);
+});
+
+test("a value that is not a count of days means the default, never everyone", () => {
+  for (const raw of ["", " ", "0", "-3", "14d", "two weeks", "3.5", "1e3", "NaN", "Infinity", "999999999999999999999"]) {
+    assert.equal(
+      activationWindowDays(raw),
+      ACTIVATION_WITHIN_DAYS,
+      `${JSON.stringify(raw)} widened the window instead of being refused`,
+    );
+  }
+});
+
+test("the dial is wired to both nudges, not just the one it is named after", () => {
+  // The half-wired version is the plausible mistake and the expensive one: the
+  // owner sets the variable, the run reaches back months for students who made
+  // a pack, and the students who never made one — the other half of the same
+  // audience, sent by the same job under the same cap — stay unreachable, with
+  // nothing in the response saying so.
+  const route = readFileSync(join(process.cwd(), "app/api/cron/reminders/route.ts"), "utf8");
+  const read = /const (\w+) = activationWindowDays\(process\.env\.REMINDER_ACTIVATION_WITHIN_DAYS\)/.exec(route);
+  assert.ok(read, "the route no longer reads the window from the environment");
+  const name = read[1];
+  for (const call of ["activationPack({", "noPackNudge({"]) {
+    const at = route.indexOf(call);
+    assert.ok(at > 0, `${call} is gone from the route`);
+    const args = route.slice(at, route.indexOf("})", at));
+    assert.match(args, new RegExp(`windowDays:\\s*${name}`), `${call} still uses the hard-coded fortnight`);
+  }
+});
+
+test("a send that failed does not spend the one nudge the account gets", () => {
+  // The cap and the mark are the same column. `last_reminder_sent` is what
+  // makes this mail one-per-account-for-ever, so writing it on a send that
+  // never left is not a logging mistake — it silently consumes the only
+  // activation email that student was ever eligible for, and no later run can
+  // give it back because nothing ever writes the column null again. Resend
+  // failures are not rare on this domain; that is the whole reason the second
+  // channel exists.
+  const route = readFileSync(join(process.cwd(), "app/api/cron/reminders/route.ts"), "utf8");
+  const at = route.indexOf('if (result === "sent")');
+  assert.ok(at > 0, "the send result is no longer checked before marking");
+  const open = route.indexOf("{", at);
+  let depth = 0, end = open;
+  for (let i = open; i < route.length; i++) {
+    if (route[i] === "{") depth++;
+    else if (route[i] === "}" && --depth === 0) { end = i; break; }
+  }
+  const sent = route.slice(open, end);
+  assert.match(sent, /last_reminder_sent/, "the successful send stopped marking the account");
+  const elsewhere = route.slice(0, open) + route.slice(end);
+  assert.doesNotMatch(
+    elsewhere,
+    /last_reminder_sent:/,
+    "something outside the successful-send branch writes the cap",
+  );
 });

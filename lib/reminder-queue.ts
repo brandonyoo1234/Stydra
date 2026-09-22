@@ -370,6 +370,38 @@ export function dormantVerdict(input: {
 export const ACTIVATION_WITHIN_DAYS = 14;
 
 /**
+ * The same bound, as a dial the owner can turn without a deploy.
+ *
+ * The fortnight above is the right default and the wrong permanent rule. It
+ * was chosen to keep this mail pointed at accounts an advert is currently
+ * buying, and it does — but it also silently puts every account older than it
+ * out of reach for ever, and that set is not a rounding error. Most of the
+ * people who have ever made a pack here made exactly one and never came back;
+ * all of them are months past day fourteen, none of them has ever been sent
+ * this message, and the only way to reach them was to edit this constant and
+ * ship. That is a deploy to send an email, which means it does not happen.
+ *
+ * So: `REMINDER_ACTIVATION_WITHIN_DAYS=400` for one night reaches the backlog,
+ * and unset goes on meaning fourteen.
+ *
+ * It fails the opposite way to `activeWindowDays`, deliberately. There, an
+ * unparseable value turns a gate *off*, because that gate withholds mail and
+ * reading a typo as "withhold from nearly everyone" would be the expensive
+ * mistake. Here the gate withholds mail from strangers, so the same charity
+ * would turn a typo into a blast to every dormant account this product has
+ * ever had, off one bad character in a dashboard field. A value that is not a
+ * positive whole number means the default, which is the answer that was true
+ * before anyone touched it.
+ */
+export function activationWindowDays(raw: string | undefined): number {
+  if (raw === undefined) return ACTIVATION_WITHIN_DAYS;
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return ACTIVATION_WITHIN_DAYS;
+  const n = Number(trimmed);
+  return Number.isSafeInteger(n) && n > 0 ? n : ACTIVATION_WITHIN_DAYS;
+}
+
+/**
  * How much of a student's own pack title an email body will carry.
  *
  * The title is theirs, and nothing in the app caps it at write time. It is

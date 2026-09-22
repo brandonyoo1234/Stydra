@@ -48,11 +48,22 @@ now sends one email per user with due cards, once/day.
   written, not generated, so there is no longer a knob for that: see
   `buildSubject` in [lib/reminders.ts](lib/reminders.ts) for why the model
   call went.
+- `REMINDER_ACTIVATION_WITHIN_DAYS=400` — how far back the two one-shot nudges
+  reach. Unset means 14 days, which keeps this mail pointed at accounts an
+  advert is currently buying. Widen it for one night to reach the backlog of
+  students who made a pack months ago and never came back; they have never been
+  sent this message, and `last_reminder_sent` still caps it at one each. Dry-run
+  first — `?preview=1` prints the exact list. A value that is not a positive
+  whole number means 14, not "everyone".
 - Cron time: edit the `schedule` in `vercel.json` (cron is UTC; `0 16 * * *` ≈ US morning).
 
-## Sensible next step (not built yet)
-A reminders on/off toggle on `app/settings` so users can re-enable without the email
-link. The `reminders_enabled` column already backs it.
+## Both switches now live on /settings
+The "Study reminders" switch writes `reminders_enabled`, which `prefsVerdict`
+reads — so it governs the email *and* the push notification, not just the one it
+is named after. Under it is a separate button that turns browser notifications
+on, because that needs a permission prompt and a prompt needs a click. It is a
+button rather than a switch on purpose: the browser lets us ask once, and only
+the student can undo a "no", in settings we cannot open for them.
 
 ## The second message: the activation nudge
 

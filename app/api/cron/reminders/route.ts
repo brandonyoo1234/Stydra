@@ -8,7 +8,7 @@ import { activationSubject, buildSubject, noPackSubject, sendActivationEmail, se
 import { runPushSends } from "@/lib/push-send";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
-import { activationPack, activeWindowDays, dormantVerdict, dueByUser, noPackEnabled, noPackNudge, outOfTime, prefsVerdict, profilesByUser, sendOrder, startersByUser, type DueRow, type PackRow, type ReminderProfile, type StarterPack } from "@/lib/reminder-queue";
+import { activationPack, activationWindowDays, activeWindowDays, dormantVerdict, dueByUser, noPackEnabled, noPackNudge, outOfTime, prefsVerdict, profilesByUser, sendOrder, startersByUser, type DueRow, type PackRow, type ReminderProfile, type StarterPack } from "@/lib/reminder-queue";
 import { getDaysUntilExam } from "@/lib/spaced-repetition";
 
 /**
@@ -455,6 +455,13 @@ export async function GET(req: Request) {
   // this one's reputation, that is a decision an owner may want to make
   // without a deploy. REMINDER_NOPACK=0, and nothing else reads it.
   const nopackOn = noPackEnabled(process.env.REMINDER_NOPACK);
+  // Fourteen days unless a deployment widens it. Both one-shot nudges are
+  // bounded by it, and both are bounded by the same number on purpose: they
+  // are one message split by what the account happens to have, so a night that
+  // reaches back for the students who made a pack and vanished has no reason
+  // to leave out the ones who never made one. See activationWindowDays for why
+  // a bad value here means fourteen rather than everyone.
+  const activationWithin = activationWindowDays(process.env.REMINDER_ACTIVATION_WITHIN_DAYS);
 
   const stats = {
     dryRun,
@@ -572,7 +579,7 @@ export async function GET(req: Request) {
     // built on it, and it is the whole cap: one nudge per account, ever.
     const starter = dueToday > 0 || !stats.activationKnown
       ? null
-      : activationPack({ pack: starters.get(u.id), lastSent: u.lastSent });
+      : activationPack({ pack: starters.get(u.id), lastSent: u.lastSent, windowDays: activationWithin });
     // The third message, and the last account this job had nothing to say to.
     // Below `starter` and exclusive with it by construction: a student with no
     // pack at all cannot have a starter pack, and `holders` is read rather than
@@ -581,7 +588,7 @@ export async function GET(req: Request) {
     // same mark — one per account for the life of the account.
     const nopack = dueToday > 0 || starter || !stats.noPackKnown
       ? false
-      : noPackNudge({ holdsPack: dueRead.holders.has(u.id), createdAt: u.createdAt, lastSent: u.lastSent });
+      : noPackNudge({ holdsPack: dueRead.holders.has(u.id), createdAt: u.createdAt, lastSent: u.lastSent, windowDays: activationWithin });
     if (dueToday <= 0 && !starter && !nopack) {
       stats.skippedNoDue++;
       continue;
