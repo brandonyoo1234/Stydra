@@ -299,6 +299,7 @@ const de: Dictionary = {
       legalEnglish: "Unsere Datenschutzerklärung und unsere Nutzungsbedingungen liegen nur auf Englisch vor.",
       copyright: "© 2026 Stydra. Alle Rechte vorbehalten.",
       builtFor: "Gebaut für Studierende, die wirklich behalten wollen.",
+      maker: "In Seoul von einer einzigen Person gebaut, nicht von einer Firma. Der Feedback-Link erreicht mich direkt.",
     },
   },
   auth: {

@@ -520,6 +520,69 @@ failure mode this domain actually has is the only one the code cannot see.
 Closing it needs a Resend bounce webhook and a signing secret — both owner
 configuration — so it is an `owner-items.md` entry, not a speculative route.
 
+**A third, checked and refused: the `studiedWithin` "off-by-one".** The note
+said the activation window closes a day early — silence at 13 days, not the 14
+`ACTIVATION_WITHIN_DAYS` advertises — and that `dayKey` (UTC) against
+`localDateKey` (KST) skews the boundary. Neither holds. `studiedWithin` takes
+`floor = daysBefore(today, 14)` and keeps `d > floor`, so the range is
+`[today−13, tomorrow]`: **exactly 14 distinct day keys, today included.** A pack
+created on `today−14` is 14 days old and correctly outside a 14-day window;
+reading "within 14 days" as age ≤ 14 is the other defensible reading, not the
+right one. And the UTC/local skew is against the *student's* clock, not inside
+the computation — both sides of the comparison are produced on the same server,
+so the boundary is self-consistent. The right fix for an ambiguous window is a
+sentence, not a `>=`.
+
+#### The outreach result: 28 sent, 27 delivered, 0 replies
+
+The measure the owner set on 2026-09-13 was *how many of the 28 reply*, and ten
+days later the answer is none.
+
+Read in the owner's own Gmail (`brandonyoo3147@gmail.com`, through his Chrome —
+the Gmail **connector** is attached to the school account
+`brandon.yoo29@stu.siskorea.org` and cannot see any of this; an empty result
+from it was the wrong mailbox, not an absent campaign, and that is worth
+remembering before the next time a connector answers `{}`). `in:sent
+newer_than:30d` returns "1–28 of 28", all dated 9월 13일, across the three
+subject lines. `newer_than:30d -from:me subject:Stydra` returns three rows and
+every one is machinery — two Search Console, one GitHub Actions failure.
+Sweeping *everything* inbound for twelve days is 33 rows and contains no human
+reply either.
+
+One of the 28 never arrived: `dewminajayasinghe4@gmail.com` hard-bounced the
+same day with Gmail's own "Address not found". So the denominator is 27.
+
+**What 0/27 does and does not establish.** It rules out a high reply rate and
+almost nothing else: at a true 10% rate, zero replies from 27 happens 5.8% of
+the time, but at 5% it happens 25% of the time. So this does not say the list is
+cold, and it emphatically does not say the product is disliked — it says a
+27-person list is not a feedback channel, which is the same lesson the ad
+campaign taught at ₩16,000/day. **Size the pool before you count on the
+signal.** What it does settle is that the qualitative data this product has
+never had, it still does not have.
+
+The honest next move is *not* a second send. A follow-up to a list that did not
+answer is a commercial action on the owner's own name, it is unauthorised, and
+it spends the only list there is.
+
+#### One thing found by accident, and it outranks everything above
+
+While reading that mailbox: two Lemon Squeezy notices, 52 minutes apart on
+2026-09-15, saying payouts are **paused** for Followup.ai and for Skin Routine AI
+because the seller tax form is unsigned. Neither store is Stydra — but the form
+is per-seller, not per-store. The 2026-09-13 audit proved the money path down to
+the webhook; this is the hop *after* the webhook, and it was invisible to that
+audit because the audit had no payout to look at. Filed as **item 2b** in
+`OWNER-DO-THIS.md`, next to the other Lemon Squeezy work so it costs no extra
+login. It is owner-only for good: it is a W-8BEN/W-9 asking for a taxpayer
+identification number.
+
+**The lesson worth keeping: a proof that stops at the last verifiable hop is
+not a proof of the whole path.** "Checkout → webhook → plan granted has executed
+in production" was true and carefully established, and it still left the
+question *does the money arrive* completely untouched — because the evidence
+that would answer it does not exist until someone pays.
+
 ### Cheap tricks this marathon has earned
 
 - **Check a production column with no credentials.** PostgREST validates the

@@ -294,6 +294,7 @@ const zh: Dictionary = {
       legalEnglish: "我们的隐私政策和服务条款仅提供英文版本。",
       copyright: "© 2026 Stydra。保留所有权利。",
       builtFor: "为想要真正记住的学生打造。",
+      maker: "在首尔由一个人打造，而非一家公司。反馈链接会直接发到我这里。",
     },
   },
   auth: {

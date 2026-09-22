@@ -1159,8 +1159,33 @@ export default function Home() {
           </nav>
           </div>
         </div>
+        {/* Who made it, on its own row rather than as a third item in the bar
+            below.
+
+            The bar under this is a two-item justify-between row: copyright
+            hard left, "Built for students…" hard right. A third string in it
+            either collapses the gap that makes those two read as a pair, or
+            stacks into a three-line column on a phone that looks like a list
+            of equal facts. This is not one of three equal facts — the other
+            two are boilerplate, and this is the only sentence on the page
+            that says a person is behind it.
+
+            Every word of it is already public in Terms §20: operated by an
+            individual rather than a company, based in Seoul, and email is the
+            only contact channel and reaches that person directly. Saying it
+            on the landing page rather than four clicks deep is the whole
+            change. It stops short of a name on purpose — no public document
+            on this site carries one, and putting the owner's legal name on
+            the front page is their call to make, not a copy decision to make
+            on their behalf.
+
+            It sits next to the Feedback link it refers to, which is two rows
+            up in the Product column. */}
+        <p className="mt-12 max-w-[42em] text-xs leading-relaxed" style={{ color: S.muted }}>
+          {t("landing.footer.maker")}
+        </p>
         <div
-          className="mt-12 flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between"
+          className="mt-3 flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between"
           style={{ color: S.muted }}
         >
           <p>{t("landing.footer.copyright")}</p>

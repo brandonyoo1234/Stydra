@@ -20,7 +20,7 @@ I never need your password for any of them:
 | --- | --- |
 | Supabase → SQL editor (project `memora`) | items 1, 3, 6, and the read-only query in 9 |
 | Vercel → Settings → Environment Variables (Production) | items 4, 7, 8a, 8b |
-| Lemon Squeezy → Products & Subscriptions | items 2, 5, 7, 8c |
+| Lemon Squeezy → Products & Subscriptions | items 2, 2b, 5, 7, 8c |
 
 Total time for items 1–5, which is everything that matters: **about an hour**,
 and 10 minutes of it is the first three pastes.
@@ -82,6 +82,38 @@ reports, so the moment you change the variants the two sides agree again.
 If you want to overrule the number, tell me any figure and I move it — it is one
 constant in `lib/plan.ts` and ten dictionaries, one edit, about five minutes.
 What I would not do is leave the store and the site disagreeing for long.
+
+## 2b. Sign the tax form — same login, ~5 minutes
+
+You are already in Lemon Squeezy for item 2, so do this in the same sitting.
+
+On 2026-09-15 Lemon Squeezy mailed you twice, 52 minutes apart: *"We're unable
+to process payouts for **Followup.ai**… your tax form hasn't been signed yet"*
+and the same sentence for **Skin Routine AI**. Neither of those is Stydra. But
+that form is signed once per **seller**, not once per store, and two stores on
+the account were flagged within the hour — so the safe reading is that Stydra is
+behind the same unsigned form and has simply never been mailed about it, because
+it has never had a payout to make.
+
+**Why it is worth five minutes before you have a customer rather than after.**
+The money path is proven to work up to the webhook: checkout → Lemon Squeezy →
+webhook → plan granted has run in production, and two `customer_portal_url`
+rows exist that nothing but that route could have written. What that proof does
+not cover is the hop after it. A sale that is collected, grants the plan, and
+then sits unpaid is not a working money path — it is a working product with the
+money stopped one step short of your bank. Finding that out from your first
+real customer is the expensive way to find it out.
+
+**Two clicks.** Settings → Payouts, and check whether the **Stydra** store shows
+the same paused banner — that is the one thing on this page I inferred rather
+than saw, and it is the cheapest possible thing to confirm. Then complete and
+sign the form. Payouts resume automatically once it verifies.
+
+**This one is yours alone and will stay that way.** It is a government tax form
+— W-8BEN or W-9 — asking for your legal name, address and taxpayer
+identification number. I will not type that into a form for you under any
+instruction, including yours, and you should be suspicious of anything that
+offers to.
 
 ## 3. Turn the retention measurement on — Supabase SQL editor, 1 paste
 

@@ -299,6 +299,7 @@ const fr: Dictionary = {
       legalEnglish: "Notre politique de confidentialité et nos conditions d’utilisation ne sont disponibles qu’en anglais.",
       copyright: "© 2026 Stydra. Tous droits réservés.",
       builtFor: "Conçu pour les étudiants qui veulent vraiment retenir.",
+      maker: "Conçu à Séoul par une seule personne, pas par une entreprise. Le lien de retour me parvient directement.",
     },
   },
   auth: {

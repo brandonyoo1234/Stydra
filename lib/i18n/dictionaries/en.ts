@@ -378,6 +378,14 @@ const en = {
       legalEnglish: "Our Privacy Policy and Terms of Service are available in English only.",
       copyright: "© 2026 Stydra. All rights reserved.",
       builtFor: "Built for students who want to actually remember.",
+      // Under the copyright, on the landing page only. Everything it says is
+      // already public in Terms §20 — operated by an individual, based in
+      // Seoul, rather than by a company, and email is the only contact
+      // channel and reaches that person directly. It deliberately stops
+      // there: no name appears in any public document on this site, and
+      // publishing the owner's legal name is their decision to make, not a
+      // copy decision to make for them.
+      maker: "Built in Seoul by one person, not a company. The feedback link reaches me directly.",
     },
   },
   auth: {

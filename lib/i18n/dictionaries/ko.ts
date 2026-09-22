@@ -324,6 +324,7 @@ const ko: Dictionary = {
       legalEnglish: "개인정보처리방침과 이용약관은 영어로만 제공됩니다.",
       copyright: "© 2026 Stydra. 모든 권리 보유.",
       builtFor: "정말로 기억하고 싶은 학생들을 위해 만들었습니다.",
+      maker: "회사가 아니라 서울에 사는 한 사람이 만들었습니다. 피드백 링크는 저에게 바로 옵니다.",
     },
   },
   auth: {

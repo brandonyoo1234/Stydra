@@ -415,3 +415,51 @@ reminder stops retrying it — today a still-active student with a dead address
 is mailed every day, and every one of those is a fresh negative signal against
 the domain reputation the whole channel is waiting on.
 
+
+## From Session 10 (2026-09-23)
+
+### The tax form — the first real sale would be collected and then held
+
+**Status: verified for two sibling stores, and it is the last mile of the money
+path.** On 2026-09-15 Lemon Squeezy sent two mails, 52 minutes apart, to
+`brandonyoo3147@gmail.com`:
+
+> We're unable to process payouts for **Followup.ai** because your tax form
+> hasn't been signed yet.
+> We're unable to process payouts for **Skin Routine AI** because your tax form
+> hasn't been signed yet.
+>
+> Payouts will remain paused until your tax form is completed and verified.
+
+Neither of those is Stydra. But the tax form in Lemon Squeezy is signed once
+per **seller**, not once per store, and two stores on the same account were
+flagged within the hour — so the reading that costs nothing to act on is that
+Stydra's store is behind the same unsigned form and has simply never been
+mailed about it, because it has never had a payout to make.
+
+**Why this is worth doing before the first customer rather than after.** The
+2026-09-13 audit proved the money path executes: checkout → Lemon Squeezy →
+webhook → plan granted has run in production, and `profiles.customer_portal_url`
+holds two rows that nothing but that route could have written. What that audit
+could not see is the step after the webhook. A sale that is collected, grants
+the plan, and then sits unpaid is not a working money path; it is a working
+product with the money stuck one hop short of the bank.
+
+**Who does it.** The owner, and only the owner. It is a government tax form —
+W-8BEN or W-9 — asking for a legal name, address and a taxpayer identification
+number. That is exactly the category of data this session will not type into a
+form on anyone's behalf, no matter who asks.
+
+**Two clicks, in this order.** In the Lemon Squeezy dashboard: (1) Settings →
+Payouts, and check whether the Stydra store shows the same paused banner —
+that is the one fact above that is inferred rather than seen; (2) complete and
+sign the tax form. Verification resumes payouts automatically.
+
+### One address in the outreach list is dead
+
+`dewminajayasinghe4@gmail.com` hard-bounced on 2026-09-13 — Gmail's own
+"Address not found". It is one of the 36 pack-makers, so it is also a row in
+`profiles`, which means the daily reminder will keep mailing it for ever once
+the sending domain recovers. Nothing to do by hand: it is the concrete case the
+Resend bounce webhook above exists to handle, and worth remembering as the
+reason that item is not hypothetical.

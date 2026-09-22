@@ -299,6 +299,7 @@ const pt: Dictionary = {
       legalEnglish: "Nossa Política de Privacidade e nossos Termos de Serviço estão disponíveis apenas em inglês.",
       copyright: "© 2026 Stydra. Todos os direitos reservados.",
       builtFor: "Feito para estudantes que querem realmente lembrar.",
+      maker: "Feito em Seul por uma só pessoa, não por uma empresa. O link de feedback chega diretamente a mim.",
     },
   },
   auth: {
