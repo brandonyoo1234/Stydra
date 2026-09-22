@@ -59,6 +59,7 @@ import { readStashedPack } from "@/lib/pending-pack";
 // carried across signup for a long time; the text it was built from had no way
 // across at all, so a refused press threw the paste away with it.
 import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
+import { demoSpent, markDemoSpent } from "@/lib/demo-spent";
 import { EN_SAMPLE_NOTES, sampleNotes } from "@/lib/demo-packs/sample-notes";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
@@ -338,6 +339,45 @@ function MoreCta({ carryBlocked, onBlocked }: { carryBlocked: boolean; onBlocked
   );
 }
 
+/**
+ * The same slot, for the stranger who came back after spending it.
+ *
+ * A component rather than four lines of JSX where it is rendered, and for the
+ * reason MoreCta above is one: this is the page's only exit that offers an
+ * account with no pack to hand over, and the guard that keeps such an exit off
+ * a signed-in student's screen reads the question at the USE — `!accountId &&
+ * spentSlot ? (` — not out of a derived const eleven hundred lines up. Written
+ * inline, the nearest question above it is the one about a pack on screen, and
+ * "a stranger" would be a fact only this file's author knows.
+ *
+ * The sentence is the route's own: `errIpUsed` is what a press would have been
+ * answered with, said before the press instead of after it. It is right for
+ * exactly the reader this component has — it names a free account, and the
+ * student who has one is never shown it.
+ */
+function SpentCta({ draftStashed }: { draftStashed: boolean }) {
+  const carry = useCampaignCarry();
+  const { t } = useI18n();
+  return (
+    <>
+      <p className="mb-3 text-sm leading-relaxed" style={{ color: S.text }}>
+        {t("growth.try.errIpUsed")}
+      </p>
+      <Link
+        /* The two destinations a stranger can have, decided the way the alert
+           below decides them: notes this browser is holding go with them — see
+           DRAFT_SIGNUP — and a browser that refused to hold them gets the
+           plain signup, because /upload with an empty box and a notice about
+           notes that aren't there is worse than no promise at all. */
+        href={carry(draftStashed ? DRAFT_SIGNUP : signupPath())}
+        className="btn-glow inline-flex w-full items-center justify-center px-5 py-3 text-sm sm:w-auto"
+      >
+        {t("growth.try.createAccount")}
+      </Link>
+    </>
+  );
+}
+
 function DemoCard({
   card,
   index,
@@ -533,6 +573,24 @@ export default function TryPage() {
    * says "nothing stashed yet", which is true of a box nobody has typed in.
    */
   const [draftStashed, setDraftStashed] = useState(false);
+  /**
+   * That this browser's one demo is gone, and which visit learned it.
+   *
+   * Two states in one because they buy two different things, and telling them
+   * apart is the whole of this. `"press"` is a refusal that just landed: the
+   * alert is already on screen saying so and already carrying the way on, so
+   * all this owes that visitor is a button that stops re-offering what was
+   * just refused. `"mount"` is a refusal from an earlier visit, read back out
+   * of lib/demo-spent.ts, where there is no alert, no pack — seven days is
+   * longer than lib/pending-pack.ts keeps one — and nothing at all on the
+   * screen to say the primary button is dead until it is pressed.
+   *
+   * Only the second one may move the page around, which is why this is not a
+   * boolean. Putting the signup where the button was on a press would take the
+   * offer out of the alert `revealError` scrolls to and leave that scroll
+   * landing on a red sentence with nothing under it.
+   */
+  const [spent, setSpent] = useState<null | "mount" | "press">(null);
   /**
    * The photo path: whether a page is being read right now, and whether the
    * reading stopped at the model's ceiling.
@@ -732,6 +790,11 @@ export default function TryPage() {
       if (!id) {
         restore();
         restoreDraft();
+        // Read here rather than in an effect of its own: it is the same
+        // question as the two above — what is this browser already holding for
+        // a visitor with no account — and the same answer settles all three.
+        // An account never asks; the cap is not theirs and /upload is.
+        if (demoSpent()) setSpent("mount");
       }
     };
     const finishingSignIn =
@@ -824,6 +887,36 @@ export default function TryPage() {
   // button is gone: the address's one demo is spent, and the sample would
   // only replace the cards it was spent on.
   const realPackOnScreen = cards.length > 0 && !sampleShown;
+  /**
+   * When the demo's slot holds the signup instead of the demo.
+   *
+   * The same shape as the MoreCta gate below it and for the same reason — a
+   * stranger, nothing streaming, no pack of their own on screen — with the
+   * difference being which of the two facts says the demo is gone: there, a
+   * pack that proves it was spent; here, a browser that remembers it was, on a
+   * visit where the pack is long gone.
+   *
+   * `!streaming` so the sample still gets to say "Building…" on the button it
+   * is running on; the sample never touches the cap (see `runSample`) and is
+   * the only way left for this visitor to watch the product work.
+   *
+   * Who is reading is deliberately not in here. `spent` is only ever set for a
+   * visitor with no session — see `settle` — so this const would be true for a
+   * stranger and nobody else either way, and folding that in would hide the
+   * one fact a reader of the JSX has to be able to see: that the account this
+   * offers is offered to somebody who hasn't got one. It is asked out loud at
+   * the branch instead, next to the same question MoreCta is asked.
+   */
+  const spentSlot = spent === "mount" && !realPackOnScreen && !streaming;
+  /**
+   * A press the route has just refused, still on screen.
+   *
+   * Not `spent !== null`: the mount case has replaced this button entirely, and
+   * what this disables is the one that is still there after a live refusal,
+   * where pressing again buys the same round trip and the same red line. The
+   * alert under it says why and carries the way on.
+   */
+  const justRefused = spent === "press";
 
   // Kept available to /claim even if they wander off and come back through
   // login rather than the button.
@@ -1258,6 +1351,14 @@ export default function TryPage() {
           // (`rate_burst`, `rate_month`) are refusals this product
           // deliberately never sells an upgrade against.
           track("demo_refused", { locale, refusalCode: failure.code ?? undefined });
+          // The one refusal of the three that is permanent. `demo_day_global`
+          // is a ceiling that resets and `demo_unavailable` is an outage, and
+          // remembering either would retire the demo for a browser that is
+          // still owed one. See lib/demo-spent.ts.
+          if (failure.code === "demo_ip_used") {
+            markDemoSpent();
+            setSpent("press");
+          }
           throw new UserFacingError(
             oversized
               ? t("growth.try.pasteTooLong", { limit: TRY_MAX_CHARS })
@@ -1833,9 +1934,24 @@ export default function TryPage() {
               same screen, immediately under the pair — see below. */}
           <div className="mt-4">
             {/* A stranger's one demo is spent once its pack is on screen — see
-                MoreCta. Not while it streams: the button is saying "Building…"
-                then, and it is still the press that is running. */}
-            {!accountId && realPackOnScreen && !streaming ? (
+                MoreCta below. Not while it streams: the button is saying
+                "Building…" then, and it is still the press that is running. */}
+            {/* The stranger who came back. Their one demo was spent on an
+                earlier visit, so the press the button below exists for is
+                already answered, and the sentence it would be answered with is
+                the one SpentCta says above the way on. Said before the press
+                rather than after it: retyping a lecture into a box to be told
+                the box was never going to take it is the most expensive way a
+                page can deliver a fact it already knew.
+
+                First of the three, and not because it outranks the pack —
+                `spentSlot` reads `!realPackOnScreen`, so the two can never both
+                be true. It is first because the question next to it has to be
+                legible from here: this slot offers an account, and the only
+                reader it is ever drawn for is somebody without one. */}
+            {!accountId && spentSlot ? (
+              <SpentCta draftStashed={draftStashed} />
+            ) : !accountId && realPackOnScreen && !streaming ? (
               <MoreCta
                 carryBlocked={carryBlocked}
                 onBlocked={() => askRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "center" })}
@@ -1848,7 +1964,9 @@ export default function TryPage() {
                  `notes`; it is refused from the moment React can read the box
                  rather than from first paint, when `notes` is empty because
                  nothing has run yet rather than because the box is. */
-              disabled={streaming || reading || (mounted && notes.trim().length === 0)}
+              /* `justRefused` is the live refusal, above; the mount case never
+                 reaches this button at all, having replaced it. */
+              disabled={streaming || reading || justRefused || (mounted && notes.trim().length === 0)}
               className="btn-glow w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
@@ -1889,7 +2007,13 @@ export default function TryPage() {
                 page can be added to a paste, and nothing of the visitor's is
                 destroyed by a press — the text that arrives replaces text
                 that came from the same place. */}
-            {!realPackOnScreen && (
+            {/* Not for a spent demo. This fills the box, and filling the box
+                is only worth a vision call when something is left that will
+                read it — the press it feeds is the one `spentSlot` has just
+                established cannot happen. The sample below stays: it costs
+                nothing, touches no cap, and is the only thing on this page a
+                returning visitor can still watch work. */}
+            {!realPackOnScreen && !spentSlot && (
               <>
                 <input
                   ref={photoRef}

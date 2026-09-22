@@ -82,8 +82,8 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     why: "the homepage: two loginPath() 'Log in' links, in the nav and the footer, and five signupPath() CTAs — the Free card, 'Get started' in the nav and again in the footer, the hero and the closing call to action. Nobody pressing those arrives for a particular thing, so a new account belongs in onboarding and then the dashboard. The five carry ?mode=signup, which is which heading /auth wears and not a destination. The Pro and Max cards are not here: whoever pressed 'Get Pro' came to buy, so they carry /upgrade",
   },
   "app/try/page.tsx": {
-    count: 2,
-    why: "the nav's loginPath() 'Log in', which is for an account that already exists, and the daily-cap CTA, which is shown when there is no pack to carry. The two links that do have something to carry are elsewhere in the file: signupPath('/claim') under the cards, and CARRY_LOST_SIGNUP — signupPath('/upload?carry=lost') — in the panel that knows the browser refused the stash",
+    count: 3,
+    why: "the nav's loginPath() 'Log in', which is for an account that already exists, and two CTAs that are shown when there is no pack to carry — the daily cap's, and SpentCta's, which stands in the demo's own slot for a browser whose one demo was spent on an earlier visit. Both of those spell it the same way, `draftStashed ? DRAFT_SIGNUP : signupPath()`, and it is the false half that is counted here: DRAFT_SIGNUP carries the notes this browser is still holding, and the bare call is the branch where it refused to hold them, so there is nothing left to name. The two links that do have something to carry are elsewhere in the file: signupPath('/claim') under the cards, and CARRY_LOST_SIGNUP — signupPath('/upload?carry=lost') — in the panel that knows the browser refused the stash",
   },
   "components/LocalizedLanding.tsx": {
     count: 1,

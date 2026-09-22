@@ -610,3 +610,181 @@ error (`PGRST204` / `42703` / `PGRST205` / `42P01`) falls back to today's
 behaviour exactly once, silently, without a retry storm. Then the exact SQL goes
 in `owner-items.md`. Several features are sitting dark this way right now, which
 is why that file is the highest-leverage thing the owner can act on.
+
+### Session 11 (2026-09-23) — the nightly job's rehearsal, and the screen at the end of every reminder
+
+**Shipped `07ca501`** — `?preview=1` on `/api/cron/reminders`. The retention
+engine had no way to be asked what it would do that did not involve doing it:
+curling the cron in production sends real mail from a domain Gmail has refused
+65 times out of 66, and that is the one thing a diagnostic must not cost. The
+rehearsal returns the same decision for every account — `users`, `withDue`,
+`wouldEmail`, `skippedNoDue`, `held`, `firstContact`, `pushConfigured`,
+`pushSubscribed`, `pushWouldSend` — and stops on the line between the decision
+and the effects. It stops *after* `pushNotificationFor`, deliberately: that call
+loads the student's own dictionary and is the one step in the loop that can
+throw on a real night, so a rehearsal that skipped it would be rehearsing the
+easy part. Reading guide is § 9 of `OWNER-DO-THIS.md`; it needs `CRON_SECRET`
+and nothing else.
+
+**Shipped `e93263a`** — an adversarial audit of the signed-in return path
+(10 finders, every surviving finding re-verified line by line by an independent
+refuter). Four fixes, and they are all the same defect wearing different
+clothes: **every lever this project owns for bringing a student back points at
+a screen, and three of those screens had nothing for the student who arrived.**
+
+- The nightly **streak push** is sent, by definition, only to an account with
+  *nothing due* — that is what the kind means — and its link goes to `/review`,
+  whose empty state was "All caught up" over one "Back to dashboard" button.
+  The message whose entire claim is that one quick review keeps the streak
+  alive landed on the one screen in the app with no card to rate, and nothing
+  there writes a study day, so the streak it was sent to save broke anyway.
+- The **home hero** offers "Study anyway" on the day before a streak breaks.
+  The day *after* it broke, the subtitle still read "Study any pack today to
+  light your streak" while the one bright button said "+ New pack" — an upload
+  form, for somebody who has just lost something.
+- The **calendar event** a session summary writes is dated the day
+  `next_review` says cards come due, and opens `/pack/{id}?study=1`, which
+  dealt `resumeOrderOf` — the unrated cards first. A finished pack has none, so
+  that deck degenerated to the whole pack from card one: a sixty-card session
+  in answer to a reminder about nine, re-rating fifty-one cards that were not
+  due and rewriting the schedule the reminder exists to serve.
+- And the **push lied about the clock**. The job runs at 16:00 UTC, an hour at
+  which everything east of UTC+8 is already on tomorrow. A Seoul student who
+  cleared their queue at half past midnight wrote *tomorrow's* day key,
+  `days.includes(today)` read that as "hasn't studied", and thirty minutes
+  later they were told their streak ends tonight — the exact lie `pushKindFor`
+  exists to refuse. `studiedToday` accepts tomorrow's key now, the same
+  one-day allowance `streakFromDays` and `studiedWithin` already make on the
+  same rows, and one that can only ever suppress a notification.
+
+One new key, `review.studyAnyway`, in all ten locales (1,514 → 1,515).
+`tests/nothing-due-is-not-a-dead-end.test.ts` holds all four, and every
+assertion in it was **mutation-checked**: four one-line reversions of the fixes
+were applied together and five of the eleven tests failed. That check caught a
+real problem first time round — a `block()` helper that returned an empty
+string, making `assert.ok(!block(...).includes(...))` a test that could never
+fail. **A source-scan assertion is worth exactly what its mutation test says it
+is worth; write the mutation before trusting the green.**
+
+Gate at `e93263a`: tsc clean, eslint silent, **fail 0 / pass 5,226**, build
+**81/81**. Pushed to `main`.
+
+#### Two scanners this touched, and what they wanted
+
+- `tests/blank-cards.test.ts` rejected the first version of the `?study=1` fix.
+  It requires every `set<Mode>(true)` site to sit inside a JSX `{ident.length >
+  0 &&` gate whose root traces to a review-queue function through
+  `pairsOf(<queue fn>(`. An `if (due.length > 0) {` statement satisfies neither
+  half. The right answer was not to widen the scanner but to route the deal
+  through the existing `studyDeal` path with a new `kind: "due"`, which reuses
+  `pack.dueTodayLabel` and needs no new key — **the overlay heading is what
+  makes the deck checkable, so a nine-card deck labelled "All cards" would be
+  the same lie in the other direction.**
+- `tests/public-exits.test.ts` counts protected `href="/…"` literals on public
+  modules exactly, so the new "+ New pack" in the lapsed-streak hero had to be
+  added to the `app/signed-in-home.tsx` exemption with the branch that renders
+  it named. That is the point of the table: an exemption is a sentence somebody
+  wrote about one branch, not a licence for the file.
+
+#### Deferred, with the design written down
+
+The cron's `dueCounts` filters `.lte("next_review", today)` with the *server's*
+key, and `next_review` is a **browser-written local day key**. At 16:00 UTC a
+KST student's cards dated tomorrow are excluded, so their reminder arrives one
+day late — and at 01:00 their time either way. After the `studiedToday` fix the
+severe half of this is closed (they no longer get a false streak warning); what
+is left is a message-priority mismatch and a bad hour.
+
+The only timezone this app stores is `PushSub.tz`, and it lives in
+`app_metadata`, which the cron already reads for every user — so a fix is
+available without a migration: fetch `.lte(next_review, tomorrow)`, return a
+second `ahead` map for rows dated exactly tomorrow, and add it to a user's count
+only when their `tz` is already on tomorrow, or their study days already contain
+tomorrow's key. It covers push subscribers and nobody else, which is why it was
+not built on spec.
+
+And the tempting "just move the cron" is **not** the answer, which is worth
+writing down so the next session does not spend a morning on it. `vercel.json`
+says `0 16 * * *`. That hour is 01:00 in Seoul — bad — but it is also 21:30 in
+Colombo, 17:00 in London, noon in New York and 09:00 in Los Angeles, which is
+the best single hour a fixed-UTC daily job gets. Moving it to 11:00 UTC to suit
+KST puts it at 04:00 Pacific. **A fixed hour cannot be evening everywhere; the
+only real fix is per-user, and the only per-user zone this app stores is the
+push subscription's.** Widening what stores a zone is the prerequisite, not the
+schedule.
+
+---
+
+## Session 12 — the visit after the one that spent the demo
+
+### What was wrong
+
+`/try` gives a stranger one pack per visitor, for life — `ANON_PACKS_PER_IP = 1`
+in `lib/anon-quota.ts`, keyed to an HMAC-signed HttpOnly cookie, fails closed.
+The page already handled the *second press*: once a real pack is on screen,
+`MoreCta` takes the primary button's slot and offers the account that keeps it.
+
+It did not handle the *second visit*. `lib/pending-pack.ts` keeps a pack seven
+days; the cap keeps its answer forever. So a stranger who came back later than
+that — exactly the reader an ad sends twice — found a live "Get my 6 flashcards"
+button, retyped a lecture into the box, pressed it, and was answered with
+`demo_ip_used` in red. The page knew the answer before they typed a word and
+said nothing.
+
+### What shipped
+
+- **`lib/demo-spent.ts`** — a `localStorage` hint, explicitly not the cap. The
+  cap is a row plus a cookie the page's JS cannot mint; clearing this key buys
+  nobody a second demo and losing it costs nothing. Only `demo_ip_used` latches:
+  `demo_day_global` and `demo_unavailable` both expire, and latching either
+  would retire the demo for a browser still owed one. No expiry, because the cap
+  has none. Fails open.
+- **`app/try/page.tsx`** — `spent` is a tri-state (`null | "mount" | "press"`),
+  not a boolean, and the distinction is the whole design: on a *press* the alert
+  below already carries the signup and `revealError` scrolls to it, so moving
+  the offer up into the slot would leave that scroll landing on a red sentence
+  with nothing under it. `"mount"` swaps the slot for `SpentCta`; `"press"` only
+  disables the button that was just refused.
+- **`SpentCta`** — the refusal's own sentence said *before* the press, with the
+  way on under it, carrying the notes through signup via `DRAFT_SIGNUP`. The
+  photo path is retired with it (a vision call feeding a press that cannot
+  happen); the sample button stays, because `runSample` never reaches `/api/try`
+  and is the only thing left this visitor can watch work.
+- **Zero new dictionary keys** — `growth.try.errIpUsed` and
+  `growth.try.createAccount` already said it, so no ten-locale churn and no
+  `tests/docs.test.ts` count change.
+
+### Three house guards said no, and all three were right
+
+Worth writing down, because the first instinct each time was to soften the test.
+
+1. `tests/try-within-reach.test.ts` reads the disabled chain with
+   `(?: \|\| \w+)*` — every clause has to be a **named** fact. `spent === "press"`
+   is not one. Fixed by `const justRefused = spent === "press";`.
+2. `tests/signup-last-mile.test.ts` asks, of every /auth link on the page,
+   whether the branch holding it is `accountId` — and for a link owned by a
+   helper component it asks that at the **use site**, against a named allowlist.
+   A guard buried in a derived const three hundred lines up is invisible to a
+   reader too. Fixed by hoisting the markup into `SpentCta`, taking `!accountId`
+   *out* of `spentSlot` and asking it out loud at the branch, next to the same
+   question `MoreCta` is asked. The spent branch is written first only so that
+   question sits where it can be read; `spentSlot` includes `!realPackOnScreen`,
+   so it and `MoreCta` can never both be true and the order changes nothing.
+3. `tests/auth-return.test.ts` counts bare `signupPath()` per file and demands a
+   written reason. Raised 2 → 3 with the reason: both CTAs spell it
+   `draftStashed ? DRAFT_SIGNUP : signupPath()`, and what is counted is the
+   false half — the browser that refused to hold the notes, where there is
+   nothing left to name.
+
+### Mutation-tested, because assertions that cannot fail are worth nothing
+
+Eleven mutations — `spentSlot` widened to any refusal, `spentSlot` losing the
+pack it defers to, the photo gate losing its guard, the latch keyed on a ceiling
+that resets, the refused press left pressable, the slot going quiet about why,
+the slot dropping the notes, the slot offered to a signed-in student, the mount
+read handed to everybody, the hint growing an expiry, the hint asking the
+server. **All eleven caught**, and the files restored byte-identical to a
+scratchpad backup (never `git checkout --`, which would have deleted the whole
+uncommitted change).
+
+Gate: tsc 0 · eslint silent · **5231 pass / 0 fail** · build 81/81.

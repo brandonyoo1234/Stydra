@@ -505,11 +505,12 @@ test("no exit from the demo names the sign-in form outright", () => {
   const links = authHrefs(demo);
   assert.ok(links.length > 0, "the demo stopped offering an account at all");
 
-  // The links that are not written in the page's own JSX. This page now has a
-  // component of its own holding one — the sentence naming where a photo or a
-  // PDF goes, which is rendered twice, above the box and under the finished
-  // pack — and a component asks the question where it is USED, not where its
-  // href is written. Collected here and answered below rather than skipped:
+  // The links that are not written in the page's own JSX. This page has three
+  // components of its own holding one — the sentence naming where a photo or a
+  // PDF goes, rendered twice, above the box and under the finished pack; the
+  // way on from a pack that is on screen; and SpentCta, the way on for the
+  // browser whose one demo was spent on a visit that is over — and a component
+  // asks the question where it is USED, not where its href is written. Collected here and answered below rather than skipped:
   // the check that follows is stricter than this loop, because an inline link
   // has exactly one site by construction and a component has as many as it has
   // usages, every one of which has to be on the signed-out side.
@@ -566,7 +567,7 @@ test("no exit from the demo names the sign-in form outright", () => {
   // otherwise take its link out of this test by disappearing from it.
   assert.deepEqual(
     [...helpers].sort(),
-    ["MoreCta", "UploadNudge"],
+    ["MoreCta", "SpentCta", "UploadNudge"],
     "a component of this page holds an /auth link and this test does not know about it",
   );
   for (const name of helpers) {

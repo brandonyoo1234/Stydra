@@ -173,6 +173,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // the pack's seven days, and readers that restore it only to a signed-out
   // visitor on /try or to an arrival carrying the demo's own `?draft=try`.
   "stydra-pending-notes": "DEVICE",
+  // That this browser's one free demo has been spent. The browser's, and it
+  // could not be anything else: it is written by a visitor with no account, by
+  // the only refusal on /try that never expires, so there is no name to scope
+  // it with at the moment of the write and nothing about it survives into an
+  // account. It holds the string "1" and says nothing about who pressed.
+  "stydra-demo-spent": "DEVICE",
   "stydra-sample-notes": "DEVICE",
   "stydra-upgrade-started": "DEVICE",
   // The funnel log's visitor id. The browser's by definition: it exists to
