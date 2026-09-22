@@ -381,6 +381,67 @@ Still open when the wave went out: `w3-N` (RETURN, N2–N7) running, two commits
 down; M3's remaining half at `app/upload/page.tsx:1514` waiting on it; U8 held
 back deliberately because it lives in `app/pack/[id]/page.tsx`, which is N's.
 
+### Session 9 (2026-09-23) — w3-N gated and merged, U8 and M3 shipped, Wave 4 resumed
+
+**Three commits arrived claiming green and were not.** `w3-N` was merged only
+after running the four checks here: it came in with four failures. Two were real
+(`plan-quota` fired on `used === 2`, and the handoff's key count had drifted),
+and two were matcher limitations that would have read as product defects if
+taken at face value — `blank-cards` could not see a deck held in a state object
+(`studyDeal.pairs`), and `review-queue` was matching `isDue` inside *comments*
+on the pack screen. Both rules were widened at the root and given
+counterexamples so the widening cannot quietly become permission. **An agent's
+"gate is green" is a claim about its worktree, not about the merge.**
+
+**All four Wave 4 agents died to a *weekly* limit**, not a session limit — 429
+with a reset date, hours after dispatch. `w4-U` left nine uncommitted files that
+had never been gated; they were committed as explicitly-labelled WIP, main was
+merged on top, and the resumed agent was told to treat them as a draft by
+somebody no longer here: keep what is right, finish what is half-done, delete
+what is wrong. **Salvage beats restart, but only if the salvage is labelled.**
+
+**U8 shipped: a pack that isn't yours now says so.** Signed-out `/pack/<id>`
+used to flash "Loading pack…" and then replace itself with the sign-in form —
+the right answer on every other protected route and the wrong one here, because
+`/pack/` is the single route a person can be handed by somebody else. The fix
+went in the one central gate (`app/loading-wrapper.tsx`), not on the pack page,
+and renders in place rather than redirecting, because "no session on `/pack/`"
+is genuinely ambiguous between a stranger and an owner whose session lapsed
+mid-visit — so the screen offers both exits. No id is read to decide it, so it
+cannot be asked which ids exist.
+
+**Two rules bit on the way, and both were right to.** Hoisting the destination
+into `const back = signInHref(...)` above the branch broke
+`tests/sign-in-return` — that sweep reads the destination *where the navigation
+is*, and a gate whose destination is a name it cannot follow is one the sweep
+stops being able to check. Written out at both call sites instead. Then
+`react-hooks/set-state-in-effect` caught the state write; the cleanup effect was
+deleted outright in favour of reading the state back under the same condition
+that raised it (`strangerPack !== null && auth !== "in" && pathname.startsWith("/pack/")`),
+which also closed the render-late window an effect would have left. One
+`setState` remains in the gate with its reason written above it: the cascading
+render the rule is about is the `router.replace` this branch *replaces*.
+
+**M3's remaining half shipped** — `/upload`'s upgrade line named a price the
+checkout does not charge. Session 8's one-button rule applied unchanged: first
+payment on the button (`common.upgradeProFirst`), recurring price underneath via
+`<CheckoutTrust plan="pro" />`. Zero new keys.
+
+Dictionary count is **1,510** (`pack.notYoursTitle`, `pack.notYoursBody` across
+ten locales); `HANDOFF-CONVERSION.md:2219` re-measured to match, because
+`tests/docs.test.ts` builds that expectation dynamically.
+
+**Wave 5 dispatched while Wave 4 runs** — an economics audit writing
+`.claude/million/w5/ECONOMICS.md`. It touches no source file, which is the only
+reason it can run alongside four agents editing `lib/` and `app/`: **pick the
+concurrent task by what it writes, not by how interesting it is.** The question
+it answers is the one no wave has asked — at $7.99/$24.99, against the model
+cost per user and the measured funnel, what has to be true for $1M.
+
+**Still open:** U1#2 (one line naming the maker on the landing page) is held
+until Wave 4's `en.ts` edits merge — adding a key now is four guaranteed
+conflicts.
+
 ### Cheap tricks this marathon has earned
 
 - **Check a production column with no credentials.** PostgREST validates the
