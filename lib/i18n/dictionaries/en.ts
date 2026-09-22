@@ -487,7 +487,7 @@ const en = {
     streamCards: "Writing your flashcards…",
     streamCounts: "{steps} steps · {concepts} concepts · {cards} cards so far",
     errNoContent: "Please add your content first.",
-    errQuotaFree: "You’ve used all {quota} free packs this month. Resets on the 1st. Upgrade to Pro for unlimited packs — your existing packs are safe.",
+    errQuotaFree: "You’ve used all {quota} free packs this month. Resets on the 1st. Pro builds more flashcards from the same notes, and doesn’t count packs — your existing packs are safe.",
     errSignedOutSave: "You appear to be signed out, so this pack couldn’t be saved. Please sign in and try again.",
     errSignedOutRetry: "You’re signed out — please sign in again, then retry.",
     editSaveFailed: "That edit didn’t save. Tap retry — and check your connection if it keeps failing.",
@@ -1220,10 +1220,10 @@ const en = {
   // only the strings the signed-in framing needs.
   upgrade: {
     title: "Unlock the full study system",
-    subtitle: "Cancel any time from your account — everything you’ve built stays.",
+    subtitle: "Cancel any time — everything you’ve built stays.",
     currentPlan: "Your current plan",
     anchor: "Pro is unlimited study packs, {cards} flashcards each, plus an AI tutor with no monthly cap — text anywhere, live voice in Safari or Chrome. {price} a month, less than one hour with a tutor.",
-    trustShort: "7-day refund on your first payment. Cancel any time from your account.",
+    trustShort: "7-day refund on your first payment. Cancel any time from Settings, or through Lemon Squeezy.",
     paymentTrust: "Payments are handled securely by Lemon Squeezy — we never see your card number. Taxes are calculated at checkout. {terms} · {privacy}",
     // Two sentences about one discount, because two surfaces know different
     // amounts. `discountLine` names only the percentage: components/CheckoutTrust.tsx

@@ -11,7 +11,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { managePlanUrl } from "@/lib/checkout";
+import { managePlanIsFallback, managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
 import { billingOutlivesDeletion, manageUrlIn } from "@/lib/cancel-first";
 import { readApi } from "@/lib/api-response";
@@ -22,6 +22,15 @@ import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
+
+/**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * One impression covers both buttons on the card, and both of them send the
+ * same label on the click, so shown→checkout divides one population.
+ * See the `surface` prop in components/CheckoutLink.tsx.
+ */
+const SURFACE = "settings";
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorKey, rejects } from "@/lib/auth-errors";
 import { type KeyedMsg, type KeyedFieldMsg, soleFieldError, groupFieldError } from "@/lib/field-error";
@@ -626,7 +635,7 @@ export default function SettingsPage() {
   // then counts an offer the subscriber was never made, and `loadFailed`
   // draws the failure copy instead of the buttons.
   const offersUpgrade = !loading && !loadFailed && plan === "free";
-  useFunnelOnce("upgrade_shown", offersUpgrade, { userId: userId || undefined, email: email || undefined });
+  useFunnelOnce("upgrade_shown", offersUpgrade, { userId: userId || undefined, email: email || undefined, refusalCode: SURFACE });
 
   if (loading) {
     return (
@@ -929,11 +938,11 @@ export default function SettingsPage() {
                 {t("settings.upgradeBlurb")}
               </p>
               <div className="flex flex-wrap gap-3">
-                <CheckoutLink plan="pro" userId={userId} email={email}
+                <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
                   className="px-5 py-2.5 btn-glow text-sm">
                   {t("settings.upgradePro")}
                 </CheckoutLink>
-                <CheckoutLink plan="max" userId={userId} email={email}
+                <CheckoutLink plan="max" userId={userId} email={email} surface={SURFACE}
                   className="px-5 py-2.5 btn-ghost text-sm">
                   {t("settings.upgradeMax")}
                 </CheckoutLink>
@@ -970,7 +979,13 @@ export default function SettingsPage() {
                   {t("settings.manageBilling")}
                 </NewTabLink>
               </div>
-              {!portalUrl && (
+              {/* Not `!portalUrl`. A stored link that has expired is the same
+                  press and the same lookup form as no link at all, and Lemon
+                  Squeezy signs these for about a day while only a subscription
+                  webhook ever replaces one — so the branch this sentence was
+                  written for is the branch it almost never ran on. See
+                  managePlanIsFallback. */}
+              {managePlanIsFallback(portalUrl) && (
                 <p className="mt-3 text-xs" style={{ color: S.muted }}>
                   {t("settings.billingHint")}
                 </p>

@@ -27,6 +27,15 @@ import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
+
+/**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * Two buttons on one screen — the plan card's and the banner's — so this
+ * label groups them together and apart from every other price in the app.
+ * See the `surface` prop in components/CheckoutLink.tsx.
+ */
+const SURFACE = "home";
 import { readProfile } from "@/lib/profile";
 import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
@@ -437,7 +446,7 @@ export default function SignedInHome({
   // is a localStorage read that lives inside it. Same shape as app/upload,
   // which keeps `LastFreePack` and its own line apart.
   const offersUpgrade = ready && plan === "free";
-  useFunnelOnce("upgrade_shown", offersUpgrade, { userId, email: userEmail ?? undefined });
+  useFunnelOnce("upgrade_shown", offersUpgrade, { userId, email: userEmail ?? undefined, refusalCode: SURFACE });
 
   // Rendering the shell with zeros first would tell a student with a 40-day
   // streak that they have none, then correct itself. The wait is one round trip
@@ -1022,7 +1031,7 @@ export default function SignedInHome({
                       {t("home.switchToMaxProrated")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                     </NewTabLink>
                   ) : (
-                    <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail}
+                    <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail} surface={SURFACE}
                       className="btn-glow inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
                       {/* The shared label, price and all. This card had a `home.`
                           label of its own that said "Upgrade to {badge}" with the
@@ -1056,7 +1065,7 @@ export default function SignedInHome({
                 /upgrade still carries all three, and this banner's twin at the
                 top of the phone layout links there. */}
             <div className="flex gap-3 flex-wrap">
-              <CheckoutLink plan="pro" userId={userId} email={userEmail}
+              <CheckoutLink plan="pro" userId={userId} email={userEmail} surface={SURFACE}
                 className="btn-glow px-4 py-2 text-sm">
                 {/* The first payment, because that is the number the form this
                     opens will charge. The recurring one moves to the line

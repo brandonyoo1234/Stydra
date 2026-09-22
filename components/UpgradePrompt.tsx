@@ -10,6 +10,16 @@ import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
 /**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * One constant rather than the string twice, because the impression and the
+ * click have to agree or the rate divides two different populations. See the
+ * `surface` prop in components/CheckoutLink.tsx for why the label rides in
+ * `refusalCode` and what that costs.
+ */
+const SURFACE = "quota_prompt";
+
+/**
  * The buttons that go under a "you've used all your free X" message.
  *
  * Shown only when a server quota is what refused the request — never for a rate
@@ -62,7 +72,7 @@ export function UpgradePrompt({
   //
   // First-party only. `upgrade_shown` has no Meta name, because seeing a price
   // is not an interest signal an ad account should be optimising towards.
-  useFunnelOnce("upgrade_shown", kind === "free", { userId: userId ?? undefined });
+  useFunnelOnce("upgrade_shown", kind === "free", { userId: userId ?? undefined, refusalCode: SURFACE });
 
   // A paid subscriber switching tiers goes through the customer portal, which
   // prorates. Sending them to a second checkout would charge them twice.
@@ -88,7 +98,7 @@ export function UpgradePrompt({
           tier at three times the price is a decision, and a decision is what
           this screen cannot afford to ask for. */}
       <div className="mt-3 flex items-center gap-3 flex-wrap">
-        <CheckoutLink plan="pro" userId={userId} email={email} className="btn-glow px-3 py-1.5 text-xs">
+        <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE} className="btn-glow px-3 py-1.5 text-xs">
           {/* The first payment, not the recurring one — the discount is on the
               URL this button opens, and a price that drops on the next screen
               buys nothing but suspicion. What happens in month two is the line

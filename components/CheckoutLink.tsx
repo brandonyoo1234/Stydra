@@ -117,12 +117,22 @@ function parseMetaCookies(snapshot: string): CheckoutMeta {
  * went through — and which knows the actual amount, so it prefers that over
  * this arithmetic when it has it.
  */
-function recordCheckout(plan: PaidPlan, userId: string, email?: string | null, billing: Billing = "monthly"): void {
+function recordCheckout(
+  plan: PaidPlan,
+  userId: string,
+  email?: string | null,
+  billing: Billing = "monthly",
+  surface?: string,
+): void {
   track("initiate_checkout", {
     userId,
     email: email ?? undefined,
     value: firstPaymentUsd(listPriceUsd(plan, billing)),
     currency: "USD",
+    // Which offer was pressed. See the `surface` prop below: this is the
+    // other half of shown→checkout, and it is the half that makes the rate
+    // divisible by anything.
+    refusalCode: surface,
   });
 }
 
@@ -131,6 +141,7 @@ export function CheckoutLink({
   userId,
   email,
   billing = "monthly",
+  surface,
   className,
   style,
   children,
@@ -139,6 +150,28 @@ export function CheckoutLink({
   /** The buyer, when the screen already knows them. Null means "look it up on click". */
   userId: string | null | undefined;
   email?: string | null;
+  /**
+   * Which offer this button belongs to, carried into the funnel row.
+   *
+   * `upgrade_shown` fires from ten screens under one name, and `path`
+   * separates only some of them — `/upload` draws the quota prompt and the
+   * last-free-pack line, `/pack/[id]` draws the under-cards panel and the
+   * recall summary. So "which surface produces checkouts" was a question the
+   * table could not answer, in either the numerator or the denominator. The
+   * impressions name themselves through `useFunnelOnce`; this is the other
+   * half, and it is the half that makes the rate divisible by anything.
+   *
+   * The label rides in `refusalCode`, which is unconstrained `text` on every
+   * row and already accepted by the ingest route on any event — lib/funnel.ts
+   * and db/funnel-events.sql both say what overloading it costs. A `surface`
+   * column would be cleaner and is a migration, and a migration is an owner
+   * action; this ships the same answer today.
+   *
+   * Optional, and a plain string rather than a union, on purpose. A button
+   * that does not name itself reports exactly what it always reported and its
+   * row is still readable by `path`: a coarser row, not a broken one.
+   */
+  surface?: string;
   /**
    * Which period to buy. Defaults to the month, so every button that has
    * never heard of the year keeps opening the link it always opened — and
@@ -191,7 +224,7 @@ export function CheckoutLink({
         // restored from the back/forward cache still gets the post-checkout
         // poll instead of a stale Free badge.
         markUpgradeStarted();
-        recordCheckout(plan, user.id, user.email, period);
+        recordCheckout(plan, user.id, user.email, period, surface);
         window.location.href = checkoutUrl(plan, user.id, user.email, metaCookies(), period);
         return;
       }
@@ -220,7 +253,7 @@ export function CheckoutLink({
      */
     const press = () => {
       markUpgradeStarted();
-      recordCheckout(plan, userId, email, period);
+      recordCheckout(plan, userId, email, period, surface);
     };
 
     /**
@@ -302,6 +335,7 @@ export function CopyCheckoutLink({
   userId,
   email,
   billing = "monthly",
+  surface,
   label,
   copied,
   failed,
@@ -315,6 +349,15 @@ export function CopyCheckoutLink({
   email?: string | null;
   /** The period the button beside this one is offering. See CheckoutLink. */
   billing?: Billing;
+  /**
+   * Which offer this link was copied from. See CheckoutLink's own `surface`.
+   *
+   * The copy reports an `initiate_checkout` like the other two branches, so
+   * leaving it unlabelled would put this third path — the one the docblock
+   * above calls the way a teenager pays — into the unattributed bucket while
+   * the buttons beside it named themselves.
+   */
+  surface?: string;
   /** At rest, after a successful copy, and after a refused one. */
   label: string;
   copied: string;
@@ -359,7 +402,7 @@ export function CopyCheckoutLink({
     // the ones the other two branches already send — nothing new is claimed and
     // no second name is invented. A refused copy reports nothing, because
     // nothing left the page.
-    if (ok) recordCheckout(plan, userId, email, period);
+    if (ok) recordCheckout(plan, userId, email, period, surface);
     // Every other copy button in this app can say "Copy failed" and stop,
     // because the thing it copies is on screen beside it. This one is the only
     // route to a URL nothing else displays, so a refusal has to produce the

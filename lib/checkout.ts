@@ -189,6 +189,36 @@ export function managePlanUrl(
   return portalUrl;
 }
 
+/**
+ * Whether the link above is the lookup form rather than this subscriber's own
+ * portal — i.e. whether pressing "Manage subscription" ends in their inbox.
+ *
+ * A screen cannot answer this by comparing the href to the fallback: naming the
+ * lookup form outside this file is what tests/checkout.test.ts forbids, on the
+ * grounds that a screen able to name the second-best URL is a screen able to
+ * quietly prefer it. So the question is asked here, of the same call the href
+ * was built from, and comes back as a boolean nothing can navigate to.
+ *
+ * It exists because the fallback is silent. `customer_portal_url` is signed for
+ * about twenty-four hours and rewritten only by the next subscription webhook,
+ * so for roughly twenty-nine days in thirty this returns true — and the screens
+ * went on promising "cancel any time from your account" and then handing over a
+ * form that asks for an email address and mails back a link. The promise is
+ * softened in the dictionaries; this is what lets a screen say the other half
+ * out loud at the moment of the press.
+ *
+ * `now` is a parameter for the same reason it is one on managePlanUrl, and
+ * every caller passes none and gets the clock. Both are read on the client,
+ * after the profile read has answered — a null portal reads as the fallback,
+ * which is what it is.
+ */
+export function managePlanIsFallback(
+  portalUrl: string | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  return managePlanUrl(portalUrl, now) === MANAGE_SUBSCRIPTION;
+}
+
 /** The two things anyone can buy. */
 export type PaidPlan = "pro" | "max";
 

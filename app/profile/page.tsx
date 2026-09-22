@@ -17,6 +17,15 @@ import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
+
+/**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * The same two buttons as the settings card, on a different screen — which is
+ * exactly the pair `path` could separate and a null label could not.
+ * See the `surface` prop in components/CheckoutLink.tsx.
+ */
+const SURFACE = "profile";
 import { useI18n } from "@/app/language-provider";
 import { formatNumber } from "@/lib/i18n";
 import { coerceStoredPacks } from "@/lib/pack-shape";
@@ -393,7 +402,7 @@ export default function ProfilePage() {
   // then counts an offer the subscriber was never made, and `loadFailed`
   // draws the failure copy instead of the buttons.
   const offersUpgrade = !loading && !loadFailed && plan === "free";
-  useFunnelOnce("upgrade_shown", offersUpgrade, { userId: userId || undefined, email: email || undefined });
+  useFunnelOnce("upgrade_shown", offersUpgrade, { userId: userId || undefined, email: email || undefined, refusalCode: SURFACE });
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -664,11 +673,11 @@ export default function ProfilePage() {
                   <div className="flex gap-3 flex-wrap">
                     {plan === "free" ? (
                       <>
-                        <CheckoutLink plan="pro" userId={userId} email={email}
+                        <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
                           className="px-5 py-2.5 btn-glow text-sm">
                           {t("profile.upgradePro")}
                         </CheckoutLink>
-                        <CheckoutLink plan="max" userId={userId} email={email}
+                        <CheckoutLink plan="max" userId={userId} email={email} surface={SURFACE}
                           className="px-5 py-2.5 btn-ghost text-sm">
                           {t("profile.upgradeMax")}
                         </CheckoutLink>
