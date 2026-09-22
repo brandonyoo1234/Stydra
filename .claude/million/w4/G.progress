@@ -1,0 +1,151 @@
+# w4-G — GROWTH (G1, G3, G4, G5 from w3/GROWTH.md; U4 from w3/TRUST.md)
+
+Branch `million/w4-G`, two commits, not pushed and not merged:
+
+  216ddef  Let the classmate forward the pack, and let the funnel see them arrive   (G4 + G5)
+  c856394  Tell the person who sent the link that somebody opened it                (G3)
+
+## Items
+
+G1: done — already on `main` before this wave, nothing to write. `shareCards()`
+in app/try/page.tsx (commit daf7731) already does the whole item: builds the
+card text plus a `?utm_source=demo_share&utm_medium=cards` link, prefers
+`navigator.share` when the browser has it, treats a DOMException AbortError as
+a cancel rather than a failure, and falls back to the clipboard with the
+existing `reportCopy` states. Wired to a btn-ghost button labelled
+`growth.try.shareCards`. Verified by reading the file, not by recall.
+
+U4: done — also already on `main`. `growth.try.planNote` renders inside the
+"What's free?" details on /try with the packs / free cards / replies / pro
+cards / price holes filled, and the page footer carries /#pricing, /privacy,
+/terms and /privacy#choices. The /try copy freeze was read at the end of
+w3/TRUST.md rather than recalled: released 2026-09-18, all five ads PAUSED,
+nothing delivered in seven days, the destination split never ran, "U4 is
+releasable". In the end no /try edit was needed at all.
+
+G4: done — the share page's exits are tagged. app/share/[share_id]/SharePackView.tsx
+now carries `SHARE_SIGNUP_TAG = "utm_source=share&utm_medium=pack_signup"` and
+the sign-up link is `${signupPath(backHere)}&${SHARE_SIGNUP_TAG}`, and the nav
+logo sends a signed-out reader to `SIGNED_OUT_CTA` (/try?utm_source=share&utm_medium=pack)
+instead of "/". Log-in is deliberately left untagged — it is not an acquisition.
+
+  DIVERGENCE FROM THE AUDIT, ON PURPOSE. GROWTH.md's G4 says to tag `backHere`,
+  the `redirect=` destination. That would not have worked. app/auth/page.tsx:445
+  writes `...attributionFields(firstTouch())` into the profile at account
+  creation, which happens BEFORE the redirect fires — so a tag on the
+  destination arrives one navigation too late to reach the row and would only
+  have marked a post-signup page view. The mark has to be on /auth's own URL,
+  which is what shipped. `&` not `?` because signupPath always opens its query
+  with `mode=signup`, and appended after the already-encoded `redirect=` so it
+  cannot be swallowed. Documented in the code and in 216ddef.
+
+G5: done — `copyLink()` on the share page became `shareLink()`: `navigator.share`
+with title and url when the browser has it, AbortError treated as a cancel,
+clipboard fallback otherwise, same copied/copyFailed states. Button label moved
+from `pack.copyLink` to `pack.share`, which already exists in all ten
+dictionaries — no new key, and `pack.copyLink` is still used by
+app/pack/[id]/page.tsx so no `en` leaf was orphaned.
+
+G3: done, SHIPPED INERT — see OWNER SQL. lib/shared-pack.ts gains
+`readShareOpens` / `countShareOpen` / `forgetShareOpensColumn` over a
+`packs.share_opens` column that does not exist yet; the read latches 42703 /
+PGRST204 once per process and returns null forever after, and null draws
+nothing, so today's screen is unchanged at a cost of one failed query per warm
+function. The API route counts an open for every reader who is NOT the verified
+owner (it is the only place holding both a verified id and the owner column),
+via `after()` so the reader never waits on the write, and returns `opens` to
+the owner alone. SharePackView draws `share.linkOpens` in the ownPack panel
+from one upwards.
+
+  What G3 is NOT: not the `?ref=` step and not the reward step. GROWTH.md
+  scopes those as later moves and names the risk in the second one — a `?ref=`
+  that leaks a raw user id — and neither is reachable without the column this
+  one is already waiting on.
+
+  Three things the item warned about, and what was done:
+   - inflation by owner reload: excluded at the route, which is the only place
+     that can tell. Pinned by a test, because the sentence says "Your link".
+   - a number when we do not know: only a whole non-negative integer is a
+     count; a missing column, two rows, no rows, an outage or a junk value all
+     read as null and draw nothing.
+   - a zero that reads as a verdict: the panel is reached by opening your own
+     link, which is what you do the second after pasting it, so zero means
+     "nobody has had the chance yet". Drawn from one upwards.
+
+  Says "opened", never "classmates" or "people": there is no dedupe table and
+  inventing one would be a second migration, so the same reader twice is two,
+  and the copy claims only what the column supports. It undercounts under
+  concurrency (read-then-write, because an in-place increment is an RPC and an
+  RPC is a second migration), which is the safe direction.
+
+## Dictionaries
+
+Yes, the `en` leaf count moved: **1,508 -> 1,510**. One new key,
+`share.linkOpens`, a `{ one, other }` plural carrying `{count}`, added to all
+ten locales (zh/ja/ko get `other` only, as every other plural in those files
+does). No numeral is spelled out in any of the ten. Two docs move with it and
+both are updated in c856394:
+  - tests/fallback-grammar.test.ts counted-keys tripwire 47 -> 48, with the
+    running commentary extended.
+  - HANDOFF-CONVERSION.md "A parity check confirms 1,508/1,508 keys" ->
+    "1,510/1,510".
+
+  INTEGRATOR: both of those lines are single-line counters in shared files.
+  Any other wave-4 agent that added a dictionary key will have edited exactly
+  the same two lines. Expect a conflict and resolve by recomputing, not by
+  taking a side — the true value is whatever `npx tsx --test tests/docs.test.ts`
+  and `tests/fallback-grammar.test.ts` then say.
+
+## OWNER SQL
+
+One statement. Until it is run the counter is dark and nothing on any screen
+changes; after it, a shared link starts telling its sender how many times
+somebody else opened it.
+
+```sql
+alter table packs add column if not exists share_opens integer not null default 0;
+```
+
+Safe to run twice. No index: it is read one row at a time by `share_id`, which
+is already how the pack behind a link is found. Existing packs start at 0 and
+0 is not drawn, so nothing claims a history it does not have. Nothing else in
+the app writes this column, which is also what makes any number in it evidence
+that the feature ran.
+
+## FOUND, NOT FIXED
+
+1. G3's better surface is a forbidden file this wave. The number belongs on the
+   owner's own pack page, app/pack/[id]/page.tsx — that is where a sender
+   actually looks after sharing, and "N people opened this" next to the pack is
+   worth more than the same line on a share page the owner only visits to check
+   the link. That file is owned by another worker this wave, so the count went
+   to the share page's ownPack panel instead. The lib and route halves are
+   surface-agnostic: `readShareOpens(context, shareId, db?)` is all a second
+   surface needs.
+
+2. A fresh worktree has no `node_modules` and one test hard-codes the path.
+   tests/auth-errors.test.ts builds `join(ROOT, "node_modules/@supabase/auth-js/...")`
+   and fails ENOENT in a worktree, because package imports resolve by walking
+   up to /Users/brandon/memora/node_modules but that literal join does not.
+   Symlinking the parent's node_modules into the worktree fixes it (gitignored,
+   nothing tracked changes, build still 81/81). RULES.md's worktree recipe only
+   copies `.env.local` — worth adding, or every agent in every future wave
+   burns time on the same red test and may read it as their own breakage.
+
+3. Nothing else. No unrelated fixes were made.
+
+## Gate (all four, in the worktree, after c856394)
+
+  npx tsc --noEmit                                  silent, 0 errors
+  npx eslint app components lib scripts tests       silent, exit 0
+  npm test                                          ℹ pass 5179 / ℹ fail 0
+  npm run build                                     ✓ Compiled successfully in 37.9s
+                                                    ✓ 81/81 static pages
+
+Test count moved 5166 -> 5179, all thirteen of them the new
+tests/share-open-count.test.ts. The fourteenth claim this change makes — that
+the open count reaches the pack's owner and nobody else — went in as an extra
+assertion inside an existing test in tests/own-pack-is-not-offered-back.test.ts,
+driven against the real handler, so it adds coverage without adding a count.
+(The 5166 baseline is 216ddef with tests/auth-errors.test.ts passing; see
+FOUND, NOT FIXED item 2 for why it does not pass in a fresh worktree.)

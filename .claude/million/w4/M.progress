@@ -1,0 +1,131 @@
+# MONEY — wave 4 (M4, M5, M8, M9)
+
+Branch `million/w4-M`, commit 70e9cb8, worktree `.claude/worktrees/w4-M`.
+NOT pushed, NOT merged.
+
+Base: 2de9cf5. `main` has since moved 3 commits ahead (7df03eb, 530fe2a,
+2f0cae2). `git merge-tree HEAD main` writes a tree with no conflicts, so the
+integrator's merge is clean — the ten dictionaries are touched on both sides
+but in different sections (main added `pack.notYours*`, I reworded three
+existing values).
+
+## Gate
+
+tsc 0 errors. eslint printed nothing. `ℹ pass 5166 / ℹ fail 0`.
+Build: ✓ Compiled successfully, ✓ 81/81 static pages.
+
+## Items
+
+M5: done (8 of 10 sites — the 2 that are missing are in another worker's
+files this wave, see FOUND, NOT FIXED). Both halves of shown→checkout now
+carry a surface label. `upgrade_shown` fires from ten places under one name
+and `path` separates only some of them — /upload draws BOTH the quota prompt
+and the last-free-pack line, so the app's two most important price
+impressions were one indistinguishable number. The label rides in
+`funnel_events.refusal_code`, which is unconstrained nullable text: no
+migration, no new column, nothing for the owner to run. The surfaces are
+`nudge, quota_prompt, wall, last_free_pack, pricing_page, home, settings,
+profile`, each a `const SURFACE` used twice in its own file so the impression
+and the click cannot drift apart. `CheckoutLink`/`CopyCheckoutLink` take a
+`surface` prop and `recordCheckout` sends it on `initiate_checkout`.
+The cost, written down in `db/funnel-events.sql` and in the note
+`db/anon-try-cookie.sql` leaves for demo-cap readers: `refusal_code` is no
+longer a synonym for "this row is a refusal". Any query on it must group by
+`event` as well or a demo-cap count silently picks up every price impression
+in the app. A `surface` column would have been cleaner and is a migration;
+that is the trade this wave's ship-dark rule forces.
+
+M4: done. The free-pack refusal answered "you've used all 3 packs" with an
+offer of more packs — the value proposition is the thing that has just been
+taken away, priced as volume. It now leads with the card cap, which is the
+one thing Pro gives that the refusal did not just remove: "Pro builds more
+flashcards from the same notes, and doesn't count packs — your existing packs
+are safe." Ten locales. `lib/rate-limit.ts`'s English sentence matches.
+No new key, no new placeholder, no numeral spelled into a sentence
+(`tests/plan-quota.test.ts` and
+`tests/a-number-is-sent-not-spelled.test.ts` both still pass).
+
+M8: done, narrower than the item describes (see FOUND, NOT FIXED for the
+part I left). /upgrade promised "Cancel any time from your account", and
+Settings offered its billing hint only behind `!portalUrl`. Both were wrong
+about the common case: a Lemon Squeezy `customer_portal_url` is signed and
+expires in roughly a day, and it is rewritten only by a subscription webhook,
+so the usual state is a link that EXISTS and is DEAD — identical press,
+identical email-lookup form, and no hint at all. New
+`managePlanIsFallback(portalUrl)` in `lib/checkout.ts` answers "will this
+link land on the lookup form", and it has to live there: naming
+`MANAGE_SUBSCRIPTION` or writing `portalUrl ??` inside a screen is exactly
+what `tests/checkout.test.ts` forbids. Settings' gate now uses it, /upgrade
+grew the same hint, and the two promises were reworded — `upgrade.subtitle`
+drops "from your account", `upgrade.trustShort` names Settings and Lemon
+Squeezy. Reuses the existing `settings.billingHint`; zero new keys.
+
+M9: done. The two questions a payment screen raises — can I cancel, and is
+the free tier real — were answered on the landing page and nowhere near the
+card. `CHECKOUT_FAQ` in `lib/faq.ts` selects entries 4 and 1 of `LANDING_FAQ`
+BY NUMBER, cancellation first, and /upgrade renders them with
+`t(f.qKey)`/`t(f.aKey)`. Selecting by number inside `lib/faq.ts` is what
+keeps this legal: that file is the one place exempt from the i18n-key-literal
+scan, so no screen names a key. A guard test in `tests/faq.test.ts` fails if
+the list shrinks to one entry or stops being a view of `LANDING_FAQ` — a
+silently-shortened FAQ renders as a shorter page and nothing else, which is
+the kind of shrink no other check here would catch.
+
+## Dictionaries
+
+The `en` leaf count did NOT move. Three existing values reworded and nothing
+else: `upload.errQuotaFree`, `upgrade.subtitle`, `upgrade.trustShort`.
+Against the merge-base, `lib/i18n/dictionaries/en.ts` is 3 insertions and 3
+deletions, all in place. All ten locales carry the same three rewordings,
+placeholders unchanged (`{quota}` survives in every one), no locale spells a
+numeral, French keeps the infinitive, and no locale names a trial.
+
+## OWNER SQL
+
+None. Nothing in this branch needs a statement run. `refusal_code` already
+exists and is unconstrained, which is the whole reason M5 could ship at all.
+`db/funnel-events.sql` and `db/anon-try-cookie.sql` changed in COMMENTS only
+— re-running them is harmless but also pointless.
+
+## FOUND, NOT FIXED
+
+1. Two `upgrade_shown` sites are unlabelled, because they are in files
+   another worker holds this wave: `app/upload/page.tsx:502` and
+   `app/pack/[id]/page.tsx:2484`. Their rows land with `refusal_code` null.
+   That is a coarser row, not a broken one — `path` still separates /upload
+   from /pack — but /upload's null is ambiguous between the wall and the
+   quota prompt in a way the other eight no longer are. Three CheckoutLinks
+   in the same files likewise send no surface:
+   `app/upload/page.tsx:1561`, `app/pack/[id]/page.tsx:175` and `:239`.
+   One line each, once those files are free.
+
+2. `landing.pricing.riskBody` still says "Cancel any time from your account"
+   — the same promise M8 removed from /upgrade, still made on the landing
+   page, in all ten locales. It belongs to the landing tree another worker
+   owns this wave, so I left it. It should get the same treatment: the
+   sentence is only true when the stored portal link has not expired.
+
+3. Eight manage-plan links still show no fallback hint, so a subscriber whose
+   signed link has expired presses "manage subscription" and lands on an
+   email-lookup form with no warning: `app/signed-in-home.tsx:1029` and
+   `:1089`, `app/settings/page.tsx:1079` (Settings' SECOND link — the one I
+   fixed is at :977), `app/upgrade/page.tsx:519`,
+   `app/profile/page.tsx:686` and `:701`, `components/UpgradeWall.tsx:99`,
+   `components/UpgradePrompt.tsx:82`. `managePlanIsFallback` +
+   `t("settings.billingHint")` is the whole fix and needs no new key; I
+   stopped at the two screens M8 named rather than widen the blast radius
+   mid-wave.
+
+4. Two factual errors in `w3/MONEY.md`, for whoever writes the next brief
+   off it. It says `SENT_VARS` already carries `{cards}` for
+   `quota_packs_free` — it does not, `tests/i18n.test.ts:368` has
+   `["quota"]` only, which is why M4 had to be done without a new
+   placeholder (a `{cards}` token would have rendered literally, since the
+   route that would have to send it is `app/upload/page.tsx`, forbidden this
+   wave). And it says `upgrade_shown` fires from six sites; it fires from
+   ten.
+
+5. Out of scope and not mine to touch, but it is money: Lemon Squeezy
+   subscription 2483027 sits on the owner's own school account and has never
+   expired. He may still be billing himself $7.99/mo for the 2026-08-30
+   test purchase.

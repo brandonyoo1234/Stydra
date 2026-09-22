@@ -1,0 +1,203 @@
+# TRUST — wave 4 (U6, and M7 items 2 and 3)
+
+Branch `million/w4-U`, commit dcc44b2, worktree `.claude/worktrees/w4-U`.
+NOT pushed, NOT merged.
+
+Base: 2de9cf5, already merged into the branch at 5348b4c. `main` has since
+moved to 93aa255 (six commits: area M plus the two thumb-target fixes).
+`git merge-tree --write-tree HEAD main` writes a tree and reports no
+conflicts, so the integrator's merge is textually clean. Two files are
+touched on both sides and I read the overlap rather than trusting that:
+
+- `tests/faq.test.ts` — both sides insert a new test immediately after
+  "each entry's keys and its words name the same question". Main's is
+  about `CHECKOUT_FAQ`, mine about the training claim; they share no
+  state and neither reads the other's import.
+- `app/upgrade/page.tsx` — main threads a `surface` prop through the
+  checkout links; I changed a prose comment and the `words` prop on
+  `<CopyEmail>`. Different parts of the file.
+
+The guard I added stays live after the merge: `landing.faq.a5` on main
+still says "never used to train AI models", so the test does not silently
+early-return into a no-op.
+
+## Gate
+
+tsc 0 errors. eslint printed nothing. `ℹ pass 5167 / ℹ fail 0`.
+Build: ✓ Compiled successfully, ✓ 81/81 static pages.
+
+No owner SQL. Nothing in this area touches the schema.
+
+## The salvaged WIP (f592273), read as a draft
+
+It was never gated. Gated now, and it is sound: most of it is right, one
+claim in it was false, and one thing it started was left half-finished.
+
+- **Kept:** `lib/support.ts`; the seven `<button class="copy-email">` →
+  `<a class="copy-email" href="mailto:…">` conversions in the privacy
+  notice; the anchor and `copyLabel(rest, state, words)` in
+  `components/CopyEmail.tsx`; the `words` prop on the footer's
+  `SupportContact`; the three `/vs` pages reading the address off the
+  module. The `/vs` change is byte-identical output today.
+- **Corrected:** the `lib/support.ts` docblock claimed "fourteen indexable
+  public surfaces". That is three errors in one sentence — the arithmetic
+  gives fifteen, `/upgrade` is in the `app/robots.ts` disallow list and is
+  signed-in, and `/terms` (five `<CopyEmail>` call sites) was missing from
+  the list entirely. What is actually fourteen is the *spellings of the
+  address on disk*, across five files: one in `CopyEmail`, seven in
+  `app/privacy/page.tsx`, two in each `/vs` page. Verified with
+  `git grep -o` against 2de9cf5. Rewritten to say that.
+- **Finished:** the WIP's last words were "Now the `/upgrade` call site",
+  and it had in fact already added `words={{…}}` there — what was left
+  undone was the prose above it, which still described a copy-only
+  control. Also finished the half of U6 it had not reached: the decision
+  line in GDPR-POSTURE.md (it had rewritten the Posture B block only).
+- **Deleted:** nothing. There was no wrong code in it.
+- **Found unguarded:** it moved a `mailto:` into `components/CopyEmail.tsx`
+  while the only test forbidding a bare `mailto:` reads
+  `components/PublicFooter.tsx` and nothing else. So the change walked
+  straight past the guard that exists for exactly it. New guard below.
+
+## Items
+
+**U6: done.**
+
+Two halves, both closed.
+
+*GDPR-POSTURE.md.* The document described the consent strip as the thing
+that would have to be built if the posture ever changed. It was built, on
+2026-09-07, and has been live since — I verified each of the five
+requirements against the code rather than trusting the WIP's table:
+`preHydrationPixelScript()` parks Meta's snippet under `PIXEL_BOOT_GLOBAL`
+and calls it only on `granted`; `consentFrom` in `lib/funnel.ts` returns
+`pending` for an unanswered EEA/UK visitor and `pending` loads nothing;
+`?region=eu` forces the region; `app/api/events/route.ts` returns before
+`relayToMeta`. The commit is e9e13dc, whose subject is "Let the demo read a
+photograph of the notes" — searching `git log` for "consent" finds nothing,
+which is why the document could sit stale for sixteen days. That hash and
+the files it carries are now written into the document.
+
+The decision line's four answers are left exactly as they were: they were
+the truth on 2026-08-25 and a document that has never been wrong is a
+document nobody can calibrate. What is added is a line at the top of that
+section telling a reader to read to the end before acting on it, and a
+dated subsection saying which two answers the code has overtaken — the
+organic-EU gap is no longer closed by "A2, accepted knowingly" but by the
+mechanism, and the "Posture B is built first" condition on EU spend is met.
+Explicitly *not* said: that EU spend is now advisable. A consent mechanism
+is not a lawyer's sign-off and the document does not pretend otherwise.
+
+*The FAQ out-claiming the privacy page.* Closed the way the item's first
+option asked. `app/privacy/page.tsx` §5 now carries the sentence, qualified:
+"Under the commercial terms we are on with our AI Service Provider, what you
+send … is used to produce your result and is not used to train its models",
+plus the standing note that if the provider or the terms change, that
+section is where it gets written down. Anthropic is the only AI provider in
+the tree (`lib/ai.ts`, and §5 already names them), so the claim is backed.
+The §5 "In Short" line carries the short form, because the In Short is what
+a reader actually reads.
+
+`tests/faq.test.ts` now fails if an FAQ answer says "train" while the
+privacy notice does not say "is not used to train". One-directional on
+purpose: softening the FAQ is the other honest resolution and a test that
+forbade it would be a test insisting on the stronger claim. It reads
+`FAQ.aN` off the dictionary object rather than writing `"landing.faq.aN"`,
+so it does not trip the "nobody has started a second FAQ list" guard in the
+same file. Mutation-checked: replacing *both* occurrences of the phrase in
+the notice fails it. (The first mutation attempt passed, because my new
+In Short sentence also contains the phrase — a one-occurrence mutation is
+not a mutation test.)
+
+**M7 item 2: done.** `components/CopyEmail.tsx` renders an
+`<a href={SUPPORT_MAILTO}>` and the same tap still copies. No
+`preventDefault`, so the composer opens for a reader whose mail client
+works, and the copy is started inside the click handler so it is still
+part of the gesture Safari requires. The copy is not a hedge: a large share
+of this product's traffic arrives inside Instagram's in-app browser, where
+`mailto:` frequently does nothing and does it silently, and a reader who
+has just been promised a refund is the last one to hand nothing to.
+
+The privacy notice's seven copies went the same way, which is what let the
+button reset come out of the `.copy-email` rule — `background`, `border`,
+`padding: 0`, `cursor: pointer`, `font: inherit` were all there to make a
+`<button>` look like the prose around it, and every one is the browser's
+own default for an anchor. `CopyEmailDelegate` is unchanged and still
+works: it delegates on `.copy-email`, does not `preventDefault`, and swaps
+`textContent`. Verified in the built `/privacy` HTML — seven
+`class="copy-email"` anchors, the three surviving declarations present in
+the emitted CSS (checked deliberately: Lightning CSS drops declarations
+after an *in-block* comment, and this comment is above the block).
+
+New guard, `tests/copy-address-stays.test.ts`: the control must be both a
+destination and a copy — `href={SUPPORT_MAILTO}`, an `onClick` reaching
+`handleCopy()`, `copyText(EMAIL)` still in the file, and no
+`preventDefault`. Mutation-checked; breaking the `onClick` fails it. The
+comment in `tests/priced-page-has-a-legal-floor.test.ts` is corrected to
+say what its `doesNotMatch(/mailto:/)` actually covers (the footer
+hand-rolling one) and to point at where the real control is checked.
+
+**M7 item 3: done.** `OK`/`FAILED` no longer reach a translated screen in
+English: `copyLabel` takes an optional `words`, and `/upgrade` and the
+footer's `SupportContact` hand in `t("pack.copied")` / `t("pack.copyFailed")`.
+The Ctrl/Cmd instruction is gone — it was written when `/terms` and
+`/privacy` were the only two pages rendering this control, and those
+readers are now mostly on a phone with neither key. **No dictionary key was
+added**: `pack.copied` and `pack.copyFailed` already exist in all ten
+locales and are already guarded by `tests/clipboard.test.ts`. The `en` leaf
+count did not move.
+
+`/terms` and `/privacy` keep the English constants, deliberately — they
+render untranslated legal text and one Spanish word in the middle of an
+English contract reads stranger than the English does. The constants are
+defaulted *inside* `copyLabel` so they can only reach a screen through the
+expression that keeps the address beside them.
+
+**M7 item 1: nothing to do — already shipped.** The address under the
+price on the landing pages is `<SupportContact>` inside `PublicFooter`,
+within 400 characters of `pricing.riskBody` on both `app/landing-page.tsx`
+and `components/LocalizedLanding.tsx`, and
+`tests/priced-page-has-a-legal-floor.test.ts` already holds it there. Both
+files are forbidden to me this wave in any case.
+
+## OWNER
+
+- **The support address itself is your call and I did not make it.**
+  Everything ships pointing at `brandonyoo3147@gmail.com`, which is what
+  all fourteen spellings printed before this change — nothing a visitor
+  sees is different today. `lib/support.ts` reads
+  `NEXT_PUBLIC_SUPPORT_EMAIL` and falls back to that address, so setting
+  that one Vercel env var moves every surface at once. It is **optional**:
+  unset, the app behaves exactly as it does now, which is what keeps this
+  inside the wave's no-new-required-env-vars rule. There is no
+  `.env.example` in the repo, so this note is the only record of it.
+- **If you do set it to something on stydra.xyz, it has to be an inbound
+  mailbox or a forwarder, never a sender.** Outbound mail from that domain
+  is dead on reputation — five of seven bounced `550-5.7.1` with DKIM/SPF/
+  DMARC all correct. An address that cannot reply is worse than a Gmail
+  one that can. Written into the `lib/support.ts` docblock too.
+- **No response time is promised anywhere.** I did not add one and the
+  copy does not imply one.
+- **Flag, not mine to act on:** subscription 2483027 on your school account
+  appears never to have expired. If it is still billing $7.99/mo, that is
+  real money leaving for a plan you comped yourself.
+
+## FOUND, NOT FIXED
+
+- **`app/landing-page.tsx` and `components/LocalizedLanding.tsx` are
+  forbidden this wave**, so the two surfaces that print the address on the
+  ten landing pages were not read past the grep needed to confirm M7 item 1
+  was already done. Nothing appears wrong with them.
+- **`components/CopyEmail.tsx`'s docblock says "the large majority of this
+  product's paid traffic"** arrives in an in-app browser. The measured
+  number is 18 of 27 paid visitors, which is two thirds. It came in with
+  the WIP and it is defensible; it is not "large majority". Left alone
+  rather than churn a committed line for one adjective — worth a word if
+  anyone rewrites that block.
+- **The worktree `.claude/worktrees/w4-U` had no `node_modules` at all.**
+  Every other worktree has `node_modules -> /Users/brandon/memora/node_modules`.
+  Module imports still resolved by walking up to the main checkout, so
+  three of the four gate checks passed and only `tests/auth-errors.test.ts`
+  failed — it reads an absolute path from the worktree root. Symlinked it
+  (gitignored, so nothing is in the commit). **A worktree created without
+  that link fails exactly one test and looks like a real bug.** Anyone
+  making the next batch of worktrees should create the link with them.

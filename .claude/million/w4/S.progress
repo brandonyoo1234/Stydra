@@ -1,0 +1,174 @@
+# w4-S — SEO / use-case pages (G6 from w3/GROWTH.md)
+
+Branch `million/w4-S`, one commit, not pushed and not merged:
+
+  863770f  Let the use-case pages do the thing instead of describing it
+
+## Items
+
+G6: done — the five use-case pages now generate six flashcards on the page,
+above the fold, before they ask for anything. New client island
+`components/UseCaseDemo.tsx` (354 lines): a labelled paste box, one button, a
+live character hint, the cards streaming in one at a time, tap-to-reveal on
+each, and a save panel underneath whose wording depends on who is reading.
+`components/UseCasePage.tsx` mounts it directly under the hero note, before
+"How it works". Each page passes its own `demo: { heading, label, placeholder,
+note }`.
+
+It posts to the same `/api/try` as the full demo, so it is the same generation
+path under the same caps (`DEFAULT_GLOBAL_PER_DAY = 200`,
+`DEFAULT_IP_PER_HOUR = 5`, `DEFAULT_IP_PER_DAY = 10`, `ANON_PACKS_PER_IP = 1`
+in lib/anon-quota.ts). No new route, no new endpoint, no new abuse surface.
+
+**No page was added, so the `PUBLIC_PAGES` four-sibling registration did not
+apply** — `PAGE_NOTES`, `OG_CARDS`, `GENERATED_CARDS` and the `PUBLIC` set in
+tests/public-entry-pages.test.ts are untouched, and the build is still 81/81.
+G6 says "No new routes" in as many words; this is a component the five
+existing pages gained.
+
+## Three decisions worth arguing with
+
+**1. It is NOT /try lifted into a component, and that was not laziness.**
+`app/try/page.tsx` is 2100 lines welded to `useI18n`, the campaign carry, the
+photo path and the sample path. `tests/lang-link.test.ts` decides whether a
+page "speaks the reader's language" by walking the whole import subtree for
+`useI18n` — so importing any part of that panel into `components/UseCasePage.tsx`
+would have silently dropped all five use-case pages out of
+`FIXED_LANGUAGE_PATHS` and started serving them a language switcher they have
+no translations for. The new component shares the **lib** layer (`jsonl-stream`,
+`pack-shape`, `api-response`, `pending-pack`, `auth-intent`, `auth-hint`,
+`fetch-deadline`, `leave-signal`, `demo-limits`, `user-error`, `pixel-boot`,
+`theme-tokens`) and none of the React layer. Verified with a script that
+replicates the test's own subtree walk: 23 files reached, `useI18n` hits `[]`.
+It is English-only by construction, which is what these five pages already are
+(SEO-PLAN item 5: deliberately English until one of them ranks).
+
+**2. G6's literal wording was "a PDF drop zone on /pdf-to-flashcards, a URL box
+on /youtube-to-notes". I did not build those, on purpose.** `/api/try` reads
+pasted text. A drop zone that accepts a .pdf and then tells you it only reads
+text, or a URL box that cannot fetch a URL, is exactly the oversell SEO-PLAN.md
+rule 1 exists to forbid — and it would cost the visitor on the screen where
+they find out, which is the worst place. So the page's intent lives in its four
+strings instead:
+
+  /pdf-to-flashcards      "Open the PDF, select a page or two of text, copy it,
+                           and paste it here." … "This box reads text, not the
+                           file — opening the PDF itself is what the free
+                           account above is for."
+  /youtube-to-notes       "Open the transcript under the video, copy a few
+                           minutes of it." … "reads text, not a link"
+  /powerpoint-to-flashcards  "Copy the words off two or three slides — the
+                           speaker notes too, if the deck has them."
+  /handwritten-notes-...  "A paragraph or two, typed off the page." …
+                           photographing the page is what the full demo does,
+                           and the link to it sits under the button
+  /free-flashcard-maker   "This is the whole thing, on this page."
+
+Each note names the half of the job the box does and the half the free account
+still does, so the page's own CTA keeps its reason to exist. The handwriting
+page's note is worded so it does not contradict the hero note above it, which
+truthfully says the demo reads a photo of a page — the *box* does not, the
+`/try` link under it does.
+
+**3. Funnel instrumentation: `demo_refused` on a refusal, `lead` on a
+successful generation for a signed-out reader only, ref-latched so it fires
+once.** Same two events `/try` fires for the same two outcomes, deliberately —
+the demo's reach should be one number, not two that have to be added up.
+`track()` in lib/pixel-boot.ts handles consent itself (first-party
+`trackFunnel` unconditional, Meta gated on `readConsent()`), and
+`demo_refused` is not in `PIXEL_EVENTS` so it stays first-party.
+`tests/funnel-wiring.test.ts`'s placement assertions for `lead` are scoped to
+app/try/page.tsx, so a second source does not trip them.
+
+## Tests changed, and why each one had to be
+
+  tests/keyboard-hints.test.ts   new census row `"usecase-demo-notes": "prose"`.
+                                 The census is a forward guard: a text box the
+                                 app renders that is not in FIELDS fails the
+                                 suite.
+  tests/fetch-deadline.test.ts   budget-table row
+                                 `["components/UseCaseDemo.tsx", '"/api/try"', AI]`,
+                                 and the stream-reader census 5 → 6 (comment
+                                 updated to match, "Five places" → "Six").
+  tests/site-origin.test.ts      its `sample()` UseCaseContent fixture gained a
+                                 `demo` block — `demo` is a **required** field,
+                                 not optional, because a use-case page that
+                                 renders with no way to try it is the
+                                 regression this change fixes and the type is
+                                 what says so.
+
+Three source-scanning tests caught real defects on the first run and all three
+were right: `htmlFor={FIELD}` / `id={FIELD}` via module constants read as an
+unlabelled box (the tests match literal attributes only, so the constants also
+made the census entry name no live field), and the fetch had no
+`signal: leaveSignal()`. Inlined the literals; added `useLeaveSignal` (its
+subtree is `useI18n`-free too).
+
+## Dictionaries
+
+**Not touched.** The `en` leaf count did not move. This component is English
+by construction — see decision 1 — so there was no key to add, and no ten-locale
+sweep.
+
+## Verified in a browser, not just in the gate
+
+`npx next dev -p 3117` in the worktree (not the main checkout — three sibling
+agents were live), with `window.fetch` stubbed to serve a canned JSONL stream
+for `/api/try` and swallow `/api/events`. That exercises the real stream read,
+render and stash path at zero AI cost, without burning the one
+`ANON_PACKS_PER_IP` demo this IP gets and without writing a stray `lead` row
+into `funnel_events`. Confirmed: six cards stream in; the heading is the
+streamed title; a tap sets `aria-expanded="true"` and shows the answer; the
+save panel reads "Keep these 6 cards" with CTA
+`/auth?mode=signup&redirect=%2Fclaim`; `localStorage["stydra-pending-pack"]`
+holds the pack; at 375px the textarea computes to `font-size: 16px` and
+`scrollWidth === innerWidth === 375` (no zoom-on-focus, no sideways scroll);
+the too-short guard renders a `role="alert"`, reworded so it does not just
+repeat the live hint six pixels above it.
+
+## FOUND, NOT FIXED
+
+- **`ANON_PACKS_PER_IP = 1` means the box and the `/try` link share one demo.**
+  A visitor who uses the box and then follows "Or open the full demo" is
+  refused with `demo_ip_used`. That was already true of the `/try` link from
+  these pages — the widget moves the one allowed demo onto the page that
+  earned the visit, which is the right place for it — but if the use-case
+  pages start carrying real traffic, that constant is the first thing to
+  re-read. Not changed here: it is an abuse control, not a copy decision, and
+  it is not in my items.
+- **The RULES.md worktree recipe does not produce a runnable worktree.** It
+  copies `.env.local` but says nothing about `node_modules`, and `git worktree
+  add` does not create one, so the gate cannot run until you
+  `ln -s /Users/brandon/memora/node_modules <worktree>/node_modules`. All four
+  w4 worktrees have the symlink now. Worth one line in the wave-5 rules.
+- **`/api/try/photo` is not reachable from these pages.** The box is text only
+  and the photo path stays behind the `/try` link. Widening it would mean the
+  camera/file input, the client-side size and count guards and the preview
+  chip, which is a second component's worth of work and was not in this item.
+
+## OWNER SQL
+
+None. No migration, no new column, no new env var — nothing to run.
+
+## Gate
+
+  npx tsc --noEmit                   0 errors
+  npx eslint app components lib scripts tests    silent
+  npm test                           ℹ fail 0   ℹ pass 5165
+  npm run build                      ✓ Compiled successfully
+                                     ✓ Generating static pages (81/81)
+
+81/81 — unchanged, because no page was added.
+
+## For the integrator
+
+`million/w4-S` sits on `2de9cf5` (main as it stood when the worktree was cut).
+`main` has moved 14 commits ahead since — areas M, U and G all merged while I
+was working. **None of those 14 commits touches any of my ten files**, and
+`git merge-tree --write-tree million/w4-S main` returns a tree with no
+conflicts, so this merges clean. The gate numbers above were measured on my
+own base, not on merged main; re-run the four checks after the merge, because
+the two census counts I changed (the stream-reader total in
+tests/fetch-deadline.test.ts, now 6, and the FIELDS row in
+tests/keyboard-hints.test.ts) are the kind of number a sibling's new client
+fetch or new text box would move without ever touching the same line.

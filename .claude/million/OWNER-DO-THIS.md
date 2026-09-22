@@ -48,8 +48,12 @@ Take the `alter ... drop constraint / add constraint` block from
 `db/funnel-events.sql` (it is also quoted in `owner-items.md`) and run it.
 
 `funnel_events.event` has a CHECK list and an existing table keeps the list it
-was created with, so **every `first_study` and `return_visit` row is being
-refused right now** with SQLSTATE 23514. Nothing breaks — the route logs
+was created with, so **every `first_study`, `return_visit` and `checkout_intent`
+row is being refused right now** with SQLSTATE 23514. (`checkout_intent` is the
+signed-out press on `/upgrade` — a stranger with no account deciding the price
+is worth it, which is the highest-intent click the site has. It joined the
+taxonomy after this section was first written; the one paste covers all three,
+so there is nothing extra to do.) Nothing breaks — the route logs
 `[events] row dropped` and answers 204 — but nothing is recorded either.
 
 This is the highest-value paste on the page and it is worth being blunt about
@@ -137,8 +141,14 @@ afterwards instead, from the run's JSON or the Vercel log: `withNoPack` is how
 many got it; `noPackKnown: false` means the branch deliberately sat out that run
 because the read of who owns a pack came back short.
 
-**5b. The support address.** `/privacy` and the three `/vs/*` pages publish your
-personal Gmail as the support and refund address, and all four are indexable. A
+**5b. The support address.** Your personal Gmail is the published support and
+refund address, and the exposure has grown since I first wrote this: it was
+`/privacy` and the three `/vs/*` pages, and it now also sits under the price on
+all ten landing pages. That was the right fix — nine of those pages previously
+gave a buyer no way to reach anyone at all — but it does mean a personal inbox
+is now the support channel of a paid product on fourteen indexable surfaces.
+It is one constant, in `components/CopyEmail.tsx`; tell me an address and I
+change it in one edit, and no translation is affected. A
 role address would be better — but **do not point it at stydra.xyz until that
 domain's mail is verified as receiving.** A refund address that silently drops
 mail is worse than a personal one, and that domain's mail is not healthy. This
