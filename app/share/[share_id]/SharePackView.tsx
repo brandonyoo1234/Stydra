@@ -37,6 +37,41 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 const SIGNED_OUT_CTA = "/try?utm_source=share&utm_medium=pack";
 
 /**
+ * The same mark, for the reader who skips the demo and goes straight for an
+ * account — the two buttons labelled "Create free account".
+ *
+ * Without it the share loop reads as dead. `firstTouch` stores nothing for an
+ * untagged landing (lib/attribution.ts, "Nothing tagged, nothing recorded"),
+ * and `/share/<id>` carries no mark of its own, so a reader who arrived from a
+ * classmate's link, was convinced by the cards, and pressed the top button
+ * signed up indistinguishable from organic traffic. The one exit that was
+ * tagged is `SIGNED_OUT_CTA` — the bottom of the page — so the *less*
+ * convinced reader was the only one the funnel could see.
+ *
+ * ON THE /auth HOP, NOT ON THE WAY BACK. The obvious place to put this is the
+ * `redirect=` destination, and it would be the wrong one: `signup_utm_source`
+ * is written at app/auth/page.tsx from `firstTouch()` at the moment the
+ * account is created, which is before the reader is sent anywhere. A mark on
+ * the destination arrives one navigation too late to reach the profile row —
+ * it would tag a page view by an account that already exists. On /auth it is
+ * read by the sign-up itself, which is the thing being attributed.
+ *
+ * `landing_path` then records `/auth` rather than `/share/<id>`, which is a
+ * worse answer to "which page converts" and the same trade lib/attribution.ts
+ * already makes for the webview case: it only ever replaces recording nothing
+ * at all, and `firstTouch` returns a stored touch before it looks at a URL, so
+ * a reader an advert brought earlier keeps the advert.
+ *
+ * Not on the log-in link. That control's own label says the reader already has
+ * an account, so there is no sign-up here to attribute, and a first touch
+ * written on a returning student's fresh browser would name the classmate's
+ * link as the reason for an account that predates it. The same line the
+ * docblock on `backHere` draws for `?mode=signup`, drawn again for the same
+ * reason.
+ */
+const SHARE_SIGNUP_TAG = "utm_source=share&utm_medium=pack_signup";
+
+/**
  * The guide and concepts arrive only for a reader the route verified — they
  * exist here to be copied by Save, which needs an account anyway.
  */
@@ -159,7 +194,11 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // this reader's Authorization header goes to. Encoding is the whole of what
   // makes the request, and the way back, name the pack the address bar named.
   const backHere = `/share/${encodeURIComponent(share_id)}`;
-  const signUpHref = signupPath(backHere);
+  // Appended rather than folded into `backHere` — see SHARE_SIGNUP_TAG for why
+  // the mark has to be on /auth's own URL. `&`, not `?`, because `signupPath`
+  // always opens its query with `mode=signup`; and after it, not before, so the
+  // already-encoded `redirect=` cannot swallow these two.
+  const signUpHref = `${signupPath(backHere)}&${SHARE_SIGNUP_TAG}`;
   const logInHref = signInHref(backHere);
 
   useEffect(() => {
@@ -321,19 +360,64 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // after the first, which is long enough for a double tap on a phone.
   const savePack = useSingleFlight(runSavePack);
 
-  // The URL is in the address bar either way, so a failure here costs the
-  // student a keystroke. Telling them it worked when it didn't costs them the
-  // share — they paste something else into the chat and never find out.
-  async function copyLink() {
-    reportCopy(copyTimer, setCopied, (await copyText(window.location.href)) ? "ok" : "failed");
+  /**
+   * Forward this pack, in whatever way the device in this reader's hand has.
+   *
+   * This is the one screen a new person actually lands on, and it was the one
+   * screen with no way to pass on what it shows: a Copy button, which is the
+   * desktop gesture. Three quarters of this app's traffic is a phone, and most
+   * of that is inside Instagram's webview, where a copied URL has to be pasted
+   * into an app the reader then has to go and find. The sheet is one tap to the
+   * group chat. `sharePack` in app/pack/[id]/page.tsx has had it for rounds;
+   * the capability was in the codebase and simply never reached here.
+   *
+   * The sheet where there is one, the clipboard where there isn't — which is
+   * desktop, and also some of the in-app browsers. A cancelled sheet counts as
+   * handled: they saw the list of apps and chose none, and answering that by
+   * shoving the link into their clipboard and claiming "Copied!" would be the
+   * app talking over them. Every other throw falls through to the copy, which
+   * is what the press was for.
+   *
+   * `window.location.href` and not a rebuilt path, unchanged from before: this
+   * page's URL is the share link, and the reader is forwarding the thing they
+   * are looking at. Nothing is appended to it — a mark on a link a classmate
+   * passes on by hand would credit this page for an arrival it did not cause,
+   * and the reader's own chat app is not a campaign.
+   *
+   * `copied` is untouched on the sheet path, so the label stays "Share" and a
+   * dismissed sheet leaves the button exactly as it was.
+   *
+   * The URL is in the address bar either way, so a failed copy costs the
+   * student a keystroke. Telling them it worked when it didn't costs them the
+   * share — they paste something else into the chat and never find out.
+   */
+  // One name for the pack, read by the heading and by the sheet. `pack` is
+  // null until the route answers and the button below is not drawn until it
+  // isn't, so the fallback is only ever what the heading would have shown.
+  const packTitle = packName(pack?.title, t("upload.untitledPack"));
+
+  async function shareLink() {
+    const url = window.location.href;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: packTitle, url });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    reportCopy(copyTimer, setCopied, (await copyText(url)) ? "ok" : "failed");
   }
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         {/* The demo for a reader with no account, like the closing panel:
-            the homepage in front of them is a pitch, /try is the product. */}
-        <Link href={signedIn === false ? "/try" : "/"} className="flex min-w-0 items-center gap-2">
+            the homepage in front of them is a pitch, /try is the product.
+            Tagged like the closing panel too — the same destination reached by
+            the same reader for the same reason, and an untagged copy of it
+            would quietly split the one number this loop is judged on in two. */}
+        <Link href={signedIn === false ? SIGNED_OUT_CTA : "/"} className="flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
@@ -374,11 +458,17 @@ export default function SharePackView({ share_id }: { share_id: string }) {
             <div className="flex items-start justify-between">
               <div>
                 <p className="label mb-1">{t("share.sharedPack")}</p>
-                <h1 className="font-display text-3xl sm:text-4xl font-bold">{packName(pack.title, t("upload.untitledPack"))}</h1>
+                <h1 className="font-display text-3xl sm:text-4xl font-bold">{packTitle}</h1>
                 <p className="mt-2 text-sm tnum" style={{ color: S.muted }}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
               </div>
-              <button onClick={() => void copyLink()} className="btn-ghost px-4 py-2 text-sm shrink-0">
-                {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
+              {/* "Share", not "Copy link", and the same word the pack screen's
+                  own share button carries. The press is the sheet wherever
+                  there is one; where there isn't it copies, and the label
+                  changes to "Copied!" to say so — which is the right order to
+                  learn it in. A label naming the clipboard on a phone would
+                  describe the one thing the press no longer does there. */}
+              <button onClick={() => void shareLink()} className="btn-ghost px-4 py-2 text-sm shrink-0">
+                {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.share")}
               </button>
             </div>
 
