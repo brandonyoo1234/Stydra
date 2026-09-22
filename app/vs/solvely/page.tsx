@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 import { S } from "@/lib/theme-tokens";
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/support";
 import { MarketingNav, SiblingLinks } from "@/components/UseCasePage";
 import { rivalNamed } from "@/lib/comparison";
 import { PLAN_CHAT_QUOTA } from "@/lib/plan";
@@ -297,7 +298,7 @@ export default function VsSolvelyPage() {
             is not affiliated with, endorsed by, or connected to Solvely; product names and
             trademarks belong to their respective owners. Something out of date or unfair
             here? Tell us at{" "}
-            <a href="mailto:brandonyoo3147@gmail.com" className="underline underline-offset-4" style={{ color: S.text }}>brandonyoo3147@gmail.com</a>{" "}
+            <a href={SUPPORT_MAILTO} className="underline underline-offset-4" style={{ color: S.text }}>{SUPPORT_EMAIL}</a>{" "}
             and we&rsquo;ll correct it.
           </p>
 

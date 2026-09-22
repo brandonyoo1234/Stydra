@@ -75,11 +75,36 @@ There are two honest ways to close it, and the owner picks one:
 The one thing not on the list is doing nothing while believing Posture A
 covered it.
 
-## Posture B — a real consent mechanism (specced, not built)
+## Posture B — a real consent mechanism (specced, then built)
 
-Required before any EU spend. Not built today, on purpose: a banner at this
-traffic level is compliance theater unless it actually gates the requests, and
-one that gates them properly is a real piece of work. What it would have to do:
+> **Shipped 2026-09-07, in `e9e13dc`.** The spec below was written as a thing
+> that would have to be built before any EU spend. It was built. This block is
+> the outcome; the five requirements are left exactly as they were written, so
+> what was asked for can still be read against what answers it.
+>
+> | # | what it required | what answers it today |
+> |---|---|---|
+> | 1 | block the pixel *before* it initialises | `preHydrationPixelScript()` in `lib/pixel-boot.ts` parks Meta's snippet on `window` under `PIXEL_BOOT_GLOBAL` and calls it only when the transcribed rule says `granted`. Pending and denied mean no `fbevents.js` request, no `fbq`, and therefore no `_fbp` — Meta's cookie is written by the file that is never fetched. |
+> | 2 | gate the server relay too | `app/api/events/route.ts` answers the consent question from the *request* — never from what the body claims — and returns before `relayToMeta`. Both transports, one rule. |
+> | 3 | default to denied, reject as easy as accept | `consentFrom` in `lib/funnel.ts` returns `pending` for an unanswered visitor in the region the proxy marks, and `pending` loads nothing. `components/ConsentStrip.tsx` draws Accept and Decline as two buttons of the same weight, and nothing is pre-ticked because there is nothing to tick. A GPC signal is `denied` outright. |
+> | 4 | keep the choice, per visitor, withdrawable | `setConsent` writes both a cookie and a `localStorage` copy — they fail in different directions, and a partitioned webview drops one of them. `components/PrivacyChoices.tsx` at `/privacy#choices` is the standing switch, for the visitor who pressed Decline and changed their mind and for the reader the strip never asks. |
+> | 5 | say the truth on `app/privacy/page.tsx` | It says the strip exists, that nothing loads until it is answered, that GPC is honoured, and it names `_fbp`, `_fbc`, `stydra_anon`, the hashed email and the page allowlist. `tests/pixel-disclosure.test.ts` is what stops a new match key outrunning the sentence. |
+>
+> **The one place the shipped behaviour is narrower than the words above.**
+> "Default to denied" holds *in scope* — for the EEA and UK visitors the region
+> cookie marks, where consent is the lawful basis. Outside that region the
+> default is `granted`, which is the opt-out regime a US reader is actually
+> under, and `/privacy#choices` is the opt-out. That is a deliberate line, not
+> an oversight: a global default-deny would switch off measurement in the five
+> markets the campaigns actually run in, which is the cost Posture A1 was
+> rejected for.
+>
+> Which region a browser is in comes from `proxy.ts`, which writes a region
+> cookie from `x-vercel-ip-country` early enough for the head script to read
+> it. `?region=eu` forces it, because the strip is otherwise untestable
+> without a VPN.
+
+Required before any EU spend. What it had to do:
 
 1. Block the pixel *before* it initialises for anyone in scope. Not hide it,
    not fire-and-forget: `preHydrationPixelScript()` must return nothing until

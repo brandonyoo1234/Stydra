@@ -388,7 +388,15 @@ export default function UpgradePage() {
       <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
         <span className="font-semibold" style={{ color: S.text }}>{t("landing.pricing.riskTitle")}</span>{" "}
         {t("landing.pricing.riskBody")}{" "}
-        <CopyEmail className="relative tap text-xs" style={{ color: S.accent }} />
+        {/* The words a copy ends in, in the reader's own language: this page
+            has a translator and components/CopyEmail.tsx does not — it is
+            rendered by /terms and /privacy too, which are untranslated legal
+            text. Same two strings as every other copy button in the app. */}
+        <CopyEmail
+          className="relative tap text-xs"
+          style={{ color: S.accent }}
+          words={{ ok: t("pack.copied"), failed: t("pack.copyFailed") }}
+        />
       </p>
       <p className="mt-2 text-xs leading-relaxed" style={{ color: S.muted }}>{trustLine}</p>
     </>

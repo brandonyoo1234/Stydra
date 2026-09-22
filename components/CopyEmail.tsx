@@ -1,15 +1,28 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/support";
 
-const EMAIL = "brandonyoo3147@gmail.com";
+const EMAIL = SUPPORT_EMAIL;
 
-// Deliberately in English, unlike the rest of the app: the only two pages that
-// render these are /terms and /privacy, whose bodies are untranslated legal
-// text. One Spanish word in the middle of an English contract would read
-// stranger than the English one does.
+// The English fallback, for the two pages that have no translator to ask:
+// /terms and /privacy render untranslated legal text, and one Spanish word in
+// the middle of an English contract would read stranger than the English one
+// does. Every surface that *does* have a translator hands the words in — see
+// `words` below — so the money pages no longer report a copy in English.
 const OK = "copied";
-const FAILED = "copy failed — select it and press Ctrl/Cmd+C";
+// No keyboard instruction any more. It used to read "select it and press
+// Ctrl/Cmd+C", which was written when /terms and /privacy were the only two
+// pages rendering this control. They are not: this is now under the price on
+// ten landing pages and on /upgrade, most of whose readers are on a phone with
+// neither key, in a language that is not this sentence's. The address is its
+// own label and stays selectable in every state, which is the whole of what
+// the instruction was for — and it is what every other copy button in the app
+// already says (`pack.copyFailed`, "Copy failed", in ten languages).
+const FAILED = "copy failed";
+
+/** The two words a copy can end in, resolved by whoever has a translator. */
+export type CopyWords = { ok: string; failed: string };
 
 /**
  * What the control reads while it reports `state`, given the label it reads at
@@ -28,15 +41,27 @@ const FAILED = "copy failed — select it and press Ctrl/Cmd+C";
  * the answer to that was to replace the address with the words "Select and
  * copy". An instruction printed in place of the thing it is an instruction
  * about, on the reader who has just been told the app cannot do it for them.
+ *
+ * `words` is optional and defaulted *inside* this function rather than at the
+ * call sites: the two English strings can then only reach a screen through the
+ * one expression that keeps the address beside them, which is the rule
+ * tests/copy-address-stays.test.ts holds this file to.
  */
-export function copyLabel(rest: string, state: CopyState): string {
+export function copyLabel(rest: string, state: CopyState, words?: CopyWords): string {
   if (state === "idle") return rest;
-  return `${rest} — ${state === "ok" ? OK : FAILED}`;
+  const said = state === "ok" ? words?.ok ?? OK : words?.failed ?? FAILED;
+  return `${rest} — ${said}`;
 }
 
 // For pages that render their body as an HTML string (dangerouslySetInnerHTML),
 // where a React <CopyEmail> can't be embedded. Mount this once; it delegates
 // clicks on any `.copy-email` element to copy the address with feedback.
+//
+// Those elements are `<a href="mailto:…">` now rather than `<button>`, so the
+// tap that copies also opens a mail composer where there is one — see the note
+// on the anchor in `CopyEmail` below. Nothing here changes for that: the
+// listener is on the document, the delegate does not call `preventDefault`,
+// and the copy is started from inside the same gesture that follows the link.
 export function CopyEmailDelegate() {
   useEffect(() => {
     // What each button said before we started swapping its label, plus the
@@ -76,7 +101,37 @@ export function CopyEmailDelegate() {
   return null;
 }
 
-export function CopyEmail({ className, style }: { className?: string; style?: React.CSSProperties }) {
+/**
+ * The support address: one tap, two routes.
+ *
+ * It was a copy-only `<button>`. The promise it answers — "email us within 7
+ * days of your first payment for a full refund" — asks the reader to send a
+ * message, and a clipboard write is not that: it is the first of three steps
+ * (copy, leave, find a mail app, paste) that a reader has to already know are
+ * coming. So the control is an anchor now, and a tap opens the composer with
+ * the address already in the To: field.
+ *
+ * The copy did not go away, and that is the point rather than a hedge. The
+ * large majority of this product's paid traffic arrives inside Instagram's
+ * in-app browser, where `mailto:` frequently does nothing at all and does it
+ * silently — a reader who taps and sees no composer has been given nothing by
+ * a bare `mailto:`. Here the same tap has already written the address to the
+ * clipboard and the label says so, so the nothing that happens is a nothing
+ * with the address in hand. Both routes, on one gesture, in the order that
+ * costs a working mail client nothing.
+ *
+ * `words` is how a page with a translator hands in its own "copied" and "copy
+ * failed"; /terms and /privacy have none and get the English above.
+ */
+export function CopyEmail({
+  className,
+  style,
+  words,
+}: {
+  className?: string;
+  style?: React.CSSProperties;
+  words?: CopyWords;
+}) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<number | null>(null);
 
@@ -90,20 +145,20 @@ export function CopyEmail({ className, style }: { className?: string; style?: Re
   }
 
   return (
-    <button
+    <a
+      href={SUPPORT_MAILTO}
+      // No `preventDefault`: the composer is the primary route and the copy is
+      // what survives its absence. The write is started from inside the click
+      // handler, so it is still part of the user gesture Safari requires.
       onClick={() => void handleCopy()}
       className={className}
       style={{
-        background: "none",
-        border: "none",
-        padding: 0,
-        cursor: "pointer",
         textDecoration: "underline",
         textUnderlineOffset: 4,
         ...style,
       }}
     >
-      {copyLabel(EMAIL, state)}
-    </button>
+      {copyLabel(EMAIL, state, words)}
+    </a>
   );
 }
