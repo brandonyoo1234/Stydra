@@ -264,6 +264,38 @@ export async function GET(req: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
 
+  /**
+   * Rehearse tonight's run instead of performing it: `?preview=1`.
+   *
+   * This job is the retention engine and until now nothing could ask it what
+   * it was doing. It answers Vercel Cron with a full report — who was skipped
+   * for having nothing due, who the gate held, how many mails and pushes went
+   * out — and that report goes into a runtime log with no reader. The only
+   * other way to see it was to curl the endpoint, which sends real mail to
+   * real students, so in practice the question "is the retention engine
+   * working" had no safe answer on the one deployment where it matters.
+   *
+   * `dryRun` already existed and already suppressed the email half, but it was
+   * spelled "no RESEND_API_KEY" — a property of the environment, not a request
+   * — so production could never take that branch. This is the same rehearsal
+   * with a door on it, behind the same Bearer secret as everything else here.
+   *
+   * It is read-only in every direction, and each of the three has its own
+   * reason to be listed rather than assumed:
+   *   • no email — it folds into `dryRun`, which also skips the
+   *     `last_reminder_sent` mark, so a rehearsal cannot make somebody miss
+   *     tomorrow's real send;
+   *   • no push, and no pruning of dead endpoints (lib/push-send.ts);
+   *   • no fbclid scrub, which is the one write in this route that is not
+   *     about email at all, and the one it would be easiest to forget.
+   *
+   * The answer is in `wouldEmail` and `pushWouldSend`; `sent` and `pushSent`
+   * stay zero because nothing was sent. `scrubbed` is left out of the response
+   * entirely rather than reported as a zero that would read like a scrub that
+   * found nothing.
+   */
+  const preview = new URL(req.url).searchParams.get("preview") === "1";
+
   const admin = adminClient("reminders-cron");
   if (!admin) {
     return Response.json({ error: "SUPABASE_SERVICE_ROLE_KEY not configured" }, { status: 500 });
@@ -278,11 +310,14 @@ export async function GET(req: Request) {
   // for as many days as nobody reads the logs. It costs one round trip and it
   // cannot fail loudly enough to matter; see lib/retention.ts for why it is
   // here at all rather than in `pg_cron`.
-  const scrubbed = await scrubFbclid(admin, "reminders-cron");
+  const scrubbed = preview ? null : await scrubFbclid(admin, "reminders-cron");
 
   const startedAt = Date.now();
   const today = localDateKey();
-  const dryRun = !process.env.RESEND_API_KEY;
+  // Either reason is the same behaviour: build the listing, send nothing,
+  // write nothing. `preview` is a caller asking; the missing key is a
+  // deployment that cannot send even if it wanted to.
+  const dryRun = preview || !process.env.RESEND_API_KEY;
 
   // ── All users (email lives in auth.users) ──
   // Through the paging helper rather than a loop that breaks on error, because
@@ -653,6 +688,12 @@ export async function GET(req: Request) {
   // Not gated on `dryRun`: that flag means "no Resend key, so send no mail",
   // and push is the channel that exists because the mail domain's reputation
   // is spent. Its own switch is whether a VAPID key pair resolves at all.
+  //
+  // `preview` is the one thing that does reach it, and it has to be passed
+  // rather than inferred from `dryRun` for that reason: a deployment with no
+  // Resend key still pushes, every night, and folding the two together would
+  // have silently turned the second channel off on exactly the deployments
+  // that have nothing but it.
   const push = await runPushSends({
     admin,
     today,
@@ -665,9 +706,14 @@ export async function GET(req: Request) {
     studyDays,
     examDays,
     spent: () => outOfTime(startedAt, Date.now()),
+    preview,
   });
 
   return Response.json(
-    dryRun ? { ...stats, ...push, scrubbed, wouldEmail } : { ...stats, ...push, scrubbed },
+    preview
+      ? { preview: true, ...stats, ...push, wouldEmail }
+      : dryRun
+        ? { ...stats, ...push, scrubbed, wouldEmail }
+        : { ...stats, ...push, scrubbed },
   );
 }

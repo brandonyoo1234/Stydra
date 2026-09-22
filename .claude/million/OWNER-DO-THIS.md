@@ -311,6 +311,44 @@ group by p.user_id order by packs, ratings;
 A row with a `first_pack` and no `first_study` is somebody who built material
 and never sat down with it. That is the drop-off the whole of Wave 2 aims at.
 
+### Ask the nightly reminder job what it would do tonight
+
+New, and the first safe way to do this. The daily cron is the retention engine
+and it has never been possible to look at it: it reports in detail to Vercel
+Cron, into a runtime log nobody reads, and the only other way to run it was to
+curl it — which sends real mail to real students. So "is any of this reaching
+anybody" has gone unanswered for the whole life of the feature.
+
+`?preview=1` rehearses tonight's run and performs none of it. No email, no
+push, no `last_reminder_sent`, no pruning of dead push endpoints, and not even
+the `fbclid` scrub. Copy `CRON_SECRET` out of Vercel → Settings → Environment
+Variables (it is already there; you are not creating anything):
+
+```bash
+curl -s -H "Authorization: Bearer PASTE_CRON_SECRET_HERE" \
+  "https://stydra.xyz/api/cron/reminders?preview=1" | python3 -m json.tool
+```
+
+**What to look at, in order.**
+
+- `users` — every account. `withDue` — how many have a card due tonight. If
+  `withDue` is 0 or 1, nothing below it matters and the answer is that the
+  engine has nobody to talk to yet, which is the diagnosis we already have.
+- `wouldEmail` — the list of who would be written to, and which of the three
+  messages each would get (`due`, `activation`, `nopack`). Ids are truncated to
+  eight characters; no addresses appear.
+- `skippedNoDue` vs `held` vs `firstContact` — the first is "nothing is due",
+  the second is the engagement gate holding mail back from a student who went
+  quiet, the third is the one-per-account exemption firing.
+- `pushConfigured` — **true or false is worth knowing on its own.** False means
+  this deployment cannot push at all, and push is the channel that exists
+  because the mail domain's reputation is spent. `pushSubscribed` is how many
+  accounts have ever granted it, and `pushWouldSend` is how many would get one
+  tonight.
+
+Paste the whole thing back to me and I can read the retention engine's state
+without guessing at it, which is not something I have been able to do before.
+
 ---
 
 ## 10. Things to know, no action

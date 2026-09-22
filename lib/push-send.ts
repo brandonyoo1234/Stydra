@@ -235,6 +235,20 @@ export type PushRunInput = {
   /** True when the run has spent its budget; checked before every send. */
   spent: () => boolean;
   now?: Date;
+  /**
+   * Rehearse the run: decide everything, deliver nothing, write nothing.
+   *
+   * The email half has had this since it was written — `dryRun` — but it was
+   * reachable only by *not* configuring Resend, so on the one deployment whose
+   * behaviour anybody wants to know, it could never be asked. Push never had
+   * it at all. See the `?preview=1` note on the cron route for why a job that
+   * cannot be asked what it would do is a job nobody can tell is working.
+   *
+   * What this suppresses is every effect: no `webpush.sendNotification`, no
+   * `notePushSent`, and no `removeSub` — a rehearsal that pruned a dead
+   * endpoint would be a rehearsal that changed the thing it was measuring.
+   */
+  preview?: boolean;
 };
 
 export type PushStats = {
@@ -242,6 +256,16 @@ export type PushStats = {
   pushConfigured: boolean;
   pushSubscribed: number;
   pushSent: number;
+  /**
+   * Subscriptions a `preview` run decided to push to, and 0 on a real one.
+   *
+   * Separate from `pushSent` on purpose. `pushSent` counts deliveries the push
+   * service accepted, and a rehearsal has none — reporting the rehearsal's
+   * answer there would make "nothing went out tonight" and "nothing would go
+   * out tonight" the same number, which is the exact ambiguity `preview`
+   * exists to remove.
+   */
+  pushWouldSend: number;
   pushGone: number;
   pushFailed: number;
   pushDue: number;
@@ -256,6 +280,7 @@ const EMPTY_STATS: PushStats = {
   pushConfigured: false,
   pushSubscribed: 0,
   pushSent: 0,
+  pushWouldSend: 0,
   pushGone: 0,
   pushFailed: 0,
   pushDue: 0,
@@ -326,6 +351,20 @@ export async function runPushSends(input: PushRunInput): Promise<PushStats> {
       username: prof?.username,
       examDays: input.examDays.get(u.id) ?? null,
     });
+
+    // Everything above this line is the decision; everything below it is the
+    // network and the two writes. A rehearsal stops exactly here, having paid
+    // for the dictionary load that builds `payload` — that call reads the
+    // student's own locale and is the one step in this loop that can throw on
+    // a real night, so a rehearsal that skipped it would be rehearsing the
+    // easy part.
+    if (input.preview) {
+      stats.pushWouldSend += subs.length;
+      if (kind === "due") stats.pushDue++;
+      else if (kind === "streak") stats.pushStreak++;
+      else stats.pushNoPack++;
+      continue;
+    }
 
     let delivered = false;
     for (const sub of subs) {
