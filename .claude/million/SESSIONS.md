@@ -874,3 +874,85 @@ The 58-instance tap-target sweep; "fixing" the dormancy gate and the
 `studiedWithin` window; moving the reminder cron's hour (a fixed UTC hour cannot
 be evening everywhere — see Session 11); re-fixing the carrier-NAT demo cap,
 which was already fixed at the source and is what made `carry` dead.
+
+---
+
+## Session 14 — the return channel, and two scanners that were not looking
+
+`10da565`. Gate: tsc 0 · eslint silent · **5296 pass / 0 fail** · build 81/81.
+Three commits, pushed to main.
+
+The thread through all three: **the product's problem is return, not the
+paywall.** 25 of 37 pack-makers built one pack and never came back. Every fix
+here is about reaching them or about not driving them off when they do return.
+
+### What shipped
+
+1. **The reminders switch had no on.** `reminders_enabled` is read by
+   `prefsVerdict`, which gates *both* channels — so the "Study reminders" switch
+   was the master off for email and push while wearing the label of one of them,
+   and nothing anywhere turned push back on, because that needs a permission
+   prompt and a prompt needs a click. One tap of "Not now" on the session
+   summary was permanent. Settings now has the button; `forgetPushDismissed`
+   un-says the no; the hint names both channels. A **button, not a switch** —
+   the browser lets us ask once and only the student can undo a refusal.
+2. **`renotify: true`.** Every reminder shares a tag so they replace instead of
+   stacking, and a tagged replacement without this flag is silent. The first
+   night buzzed; no night after it did.
+3. **`/` showed the sales pitch to paying students.** `auth.getUser()` answers
+   `{data:{user:null}, error}` on failure — the same shape as a stranger — and
+   the page read only `data`. Also deflated the ad denominator:
+   `useFunnelOnce("page_view", loggedIn === false)` counted returning students
+   as fresh landings. Narrowed on purpose to outage **and** `authHint() === "in"`,
+   so a first-timer whose request failed still gets the page traffic is bought for.
+4. **`REMINDER_ACTIVATION_WITHIN_DAYS`.** The 14-day activation window was a
+   constant, so the whole backlog of one-pack accounts was permanently
+   unreachable — reaching them meant a deploy to send an email. Now a dial,
+   feeding **both** one-shot nudges. Documented in REMINDERS-SETUP.md.
+
+### What was checked and found *not* broken
+
+- **A failed send does not burn the one-shot cap.** `last_reminder_sent` is
+  written only inside `if (result === "sent")`. Verified, then pinned with a
+  test, because the mark and the cap are the same column and nothing ever writes
+  it back to null.
+
+### Lessons
+
+1. **`assert` throws on the first failure, so "only X failed" says nothing about
+   the rest.** I proposed generalizing a rule after seeing one screen fail it.
+   Collecting instead of asserting showed **12 of 13 screens fail it** — it was
+   not a generalization, it was a new stricter rule the codebase deliberately
+   does not hold. `isSessionOutage` is coarse on purpose: a banner screen
+   prefers a wrong banner, a redirecting screen uses the stricter
+   `authCheckResult`, because a wrong redirect costs the reader their place.
+   **Measure the population before calling something an outlier.**
+2. **A tripwire firing is not the same as a tripwire being right.**
+   `settings-session-silence` demanded the `data: userData` spelling and
+   reported my shorthand as "not a shape this guard can follow". The tempting
+   fix is renaming a variable until the scanner is happy. It reads both shapes
+   now.
+3. **My own refactor fell through a scanner hole.** `session-outage` only read
+   `useEffect` bodies; moving the read into a `useCallback` for the Retry button
+   hid the guard. It follows callbacks an effect calls now.
+4. **The count argument on `str.replace` manufactures false survivors — again.**
+   `const trimmed = raw.trim();` appears in both window readers; `replace(...,1)`
+   mutated the wrong function and reported SURVIVED. Third time this pattern has
+   cost a re-run. **Check the token is unique before trusting a survivor.**
+5. **`AuthSessionMissingError` carries status 400.** Which is why the name-based
+   and status-based helpers agree about it and disagree about everything else
+   with that status.
+
+### Mutation-tested
+
+9 (landing outage) · 4 (widened scanner, after one genuine SURVIVOR was closed)
+· 6 (activation dial, after one false survivor from the count argument) · 2
+(one-shot cap). **All caught**, every file verified byte-identical afterwards.
+
+### Still open
+
+- The 36 pack-makers were emailed once (2026-09-13, 28 sends). A second send is
+  **unauthorised** — the measure is replies, not sales.
+- `REMINDER_ACTIVATION_WITHIN_DAYS` is built but **not set**. Setting it is an
+  owner action: dry-run with `?preview=1` first, which is read-only and safe.
+  Curling the cron without it **sends real mail**.
