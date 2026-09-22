@@ -26,6 +26,7 @@ import { UNTITLED_PACK } from "@/lib/pack-name";
 import { hitCeiling, proseText } from "@/lib/model-json";
 import { TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "@/lib/pack-stream";
 import { relayTextDeltas } from "@/lib/sse-relay";
+import { logAnthropicUsage } from "@/lib/ai-usage";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -82,15 +83,24 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
 /**
  * How many cards to build, as a line for the user turn.
  *
- * Deliberately not part of the system prompt, though not for a saving that
- * exists today. That block carries `cache_control: ephemeral`, but it is about
- * 2,800 characters — roughly 700 tokens — and Anthropic does not cache a prefix
- * shorter than 1,024 tokens (more on some models), so no cache entry ever forms
- * and every generation pays full price for it. The 2026-09 audit put the whole
- * saving at under $0.002 a pack, so the marker is left in place rather than the
- * prompt padded to reach the minimum. The count stays out anyway because if that
- * prompt ever grows past the minimum, a plan-varying sentence in it would be
- * three cache entries instead of one. The user turn isn't cached either way.
+ * Deliberately not part of the system prompt, though probably not for a saving
+ * that exists today. That block carries `cache_control: ephemeral`, and
+ * Anthropic does not cache a prefix shorter than 1,024 tokens (more on some
+ * models). Measured: TEACHING_GUIDANCE is 2,202 characters and the contract
+ * that follows it 953, so the block is 3,157 — call it 880 tokens — and a
+ * non-English generation appends a further 470-character language instruction
+ * for about 1,010. That is under the minimum on both counts, but only by a few
+ * percent, which is closer than a characters-per-token estimate can resolve. So
+ * this comment no longer asserts that no cache entry ever forms: `cache_read`
+ * is now on every `[usage]` line this route writes, and the provider's own
+ * number settles it either way. See lib/ai-usage.ts.
+ *
+ * Whichever way it falls, the marker stays. If nothing caches, it costs
+ * nothing; if something does, it is already asking for it. The 2026-09 audit
+ * put the whole saving at under $0.002 a pack, which is not worth padding a
+ * prompt to reach. The count stays out anyway because if that prompt ever grows
+ * past the minimum, a plan-varying sentence in it would be three cache entries
+ * instead of one. The user turn isn't cached either way.
  *
  * The wording matters as much as the number. "Exactly 10" on its own produces
  * the first ten ideas in the source, which on a free plan is a pack that covers
@@ -248,11 +258,16 @@ export async function POST(request: Request) {
           // client refuses to make: a title followed by a ceiling hit is bytes,
           // and it is also the student being told generation failed while one
           // of three monthly packs stays spent.
-          const { kept, ceiling } = await relayTextDeltas(
+          const { kept, ceiling, usage, model } = await relayTextDeltas(
             upstream,
             (text) => controller.enqueue(encoder.encode(text)),
             isKeptItem,
           );
+          // The most expensive call this app makes, and until now the only one
+          // whose cost was estimated rather than read. A pack's input is
+          // whatever the student pasted, which is the single number the
+          // economics of the product turn on — see lib/ai-usage.ts.
+          logAnthropicUsage("generate", model, usage);
           // Appended straight onto whatever the ceiling cut in half, which is
           // safe because the client scans for balanced braces and salvages:
           // the half-written object never closes, so it is stepped over and

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { logAnthropicUsage, readUsage } from "@/lib/ai-usage";
 
 /**
  * Turning a failed Anthropic call into something safe to show a student.
@@ -164,6 +165,28 @@ export async function anthropicFetch(
     // has already undone both by the time these bytes are here. No caller reads
     // any other header off an Anthropic response.
     const buf = await res.arrayBuffer();
+    // What the call cost, on the way past. Ten of the twelve Anthropic call
+    // sites in this app are buffered and come through here, so this one read
+    // covers all of them — see lib/ai-usage.ts for why it is a log line and
+    // not a column. Only on a success: a 4xx body is an error object with no
+    // `usage`, and `readUsage` answers null for it anyway.
+    //
+    // Inside the try that already owns this path, and after the bytes are in
+    // hand, so a malformed body cannot cost the caller its response — the
+    // parse is wrapped rather than trusted because this body is the provider's
+    // and `content-type` is only a claim about it.
+    if (res.ok) {
+      try {
+        const parsed: unknown = JSON.parse(new TextDecoder().decode(buf));
+        const model =
+          typeof parsed === "object" && parsed !== null && typeof (parsed as { model?: unknown }).model === "string"
+            ? (parsed as { model: string }).model
+            : null;
+        logAnthropicUsage(route, model, readUsage(parsed));
+      } catch {
+        // Not JSON, or not the shape we expected. Nothing to report.
+      }
+    }
     return new Response(buf, {
       status: res.status,
       headers: { "content-type": res.headers.get("content-type") ?? "application/json" },

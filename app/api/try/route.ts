@@ -46,6 +46,7 @@ import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
 import { adminClient } from "@/lib/supabase-admin";
 import { TRY_MAX_CHARS, demoExcerpt, demoTooShort } from "@/lib/demo-limits";
 import { relayTextDeltas } from "@/lib/sse-relay";
+import { logAnthropicUsage } from "@/lib/ai-usage";
 import { isKeptItem } from "@/lib/pack-stream";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
@@ -277,6 +278,17 @@ export async function POST(request: Request) {
           {
             type: "text",
             text: `${DEMO_SYSTEM}${langInstruction ? `\n\n${langInstruction}` : ""}`,
+            // Almost certainly inert, and kept anyway. DEMO_SYSTEM is 1,601
+            // characters — on the order of 450 tokens, and about 580 with a
+            // language instruction appended — against a 1,024-token minimum
+            // cacheable prefix, so there is most likely no entry here to read.
+            // Unlike /api/generate's block, which sits just under the line,
+            // this one is not close to it. It is left in place because a marker
+            // on a prompt too short to cache costs nothing, and because the
+            // prompt is the thing likely to grow. What nobody should do is
+            // budget a saving from it: `cache_read` on this route's `[usage]`
+            // line is what would show one, and see lib/ai-usage.ts for why that
+            // field is on the line at all.
             cache_control: { type: "ephemeral" },
           },
         ],
@@ -341,7 +353,7 @@ export async function POST(request: Request) {
         // and it accepts exactly what the browser's `coerceCard` will keep —
         // so `kept` is false on precisely the streams the page answers with
         // "that didn't work, please try again".
-        const { kept } = await relayTextDeltas(
+        const { kept, usage, model } = await relayTextDeltas(
           upstream,
           (text) => {
             try {
@@ -353,6 +365,10 @@ export async function POST(request: Request) {
           },
           isKeptItem,
         );
+        // What the demo cost, once, on the way out. The whole economics of this
+        // route is one assumption — how much a stranger pastes — and this is
+        // the only place that ever knows. lib/ai-usage.ts has the rest.
+        logAnthropicUsage("try", model, usage);
         // Released, not refunded, and the difference is the whole of the old
         // objection here. "Refund me when the output was empty" *is* the lever
         // an abuser pulls, because a refund deletes the row and the row is

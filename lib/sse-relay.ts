@@ -19,6 +19,7 @@
  * Here it is a function that takes a reader and returns what happened.
  */
 import { readWithStallDeadline } from "@/lib/fetch-deadline";
+import { mergeUsage, readUsage, type AnthropicUsage } from "@/lib/ai-usage";
 import { hitCeiling } from "@/lib/model-json";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 
@@ -37,6 +38,26 @@ export type RelayResult = {
    * simply never ends.
    */
   ceiling: boolean;
+  /**
+   * What the call cost, if the provider said.
+   *
+   * Returned rather than logged, because this file's whole point is that it is
+   * a function which takes a reader and reports what happened — a `console.log`
+   * in here would be the one thing about a stream that a test cannot assert on
+   * without capturing stdout. The two streaming routes log it; see
+   * lib/ai-usage.ts for why anything logs it at all.
+   *
+   * Null on a stream that carried no usage frame, which is what an upstream
+   * that died before `message_start` looks like.
+   */
+  usage: AnthropicUsage | null;
+  /**
+   * The model id the provider actually answered with, off `message_start`.
+   *
+   * Not the one we asked for: an alias like `claude-sonnet-5` resolves to a
+   * dated snapshot, and a cost line naming the alias cannot be priced later.
+   */
+  model: string | null;
 };
 
 /**
@@ -63,6 +84,8 @@ export async function relayTextDeltas(
   let sseBuf = "";
   let kept = false;
   let ceiling = false;
+  let usage: AnthropicUsage | null = null;
+  let model: string | null = null;
   const scan = keeps
     ? createJsonObjectStream((obj) => {
         if (keeps(obj)) kept = true;
@@ -94,8 +117,17 @@ export async function relayTextDeltas(
           ) {
             emit(evt.delta.text);
             if (scan && !kept) scan.push(evt.delta.text);
-          } else if (evt.type === "message_delta" && hitCeiling(evt.delta)) {
-            ceiling = true;
+          } else if (evt.type === "message_delta") {
+            if (hitCeiling(evt.delta)) ceiling = true;
+            // `message_delta` restates `output_tokens` as the answer grows, so
+            // the last one seen is the true total — `mergeUsage` lets it win
+            // without erasing the input counts `message_start` carried.
+            usage = mergeUsage(usage, readUsage(evt));
+          } else if (evt.type === "message_start") {
+            // The only frame that carries input and cache counts, and the only
+            // one that names the snapshot the alias resolved to.
+            usage = mergeUsage(usage, readUsage(evt.message));
+            if (typeof evt.message?.model === "string") model = evt.message.model;
           }
         } catch {
           // ignore non-JSON keepalive lines
@@ -114,5 +146,5 @@ export async function relayTextDeltas(
   // student is holding.
   if (scan && !kept) scan.flush();
 
-  return { kept, ceiling };
+  return { kept, ceiling, usage, model };
 }

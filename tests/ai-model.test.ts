@@ -27,33 +27,51 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AI_GENERATE_MODEL, AI_MODEL } from "../lib/ai-error";
-import { sources } from "./source-scan";
+import { closeParen, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /** The two names a `model:` field is allowed to be given. */
 const NAMES = ["AI_MODEL", "AI_GENERATE_MODEL"];
 
 /**
- * Every `model:` field in the tree, as [where, what it was given].
+ * Every `model:` field in the tree that is part of a request, as [where, what
+ * it was given].
  *
- * `model:` is unambiguous here — the only `model` in the app that isn't part of
- * the word "model-json" or a sentence of English prose is the field of an
- * Anthropic request body. Comments come out first, because two files say "the
- * whole model:" in a docblock and a guard that counts those is a guard that
- * reports call sites nobody can edit.
+ * Comments come out first, because two files say "the whole model:" in a
+ * docblock and a guard that counts those is a guard that reports call sites
+ * nobody can edit. That used to be the whole filter, on the reasoning that the
+ * only `model` in the app outside prose was the field of an Anthropic request
+ * body. It isn't any more: lib/ai-usage.ts and lib/sse-relay.ts carry the model
+ * id *back* from a call, as `model: string | null`, and a scan that reports a
+ * type annotation as a call site fails a rule about spending money over a piece
+ * of punctuation that cannot spend any.
+ *
+ * So the filter is the shape of a request instead: every one of the twelve is a
+ * line inside a `body: JSON.stringify({…})`, which is also the shape a
+ * thirteenth arrives in, because a new route is written by copying an old one.
+ * A `model:` that means something else has to be outside that call to escape,
+ * and a `model:` that is a request cannot be.
  *
  * The value runs to whatever ends it — a comma, a closing brace or paren, or
  * the end of the line. Not just the comma: `{ model: AI_MODEL }` is a perfectly
  * ordinary way to write the last property of an object, and reading `AI_MODEL }`
  * as the name would fail the rule below over a piece of punctuation. Every one
- * of these is one short line inside a `JSON.stringify({…})`, and a value that
- * stopped being one is a value this should report rather than quietly accept.
+ * of these is one short line, and a value that stopped being one is a value
+ * this should report rather than quietly accept.
  */
 function modelFields(files: Iterable<[string, string]> = sources()): [string, string][] {
   const found: [string, string][] = [];
   for (const [file, source] of files) {
     const code = withoutComments(source);
+    // The spans a request body occupies. Overlapping rather than merged, so a
+    // `model:` inside a nested stringify is still counted exactly once below.
+    const bodies: [number, number][] = [];
+    for (const m of code.matchAll(/JSON\.stringify\(/g)) {
+      const open = m.index + m[0].length - 1;
+      bodies.push([open, closeParen(code, open)]);
+    }
     for (const m of code.matchAll(/\bmodel\s*:\s*([^,\n})]*)/g)) {
+      if (!bodies.some(([from, to]) => m.index > from && m.index < to)) continue;
       found.push([file, m[1].trim()]);
     }
   }
@@ -140,6 +158,11 @@ test("a model spelled at the call site is found however it is written", () => {
     // made the first version of this scan report two library files.
     ["d.ts", `/** These two functions are the whole model: one invite each. */\nexport const x = 1;`],
     ["e.ts", `body: JSON.stringify({ model: AI_MODEL, max_tokens: 1 })`],
+    // Nor is a field that carries the id back out of a call. These two are the
+    // shapes lib/sse-relay.ts and lib/ai-usage.ts added, and reporting them
+    // failed the money rule over a type.
+    ["f.ts", `export type RelayResult = { model: string | null };`],
+    ["g.ts", `export function log(route: string, model: string | null | undefined) {}`],
   ];
   assert.deepEqual(modelFields(fixture), [
     ["a.ts", `"claude-haiku-4-5-20251001"`],

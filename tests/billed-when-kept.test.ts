@@ -265,6 +265,21 @@ test("a relay with no rule to apply charges nobody", async () => {
   assert.equal(r.kept, false);
 });
 
+/**
+ * The names a route takes off `relayTextDeltas`.
+ *
+ * Read as a set rather than matched as a fixed arity, which the two assertions
+ * below used to do — `const { kept, ceiling } = await relayTextDeltas` was
+ * written into a regex, so adding a third field to `RelayResult` failed a rule
+ * about billing that the third field could not affect. What both of them
+ * actually need to know is whether the name their guard branches on came from
+ * the relay or from somewhere else, and that is a membership question.
+ */
+function relayFields(route: string): string[] {
+  const m = /const \{([^}]*)\} = await relayTextDeltas/.exec(route);
+  return m ? m[1].split(",").map((n) => n.trim()).filter(Boolean) : [];
+}
+
 test("the route undoes the pack on the relay's answer, and asks it the shared question", () => {
   // PREMISE CHANGED, deliberately: this used to read `await refundRateLimit`.
   // The rule it held — the student is not charged a pack for a stream that
@@ -282,9 +297,8 @@ test("the route undoes the pack on the relay's answer, and asks it the shared qu
   assert.match(route, /relayTextDeltas\(\s*upstream,[\s\S]*?isKeptItem,/, "the route stopped asking the shared question");
   const guard = /if \(!(\w+)\) await voidRateLimit/.exec(route);
   assert.ok(guard, "the streaming path stopped taking back the pack it never delivered");
-  assert.match(
-    route,
-    new RegExp(`const \\{ ${guard[1]}, \\w+ \\} = await relayTextDeltas`),
+  assert.ok(
+    relayFields(route).includes(guard[1]),
     "the undo is decided on something other than what the relay read",
   );
   assert.doesNotMatch(
@@ -358,9 +372,8 @@ test("the demo releases the visitor's pack on the same answer, and does not refu
   // runtime saying the stream was cancelled while there was still pack to send.
   const guard = /if \(!(\w+) \|\| (\w+)\) await releaseDemo/.exec(route);
   assert.ok(guard, "the demo stopped releasing a pack that was never written or never delivered");
-  assert.match(
-    route,
-    new RegExp(`const \\{ ${guard[1]} \\} = await relayTextDeltas`),
+  assert.ok(
+    relayFields(route).includes(guard[1]),
     "the release is decided on something other than what the relay read",
   );
   assert.match(
