@@ -231,13 +231,15 @@ test("a new subscription reports exactly one purchase", async () => {
   assert.equal(metaCalls.length, 1, "Meta heard about it a number of times that isn't one");
   const data = (metaCalls[0].data as Record<string, unknown>[])[0];
   assert.equal(data.event_name, "Purchase");
-  // 5.59, not 7.99. The premise changed with the code: every checkout this app
-  // opens carries LAUNCH30, so the list price is what nobody pays, and
+  // 13.99, not 19.99. The premise changed with the code: every checkout this
+  // app opens carries LAUNCH30, so the list price is what nobody pays, and
   // reporting it made ROAS read 43% high on the only month a new campaign has
-  // to decide on. This is 30% off 799 cents, rounded where Lemon Squeezy
+  // to decide on. This is 30% off 1999 cents, rounded where Lemon Squeezy
   // rounds — the same figure /upgrade prints. Typed rather than recomputed on
   // purpose: a test that re-runs the arithmetic it is checking asserts nothing.
-  assert.equal((data.custom_data as Record<string, unknown>).value, 5.59, "the price came from somewhere else");
+  // It was 5.59 against a $7.99 Pro; the economics audit raised the list price
+  // and this number moves with it by hand, which is the point of typing it.
+  assert.equal((data.custom_data as Record<string, unknown>).value, 13.99, "the price came from somewhere else");
   assert.equal((data.custom_data as Record<string, unknown>).currency, "USD");
   assert.equal(data.event_id, purchaseEventId(SUBSCRIPTION, "subscription_created"));
 
@@ -571,8 +573,8 @@ test("a purchase row that can't be written doesn't cost the 200 either", async (
   assert.equal(rows.length, 0);
   assert.equal(metaCalls.length, 1, "our table being absent stopped the report that isn't ours");
   const data = (metaCalls[0].data as Record<string, unknown>[])[0];
-  // 30% off 2499 cents. See the note on the Pro figure above.
-  assert.equal((data.custom_data as Record<string, unknown>).value, 17.49, "the Max price came from somewhere else");
+  // 30% off 3999 cents. See the note on the Pro figure above.
+  assert.equal((data.custom_data as Record<string, unknown>).value, 27.99, "the Max price came from somewhere else");
 });
 
 // ── Where it is wired ──────────────────────────────────────────────────────

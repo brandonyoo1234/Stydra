@@ -952,7 +952,7 @@ export default function SettingsPage() {
                   the button can state the first payment and this block can name
                   the recurring price underneath it. Here there are two plans
                   side by side and this block can only name one — quoting Pro's
-                  $7.99 under a Max button that just said $17.49 is worse than
+                  $19.99 under a Max button that just said $27.99 is worse than
                   the silence it replaces. So the buttons keep the recurring
                   price, which is true of every month but the first, and this
                   says the first month is discounted before the reader meets the

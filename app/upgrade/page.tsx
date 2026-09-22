@@ -426,7 +426,7 @@ export default function UpgradePage() {
   //
   // And it says the amount, not just the percentage. "30% off" is arithmetic
   // handed to the reader on the screen where they are deciding, in a currency
-  // most of them do not think in; "$5.59" is the same fact already worked out,
+  // most of them do not think in; "$13.99" is the same fact already worked out,
   // and it is the strongest true sentence this product owns. The number is
   // computed here from the two tables that decide it — PRICE_USD and
   // DISCOUNT_PERCENT — and reaches the sentence through a hole, because a
@@ -593,8 +593,8 @@ export default function UpgradePage() {
 
               Which is why it takes `proPrice` and not the monthly label: the
               billing toggle moves what the Pro card charges a month, and an
-              anchor pinned to the monthly figure would argue $7.99 against a
-              card reading $5.00 on the same screen. The sentence that compares
+              anchor pinned to the monthly figure would argue $19.99 against a
+              card reading $12.50 on the same screen. The sentence that compares
               the price to an hour of tutoring should compare the price the
               reader is actually looking at — and when they are looking at the
               year, that is the smaller, better number. What the year really

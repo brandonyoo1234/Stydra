@@ -171,12 +171,17 @@ test("the free tier is the base the rest scale from", () => {
 
 test("only routes with a stated reason set their paid ceilings by hand", () => {
   // An override is a claim that the default scaling is wrong for the route, and
-  // an override added without a reason is a number nobody will revisit. Two
-  // reasons exist: youtube is bounded by Supadata's shared transcript quota,
-  // and extract's free base was cut to 10 (risk#12) without cutting what
-  // subscribers already had.
+  // an override added without a reason is a number nobody will revisit. One
+  // reason is left: youtube is bounded by Supadata's shared transcript quota,
+  // which is somebody else's plan rather than our margin.
+  //
+  // `extract` used to be the second. Its override held subscribers at 90/240
+  // when the free base was cut to 10; the economics audit cut those to 30/80,
+  // which is FAIR_USE_HEADROOM applied to the base — so the override stopped
+  // claiming anything and was deleted rather than left restating the default.
+  // If it comes back, it needs a reason of its own again.
   const overridden = routes.filter((r) => LIMITS[r].paidPerMonth);
-  assert.deepEqual(overridden, ["extract", "youtube"]);
+  assert.deepEqual(overridden, ["youtube"]);
   // Supadata's allowance is shared, so Max doesn't get the full 8× Pro's base.
   assert.ok(
     fairUseCap("youtube", "max") / fairUseCap("youtube", "pro") <

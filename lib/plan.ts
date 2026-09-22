@@ -382,14 +382,14 @@ const PLAN_NAME: Record<Plan, string> = { free: "Free", pro: "Pro", max: "Max" }
  * — and it already has its own line in every contract row below.
  *
  * A number rather than a string because the notation is not one thing. Every
- * locale writes the same amount its own way — "$7.99", "7,99 $", "US$ 7,99" —
+ * locale writes the same amount its own way — "$19.99", "19,99 $", "US$ 19,99"
  * and that is a translator's call, not this file's. What is not a translator's
  * call is the amount, and that is what lives here.
  */
 export const PRICE_USD: Record<Plan, number> = {
   free: 0,
-  pro: 7.99,
-  max: 24.99,
+  pro: 19.99,
+  max: 39.99,
 };
 
 /**
@@ -404,7 +404,7 @@ export const PRICE_USD: Record<Plan, number> = {
  * in lib/checkout.ts is, because a price with no variant behind it is a button
  * that 404s. This is the amount; that is whether it is for sale.
  */
-export const PRICE_YEARLY_USD = 59.99;
+export const PRICE_YEARLY_USD = 149.99;
 
 /**
  * What the year works out at per month, and what it saves against paying by

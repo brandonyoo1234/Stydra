@@ -2389,7 +2389,7 @@ export default function TryPage() {
                     a literal, in any of the ten languages.
 
                     It says what Pro *is*, not when it triggers. It used to
-                    read "Pro is $7.99 a month if you outgrow it", which is an
+                    read "Pro is $19.99 a month if you outgrow it", which is an
                     argument for not paying: it names no capability, and a
                     student who never reaches three packs a month is being told
                     they will never need it. Nothing else on this page fills

@@ -123,8 +123,8 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
               )}
               {/* Max appears only on a wall that asks for Max — the podcast
                   one. A Pro wall used to offer it underneath as a ghost
-                  button, which put a $24.99 tier in front of somebody who had
-                  been stopped by a $7.99 feature and asked them to choose
+                  button, which put a $39.99 tier in front of somebody who had
+                  been stopped by a $19.99 feature and asked them to choose
                   before they could carry on. /upgrade is where the three plans
                   are compared; a wall asks for the one plan that opens the
                   door in front of it. */}

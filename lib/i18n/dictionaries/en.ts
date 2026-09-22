@@ -42,7 +42,7 @@ const en = {
     // app, and every other upgrade button already states what it costs —
     // hiding it only here read as having something to hide. Amounts are held
     // to PRICE_USD by tests/price-truth.test.ts in every locale.
-    upgradePro: "Upgrade to Pro — $7.99/mo",
+    upgradePro: "Upgrade to Pro — $19.99/mo",
     // The same button, when the checkout link carries a discount code: it
     // quotes what the form will actually charge on the first payment instead of
     // the list price the reader would otherwise be surprised out of. {first} is
@@ -50,7 +50,7 @@ const en = {
     // typed — and when DISCOUNT_PERCENT is 0 the caller falls back to the line
     // above, so this key simply stops being rendered rather than lying.
     upgradeProFirst: "Upgrade to Pro — {first} first month",
-    upgradeMax: "Upgrade to Max — $24.99/mo",
+    upgradeMax: "Upgrade to Max — $39.99/mo",
     send: "Send",
     examDate: "Exam date",
     packTitle: "Pack title",
@@ -99,7 +99,7 @@ const en = {
       other: "You’ve built {count} packs — you’re in a groove",
     },
     body: "Pro builds {cards} flashcards from the same notes, takes the monthly cap off the AI tutor and adds deep-dive articles — everything to study faster.",
-    cta: "Upgrade to Pro — $7.99/mo",
+    cta: "Upgrade to Pro — $19.99/mo",
     ctaFirst: "Upgrade to Pro — {first} first month",
     later: "Maybe later",
     lastFreePack: "This is your last free pack this month.",
@@ -328,8 +328,8 @@ const en = {
       forever: "forever",
       perMonth: "/ month",
       priceFree: "$0",
-      pricePro: "$7.99",
-      priceMax: "$24.99",
+      pricePro: "$19.99",
+      priceMax: "$39.99",
       riskTitle: "Try it risk-free.",
       riskBody: "Not for you? Email us within 7 days of your first payment for a full refund. Cancel any time from your account — your plan runs to the end of the period you’ve paid for.",
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
@@ -971,8 +971,8 @@ const en = {
     proPlan: "Pro plan",
     maxPlan: "Max plan",
     upgradeBlurb: "Upgrade to unlock more packs, flashcards, deep dives and priority AI.",
-    upgradePro: "Upgrade to Pro — $7.99/mo",
-    upgradeMax: "Upgrade to Max — $24.99/mo",
+    upgradePro: "Upgrade to Pro — $19.99/mo",
+    upgradeMax: "Upgrade to Max — $39.99/mo",
     onPro: "You’re on Pro. Switch to Max, update your card, or cancel from your billing portal — plan changes are prorated automatically.",
     onMax: "You’re on Max — every feature unlocked. Manage your card or cancel anytime from your billing portal.",
     manageBilling: "Manage billing",
@@ -1219,9 +1219,9 @@ const en = {
     isFeature: "{feature} is a {plan} feature",
     switchMax: "Switch to Max — prorated",
     proPortalBlurb: "You’re on Pro, so don’t buy a second subscription — open your customer portal, choose “Change plan” and pick Max. The unused part of your Pro month is credited automatically.",
-    upgradePro: "Upgrade to Pro — $7.99/mo",
+    upgradePro: "Upgrade to Pro — $19.99/mo",
     upgradeProFirst: "Upgrade to Pro — {first} first month",
-    upgradeMax: "Upgrade to Max — $24.99/mo",
+    upgradeMax: "Upgrade to Max — $39.99/mo",
     upgradeMaxFirst: "Upgrade to Max — {first} first month",
     backToHome: "Back to home",
   },
@@ -1331,8 +1331,8 @@ const en = {
     upgradePlan: "Upgrade your plan",
     goMaxSub: "Switch from your customer portal — the unused part of your Pro month is credited automatically.",
     upgradePlanSub: "Get more packs, flashcards, deep dives and priority AI.",
-    upgradePro: "Upgrade to Pro — $7.99/mo",
-    upgradeMax: "Upgrade to Max — $24.99/mo",
+    upgradePro: "Upgrade to Pro — $19.99/mo",
+    upgradeMax: "Upgrade to Max — $39.99/mo",
     switchMax: "Switch to Max — prorated",
     manageSub: "Manage subscription",
     signOut: "Sign out",

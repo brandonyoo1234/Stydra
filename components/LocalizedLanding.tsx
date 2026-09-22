@@ -714,7 +714,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
       {/*
         A real footer, where there was a language nav and a copyright line.
 
-        This page sells: it renders the three-plan table with a live $7.99 and
+        This page sells: it renders the three-plan table with a live $19.99 and
         a "Get Pro" button that opens the signup half of the checkout. It did
         that with no Terms link, no Privacy link, no way to reach a person and
         no `<footer>` element on the document at all — and it is nine pages,

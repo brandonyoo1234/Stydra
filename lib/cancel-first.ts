@@ -56,7 +56,7 @@ import { planRank } from "@/lib/plan";
  *
  * The direction is chosen rather than inherited. Being wrong towards the
  * warning shows a free student a sentence that begins "if you have one" and
- * costs them a line of text; being wrong away from it charges somebody $24.99 a
+ * costs them a line of text; being wrong away from it charges somebody $39.99 a
  * month for an account that no longer exists, with the cancel button deleted.
  * The sentence is written to be true under both, which is what lets one line
  * cover a certainty and an uncertainty at once — it states what the deletion

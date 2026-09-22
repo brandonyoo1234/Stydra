@@ -670,7 +670,7 @@ export default function SolvePage() {
 
         {/* A spent quota is amber and `status`; a failure is red and `alert`.
             Both refusals used to share the red box, so the screen that asks a
-            student for $7.99 looked exactly like the screen that tells them
+            student for $19.99 looked exactly like the screen that tells them
             the photo wouldn't upload, and a screen reader announced the offer
             as a failure. Both branches of `upsell` are quotas — free out of
             its five, Pro out of its forty — so both are amber. */}

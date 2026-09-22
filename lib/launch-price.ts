@@ -6,9 +6,9 @@ import { PRICE_USD } from "./plan";
  *
  * The public pricing cards and the in-app upgrade page both print what the
  * launch code takes off the first month. The amount is not a dictionary's to
- * state — it is PRICE_USD times DISCOUNT_PERCENT, and "5.59" typed into ten
+ * state — it is PRICE_USD times DISCOUNT_PERCENT, and "13.99" typed into ten
  * languages is wrong on the morning either table moves. So this keeps the label
- * the translator wrote ("$7.99", "7,99 $", "US$ 7,99") and swaps only the
+ * the translator wrote ("$19.99", "19,99 $", "US$ 19,99") and swaps only the
  * numeral inside it for the discounted amount, in the decimal mark that label
  * already uses.
  *

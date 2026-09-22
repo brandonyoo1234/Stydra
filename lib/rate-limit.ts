@@ -120,10 +120,19 @@ export const LIMITS: Record<RouteName, Limit> = {
   podcast: { perMinute: 3, perMonth: 30 }, // now free browser voice — only Haiku script cost
   solve: { perMinute: 4, perMonth: 40 }, // photo solver (Haiku vision)
   // Vision extraction: photos of notes and scanned PDFs. Only charged when the
-  // cheap text-layer path fails, but a 40-page scan is many image tokens. Free
-  // gets 10, which three packs a month rarely need; paid ceilings are set by
-  // hand so lowering the free base didn't take extractions from subscribers.
-  extract: { perMinute: 3, perMonth: 10, paidPerMonth: { pro: 90, max: 240 } },
+  // cheap text-layer path fails, but a 40-page scan is many image tokens, and
+  // the ceiling was the largest single line of unbudgeted tail risk we had —
+  // Pro 90 scans is $8.10 of vision against $7.09 of net revenue, i.e. one
+  // subscriber could be underwater on this route alone.
+  //
+  // It used to carry `paidPerMonth: { pro: 90, max: 240 }`. That override was
+  // added when the free base was cut to 10, to keep subscribers where they
+  // already were — 9× and 24× the base rather than the 3×/8× everything else
+  // gets. Cutting it to a defensible 30/80 lands exactly on FAIR_USE_HEADROOM,
+  // so the override has no job left and is gone rather than restated: 30
+  // scanned PDFs a month is one a day, which no student does, and the number
+  // is now derived from the same table as every other route's.
+  extract: { perMinute: 3, perMonth: 10 },
   // .docx/.pptx text extraction. Costs no model tokens — this is a burst guard
   // only. Unzipping and parsing a 25 MB archive is real function time, and the
   // route had no limit at all, so one signed-in account looping uploads could
@@ -137,8 +146,21 @@ export const LIMITS: Record<RouteName, Limit> = {
   "quiz-explain": { perMinute: 15, perMonth: 600 },
   // One call per pack per exam. Nobody legitimately plans 60 exams a month.
   "study-plan": { perMinute: 3, perMonth: 60 },
-  chat: { perMinute: 10, perMonth: 300 }, // AI tutor (Haiku — cheap, chatty)
-  grade: { perMinute: 30, perMonth: 2000 }, // recall-mode answer grading (Haiku, one call per card)
+  // AI tutor (Haiku — cheap per turn, and the only route with no natural end).
+  // 150/month is 450 turns for Pro and 1,200 for Max: 15 a day and 40 a day.
+  // It was 300, which is 900 and 2,400 — $17.10 and $45.60 of tail risk
+  // against $7.09 and $23.24 of net revenue, so Max was underwater on this one
+  // route. Chat is called "the headline Pro feature" at app/api/chat/route.ts,
+  // so this is the first ceiling to revisit if a real power user ever appears
+  // — but nobody has come close, and an unreachable ceiling that bankrupts us
+  // in the one case it is reached is not a feature.
+  chat: { perMinute: 10, perMonth: 150 },
+  // Recall-mode answer grading (Haiku, one call per card). 400/month is 13
+  // graded cards a day, which is above a real study session and well above
+  // anything measured. It was 2,000 — 6,000 cards for Pro and 16,000 for Max,
+  // $12.00 and $32.00 of grading against $7.09 and $23.24 of net revenue.
+  // Nothing about grading justified eight times the headroom of generating.
+  grade: { perMinute: 30, perMonth: 400 },
   // Transcript fetches. Costs no Anthropic tokens but burns the Supadata quota,
   // which is a third-party plan with its own hard ceiling — running it dry
   // breaks YouTube import for everyone, not just the user who did it. So its
@@ -806,7 +828,7 @@ export async function enforceGenerateQuota(
     (_plan, quota) => ({
       // The wait, before the offer. A monthly quota with no date on it reads
       // as a wall, and the reader's next move is to decide whether this app is
-      // worth $7.99 — which is the wrong question to be asked by a refusal
+      // worth $19.99 — which is the wrong question to be asked by a refusal
       // that expires. The podcast quota above has said so all along; this one
       // was the only monthly cap in the app that didn't.
       //
@@ -912,8 +934,8 @@ export type GatedFeature = "deepdive" | "podcast";
  * The plan each feature is sold on — it has to match what the UI shows.
  * /podcast puts up an UpgradeWall at `plan !== "max"` and Max is priced on
  * audio recaps being exclusive to it, so a free/paid split isn't the gate:
- * it let a Pro subscriber call the route directly and take the $24.99
- * feature on a $7.99 plan.
+ * it let a Pro subscriber call the route directly and take the $39.99
+ * feature on a $19.99 plan.
  */
 const FEATURE_PLAN: Record<GatedFeature, "pro" | "max"> = {
   deepdive: "pro",
