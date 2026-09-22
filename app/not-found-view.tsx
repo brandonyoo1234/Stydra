@@ -29,10 +29,14 @@ export default function NotFoundView() {
       <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: "var(--prose)" }}>
         {t("notFound.body")}
       </p>
+      {/* `min-h-11` on both: `px-5 py-2.5` alone renders 39px, measured on the
+          deployed page at 375px. A 404 is reached by accident, from a link
+          somebody else wrote, more often than any screen in the app is reached
+          on purpose — and a dead `/share/` link lands here. */}
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Link
           href="/"
-          className="btn-glow px-5 py-2.5 text-sm"
+          className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm"
         >
           {t("common.backHome")}
         </Link>
@@ -43,7 +47,7 @@ export default function NotFoundView() {
             asked for. The button beside it goes home for everyone. */}
         <Link
           href="/dashboard"
-          className="btn-ghost px-5 py-2.5 text-sm"
+          className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm"
         >
           {t("notFound.myPacks")}
         </Link>
