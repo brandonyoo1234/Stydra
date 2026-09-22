@@ -14,20 +14,19 @@ import { fetchWithDeadline, UPLOAD_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { useSingleFlight } from "@/lib/single-flight";
 import { useLatestRun } from "@/lib/latest-run";
-import { encodeTargetMime, imageFormats, readImagePayload } from "@/lib/image-mime";
-import { formatMb, overImageBudget } from "@/lib/upload-limits";
+import { imageFormats, readImagePayload } from "@/lib/image-mime";
+import { base64Bytes, formatMb, overImageBudget } from "@/lib/upload-limits";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
+import { fileDataUrl, redrawDataUrl } from "@/lib/photo-downscale";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { clearSolve, readSolve, saveSolve } from "@/lib/solve-store";
 import { Icon } from "@/components/Icon";
 
-
-const MAX_DIMENSION = 1600; // px — resize huge camera shots before sending
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -59,81 +58,40 @@ function plain(text: string): string {
 }
 
 /**
- * Convert any image file to a base64 string and the media type that string
- * actually is, via canvas.
+ * The photo to send, and the media type it actually is.
  *
- * Both halves of that come from lib/image-mime.ts, and the second half is the
- * one that was wrong: the format handed to `toDataURL` is a request the browser
- * may decline, so the answer has to be read back off the result. See that file.
+ * Both halves come from lib/photo-downscale.ts and lib/image-mime.ts now, and
+ * this screen is where the first of those was written: it redrew every photo
+ * through a canvas at 1600px, and /try and /upload — the two screens a bought
+ * click actually lands on — did not. One redraw, one number, three screens.
+ *
+ * What is new here is the last resort becoming a comparison rather than an
+ * error path. The canvas answers a *request* for a format, not an instruction
+ * (see lib/image-mime.ts for what that cost), and a lossless re-encode of a
+ * 900 KB PNG screenshot at 1600px is five megabytes of PNG — heavier than the
+ * file it replaced, over the cap, and answered with a sentence telling the
+ * student to crop a photo that was never too big. So the redraw has to win on
+ * its merits: if it came out bigger than what they picked, what they picked is
+ * what goes.
  */
 async function prepareImage(file: File): Promise<{ base64: string; mimeType: string }> {
-  const outMime = encodeTargetMime(file.type);
+  const redrawn = readImagePayload(await redrawDataUrl(file));
+  // `file.size` is the original's bytes and `base64Bytes` is the redraw's, so
+  // the two are comparable without reading the file at all in the ordinary
+  // case — which is every phone photograph.
+  if (redrawn && base64Bytes(redrawn.base64) <= file.size) return redrawn;
 
-  return new Promise((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file);
-    const img = document.createElement("img");
-
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl);
-      const canvas = document.createElement("canvas");
-
-      // Downscale if wider/taller than MAX_DIMENSION
-      let { naturalWidth: w, naturalHeight: h } = img;
-      if (w > MAX_DIMENSION || h > MAX_DIMENSION) {
-        if (w >= h) { h = Math.round((h / w) * MAX_DIMENSION); w = MAX_DIMENSION; }
-        else        { w = Math.round((w / h) * MAX_DIMENSION); h = MAX_DIMENSION; }
-      }
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      // Asserted non-null until now. A throw in here belongs to the load event,
-      // not to the promise, so it would settle nothing: `handleFile` would wait
-      // on this upload for as long as the page stayed open.
-      if (!ctx) {
-        reject(new Error("Could not read image file"));
-        return;
-      }
-
-      // JPEG has no alpha channel, so transparent pixels encode as black. A
-      // screenshot cropped to a transparent background would reach the model as
-      // a black rectangle; on paper it is white.
-      if (outMime === "image/jpeg") {
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, w, h);
-      }
-      ctx.drawImage(img, 0, 0, w, h);
-
-      const payload = readImagePayload(canvas.toDataURL(outMime, 0.92));
-      if (!payload) {
-        reject(new Error("Could not read image file"));
-        return;
-      }
-      resolve(payload);
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-      // Last resort: pass the raw file through, as whatever it says it is. This
-      // used to label every one of them image/jpeg, so a format the browser
-      // couldn't even decode went to the API claiming to be a photo — spending
-      // a round trip to earn an error about our upstream instead of a sentence
-      // about the file. If it isn't a format the API takes, say so here.
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const payload = readImagePayload(e.target?.result);
-        if (!payload) {
-          reject(new Error("Could not read image file"));
-          return;
-        }
-        resolve(payload);
-      };
-      reader.onerror = () => reject(new Error("Could not read image file"));
-      reader.readAsDataURL(file);
-    };
-
-    img.src = objectUrl;
-  });
+  // Reached by a file the browser could not decode, and by one the redraw made
+  // worse. Passed through as whatever it says it is: this used to label every
+  // one of them image/jpeg, so a format the browser couldn't even decode went
+  // to the API claiming to be a photo — spending a round trip to earn an error
+  // about our upstream instead of a sentence about the file.
+  const raw = readImagePayload(await fileDataUrl(file));
+  if (raw && (!redrawn || base64Bytes(raw.base64) < base64Bytes(redrawn.base64))) return raw;
+  if (redrawn) return redrawn;
+  throw new Error("Could not read image file");
 }
+
 
 /**
  * The worked solution, a line at a time.

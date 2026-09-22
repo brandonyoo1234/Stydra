@@ -63,6 +63,7 @@ import {
   type KeyConcept,
   type StudyStep,
 } from "@/lib/pack-shape";
+import { downscalePhotos } from "@/lib/photo-downscale";
 
 
 
@@ -341,6 +342,20 @@ function UploadForm() {
   const [docFiles, setDocFiles] = useState<File[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
+  /**
+   * How many photos are being redrawn right now, and zero the rest of the time.
+   *
+   * A count rather than a flag because it is what the zone prints: the student
+   * picked five photos and the screen can say so before it knows what they
+   * weigh, which is the whole of the wait. See `acceptFiles`.
+   */
+  const [preparing, setPreparing] = useState(0);
+  /**
+   * Which selection is the current one. A drop can land while the last one is
+   * still being redrawn, and the loser of that race must not get to write the
+   * zone — or to clear a spinner that belongs to the winner.
+   */
+  const pickSeq = useRef(0);
   const [error, setErrorText] = useState<string | null>(null);
   /**
    * An edit to an already-saved pack didn't reach Postgres.
@@ -574,8 +589,9 @@ function UploadForm() {
 
 
   /** Validate a drop/browse selection before it becomes state. */
-  function acceptFiles(list: FileList | null) {
+  async function acceptFiles(list: FileList | null) {
     const picked = Array.from(list ?? []);
+    const seq = ++pickSeq.current;
     // Sorted in one place, and totally: every file the student picked comes
     // back either chosen or ignored-with-a-reason. See lib/picked-files.ts for
     // what the two halves of this used to do in silence.
@@ -591,11 +607,37 @@ function UploadForm() {
       );
       return;
     }
-    const { chosen, ignored } = sorted;
+    const { chosen: picked0, ignored } = sorted;
+
+    // Redrawn before anything measures it. Five photos of five pages off a
+    // phone is twenty megabytes and the wire budget is about four, so this
+    // screen's own multi-photo offer could not be taken up with photos — the
+    // selection was refused whole, with a sentence about sending fewer that
+    // would still have been true of two of them. At 1600px the same five come
+    // to about two megabytes and all five go. See lib/photo-downscale.ts: it
+    // hands back anything it cannot improve, so the refusal below still stands
+    // for the selection that genuinely is too big.
+    let chosen = picked0;
+    if (uploadFileKind(chosen) === "photos") {
+      setPreparing(chosen.length);
+      try {
+        chosen = await downscalePhotos(chosen);
+      } finally {
+        // Only the latest pick owns the spinner. Clearing it from a superseded
+        // one would leave the zone claiming to be idle while it is not.
+        if (seq === pickSeq.current) setPreparing(0);
+      }
+      if (seq !== pickSeq.current) return;
+    }
 
     // Checked here, not on submit: the point is that the student finds out
     // while they're still looking at the file picker, rather than after
-    // watching a progress bar climb to a 413 they can't act on.
+    // watching a progress bar climb to a 413 they can't act on. And checked
+    // against the redrawn bytes, because those are the ones that go: measuring
+    // the picked file would refuse a 6 MB photo that leaves the canvas at 300 KB
+    // and accept a 900 KB screenshot that leaves it at 5 MB — both halves of
+    // the same bug. tests/photo-measured-before-upload.ts is that rule on
+    // /solve, and this is the same one.
     const tooBig = overUploadLimit(chosen, locale);
     if (tooBig) {
       // Spelled out rather than handed over whole: all three sentences have a
@@ -1320,7 +1362,7 @@ function UploadForm() {
                     carries the focus ring for whoever arrived by Tab. */}
                 <input id="upload-file" ref={fileRef} type="file" multiple accept={UPLOAD_ACCEPT}
                   className="peer sr-only" onChange={(e) => {
-                    acceptFiles(e.target.files);
+                    void acceptFiles(e.target.files);
                     // After, because `acceptFiles` copies the list on its first
                     // line and this empties it. Cleared for the reason
                     // /settings clears its avatar picker: `change` fires only
@@ -1336,14 +1378,23 @@ function UploadForm() {
                   className="transition-colors duration-fast ease-out block rounded-xl p-10 text-center cursor-pointer peer-focus-visible:[outline:2px_solid_var(--primary)] peer-focus-visible:[outline-offset:2px]"
                   style={{ background: S.surface, border: `2px dashed ${docFiles.length > 0 ? S.primary : S.border}` }}
                   onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => { e.preventDefault(); acceptFiles(e.dataTransfer.files); }}>
+                  onDrop={(e) => { e.preventDefault(); void acceptFiles(e.dataTransfer.files); }}>
                   {/* The same question the sentence below and the route both
                       ask — see lib/upload-file-kind.ts. `type.startsWith("image/")`
                       was a third spelling of it, and it answers yes for formats
                       the vision route will not take and no for the `image/jpg`
                       a great many phones report. */}
                   <Icon name={uploadFileKind(docFiles) === "photos" ? "image" : "doc"} size={28} weight={1.5} className="mb-3 mx-auto" style={{ color: S.muted }} />
-                  {docFiles.length === 1 ? (
+                  {/* The count is known the moment the picker closes; the
+                      size is not, because the photos are still being redrawn.
+                      Saying so beats a zone that looks as empty as it did
+                      before the student picked anything. */}
+                  {preparing > 0 ? (
+                    <>
+                      <p className="font-medium" style={{ color: S.primary }}>{t("uploads.selectedPhotos", { count: preparing })}</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>{t("common.loading")}</p>
+                    </>
+                  ) : docFiles.length === 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
                       <p className="text-sm mt-1" style={{ color: S.muted }}>{formatMb(locale, docFiles[0].size)}</p>

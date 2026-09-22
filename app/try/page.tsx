@@ -87,6 +87,7 @@ import {
 } from "@/lib/demo-limits";
 import { prefersReducedMotion, scrollBehavior } from "@/lib/reduced-motion";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
+import { downscalePhoto } from "@/lib/photo-downscale";
 
 type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
 
@@ -1112,7 +1113,13 @@ export default function TryPage() {
     setOfferAccount(false);
     try {
       const form = new FormData();
-      form.append("file", file);
+      // Redrawn at 1600px before it goes, not sent whole. The phone this page
+      // was built for writes an 8 MB photograph, /api/try/photo caps one at
+      // 3.5 MB, and the difference used to be spent uploading — a minute of a
+      // visitor's own upstream to be told to crop. See lib/photo-downscale.ts;
+      // it hands the file straight back on anything it can't improve, so the
+      // refusal is still there for the photo that genuinely is too big.
+      form.append("file", await downscalePhoto(file));
       const res = await fetchWithDeadline("/api/try/photo", {
         method: "POST",
         signal: leaveSignal(),

@@ -1,8 +1,9 @@
 /**
  * A photo of a problem, and what we tell Anthropic that photo is.
  *
- * `app/solve/page.tsx` redraws every upload through a canvas to downscale it,
- * and then reported the format it *asked* `toDataURL` for. That is a request,
+ * `lib/photo-downscale.ts` redraws every upload through a canvas to downscale
+ * it — it was `app/solve/page.tsx`'s own code until /try and /upload needed the
+ * same thing — and it then reported the format it *asked* `toDataURL` for. That is a request,
  * not an instruction: PNG is the only format the HTML spec requires an
  * implementation to encode, and for anything it can't do the spec says to
  * answer PNG instead, silently. No browser encodes GIF — verified in-page:
@@ -30,6 +31,7 @@ import {
 } from "../lib/image-mime";
 import { LOCALES } from "../lib/i18n/config";
 import { withoutComments } from "./strip-comments";
+import { sources } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -188,29 +190,48 @@ test("a payload we accept always carries a media type we can send", () => {
 
 // ── the call sites ──────────────────────────────────────────────────────────
 
-test("the photo solver sends the media type it produced, not the one it asked for", () => {
-  const code = withoutComments(read("app/solve/page.tsx"));
-  assert.match(code, /readImagePayload\(\s*canvas\.toDataURL\(/,
-    "the canvas result is not being read back");
+/**
+ * The one file that draws on a canvas. Read by name here rather than swept for,
+ * because every assertion below is about what that drawing does — and a second
+ * copy of it somewhere else is the thing the next test guards against.
+ */
+const CANVAS = "lib/photo-downscale.ts";
+
+test("the canvas sends the media type it produced, not the one it asked for", () => {
+  const code = withoutComments(read(CANVAS));
+  // Split across two expressions now: the module returns what the canvas
+  // wrote, and the caller reads the type off it. So the rule is pinned at both
+  // ends — the returned value is `toDataURL`'s own, and the format it was asked
+  // for came from the file rather than from a guess.
+  assert.match(code, /return drawn \? drawn\.canvas\.toDataURL\(/,
+    "the canvas result is not what comes back");
   assert.match(code, /encodeTargetMime\(file\.type\)/,
-    "the page picks its own encoding format again");
+    "the module picks its own encoding format again");
+  assert.match(withoutComments(read("app/solve/page.tsx")), /readImagePayload\(await redrawDataUrl\(file\)\)/,
+    "the solver no longer reads the type back off what the canvas produced");
   assert.doesNotMatch(code, /mimeType:\s*outMime/, "still reporting the requested format");
   assert.doesNotMatch(code, /mimeType:\s*"image\//, "still hardcoding a format");
   assert.doesNotMatch(code, /dataUrl\.split\(","\)/, "still splitting the data url by hand");
+  // The other consumer takes a File rather than base64, and `toBlob` has the
+  // same trapdoor: a format the browser declines comes back as PNG in a Blob
+  // whose own `type` says so. Read it back, or the routes are handed a JPEG
+  // called a GIF by the other door.
+  assert.match(code, /normalizeImageMime\(blob\.type\)/,
+    "the file path trusts the format it asked toBlob for");
 });
 
-test("the photo solver checks the canvas context instead of asserting it", () => {
+test("the canvas checks its context instead of asserting it", () => {
   // `getContext("2d")!` throwing inside onload settles nothing: the promise
   // stays pending and the upload waits forever with no error to show.
-  const code = withoutComments(read("app/solve/page.tsx"));
+  const code = withoutComments(read(CANVAS));
   assert.doesNotMatch(code, /getContext\("2d"\)!/, "non-null assertion is back");
   assert.match(code, /if\s*\(!ctx\)/, "no null check on the canvas context");
 });
 
-test("the photo solver paints a background before encoding a format without alpha", () => {
+test("the canvas paints a background before encoding a format without alpha", () => {
   // Transparent pixels encode as black in JPEG, so a cropped screenshot would
   // reach the model as a black rectangle.
-  const code = withoutComments(read("app/solve/page.tsx"));
+  const code = withoutComments(read(CANVAS));
   const fill = code.indexOf("fillRect(");
   const draw = code.indexOf("drawImage(");
   assert.ok(fill !== -1, "nothing fills the canvas");
@@ -220,12 +241,31 @@ test("the photo solver paints a background before encoding a format without alph
 
 test("the failed-decode fallback does not claim every file is a jpeg", () => {
   const code = withoutComments(read("app/solve/page.tsx"));
-  const from = code.indexOf("new FileReader()");
-  const to = code.indexOf("readAsDataURL(file)");
-  assert.ok(from !== -1 && to > from, "the FileReader fallback is gone");
-  const reader = code.slice(from, to);
+  const from = code.indexOf("fileDataUrl(file)");
+  assert.notEqual(from, -1, "the read-it-as-it-is fallback is gone");
+  const reader = code.slice(from - 200, from + 200);
   assert.doesNotMatch(reader, /"image\/jpeg"/, "the fallback still hardcodes a format");
   assert.match(reader, /readImagePayload\(/, "the fallback does not read the real format");
+});
+
+test("no screen redraws a photo itself", () => {
+  // Three screens send photos and they used to agree on nothing: /solve redrew
+  // at 1600px, /upload measured the picked file and refused the selection
+  // whole, /try put eight megabytes on a phone's upstream to earn a 413. The
+  // four rules above are asserted of one module, so a screen that grows its own
+  // canvas is a screen none of them reach.
+  //
+  // `app/` only, and deliberately. lib/avatar.ts is the other canvas in this
+  // codebase and it is not this one: it square-crops a profile picture to a
+  // fixed size at webp 0.85, which is a different job with a different answer,
+  // and it sends nothing to a vision model. components/Confetti.tsx draws
+  // shapes and encodes nothing at all.
+  const drawers: string[] = [];
+  for (const [rel, raw] of sources()) {
+    if (!rel.startsWith("app/")) continue;
+    if (/\.toDataURL\(|\.toBlob\(|drawImage\(/.test(withoutComments(raw))) drawers.push(rel);
+  }
+  assert.deepEqual(drawers, [], `${drawers.join(", ")} redraws its own photo instead of asking ${CANVAS}`);
 });
 
 test("the solve route forwards the media type it validated", () => {
@@ -250,6 +290,7 @@ test("the list of image formats has one home", () => {
   const literal = /\[\s*"image\/jpeg",\s*"image\/png",\s*"image\/gif",\s*"image\/webp"/;
   for (const rel of [
     "app/solve/page.tsx",
+    "lib/photo-downscale.ts",
     "app/api/solve/route.ts",
     "app/api/extract-image/route.ts",
     "lib/vision-extract.ts",
