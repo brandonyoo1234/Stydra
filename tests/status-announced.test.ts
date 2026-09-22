@@ -104,8 +104,14 @@ test("the account settings say whether they saved", () => {
   // was the only one whose failure is unrecoverable if the student walks away.
   // tests/message-belongs-to-field.test.ts is about which slot it belongs in;
   // this line is about it having one at all.
+  //
+  // `pushMsg` is the seventh, and the only one whose control is a one-way
+  // door: a browser permission is granted here and withdrawn in the browser's
+  // own settings. A press that silently failed would look identical to a
+  // browser that refused, and the student's next move — going to hunt for a
+  // setting that isn't there — is wasted on an error we could have named.
   const names = [...new Set(found.map((r) => r.name))].sort();
-  assert.deepEqual(names, ["avatarMsg", "deleteMsg", "emailMsg", "passwordMsg", "remindersMsg", "usernameMsg"],
+  assert.deepEqual(names, ["avatarMsg", "deleteMsg", "emailMsg", "passwordMsg", "pushMsg", "remindersMsg", "usernameMsg"],
     "a message on the settings screen stopped being scanned");
   assert.deepEqual(found.filter((r) => !r.announced), []);
 });

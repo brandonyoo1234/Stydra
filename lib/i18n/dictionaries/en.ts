@@ -993,8 +993,14 @@ const en = {
     // Notifications
     notifications: "Notifications",
     studyReminders: "Study reminders",
-    studyRemindersHint: "A daily email when you have flashcards due — the nudge that keeps your streak alive.",
+    studyRemindersHint: "A daily nudge when you have flashcards due. Turning this off stops both the email and the notifications below.",
     remindersFailed: "That didn’t save — your reminder setting is unchanged. Check your connection and try again.",
+    pushReminders: "Notifications on this device",
+    pushRemindersHint: "The same nudge, on your phone or desktop, without waiting for an email to arrive.",
+    pushTurnOn: "Turn on",
+    pushOn: "On",
+    pushUnsupported: "This browser can’t show notifications.",
+    pushFailed: "That didn’t work — notifications are still off. Check your connection and try again.",
     // Subscription
     subscription: "Subscription",
     freePlan: "Free plan",

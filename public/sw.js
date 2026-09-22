@@ -202,7 +202,8 @@ function pushPayload(event) {
     body: typeof d.body === "string" && d.body ? d.body : PUSH_FALLBACK.body,
     url: typeof d.url === "string" && d.url ? d.url : PUSH_FALLBACK.url,
     // A tag collapses yesterday's unread reminder into today's rather than
-    // stacking a column of them on the lock screen.
+    // stacking a column of them on the lock screen. See `renotify` below for
+    // the half of that bargain this used to leave out.
     tag: typeof d.tag === "string" && d.tag ? d.tag : "stydra-reminder",
   };
 }
@@ -213,6 +214,20 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(p.title, {
       body: p.body,
       tag: p.tag,
+      // Replacing a notification that shares a tag is silent by default: the
+      // text on the lock screen changes and nothing else happens — no sound,
+      // no vibration, no screen. So the collapse the tag buys was costing the
+      // second night onward. A student who misses Monday's reminder gets
+      // Tuesday's written quietly over the top of it, and Wednesday's over
+      // that, and the channel that exists because the mail domain's
+      // reputation is spent goes quiet exactly when it is needed most —
+      // after the first nudge failed to land.
+      //
+      // Only meaningful with a tag, which `pushPayload` guarantees on every
+      // path including the unreadable-payload fallback. Chromium and Android
+      // honour it; Safari and Firefox ignore the field rather than reject the
+      // call, so the worst case elsewhere is the behaviour we already had.
+      renotify: true,
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       data: { url: p.url },

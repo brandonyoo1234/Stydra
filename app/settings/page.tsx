@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { signOutOfThisDevice } from "@/lib/sign-out";
 import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -31,6 +31,26 @@ import { useFunnelOnce } from "@/lib/use-funnel";
  * See the `surface` prop in components/CheckoutLink.tsx.
  */
 const SURFACE = "settings";
+
+/**
+ * What this browser can do about push, read in render rather than in an effect.
+ *
+ * Same three arguments and the same reasoning as app/upgrade/page.tsx: the
+ * third is what the prerender emitted and what hydration has to agree with,
+ * and the real one is read on the pass after. `pushSupport()` asks
+ * `Notification.permission` and the display mode, neither of which exists on
+ * the server, so null is the only honest server answer — and it is also the
+ * state in which this panel draws no row, which is the honest thing to draw
+ * before the question has been put.
+ *
+ * Nothing notifies, because nothing can: permission changes in the browser's
+ * own settings, and a student who goes there comes back to this page through a
+ * reload. The one change that happens in this tab is the student pressing the
+ * button, and that is an event, so it is held in ordinary state — see
+ * `pressedPush` below.
+ */
+const pushNeverChanges = () => () => {};
+const pushNotAskedYet = () => null;
 import { useSingleFlight } from "@/lib/single-flight";
 import { authErrorKey, rejects } from "@/lib/auth-errors";
 import { type KeyedMsg, type KeyedFieldMsg, soleFieldError, groupFieldError } from "@/lib/field-error";
@@ -38,6 +58,7 @@ import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { MIN_PASSWORD } from "@/lib/password";
+import { enablePush, forgetPushDismissed, pushSupport, type PushSupport } from "@/lib/push-client";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { buildAccountExport } from "@/lib/account-export";
 import { downloadFile, exportFilename } from "@/lib/export";
@@ -131,6 +152,20 @@ export default function SettingsPage() {
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [savingReminders, setSavingReminders] = useState(false);
   const [remindersMsg, setRemindersMsg] = useState<KeyedMsg | null>(null);
+  /**
+   * What the browser said when asked, and what it answered when pressed.
+   *
+   * Two sources because they are two different facts. The store is what is
+   * true on arrival; `pressedPush` is what the permission prompt returned
+   * during this visit, which the store cannot see — `Notification.permission`
+   * has changed by then, but nothing re-runs a snapshot that never notifies.
+   * The press wins where it has an answer.
+   */
+  const browserPush = useSyncExternalStore<PushSupport | null>(pushNeverChanges, pushSupport, pushNotAskedYet);
+  const [pressedPush, setPressedPush] = useState<PushSupport | null>(null);
+  const pushState = pressedPush ?? browserPush;
+  const [enablingPush, setEnablingPush] = useState(false);
+  const [pushMsg, setPushMsg] = useState<KeyedMsg | null>(null);
   const [exportState, setExportState] = useState<"idle" | "working" | "done" | "partial" | "failed">("idle");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -281,6 +316,51 @@ export default function SettingsPage() {
       setRemindersMsg({ key: "settings.remindersFailed" });
     } finally {
       setSavingReminders(false);
+    }
+  }
+
+  /**
+   * Raise the browser's permission prompt — the one thing no other screen here
+   * could do.
+   *
+   * The switch above writes `profiles.reminders_enabled`, which silences both
+   * channels; it has never been able to turn push *on*, because that needs a
+   * prompt and a subscription, and the only surface that raised one was the
+   * session summary. So a student who tapped "Not now" there was locked out of
+   * the only channel that does not depend on this domain's mail reputation.
+   *
+   * `forgetPushDismissed` goes with the success rather than with the press: a
+   * press that the browser refuses has not changed their mind about being
+   * asked, it has ended the conversation in a place only they can reopen.
+   */
+  async function turnOnPush() {
+    if (enablingPush || !userId) return;
+    setEnablingPush(true);
+    setPushMsg(null);
+    try {
+      const result = await enablePush(userId);
+      if (result === "on") {
+        forgetPushDismissed(userId);
+        setPressedPush("on");
+      } else if (result === "denied") {
+        // Not an error message: the browser answered, and the answer is a
+        // state this row can draw. `pushSupport()` would say the same on the
+        // next load.
+        setPressedPush("denied");
+      } else {
+        // "unavailable" — no VAPID key on this deployment, or the subscribe
+        // POST failed. Neither is the student's doing and neither is a state
+        // worth drawing, so the row stays as it was and says what happened.
+        setPushMsg({ key: "settings.pushFailed" });
+      }
+    } catch (error) {
+      // `enablePush` posts the new subscription to /api/push/subscribe, and a
+      // fetch that never leaves the browser throws straight past every branch
+      // above. The student pressed a button; something has to change.
+      console.error("[settings] enabling push failed:", error);
+      setPushMsg({ key: "settings.pushFailed" });
+    } finally {
+      setEnablingPush(false);
     }
   }
 
@@ -909,6 +989,62 @@ export default function SettingsPage() {
               </button>
             )}
           </div>
+
+          {/* The way in. The switch above can only ever turn reminders off:
+              it writes `profiles.reminders_enabled`, which `prefsVerdict`
+              reads to silence email and push together, and push additionally
+              needs a browser permission and a stored subscription that
+              nothing outside a session summary ever asked for. So a student
+              who tapped "Not now" once, at the moment they were closing the
+              tab, had shut off the only channel that still reaches a Gmail
+              inbox — and this panel, the place they would come looking, said
+              nothing about it. Drawn only once `pushSupport()` has answered;
+              see `pushState`. */}
+          {pushState !== null && (
+            <div className="mt-6 pt-6 flex items-center justify-between gap-4" style={{ borderTop: `1px solid ${S.border}` }}>
+              <div>
+                <p className="text-sm font-medium" style={{ color: S.text }}>{t("settings.pushReminders")}</p>
+                <p className="text-sm mt-0.5 max-w-[var(--measure)]" style={{ color: S.prose }}>
+                  {t("settings.pushRemindersHint")}
+                </p>
+                {pushMsg && (
+                  <p role="alert" className="text-sm mt-1.5" style={{ color: "#F87171" }}>{t(pushMsg.key, pushMsg.vars)}</p>
+                )}
+              </div>
+              {pushState === "on" ? (
+                <p className="flex items-center gap-1.5 text-sm shrink-0" style={{ color: S.primary }}>
+                  <Icon name="check" size={16} weight={2} /> {t("settings.pushOn")}
+                </p>
+              ) : pushState === "ready" ? (
+                /* Not a switch, which is the shape of the control above it. A
+                   switch says it can be moved back, and this one cannot: the
+                   grant lives in the browser and only the student can withdraw
+                   it there. The switch above is the off control for both
+                   channels, and saying so is `pushRemindersHint`'s job. */
+                <button
+                  onClick={() => void turnOnPush()}
+                  disabled={enablingPush || !userId}
+                  className="btn-ghost px-4 py-2 text-sm shrink-0 disabled:opacity-60">
+                  {t("settings.pushTurnOn")}
+                </button>
+              ) : (
+                /* denied, ios-install-first and unsupported are all answers
+                   rather than offers, and two of them already have a sentence
+                   elsewhere in the app that says exactly the right thing —
+                   reusing those keeps one wording per fact across ten
+                   locales. */
+                <p className="text-sm shrink-0 text-right max-w-[12rem]" style={{ color: S.muted }}>
+                  {t(
+                    pushState === "denied"
+                      ? "pwa.remindBlocked"
+                      : pushState === "ios-install-first"
+                        ? "pwa.iosHint"
+                        : "settings.pushUnsupported",
+                  )}
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Subscription */}

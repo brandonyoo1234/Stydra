@@ -462,6 +462,33 @@ test("a push with nothing readable in it still shows something", async () => {
   }
 });
 
+test("the second night's reminder is not a silent replacement", async () => {
+  // A tag is a promise that the lock screen won't fill with a column of unread
+  // nudges: tonight's takes last night's place. What the spec means by "takes
+  // the place" is the part that is easy to miss — by default it is silent. No
+  // sound, no vibration, no screen. Night one alerts; every night after it the
+  // reminder is written to a shelf nobody is looking at, which for a daily
+  // reminder is every night that matters.
+  //
+  // `renotify` buys the alert back, and it is only meaningful *with* a tag —
+  // which `pushPayload` puts on every push, including the ones it invents for
+  // a payload it couldn't read. So every notification this worker shows needs
+  // both, and the pair is what is checked rather than the flag alone.
+  const payloads = [
+    undefined,
+    "not json",
+    JSON.stringify({ title: "3 cards due", tag: "stydra-due" }),
+    JSON.stringify({ title: "3 cards due" }),
+  ];
+  for (const payload of payloads) {
+    const sw = bootWorker(BASE);
+    await sw.push(payload);
+    const { options } = sw.notifications[0];
+    assert.ok(options.tag, `no tag, so these would stack: ${String(payload)}`);
+    assert.equal(options.renotify, true, `the replacement is silent for ${String(payload)}`);
+  }
+});
+
 // ── notificationclick ─────────────────────────────────────────────────────
 test("tapping a reminder with no tab open opens one", async () => {
   const sw = bootWorker(BASE);

@@ -817,8 +817,14 @@ const ko: Dictionary = {
     // Notifications
     notifications: "알림",
     studyReminders: "학습 알림",
-    studyRemindersHint: "복습할 플래시카드가 있는 날 보내는 매일 메일 — 연속 기록을 지켜 주는 알림입니다.",
+    studyRemindersHint: "복습할 카드가 있는 날 하루 한 번 알려드려요. 끄면 이메일과 아래 알림이 모두 중단됩니다.",
     remindersFailed: "저장되지 않았습니다 — 알림 설정은 그대로입니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.",
+    pushReminders: "이 기기에서 알림 받기",
+    pushRemindersHint: "같은 알림을 이메일을 기다리지 않고 휴대폰이나 컴퓨터에서 바로 받습니다.",
+    pushTurnOn: "켜기",
+    pushOn: "켜짐",
+    pushUnsupported: "이 브라우저는 알림을 표시할 수 없습니다.",
+    pushFailed: "실패했어요 — 알림은 그대로 꺼져 있습니다. 연결을 확인하고 다시 시도해 주세요.",
     // Subscription
     subscription: "구독",
     freePlan: "무료 요금제",

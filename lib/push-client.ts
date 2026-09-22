@@ -133,6 +133,14 @@ function writeLocal(key: string, value: string): void {
   }
 }
 
+function clearLocal(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* private mode — nothing was stored, so nothing needs removing */
+  }
+}
+
 /**
  * True once the student has said no.
  *
@@ -140,8 +148,22 @@ function writeLocal(key: string, value: string): void {
  * that window exists: that banner was being asked at the wrong moment, so a
  * dismissal there was not really an answer. This one is only ever shown after
  * a finished session, which is the moment the question makes sense — so a no
- * here is a real no, and asking again would be nagging. Settings still has the
- * reminders switch for anyone who changes their mind.
+ * here is a real no, and asking again would be nagging.
+ *
+ * That last sentence used to read "Settings still has the reminders switch for
+ * anyone who changes their mind", and it was false in the way that is hardest
+ * to notice: the switch it named was real, and governed something else. It
+ * writes `profiles.reminders_enabled`, which `prefsVerdict` reads to silence
+ * *both* channels — so it could turn reminders off and never on, because
+ * turning push on needs a permission prompt and there was no control anywhere
+ * that raised one. A student who tapped "Not now" once, at the moment they
+ * were trying to leave, had locked themselves out of the only channel that
+ * does not depend on this domain's spent mail reputation, for good, on a
+ * product whose whole problem is that people do not come back.
+ *
+ * So the escape hatch exists now — see `forgetPushDismissed` and the
+ * notifications panel in app/settings/page.tsx — and this stays permanent,
+ * which is the pair it was always described as.
  */
 export function pushDismissed(userId: string | null | undefined): boolean {
   const dismissStore = scopedKey(PUSH_DISMISS_KEY, userId);
@@ -151,6 +173,23 @@ export function pushDismissed(userId: string | null | undefined): boolean {
 export function rememberPushDismissed(userId: string | null | undefined): void {
   const dismissStore = scopedKey(PUSH_DISMISS_KEY, userId);
   if (dismissStore) writeLocal(dismissStore, "1");
+}
+
+/**
+ * Un-say the no, so the session summary asks again.
+ *
+ * Called from the one place that can mean it: the student pressing the button
+ * in settings that turns notifications on. Pressing it is a louder answer than
+ * the tap it reverses, so the earlier "Not now" stops being a fact about them.
+ *
+ * It matters even on the press that succeeds. Permission lives in the browser
+ * and the student can revoke it there without telling us; if they do, the
+ * summary is the only surface that would notice and offer again, and it would
+ * have stayed silent for ever on the strength of one tap made months earlier.
+ */
+export function forgetPushDismissed(userId: string | null | undefined): void {
+  const dismissStore = scopedKey(PUSH_DISMISS_KEY, userId);
+  if (dismissStore) clearLocal(dismissStore);
 }
 
 /** The server's public key, or null when this deployment cannot push. */
