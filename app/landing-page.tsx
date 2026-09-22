@@ -3,11 +3,13 @@
 import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
-import { authAttrFor } from "@/lib/auth-hint";
+import { authAttrFor, authHint } from "@/lib/auth-hint";
+import { isSessionOutage } from "@/lib/supabase-errors";
+import LoadFailed from "@/components/LoadFailed";
 import { ThemePicker } from "@/components/ThemePicker";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
@@ -415,6 +417,15 @@ export default function Home() {
   ];
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null);
   const [user, setUser] = useState<{ id: string; email: string | null; createdAt: string | null } | null>(null);
+  /**
+   * "We couldn't tell." A third answer, and the only one this page was missing.
+   *
+   * It is deliberately not a value of `loggedIn`. Everything downstream reads
+   * that as a settled verdict — `authAttrFor`, the funnel denominator, which
+   * page renders — and an outage is the absence of a verdict. Folding it into
+   * `false` is exactly the defect: see `readSession`.
+   */
+  const [outage, setOutage] = useState(false);
   const scrolled = useScrolled();
   const reduced = useReducedMotion();
   // The denominator for everything downstream, and only for the visitors it is
@@ -426,6 +437,60 @@ export default function Home() {
   // First-party only. `page_view` has no Meta name; the pixel reports its own
   // PageView from the head script, on its own list of routes.
   useFunnelOnce("page_view", loggedIn === false, { locale });
+
+  /**
+   * Is anyone signed in — and if we can't find out, say so rather than guess.
+   *
+   * supabase-js does not throw for a dropped connection here. `getUser()`
+   * answers `{ data: { user: null }, error }`, and the old code read only
+   * `data`, so every failure of the network arrived looking exactly like a
+   * visitor with no account. That is the single worst way for this particular
+   * read to be wrong, because this URL is two pages: a returning student on a
+   * train, in a lift, on school wifi, got the sales pitch for the product they
+   * already pay for, complete with its sign-up buttons.
+   *
+   * It also quietly spoiled the numbers the advertising is judged on.
+   * `useFunnelOnce("page_view", loggedIn === false)` is the landing-page
+   * denominator, and `false` is what an outage wrote — so returning students
+   * were being counted as fresh landings, deflating every rate measured
+   * against them.
+   *
+   * `AuthSessionMissingError` is not an outage; it is the answer "nobody",
+   * which is what `isSessionOutage` exists to tell apart, and it is the
+   * ordinary case on this page. So the divergence is narrow: a real outage
+   * *and* a token in this browser saying somebody was signed in here. A
+   * first-time visitor whose request to the auth server failed still gets the
+   * marketing page, which is the right page for them and the one this site is
+   * bought traffic for.
+   */
+  const readSession = useCallback(async () => {
+    setOutage(false);
+    try {
+      const supabase = await loadSupabase();
+      const { data, error } = await supabase.auth.getUser();
+      if (!data.user) {
+        if (isSessionOutage(error) && authHint() === "in") {
+          console.error("[home] session check failed:", error);
+          setOutage(true);
+          return;
+        }
+        setLoggedIn(false);
+        return;
+      }
+      setUser({ id: data.user.id, email: data.user.email ?? null, createdAt: data.user.created_at });
+      setLoggedIn(true);
+    } catch (error) {
+      // The other channel. supabase-js returns its own errors, but the module
+      // has to arrive over the network first and `loadSupabase` can reject —
+      // the same event to the person looking at the page, so the same answer.
+      console.error("[home] session check failed:", error);
+      if (authHint() === "in") {
+        setOutage(true);
+        return;
+      }
+      setLoggedIn(false);
+    }
+  }, []);
 
   useEffect(() => {
     // Dev-only design preview: /?mockhome renders the logged-in home with sample
@@ -446,25 +511,8 @@ export default function Home() {
     // One question only: is anyone signed in? Their packs, streak and plan are
     // signed-in-home.tsx's business, and answering this fast is what lets that
     // chunk start downloading.
-    void loadSupabase()
-      .then(async (supabase) => {
-        const { data } = await supabase.auth.getUser();
-        if (!data.user) {
-          setLoggedIn(false);
-          return;
-        }
-        setUser({ id: data.user.id, email: data.user.email ?? null, createdAt: data.user.created_at });
-        setLoggedIn(true);
-      })
-      // Without this, a rejected promise leaves `loggedIn` null forever. That
-      // used to mean a permanently blank page; now it means a permanently
-      // hidden one, because the data-auth hint says "in". Either way the
-      // honest answer to "we couldn't check" is to show the marketing page.
-      .catch((error) => {
-        console.error("[home] session check failed:", error);
-        setLoggedIn(false);
-      });
-  }, []);
+    void readSession();
+  }, [readSession]);
 
   // Tell the pre-hydration hint in app/layout.tsx what turned out to be true.
   // It guesses from a token in localStorage, which can be expired, revoked, or
@@ -492,6 +540,32 @@ export default function Home() {
   // crawler and for a visitor who turns out to be signed out; a visitor who
   // turns out to be signed in never sees it, because the data-auth hint keeps
   // it hidden until this component knows which page it's showing.
+
+  /**
+   * Nothing is known, and the page cannot honestly draw either of its two
+   * faces. The marketing page would be a lie to the person holding the token,
+   * and the signed-in home has no data to draw. So: the header they already
+   * recognise, the banner that says the read failed, and a button.
+   *
+   * `data-auth` is left alone here. `authAttrFor(null)` re-asks storage and
+   * answers "in", which is what keeps the marketing page hidden — this screen
+   * renders in its place rather than on top of it.
+   */
+  if (outage) {
+    return (
+      <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+        <div className="mx-auto flex max-w-md flex-col items-center px-6 pt-24 text-center">
+          <NavLogo size={40} eager />
+          <span className="font-display mt-3 text-lg font-bold" style={{ color: S.text }}>
+            Stydra
+          </span>
+          <div className="w-full">
+            <LoadFailed onRetry={() => void readSession()} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (loggedIn && user) {
     return <SignedInHome userId={user.id} userEmail={user.email} accountCreated={user.createdAt} />;

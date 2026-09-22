@@ -87,19 +87,41 @@ function branchAt(source: string, after: number): string {
 }
 
 /**
- * Every `if (!x.user)` written inside a `useEffect`.
+ * Every `if (!x.user)` written inside a screen's load.
  *
- * Scoped to effects on purpose. The same guard in a click handler is a
- * different and milder thing — app/notes/page.tsx bails out of a save that way,
- * and the student still has a screen in front of them. It is a screen's *load*
- * that has nowhere else to go.
+ * Scoped to loads on purpose. The same guard in a click handler is a different
+ * and milder thing — app/notes/page.tsx bails out of a save that way, and the
+ * student still has a screen in front of them. It is a screen's *load* that has
+ * nowhere else to go.
+ *
+ * A load is usually a `useEffect`, and for a long time the scan looked at
+ * nothing else. That is a hole, and app/landing-page.tsx fell through it: the
+ * read was lifted into a `useCallback` so a Retry button could run it again,
+ * and the guard inside it stopped being scanned by the very change that gave it
+ * something to say. A callback an effect calls on mount is that effect's body
+ * with a name, so it is read as one — and only when an effect actually calls
+ * it, which is what keeps a click handler out.
  */
+function loadBodies(bare: string): string[] {
+  const bodies: string[] = [];
+  const effects: string[] = [];
+  for (const eff of bare.matchAll(/useEffect\(\s*\(\s*\)\s*=>\s*\{/g)) {
+    effects.push(block(bare, eff.index + eff[0].length - 1));
+  }
+  bodies.push(...effects);
+
+  for (const cb of bare.matchAll(/const (\w+) = useCallback\(\s*(?:async\s*)?\(\s*\)\s*=>\s*\{/g)) {
+    const called = effects.some((e) => new RegExp(`\\b${cb[1]}\\(`).test(e));
+    if (called) bodies.push(block(bare, cb.index + cb[0].length - 1));
+  }
+  return bodies;
+}
+
 function sessionGuards(files: [string, string][]): Guard[] {
   const out: Guard[] = [];
   for (const [rel, code] of files) {
     const bare = withoutComments(code);
-    for (const eff of bare.matchAll(/useEffect\(\s*\(\s*\)\s*=>\s*\{/g)) {
-      const effect = block(bare, eff.index + eff[0].length - 1);
+    for (const effect of loadBodies(bare)) {
       for (const guard of effect.matchAll(/if\s*\(\s*!\s*\w+\.user\s*\)/g)) {
         out.push({ rel, effect, branch: branchAt(effect, guard.index + guard[0].length) });
       }
@@ -118,9 +140,6 @@ const navigatesAway = (branch: string) => /router\.(replace|push)\(/.test(branch
  * and correct, so a banner would be an apology for a page that came out right.
  */
 const NOT_A_LOAD: Record<string, string> = {
-  "app/landing-page.tsx":
-    "the marketing page is the honest answer to a session we couldn't read — " +
-    "the .catch a few lines down says exactly that, and no spinner is left running",
   "app/language-provider.tsx":
     "a cross-device language refinement, not a load: when it can't run, the " +
     "preference localStorage already applied stands, which is what the reader picked",

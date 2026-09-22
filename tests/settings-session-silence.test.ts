@@ -36,7 +36,7 @@ import {
   AuthUnknownError,
 } from "@supabase/supabase-js";
 import { authCheckResult } from "../lib/auth-screen";
-import { isSessionOutage } from "../lib/supabase-errors";
+import { isSessionOutage, NO_SESSION } from "../lib/supabase-errors";
 import { sources, block, blockEnd, closeParen } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -140,9 +140,24 @@ function screens(): Screen[] {
     const code = withoutComments(raw);
     if (!code.includes("auth.getUser()")) continue;
 
-    const read = /const\s*\{\s*data:\s*(\w+)\s*(?:,\s*error:\s*(\w+)\s*)?\}\s*=\s*await\s+[\w.]*auth\.getUser\(\)/.exec(code);
+    // Both destructuring shapes, because the difference is a spelling and the
+    // contract is not. Thirteen screens say `data: userData, error: userError`
+    // and read the error; one says `data, error` and reads it just as well. The
+    // pattern used to insist on the renamed form, so the plain one tripped the
+    // "not a shape this guard can follow" assertion — which is the right
+    // tripwire firing with the wrong diagnosis, and the kind of failure that
+    // gets fixed by renaming a variable until the scanner is happy instead of
+    // by looking at whether the error is handled.
+    const read = /const\s*\{([^}]*)\}\s*=\s*await\s+[\w.]*auth\.getUser\(\)/.exec(code);
     assert.ok(read, `${rel}: the session read is not in a shape this guard can follow`);
-    const [dataName, errName] = [read[1], read[2]];
+    /** The local name a key is bound to, shorthand or renamed; null if unbound. */
+    const bound = (key: string): string | null => {
+      const m = new RegExp(`(?:^|,)\\s*${key}\\s*(?::\\s*(\\w+))?\\s*(?=,|$)`).exec(read[1]);
+      return m ? (m[1] ?? key) : null;
+    };
+    const dataName = bound("data");
+    const errName = bound("error");
+    assert.ok(dataName, `${rel}: the session read is not in a shape this guard can follow`);
     assert.ok(errName, `${rel}: half of Supabase's answer is thrown away — no user and no reason for it`);
 
     const at = code.indexOf(`!${dataName}.user`, read.index);
@@ -164,14 +179,27 @@ function screens(): Screen[] {
     }
     assert.ok(cond.includes(errName!), `${rel}: the branch decides without the error`);
 
+    // `authHint` is pinned to "in" rather than left out of scope, and the
+    // difference is the whole reason / is in this population at all.
+    //
+    // Every other screen here is signed-in-only: a stranger has no business on
+    // it, so silence means the banner, unconditionally. `/` is two pages behind
+    // one URL, and for a stranger the marketing page is the right answer and a
+    // retry banner is the wrong one — so it narrows to silence *and* a token in
+    // this browser saying somebody signed in here. That is not an escape from
+    // this rule, it is the rule applied to the readers the rule is about, and
+    // pinning the hint is how the scan asks about them. A returning student on
+    // a dropped connection has to reach the banner from here exactly like
+    // everywhere else, and if `isSessionOutage` ever leaves that condition this
+    // still fails.
     const compiled = new Function(
-      "authCheckResult", "isSessionOutage", dataName, errName!,
+      "authCheckResult", "isSessionOutage", "authHint", dataName, errName!,
       `return (${cond});`,
-    ) as (a: typeof authCheckResult, b: typeof isSessionOutage, d: unknown, e: AuthFailure) => unknown;
+    ) as (a: typeof authCheckResult, b: typeof isSessionOutage, c: () => string, d: unknown, e: AuthFailure) => unknown;
 
     out.push({
       rel,
-      guard: (error) => Boolean(compiled(authCheckResult, isSessionOutage, { user: null }, error)),
+      guard: (error) => Boolean(compiled(authCheckResult, isSessionOutage, () => "in", { user: null }, error)),
       arm: body,
       branch,
     });
@@ -202,6 +230,50 @@ test("a read that came back clean is not treated as a failure", () => {
   }
 });
 
+/**
+ * The clean answers, asked of every screen rather than only the ones that
+ * redirect.
+ *
+ * "No session" has a name — `AuthSessionMissingError` — and a read that comes
+ * back with it, or with no error at all, has answered the question. Treating
+ * either as silence puts a "something went wrong, try again" banner in front
+ * of somebody who is simply signed out, on a screen where Retry cannot help
+ * because nothing is broken.
+ *
+ * The rule stops there, and the stopping point is the interesting part. The
+ * corpus also carries answers that arrive as a 400/401/403 — a token the
+ * server has rejected — and twelve of the thirteen screens here *do* read
+ * those as silence, because `isSessionOutage` looks at the name and not the
+ * status. That is not an oversight to be tightened away later: `authCheckResult`
+ * is the stricter reading and the two screens that redirect are the two that
+ * use it. A screen that sends the reader to the sign-in form has to be sure,
+ * because being wrong costs them their place; a screen that only draws a
+ * banner would rather draw one it did not need. Asserting the strict reading
+ * everywhere would fail twelve screens and describe a codebase that does not
+ * exist.
+ *
+ * What this catches is the guard written as a bare `if (error)`, which passes
+ * every other rule in this file and hands the banner to a signed-out visitor.
+ */
+// Keyed on the name, because `AuthSessionMissingError` carries status 400 like
+// any other rejected token — which is why the two helpers agree about it and
+// disagree about everything else with that status.
+const CLEAN_ANSWERS = ANSWERS.filter((c) => c.error === null || c.error?.name === NO_SESSION);
+
+test("the clean answers are in the corpus to be asked about", () => {
+  assert.equal(CLEAN_ANSWERS.length, 2, "the corpus stopped carrying both no-session shapes");
+  assert.ok(CLEAN_ANSWERS.some((c) => c.error === null), "no clean read among them");
+  assert.ok(CLEAN_ANSWERS.some((c) => c.error?.name === "AuthSessionMissingError"), "the named no-session answer is gone");
+});
+
+test("a named no-session answer is never mistaken for silence", () => {
+  for (const s of SCREENS) {
+    for (const c of CLEAN_ANSWERS) {
+      assert.equal(s.guard(c.error), false, `${s.rel}: ${c.label} is an answer and was drawn as a failure`);
+    }
+  }
+});
+
 test("a reader is only moved to the sign-in form on the auth server's verdict", () => {
   for (const s of NAVIGATING) {
     for (const c of ANSWERS) {
@@ -219,7 +291,10 @@ test("recognising silence raises the failure the banner draws", () => {
   for (const s of SCREENS) {
     assert.match(
       s.arm,
-      /set\w*(Failed|Error)\(\s*(true|"|')/,
+      // `setOutage` is the landing page's name for the same promise. It is not
+      // "the load failed" there — nothing was loading, the page just cannot
+      // tell which of its two faces to show — but it raises the same banner.
+      /set\w*(Failed|Error|Outage)\(\s*(true|"|')/,
       `${s.rel}: a session read that failed leaves nothing on screen saying so`,
     );
     assert.doesNotMatch(
@@ -249,7 +324,9 @@ test("the branch stops the load instead of leaving a spinner up", () => {
       // before it knows who is reading — what it has instead is a skeleton
       // that stops announcing itself as busy and a retry banner above the
       // cards, and this flag is what raises both.
-      /setLoading\w*\(false\)|setLoadError|setHistoryFailed|setPlanFailed/,
+      // `setOutage` again: / has no spinner to turn off because it renders a
+      // different screen entirely rather than an empty version of this one.
+      /setLoading\w*\(false\)|setLoadError|setHistoryFailed|setPlanFailed|setOutage/,
       `${s.rel}: the loader returns with the screen still spinning`,
     );
     assert.match(s.branch.trimEnd(), /\breturn;\s*\}$/, `${s.rel}: the load runs on without a session`);
