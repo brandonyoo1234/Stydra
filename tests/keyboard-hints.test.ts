@@ -75,6 +75,8 @@ const FIELDS: Record<string, Kind> = {
   "feedback.messageLabel": "prose",
   "settings.leaveReasonPlaceholder": "prose",
   "try-notes": "prose",
+  // The same paste box, on the five use-case pages — components/UseCaseDemo.tsx.
+  "usecase-demo-notes": "prose",
   "upload-notes": "prose",
   "notes-transcript": "prose",
   "pack.recallAnswerLabel": "prose",

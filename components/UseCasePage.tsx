@@ -5,6 +5,7 @@ import { S } from "@/lib/theme-tokens";
 import { uploadHref, type UploadMode } from "@/lib/upload-mode";
 import { signupPath } from "@/lib/auth-intent";
 import { Icon } from "@/components/Icon";
+import UseCaseDemo, { type UseCaseDemoCopy } from "@/components/UseCaseDemo";
 import type { ReactNode } from "react";
 
 /**
@@ -226,6 +227,19 @@ export type UseCaseContent = {
   why: { heading: string; body: string };
   faqs: UseCaseFaq[];
   cta: { heading: string; body: string };
+  /**
+   * The demo box, in this page's own words.
+   *
+   * Required, not optional. These pages exist to catch someone who has never
+   * heard of us and has the problem in front of them right now, and the whole
+   * argument for the box is that it does the thing rather than linking away to
+   * it — so a page that renders without one is a regression, and the type is
+   * what says so. Writing the four strings is also the moment a new page has
+   * to decide what it can honestly ask for: the demo reads pasted text, so a
+   * page about files says which half of its own headline still needs the free
+   * account. See components/UseCaseDemo.tsx.
+   */
+  demo: UseCaseDemoCopy;
 };
 
 /**
@@ -341,6 +355,14 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
           <p className="mt-4 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
             {hero.note}
           </p>
+
+          {/* Above the fold on a laptop and one scroll down on a phone, which
+              is as high as it goes without pushing the H1 — the sentence that
+              tells a searcher they are on the right page — off the screen that
+              decides whether they stay. The buttons above it keep their jobs:
+              `/upload` is still where a file or a link goes, and this box is
+              the half of the promise that needs nothing at all. */}
+          <UseCaseDemo copy={c.demo} />
         </div>
 
         <Section title="How it works">

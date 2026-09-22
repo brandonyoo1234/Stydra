@@ -85,6 +85,12 @@ const content: UseCaseContent = {
     body:
       "Upload it and the cards are written in about 20 seconds — a free account, no card. Or paste a few paragraphs into the demo first, which needs no account at all.",
   },
+  demo: {
+    heading: "Try it on one page of that PDF",
+    label: "Paste a few paragraphs out of the PDF",
+    placeholder: "Open the PDF, select a page or two of text, copy it, and paste it here.",
+    note: "This box reads text, not the file — opening the PDF itself is what the free account above is for. Paste a page and see what the cards look like before you decide.",
+  },
 };
 
 export default function Page() {

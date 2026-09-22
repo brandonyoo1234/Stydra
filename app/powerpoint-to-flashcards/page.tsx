@@ -98,6 +98,13 @@ const content: UseCaseContent = {
     heading: "Upload this week’s deck",
     body: "One file, a free account, no card. If the cards aren’t better than re-reading the bullets, you’ve lost two minutes.",
   },
+  demo: {
+    heading: "Try it on two or three slides",
+    label: "Paste the text off a few slides",
+    placeholder:
+      "Copy the words off two or three slides — the speaker notes too, if the deck has them — and paste them here.",
+    note: "This box reads text, not the .pptx — pulling the slides out and matching each speaker note to the slide that owns it is what the free account above is for.",
+  },
 };
 
 export default function Page() {

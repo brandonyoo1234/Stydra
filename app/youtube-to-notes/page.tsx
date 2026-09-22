@@ -84,6 +84,12 @@ const content: UseCaseContent = {
     body:
       "Paste the link and the lecture comes back as an ordered study guide with flashcards — a free account, no card. Or paste some text into the demo first, which needs no account at all.",
   },
+  demo: {
+    heading: "Try it on the part you already have",
+    label: "Paste the transcript, or your own notes from the lecture",
+    placeholder: "Open the transcript under the video, copy a few minutes of it, and paste it here.",
+    note: "This box reads text, not a link — handing over the URL is what the free account above is for. Paste a few minutes of the transcript and see what comes back.",
+  },
 };
 
 export default function Page() {
