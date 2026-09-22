@@ -422,9 +422,10 @@ const pt: Dictionary = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "Suas anotações",
     notesPlaceholder: "Cole aqui suas anotações de aula, trechos de livros ou material de estudo…",
+    restoreNotes: "Restaurar minhas anotações",
     generateBtn: "Gerar pacote de estudo →",
     extracting: "Extraindo texto…",
-    extractGenerate: "Extrair e gerar pacote →",
+    extractText: "Obter o texto →",
     youtubeLabel: "URL do YouTube",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "Funciona com vídeos que tenham legendas ativadas.",
@@ -1419,6 +1420,7 @@ const pt: Dictionary = {
     photosTooBig: "Essas fotos somam {size} e o limite de envio é {limit}. Envie menos por vez.",
     photoTooBig: "{name} tem {size}, e cada foto precisa ficar abaixo de {limit}. Tire de novo com resolução menor ou recorte a parte que você está estudando.",
     partial: "Isso era longo demais para ler de uma vez, então o texto abaixo para no meio. Envie as páginas restantes em um arquivo separado para cobrir o resto.",
+    tooLittleText: "Esse arquivo tinha pouco texto — não dá para montar um pacote. Adicione as outras páginas, ou digite o resto abaixo.",
   },
 
   // Funil de conversão (demo pública /try, login com Google, prova honesta).

@@ -551,9 +551,22 @@ const en = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "Your notes",
     notesPlaceholder: "Paste your lecture notes, textbook excerpts, or study material here…",
+    // Under the notes box, for the one press that can destroy typing: an
+    // extraction replaces whatever is in the box, and a student who pasted
+    // notes and then added a photo of the diagram lost the paste with no sign
+    // it had ever been there. Offered only while the extraction is still
+    // untouched — the moment they edit it, putting the old notes back would be
+    // the same silent loss in the other direction.
+    restoreNotes: "Put my notes back",
     generateBtn: "Generate study pack →",
     extracting: "Extracting text…",
-    extractGenerate: "Extract & generate pack →",
+    // Says what the press does. It used to say "Extract & generate pack →" and
+    // it has never generated a pack: it reads the file, fills the notes box and
+    // switches to that tab, where Generate is a second press. The two-step is
+    // deliberate — extracted text can be the wrong pages, or stop partway, and
+    // a free account has three packs a month to spend — so the label is what
+    // changes, not the flow.
+    extractText: "Get the text →",
     youtubeLabel: "YouTube URL",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "Works with videos that have captions/subtitles enabled.",
@@ -1764,6 +1777,12 @@ const en = {
     photosTooBig: "Those photos come to {size} and uploads are capped at {limit}. Send fewer at a time.",
     photoTooBig: "{name} is {size}, and one photo has to be under {limit}. Retake it at a lower resolution, or crop it to the part you’re studying.",
     partial: "That was too long to read in one go, so the text below stops partway through. Upload the remaining pages as a separate file to cover the rest.",
+    // The extraction worked and still didn't get anywhere: a photo of a mostly
+    // blank page comes back under the floor Generate needs, and all the screen
+    // did was disable the button and ask for more characters — a sentence about
+    // the box, aimed at somebody whose material is on paper in front of them.
+    // Amber, like `partial`: nothing failed and there is nothing to retry.
+    tooLittleText: "There wasn’t much text in that file — not enough for a pack. Add the other pages, or type the rest in below.",
   },
 
   // Conversion-funnel surfaces added July 2026 (public /try demo, Google

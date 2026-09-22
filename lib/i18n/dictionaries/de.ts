@@ -422,9 +422,10 @@ const de: Dictionary = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "Deine Notizen",
     notesPlaceholder: "Füge hier deine Vorlesungsnotizen, Buchauszüge oder dein Lernmaterial ein…",
+    restoreNotes: "Meine Notizen zurückholen",
     generateBtn: "Lernpaket generieren →",
     extracting: "Text wird extrahiert…",
-    extractGenerate: "Extrahieren & Paket generieren →",
+    extractText: "Text übernehmen →",
     youtubeLabel: "YouTube-URL",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "Funktioniert mit Videos, bei denen Untertitel aktiviert sind.",
@@ -1421,6 +1422,7 @@ const de: Dictionary = {
     photosTooBig: "Diese Fotos ergeben zusammen {size}, Uploads sind auf {limit} begrenzt. Schick weniger auf einmal.",
     photoTooBig: "{name} ist {size} groß, ein einzelnes Foto darf höchstens {limit} haben. Mach es mit geringerer Auflösung neu oder schneide es auf den Teil zu, den du lernst.",
     partial: "Das war zu lang, um es in einem Durchgang zu lesen — der Text unten bricht deshalb mittendrin ab. Lade die restlichen Seiten als separate Datei hoch, um den Rest abzudecken.",
+    tooLittleText: "In dieser Datei stand kaum Text — zu wenig für ein Lernpaket. Füge die übrigen Seiten hinzu oder tippe den Rest unten ein.",
   },
 
   // Conversion-Funnel (öffentliche /try-Demo, Google-Login, ehrlicher Beleg).

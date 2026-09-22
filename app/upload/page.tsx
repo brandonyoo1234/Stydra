@@ -20,7 +20,7 @@ import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { imageFormats } from "@/lib/image-mime";
 import { readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
 import { ignoredFor, sortPicked, type Ignored } from "@/lib/picked-files";
-import { notesHint, canGenerate, NOTES_MIN_CHARS } from "@/lib/notes-limits";
+import { notesHint, canGenerate, tooLittleMaterial, NOTES_MIN_CHARS } from "@/lib/notes-limits";
 import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import {
@@ -390,6 +390,45 @@ function UploadForm() {
    */
   const [cutShortAt, setCutShortAt] = useState<string | null>(null);
   /**
+   * What was in the notes box before an extraction took it, or null.
+   *
+   * Both extraction paths end in `setNotes(text)`, and neither asked. A student
+   * who pastes a lecture and then adds a photo of the one diagram in it — which
+   * is the flow the photo tab was built for and the one `photoHint` sends
+   * people to — pressed the button and watched the paste disappear, with
+   * nothing on the screen saying it had ever existed. A textarea has no undo
+   * stack across a programmatic write, so this is the undo.
+   *
+   * Cleared the moment the box is typed in: after that, putting the old notes
+   * back would destroy the newer text exactly the way the extraction destroyed
+   * the older, and an undo that can lose work is not one.
+   */
+  const [replacedNotes, setReplacedNotes] = useState<string | null>(null);
+  /**
+   * What is in the notes box now, for a write that decides later.
+   *
+   * Nothing on this screen disables the tab row while an extraction runs, and
+   * an extraction is an upload that can take a minute off a phone. So the
+   * student can switch to the notes tab and start typing mid-flight, and the
+   * `notes` the closure above captured is whatever was in the box when they
+   * pressed the button — an undo built on that would put back a version from
+   * before they started. Same idiom as /voice-tutor.
+   */
+  const notesRef = useRef(notes);
+  useEffect(() => { notesRef.current = notes; }, [notes]);
+  /**
+   * The last extraction came back with less material than a pack needs.
+   *
+   * /api/extract-image returns any photo it got 40 characters out of, and
+   * NOTES_MIN_CHARS is 200 — so a photo of a mostly blank page, a slide with
+   * one title on it, or a scan the model could barely read all landed as a
+   * success. What the student saw was their file "read", a nearly empty box,
+   * and a Generate button that would not press, explained by a line asking for
+   * more characters: an instruction aimed at a paste, given to somebody whose
+   * material is on paper. This is what lets the screen blame the file instead.
+   */
+  const [thinExtract, setThinExtract] = useState(false);
+  /**
    * The files in the last selection this screen is not going to read.
    *
    * The files and the reason rather than a sentence, for the reason
@@ -678,6 +717,7 @@ function UploadForm() {
     setExtracting(true);
     setError(null);
     setCutShortAt(null);
+    setThinExtract(false);
     try {
       const formData = new FormData();
       for (const f of docFiles) formData.append("file", f);
@@ -694,7 +734,12 @@ function UploadForm() {
       }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ text: string; truncated?: boolean }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "uploads.failed"));
+      // Before the write, because this is the write it is the undo for. Empty
+      // is null rather than "": an undo that puts an empty box back is a button
+      // that throws the extraction away, which is what Clear is for.
+      setReplacedNotes(notesRef.current.trim() ? notesRef.current : null);
       setNotes(r.data.text);
+      setThinExtract(tooLittleMaterial(r.data.text));
       // The model stopped before the file did. Said here rather than swallowed:
       // the box below is about to fill with text that ends mid-sentence, and
       // nothing else on the screen would ever hint that pages are missing.
@@ -717,6 +762,7 @@ function UploadForm() {
     if (!youtubeUrl.trim()) return;
     setExtracting(true);
     setError(null);
+    setThinExtract(false);
     // About to overwrite the notes, so whatever the last extraction was missing
     // is about to stop being in the box this warns about.
     setCutShortAt(null);
@@ -729,7 +775,9 @@ function UploadForm() {
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       const r = await readApi<{ text: string }>(res);
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "upload.errTranscript"));
+      setReplacedNotes(notesRef.current.trim() ? notesRef.current : null);
       setNotes(r.data.text);
+      setThinExtract(tooLittleMaterial(r.data.text));
       setMode("text");
     } catch (err) {
       console.error("[upload] youtube transcript failed:", err);
@@ -1319,11 +1367,26 @@ function UploadForm() {
                     the tab above it already says what this is to anyone who
                     can see it. */}
                 <label htmlFor="upload-notes" className="sr-only">{t("upload.notesLabel")}</label>
-                <textarea id="upload-notes" value={notes} onChange={(e) => setNotes(e.target.value)}
+                <textarea id="upload-notes" value={notes}
+                  onChange={(e) => { setNotes(e.target.value); setReplacedNotes(null); }}
                   placeholder={t("upload.notesPlaceholder")}
                   aria-describedby="upload-notes-hint"
                   className="min-h-64 w-full resize-y rounded-lg p-4 text-base leading-relaxed outline-none"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
+                {/* The way back from an extraction that wrote over a paste.
+                    Directly under the box rather than beside Generate: it is
+                    about what is in the box, and the row below is about what
+                    happens to it next. A button and not a dialog, because the
+                    press it undoes was not worth a question — most of the time
+                    the box was empty and there is nothing here to show. */}
+                {replacedNotes !== null && (
+                  <button type="button"
+                    onClick={() => { setNotes(replacedNotes); setReplacedNotes(null); setThinExtract(false); setCutShortAt(null); }}
+                    className="tap relative mt-2 block text-sm underline underline-offset-4"
+                    style={{ color: S.primary }}>
+                    {t("upload.restoreNotes")}
+                  </button>
+                )}
                 {/* Stacked on phones: side by side, the primary CTA in this app
                     got squeezed into two wrapped lines at 375px, and longer
                     translations of the label make it worse. */}
@@ -1449,7 +1512,7 @@ function UploadForm() {
                 {docFiles.length > 0 && (
                   <button onClick={extractFromFiles} disabled={extracting}
                     className="btn-glow px-5 py-2.5 mt-4 text-sm disabled:opacity-60">
-                    {extracting ? t("upload.extracting") : t("upload.extractGenerate")}
+                    {extracting ? t("upload.extracting") : t("upload.extractText")}
                   </button>
                 )}
               </div>
@@ -1471,7 +1534,7 @@ function UploadForm() {
                 </div>
                 <button onClick={extractFromYoutube} disabled={extracting || !youtubeUrl.trim()}
                   className="btn-glow px-5 py-2.5 mt-4 text-sm disabled:opacity-60">
-                  {extracting ? t("upload.fetchingTranscript") : t("upload.extractGenerate")}
+                  {extracting ? t("upload.fetchingTranscript") : t("upload.extractText")}
                 </button>
               </div>
             )}
@@ -1485,6 +1548,19 @@ function UploadForm() {
               <div className="mt-4 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{t("uploads.partial")}</p>
+              </div>
+            )}
+
+            {/* Read, and not worth reading. Paired with `hint` rather than
+                shown on its own, so it leaves exactly when the box stops being
+                too short — typing the rest in, or pasting over it, is the fix
+                this sentence asks for, and a notice that outlived the fix would
+                be the third sentence on this screen making a claim about a
+                textarea it stopped describing. */}
+            {thinExtract && tooLittleMaterial(notes) && (
+              <div className="mt-4 rounded-xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{t("uploads.tooLittleText")}</p>
               </div>
             )}
 

@@ -422,9 +422,10 @@ const es: Dictionary = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "Tus apuntes",
     notesPlaceholder: "Pega aquí tus apuntes de clase, extractos de libros o material de estudio…",
+    restoreNotes: "Recuperar mis apuntes",
     generateBtn: "Generar pack de estudio →",
     extracting: "Extrayendo texto…",
-    extractGenerate: "Extraer y generar pack →",
+    extractText: "Obtener el texto →",
     youtubeLabel: "URL de YouTube",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "Funciona con vídeos que tengan subtítulos activados.",
@@ -1419,6 +1420,7 @@ const es: Dictionary = {
     photosTooBig: "Esas fotos suman {size} y el límite de subida es {limit}. Envía menos de una vez.",
     photoTooBig: "{name} ocupa {size}, y cada foto debe pesar menos de {limit}. Vuelve a tomarla con menos resolución o recórtala a la parte que estás estudiando.",
     partial: "Eso era demasiado largo para leerlo de una vez, así que el texto de abajo se corta a la mitad. Sube las páginas restantes en un archivo aparte para cubrir el resto.",
+    tooLittleText: "Ese archivo apenas tenía texto: no da para un pack. Añade las demás páginas o escribe el resto abajo.",
   },
 
   // Embudo de conversión (demo pública /try, acceso con Google, prueba honesta).

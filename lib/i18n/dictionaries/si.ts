@@ -422,9 +422,10 @@ const si: Dictionary = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "ඔබේ සටහන්",
     notesPlaceholder: "ඔබේ දේශන සටහන්, පෙළපොත් උපුටා ගැනීම්, හෝ අධ්‍යයන ද්‍රව්‍ය මෙහි අලවන්න…",
+    restoreNotes: "මගේ සටහන් ආපසු ගන්න",
     generateBtn: "අධ්‍යයන පැකේජය සාදන්න →",
     extracting: "පෙළ උපුටා ගනිමින්…",
-    extractGenerate: "උපුටාගෙන පැකේජය සාදන්න →",
+    extractText: "පෙළ ලබා ගන්න →",
     youtubeLabel: "YouTube URL",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "උපසිරැසි/සිරස්තල සක්‍රීය කර ඇති වීඩියෝ සමඟ ක්‍රියා කරයි.",
@@ -1424,6 +1425,7 @@ const si: Dictionary = {
     photosTooBig: "එම ඡායාරූප එකතුව {size} කි; උඩුගත කිරීමේ සීමාව {limit} කි. එක වර අඩුවෙන් එවන්න.",
     photoTooBig: "{name} {size} කි; තනි ඡායාරූපයක් {limit} ට වඩා අඩු විය යුතුය. අඩු විභේදනයකින් නැවත ගන්න, නැතහොත් ඔබ ඉගෙන ගන්නා කොටසට කපා ගන්න.",
     partial: "එය එක් වරකදී කියවීමට දිගු වැඩි වූ නිසා, පහත පෙළ මැදදී නවතී. ඉතිරි පිටු වෙනම ගොනුවක් ලෙස උඩුගත කරන්න.",
+    tooLittleText: "එම ගොනුවේ පෙළ ඉතා අල්පයි — පැකේජයක් සෑදීමට ප්‍රමාණවත් නොවේ. ඉතිරි පිටු එක් කරන්න, නැතහොත් ඉතිරිය පහතින් ටයිප් කරන්න.",
   },
 
   // Conversion-funnel surfaces (public /try demo, Google sign-in, honest proof).

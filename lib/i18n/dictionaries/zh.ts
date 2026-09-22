@@ -411,9 +411,10 @@ const zh: Dictionary = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "你的笔记",
     notesPlaceholder: "在此粘贴你的课堂笔记、教科书摘录或学习材料…",
+    restoreNotes: "恢复我的笔记",
     generateBtn: "生成学习包 →",
     extracting: "正在提取文本…",
-    extractGenerate: "提取并生成学习包 →",
+    extractText: "获取文本 →",
     youtubeLabel: "YouTube 链接",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "适用于已开启字幕的视频。",
@@ -1366,6 +1367,7 @@ const zh: Dictionary = {
     photosTooBig: "这些照片共 {size}，上传上限是 {limit}。请一次少传几张。",
     photoTooBig: "{name} 有 {size}，单张照片必须小于 {limit}。请用更低的分辨率重拍，或裁剪到你正在学习的部分。",
     partial: "内容太长，一次读不完，下方的文字在中途就停住了。请把剩下的页面作为另一个文件上传。",
+    tooLittleText: "那个文件里的文字太少，不够做一个学习包。再上传其余的页面，或者在下面把剩下的内容补上。",
   },
 
   // 转化漏斗（公开的 /try 演示、Google 登录、诚实的说明）。

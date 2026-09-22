@@ -422,9 +422,10 @@ const fr: Dictionary = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "Vos notes",
     notesPlaceholder: "Collez ici vos notes de cours, extraits de manuel ou support de révision…",
+    restoreNotes: "Restaurer mes notes",
     generateBtn: "Générer le pack de révision →",
     extracting: "Extraction du texte…",
-    extractGenerate: "Extraire et générer le pack →",
+    extractText: "Récupérer le texte →",
     youtubeLabel: "URL YouTube",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "Fonctionne avec les vidéos dont les sous-titres sont activés.",
@@ -1422,6 +1423,7 @@ const fr: Dictionary = {
     photosTooBig: "Ces photos totalisent {size} et les envois sont limités à {limit}. Envoies-en moins à la fois.",
     photoTooBig: "{name} fait {size}, et une seule photo doit rester sous {limit}. Reprenez-la en résolution plus basse, ou recadrez-la sur la partie que vous révisez.",
     partial: "C’était trop long à lire en une seule fois : le texte ci-dessous s’arrête en cours de route. Envoyez les pages restantes dans un fichier séparé pour avoir la suite.",
+    tooLittleText: "Ce fichier contenait très peu de texte — pas de quoi faire un pack. Ajoutez les autres pages, ou saisissez le reste ci-dessous.",
   },
 
   // Tunnel de conversion (démo publique /try, connexion Google, preuve honnête).

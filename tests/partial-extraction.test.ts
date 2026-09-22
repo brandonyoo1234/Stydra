@@ -106,6 +106,16 @@ test("the notes box has no handler quietly deciding the warning is over", () => 
   const start = UPLOAD.indexOf('<textarea id="upload-notes"');
   assert.notEqual(start, -1, "the notes box moved or vanished");
   const box = UPLOAD.slice(start, UPLOAD.indexOf("/>", start));
-  assert.match(box, /onChange=\{\(e\) => setNotes\(e\.target\.value\)\}/,
-    "the notes box has grown a second job on the way to deciding the warning");
+  assert.match(box, /onChange=\{\(e\) => \{?\s*setNotes\(e\.target\.value\);?/,
+    "the notes box stopped writing the box it is the box for");
+  // Named rather than pinned to the whole handler. The handler is allowed to
+  // grow — `setReplacedNotes(null)` withdrawing the undo button on the first
+  // keystroke lives there, and it is about a different piece of state — but
+  // none of the three warnings on this screen may be *stored* closed by a
+  // keystroke, which is the rule this file exists for. Each of them is derived
+  // at render from what is in the box, so typing already clears the ones that
+  // typing should clear.
+  for (const setter of ["setCutShortAt", "setThinExtract", "setTruncated"]) {
+    assert.ok(!box.includes(setter), `the notes box decides ${setter} on a keystroke`);
+  }
 });

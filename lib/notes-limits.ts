@@ -149,3 +149,22 @@ export function nearingNotesLimit(notes: string): boolean {
 export function canGenerate(notes: string): boolean {
   return notesHint(notes) === null && notes.trim().length > 0;
 }
+
+/**
+ * Whether there is too little here to make a pack out of.
+ *
+ * Not the same question as `notesHint`, and the difference is the empty box.
+ * A hint under an untouched textarea is telling somebody off for not having
+ * started, so `notesHint("")` is null on purpose — but a box that is empty
+ * *because an extraction just wrote into it* is the loudest version of the
+ * problem this answers, and the one the four extract routes make possible: all
+ * of them let forty characters through, and the transcript route has no floor
+ * on its text at all.
+ *
+ * Deliberately not `!canGenerate`, which is also true for a paste that is over
+ * the ceiling. "There is too much of this" and "there is too little" are
+ * different sentences and this one only claims the second.
+ */
+export function tooLittleMaterial(notes: string): boolean {
+  return notes.trim().length === 0 || notesHint(notes)?.kind === "short";
+}

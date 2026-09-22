@@ -442,9 +442,10 @@ const ko: Dictionary = {
     tabYoutube: "▶️ YouTube",
     notesLabel: "내 필기",
     notesPlaceholder: "강의 필기, 교재 발췌, 학습 자료를 여기에 붙여 넣으세요…",
+    restoreNotes: "내 노트 되돌리기",
     generateBtn: "학습 팩 생성 →",
     extracting: "텍스트를 추출하는 중…",
-    extractGenerate: "추출하고 팩 만들기 →",
+    extractText: "텍스트 가져오기 →",
     youtubeLabel: "YouTube 주소",
     youtubePlaceholder: "https://www.youtube.com/watch?v=...",
     youtubeHint: "자막이 있는 영상에서 작동합니다.",
@@ -1511,6 +1512,7 @@ const ko: Dictionary = {
     photosTooBig: "그 사진들은 합쳐서 {size}이고 업로드 한도는 {limit}입니다. 한 번에 더 적게 보내 주세요.",
     photoTooBig: "{name}은(는) {size}이고, 사진 한 장은 {limit} 미만이어야 합니다. 더 낮은 해상도로 다시 찍거나 공부하는 부분만 잘라 주세요.",
     partial: "한 번에 읽기에 너무 길어 아래 텍스트는 중간에서 끊깁니다. 남은 페이지는 별도 파일로 올려 주세요.",
+    tooLittleText: "그 파일에는 텍스트가 거의 없었어요 — 팩을 만들기에는 부족합니다. 나머지 페이지를 추가하거나 아래에 직접 입력하세요.",
   },
 
   // Conversion-funnel surfaces added July 2026 (public /try demo, Google
