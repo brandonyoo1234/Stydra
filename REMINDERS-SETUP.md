@@ -12,7 +12,7 @@ mechanism until now).
 - `app/api/cron/reminders/route.ts` — the daily job (service-role; per-user due count
   + streak; one email/user/day; respects opt-out).
 - `app/api/reminders/unsubscribe/route.ts` — one-click unsubscribe.
-- `vercel.json` — Vercel Cron, daily at 16:00 UTC.
+- `vercel.json` — Vercel Cron, daily at 14:00 UTC. That hour is not a default: it is the one hour of the day at which no shipped locale's readers are asleep. tests/reminder-hour.test.ts holds it there and says who pays if it moves.
 - `db/reminders.sql` — the two profile columns + an index.
 
 ## Steps
@@ -55,7 +55,7 @@ now sends one email per user with due cards, once/day.
   sent this message, and `last_reminder_sent` still caps it at one each. Dry-run
   first — `?preview=1` prints the exact list. A value that is not a positive
   whole number means 14, not "everyone".
-- Cron time: edit the `schedule` in `vercel.json` (cron is UTC; `0 16 * * *` ≈ US morning).
+- Cron time: edit the `schedule` in `vercel.json` (cron is UTC). `0 14 * * *` is 23:00 Seoul, 19:30 Colombo, 15:00 London, 09:00 New York, 06:00 Los Angeles. Read tests/reminder-hour.test.ts before changing it — this channel sends a phone notification, so the hour decides whose sleep it interrupts.
 
 ## Both switches now live on /settings
 The "Study reminders" switch writes `reminders_enabled`, which `prefsVerdict`

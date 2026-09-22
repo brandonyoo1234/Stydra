@@ -713,6 +713,31 @@ only real fix is per-user, and the only per-user zone this app stores is the
 push subscription's.** Widening what stores a zone is the prerequisite, not the
 schedule.
 
+> **Session 15 overturned the last paragraph, and it is left standing above so
+> the correction is legible.** Every sentence in it is true and the conclusion
+> still does not follow, because "evening everywhere" is not the bar. The bar is
+> **nobody asleep**, and that one is reachable. The note weighed 16:00 against
+> 11:00 only, saw 11:00 put Los Angeles at 03:00, and stopped one hour short:
+> **14:00 UTC is 23:00 Seoul, 19:30 Colombo, 15:00 London, 09:00 New York and
+> 06:00 Los Angeles** — nobody in any shipped locale is in bed. The cron now
+> fires at `0 14 * * *` and `tests/reminder-hour.test.ts` scores all 24 hours,
+> holds the schedule on the efficient frontier, and names the two zones that
+> still pay (Sydney, Auckland — no shipped locale of their own, no known user).
+> 16:00 wakes five, three of them the East Asian locales the founder and the
+> first accounts are in.
+>
+> This mattered more than an hour's convenience for two reasons the original
+> note could not have weighed. `runPushSends` is **not** gated on the mail
+> switch, so the job sends a **phone notification** — and 1 a.m. is how an app
+> loses notification permission permanently, which is not a smaller version of
+> reaching someone but the end of reaching them. And the same skew was silently
+> costing the due count: at 16:00 UTC the cron's `today` was a day behind
+> Seoul's, so a Korean student's freshly-due cards failed `.lte(next_review,
+> today)` and they were filed `skippedNoDue` on the exact night their queue
+> refilled. Moving the hour fixes that for every shipped locale; it survives
+> only for UTC+10 and east, which is the residue the `ahead`-map note above
+> still describes.
+
 ---
 
 ## Session 12 — the visit after the one that spent the demo

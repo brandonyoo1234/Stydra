@@ -200,9 +200,9 @@ export function daysBefore(from: Date, n: number): string {
  * Tomorrow is allowed to anchor it for a different reason. These keys are
  * written by a browser, in whatever calendar the student is standing in, and
  * read by whatever clock happens to be asking — which is not always the same
- * clock. The nightly reminder cron is the case that shipped: it runs at 16:00
- * UTC on a UTC process, and at that hour every timezone east of us has already
- * turned the page. A student in Tokyo who studies at half past midnight writes
+ * clock. The nightly reminder cron is the case that shipped: it runs at 14:00
+ * UTC on a UTC process, and at that hour every timezone from UTC+10 east has
+ * already turned the page. A student in Auckland who studies past midnight writes
  * *tomorrow's* key, the walk below read that as a session in the future, fell
  * through to `-1`, and answered 0 — so the one email in the product whose job
  * is to protect a forty-day streak went out telling them they didn't have one.

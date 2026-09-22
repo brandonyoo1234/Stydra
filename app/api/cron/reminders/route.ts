@@ -46,7 +46,7 @@ export const dynamic = "force-dynamic";
 // Spelled out rather than left to the default, now that the push half signs
 // VAPID tokens and encrypts payloads with `node:crypto` through web-push:
 // neither exists on the edge runtime, and a segment config that drifts would
-// fail at send time, at 16:00, with nobody watching.
+// fail at send time, at 14:00, with nobody watching.
 export const runtime = "nodejs";
 // Kept in step with REMINDER_MAX_DURATION_S by tests/reminder-queue.test.ts.
 // A literal because route segment config is read without being run — and 60
@@ -187,10 +187,12 @@ async function dueCounts(
  * No clock is passed to either, on purpose, and this is the one caller where
  * that is a decision rather than a default. `new Date()` in the two walks that
  * read this map is the server's, which is UTC on Vercel, while every key in `days` was written by a student's browser
- * — and this job runs at 16:00 UTC, an hour at which half the world is already
- * on tomorrow. `streakFromDays` takes the day ahead as the anchor for exactly
- * that reason; without it this read, and only this read, scored a Tokyo
- * student who had just finished studying at zero.
+ * — and this job runs at 14:00 UTC, by which hour every zone from UTC+10 east
+ * is already on tomorrow. `streakFromDays` takes the day ahead as the anchor
+ * for exactly that reason; without it this read, and only this read, scored a
+ * student who had just finished studying at zero. The hour was 16:00 until
+ * tests/reminder-hour.test.ts moved it, which is why the zone named here is
+ * UTC+10 and not Tokyo: at 14:00 UTC Seoul is still on today, at 23:00.
  */
 async function studyDaysFor(admin: SupabaseClient, userIds: string[]): Promise<Map<string, string[]>> {
   const days = new Map<string, string[]>();
@@ -643,7 +645,7 @@ export async function GET(req: Request) {
     // wrong language, and nothing anywhere said so.
     //
     // It still falls back to English, because a cron has no browser to ask and
-    // there is no better answer available at 16:00 with nobody in the room.
+    // there is no better answer available at 14:00 with nobody in the room.
     // What changed is that the fallback is now reached by an absence rather
     // than by a claim — and app/onboarding/page.tsx and app/language-provider.tsx
     // are what turn the absence into an answer the next time the reader is

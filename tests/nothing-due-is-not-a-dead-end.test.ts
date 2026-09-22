@@ -126,8 +126,8 @@ test("the due session is labelled as the due session", () => {
 
 // ── 4. whose day "studied today" is ───────────────────────────────────────
 test("a student east of the server has not missed a day this job started", () => {
-  // The cron runs at 16:00 UTC. Everything east of UTC+8 is already on
-  // tomorrow, so a Seoul student who cleared their queue at half past midnight
+  // The cron runs at 14:00 UTC. Everything from UTC+10 east is already on
+  // tomorrow, so an Auckland student who cleared their queue past midnight
   // wrote *tomorrow's* key — and a `days.includes(today)` read called that
   // "hasn't studied" and sent them the streak-ends-tonight push thirty minutes
   // later, which is exactly the lie `pushKindFor` exists to refuse.

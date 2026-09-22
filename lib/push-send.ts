@@ -333,9 +333,9 @@ export async function runPushSends(input: PushRunInput): Promise<PushStats> {
       // Their calendar day, not this process's. `input.today` is the server's
       // key — correct for the once-a-day mark above, which is a server write —
       // but every key in `days` was written by a student's browser, and this
-      // job runs at 16:00 UTC, an hour at which everything east of UTC+8 has
-      // already turned the page. A Seoul student who came back at half past
-      // midnight and cleared their queue wrote *tomorrow's* key, so this read
+      // job runs at 14:00 UTC, by which hour everything from UTC+10 east has
+      // already turned the page. A student in Auckland who came back at half
+      // past midnight and cleared their queue wrote *tomorrow's* key, so this read
       // said they hadn't studied and the branch below told them, thirty
       // minutes later, that their streak ends tonight: the lie `pushKindFor`
       // says out loud it must not tell.

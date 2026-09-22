@@ -765,8 +765,25 @@ Severity 5 = blocks revenue outright, 1 = polish. `OWNER` = needs a login or dec
   Fix: Use a static localized subject template instead of the Haiku call. Pause the cron (remove it from vercel.json) until sending is fixed, and rely on the calendar-link return channel meanwhile.
 - **[2] The due-cards email links to /dashboard instead of /review, and neither reminder link is tagged, so reminder-driven returns can't be counted** (`retention#11`, effort S)  
   Fix: Set studyUrl to `${APP_URL}/review?utm_source=reminder&utm_medium=email&utm_campaign=due` at line 242, and to `...&utm_campaign=activation` at line 338. Use utm_medium=push for push notifications.
-- **[2] Reminders go out once a day at 16:00 UTC for every locale** (`retention#12`, effort S)  
-  Fix: When push is subscribed, also store `Intl.DateTimeFormat().resolvedOptions().timeZone` on the subscription row. Run the cron hourly ("0 * * * *") and send only to users whose local hour is 18. The existing last_reminder_sent same-day check already prevents repeats.
+- **[2] Reminders go out once a day at 16:00 UTC for every locale** (`retention#12`, effort S) — **SHIPPED, by the other half of the fix.**  
+  The prescribed fix here is not available: it needs an hourly cron, and this
+  project is on Vercel Hobby, whose crons run once a day. It also needs a zone
+  per account, and the only `tz` the app stores is on the push subscription row
+  (`lib/push-store.ts:28`, nullable) — so email recipients, who are most of the
+  99 accounts, would still fall back to a fixed hour. The best fixed hour
+  therefore decides this either way, and it had never been scored.  
+  What shipped instead: the hour moved from `0 16 * * *` to `0 14 * * *`.
+  `tests/reminder-hour.test.ts` scores all 24 hours against the offsets each
+  shipped locale's readers live in and holds the schedule on the efficient
+  frontier. 16:00 was the worst plausible choice — it wakes five zones including
+  Seoul, Tokyo and Beijing, i.e. all three East Asian locales and everyone who
+  has actually used this product. 14:00 wakes two (Sydney, Auckland), neither
+  with a shipped locale or a known user. This is not cosmetic: `runPushSends`
+  is deliberately not gated on the mail switch, so the job sends a **phone
+  notification**, and a 1 a.m. notification is how an app loses notification
+  permission for good.  
+  Still open, and now much smaller: the per-user schedule. The residue is
+  UTC+10 and east.
 - **[2] A streak has no grace day: one missed day resets it to zero** (`retention#13`, effort S)  
   Fix: In streakFromDays, allow a single one-day gap per 7-day window (treat day-2 as contiguous once per week). This is a one-function change with a test in the existing dates tests. It stops the streak-reset churn that Duolingo-style loops are known for.
 - **[1] Cancelling goes straight to Lemon Squeezy with no save offer** (`market#12`, effort S)  

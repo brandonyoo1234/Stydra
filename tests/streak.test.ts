@@ -125,8 +125,8 @@ test("rows in the wrong order still count", () => {
  * The keys in `study_sessions` are written by a browser and this function is
  * asked by whoever is reading. On the dashboard those are the same clock. In
  * app/api/cron/reminders they are not: Vercel runs the process in UTC and
- * vercel.json fires it at 16:00, which is 01:00 the next day in Tokyo and
- * still yesterday nowhere. So the newest key can be one day *ahead* of the
+ * vercel.json fires it at 14:00, which is already the next day from UTC+10
+ * east and still yesterday nowhere. So the newest key can be one day *ahead* of the
  * clock asking, and it means the student's calendar turned over — not that
  * they studied in the future.
  *

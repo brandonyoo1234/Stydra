@@ -398,7 +398,7 @@ test("a student who has never studied is never inside the window", () => {
 
 test("tomorrow's key counts, because a browser east of us writes one", () => {
   // The same correction streakFromDays makes and for the same reason: this job
-  // runs at 16:00 UTC, by which hour Tokyo has turned the page. Refusing the
+  // runs at 14:00 UTC, by which hour Auckland has turned the page. Refusing the
   // key would file the student who just finished studying as dormant.
   const today = new Date("2026-08-26T12:00:00Z");
   assert.equal(studiedWithin(["2026-08-27"], 14, today), true);
