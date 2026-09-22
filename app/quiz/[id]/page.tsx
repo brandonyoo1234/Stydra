@@ -787,9 +787,30 @@ function QuizScreen({ id }: { id: string }) {
                 className="btn-ghost px-5 py-2.5 text-sm">
                 {t("quiz.retakeQuiz")}
               </button>
-              <Link href={`/pack/${id}`}
+              {/* Into the cards, not onto the pack page. A quiz is the other
+                  first-class exit from a brand-new pack — it sits beside
+                  "Start studying" on the screen that delivers one
+                  (app/upload/page.tsx) — but the two do not leave the account
+                  in the same place. A finished quiz writes a `study_sessions`
+                  row, so it records the day and keeps the streak, and that is
+                  all it writes: no `card_progress`, so no `next_review`, so
+                  nothing is ever due. The daily cron counts due cards out of
+                  `card_progress` alone (lib/reminder-queue.ts), which means a
+                  student who only ever quizzes is filed under `skippedNoDue`
+                  every night for the life of the account.
+
+                  Rating one card is what ends that, and this was the button
+                  standing between them and it. `?study=1` deals the first card
+                  on arrival rather than describing it; it still lands on the
+                  pack, so this takes nothing away — closing the session leaves
+                  them on the overview this used to go to directly. It also
+                  puts the real session summary in front of them, which is the
+                  only screen in the app that asks for notification permission
+                  (components/PushAsk.tsx) — so the streak this page just drew
+                  becomes something we can defend tomorrow. */}
+              <Link href={`/pack/${id}?study=1`}
                 className="btn-glow px-5 py-2.5 text-sm">
-                {t("quiz.backToPackBtn")}
+                {t("pack.startStudying")}
               </Link>
             </div>
           </div>

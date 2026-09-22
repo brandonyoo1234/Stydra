@@ -163,9 +163,16 @@ test("the pack that did save still lands on the pack", () => {
   const body = claimBody();
   const after = body.slice(body.indexOf("clearPendingPack();"));
   assert.notEqual(after.length, 0, "the post-insert half moved");
+  // Anything may follow the id — this test's claim is *which* pack the claim
+  // ends up on, and it should not fail the day that destination grows a
+  // parameter. It has one: `?study=1`, which deals the first card instead of
+  // describing it. What that parameter is and that the pack screen still reads
+  // it belong to tests/first-card.test.ts, so they are asserted there once
+  // rather than half-asserted in both places by a regex that only notices the
+  // query by refusing to match it.
   assert.match(
     after,
-    new RegExp(`${land}\\(\\s*\\w+,\\s*\`/pack/\\$\\{packId\\}\``),
+    new RegExp(`${land}\\(\\s*\\w+,\\s*\`/pack/\\$\\{packId\\}[^\`]*\``),
     "the saved pack is no longer where the claim ends up",
   );
 });

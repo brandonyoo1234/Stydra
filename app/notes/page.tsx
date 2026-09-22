@@ -1063,9 +1063,25 @@ export default function LiveNotesPage() {
                     {savingPack ? t("notes.saving") : t("notes.saveAgain")}
                   </button>
                 )}
+                {/* Straight into the cards first, the overview second — the
+                    same pair app/upload/page.tsx offers after a pack is built,
+                    and for the same reason: somebody who just watched this one
+                    being written knows what is in it, and the thing they have
+                    not done is rate a card. That rating is what starts the
+                    schedule, and the schedule is the only thing the reminder
+                    cron can see (lib/reminder-queue.ts). This screen was the
+                    last of the three build flows still leading with the
+                    overview. */}
+                {packId && (
+                  <Link href={`/pack/${packId}?study=1`}
+                    className="btn-glow text-sm px-4 py-2"
+                    >
+                    {t("pack.startStudying")}
+                  </Link>
+                )}
                 {packId && (
                   <Link href={`/pack/${packId}`}
-                    className="btn-glow text-sm px-4 py-2"
+                    className="btn-ghost text-sm px-4 py-2"
                     >
                     {t("notes.openPack")}
                   </Link>

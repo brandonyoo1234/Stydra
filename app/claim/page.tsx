@@ -314,7 +314,26 @@ export default function ClaimPage() {
       // route them through onboarding — but hand it the destination so they end
       // up in their own pack rather than the generic demo. The pack is saved by
       // this point, so nothing below may leave them here.
-      const username = await land(userId, `/pack/${packId}`);
+      //
+      // `?study=1` deals the first card instead of describing it, and this is
+      // the line where that matters most: every account the funnel has ever
+      // produced passes through here, once, holding a pack it has not opened.
+      // Landing on the bare pack page made studying something to go and find,
+      // and 25 of the 36 people who ever built a pack never rated a single
+      // card — which is not only a lost session. The one outbound channel is
+      // built on `card_progress`: no rated card means nothing is ever due, and
+      // `activationPack` stops writing after ACTIVATION_WITHIN_DAYS, so a
+      // fortnight later that account is invisible to every branch the cron has
+      // (lib/reminder-queue.ts). The push ask is behind the same door — it is
+      // drawn on a session summary and nowhere else (components/PushAsk.tsx).
+      // So the first card is what puts somebody inside the loop at all, and a
+      // page that merely offers it is the difference between a user we can
+      // reach tomorrow and one we cannot reach ever.
+      //
+      // Safe for a pack with nothing in it: the handler in app/pack/[id] builds
+      // the deck first and returns without dealing when it is empty, and the
+      // param is spent and taken out of the URL either way.
+      const username = await land(userId, `/pack/${packId}?study=1`);
 
       /**
        * And the registration, which until now waited for a username.

@@ -10,10 +10,18 @@ Work ONLY inside your own worktree. Create it from the main checkout:
 ```
 git -C /Users/brandon/memora worktree add /Users/brandon/memora/.claude/worktrees/w4-X -b million/w4-X main
 cp /Users/brandon/memora/.env.local /Users/brandon/memora/.claude/worktrees/w4-X/.env.local
+ln -s /Users/brandon/memora/node_modules /Users/brandon/memora/.claude/worktrees/w4-X/node_modules
 ```
 
-(`.env.local` is required or `npm run build` fails.) Substitute your own letter
-for `X`.
+Both lines, not just the first. `.env.local` is untracked, so a fresh worktree
+has none and `npm run build` fails outright — that one announces itself. The
+symlink is the quiet one: `node_modules` is untracked too, and without it the
+gate does not fail loudly, it fails *selectively*. `tsx` is what `npm test`
+runs on, so with no `node_modules` there is no test run at all; install one
+late and `tests/auth-errors.test.ts` reports failures that belong to the empty
+directory rather than to your change, and you go looking for them in code that
+is fine. Symlink rather than a second install: one tree, one resolution, and
+nothing to drift. Substitute your own letter for `X`.
 
 **Never `cd` into /Users/brandon/memora itself.** A compound `cd` silently moves
 the session's working directory and you will start editing another agent's

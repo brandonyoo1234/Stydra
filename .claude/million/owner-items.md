@@ -366,3 +366,52 @@ what it should be and make that mailbox exist:
 
 Until then the Gmail stands, which is strictly better than what the nine
 translated landing pages had, which was nothing.
+
+## From the retention audit (2026-09-23, Session 10)
+
+### Resend bounce webhook — stop a refused email from burning a one-shot nudge
+
+**What is wrong.** `lib/reminders.ts` treats Resend's HTTP 2xx as "sent":
+
+```
+if (!res.ok) return `error:${res.status} ...`;
+return "sent";
+```
+
+That is accept-for-delivery, not delivery. On `"sent"` the cron writes
+`profiles.last_reminder_sent` (app/api/cron/reminders/route.ts), and that one
+column is the lifetime cap on both one-shot nudges — `activationPack` and
+`noPackNudge` both refuse anyone whose `lastSent` is non-null — as well as the
+dormancy gate's single first-contact exemption.
+
+So the asymmetry is exactly backwards from what we want: a **non-2xx** from
+Resend writes nothing, lands in `stats.errors`, and the one-shot survives to
+retry tomorrow. A **2xx that Gmail then refuses at SMTP** burns the one-shot
+permanently, and the run reports it as `sent`. This domain's record is 65 of 66
+refused with `550-5.7.1`, so the failure mode we actually have is the only one
+the code cannot observe.
+
+There is no bounce handler anywhere — the only webhook route in the tree is
+Lemon Squeezy's.
+
+**What the owner needs to do.** Both steps are dashboard work and neither can
+be done from here:
+
+1. In the Resend dashboard, add a webhook endpoint pointing at
+   `https://stydra.xyz/api/webhooks/resend`, subscribed to `email.bounced` and
+   `email.complained`.
+2. Put the signing secret in Vercel as `RESEND_WEBHOOK_SECRET` (all
+   environments).
+
+**Do not build the route before those exist.** It would be a live, unsigned,
+publicly reachable POST endpoint with nothing to verify against — and the
+existing Lemon Squeezy route shows the right shape: with no secret configured
+it answers `500 Webhook not configured` rather than trusting the body.
+
+**What it buys.** Two things, and the second matters more than the first.
+A hard bounce should (a) leave `last_reminder_sent` alone so the nudge is not
+spent on mail that never arrived, and (b) mark the address so the daily due
+reminder stops retrying it — today a still-active student with a dead address
+is mailed every day, and every one of those is a fresh negative signal against
+the domain reputation the whole channel is waiting on.
+

@@ -444,6 +444,82 @@ cost per user and the measured funnel, what has to be true for $1M.
 until Wave 4's `en.ts` edits merge — adding a key now is four guaranteed
 conflicts.
 
+### Session 10 (2026-09-23) — the first card, and two findings worth refusing
+
+**Shipped `4b7d93c`** — a stranger following a dead `/share/` link was told
+their packs were safe, on a 404 for a pack that was never theirs. `isSharePath`
+in `lib/protected-routes.ts` splits the two audiences; new key
+`notFound.sharedBody` in all ten locales (1,512 → 1,513);
+`tests/dead-share-link.test.ts`.
+
+**The first-card fix.** The retention chain, established three ways — by
+reading the branch logic, by running the real exported pure functions, and by
+reading the code's own record of the mail log:
+
+> the daily cron's due count is built from `card_progress` and nothing else; a
+> person who builds a pack and never rates a card has no rows there, so nothing
+> is ever due, so they are filed under `skippedNoDue` every night for the life
+> of the account — and the one push ask in the app is drawn on a session
+> summary they never reach. **25 of the 36 real pack-makers are in that state.**
+
+So the fix is upstream of the cron, not in it: the screens that finish a piece
+of work now lead *into* the cards rather than onto a page about them.
+`?study=1` already existed and `/upload` and the signed-in home already used
+it. Three that did not, now do — `app/claim/page.tsx:336` (the line every
+account the funnel has ever produced passes through exactly once),
+`app/notes/page.tsx`, and the quiz results screen. `tests/first-card.test.ts`
+holds all five, mutation-checked one at a time. No new dictionary key:
+`pack.startStudying` was already in all ten, so the count is still 1,513.
+
+The quiz was the sharpest of them and came out of the audit below. **A quiz
+writes a `study_sessions` row and no `card_progress` row** — so it records the
+day and holds the streak, and schedules no card. A student who only ever
+quizzes looks active on every screen the app draws for them and is invisible to
+the only job that decides whether they hear from us again.
+
+### Two audit findings this session refused, and why
+
+A four-lens audit (scheduling / reach / first-run / pricing) returned seven
+findings that survived an adversarial verify. Two of them — the **dormancy
+gate** (`dormantVerdict`, lib/reminder-queue.ts) and the **activation window**
+(`ACTIVATION_WITHIN_DAYS`) — are **not defects, and must not be "fixed".**
+Both docblocks already state the trade-off and the measured reason for it:
+Gmail refused 65 of the 66 reminders this domain has ever sent, `550-5.7.1`,
+every one transient, not one spam complaint — a new domain with no reputation.
+The dormancy docblock goes further and rejects by name the exact remedy the
+finders proposed: a periodic win-back is "twelve a year, for ever, to somebody
+who has opened none of them", spending the deliverability that new accounts'
+mail depends on.
+
+**The lesson is about the verify pass, not the finders.** Three verifiers
+confirmed mechanisms that are genuinely real; one refused its finding on the
+grounds that a documented, reasoned scope decision is not a bug. That fourth
+one was right and the other three asked the wrong question. **Verify "is this a
+defect", not "is this mechanism real" — a mechanism is real in both cases, and
+the codebase's own rationale is evidence.** Read the docblock before filing the
+thing it argues against.
+
+What *was* stale in that rationale is now fixed: it claimed "there is no second
+channel: no push anywhere in the tree". `runPushSends` is called after the
+email loop and handed the whole user list, so none of the loop's `continue`s
+reach it — a student the gate holds still gets a push if they have cards due.
+That is what makes holding the mail back affordable rather than a wall, and it
+is why the first-card work above is load-bearing rather than funnel polish: a
+push subscription can only be created on a session summary.
+
+**Also declined, on evidence:** the 58-instance tap-target sweep.
+`tests/tap-target.test.ts` enforces `MIN = 24` (WCAG 2.5.8 AA) and the flagged
+controls measure 40px, so all 58 already pass. Raising them to Apple's 44pt is
+24 files for 4px.
+
+**Left for the owner, not built speculatively:** `last_reminder_sent` is
+written on Resend's HTTP 2xx, which is accept-for-delivery, not delivery. A
+2xx that Gmail then refuses at SMTP burns a one-shot nudge permanently and is
+reported as `sent`; a non-2xx writes nothing and survives to retry. The
+failure mode this domain actually has is the only one the code cannot see.
+Closing it needs a Resend bounce webhook and a signing secret — both owner
+configuration — so it is an `owner-items.md` entry, not a speculative route.
+
 ### Cheap tricks this marathon has earned
 
 - **Check a production column with no credentials.** PostgREST validates the

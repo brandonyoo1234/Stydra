@@ -297,9 +297,27 @@ export function activeWindowDays(raw: string | undefined): number | null {
  * (RESUME.md), and re-entry needs a `study_sessions` row, which only the app
  * writes — so a student who studied once and went quiet for fifteen days scored
  * false here on that run and on every later one, because the row never gets
- * newer while they are away. There is no second channel: no push anywhere in
- * the tree, and lib/reminders.ts is the only sender. The thing that could bring
- * them back was the mail the gate stopped.
+ * newer while they are away. The thing that could bring them back is the mail
+ * the gate stopped.
+ *
+ * That used to be the end of the sentence — "there is no second channel: no
+ * push anywhere in the tree, and lib/reminders.ts is the only sender". It is
+ * not true any more and the difference matters, because the rest of this
+ * comment leans on it. `runPushSends` (lib/push-send.ts) is called from the
+ * cron *after* the email loop and is handed the whole user list, so none of
+ * the `continue`s in that loop reach it: a student this gate holds still gets
+ * a push if they have cards due. Push has its own key pair and its own
+ * delivery and spends none of the sending reputation this gate is protecting,
+ * which is what makes holding the mail back affordable rather than merely
+ * cautious.
+ *
+ * The catch is who can be pushed to. A subscription is only ever created on a
+ * finished session summary (components/PushAsk.tsx), so the second channel is
+ * open to exactly the students who have rated a card — which is the same door
+ * the due count is behind. That is why the screens that end a piece of work
+ * lead into the cards rather than onto a page about them (see
+ * tests/first-card.test.ts): it is not a funnel nicety, it is what decides
+ * whether this gate is a reputation guard or a wall.
  *
  * The exemption is for someone we have never written to. Holding back mail
  * protects a sending reputation from people who have shown they don't want it,
