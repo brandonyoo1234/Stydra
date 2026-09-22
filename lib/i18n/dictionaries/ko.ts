@@ -407,6 +407,7 @@ const ko: Dictionary = {
     examSaved: "시험 날짜를 저장했습니다. 카운트다운과 학습 계획은 팩에 있습니다.",
     examDateFailed: "시험 날짜를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     notSavedTitle: "이 팩은 아직 저장되지 않았습니다",
+    genStoppedTitle: "이 팩은 도중에 멈췄습니다",
     notSavedBody: "생성은 잘 됐지만 내 팩에 저장되지 않았습니다. 팩은 여기 그대로 있으니 다시 시도를 눌러 저장하세요.",
     retrySave: "저장 다시 시도",
     streamReading: "자료를 읽는 중…",

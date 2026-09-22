@@ -376,6 +376,7 @@ const zh: Dictionary = {
     examSaved: "考试日期已保存。倒计时和学习计划就在学习包里。",
     examDateFailed: "无法保存考试日期。请稍后再试。",
     notSavedTitle: "这个学习包还没保存",
+    genStoppedTitle: "这个学习包做到一半停了",
     notSavedBody: "生成成功了，但没能保存到我的学习包。你的内容还在 — 点击重试即可保存。",
     retrySave: "重试保存",
     streamReading: "正在阅读你的材料…",

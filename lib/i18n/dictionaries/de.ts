@@ -384,6 +384,7 @@ const de: Dictionary = {
     examSaved: "Prüfungsdatum gespeichert. Countdown und Lernplan findest du im Paket.",
     examDateFailed: "Das Prüfungsdatum konnte nicht gespeichert werden. Versuche es in einem Moment erneut.",
     notSavedTitle: "Dieses Paket ist noch nicht gespeichert",
+    genStoppedTitle: "Dieses Paket ist mittendrin abgebrochen",
     notSavedBody: "Die Erstellung hat geklappt, das Speichern in Meine Pakete nicht. Dein Paket ist noch da — tippe auf Erneut versuchen, um es zu speichern.",
     retrySave: "Erneut speichern",
     streamReading: "Dein Material wird gelesen…",

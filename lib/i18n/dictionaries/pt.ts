@@ -384,6 +384,7 @@ const pt: Dictionary = {
     examSaved: "Data da prova guardada. A contagem regressiva e o plano de estudo estão no pacote.",
     examDateFailed: "Não foi possível guardar a data do exame. Tenta de novo num instante.",
     notSavedTitle: "Este pacote ainda não foi guardado",
+    genStoppedTitle: "Esse pacote parou no meio",
     notSavedBody: "Foi gerado sem problemas, mas não foi guardado em Os meus pacotes. O teu pacote continua aqui — toca em tentar de novo para o guardar.",
     retrySave: "Tentar guardar de novo",
     streamReading: "A ler o teu material…",

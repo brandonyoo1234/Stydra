@@ -574,6 +574,27 @@ function UploadForm() {
   const [editingCard, setEditingCard] = useState<number | null>(null);
   // "New pack" has asked once and is waiting to be told again. See the button.
   const [confirmNew, setConfirmNew] = useState(false);
+  /**
+   * The generation itself stopped, as opposed to finishing and failing to save.
+   *
+   * One red panel has always covered both, because both end with a pack on
+   * screen and no row behind it, and it was written for the second one: "This
+   * pack isn't saved yet", "It generated fine but didn't save", and a Retry
+   * save button. A stream that died at card twenty is none of those things. It
+   * did not generate fine, and the thing the student wants is not a second
+   * attempt at the save.
+   *
+   * It is also the only route back to Generate. Once cards are on screen
+   * `hasContent` hides the whole input view, so the pasted notes — or the
+   * extraction that took a minute of a phone's upstream to produce — are
+   * reachable by exactly one control, "New pack", which clears them. A
+   * generation that failed halfway left no way to ask for the other half
+   * except to type the lecture in again.
+   */
+  const [genFailed, setGenFailed] = useState(false);
+  // "Try again" has asked once, for the same reason "New pack" does: the press
+  // replaces a pack that is on screen and in no database.
+  const [confirmRegen, setConfirmRegen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   /**
    * The stamp of the last write the database confirmed, and what is on screen
@@ -858,6 +879,8 @@ function UploadForm() {
     // it would sit over the new one warning about a card that is no longer on
     // the screen.
     setEditFailed(false);
+    setGenFailed(false);
+    setConfirmRegen(false);
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
@@ -1013,6 +1036,11 @@ function UploadForm() {
     } catch (err) {
       console.error("[upload] generation failed:", err);
       setError(userMessage(err, t("common.error")));
+      // Set even when nothing arrived. With no cards the panel this drives is
+      // not rendered at all — the input view comes back on its own and
+      // Generate is right there — so this only ever shows itself on the case
+      // it is for, and is cleared by the next attempt either way.
+      setGenFailed(true);
     } finally {
       setStreaming(false);
     }
@@ -1805,21 +1833,48 @@ function UploadForm() {
 
             {/* Not-saved warning — visible in the results view so a failed
                 save is never silent. One tap retries the insert. Hidden while
-                streaming (the pack only saves once generation finishes). */}
+                streaming (the pack only saves once generation finishes).
+
+                Two failures end here and they are not the same one. A pack
+                that generated and didn't save wants its save pressed again. A
+                pack whose stream died halfway wants the generation pressed
+                again — and until this it could not be, because the input view
+                is hidden the moment there are cards on screen and the only
+                control left clears the notes. */}
             {!saved && !streaming && (
               <div className="mb-8 rounded-xl px-4 py-3.5" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
                 <div className="flex items-start gap-3">
                   <div className="flex-1">
                     <p className="text-sm font-semibold" style={{ color: "#F87171" }}>
-                      {t("upload.notSavedTitle")}
+                      {genFailed ? t("upload.genStoppedTitle") : t("upload.notSavedTitle")}
                     </p>
                     <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
                       {error ?? t("upload.notSavedBody")}
                     </p>
-                    <button onClick={retrySave} disabled={retrying}
-                      className="btn-glow px-3 py-1.5 mt-3 text-xs disabled:opacity-60">
-                      {retrying ? t("common.saving") : t("upload.retrySave")}
-                    </button>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {/* Save first, in reading order and in tab order: the
+                          cards below cost a month's generation and the other
+                          button replaces them. */}
+                      <button onClick={retrySave} disabled={retrying}
+                        className="btn-glow px-3 py-1.5 text-xs disabled:opacity-60">
+                        {retrying ? t("common.saving") : t("upload.retrySave")}
+                      </button>
+                      {genFailed && (
+                        <button
+                          onClick={() => {
+                            // Asks once, like "New pack" — this throws away a
+                            // pack that exists here and nowhere else. The
+                            // question is the same one, so it is the same
+                            // sentence.
+                            if (!confirmRegen) { setConfirmRegen(true); return; }
+                            void handleGenerate();
+                          }}
+                          disabled={retrying || !canGenerate(notes)}
+                          className="btn-ghost px-3 py-1.5 text-xs disabled:opacity-60">
+                          {confirmRegen ? t("upload.newPackConfirm") : t("common.retry")}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

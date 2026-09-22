@@ -487,6 +487,14 @@ const en = {
     examSaved: "Exam date saved. Your countdown and study plan are on the pack.",
     examDateFailed: "Couldn’t save the exam date. Try again in a moment.",
     notSavedTitle: "This pack isn’t saved yet",
+    /**
+     * The stream stopped before the pack did — not the same failure as
+     * `notSavedTitle`, which is a pack that generated fine and then failed to
+     * insert. The body under both is `error`, so the two only differ in what
+     * they name; naming it wrong sends the student to the Retry save button
+     * for a problem saving was never going to fix.
+     */
+    genStoppedTitle: "That pack stopped partway",
     notSavedBody: "It generated fine but didn’t save to My Packs. Your pack is still here — tap retry to save it.",
     retrySave: "Retry save",
     streamReading: "Reading your material…",

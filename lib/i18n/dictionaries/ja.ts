@@ -377,6 +377,7 @@ const ja: Dictionary = {
     examSaved: "試験日を保存しました。カウントダウンと学習プランはパックにあります。",
     examDateFailed: "試験日を保存できませんでした。少し待ってもう一度お試しください。",
     notSavedTitle: "このパックはまだ保存されていません",
+    genStoppedTitle: "このパックは途中で止まりました",
     notSavedBody: "生成は成功しましたが、マイパックへの保存に失敗しました。内容は残っています — 再試行をタップして保存してください。",
     retrySave: "保存を再試行",
     streamReading: "教材を読み込んでいます…",

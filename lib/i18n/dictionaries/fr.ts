@@ -384,6 +384,7 @@ const fr: Dictionary = {
     examSaved: "Date de l’examen enregistrée. Le compte à rebours et le plan de révision sont sur le pack.",
     examDateFailed: "Impossible d’enregistrer la date de l’examen. Réessayez dans un instant.",
     notSavedTitle: "Ce pack n’est pas encore enregistré",
+    genStoppedTitle: "Ce pack s’est arrêté en cours de route",
     notSavedBody: "La génération a réussi mais l’enregistrement dans Mes packs a échoué. Votre pack est toujours là — touchez réessayer pour l’enregistrer.",
     retrySave: "Réessayer l’enregistrement",
     streamReading: "Lecture de votre contenu…",
