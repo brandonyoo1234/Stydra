@@ -161,19 +161,30 @@ test("every checkout branch reports, and none invents a price", () => {
   // nothing. The premise did not: every branch that opens a checkout counts it.
   // Both anchor branches — the new tab and the webview's same-tab — share one
   // `press`, which is the point of it being one.
-  assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email, period\);\s*\};/,
-    "the anchor branch opens a checkout nobody counted");
+  //
+  // `surface` is the fifth argument on all three, and it is not decoration: it
+  // is the other half of shown→checkout. A branch that reports the checkout
+  // and drops the label lands a row the rate cannot divide, which is the exact
+  // defect the label was added to fix, one step further along.
+  assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email, period, surface\);\s*\};/,
+    "the anchor branch opens a checkout nobody counted, or counted without saying which offer it was");
   assert.equal(CHECKOUT.match(/onClick=\{press\}/g)?.length, 2,
     "one of the two anchor branches opens a checkout nobody counted");
-  assert.match(CHECKOUT, /markUpgradeStarted\(\);\s*recordCheckout\(plan, user\.id, user\.email, period\);/,
-    "the click-resolve branch opens a checkout nobody counted");
+  assert.match(CHECKOUT, /markUpgradeStarted\(\);\s*recordCheckout\(plan, user\.id, user\.email, period, surface\);/,
+    "the click-resolve branch opens a checkout nobody counted, or counted without saying which offer it was");
   // The copy-the-link branch, which is the one a student with no card of their
   // own uses. It reports on the successful copy and only then: a clipboard that
   // refused produced nothing to pay with.
-  assert.match(CHECKOUT, /const ok = await copyText\(href\);[\s\S]*?\bif \(ok\) recordCheckout\(plan, userId, email, period\);/,
-    "the copy-the-link branch opens a checkout nobody counted");
+  assert.match(CHECKOUT, /const ok = await copyText\(href\);[\s\S]*?\bif \(ok\) recordCheckout\(plan, userId, email, period, surface\);/,
+    "the copy-the-link branch opens a checkout nobody counted, or counted without saying which offer it was");
   assert.equal(CHECKOUT.match(/recordCheckout\(/g)?.length, 4,
     "a checkout branch was added or removed without the count here moving");
+  // And the label has to survive the hop into the event. `recordCheckout` is
+  // the only place it can be dropped silently: every branch above passes it,
+  // and a `track` call that never reads the parameter would still compile, lint
+  // and pass all four assertions above.
+  assert.match(CHECKOUT, /track\("initiate_checkout", \{[\s\S]*?refusalCode: surface,[\s\S]*?\}\);/,
+    "the surface label is taken by recordCheckout and never sent — shown\u2192checkout stays undividable");
   // This asked for the bare `PRICE_USD[plan]` until the discount was wired
   // into every checkout the app opens. The premise it was written on — never a
   // number typed here — has not changed; what changed is that the list price

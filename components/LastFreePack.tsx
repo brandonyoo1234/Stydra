@@ -8,6 +8,15 @@ import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { lastFreePackShows, nudgeTimingConfigured } from "@/lib/upgrade-nudge";
 
+/**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * This surface and components/UpgradePrompt both draw on /upload, so `path`
+ * alone could never tell their impressions apart — which is the gap the label
+ * closes. See the `surface` prop in components/CheckoutLink.tsx.
+ */
+const SURFACE = "last_free_pack";
+
 type Props = {
   /**
    * Whatever the profile row says, which is not necessarily a plan this build
@@ -45,7 +54,7 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
   // it — tests/funnel-wiring.test.ts is what keeps that true. `shows` is the
   // same condition the sentence is drawn on, so the denominator counts the
   // renders that showed a price and not the mounts that might have.
-  useFunnelOnce("upgrade_shown", shows, { userId: userId ?? undefined });
+  useFunnelOnce("upgrade_shown", shows, { userId: userId ?? undefined, refusalCode: SURFACE });
 
   const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
 
@@ -55,7 +64,7 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
     <>
       <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
         {t("nudge.lastFreePack")}{" "}
-        <CheckoutLink plan="pro" userId={userId} email={email}
+        <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
           className="relative tap font-medium underline underline-offset-4"
           style={{ color: S.primary }}>
           {first ? t("nudge.ctaFirst", { first }) : t("nudge.cta")}

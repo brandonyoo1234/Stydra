@@ -34,9 +34,13 @@ alter table anon_try_usage add column if not exists anon_id text;
 create index if not exists anon_try_usage_anon_idx
   on anon_try_usage (anon_id, created_at);
 
--- Note for whoever reads funnel_events.refusal_code: the values are
--- demo_ip_used, demo_day_global and demo_unavailable, plus demo_ip_velocity,
--- which is the hourly ceiling above. The last one is logged in our own table
--- only; the visitor is answered with demo_day_global, because "you have
--- already used your demo" is untrue for the person who has just been caught by
--- somebody else's burst.
+-- Note for whoever reads funnel_events.refusal_code on demo_refused rows: the
+-- values are demo_ip_used, demo_day_global and demo_unavailable, plus
+-- demo_ip_velocity, which is the hourly ceiling above. The last one is logged
+-- in our own table only; the visitor is answered with demo_day_global, because
+-- "you have already used your demo" is untrue for the person who has just been
+-- caught by somebody else's burst.
+--
+-- `where event = 'demo_refused'`, and not merely `where refusal_code is not
+-- null`: the same column now carries a surface label on upgrade_shown and
+-- initiate_checkout rows. See db/funnel-events.sql.

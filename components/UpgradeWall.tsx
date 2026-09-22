@@ -12,6 +12,15 @@ import { Icon } from "@/components/Icon";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
+/**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * A wall is drawn on whatever screen the locked feature lives on, so `path`
+ * spreads its impressions across every one of them and never names the wall
+ * itself. See the `surface` prop in components/CheckoutLink.tsx.
+ */
+const SURFACE = "wall";
+
 type Props = {
   feature: string;
   requiredPlan: "pro" | "max";
@@ -74,7 +83,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
   //
   // First-party only. `upgrade_shown` has no Meta name, because seeing a price
   // is not an interest signal an ad account should be optimising towards.
-  useFunnelOnce("upgrade_shown", !alreadyPaying, { userId: userId ?? undefined, email: email ?? undefined });
+  useFunnelOnce("upgrade_shown", !alreadyPaying, { userId: userId ?? undefined, email: email ?? undefined, refusalCode: SURFACE });
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-6">
@@ -104,7 +113,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
             // question nobody on that screen is asking.
             <div className="space-y-3">
               {requiredPlan === "pro" && (
-                <CheckoutLink plan="pro" userId={userId ?? null} email={email}
+                <CheckoutLink plan="pro" userId={userId ?? null} email={email} surface={SURFACE}
                   className="btn-glow block w-full text-center px-5 py-2.5 text-sm"
                   >
                   {/* The first payment. The recurring price moves to the
@@ -120,7 +129,7 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                   are compared; a wall asks for the one plan that opens the
                   door in front of it. */}
               {requiredPlan === "max" && (
-                <CheckoutLink plan="max" userId={userId ?? null} email={email}
+                <CheckoutLink plan="max" userId={userId ?? null} email={email} surface={SURFACE}
                   className="btn-glow block w-full text-center px-5 py-2.5 text-sm">
                   {first ? t("upgradeWall.upgradeMaxFirst", { first }) : t("upgradeWall.upgradeMax")}
                 </CheckoutLink>

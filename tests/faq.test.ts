@@ -18,7 +18,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { LANDING_FAQ } from "../lib/faq";
+import { CHECKOUT_FAQ, LANDING_FAQ } from "../lib/faq";
 import en from "../lib/i18n/dictionaries/en";
 import { sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -78,6 +78,26 @@ test("each entry's keys and its words name the same question", () => {
     assert.equal(resolve(f.qKey), f.q, `${f.qKey} and the English text disagree`);
     assert.equal(resolve(f.aKey), f.a, `${f.aKey} and the English text disagree`);
     assert.ok(f.q.trim() && f.a.trim(), `entry ${f.n} is blank`);
+  }
+});
+
+test("the payment screen's two questions are still there to repeat", () => {
+  // /upgrade shows a subset of the same list, chosen by number in lib/faq.ts.
+  // A `find` that misses returns undefined and the subset quietly gets shorter,
+  // so a renumbering of the dictionary's questions would take the cancellation
+  // answer off the payment screen and nothing else in the suite would notice —
+  // the page would still render, with one entry, in ten languages.
+  assert.equal(
+    CHECKOUT_FAQ.length, 2,
+    "CHECKOUT_FAQ has lost an entry. It picks landing FAQ entries by number, so renumbering " +
+      "the dictionary's questions silently drops whichever number no longer exists — repoint " +
+      "ON_CHECKOUT in lib/faq.ts at the questions about cancelling and about the free plan.",
+  );
+  for (const f of CHECKOUT_FAQ) {
+    assert.ok(
+      LANDING_FAQ.some((e) => e.n === f.n && e.qKey === f.qKey && e.aKey === f.aKey),
+      `CHECKOUT_FAQ entry ${f.n} is not the LANDING_FAQ entry of that number — two lists again`,
+    );
   }
 });
 

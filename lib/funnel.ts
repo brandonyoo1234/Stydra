@@ -352,6 +352,25 @@ export type FunnelPayload = {
    *  was clicked; a server only knows when the beacon reached it. */
   fbclidSeenAt?: number;
   webview?: boolean;
+  /**
+   * What this row is *about*, beyond its event name.
+   *
+   * Named for refusals, and it still carries those — `demo_ip_used`,
+   * `demo_day_global`, `demo_unavailable` on `demo_refused`. It is now also
+   * how a price impression says which surface showed the price: ten screens
+   * fire `upgrade_shown` under one name and `path` separates only some of
+   * them, so "which surface produces checkouts" was unanswerable from the
+   * table. `initiate_checkout` carries the same label from
+   * components/CheckoutLink, which makes shown→checkout readable per surface
+   * with a two-column group-by.
+   *
+   * The honest alternative was a `surface` column, which is a migration and
+   * therefore an owner action; this column is unconstrained `text` on every
+   * row and already accepted by the ingest route on any event, so the label
+   * ships today. The cost is that "non-null refusal_code implies
+   * demo_refused" is no longer true — group by `event` as well as this
+   * column. db/funnel-events.sql says the same thing beside the column.
+   */
   refusalCode?: string;
   /** Read at send time and forwarded for CAPI match quality; never stored. */
   fbp?: string;

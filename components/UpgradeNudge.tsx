@@ -13,6 +13,15 @@ import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
+/**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * The card and the dashboard's other price surfaces share one `path`, so the
+ * label is the only thing that tells this impression from theirs. See the
+ * `surface` prop in components/CheckoutLink.tsx.
+ */
+const SURFACE = "nudge";
+
 const DISMISS_KEY = "stydra_upgrade_nudge_dismissed_at";
 // Re-surface at most once every 7 days after a dismiss, so it nudges without nagging.
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -155,7 +164,7 @@ export default function UpgradeNudge({
   // `&& !reported` is the de-duplication described on the prop: the screen that
   // already counted this impression passes it, and the count stays one per
   // screen rather than one per component that happens to hold a price.
-  useFunnelOnce("upgrade_shown", shows && !reported, { userId: userId ?? undefined });
+  useFunnelOnce("upgrade_shown", shows && !reported, { userId: userId ?? undefined, refusalCode: SURFACE });
 
   const first = firstPaymentOf("pro", t(PRICE_KEY.pro));
 
@@ -189,7 +198,7 @@ export default function UpgradeNudge({
             {t("nudge.body", { cards: PLAN_CARDS.pro })}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <CheckoutLink plan="pro" userId={userId} email={email}
+            <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
               className="btn-glow inline-flex items-center gap-2 px-4 py-2 text-sm">
               {/* What the checkout this opens will actually charge. The
                   recurring price is in the trust block below, which is

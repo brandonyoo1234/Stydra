@@ -88,9 +88,23 @@ create table if not exists funnel_events (
   -- badly targeted, and the two are indistinguishable in an aggregate.
   webview boolean,
 
-  -- Which refusal, on demo_refused rows: demo_ip_used, demo_day_global,
+  -- What the row is about, beyond its event name.
+  --
+  -- On demo_refused rows: which refusal — demo_ip_used, demo_day_global,
   -- demo_unavailable. The cap dashboard is a group-by on this column, and
   -- it is the canary for the demo cap turning paid clicks away.
+  --
+  -- On upgrade_shown and initiate_checkout rows: which surface put the price
+  -- on the screen — nudge, quota_prompt, wall, last_free_pack, pricing_page,
+  -- home, settings, profile. Ten screens fire upgrade_shown under one name
+  -- and `path` separates only some of them, so shown→checkout could not be
+  -- read per surface; both halves of that rate carry the same label now.
+  -- A `surface` column would have been cleaner and is a migration, which is
+  -- the trade being made here.
+  --
+  -- So: this column is no longer a synonym for "this row is a refusal".
+  -- Group by `event` as well, or a demo cap count silently picks up every
+  -- price impression in the app.
   refusal_code text,
 
   created_at timestamptz not null default now()

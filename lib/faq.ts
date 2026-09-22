@@ -60,3 +60,30 @@ function entries(): FaqEntry[] {
 }
 
 export const LANDING_FAQ: readonly FaqEntry[] = entries();
+
+/**
+ * The entries a paid screen repeats, in the order it shows them.
+ *
+ * /upgrade answered none of the questions the landing page answers. It is three
+ * cards, an anchor line and two small objection lines per button — and the two
+ * questions a student actually holds at a payment screen are already written,
+ * already translated ten times, and already true: can I get out of this, and do
+ * I have to pay at all. Repeating them costs no new copy and no new key.
+ *
+ * Cancellation first. It is the one worth having: a reader on this page has
+ * decided they might pay, and what stops them is not whether the free plan
+ * exists. "Is Stydra really free?" follows, because a pricing page that will
+ * not say so reads as one that would rather you did not notice.
+ *
+ * Numbers rather than a second copy of the words, and picked out of
+ * LANDING_FAQ rather than out of the dictionary — the whole of tests/faq.test.ts's
+ * "nobody has started a second FAQ list" is that every surface walks this one
+ * list. Renumbering the dictionary's questions therefore changes which two
+ * appear here, which is why tests/faq.test.ts asserts this list is the length
+ * it was written to be rather than letting it quietly shrink to one.
+ */
+const ON_CHECKOUT = [4, 1] as const;
+
+export const CHECKOUT_FAQ: readonly FaqEntry[] = ON_CHECKOUT
+  .map((n) => LANDING_FAQ.find((f) => f.n === n))
+  .filter((f): f is FaqEntry => f !== undefined);

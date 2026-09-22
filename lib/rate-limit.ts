@@ -809,7 +809,15 @@ export async function enforceGenerateQuota(
       // worth $7.99 — which is the wrong question to be asked by a refusal
       // that expires. The podcast quota above has said so all along; this one
       // was the only monthly cap in the app that didn't.
-      error: `You've used all ${quota} free packs this month. Resets on the 1st. Upgrade to Pro for unlimited packs — and don't worry, your existing packs are safe.`,
+      //
+      // And the offer leads with cards, not volume. Three accounts in the
+      // product's life have ever reached this sentence, and twenty-five of the
+      // thirty-six who made a pack never wanted a second one — so "unlimited
+      // packs" sold the one thing the reader has just demonstrated they do not
+      // need more of. PLAN_CARDS is the limit that bites, on pack two, for
+      // everybody. Kept wordless: the number lives in lib/plan.ts and this
+      // sentence would be an eleventh copy of it.
+      error: `You've used all ${quota} free packs this month. Resets on the 1st. Pro builds more flashcards from the same notes, and doesn't count packs — your existing packs are safe.`,
       code: "quota_packs_free",
     }),
     knownPlan

@@ -12,7 +12,7 @@ import {
   yearlyPerMonthUsd, yearlySavingsPercent,
 } from "@/lib/plan";
 import {
-  DISCOUNT_PERCENT, YEARLY_AVAILABLE, firstPaymentUsd, managePlanUrl, paidPlanNamed,
+  DISCOUNT_PERCENT, YEARLY_AVAILABLE, firstPaymentUsd, managePlanIsFallback, managePlanUrl, paidPlanNamed,
   type Billing, type PaidPlan,
 } from "@/lib/checkout";
 import { launchPriceLabel, priceLabel } from "@/lib/launch-price";
@@ -27,6 +27,17 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { Icon } from "@/components/Icon";
+import { CHECKOUT_FAQ } from "@/lib/faq";
+
+/**
+ * Which offer these rows are about, on both halves of shown→checkout.
+ *
+ * This page is the one surface `path` already names on its own; the label is
+ * here so that every row in the rate carries one and a group-by never has a
+ * null bucket standing for "the pricing page". See the `surface` prop in
+ * components/CheckoutLink.tsx.
+ */
+const SURFACE = "pricing_page";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -170,7 +181,7 @@ export default function UpgradePage() {
   // drawn: a subscriber looking at their own plan is not an upgrade nobody
   // took — same rule as components/UpgradeWall. A signed-out reader counts,
   // because since live#5 they are shown the same offer as a free account.
-  useFunnelOnce("upgrade_shown", plan === "free" || signedOut, { userId: userId ?? undefined });
+  useFunnelOnce("upgrade_shown", plan === "free" || signedOut, { userId: userId ?? undefined, refusalCode: SURFACE });
 
   // Guard shapes only — `plan === "pro" && …` — never a ternary on the name:
   // a ternary's else branch decides something about a tier this build has
@@ -277,17 +288,17 @@ export default function UpgradePage() {
         <Link
           href={signupPath(`/upgrade?plan=${paid}`)}
           className={className}
-          onClick={() => track("checkout_intent", { value: firstPaymentUsd(listPriceUsd(paid, billing)), currency: "USD" })}
+          onClick={() => track("checkout_intent", { value: firstPaymentUsd(listPriceUsd(paid, billing)), currency: "USD", refusalCode: SURFACE })}
         >
           {label}
         </Link>
       ) : (
-        <CheckoutLink plan={paid} userId={userId} email={email} billing={billing} className={className}>
+        <CheckoutLink plan={paid} userId={userId} email={email} billing={billing} surface={SURFACE} className={className}>
           {label}
         </CheckoutLink>
       )}
       {userId && (
-        <CopyCheckoutLink plan={paid} userId={userId} email={email} billing={billing}
+        <CopyCheckoutLink plan={paid} userId={userId} email={email} billing={billing} surface={SURFACE}
           label={t("upgrade.payer.copy")} copied={t("upgrade.payer.copied")}
           failed={t("upgrade.payer.failed")} note={t("upgrade.payer.note")} />
       )}
@@ -645,12 +656,51 @@ export default function UpgradePage() {
           )}
         </div>
 
+        {/* The two questions a payment screen is actually holding, in the words
+            the landing page already answers them with. This page carried none:
+            three cards, an anchor line and two objection lines per button, and
+            a reader who wanted to know whether they could get back out had to
+            leave to find out. Mapped over the shared list rather than naming
+            the keys — see lib/faq.ts, and "nobody has started a second FAQ
+            list" in tests/faq.test.ts for what naming them costs.
+
+            No testimonials, here or anywhere: there are no real users to quote
+            and an invented quote is the first thing a sceptical student spots.
+            app/landing-page.tsx says the same in its own words. */}
+        <dl className="rows mx-auto mt-14 max-w-3xl" style={{ borderTop: LINE, borderBottom: LINE }}>
+          {CHECKOUT_FAQ.map((f) => (
+            <div key={f.n} className="grid gap-2 py-6 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-8">
+              <dt className="text-base font-semibold" style={{ color: S.text }}>
+                {t(f.qKey)}
+              </dt>
+              <dd className="text-[15px] leading-relaxed" style={{ color: S.prose }}>
+                {t(f.aKey)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
         {paying && (
-          <p className="mt-6 text-center text-sm" style={{ color: S.muted }}>
-            <NewTabLink href={managePlanUrl(portalUrl)} className="font-medium underline underline-offset-4" style={{ color: S.text }}>
-              {t("profile.manageSub")}
-            </NewTabLink>
-          </p>
+          <>
+            <p className="mt-6 text-center text-sm" style={{ color: S.muted }}>
+              <NewTabLink href={managePlanUrl(portalUrl)} className="font-medium underline underline-offset-4" style={{ color: S.text }}>
+                {t("profile.manageSub")}
+              </NewTabLink>
+            </p>
+            {/* What the press actually does, when the stored portal link has
+                aged out — which is most days, because Lemon Squeezy signs it
+                for about twenty-four hours and only a subscription webhook
+                replaces one. The form it lands on asks for an email address
+                and mails back a link, and a subscriber who was told "cancel
+                any time" and then met a login form reads it as a wall. Said
+                before the tap rather than after it; the same sentence Settings
+                shows, from the same key. */}
+            {managePlanIsFallback(portalUrl) && (
+              <p className="mt-2 text-center text-xs" style={{ color: S.muted }}>
+                {t("settings.billingHint")}
+              </p>
+            )}
+          </>
         )}
       </main>
     </div>
