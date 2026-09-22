@@ -156,6 +156,7 @@ const sample = (path: string): UseCaseContent => ({
   why: { heading: "w", body: "b" },
   faqs: [{ q: "q", a: "a" }],
   cta: { heading: "c", body: "b" },
+  demo: { heading: "d", label: "l", placeholder: "p", note: "n" },
 });
 
 test("the structured-data builder hands back the page's canonical, not a copy of it", () => {

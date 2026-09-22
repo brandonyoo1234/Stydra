@@ -103,6 +103,13 @@ const content: UseCaseContent = {
     heading: "Photograph one page and see",
     body: "One page is enough to tell you whether it reads your handwriting. A free account, no card, and about a minute.",
   },
+  demo: {
+    heading: "Try it on a section you can type out",
+    label: "Type or paste a section of your notes",
+    placeholder:
+      "A paragraph or two, typed off the page — enough to see whether the cards are worth photographing the rest for.",
+    note: "This box reads typed text. Photographing the page itself is what the full demo does, also without an account — the link sits under the button.",
+  },
 };
 
 export default function Page() {

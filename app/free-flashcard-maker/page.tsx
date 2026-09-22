@@ -89,6 +89,13 @@ const content: UseCaseContent = {
     body:
       "It takes about 20 seconds and there’s nothing to sign up for. If the cards aren’t good, you’ve lost twenty seconds.",
   },
+  demo: {
+    heading: "Make six flashcards right now",
+    label: "Paste your notes",
+    placeholder:
+      "Paste a few paragraphs — a lecture you typed up, a chapter summary, the messy notes from Tuesday.",
+    note: "This is the whole thing, on this page: paste, press, read the cards. There is nothing to sign up for.",
+  },
 };
 
 export default function Page() {
