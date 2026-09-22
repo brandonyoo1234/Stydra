@@ -1136,6 +1136,7 @@ const pt: Dictionary = {
     dashboardNav: "← Painel",
     allCaughtUp: "Você está em dia",
     allCaughtUpSub: "Nenhum cartão pendente para revisar agora. Volte amanhã para manter sua sequência — ou estude um pacote adiantado.",
+    studyAnyway: "Estudar mesmo assim",
     backToDashboard: "Voltar ao painel",
     newPack: "+ Novo pacote",
     dailyReview: "Revisão diária",

@@ -13,7 +13,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
-import { buildReviewQueue, type QueueProgress } from "@/lib/review-queue";
+import { buildReviewQueue, studyableCards, type QueueProgress } from "@/lib/review-queue";
 import { readExamDates } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
 /**
@@ -51,6 +51,23 @@ export default function ReviewPage() {
   // part of `loadFailed`: see `readExamDates`.
   const [examDates, setExamDates] = useState<ReadonlyMap<number, string>>(new Map());
   const [reloadKey, setReloadKey] = useState(0);
+  /**
+   * A pack to offer when the queue is empty, or null when there isn't one.
+   *
+   * The caught-up screen had two ways out, "Back to dashboard" and "+ New
+   * pack", and the nightly streak push points straight at this page. That push
+   * is only ever sent to a student with *no* cards due — `pushKindFor` reaches
+   * the streak branch after the due branch has already failed — so the one
+   * notification whose whole claim is "one quick review keeps it alive" landed
+   * on the one screen with no card to rate, above a sentence telling them to
+   * come back tomorrow. Nothing here writes a study day, so taking it at its
+   * word loses the streak.
+   *
+   * The first pack with a card in it, not simply the first: `?study=1` deals
+   * nothing and does nothing on a pack with no studyable cards, which would be
+   * the same dead end one click further on. Rows arrive newest first.
+   */
+  const [studyPack, setStudyPack] = useState<{ id: number } | null>(null);
   // Held here rather than inside the session, because the Retry below is
   // what destroys the session. See `useSessionWarnings`.
   const warnings = useSessionWarnings();
@@ -124,6 +141,8 @@ export default function ReviewPage() {
       // miniature: the cards past the cut-off were never offered.
       setLoadFailed(!!packsRes.error || !packsRes.complete || !progressRes.complete);
 
+      setStudyPack(packsRes.rows.find((p) => studyableCards(p).length > 0) ?? null);
+
       setQueue(buildReviewQueue(
         packsRes.rows,
         progressRes.rows,
@@ -168,7 +187,20 @@ export default function ReviewPage() {
         {t("review.allCaughtUpSub")}
       </p>
       <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-        <Link href="/dashboard" className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
+        {/* The sentence above already says "or study a pack ahead of
+            schedule". This is that sentence with a button under it, and it
+            takes the glow from "Back to dashboard" — a dashboard whose own
+            bright button with nothing due is "+ New pack", so the brightest
+            thing on two screens in a row was to generate more material rather
+            than open what is already there. */}
+        {studyPack && (
+          <Link href={`/pack/${studyPack.id}?study=1`}
+            className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
+            {t("review.studyAnyway")}
+          </Link>
+        )}
+        <Link href="/dashboard"
+          className={`${studyPack ? "btn-ghost" : "btn-glow"} inline-flex items-center justify-center px-5 py-2.5 text-sm`}>
           {t("review.backToDashboard")}
         </Link>
         <Link href="/upload" className="btn-ghost inline-flex items-center justify-center px-5 py-2.5 text-sm">

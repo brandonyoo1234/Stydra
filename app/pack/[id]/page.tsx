@@ -1203,6 +1203,18 @@ async function requestRemoval(packId: number, memberId: string) {
 }
 
 /**
+ * A queue function's cards at the shape every overlay here takes: the card
+ * itself, and the index its rating history is written against.
+ *
+ * Module scope rather than inside the component, for the reason `resumeOrderOf`
+ * is: the effect that reads `?study=1` deals a deck too, and a helper rebuilt
+ * on every render would be a dependency of that effect rather than a function.
+ */
+function pairsOf(cards: { question: string; answer: string; cardIndex: number }[]) {
+  return cards.map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
+}
+
+/**
  * The deck a half-finished pack resumes into: the cards this account has never
  * rated, and then the rest of the pack behind them.
  *
@@ -1221,11 +1233,9 @@ function resumeOrderOf(
   row: { id: number; title: string; flashcards: Flashcard[] },
   progress: CardProgress[],
 ) {
-  const pairs = (cards: { question: string; answer: string; cardIndex: number }[]) =>
-    cards.map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
-  const unrated = pairs(unseenCards(row, progress));
+  const unrated = pairsOf(unseenCards(row, progress));
   const first = new Set(unrated.map((p) => p.idx));
-  return [...unrated, ...pairs(studyableCards(row)).filter((p) => !first.has(p.idx))];
+  return [...unrated, ...pairsOf(studyableCards(row)).filter((p) => !first.has(p.idx))];
 }
 
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
@@ -1290,7 +1300,7 @@ function PackScreen({ id }: { id: string }) {
   const [studyDeal, setStudyDeal] = useState<{
     pairs: { card: Flashcard; idx: number }[];
     /** Which entrance this was, for the label the overlay's header prints. */
-    kind: "all" | "unrated";
+    kind: "all" | "unrated" | "due";
   } | null>(null);
   const [recallMode, setRecallMode] = useState(false);
   const [weakSpotsMode, setWeakSpotsMode] = useState(false);
@@ -1412,8 +1422,6 @@ function PackScreen({ id }: { id: string }) {
   // route param has been read, and there is no progress to match against it
   // until then either, so the fallback is never the id of a real pack.
   const packRow = { id: packId ?? 0, title, flashcards };
-  const pairsOf = (cards: { question: string; answer: string; cardIndex: number }[]) =>
-    cards.map((c) => ({ card: { question: c.question, answer: c.answer }, idx: c.cardIndex }));
 
   // Every card there is something to ask. A card edited to nothing keeps its
   // slot so the schedule's indexes stay aligned (see coerceStoredCards), and
@@ -1748,16 +1756,26 @@ function PackScreen({ id }: { id: string }) {
     // nothing to study would otherwise deal <StudyMode> an empty array. Built
     // here rather than read off the render, because the param has to survive
     // until the cards have loaded and the deck is worth dealing.
-    const deck = resumeOrderOf({ id: packId ?? 0, title, flashcards }, cardProgress);
+    const row = { id: packId ?? 0, title, flashcards };
+    const deck = resumeOrderOf(row, cardProgress);
     if (deck.length === 0) return;
+    // What a calendar event opens on the day it fires: the cards that came
+    // due, under the same "Due for review (N)" heading the button on this
+    // screen deals them under, so the session cannot offer a different set
+    // from the one that was advertised to open it. Empty for a pack with
+    // unrated cards left — that is `resumeOrderOf`'s case and stays its case.
+    const scheduled = unseenCards(row, cardProgress).length > 0
+      ? []
+      : dueCards(row, cardProgress, localDateKey());
+    const due = pairsOf(scheduled);
     dealtFromUrl.current = true;
     // The unrated cards first, not the pack from card one. This is the link the
-    // upload banner's "Start studying" points at, the link the home screen's
-    // streak CTA points at, and the link the calendar event fires on days
-    // later — every one of which is a student arriving to make progress, and
-    // two of the three are a student arriving for the second time.
+    // upload banner's "Start studying" points at and the link the home screen's
+    // streak CTA points at — both a student arriving to make progress — and
+    // with nothing due and nothing unrated the whole pack is the honest answer
+    // to "study anyway".
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
-    setStudyDeal({ pairs: deck, kind: "all" });
+    setStudyDeal(due.length > 0 ? { pairs: due, kind: "due" } : { pairs: deck, kind: "all" });
     params.delete("study");
     const query = params.toString();
     window.history.replaceState(null, "",
@@ -2538,7 +2556,11 @@ function PackScreen({ id }: { id: string }) {
           cardProgress={remapProgress(studyDeal.pairs)}
           onRate={(sessionIdx, ease) => rateCard(studyDeal.pairs[sessionIdx].idx, ease)}
           onExit={() => setStudyDeal(null)}
-          modeLabel={studyDeal.kind === "unrated" ? t("pack.notStudiedLabel") : t("pack.allCards")}
+          modeLabel={studyDeal.kind === "unrated"
+            ? t("pack.notStudiedLabel")
+            : studyDeal.kind === "due"
+              ? t("pack.dueTodayLabel", { count: studyDeal.pairs.length })
+              : t("pack.allCards")}
           nextSteps={nextSteps}
           offer={offersUpgrade
             ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />

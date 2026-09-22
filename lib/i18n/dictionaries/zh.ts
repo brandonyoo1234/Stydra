@@ -1099,6 +1099,7 @@ const zh: Dictionary = {
     dashboardNav: "← 仪表盘",
     allCaughtUp: "你都跟上了",
     allCaughtUpSub: "现在没有到期待复习的卡。明天再来保持你的连续记录——或提前学一个学习包。",
+    studyAnyway: "仍然学习",
     backToDashboard: "返回仪表盘",
     newPack: "+ 新学习包",
     dailyReview: "每日复习",

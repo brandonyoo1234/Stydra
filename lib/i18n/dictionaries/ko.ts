@@ -1224,6 +1224,7 @@ const ko: Dictionary = {
     dashboardNav: "← 대시보드",
     allCaughtUp: "모두 끝냈습니다",
     allCaughtUpSub: "지금 복습할 카드가 없습니다. 내일 다시 와서 연속 기록을 이어 가거나, 일정보다 앞서 팩을 공부해 보세요.",
+    studyAnyway: "그래도 공부하기",
     backToDashboard: "대시보드로 돌아가기",
     newPack: "+ 새 팩",
     dailyReview: "매일 복습",

@@ -1101,6 +1101,7 @@ const ja: Dictionary = {
     dashboardNav: "← ダッシュボード",
     allCaughtUp: "すべて追いつきました",
     allCaughtUpSub: "今、復習の期限が来ているカードはありません。連続記録を保つため明日また来るか——パックを先取りして学びましょう。",
+    studyAnyway: "それでも学習する",
     backToDashboard: "ダッシュボードに戻る",
     newPack: "+ 新しいパック",
     dailyReview: "毎日の復習",

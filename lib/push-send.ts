@@ -16,7 +16,7 @@ import {
 import { buildSubject, dueCampaign, hasStreak, noPackSubject, reminderUrl } from "@/lib/reminders";
 import { prefsVerdict, type ReminderProfile } from "@/lib/reminder-queue";
 import { getDaysUntilExam } from "@/lib/spaced-repetition";
-import { dayKey, streakFromDays } from "@/lib/dates";
+import { dayAfterKey, dayKey, streakFromDays } from "@/lib/dates";
 
 /**
  * The send half of web push: who gets a notification tonight, and what it says.
@@ -330,7 +330,22 @@ export async function runPushSends(input: PushRunInput): Promise<PushStats> {
     const kind = pushKindFor({
       due: input.due.get(u.id) ?? 0,
       streak: streakFromDays(days),
-      studiedToday: days.includes(input.today),
+      // Their calendar day, not this process's. `input.today` is the server's
+      // key — correct for the once-a-day mark above, which is a server write —
+      // but every key in `days` was written by a student's browser, and this
+      // job runs at 16:00 UTC, an hour at which everything east of UTC+8 has
+      // already turned the page. A Seoul student who came back at half past
+      // midnight and cleared their queue wrote *tomorrow's* key, so this read
+      // said they hadn't studied and the branch below told them, thirty
+      // minutes later, that their streak ends tonight: the lie `pushKindFor`
+      // says out loud it must not tell.
+      //
+      // Tomorrow and no further, the same one-day allowance `streakFromDays`
+      // makes on the line above and `studiedWithin` makes on the same rows —
+      // no timezone is further from any other than that. It can only ever
+      // suppress a notification, never add one: a browser west of this process
+      // cannot write a key past today unless its clock is wrong.
+      studiedToday: days.includes(input.today) || days.includes(dayAfterKey(input.today)),
       holdsPack: input.holders.has(u.id),
       holdersKnown: input.holdersKnown,
       daysSinceSignup: daysSinceSignup(u.createdAt, now),

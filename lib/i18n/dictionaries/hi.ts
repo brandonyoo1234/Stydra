@@ -1129,6 +1129,7 @@ const hi: Dictionary = {
     dashboardNav: "← डैशबोर्ड",
     allCaughtUp: "आप पूरी तरह अपडेट हैं",
     allCaughtUpSub: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। अपनी स्ट्रीक बनाए रखने के लिए कल फिर आएँ — या एक पैक पहले से पढ़ें।",
+    studyAnyway: "फिर भी पढ़ें",
     backToDashboard: "डैशबोर्ड पर वापस",
     newPack: "+ नया पैक",
     dailyReview: "दैनिक समीक्षा",

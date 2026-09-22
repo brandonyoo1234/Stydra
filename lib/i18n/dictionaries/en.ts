@@ -1418,6 +1418,7 @@ const en = {
     dashboardNav: "← Dashboard",
     allCaughtUp: "You’re all caught up",
     allCaughtUpSub: "No cards are due for review right now. Come back tomorrow to keep your streak going — or study a pack ahead of schedule.",
+    studyAnyway: "Study anyway",
     backToDashboard: "Back to dashboard",
     newPack: "+ New pack",
     dailyReview: "Daily Review",

@@ -387,6 +387,30 @@ export default function SignedInHome({
     !loadFailed && dueCount === 0 && !studiedToday && newestPack && streak !== null && streak > 0
       ? streak
       : null;
+  /**
+   * The pack to hand the student whose streak has already gone, or null.
+   *
+   * `atRiskStreak` above covers the day before the streak breaks. This is the
+   * day after — the student who missed two days, whose cards are all rated and
+   * scheduled a week out, and who is therefore the returner this screen exists
+   * for: 25 of the first 37 accounts to build a pack never came back to it.
+   *
+   * The copy for that state already names the action. `aheadNoStreakSub` is
+   * "Nothing due. Study any pack today to light your streak." — and the row
+   * below it offered "+ New pack" in the bright button and "Browse packs"
+   * beside it, so the only sentence on the screen that says what to do was the
+   * one sentence nothing on the screen did. The comment on the branch above
+   * this one made the same objection about the day before, and this is the day
+   * it was not applied to: building a pack is not what lights a streak —
+   * studying one is.
+   *
+   * `streak === 0` rather than `streak !== null`, because null is a failed
+   * read and a read that failed is not a student with no streak.
+   */
+  const lapsedPack =
+    !loadFailed && dueCount === 0 && !studiedToday && atRiskStreak === null && streak === 0
+      ? newestPack
+      : null;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
   // Not `locale === "si" ? "si-LK" : "en-US"`, which is what this was: nine
@@ -681,6 +705,27 @@ export default function SignedInHome({
                     className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
                     {t("home.keepStreakCta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
                   </Link>
+                ) : lapsedPack ? (
+                  /* Two buttons rather than the one above, and the difference
+                     is the sentence each row is under. "Your streak ends
+                     tonight" has one answer; "Nothing due" has two honest ones
+                     — study what you have, or make something new — and only
+                     the order of them was wrong. So the same label the streak
+                     CTA uses, "Study anyway", takes the glow, and "+ New pack"
+                     keeps its place as the ghost.
+
+                     No "Browse packs" here. It went to a dashboard whose own
+                     bright button under nothing-due is "+ New pack" again, so
+                     the way out of this state led back into it. */
+                  <>
+                    <Link href={`/pack/${lapsedPack.id}?study=1`}
+                      className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
+                      {t("home.keepStreakCta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
+                    </Link>
+                    <Link href="/upload" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
+                      {t("home.newPackPlus")}
+                    </Link>
+                  </>
                 ) : (
                   <>
                     {/* The arrow belongs to "Create your first pack" and not

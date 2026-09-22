@@ -1135,6 +1135,7 @@ const de: Dictionary = {
     dashboardNav: "← Dashboard",
     allCaughtUp: "Du bist auf dem neuesten Stand",
     allCaughtUpSub: "Gerade sind keine Karten zum Wiederholen fällig. Komm morgen wieder, um deine Serie zu halten — oder lerne ein Paket im Voraus.",
+    studyAnyway: "Trotzdem lernen",
     backToDashboard: "Zurück zum Dashboard",
     newPack: "+ Neues Paket",
     dailyReview: "Tägliche Wiederholung",

@@ -99,14 +99,15 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     // row — are not exits any more: /upgrade is public, and this list is only
     // about the ones that end at /auth.
     //
-    // /upload three times, all inside the one hero button row and all mutually
+    // /upload four times, all inside the one hero button row and all mutually
     // exclusive at run time. dueCount > 0 renders the quiet "+ New pack" beside
-    // "Start review"; the else branch renders one loud button that is either
-    // "Create your first pack" (packsCount === 0 && !loadFailed) or the same
-    // "+ New pack" again. A reader sees one of them, the walk sees all three,
-    // and every one of them hangs off dueCount and packsCount — two counts read
-    // from the session's own library.
-    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upload", "/upload", "/upload"],
+    // "Start review"; `lapsedPack` renders it again beside "Study anyway"; the
+    // else branch renders one loud button that is either "Create your first
+    // pack" (packsCount === 0 && !loadFailed) or the same "+ New pack" once
+    // more. A reader sees one of them, the walk sees all four, and every one of
+    // them hangs off dueCount, streak and packsCount — all read from the
+    // session's own library.
+    hrefs: ["/dashboard", "/profile", "/review", "/settings", "/upload", "/upload", "/upload", "/upload"],
     why: "the signed-in home, which app/landing-page.tsx renders only when there is a session",
   },
 };

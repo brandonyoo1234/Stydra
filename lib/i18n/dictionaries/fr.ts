@@ -1136,6 +1136,7 @@ const fr: Dictionary = {
     dashboardNav: "← Tableau de bord",
     allCaughtUp: "Vous êtes à jour",
     allCaughtUpSub: "Aucune carte à réviser pour l’instant. Revenez demain pour garder votre série — ou révisez un pack en avance.",
+    studyAnyway: "Réviser quand même",
     backToDashboard: "Retour au tableau de bord",
     newPack: "+ Nouveau pack",
     dailyReview: "Révision quotidienne",

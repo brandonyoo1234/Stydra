@@ -1136,6 +1136,7 @@ const es: Dictionary = {
     dashboardNav: "← Panel",
     allCaughtUp: "Estás al día",
     allCaughtUpSub: "No hay tarjetas pendientes de repaso ahora mismo. Vuelve mañana para mantener tu racha — o estudia un pack por adelantado.",
+    studyAnyway: "Estudiar igualmente",
     backToDashboard: "Volver al panel",
     newPack: "+ Nuevo pack",
     dailyReview: "Repaso diario",
