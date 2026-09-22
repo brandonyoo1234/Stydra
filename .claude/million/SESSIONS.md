@@ -427,9 +427,11 @@ checkout does not charge. Session 8's one-button rule applied unchanged: first
 payment on the button (`common.upgradeProFirst`), recurring price underneath via
 `<CheckoutTrust plan="pro" />`. Zero new keys.
 
-Dictionary count is **1,510** (`pack.notYoursTitle`, `pack.notYoursBody` across
-ten locales); `HANDOFF-CONVERSION.md:2219` re-measured to match, because
-`tests/docs.test.ts` builds that expectation dynamically.
+Dictionary count reached **1,510** that session (`pack.notYoursTitle`,
+`pack.notYoursBody` across ten locales); `HANDOFF-CONVERSION.md:2219` was
+re-measured to match. The number here is a record of a session, not the current
+one — `tests/docs.test.ts` builds that expectation from `en.ts` itself, so what
+the dictionary holds today is whatever that test computes.
 
 **Wave 5 dispatched while Wave 4 runs** — an economics audit writing
 `.claude/million/w5/ECONOMICS.md`. It touches no source file, which is the only

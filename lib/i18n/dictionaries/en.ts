@@ -834,6 +834,7 @@ const en = {
   notFound: {
     title: "This page didn’t stick.",
     body: "The page you’re looking for doesn’t exist or has moved. Your packs are safe — head back and keep studying.",
+    sharedBody: "Whoever shared it may have taken it down, or the link may have been cut short when it was copied. You can still turn your own notes into a pack — it opens without an account.",
     myPacks: "My packs",
   },
 

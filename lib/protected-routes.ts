@@ -110,3 +110,28 @@ export function crashExit(signedIn: boolean | null): Exit {
     ? { href: backToAppHref(true), labelKey: "errors.myPacks" }
     : { href: backToAppHref(false), labelKey: "common.backHome" };
 }
+
+/**
+ * Whether the reader arrived on a shared-pack link.
+ *
+ * Read by the 404 (app/not-found-view.tsx), which is where a dead share link
+ * lands: app/share/[share_id]/page.tsx calls `notFound()` when the id has been
+ * revoked or was never one. The person holding that link is the opposite of
+ * the reader the 404 was written for. They have no account — being sent a link
+ * that opens without one is the whole point of `/share/` — so "your packs are
+ * safe" names something they do not have, and "My packs" is a sign-in form for
+ * an account they never made.
+ *
+ * `/share` on its own counts. A link cut short by the app it was pasted into
+ * is one of the two ways to get here, and it lands on a path with no id, which
+ * is no more a page than a revoked one is.
+ *
+ * `/shared-notes` does not, and that is the reason this is a function rather
+ * than a `startsWith` written at the call site: a prefix test on `/share` is
+ * right until somebody adds a route whose name begins with it, and then a page
+ * with nothing to do with sharing starts telling its readers a link they never
+ * followed has been taken down.
+ */
+export function isSharePath(pathname: string | null | undefined): boolean {
+  return pathname === "/share" || (pathname?.startsWith("/share/") ?? false);
+}

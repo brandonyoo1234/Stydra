@@ -647,6 +647,7 @@ const pt: Dictionary = {
   notFound: {
     title: "Esta página não ficou.",
     body: "A página que procuras não existe ou foi movida. Os teus pacotes estão seguros — volta e continua a estudar.",
+    sharedBody: "Quem o partilhou pode tê-lo retirado, ou o link pode ter sido cortado ao ser copiado. Ainda podes transformar os teus próprios apontamentos num baralho — abre sem conta.",
     myPacks: "Os meus pacotes",
   },
 

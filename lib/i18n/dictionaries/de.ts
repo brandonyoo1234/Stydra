@@ -643,6 +643,7 @@ const de: Dictionary = {
   notFound: {
     title: "Diese Seite ist nicht hängen geblieben.",
     body: "Die gesuchte Seite gibt es nicht oder sie wurde verschoben. Deine Pakete sind sicher — geh zurück und lerne weiter.",
+    sharedBody: "Vielleicht hat die Person es wieder entfernt, oder der Link wurde beim Kopieren abgeschnitten. Du kannst trotzdem deine eigenen Notizen in ein Set verwandeln — das geht ohne Konto.",
     myPacks: "Meine Pakete",
   },
 
