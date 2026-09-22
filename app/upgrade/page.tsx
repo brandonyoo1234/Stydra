@@ -391,7 +391,9 @@ export default function UpgradePage() {
   // refund and closes on the cancel promise, in that order: the thing standing
   // between a reader and this button is the money, and the cancel flow is what
   // reassures them once they have already decided the money is survivable. It
-  // says "email us", so the address is right there, one tap to copy — a
+  // says "email us", so the address is right there — and one tap both opens a
+  // composer and copies the address, because a good share of this app's traffic
+  // arrives inside an in-app browser where `mailto:` can silently do nothing. A
   // promise with no way to act on it is a smaller promise than it reads. Same
   // words as the landing page, by the shared keys.
   const objections = (
@@ -399,7 +401,15 @@ export default function UpgradePage() {
       <p className="mt-3 text-xs leading-relaxed" style={{ color: S.muted }}>
         <span className="font-semibold" style={{ color: S.text }}>{t("landing.pricing.riskTitle")}</span>{" "}
         {t("landing.pricing.riskBody")}{" "}
-        <CopyEmail className="relative tap text-xs" style={{ color: S.accent }} />
+        {/* The words a copy ends in, in the reader's own language: this page
+            has a translator and components/CopyEmail.tsx does not — it is
+            rendered by /terms and /privacy too, which are untranslated legal
+            text. Same two strings as every other copy button in the app. */}
+        <CopyEmail
+          className="relative tap text-xs"
+          style={{ color: S.accent }}
+          words={{ ok: t("pack.copied"), failed: t("pack.copyFailed") }}
+        />
       </p>
       <p className="mt-2 text-xs leading-relaxed" style={{ color: S.muted }}>{trustLine}</p>
     </>

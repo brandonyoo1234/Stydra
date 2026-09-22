@@ -101,6 +101,28 @@ test("the payment screen's two questions are still there to repeat", () => {
   }
 });
 
+test("the FAQ makes no promise about AI training that the privacy notice omits", () => {
+  // The marketing page told a student their notes are "never used to train AI
+  // models". The binding document said nothing about training at all — the
+  // word did not occur in app/privacy/page.tsx — so the only place the promise
+  // existed was the page that is not the contract. That is the wrong way round
+  // for a claim about a third party's behaviour, and it is the kind of gap
+  // that is invisible until someone asks you to stand behind it.
+  //
+  // One-directional on purpose. Softening the FAQ is the other honest way to
+  // close this, and a test that forbids it would be a test insisting on the
+  // stronger claim rather than on the two documents agreeing.
+  const claiming = Object.entries(FAQ).filter(([k, v]) => /^a\d+$/.test(k) && /\btrain/i.test(v));
+  if (claiming.length === 0) return;
+
+  const notice = withoutComments(src("app/privacy/page.tsx"));
+  assert.match(
+    notice,
+    /is not used to train/i,
+    `the FAQ promises this and the privacy notice does not say it: ${claiming.map(([k]) => k).join(", ")}`,
+  );
+});
+
 test("nobody has started a second FAQ list", () => {
   const offenders: string[] = [];
   for (const [rel, raw] of sources()) {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { Icon } from "@/components/Icon";
 import { CopyEmailDelegate } from "@/components/CopyEmail";
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/support";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { S } from "@/lib/theme-tokens";
 import { shareMeta } from "@/lib/public-pages";
@@ -108,12 +109,20 @@ export default function PrivacyPage() {
             }
             .privacy-content div > a[data-custom-class="link"]:only-child:hover { color: var(--accent) !important; text-decoration: underline; }
             .privacy-content a:hover { color: var(--text); }
-            /* The "email us at ..." buttons — there are seven of them now.
+            /* The "email us at ..." links — there are seven of them now.
                Styled here rather than inline on each one: they were seven copies
                of the same style attribute, so a colour fix meant seven edits and
-               six chances to miss one. */
+               six chances to miss one.
+               They were <button>s and are <a href="mailto:"> now, so a tap opens
+               a composer as well as copying the address. That is what took the
+               button reset out of this rule: background/border/padding/cursor/
+               font-inherit existed to make a <button> look like the prose around
+               it, and every one of those five is already the browser's own
+               default for an anchor. What is left is what the control actually
+               asks for, which is the same three declarations .privacy-content a
+               gives every other link — said again here so the address is pinned
+               rather than inherited. */
             .privacy-content .copy-email {
-              background: none; border: none; padding: 0; cursor: pointer; font: inherit;
               color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
             }
             .privacy-content .copy-email:hover { color: var(--text); }
@@ -272,7 +281,7 @@ const PRIVACY_HTML_HEAD = `
 <li data-custom-class="body_text">Visit our website at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz">https://stydra.xyz<span class="sr-only"> (opens in a new tab)</span></a> or any website of ours that links to this Privacy Notice</li>
 <li data-custom-class="body_text">Engage with us in other related ways, including any marketing or events</li>
 </ul>
-<div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</span></div>
+<div style="line-height: 1.5;"><span data-custom-class="body_text"><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <a class="copy-email" href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a>.</span></div>
 
 <div id="toc" style="line-height: 1.5;"><strong><span data-custom-class="heading_1"><h2>Table of contents</h2></span></strong></div>
 <div><a data-custom-class="link" href="#infocollect">1. What information do we collect?</a></div>
@@ -352,10 +361,11 @@ const PRIVACY_HTML_HEAD = `
 </div>
 
 <div id="ai"><strong><span data-custom-class="heading_1"><h2>5. Do we offer artificial intelligence-based products?</h2></span></strong>
-<p data-custom-class="body_text"><em><strong>In Short:</strong> We offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies.</em></p>
+<p data-custom-class="body_text"><em><strong>In Short:</strong> We offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies. What you send them is used to produce your result and is not used to train them.</em></p>
 <p data-custom-class="body_text">As part of our Services, we offer products, features, or tools powered by artificial intelligence, machine learning, or similar technologies (collectively, &ldquo;AI Products&rdquo;). The terms in this Privacy Notice govern your use of the AI Products within our Services.</p>
 <p data-custom-class="body_text"><strong>Use of AI Technologies</strong></p>
 <p data-custom-class="body_text">We provide the AI Products through a third-party service provider (&ldquo;AI Service Provider&rdquo;): <strong>Anthropic</strong>. Your input, output, and personal information will be shared with and processed by this AI Service Provider. You must not use the AI Products in any way that violates its terms or policies.</p>
+<p data-custom-class="body_text"><strong>Your material is not used to train AI models.</strong> Under the commercial terms we are on with our AI Service Provider, what you send &mdash; your notes, your uploads, your questions &mdash; is used to produce your result and is not used to train its models. We do not train models of our own on your material, and we do not sell it. This is a statement about the arrangement we are on today: if we change AI Service Provider, or the terms we are on with one, this section is where that change is written down.</p>
 <p data-custom-class="body_text">Our spoken-audio features — the podcast recap, the tutor&rsquo;s spoken replies, and the voice tutor — run entirely in your own browser using its built-in speech engine. Nothing you hear or say in those features is sent to us or to any third party.</p>
 <p data-custom-class="body_text"><strong>Our AI Products</strong></p>
 <p data-custom-class="body_text">Our AI Products are designed for AI-powered study assistance including flashcard generation, quiz creation, problem solving, tutoring, and audio recap features.</p>
@@ -384,7 +394,7 @@ const PRIVACY_HTML_HEAD = `
 
 <div id="infominors"><strong><span data-custom-class="heading_1"><h2>9. Do we collect information from minors?</h2></span></strong>
 <p data-custom-class="body_text"><em><strong>In Short:</strong> We do not knowingly collect data from or market to children under 14 years of age.</em></p>
-<p data-custom-class="body_text">We do not knowingly collect personal information from children under 14. Users aged 14-17 must have a parent or guardian&rsquo;s permission, as stated in our <a data-custom-class="link" href="/terms">Terms of Service</a>. If you believe a child under 14 has given us personal information, contact us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button> and we will delete it.</p>
+<p data-custom-class="body_text">We do not knowingly collect personal information from children under 14. Users aged 14-17 must have a parent or guardian&rsquo;s permission, as stated in our <a data-custom-class="link" href="/terms">Terms of Service</a>. If you believe a child under 14 has given us personal information, contact us at <a class="copy-email" href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a> and we will delete it.</p>
 </div>
 
 <div id="privacyrights"><strong><span data-custom-class="heading_1"><h2>10. What are your privacy rights?</h2></span></strong>
@@ -398,9 +408,9 @@ const PRIVACY_HTML_HEAD = `
 <p data-custom-class="body_text">However, please note that this will not affect the lawfulness of the processing before its withdrawal.</p>
 <h3 data-custom-class="heading_2">Account information</h3>
 <p data-custom-class="body_text">If you would at any time like to review or change the information in your account or terminate your account, you can log in to your account settings and update your user account.</p>
-<p data-custom-class="body_text"><strong>Closing your account does not cancel a paid subscription.</strong> Cancel the subscription first — <strong>Manage billing</strong> in your account settings opens Lemon Squeezy&rsquo;s cancellation page for it — or email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button> and we will cancel it for you. Closing the account removes the stored link to that page, and a subscription still running afterwards keeps billing until it is cancelled.</p>
+<p data-custom-class="body_text"><strong>Closing your account does not cancel a paid subscription.</strong> Cancel the subscription first — <strong>Manage billing</strong> in your account settings opens Lemon Squeezy&rsquo;s cancellation page for it — or email us at <a class="copy-email" href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a> and we will cancel it for you. Closing the account removes the stored link to that page, and a subscription still running afterwards keeps billing until it is cancelled.</p>
 <p data-custom-class="body_text">Upon your request to terminate your account, we will deactivate or delete your account and information from our active databases. However, we may retain some information in our files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our legal terms and/or comply with applicable legal requirements.</p>
-<p data-custom-class="body_text">If you have questions or comments about your privacy rights, you may email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
+<p data-custom-class="body_text">If you have questions or comments about your privacy rights, you may email us at <a class="copy-email" href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a>.</p>
 </div>
 
 <div id="DNT"><strong><span data-custom-class="heading_1"><h2>11. Controls for Do-Not-Track features</h2></span></strong>
@@ -473,11 +483,11 @@ const PRIVACY_HTML_TAIL = `
 <li data-custom-class="body_text"><strong>Right to opt out</strong> of the processing of your personal data if it is used for targeted advertising, the sale of personal data, or profiling</li>
 </ul>
 <h3 data-custom-class="heading_2">How to exercise your rights</h3>
-<p data-custom-class="body_text">To exercise these rights, you can email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>, download a copy of your data or delete your account in your account settings (login required at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth<span class="sr-only"> (opens in a new tab)</span></a>), or refer to the contact details at the bottom of this document.</p>
+<p data-custom-class="body_text">To exercise these rights, you can email us at <a class="copy-email" href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a>, download a copy of your data or delete your account in your account settings (login required at <a target="_blank" rel="noopener noreferrer" data-custom-class="link" href="https://stydra.xyz/auth">stydra.xyz/auth<span class="sr-only"> (opens in a new tab)</span></a>), or refer to the contact details at the bottom of this document.</p>
 <h3 data-custom-class="heading_2">Request verification</h3>
 <p data-custom-class="body_text">Upon receiving your request, we will need to verify your identity to determine you are the same person about whom we have the information in our system.</p>
 <h3 data-custom-class="heading_2">Appeals</h3>
-<p data-custom-class="body_text">Under certain US state data protection laws, if we decline to take action regarding your request, you may appeal our decision by emailing us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>. If your appeal is denied, you may submit a complaint to your state attorney general.</p>
+<p data-custom-class="body_text">Under certain US state data protection laws, if we decline to take action regarding your request, you may appeal our decision by emailing us at <a class="copy-email" href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a>. If your appeal is denied, you may submit a complaint to your state attorney general.</p>
 <h3 data-custom-class="heading_2">California &ldquo;Shine The Light&rdquo; law</h3>
 <p data-custom-class="body_text">California Civil Code Section 1798.83, also known as the &ldquo;Shine The Light&rdquo; law, permits our users who are California residents to request and obtain from us, once a year and free of charge, information about categories of personal information (if any) we disclosed to third parties for direct marketing purposes. If you are a California resident and would like to make such a request, please submit your request in writing to us using the contact details provided in section <a data-custom-class="link" href="#contact">How can you contact us about this notice?</a></p>
 </div>
@@ -497,7 +507,7 @@ const PRIVACY_HTML_TAIL = `
 
 <div id="contact"><strong><span data-custom-class="heading_1"><h2>17. How can you contact us about this notice?</h2></span></strong>
 <p data-custom-class="body_text">The controller of the personal information described in this notice is the individual who operates Stydra, based in Seoul, Republic of Korea. Stydra is a service run by one person rather than a company, and there is no data protection officer or representative to name.</p>
-<p data-custom-class="body_text">If you have questions or comments about this notice, you may email us at <button type="button" class="copy-email">brandonyoo3147@gmail.com</button>.</p>
+<p data-custom-class="body_text">If you have questions or comments about this notice, you may email us at <a class="copy-email" href="${SUPPORT_MAILTO}">${SUPPORT_EMAIL}</a>.</p>
 </div>
 
 <div id="request"><strong><span data-custom-class="heading_1"><h2>18. How can you review, update, or delete the data we collect from you?</h2></span></strong>

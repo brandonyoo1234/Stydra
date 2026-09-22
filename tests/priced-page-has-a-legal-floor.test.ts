@@ -119,10 +119,17 @@ test("the refund promise prints the address it names", () => {
 
 test("the contact offers a route that survives a webview", () => {
   const s = code(FOOTER);
-  // Two routes, and neither is a bare `mailto:`. Most of this product's paid
+  // Two routes, and the footer hand-rolls neither. Most of this product's paid
   // traffic arrives inside Instagram's in-app browser, where `mailto:` often
   // does nothing and does it silently; `CopyEmail` keeps the address on screen
   // in every state and /feedback is a form that works signed out.
+  //
+  // `CopyEmail` does carry a `mailto:` of its own now — the composer is the
+  // route a working mail client deserves, and the copy is what survives its
+  // absence. What this line still forbids is the footer typing one out itself,
+  // which is how it would get a destination with no copy behind it. That the
+  // control inside `CopyEmail` is never *only* a destination is checked where
+  // it lives, in tests/copy-address-stays.test.ts.
   assert.match(s, /<CopyEmail\b/, "the contact stopped printing the address itself");
   assert.doesNotMatch(s, /mailto:/, "a bare mailto: is not a route in an in-app browser");
 });

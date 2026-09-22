@@ -61,6 +61,34 @@ test("and the reader can still tell which state it is in", () => {
   assert.equal(labels.size, states.length, "two states read exactly the same");
 });
 
+test("the address is a destination and a copy, never only a destination", () => {
+  // The control is an `<a href="mailto:…">` now, because "email us within 7
+  // days for a full refund" asks the reader to send a message and a clipboard
+  // write is only the first of four steps towards one.
+  //
+  // The copy stays, and that is the rule rather than a hedge. Most of this
+  // product's paid traffic arrives inside Instagram's in-app browser, where
+  // `mailto:` frequently does nothing at all and does it silently — so a bare
+  // anchor hands that reader nothing, and a reader who has just been promised
+  // a refund is the last one to hand nothing to. Both on one gesture, or the
+  // failure mode is invisible to everyone who is not in a webview.
+  const code = withoutComments(src("components/CopyEmail.tsx"));
+  const at = code.indexOf("export function CopyEmail(");
+  assert.ok(at > 0, "components/CopyEmail.tsx no longer exports CopyEmail");
+  const rendered = code.slice(at);
+
+  assert.match(rendered, /href=\{SUPPORT_MAILTO\}/, "the address stopped being a destination");
+  assert.match(
+    rendered,
+    /onClick=\{[^}]*handleCopy\(\)/,
+    "the address is a bare mailto: again — in an in-app browser that is a tap that does nothing",
+  );
+  assert.match(code, /copyText\(EMAIL\)/, "handleCopy no longer writes the address to the clipboard");
+  // And no `preventDefault`, or the anchor is decoration and the composer
+  // never opens for the readers whose mail client works.
+  assert.doesNotMatch(rendered, /preventDefault/, "the click is cancelled, so only the copy ever happens");
+});
+
 test("the words about a copy cannot reach a screen without the address", () => {
   const code = withoutComments(src("components/CopyEmail.tsx"));
   const at = code.indexOf("export function copyLabel");

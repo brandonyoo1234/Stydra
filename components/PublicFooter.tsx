@@ -113,11 +113,19 @@ export function LegalLinks({ t, href = (h) => h }: { t: FooterT; href?: HrefMap 
  * holds it to that in every state, success and failure — so it stays readable
  * and selectable even where the clipboard write is refused, which is a
  * plain-http origin, a proxied school network, or a Safari write outside a
- * gesture. A raw `mailto:` would have been the obvious thing and it is the
- * wrong one here: the large majority of this product's paid traffic arrives
- * inside Instagram's in-app browser, where `mailto:` frequently does nothing
- * at all and does it silently. `/feedback` is a form that works signed out, so
- * it is the route that survives the webview.
+ * gesture. It is an anchor as well as a copy, and the distinction matters: a
+ * *bare* `mailto:` would be the wrong control here, because the large majority
+ * of this product's paid traffic arrives inside Instagram's in-app browser,
+ * where `mailto:` frequently does nothing at all and does it silently. One tap
+ * does both, so the reader whose composer never opens still has the address.
+ * `/feedback` is a form that works signed out, so it is the third route, and
+ * the one that needs no mail client at all.
+ *
+ * The two words a copy can end in come from here rather than from inside the
+ * control: these ten pages have a translator and /terms and /privacy do not,
+ * so the reader of a Sinhala landing page is told about a failed copy in
+ * Sinhala. `pack.copied` / `pack.copyFailed` are the same two strings every
+ * other copy button in the app already shows, so this costs no new key.
  */
 export function SupportContact({
   t,
@@ -130,7 +138,10 @@ export function SupportContact({
 }) {
   return (
     <span className={className} style={{ color: S.muted }}>
-      <CopyEmail style={{ color: S.text, font: "inherit" }} />
+      <CopyEmail
+        style={{ color: S.text, font: "inherit" }}
+        words={{ ok: t("pack.copied"), failed: t("pack.copyFailed") }}
+      />
       {" · "}
       <Link href={href("/feedback")} className="hover:underline" style={{ color: S.text }}>
         {t("landing.footer.feedback")}
