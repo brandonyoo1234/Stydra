@@ -1515,6 +1515,7 @@ const de: Dictionary = {
         "Kopiere deine Karten zuerst — dieser Browser behält sie bei der Anmeldung nicht. Erstelle dein kostenloses Konto und füge sie direkt ein.",
       copyCards: "Meine Karten kopieren",
       shareCards: "Diese Karten senden",
+      shareFailed: "Senden fehlgeschlagen. Kopiere sie stattdessen.",
       signedInNav: "Zur App",
       signedInNotice:
         "Du bist bereits angemeldet. In der App wird aus denselben Notizen ein volleres Paket — mehr Karten, ein Lernleitfaden und Kernbegriffe — und es speichert sich von selbst.",

@@ -1513,6 +1513,7 @@ const es: Dictionary = {
         "Copia tus tarjetas primero: este navegador no las conservará al crear la cuenta. Crea tu cuenta gratis y pégalas ahí.",
       copyCards: "Copiar mis tarjetas",
       shareCards: "Enviar estas tarjetas",
+      shareFailed: "No se pudo enviar. Cópialas en su lugar.",
       signedInNav: "Ir a la app",
       signedInNotice:
         "Ya has iniciado sesión. En la app los mismos apuntes dan un pack más completo —más tarjetas, una guía de estudio y conceptos clave— y se guarda solo.",

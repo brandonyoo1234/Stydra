@@ -609,6 +609,27 @@ export default function TryPage() {
   const [photoTruncated, setPhotoTruncated] = useState(false);
   const [copied, setCopied] = useState<CopyState>("idle");
   /**
+   * Whether this browser has a real share sheet, and whether the last press at
+   * it failed.
+   *
+   * Only the blocked arm asks. Everywhere else `shareCards` falls back to the
+   * clipboard when there is no sheet, which is the right answer when the
+   * clipboard is spare capacity — but for the visitor whose browser refused
+   * the stash the clipboard is the only surviving copy of the pack, and the
+   * sentence above the buttons has just told them to paste it into /upload.
+   * A fallback there would overwrite that paste with the same cards plus a
+   * `?utm_source=demo_share` link, which is a marketing URL landing in the
+   * middle of somebody's notes. So on that arm the control is offered only
+   * where it can hand the pack over without touching the clipboard, and says
+   * nothing rather than lying when the sheet itself refuses.
+   *
+   * Detected in an effect, not at render: `navigator` does not exist on the
+   * server, and a first client render that disagreed with the HTML is a
+   * hydration mismatch on the one screen this product spends money on.
+   */
+  const [canSend, setCanSend] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
+  /**
    * Whether the cards on screen are the canned pack rather than the demo's.
    *
    * The two look identical and mean opposite things. A real pack is the one
@@ -964,6 +985,14 @@ export default function TryPage() {
     }
   }, [hasPack, title, cards, t, accountId, sampleShown]);
 
+  // Once, after mount, because a share sheet does not come and go. `navigator`
+  // is undefined on the server, so this cannot be read at render time without
+  // the first client pass disagreeing with the HTML it is replacing.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- `navigator` is the external system, and reading it during render is the hydration mismatch this effect exists to avoid
+    setCanSend(typeof navigator.share === "function");
+  }, []);
+
   /**
    * The paste itself, kept where a refusal can hand it on — lib/pending-notes.
    *
@@ -1047,6 +1076,34 @@ export default function TryPage() {
    * APP_LAUNCH_SOURCE a shared pack genuinely is an introduction to this
    * product.
    */
+  /**
+   * The same handover for the visitor whose browser wouldn't hold the pack —
+   * the sheet, and only the sheet.
+   *
+   * Not `shareCards` with a flag. That function ends in `copyText`, and for
+   * this one visitor the clipboard is the pack: the panel above has just told
+   * them to copy the cards and paste them into /upload after signing up, and
+   * a fallback here would replace that paste with a copy carrying a marketing
+   * URL. So there is no fallback, the button is rendered only where a sheet
+   * exists (`canSend`), and a sheet that refuses says so instead of quietly
+   * spending the visitor's only copy.
+   *
+   * A cancelled sheet is not a refusal — the same rule as `shareCards` and
+   * `sharePack`: somebody who opened the sheet and changed their mind did the
+   * thing the button is for.
+   */
+  async function sendCards() {
+    const name = title || t("upload.untitledPack");
+    const url = `${window.location.origin}${window.location.pathname}?utm_source=demo_share&utm_medium=cards`;
+    try {
+      await navigator.share({ title: name, text: flashcardsAsText(name, cards), url });
+      setSendFailed(false);
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      setSendFailed(true);
+    }
+  }
+
   async function shareCards() {
     const name = title || t("upload.untitledPack");
     const text = flashcardsAsText(name, cards);
@@ -2437,6 +2494,30 @@ export default function TryPage() {
                       >
                         {t("growth.try.createAccount")}
                       </Link>
+                      {/* Last, because the two above it are the instruction
+                          this panel just gave — copy, then make the account
+                          and paste. This is the other thing a student does
+                          with cards, and the one visitor who couldn't be
+                          offered it was the one whose browser refused the
+                          stash: the send control lived only in the arm where
+                          the carry worked, and the pack it hands over is
+                          built from `cards` and `title`, which a refused
+                          write has no bearing on. So the person most likely
+                          to lose this pack entirely was also the only one who
+                          couldn't pass it to the friend sitting the same
+                          exam.
+
+                          `sendCards`, not `shareCards`, and only where
+                          `canSend` — see its docblock. The clipboard here is
+                          holding the visitor's only copy. */}
+                      {canSend && (
+                        <button
+                          onClick={() => void sendCards()}
+                          className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
+                        >
+                          {sendFailed ? t("growth.try.shareFailed") : t("growth.try.shareCards")}
+                        </button>
+                      )}
                     </>
                   ) : (
                     <>

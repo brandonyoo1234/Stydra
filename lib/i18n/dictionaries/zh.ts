@@ -1454,6 +1454,7 @@ const zh: Dictionary = {
         "先复制你的卡片——注册过程中这个浏览器不会保留它们。创建免费账号后直接粘贴进去。",
       copyCards: "复制我的卡片",
       shareCards: "发送这些卡片",
+      shareFailed: "发送失败。请改为复制。",
       signedInNav: "去应用",
       signedInNotice:
         "你已经登录了。在应用里，同样的笔记会生成更完整的学习包——卡片更多，还有学习指南和关键概念，而且会自动保存。",

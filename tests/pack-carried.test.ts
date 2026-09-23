@@ -257,6 +257,49 @@ test("the copy button cannot say it worked when it didn't", () => {
   assert.match(blockedBranches(), /t\("pack\.copyFailed"\)/);
 });
 
+test("the visitor who lost the pack can still hand it to a friend, without spending their copy", () => {
+  // The send control lived only in the arm where the carry worked, so the one
+  // person who couldn't pass the cards on was the one whose browser had just
+  // refused to keep them — and what it hands over is built from the cards on
+  // screen, which a refused write has no bearing on.
+  const branch = blockedBranches();
+  const send = /onClick=\{\(\) => void (\w+)\(\)\}/g;
+  const called = [...branch.matchAll(send)].map((m) => m[1]);
+  const copy = /async function (\w+)\(\)[\s\S]{0,300}setCopied,\s*\(await copyText\(/.exec(DEMO);
+  assert.ok(copy, "the demo has no copy button that reports whether it worked");
+  const handover = called.filter((name) => name !== copy[1]);
+  assert.equal(handover.length, 1, "the blocked panel offers no way to send the pack on, or offers two");
+
+  // And it opens the sheet rather than the clipboard. This is the whole of why
+  // it is a second function and not the one the other arm calls: the panel
+  // above has just told this visitor to copy the cards and paste them into
+  // /upload after signing up, and `shareCards` ends in
+  // `copyText(text + url)` — so a press on a browser with no sheet would
+  // replace the pack in their clipboard with the same cards plus a
+  // `?utm_source=demo_share` link, landing a marketing URL in the middle of
+  // the paste. The clipboard here is the only surviving copy of the pack.
+  const body = new RegExp(`async function ${handover[0]}\\(\\)[\\s\\S]*?\\n  \\}`).exec(DEMO);
+  assert.ok(body, `${handover[0]} is not a function this page declares`);
+  assert.match(body[0], /navigator\.share\(/, `${handover[0]} never opens a share sheet`);
+  assert.doesNotMatch(
+    body[0], /copyText\(/,
+    `${handover[0]} writes the clipboard, which is holding this visitor's only copy of the pack`,
+  );
+
+  // Which means it must not be offered where there is no sheet, or it is a
+  // button that can only fail. Gated on the answer this page actually asked
+  // for — found by the question, not by the name — because `{true && (` reads
+  // as a gate and is not one.
+  const asked = /set(\w+)\(typeof navigator\.share === "function"\)/.exec(DEMO);
+  assert.ok(asked, "the page never asks whether this browser has a share sheet");
+  const held = new RegExp(`const \\[(\\w+), set${asked[1]}\\] = useState`).exec(DEMO);
+  assert.ok(held, `set${asked[1]} writes to somewhere this page never reads`);
+  assert.match(
+    branch, new RegExp(`\\{${held[1]} && \\([\\s\\S]{0,600}${handover[0]}\\(\\)`),
+    `${handover[0]} is offered unconditionally, including where no sheet exists`,
+  );
+});
+
 test("a pack that was never stashed is not sent to /claim to be collected", () => {
   // /claim reads the stash and, finding nothing, replaces to /upload. Sending
   // this visitor there is the same walk to an empty form the warning exists to
