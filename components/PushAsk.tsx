@@ -1,17 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
-import {
-  PUSH_RESUBSCRIBE_MESSAGE,
-  enablePush,
-  pushDismissed,
-  pushSupport,
-  rememberPushDismissed,
-  syncPush,
-} from "@/lib/push-client";
+import { enablePush, pushDismissed, pushSupport, rememberPushDismissed } from "@/lib/push-client";
 
 /**
  * The one place this app asks to send notifications.
@@ -66,25 +59,12 @@ export function PushAsk({ userId, className }: { userId: string | null; classNam
   );
   const [busy, setBusy] = useState(false);
 
-  // Granted already: say nothing, but put the server back in step. An endpoint
-  // rotates without asking anyone, and the page is the only thing holding a
-  // bearer token. `syncPush` returns immediately unless permission is granted
-  // and something has actually drifted.
-  useEffect(() => {
-    void syncPush(userId);
-  }, [userId]);
-
-  useEffect(() => {
-    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
-    // The worker re-subscribes on `pushsubscriptionchange` and cannot tell the
-    // server, because /api/push/subscribe wants an Authorization header and a
-    // worker has no session. It posts a message instead; this is the ear.
-    const onMessage = (event: MessageEvent) => {
-      if ((event.data as { type?: string } | null)?.type === PUSH_RESUBSCRIBE_MESSAGE) void syncPush(userId);
-    };
-    navigator.serviceWorker.addEventListener("message", onMessage);
-    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [userId]);
+  // Keeping the server in step with a rotated endpoint used to happen here,
+  // and that was the wrong roof for it. This draws on a session summary and
+  // nowhere else, so the browser it had to reach — one that granted
+  // permission months ago and opens the app to a dashboard — is exactly the
+  // browser that never mounts it. It lives in app/loading-wrapper.tsx now,
+  // which runs on every app open. Nothing about *asking* moved.
 
   async function ask() {
     if (busy || !userId) return;

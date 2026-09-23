@@ -326,6 +326,50 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     navigator.serviceWorker.register("/sw.js").catch(() => { /* unsupported/blocked — app works without it */ });
   }, []);
 
+  // Push: put the server back in step with whatever endpoint this browser
+  // actually holds.
+  //
+  // A push service rotates an endpoint without asking anyone, and the page is
+  // the only thing that can tell the server about it — /api/push/subscribe
+  // wants a bearer token and public/sw.js has no session. This used to sit in
+  // components/PushAsk, which is drawn on a session summary and nowhere else.
+  // So the browser it existed for — one that granted permission months ago
+  // and has been opening the app to its dashboard ever since — was the one
+  // browser that never ran it, and a rotated endpoint stayed rotated until
+  // that student happened to finish a review. The reminders just stopped.
+  // Here it runs on every app open, which is the cadence the worker's comment
+  // already promises.
+  //
+  // Gated before the import and not inside it. `syncPush` returns immediately
+  // without a granted permission, but by then the chunk has been fetched —
+  // and the great majority of loads are marketing pages with no account at
+  // all. Signed-out visitors and everyone who never granted pay nothing.
+  useEffect(() => {
+    if (!userId) return;
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    let gone = false;
+    let detach = () => {};
+    void import("@/lib/push-client").then(({ PUSH_RESUBSCRIBE_MESSAGE, syncPush }) => {
+      // Unmounted, or signed out, while the module was in flight. The next
+      // open runs this again for whoever is signed in then.
+      if (gone) return;
+      void syncPush(userId);
+      // The worker re-subscribes on `pushsubscriptionchange` and posts a
+      // message because it cannot reach the server itself. This is the ear,
+      // and it has to be somewhere always mounted for the same reason.
+      const onMessage = (event: MessageEvent) => {
+        if ((event.data as { type?: string } | null)?.type === PUSH_RESUBSCRIBE_MESSAGE) void syncPush(userId);
+      };
+      navigator.serviceWorker.addEventListener("message", onMessage);
+      detach = () => navigator.serviceWorker.removeEventListener("message", onMessage);
+    });
+    return () => {
+      gone = true;
+      detach();
+    };
+  }, [userId]);
+
   useEffect(() => {
     const exitTimer = skipSplash ? undefined : setTimeout(() => setSplash("exit"), 750);
     const doneTimer = skipSplash ? undefined : setTimeout(() => setSplash("done"), 1200);

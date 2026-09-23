@@ -280,9 +280,11 @@ self.addEventListener("notificationclick", (event) => {
  * it: /api/push/subscribe authenticates on a bearer token that lives in the
  * page, not here. So re-subscribe (which is the half only the worker can do)
  * and tell any open page to POST it. With no page open — the usual case, since
- * this fires in the background — nothing is lost: lib/push-client.ts compares
- * the live endpoint against the last one it posted every time the app opens,
- * and re-posts on a mismatch.
+ * this fires in the background — nothing is lost: `syncPush` compares the live
+ * endpoint against the last one it posted and re-posts on a mismatch. That
+ * call is in app/loading-wrapper.tsx, the root client wrapper, so "every time
+ * the app opens" is literally true; it was in a session-summary panel once,
+ * and this sentence was a promise nothing kept.
  */
 self.addEventListener("pushsubscriptionchange", (event) => {
   const old = event.oldSubscription;
