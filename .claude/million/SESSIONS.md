@@ -1242,3 +1242,103 @@ to honour it either ran somewhere nobody stands or did not exist.
   account.
 - The `ahead`-map timezone residue (UTC+10 and east only). Deferred on purpose:
   no shipped locale and no known user sits there.
+
+## Session 18 — eight things wrong with the path the money takes
+
+Gate: tsc 0 · eslint silent · **5326 pass / 0 fail** · build 81/81.
+
+One finder wave produced eight findings and then **died to the session limit
+while writing them out**, returning `{"confirmed":[]}`. The findings were
+recovered from `journal.jsonl` in the workflow transcript directory, re-verified
+by a second, leaner wave (8 agents, 580k tokens, 103s), and **all eight
+survived at high confidence** — three of them latent, reachable only by a state
+the app can already be in. Every one of them sits on the path between a person
+deciding to pay and the money arriving.
+
+### What shipped
+
+1. **The free demo was metered count-then-insert, so a burst bypassed every
+   cap.** `claimDemo` and `claimDemoRead` read the lifetime, global, hourly and
+   daily counts and only then wrote the row, so a dozen requests fired together
+   all read the same number and all passed it — on the one endpoint in this app
+   that calls a paid model with no account behind it. One visitor could take a
+   dozen Sonnet calls out of the day's 200-call pool at once, and the next real
+   visitor off an advert was told the demo had hit today's limit.
+   `lib/rate-limit.ts` already made exactly this correction for the signed-in
+   path and says so in a comment; the demo never got it. Both functions now
+   write the row first, read counts that include it, compare with `>` instead
+   of `>=`, and hand the row back on every refusal path **and in the catch** —
+   because this cap is one-per-visitor-*for ever*, so a row left behind after
+   an outage does not cost somebody a minute, it costs them the only demo they
+   will ever be offered.
+2. **A yearly purchase was reported to Meta at the monthly price.**
+   `settledUsd` fell back to `PRICE_USD[plan]` with no billing dimension, so a
+   $149.99 yearly Pro sale relayed as the monthly first payment. Added
+   `billingFromVariantId` beside `planFromVariantId`, a `billing` field on
+   `PurchaseReport`, and `listPriceUsd(plan, billing)` in place of the flat map.
+3. **Eight "manage your subscription" links with nothing saying where they go.**
+   `MANAGE_SUBSCRIPTION` is an order-lookup form, and `managePlanUrl` falls back
+   to it whenever the stored portal URL is missing or expired — which its own
+   docblock puts at "roughly twenty-nine days in thirty". Two sites explained
+   that; eight did not. New `components/BillingHint.tsx` decides *when* and
+   *what* in one place and each caller only chooses where it sits. Wired into
+   settings (twice — the second under the cancel-before-you-delete line, the one
+   press on that screen that costs money to get wrong), upgrade, profile,
+   signed-in home, `UpgradeWall` and `UpgradePrompt`.
+4. **The webhook threw away the only portal URL that works.** Every Lemon
+   Squeezy delivery carries a freshly signed portal URL, signed for about a day.
+   The `keep` branch — no plan change — returned without storing it, so the
+   stored one aged out and stayed aged out. It now keeps it, through a *minimal
+   duplicate* user resolution rather than hoisting the existing block: that
+   block's unmatched-email branch 500s for a paid plan, and hoisting it would
+   have turned a today-200 keep delivery into a permanent retry loop.
+5. **A Max subscriber had no link to billing on their own profile.** The link
+   sat inside `planRank(plan) < planRank("max")`, the gate that draws the card
+   offering a tier *above* yours. A Max subscriber is offered nothing, so they
+   got nothing — and neither did anyone on a plan name this build doesn't know,
+   whose rank is `Infinity`. The two readers most likely to be looking for it.
+6. **/upgrade quoted monthly subscribers the yearly price on their own plan.**
+   The billing toggle is hidden from a subscriber while `billing` still starts
+   at `"yearly"`, so the card labelled as their current plan read "$12.50 /
+   month, billed once a year at $149.99". Now gated on `offering`.
+7. **Three checkout buttons with no surface tag**, so pack→checkout and
+   upload→checkout could not be joined to the impression that caused them.
+8. **A subscriber who met a Pro wall was offered a second subscription.**
+   `alreadyPaying` was `requiredPlan === "max" && currentPlan === "pro"`, which
+   is unreachable on a Pro wall and false for any plan name this build doesn't
+   recognise — both of which end in an overlapping, unrefundable charge. Now
+   `planRank(currentPlan) > planRank("free")`, with plan-neutral copy added to
+   all ten locales, because Max copy on a Pro wall is the wrong sentence.
+   `/deepdive` also passed the wall neither `currentPlan` nor `portalUrl`; it
+   now reads both through `readProfile`, mirroring `/podcast`.
+
+### What this cost to learn
+
+1. **A wave that dies returns `{"confirmed":[]}`, and that is not the same as
+   finding nothing.** Read `journal.jsonl` in the transcript directory before
+   believing an empty result. Eight real findings were one `cat` away from
+   being thrown out.
+2. **Insert-first means the fake database has to do the database's
+   arithmetic.** Nineteen tests failed on the restructure, and the honest fix
+   was not to shift nineteen boundary inputs by one — it was to make the fake
+   add the request's own row to every count, by scope, the way a real count
+   would. Then `dayCount: IP_PER_DAY` still reads as "a day that is full"
+   rather than "a day that is full plus one", and the boundary tests still say
+   what they are about.
+3. **Mutation testing found the guard nobody was holding.** Twelve mutants,
+   eleven killed on the first pass; the survivor was `>=` on the *photo* path's
+   global cap, which would have refused the last read of the day with the
+   budget unspent. Two tests were added for the serving side of both global
+   boundaries — the refusing side had been tested and the serving side hadn't.
+4. **Fix the roof, but count the leaks first.** The verifier recommended
+   per-site wiring over a shared component for finding 3. A census said eight
+   unhinted sites across five files against two hinted ones, which is a rule,
+   not a repetition — so the component won. Then it tripped a source-scanning
+   test that required every file naming `portalUrl` to build an href from it.
+   Reading a URL to decide whether to *say* something is not building an href:
+   the regex widened and the guard's real intent — nobody invents their own
+   fallback destination — is now written down in the test.
+5. **Two counts in the repo move when you add something.** A new dictionary key
+   moves the parity number quoted in `HANDOFF-CONVERSION.md`; a new
+   `readProfile` caller moves the census in `tests/read-profile.test.ts`. Both
+   are deliberate tripwires and both fail loudly, which is the point.
