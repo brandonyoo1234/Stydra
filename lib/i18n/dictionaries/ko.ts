@@ -1080,6 +1080,8 @@ const ko: Dictionary = {
     isFeature: "{feature}은(는) {plan} 전용 기능입니다",
     switchMax: "Max로 변경 — 일할 계산",
     proPortalBlurb: "Pro를 이용 중이므로 구독을 하나 더 사지 마세요 — 고객 포털을 열고 “요금제 변경”에서 Max를 고르시면 됩니다. Pro 이번 달의 남은 기간은 자동으로 적립됩니다.",
+    paidPortal: "구독 관리",
+    paidPortalBlurb: "이미 구독 중이므로 하나 더 사지 마세요 — 고객 포털을 열어 거기서 요금제를 변경하거나 해지하세요.",
     upgradePro: "Pro로 업그레이드 — 월 $19.99",
     upgradeProFirst: "Pro로 업그레이드 — 첫 달 {first}",
     upgradeMax: "Max로 업그레이드 — 월 $39.99",

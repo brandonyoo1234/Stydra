@@ -12,7 +12,7 @@ import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { userMessage } from "@/lib/user-error";
-import { readPlan } from "@/lib/profile";
+import { readProfile } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { cardCount, readCounted, type CountedPack } from "@/lib/pack-counts";
@@ -72,6 +72,7 @@ export default function DeepDivePage() {
   // of a page whose middle just changed, with nothing said about it.
   const subjectsRef = useFocusOnArrival<HTMLDivElement>(article === null && !loading);
   const [plan, setPlan] = useState<string | null>(null);
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
   // Distinct from "you own nothing", which is what a failed read used to look
@@ -120,11 +121,19 @@ export default function DeepDivePage() {
       // screen's entire body is behind a Pro wall, so writing the failure in
       // as free shows a subscriber the wall for what they already bought,
       // with a live checkout button on it. Stay unknown and offer a retry.
-      const userPlan = await readPlan(supabase, userData.user.id);
+      //
+      // Both columns in one read, the same way /podcast does it: the wall needs
+      // the portal URL to send a subscriber to billing instead of a second
+      // checkout, and asking for it separately would be a second round trip for
+      // a column the first one could have carried. `plan` stays in the list
+      // because readProfile breaks a duplicate-row tie by plan rank.
+      const { row: profile, error: profileError } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
+        supabase, userData.user.id, "plan, customer_portal_url");
       if (!alive) return;
-      setPlanFailed(userPlan === null);
-      if (userPlan === null) return;
-      setPlan(userPlan);
+      setPlanFailed(profileError !== null);
+      if (profileError) return;
+      setPlan(profile?.plan ?? "free");
+      setPortalUrl(profile?.customer_portal_url ?? null);
 
       setLoadFailed(false);
       // Not select("*"), and not the cards either: the pack picker needs a
@@ -372,6 +381,13 @@ export default function DeepDivePage() {
           requiredPlan="pro"
           userId={userId}
           email={email}
+          // Both, so the wall's don't-buy-twice branch can fire at all. This
+          // call sits under `plan === "free"`, so it reads "free" today — but
+          // that predicate and the wall's own are two different reads of the
+          // same fact, and the wall defaulted to "free" when it was told
+          // nothing, which is the value that quietly disables the guard.
+          currentPlan={plan}
+          portalUrl={portalUrl}
           description={t("deepdive.wallDesc")}
         />
       ) : (

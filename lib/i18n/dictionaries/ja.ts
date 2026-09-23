@@ -959,6 +959,8 @@ const ja: Dictionary = {
     isFeature: "{feature}は{plan}機能です",
     switchMax: "Max に切り替え——日割り",
     proPortalBlurb: "あなたは Pro なので、2つ目のサブスクは買わないでください——カスタマーポータルを開き、「プラン変更」を選んで Max を選択します。Pro の月の未使用分は自動的に充当されます。",
+    paidPortal: "サブスクリプションを管理",
+    paidPortalBlurb: "すでにサブスクをご利用中なので、2つ目は買わないでください——カスタマーポータルを開いて、そこでプランの変更や解約ができます。",
     upgradePro: "Pro にアップグレード——$19.99/月",
     upgradeProFirst: "Pro にアップグレード——初月 {first}",
     upgradeMax: "Max にアップグレード——$39.99/月",

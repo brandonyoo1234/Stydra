@@ -480,10 +480,10 @@ test("the screen that shows a subscription reads the row the same way the paywal
  * rows, one of them wearing the "You" badge, under medals and ranks that were
  * perfectly real.
  *
- * Eleven callers take the error and four drop it. The four each had a comment
+ * Twelve callers take the error and four drop it. The four each had a comment
  * saying why, which is a convention rather than a guard, so the callers are
  * counted out of the tree instead: the census below pins what this rule can
- * see, and the exemptions pin what it lets through. A sixteenth caller cannot
+ * see, and the exemptions pin what it lets through. A seventeenth caller cannot
  * join either set by being new.
  */
 const TAKES_THE_ERROR = [
@@ -495,6 +495,10 @@ const TAKES_THE_ERROR = [
   // the upgrade nudge reads off the same row, and that goes null — the one
   // value the nudge stays hidden on — rather than "free".
   "app/dashboard/page.tsx",
+  // Reads the plan and the portal URL together so the wall it may draw can
+  // send a subscriber to their billing page instead of a second checkout. It
+  // used to read the plan alone, through readPlan.
+  "app/deepdive/page.tsx",
   "app/friends/page.tsx",
   "app/leaderboard/page.tsx",
   "app/podcast/page.tsx",

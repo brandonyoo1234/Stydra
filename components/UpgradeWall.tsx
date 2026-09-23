@@ -8,6 +8,7 @@ import { planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
+import { BillingHint } from "@/components/BillingHint";
 import { Icon } from "@/components/Icon";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -69,7 +70,15 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
   // Anybody who is already paying us, not just Pro. `currentPlan === "pro"`
   // sent a subscriber on a tier this build hasn't heard of to a fresh Max
   // checkout, which charges for overlapping months instead of prorating.
-  const alreadyPaying = requiredPlan === "max" && planRank(currentPlan) > planRank("free");
+  //
+  // And not just on a Max wall. `requiredPlan === "max" &&` in front of this
+  // made the whole guard unreachable on a Pro wall — a subscriber who somehow
+  // met one, which today means a tier this build doesn't recognise, was offered
+  // a fresh Pro checkout and would have been charged for a second overlapping
+  // subscription. Nothing renders that case yet, which is exactly why it went
+  // unnoticed; the guard costs nothing and the double charge is unrefundable
+  // goodwill.
+  const alreadyPaying = planRank(currentPlan) > planRank("free");
 
   // The number the form under this button opens at. Both tiers, because
   // lib/checkout.ts puts the launch code on every checkout URL it builds and
@@ -99,11 +108,21 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
               <NewTabLink href={managePlanUrl(portalUrl)}
                 className="btn-glow block w-full text-center px-5 py-2.5 text-sm"
                 >
-                {t("upgradeWall.switchMax")}
+                {/* The Max copy only on a Max wall. It names the tier and the
+                    proration, and a subscriber who reached a Pro wall is not
+                    being offered Max — they are being told not to buy a second
+                    subscription, which is all the neutral pair says. */}
+                {requiredPlan === "max" ? t("upgradeWall.switchMax") : t("upgradeWall.paidPortal")}
               </NewTabLink>
               <p className="text-xs leading-relaxed" style={{ color: S.prose }}>
-                {t("upgradeWall.proPortalBlurb")}
+                {requiredPlan === "max" ? t("upgradeWall.proPortalBlurb") : t("upgradeWall.paidPortalBlurb")}
               </p>
+              {/* That blurb tells them to pick "Change plan" on the page this
+                  button opens. Most days it opens the order-lookup form
+                  instead, which has no such control and no explanation — the
+                  worst version of this screen, because the reader was told
+                  exactly what to look for and it isn't there. */}
+              <BillingHint portalUrl={portalUrl} className="text-xs leading-relaxed" />
             </div>
           ) : (
             // The refund, the processor and the discount, under the two

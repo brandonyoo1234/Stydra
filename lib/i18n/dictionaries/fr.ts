@@ -991,6 +991,8 @@ const fr: Dictionary = {
     isFeature: "{feature} est une fonctionnalité {plan}",
     switchMax: "Passer à Max — au prorata",
     proPortalBlurb: "Vous êtes sur Pro, donc n’achetez pas un second abonnement — ouvrez votre portail client, choisissez « Changer de plan » et sélectionnez Max. La partie non utilisée de votre mois Pro est créditée automatiquement.",
+    paidPortal: "Gérer votre abonnement",
+    paidPortalBlurb: "Vous êtes déjà abonné, donc n’en achetez pas un second — ouvrez votre portail client pour changer ou annuler votre formule.",
     upgradePro: "Passer à Pro — 19,99 $/mois",
     upgradeProFirst: "Passer à Pro — {first} le premier mois",
     upgradeMax: "Passer à Max — 39,99 $/mois",

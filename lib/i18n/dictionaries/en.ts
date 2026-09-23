@@ -1266,6 +1266,8 @@ const en = {
     isFeature: "{feature} is a {plan} feature",
     switchMax: "Switch to Max — prorated",
     proPortalBlurb: "You’re on Pro, so don’t buy a second subscription — open your customer portal, choose “Change plan” and pick Max. The unused part of your Pro month is credited automatically.",
+    paidPortal: "Manage your subscription",
+    paidPortalBlurb: "You’re already subscribed, so don’t buy a second one — open your customer portal to change or cancel your plan there.",
     upgradePro: "Upgrade to Pro — $19.99/mo",
     upgradeProFirst: "Upgrade to Pro — {first} first month",
     upgradeMax: "Upgrade to Max — $39.99/mo",

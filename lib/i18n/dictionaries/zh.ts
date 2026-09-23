@@ -957,6 +957,8 @@ const zh: Dictionary = {
     isFeature: "{feature} 是 {plan} 功能",
     switchMax: "切换到 Max——按比例结算",
     proPortalBlurb: "你正在 Pro，所以别买第二个订阅——打开你的客户门户，选择「更改方案」并选 Max。你 Pro 月份未使用的部分会自动抵扣。",
+    paidPortal: "管理你的订阅",
+    paidPortalBlurb: "你已经有订阅了，所以别再买一个——打开你的客户门户，在那里更改或取消你的方案。",
     upgradePro: "升级到 Pro——$19.99/月",
     upgradeProFirst: "升级到 Pro——首月 {first}",
     upgradeMax: "升级到 Max——$39.99/月",
