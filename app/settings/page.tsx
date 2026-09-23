@@ -59,7 +59,7 @@ import { fetchWithDeadline, thrownMessageKey } from "@/lib/fetch-deadline";
 import { prepareAvatar, avatarProblemKey, cacheBusted, MAX_AVATAR_MB } from "@/lib/avatar";
 import { AVATAR_ACCEPT } from "@/lib/avatar-store";
 import { MIN_PASSWORD } from "@/lib/password";
-import { enablePush, forgetPushDismissed, pushSupport, type PushSupport } from "@/lib/push-client";
+import { enablePush, forgetPushDismissed, primePushKey, pushSupport, type PushSupport } from "@/lib/push-client";
 import { checkUsername, USERNAME_MAX } from "@/lib/username";
 import { buildAccountExport } from "@/lib/account-export";
 import { downloadFile, exportFilename } from "@/lib/export";
@@ -167,6 +167,13 @@ export default function SettingsPage() {
   const pushState = pressedPush ?? browserPush;
   const [enablingPush, setEnablingPush] = useState(false);
   const [pushMsg, setPushMsg] = useState<KeyedMsg | null>(null);
+  // Fetch the VAPID key while the student is still reading the panel. The
+  // press below has to raise the browser's prompt before it awaits anything
+  // that reaches the network, or the click is over by the time it asks and
+  // Safari refuses outright — see `primePushKey`.
+  useEffect(() => {
+    if (pushState === "ready") primePushKey();
+  }, [pushState]);
   const [exportState, setExportState] = useState<"idle" | "working" | "done" | "partial" | "failed">("idle");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -348,10 +355,20 @@ export default function SettingsPage() {
         // state this row can draw. `pushSupport()` would say the same on the
         // next load.
         setPressedPush("denied");
+      } else if (result === "dismissed") {
+        // The student closed the browser's own prompt without choosing. That
+        // is not a refusal — nothing is stored, `pushSupport()` still says
+        // "ready", and the browser will ask again on the next press. So the
+        // row is left exactly as it was: no `pressedPush`, which would draw
+        // the go-and-change-your-browser-settings line at a browser that has
+        // blocked nothing, and no `pushMsg`, because nothing went wrong.
       } else {
         // "unavailable" — no VAPID key on this deployment, or the subscribe
         // POST failed. Neither is the student's doing and neither is a state
         // worth drawing, so the row stays as it was and says what happened.
+        // It no longer covers a prompt the browser refused to raise: that was
+        // `enablePush` awaiting the VAPID key before asking, which spends the
+        // gesture, and it is fixed at the source — see `primePushKey`.
         setPushMsg({ key: "settings.pushFailed" });
       }
     } catch (error) {

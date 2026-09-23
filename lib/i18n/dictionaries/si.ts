@@ -64,6 +64,7 @@ const si: Dictionary = {
     remindersOn: "මතක් කිරීම් ක්‍රියාත්මකයි",
     remindNotNow: "දැන් නොවේ",
     remindBlocked: "ඔබේ බ්‍රව්සර සැකසුම්වල දැනුම්දීම් අවහිර කර ඇත.",
+    remindFailed: "සින්නි ැමියීමට නොහැකි විය. නැවත උත්සහ කරන්නද?",
     install: "ස්ථාපනය කරන්න",
   },
   nav: {

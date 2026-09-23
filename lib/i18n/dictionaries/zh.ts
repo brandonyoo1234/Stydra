@@ -58,6 +58,7 @@ const zh: Dictionary = {
     remindersOn: "提醒已开启",
     remindNotNow: "以后再说",
     remindBlocked: "浏览器设置里已阻止通知。",
+    remindFailed: "无法开启提醒。要再试一次吗？",
     install: "安装",
   },
   nav: {

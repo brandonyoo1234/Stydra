@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
-import { enablePush, pushDismissed, pushSupport, rememberPushDismissed } from "@/lib/push-client";
+import { enablePush, primePushKey, pushDismissed, pushSupport, rememberPushDismissed } from "@/lib/push-client";
 
 /**
  * The one place this app asks to send notifications.
@@ -58,6 +58,25 @@ export function PushAsk({ userId, className }: { userId: string | null; classNam
     userId && pushSupport() === "ready" && !pushDismissed(userId) ? "ask" : "nothing",
   );
   const [busy, setBusy] = useState(false);
+  /**
+   * A press that got as far as the browser and came back with nothing.
+   *
+   * Beside `shown` rather than inside it, because it is not a state of the
+   * question — the offer is still standing and still worth pressing. A
+   * deployment with no VAPID keys will say this every time; a subscribe POST
+   * that failed on a train will not.
+   */
+  const [failed, setFailed] = useState(false);
+
+  // The permission prompt has to be the first thing the press does, and it
+  // cannot be while the VAPID key is still being fetched — a browser counts
+  // the click as over at the first await that reaches the network. So the
+  // fetch happens here, on mount, while nothing is waiting for it. See
+  // `primePushKey`: without it Safari raised no prompt at all and this panel
+  // disappeared on press, having neither asked nor recorded a no.
+  useEffect(() => {
+    if (shown === "ask") primePushKey();
+  }, [shown]);
 
   // Keeping the server in step with a rotated endpoint used to happen here,
   // and that was the wrong roof for it. This draws on a session summary and
@@ -69,12 +88,25 @@ export function PushAsk({ userId, className }: { userId: string | null; classNam
   async function ask() {
     if (busy || !userId) return;
     setBusy(true);
+    setFailed(false);
     try {
       const result = await enablePush(userId);
+      // "dismissed" is the student closing the browser's own prompt without
+      // choosing one of its buttons. Nothing is stored, the browser will ask
+      // again, and so will we — it is the one answer that leaves the offer
+      // exactly as it was. It used to arrive here as "denied", which drew the
+      // go-and-fix-your-browser-settings line at a browser that had refused
+      // nothing.
+      if (result === "dismissed") return;
       // "unavailable" is a deployment with no VAPID keys or a subscribe that
-      // failed. Nothing the student can do about either, so the offer goes
-      // away rather than blaming them for it.
-      setShown(result === "on" ? "on" : result === "denied" ? "blocked" : "nothing");
+      // failed on the way out. Neither is the student's doing, and the second
+      // is worth pressing again — the offer used to vanish here, silently,
+      // which is also what a gesture-expired prompt looked like.
+      if (result === "unavailable") {
+        setFailed(true);
+        return;
+      }
+      setShown(result === "on" ? "on" : "blocked");
     } finally {
       setBusy(false);
     }
@@ -99,17 +131,22 @@ export function PushAsk({ userId, className }: { userId: string | null; classNam
   }
 
   return (
-    <div className={`flex flex-wrap items-center gap-2 ${className ?? ""}`}>
-      <button onClick={() => void ask()} disabled={busy} className="btn-ghost px-4 py-2 flex items-center gap-2 text-sm">
-        <Icon name="clock" size={16} /> {t("pwa.remindMe")}
-      </button>
-      <button
-        onClick={() => { rememberPushDismissed(userId); setShown("nothing"); }}
-        className="tap relative text-xs underline"
-        style={{ color: S.muted }}
-      >
-        {t("pwa.remindNotNow")}
-      </button>
+    <div className={className}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button onClick={() => void ask()} disabled={busy} className="btn-ghost px-4 py-2 flex items-center gap-2 text-sm">
+          <Icon name="clock" size={16} /> {t("pwa.remindMe")}
+        </button>
+        <button
+          onClick={() => { rememberPushDismissed(userId); setShown("nothing"); }}
+          className="tap relative text-xs underline"
+          style={{ color: S.muted }}
+        >
+          {t("pwa.remindNotNow")}
+        </button>
+      </div>
+      {failed && (
+        <p role="alert" className="mt-1.5 text-xs" style={{ color: S.muted }}>{t("pwa.remindFailed")}</p>
+      )}
     </div>
   );
 }

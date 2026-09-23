@@ -196,10 +196,16 @@ test("the reminder rows are one panel apart, not one above the other", () => {
   // here — so it is drawn as a button and not as a switch, and the two are
   // separated by a rule. This is the one piece of the layout worth pinning:
   // a second switch-shaped thing would promise an off it cannot honour.
+  // Inside the panel, the way the locale test below finds its strings. The
+  // first `pushState === "ready"` in the file is a hook now — the VAPID key is
+  // fetched on the screen rather than on the press, because a browser counts a
+  // click as over at the first await that reaches the network — and a slice
+  // taken from there reads four hundred characters of loader.
   const page = withoutComments(src("app/settings/page.tsx"));
-  const at = page.indexOf("pushState === \"ready\"");
+  const panel = page.slice(page.indexOf("pushState !== null"));
+  const at = panel.indexOf("pushState === \"ready\"");
   assert.notEqual(at, -1, "the ready branch is gone");
-  const control = page.slice(at, at + 400);
+  const control = panel.slice(at, at + 400);
   assert.ok(!/role="switch"/.test(control), "the grant is drawn as a switch it cannot reverse");
   assert.match(control, /<button/, "the grant is not a button");
 });

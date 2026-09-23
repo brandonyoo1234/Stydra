@@ -116,6 +116,7 @@ const en = {
     remindersOn: "Reminders on",
     remindNotNow: "Not now",
     remindBlocked: "Notifications are blocked in your browser settings.",
+    remindFailed: "Couldn’t turn reminders on. Try again?",
     install: "Install",
   },
   nav: {

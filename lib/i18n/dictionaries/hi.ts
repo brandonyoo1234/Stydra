@@ -61,6 +61,7 @@ const hi: Dictionary = {
     remindersOn: "रिमाइंडर चालू",
     remindNotNow: "अभी नहीं",
     remindBlocked: "आपके ब्राउज़र की सेटिंग में नोटिफ़िकेशन ब्लॉक हैं।",
+    remindFailed: "रिमाइंडर चालू नहीं हो सके। फिर से कोशिश करें?",
     install: "इंस्टॉल करें",
   },
   nav: {

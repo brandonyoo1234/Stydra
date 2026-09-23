@@ -58,6 +58,7 @@ const ja: Dictionary = {
     remindersOn: "リマインダーはオン",
     remindNotNow: "あとで",
     remindBlocked: "ブラウザの設定で通知がブロックされています。",
+    remindFailed: "リマインダーをオンにできませんでした。もう一度試しますか？",
     install: "インストール",
   },
   nav: {

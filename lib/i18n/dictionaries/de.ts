@@ -64,6 +64,7 @@ const de: Dictionary = {
     remindersOn: "Erinnerungen an",
     remindNotNow: "Jetzt nicht",
     remindBlocked: "Benachrichtigungen sind in deinen Browser-Einstellungen blockiert.",
+    remindFailed: "Erinnerungen konnten nicht aktiviert werden. Nochmal versuchen?",
     install: "Installieren",
   },
   nav: {

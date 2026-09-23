@@ -223,7 +223,41 @@ async function postSubscription(sub: PushSubscription, key: string, userId: stri
   return true;
 }
 
-export type EnableResult = "on" | "denied" | "unavailable";
+/**
+ * The deployment's VAPID key, fetched before anybody is waiting on it.
+ *
+ * `undefined` is "not asked yet", `null` is "asked, and this deployment has
+ * none". The distinction matters because the two lead to different button
+ * presses: with a `null` in hand we can refuse without raising a prompt, and
+ * with `undefined` we have to prompt first and find out afterwards.
+ */
+let cachedKey: string | null | undefined;
+
+/**
+ * Fetch that key now, from a screen that is about to offer the button.
+ *
+ * This exists because of what a browser means by a user gesture. Transient
+ * activation is spent by the first await that yields to the network: WebKit
+ * and Chromium both consider the click over by then, and
+ * `Notification.requestPermission()` rejects with `NotAllowedError`. That is
+ * precisely what `enablePush` used to do — `servedKey()` awaits
+ * `getAuthHeaders()` and then a fetch of /api/push/key before the prompt — so
+ * on Safari the press raised no prompt at all, the rejection was caught as
+ * "unavailable", and components/PushAsk drew nothing and wrote no dismissal.
+ * The panel simply vanished, on the one screen in the product that asks.
+ *
+ * So the round trip happens at mount and the press spends nothing. Called for
+ * effect and never awaited; a failure leaves `cachedKey` at `undefined`, which
+ * is the ask-first path and no worse than before.
+ */
+export function primePushKey(): void {
+  if (cachedKey !== undefined) return;
+  void servedKey().then((key) => {
+    cachedKey = key;
+  });
+}
+
+export type EnableResult = "on" | "denied" | "dismissed" | "unavailable";
 
 /**
  * Ask for permission and subscribe. Must be called from a click.
@@ -232,12 +266,18 @@ export type EnableResult = "on" | "denied" | "unavailable";
  * Safari and is on its way to being ignored everywhere else, and a permission
  * prompt nobody asked for is the fastest way to a permanent "denied" — which
  * only the student can undo, in browser settings they will never open.
+ *
+ * Which is why nothing is awaited above the prompt. See `primePushKey`.
  */
 export async function enablePush(userId: string): Promise<EnableResult> {
   const keyStore = scopedKey(PUSH_KEY_STORAGE, userId);
   if (!keyStore) return "unavailable";
-  const key = await servedKey();
-  if (!key) return "unavailable";
+  // A deployment with no VAPID keys has nothing to subscribe to, and a primed
+  // `null` says so without spending the gesture on a prompt we could not have
+  // honoured. `undefined` — nobody primed, or the priming fetch failed — falls
+  // through and asks first, because a prompt raised and then wasted is the
+  // lesser failure of the two.
+  if (cachedKey === null) return "unavailable";
 
   let permission: NotificationPermission;
   try {
@@ -245,7 +285,18 @@ export async function enablePush(userId: string): Promise<EnableResult> {
   } catch {
     return "unavailable";
   }
+  // Three answers, not two. "default" is the student closing the prompt
+  // without choosing — the browser will ask again, nothing is stored, and
+  // nothing about their browser is broken. Folded in with "denied" it was
+  // reported as a block, so a phone that grants push perfectly well got a
+  // sentence telling its owner to go and fix their notification settings, and
+  // the offer was replaced by that sentence for the rest of the session.
+  if (permission === "default") return "dismissed";
   if (permission !== "granted") return "denied";
+
+  const key = cachedKey ?? (await servedKey());
+  if (!key) return "unavailable";
+  cachedKey = key;
 
   try {
     const reg = await navigator.serviceWorker.ready;

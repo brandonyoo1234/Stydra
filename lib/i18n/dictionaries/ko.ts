@@ -67,6 +67,7 @@ const ko: Dictionary = {
     remindersOn: "알림 켜짐",
     remindNotNow: "나중에",
     remindBlocked: "브라우저 설정에서 알림이 차단돼 있어요.",
+    remindFailed: "알림을 켜지 못했어요. 다시 시도해 볼까요?",
     install: "설치",
   },
   nav: {
