@@ -1067,7 +1067,9 @@ were re-run at the end of this session; see below.
 ## Session 16 — four screens that said something the data didn't
 
 `fb15344`, `d3efcc5`, `2e5e4c2`. Gate: tsc 0 · eslint silent · **5311 pass / 0
-fail** · build 81/81. Three commits, pushed to main.
+fail** · build 81/81. Three commits, pushed to main; production deploy Ready
+on the second attempt (see lesson 5), `justify-content:safe center` verified in
+the chunk stydra.xyz is serving.
 
 One finder wave (`wf_89aa8df7-ac8`), four confirmed findings, all four fixed,
 all four mutation-tested. The thread joining them is not a subsystem — it is
@@ -1127,11 +1129,18 @@ beside it said the opposite.
 4. **Verify the built CSS, not the class name.** `justify-center-safe` only
    helps if Lightning CSS emits it; `.justify-center-safe{justify-content:safe
    center}` is in the shipped chunk. Session 11's lesson, re-earned cheaply.
-5. **A Turbopack cache can fail a build that nothing broke.** `npm run build`
-   died with twelve `next/font/google queries have exactly one entry` errors
-   while the network was fine and no font code had changed; `rm -rf .next` and
-   the same tree compiled 81/81. Clear the cache before believing a build error
-   that names a file you did not touch.
+5. **`next/font/google` fails transiently, and it fails the whole build.**
+   `npm run build` died with twelve `next/font/google queries have exactly one
+   entry` errors while the network was fine and no font code had changed. I
+   called it a stale Turbopack cache because `rm -rf .next` fixed it — **and
+   then Vercel failed the identical commit the same way on a clean builder,
+   which the cache story cannot explain.** A plain `vercel redeploy` of that
+   exact deployment went Ready in 2m. The real cause is `next/font/google`
+   fetching from Google at build time: when a fetch flakes, Turbopack cannot
+   resolve the generated `@font-face` src and the build exits 1. **Retry the
+   identical source before diagnosing a build error that names a file you did
+   not touch** — and treat this as a live fragility: every deploy of this app
+   depends on Google serving five font families during the build.
 
 ### Still open
 
