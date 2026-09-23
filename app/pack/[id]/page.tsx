@@ -2878,26 +2878,36 @@ function PackScreen({ id }: { id: string }) {
 
                             The first copies a link that already exists — and
                             when it exists the share panel is on the page too,
-                            with the link in a field and a copy button beside
-                            it that every width can see. So this one stays
-                            `hidden sm:block`: on a phone it would be a second
-                            spelling of a button already on screen, in the row
-                            that has the least room for one.
+                            with the link in a field, a copy button and a Share
+                            beside it that every width can see. So this one
+                            stays `hidden sm:block`: on a phone it would be a
+                            second spelling of a button already on screen, in
+                            the row that has the least room for one.
 
                             The second creates the link, and nothing else in
                             this file sets `shareUrl`. Hidden below `sm:` it
                             meant the share panel could not be brought into
                             existence on a phone at all — the same hole as
-                            Invite, one state variable over. Pressing it hands
-                            the job to the panel it just produced, which is
-                            what the branch above being hidden is for. */}
+                            Invite, one state variable over.
+
+                            It mints through `sharePack` rather than
+                            `generateShareLink`, so the press that makes the
+                            link also opens the phone's sheet with it. Under
+                            `generateShareLink` the sheet had exactly one
+                            caller in this product — `SharePromptCard`, which
+                            latches once per account and never returns — so an
+                            owner who had answered that card once was, on every
+                            pack afterwards, handed a read-only field and told
+                            to copy. `sharePack` reads `shareUrl ??
+                            generateShareLink()`, so the panel still appears;
+                            it just isn't the only thing that happens. */}
                         {shareUrl ? (
                           <button onClick={() => void copyLink()}
                             className="btn-ghost px-4 py-2 text-sm hidden sm:block">
                             {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.share")}
                           </button>
                         ) : (
-                          <button onClick={generateShareLink} disabled={sharing}
+                          <button onClick={() => void sharePack()} disabled={sharing}
                             className="btn-ghost px-4 py-2 text-sm disabled:opacity-50">
                             {sharing ? "…" : t("pack.share")}
                           </button>
@@ -3051,6 +3061,30 @@ function PackScreen({ id }: { id: string }) {
                   <button onClick={() => void copyLink()}
                     className="btn-ghost px-3 py-1.5 shrink-0 text-xs">
                     {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.copyLink")}
+                  </button>
+                  {/* And the handover itself, which until now the owner could
+                      reach exactly once per account.
+
+                      The sheet lives in `sharePack`, and `sharePack` had one
+                      caller: the prompt card, which latches on the first
+                      answer — share or dismiss — and never asks again. So the
+                      second pack, and every pack after it, offered a
+                      read-only field and a copy button, on a device where
+                      handing a link to somebody is what the system sheet is
+                      for. The header's Share mints and opens the sheet, but
+                      once `shareUrl` exists that branch is `hidden sm:block`
+                      and the repeat share — the likelier one, from the owner
+                      most inclined to share again — had nowhere to press.
+
+                      Visible at every width on purpose: this is the only
+                      handover control on the screen a phone can see once the
+                      link exists, and tests/panel-has-a-way-in holds it to
+                      that. Its label doesn't read `copied`; the button beside
+                      it already speaks for the clipboard, and this one's
+                      answer is the sheet. */}
+                  <button onClick={() => void sharePack()}
+                    className="btn-ghost px-3 py-1.5 shrink-0 text-xs">
+                    {t("pack.share")}
                   </button>
                 </div>
                 {/* Next to the link, because this is where the owner comes to

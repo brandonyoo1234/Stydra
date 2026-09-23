@@ -7,8 +7,9 @@
  * only thing in the file that sets `showInvite` was a header button classed
  * `hidden sm:flex`. Under 640px, therefore, the flag could not become true and
  * the panel could not be opened: not hard to find, not awkward — absent, on the
- * device class the advertising buys. The Share button that creates `shareUrl`,
- * and with it the share panel, was the same shape one state variable over.
+ * device class the advertising buys. The Share button that brings `shareUrl`,
+ * and with it the share panel, into existence was the same shape one state
+ * variable over.
  *
  * Neither is a rendering bug and neither shows up in a type check: every line
  * is valid, the panel is written correctly, and the screen looks finished at
@@ -75,7 +76,14 @@ const PANELS: { file: string; name: string; gate: string; opens: string }[] = [
     file: "app/pack/[id]/page.tsx",
     name: "the share panel",
     gate: "shareUrl && !editMode",
-    opens: "generateShareLink",
+    // `sharePack`, not `generateShareLink`. The header control that brings
+    // this panel into existence now mints *and* opens the phone's sheet, and
+    // it does that by calling `sharePack`, whose first line is
+    // `shareUrl ?? await generateShareLink()` — so the panel still appears and
+    // the way in is still one press, it is just no longer the only thing the
+    // press does. Reading the wrapper rather than the mint is what keeps this
+    // entry describing the control a person actually presses.
+    opens: "sharePack",
   },
 ];
 

@@ -65,6 +65,65 @@ test("the card is drawn where there is something to send, by someone who can sen
   assert.equal(PAGE.match(/<SharePromptCard/g)?.length, 1);
 });
 
+test("the sheet outlives the card that introduced it", () => {
+  // The card latches on the first answer — share or dismiss — and never asks
+  // again, so for a while it was the only caller of `sharePack` in the whole
+  // product. An owner who answered it once got, on every pack afterwards, a
+  // read-only field and a copy button: the handover this file exists to add
+  // was reachable exactly once per account, on the device class that is three
+  // quarters of this traffic.
+  //
+  // So at least one ordinary control has to call it too, and be visible at
+  // phone width — a `hidden sm:*` one is the same absence with a desktop
+  // exemption. The panel's Share is that control; the header's mints through
+  // `sharePack` as well, and either satisfies this.
+  assert.ok(PAGE.indexOf("<SharePromptCard") > 0, "the card is gone");
+  // Read back to the `<button` and forward to the end of its opening tag,
+  // counting braces — `() => void sharePack()` contains a `>` of its own, so
+  // "up to the next angle bracket" stops inside the arrow.
+  const callers = [...PAGE.matchAll(/void sharePack\(\)/g)].map((m) => {
+    const at = PAGE.lastIndexOf("<button", m.index);
+    assert.ok(at >= 0, "sharePack is called from something that isn't a button");
+    let depth = 0;
+    for (let i = at; i < PAGE.length; i++) {
+      if (PAGE[i] === "{") depth++;
+      else if (PAGE[i] === "}") depth--;
+      else if (PAGE[i] === ">" && depth === 0) return { at, tag: PAGE.slice(at, i + 1) };
+    }
+    throw new Error("a <button calling sharePack never closes its opening tag");
+  });
+  assert.ok(
+    callers.length > 0,
+    "nothing but the prompt card opens the share sheet, so it is reachable once per account",
+  );
+  const visible = callers.filter((c) => !/(?<![\w:-])hidden(?![\w-])/.test(c.tag));
+  assert.ok(
+    visible.length > 0,
+    `every control that opens the sheet is hidden below a breakpoint: ${callers.map((c) => c.tag).join(" | ")}`,
+  );
+
+  // And one of them has to be inside the share panel, which is the half that
+  // was missing. The header's Share is visible only while there is no link:
+  // its other branch is `hidden sm:block`, deliberately, because the panel is
+  // on screen by then. So a phone whose owner already minted a link — the
+  // repeat share, from the student most inclined to share again — sees no
+  // sheet at all unless the panel itself offers one.
+  const gate = "shareUrl && !editMode";
+  const gateAt = PAGE.indexOf(gate);
+  assert.notEqual(gateAt, -1, `the share panel is no longer drawn under \`${gate}\``);
+  const open = PAGE.lastIndexOf("{", gateAt);
+  let depth = 0, end = -1;
+  for (let i = open; i < PAGE.length; i++) {
+    if (PAGE[i] === "{") depth++;
+    else if (PAGE[i] === "}" && --depth === 0) { end = i; break; }
+  }
+  assert.ok(end > open, "the share panel's expression container never closes");
+  assert.ok(
+    visible.some((c) => c.at > open && c.at < end),
+    "the share panel draws the link and no way to hand it over, so once a link exists the sheet is out of reach on a phone",
+  );
+});
+
 test("it is asked once per account, and answered either way", () => {
   // Scoped, like every key this app writes: the shared school computer is the
   // machine it was built for, and one student's "no" is not the next one's.
