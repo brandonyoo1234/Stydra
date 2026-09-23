@@ -77,12 +77,48 @@ const CLOCK_GRACE_MS = 5 * 60 * 1000;
 export function savePendingPack(pack: Omit<PendingPack, "savedAt">): boolean {
   try {
     if (!pack.title || pack.flashcards.length === 0) return false;
-    const raw = JSON.stringify({ ...pack, savedAt: Date.now() });
+    const raw = JSON.stringify({ ...pack, savedAt: stampFor(pack.flashcards) });
     localStorage.setItem(KEY, raw);
     return localStorage.getItem(KEY) === raw;
   } catch {
     return false;
   }
+}
+
+/**
+ * When the pack being written was made — the stamp already on it if this
+ * browser is holding the same cards, and now if it isn't.
+ *
+ * `savedAt` dates the making of the pack and not the last write of the key,
+ * and the two come apart because /try re-stashes what it restored. A visitor
+ * who comes back to /try is shown the pack this browser is still holding, and
+ * the effect above the restore then writes those same cards again — as does
+ * the cap refusal in app/try/page.tsx, which puts the held pack back on screen
+ * when a second run brings nothing.
+ *
+ * On `Date.now()` every one of those re-writes moved the pack forward past an
+ * account that already existed, and the accounts it moved past are exactly the
+ * ones `readPendingPack` below is written for: the confirmation link that
+ * opened in a new tab, the redirect that fell back to the site root, the
+ * signup finished later. The student then reached /claim and was refused their
+ * own cards as a stranger's, by the rule that exists to protect them. It slid
+ * the seven-day expiry along too, so a pack could never go stale while anyone
+ * kept opening the page.
+ *
+ * The cards decide it, not the title. A rename is the same pack and keeps its
+ * stamp; a different set of cards is a different visit and gets a fresh one,
+ * which is what leaves the age rule able to refuse the pack a stranger left on
+ * a school computer. Compared field by field rather than as JSON because the
+ * two sides reach here by different routes — one through `coerceCard`, one
+ * straight off the streaming parser — and key order is not a difference.
+ */
+function stampFor(flashcards: Flashcard[]): number {
+  const held = readStashedPack();
+  if (!held || held.flashcards.length !== flashcards.length) return Date.now();
+  const same = held.flashcards.every(
+    (card, i) => card.question === flashcards[i]?.question && card.answer === flashcards[i]?.answer,
+  );
+  return same ? held.savedAt : Date.now();
 }
 
 /**

@@ -195,6 +195,89 @@ test("the account made after the pack is the account that gets it", () => {
   assert.equal(readPendingPack(accountMade(30_000))?.title, "Photosynthesis");
 });
 
+test("coming back to /try keeps the pack's own date, not today's", () => {
+  // The path this whole section exists for, walked by the student it exists
+  // to protect. The pack is made, the account is created, and then the
+  // browser lands back on /try — the confirmation link opened in a new tab,
+  // the redirect that fell back to the site root. /try shows the visitor the
+  // pack this browser is still holding and writes those same cards again. If
+  // that write re-dates them, the pack now comes after the account about to
+  // claim it, and /claim refuses the student their own cards as a stranger's.
+  //
+  // The stored date is asserted and not just the outcome, because the same
+  // re-stamp slid the seven-day expiry along with it: a pack could never go
+  // stale while anybody kept opening the page.
+  const made = Date.now() - 2 * 60 * 60 * 1000;
+  put({ title: "Photosynthesis", flashcards: CARDS, savedAt: made });
+
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+
+  assert.equal(
+    JSON.parse(store.get(KEY) ?? "{}").savedAt,
+    made,
+    "writing the same pack again moved its date to now",
+  );
+  // An account made an hour ago: after the pack, before the re-write.
+  assert.equal(readPendingPack(accountMade(-60 * 60 * 1000))?.title, "Photosynthesis");
+});
+
+test("renaming the pack is the same pack, and keeps its date", () => {
+  const made = Date.now() - 2 * 60 * 60 * 1000;
+  put({ title: "Untitled pack", flashcards: CARDS, savedAt: made });
+
+  savePendingPack({ title: "Photosynthesis", flashcards: CARDS });
+
+  assert.equal(JSON.parse(store.get(KEY) ?? "{}").savedAt, made);
+  assert.equal(readPendingPack(accountMade(-60 * 60 * 1000))?.title, "Photosynthesis");
+});
+
+test("a different pack in the same browser is dated when it was made", () => {
+  // The date is what stands in for a name on this key, so only the pack that
+  // earned it may inherit it — and inheriting it is the dangerous direction,
+  // not the safe one. A pack that claims to be older than it is predates more
+  // accounts, which is exactly what the rule below is trying to stop.
+  //
+  // The shared computer again, two days on. Someone's pack is still sitting
+  // in this browser; a student who made their account yesterday pastes their
+  // own notes into the demo today. Their pack was made after their account
+  // and must be refused — and it is, unless it quietly took the date off the
+  // pack that was here before it. Same number of cards, so nothing but the
+  // text of them can tell the two visits apart.
+  put({ title: "Someone else's revision", flashcards: CARDS, savedAt: Date.now() - 2 * DAY });
+
+  savePendingPack({
+    title: "Mitosis",
+    flashcards: [
+      { question: "What separates in anaphase?", answer: "Sister chromatids." },
+      { question: "What forms in telophase?", answer: "Two nuclear envelopes." },
+    ],
+  });
+
+  assert.equal(readPendingPack(accountMade(-DAY)), null, "a new pack wore an older pack's date");
+  assert.equal(readPendingPack(accountMade(30_000))?.title, "Mitosis");
+});
+
+test("only the same cards are the same pack — a near miss is a new visit", () => {
+  // What "the same cards" has to mean for the date to be worth anything.
+  // Same questions under different answers is a different pack; so is one
+  // that merely starts with these cards, which is also every write while the
+  // stream is still arriving. Each of them is dated now, and an account that
+  // already existed is refused.
+  const nearMisses = [
+    CARDS.map((c) => ({ ...c, answer: "Something else entirely." })),
+    [...CARDS, { question: "What is ATP for?", answer: "The cell's spending money." }],
+  ];
+
+  for (const [i, flashcards] of nearMisses.entries()) {
+    store.clear();
+    put({ title: "Someone else's revision", flashcards: CARDS, savedAt: Date.now() - 2 * DAY });
+
+    savePendingPack({ title: "Photosynthesis", flashcards });
+
+    assert.equal(readPendingPack(accountMade(-DAY)), null, `near miss ${i} inherited the date`);
+  }
+});
+
 test("an account that already existed was never the visitor who made this pack", () => {
   // The shared school computer. A stranger pastes their revision into the
   // demo, watches the cards appear, doesn't sign up, and walks away. The key
