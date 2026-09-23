@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { GET as readInvite } from "@/app/api/invite/[token]/route";
 import { packName } from "@/lib/pack-name";
-import { canonicalUrl } from "@/lib/public-pages";
+import { shareMeta } from "@/lib/public-pages";
 
 /**
  * `/invite/[token]` is a client component, so its metadata lives here.
@@ -37,12 +37,28 @@ import { canonicalUrl } from "@/lib/public-pages";
  */
 const ROBOTS = { index: false, follow: true } as const;
 
-/** Every answer that isn't a live invite gets the neutral head, never a guess. */
-const GENERIC: Metadata = {
-  title: "Study group invite",
-  description: "You’ve been invited to join a study group on Stydra.",
-  robots: ROBOTS,
-};
+/** The neutral head — every answer that isn't a live invite, never a guess. */
+const GENERIC_TITLE = "Study group invite";
+const GENERIC_DESCRIPTION = "You’ve been invited to join a study group on Stydra.";
+
+/**
+ * The neutral head, as a share block rather than two bare fields.
+ *
+ * It used to state `title` and `description` at the metadata level only. The
+ * root layout's openGraph already carries a title and a description of its own,
+ * so Next had nothing to fill in and never reached for these: an expired or
+ * forged invite unfurled in a group chat as the homepage — "Stop re-reading.
+ * Start remembering." — and these two sentences reached the browser tab and
+ * nowhere else. A dead invite should say it is an invite.
+ */
+function genericMeta(path: string): Metadata {
+  return {
+    title: GENERIC_TITLE,
+    description: GENERIC_DESCRIPTION,
+    robots: ROBOTS,
+    ...shareMeta({ path, title: GENERIC_TITLE, description: GENERIC_DESCRIPTION }),
+  };
+}
 
 export async function generateMetadata({
   params,
@@ -50,6 +66,12 @@ export async function generateMetadata({
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
   const { token } = await params;
+  // This page's own address, as the canonical and as `og:url`, the way the
+  // share page states its own (tests/og-url.test.ts holds the pairing). It
+  // repeats nothing the preview's fetcher didn't already have: it is the link
+  // that was pasted. Encoded because Next hands `token` back decoded. Computed
+  // before the read, because the neutral head needs it too.
+  const path = `/invite/${encodeURIComponent(token)}`;
   let body: { title?: unknown; cardCount?: unknown } | null = null;
   try {
     const res = await readInvite(new Request("https://stydra.invalid/api/invite"), {
@@ -61,25 +83,33 @@ export async function generateMetadata({
     // this only catches one that escaped it.
     console.error("[invite-meta] couldn't read the invite:", err instanceof Error ? err.message : err);
   }
-  if (!body || typeof body.cardCount !== "number") return GENERIC;
+  if (!body || typeof body.cardCount !== "number") return genericMeta(path);
 
   // The root layout appends " · Stydra", so these titles must not say it again.
   const name = packName(body.title);
   const count = body.cardCount;
   const title = `Join “${name}” — ${count} flashcard${count === 1 ? "" : "s"}`;
   const description = `You’ve been invited to study “${name}” together on Stydra. Free to join.`;
-  // This page's own address, as the canonical and as `og:url`, the way the
-  // share page states its own (tests/og-url.test.ts holds the pairing). It
-  // repeats nothing the preview's fetcher didn't already have: it is the link
-  // that was pasted. Encoded because Next hands `token` back decoded.
-  const path = `/invite/${encodeURIComponent(token)}`;
+  // Through `shareMeta`, not by hand. This block used to state `openGraph` and
+  // `twitter` itself and name no `images`, and Next replaces a duplicated
+  // `openGraph` key wholesale rather than merging into it — so the root
+  // layout's card was discarded and nothing put one back, and the one URL in
+  // this product whose whole job is turning one account into two unfurled in
+  // KakaoTalk, iMessage or Discord as a line of grey text. The perverse half
+  // was that a dead invite, which stated no `openGraph` at all, inherited the
+  // root's card and previewed with a picture: the broken link looked like a
+  // product and the working one looked like a typo.
+  //
+  // `shareMeta` is where the rule lives — a segment holding its own
+  // opengraph-image leaves `images` unset, everything else gets SITE_CARD —
+  // and `/invite/...` is not in that list, so it gets the card without this
+  // file deciding anything. See lib/public-pages.ts:271-280, which names both
+  // halves of getting it wrong in its own words.
   return {
     title,
     description,
     robots: ROBOTS,
-    alternates: { canonical: path },
-    openGraph: { title, description, url: canonicalUrl(path), siteName: "Stydra" },
-    twitter: { card: "summary", title, description },
+    ...shareMeta({ path, title, description }),
   };
 }
 

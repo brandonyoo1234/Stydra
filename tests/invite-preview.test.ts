@@ -59,7 +59,31 @@ test("an invite nobody can read gets the neutral head, still fetchable and unind
     const meta = await generateMetadata({ params: Promise.resolve({ token: "tok_abc" }) });
     assert.equal(meta.title, "Study group invite");
     assert.deepEqual(meta.robots, { index: false, follow: true });
+    // And it says so in the chat, not only in the tab. A head that states
+    // `title` and `description` at the metadata level alone leaves the root
+    // layout's openGraph in place, title and all — so a dead invite used to
+    // unfurl as the homepage, and these words reached nobody who had not
+    // already clicked. The card comes with it: no segment here draws one, so
+    // shareMeta supplies the site's.
+    assert.equal(meta.openGraph?.title, "Study group invite");
+    assert.equal(meta.openGraph?.url, "https://stydra.xyz/invite/tok_abc");
+    assert.equal((meta.openGraph as { images?: { url?: string }[] }).images?.[0]?.url, "/opengraph-image");
+    assert.equal((meta.twitter as { card?: string }).card, "summary_large_image");
   } finally {
     console.error = quiet;
   }
+});
+
+test("neither head states a share block of its own", () => {
+  // Both returns spread `shareMeta`, and that is the whole point: it is where
+  // the rule lives that a segment holding its own opengraph-image leaves
+  // `images` unset and everything else gets the site card. Stating the block
+  // here instead is how the live invite lost its picture for good — Next
+  // replaces a duplicated `openGraph` key wholesale rather than merging into
+  // it, so a hand-written block with no `images` is not a partial override, it
+  // is a deletion. The rule is one import away; nothing about an invite is
+  // special enough to restate it.
+  assert.doesNotMatch(LAYOUT, /openGraph: \{/, "the head writes its own openGraph block");
+  assert.doesNotMatch(LAYOUT, /twitter: \{/, "the head writes its own twitter block");
+  assert.equal(LAYOUT.match(/\.\.\.shareMeta\(/g)?.length, 2, "both the live and the neutral head go through shareMeta");
 });
