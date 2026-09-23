@@ -1405,6 +1405,27 @@ export default function TryPage() {
       // A stream that arrived and carried no usable card is our failure, not
       // theirs — same as any 5xx, and it gets the same way forward.
       if (acc.cards.length === 0) throw new Error("stream carried no usable card");
+      // The demo is spent here, where a pack exists — not seventeen hundred
+      // lines up where the *next* press is refused. That latch fires one press
+      // too late for the visitor it was written for: lib/demo-spent.ts exists
+      // for the stranger who comes back after the seven days
+      // lib/pending-pack.ts keeps their cards for, and the cookie that will
+      // refuse them lasts 400 days. Latching only on the refusal means their
+      // first return still shows a live "Get my 6 flashcards", still costs them
+      // retyping a lecture, and still ends in a red alert; only the *second*
+      // return is spared. Writing it now is what makes the flag describe the
+      // demo rather than the rejection.
+      //
+      // No account guard, unlike `reportLead` below. /api/try has no session
+      // check — `claimDemo` spends this browser's one demo for a signed-in
+      // press as readily as a signed-out one — so the flag should record that
+      // for whoever uses the browser next. The read at mount is already
+      // account-guarded, so nothing changes for the signed-in view.
+      //
+      // The state is deliberately not touched: `spent === "press"` means "just
+      // refused" and draws an alert, and there is nothing to apologise for
+      // here. The pack on screen is what covers this visit.
+      markDemoSpent();
       // The optimisation event, and the one moment it is true: a stranger
       // pasted their own notes and has a finished pack on the screen. It fires
       // here rather than around the fetch above because `readApi` consumes the
@@ -1428,6 +1449,13 @@ export default function TryPage() {
       // "finished a pack" is owed here too. A refusal or an empty stream has
       // no cards and claims nothing.
       if (acc.cards.length > 0) reportLead();
+      // And no `markDemoSpent` beside it, unlike the clean end. Landing here
+      // with cards means the read stalled or the connection went, which is the
+      // case the route answers by *releasing* the demo — `if (!kept || lost)
+      // await releaseDemo(...)` in app/api/try/route.ts. The visitor still has
+      // their one demo, and a flag written here would take it away on the next
+      // visit with a button they can no longer press. The lead is a different
+      // question: a pack on their screen is a pack on their screen.
       // The pack this browser already holds, back on the screen when the run
       // brought nothing to replace it. For a stranger the failure that lands
       // here is most often the cap refusing a second pack, and the sentence it

@@ -20,14 +20,28 @@
  * button that cannot work and a red alert that arrives only after they have
  * retyped their notes and pressed it.
  *
- * So: written when the route answers `demo_ip_used`, read on mount, and never
- * expired. The cap it mirrors has no expiry either — ANON_PACKS_PER_IP is one
- * per visitor for life, not one per day — and a flag that timed out would put
- * the dead button back exactly as it was.
+ * So: written the moment a pack lands, read on mount, and never expired. The
+ * cap it mirrors has no expiry either — ANON_PACKS_PER_IP is one per visitor
+ * for life, not one per day — and a flag that timed out would put the dead
+ * button back exactly as it was.
  *
- * Only that one refusal latches. The global daily ceiling and an outage are
- * both things a visitor who comes back tomorrow is past, and remembering
- * either would retire the demo for a browser that is still owed one.
+ * *When a pack lands*, and that is the correction. This used to be written
+ * only where the route answered `demo_ip_used`, which is one press too late
+ * for the visitor above: their first return still drew the live button, still
+ * cost them retyping a lecture, and still ended in the red alert — the flag
+ * only spared them the visit after that. A demo is spent by succeeding, so the
+ * latch belongs at the clean end of the stream in app/try/page.tsx.
+ *
+ * Not in the catch beside it. Cards on screen there mean the read stalled or
+ * the connection went, and that is the case app/api/try/route.ts answers by
+ * *releasing* the demo — `if (!kept || lost) await releaseDemo(...)`. The
+ * visitor still has one, and a flag written there would take it away.
+ *
+ * The refusal latch stays, for the browser that never got a pack at all: site
+ * data cleared, or carrier-grade NAT on the IP-keyed fallback. Only that one
+ * refusal latches. The global daily ceiling and an outage are both things a
+ * visitor who comes back tomorrow is past, and remembering either would retire
+ * the demo for a browser that is still owed one.
  *
  * Fails open, like every other read in lib/pending-notes.ts next door: a
  * browser that refuses storage — a private window, an in-app webview with site

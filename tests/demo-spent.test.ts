@@ -103,7 +103,35 @@ test("only the refusal that never expires is remembered", () => {
     assert.ok(!DEMO.includes(`markDemoSpent(${code}`), `${code} reaches the latch`);
     assert.ok(!DEMO.includes(`=== "${code}"`), `${code} is branched on in /try`);
   }
-  assert.equal((DEMO.match(/markDemoSpent\(\)/g) ?? []).length, 1);
+  assert.equal((DEMO.match(/markDemoSpent\(\)/g) ?? []).length, 2);
+});
+
+test("the demo is spent where the pack lands, not where the next press is refused", () => {
+  // The refusal latch above is one press too late for the visitor this flag
+  // was written for. lib/pending-pack.ts keeps the cards seven days and the
+  // cap's cookie lasts 400, so the stranger who comes back a fortnight later
+  // has an empty box, a live primary button, and a refusal waiting behind it.
+  // The demo is spent when a pack exists, and that is the clean end of the
+  // stream — after the guard that turns a card-less stream into a failure.
+  const end = DEMO.indexOf('if (acc.cards.length === 0) throw new Error("stream carried no usable card");');
+  assert.ok(end > 0, "the clean end of the stream moved");
+  const after = DEMO.slice(end, DEMO.indexOf("revealResult();", end));
+  assert.match(after, /markDemoSpent\(\);/, "a finished pack does not spend the demo");
+
+  // And not in the catch. Cards there mean the read stalled or the connection
+  // went, which is the case app/api/try/route.ts answers by releasing the
+  // demo — `if (!kept || lost) await releaseDemo(...)`. A flag written there
+  // takes away a demo the visitor still has.
+  const caught = DEMO.indexOf("if (acc.cards.length > 0) reportLead();");
+  assert.ok(caught > 0, "the dropped-stream lead moved");
+  assert.ok(
+    !/markDemoSpent\(\)/.test(DEMO.slice(caught, caught + 120)),
+    "a released demo is latched as spent",
+  );
+
+  // The state is left alone: `spent === \"press\"` draws the just-refused
+  // alert, and a finished pack has nothing to apologise for.
+  assert.equal((DEMO.match(/setSpent\("press"\)/g) ?? []).length, 1);
 });
 
 test("the photo path is retired with the press it feeds", () => {
