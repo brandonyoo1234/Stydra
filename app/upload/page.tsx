@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect, useRef, Suspense } from "react";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readStashedPack } from "@/lib/pending-pack";
+import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import { useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
@@ -504,6 +505,13 @@ function UploadForm() {
   usePlanRefresh(userId, plan, setPlan);
   // For the checkout URL under a quota refusal — see components/UpgradePrompt.
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  /**
+   * When this account was made, which is the only question
+   * components/PendingPackBanner.tsx asks before offering a stranger's pack to
+   * whoever is signed in. Null until the auth read answers, and null reads as
+   * "don't offer" — see `notThisAccounts` in lib/pending-pack.ts.
+   */
+  const [accountCreated, setAccountCreated] = useState<string | null>(null);
   const [packId, setPackId] = useState<number | null>(null);
   /**
    * The exam this pack is being built for.
@@ -618,6 +626,7 @@ function UploadForm() {
       const uid = data.user?.id ?? null;
       setUserId(uid);
       setUserEmail(data.user?.email ?? null);
+      setAccountCreated(data.user?.created_at ?? null);
       if (!uid) return;
       // What the student has left, before they paste a lecture in rather than
       // after. The cap used to be introduced by the refusal — three packs of
@@ -1318,6 +1327,27 @@ function UploadForm() {
                 </div>
               )}
             </div>
+
+            {/* The pack is in this browser and nothing on this screen said so.
+                Both notices below are answers to a `?carry=` mark that /claim
+                put in the URL, and the way onto this screen that strands a
+                pack carries no mark at all: the "use a photo instead" link
+                under a finished demo goes to `/auth?redirect=/upload`, signup
+                sends anything that isn't /claim through onboarding, and
+                onboarding's `router.replace(next)` drops them here with a
+                clean URL. First screen after signup, empty form, six cards
+                they watched being built sitting a key away until the seven-day
+                expiry in lib/pending-pack.ts throws them out.
+
+                This banner was already the right sentence for that; it was
+                only ever mounted on the signed-in home, which is not on the
+                path. It self-gates on `readPendingPack`, so every other
+                arrival renders nothing, and it cannot collide with the two
+                below: `carry=lost` means there is no stash and `carry=notyours`
+                means the age rule refuses it, and both make it null. Fixing
+                the one link would have left the next `?redirect=` to find the
+                same hole. */}
+            <PendingPackBanner accountCreated={accountCreated} />
 
             {/* Amber and `status`, not red and `alert`, for the same reason as
                 the notice further down: nothing failed and there is nothing to

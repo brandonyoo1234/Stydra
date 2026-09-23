@@ -22,6 +22,7 @@ import {
   readClaimedPack,
 } from "../lib/pending-pack";
 import { signupDestination } from "../lib/safe-path";
+import { sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -418,6 +419,95 @@ test("a pack stranded in the browser is still offered somewhere", () => {
     /<PendingPackBanner accountCreated=/,
     "the recovery banner isn't mounted on the screen a confirmed signup lands on",
   );
+});
+
+/**
+ * Every screen a fresh signup can be dropped on, and how the pack in the
+ * browser reaches the person standing there.
+ *
+ *  - `claim`     — the screen whose whole job is the pack.
+ *  - `carry`     — arrives with a `?carry=` mark the screen reads at first
+ *                  render, which is /claim having already looked.
+ *  - `banner`    — mounts components/PendingPackBanner.tsx, which asks
+ *                  `readPendingPack` itself and draws nothing when there is no
+ *                  answer.
+ *  - `one click` — doesn't read the stash and shouldn't: a checkout screen with
+ *                  a "your pack is waiting" banner over the price is an
+ *                  interrupted purchase. The home screen it links to has the
+ *                  banner, so the pack is one tap away rather than invisible.
+ *
+ * A destination with no entry here fails, which is the point: adding a
+ * `signupPath("/somewhere")` is a decision about a pack sitting in localStorage
+ * whether or not the person adding it knows that.
+ */
+const AFTER_SIGNUP: Record<string, "claim" | "carry" | "banner" | "one click"> = {
+  "/claim": "claim",
+  "/upload": "banner",
+  "/upgrade": "one click",
+};
+
+test("no signup link drops a new account where the pack it came with is invisible", () => {
+  // The link that made this test: "use a photo instead", under a finished demo
+  // pack on /try, is `signupPath("/upload")` — no `carry`, no `draft`, while
+  // its own sibling four lines up is `signupPath("/upload?carry=lost&draft=try")`.
+  // Signup exempts only /claim from onboarding, onboarding hands `next`
+  // straight on, and /upload's two notices both read the query string. So a
+  // stranger who watched six cards being built arrived, named, on an empty
+  // form with no sign the cards existed — on the first screen after signup,
+  // which is the screen that decides whether they come back. Nothing was lost;
+  // it was just never mentioned, for seven days, and then it was.
+  const targets = new Set<string>();
+  for (const [, source] of sources()) {
+    for (const m of withoutComments(source).matchAll(/signupPath\(\s*"([^"]*)"\s*\)/g)) targets.add(m[1]);
+  }
+  // Non-literal arguments are out of reach of a scan — `signupPath(backHere)`
+  // on the share screen, `signupPath(uploadHref(mode))` on the use-case pages.
+  // The floor is here so the regex silently matching nothing reads as a
+  // failure rather than a clean run.
+  assert.ok(targets.size >= 6, `only ${targets.size} signup destinations found — the scan broke`);
+
+  // What makes `next` the screen they end on rather than a stop before the
+  // username step. If onboarding stops short-circuiting, every row below is
+  // answering the wrong question.
+  assert.match(
+    withoutComments(src("app/onboarding/page.tsx")),
+    /if \(next\) \{\s*router\.replace\(next\);/,
+    "onboarding no longer hands `next` straight on — re-derive where signup lands",
+  );
+
+  for (const target of targets) {
+    const dest = signupDestination(target);
+    // `signupDestination` returns either /claim or /onboarding?next=<encoded>,
+    // and the second is what the visitor is handed on to.
+    const terminal = dest === "/claim" ? dest
+      : decodeURIComponent(new URL(dest, "https://stydra.xyz").searchParams.get("next") ?? "");
+    assert.ok(terminal, `${target}: signup resolved to ${dest}, which carries nobody anywhere`);
+    const pathname = terminal.split("?")[0];
+    const how = AFTER_SIGNUP[pathname];
+    assert.ok(how, `${target} lands a new account on ${pathname}; add it to AFTER_SIGNUP and say how the pack gets seen there`);
+
+    if (how === "carry") {
+      assert.match(terminal, /[?&]carry=/, `${target} is marked "carry" but carries no mark`);
+    }
+    if (how === "banner") {
+      // Not "the file mentions the component" — imported and mounted, and
+      // mounted with the date, because the banner handed a null one refuses
+      // every pack there is.
+      const page = withoutComments(src(`app${pathname}/page.tsx`));
+      assert.match(page, /<PendingPackBanner accountCreated=\{accountCreated\}/,
+        `${pathname} is where ${target} lands and it no longer offers the stash`);
+      assert.match(page, /setAccountCreated\(data\.user\?\.created_at \?\? null\)/,
+        `${pathname} mounts the banner with a date it never reads from the auth server`);
+      // Above the form, not under it: the question it answers — "where did my
+      // cards go" — is the one they have before they have any other.
+      assert.ok(page.indexOf("<PendingPackBanner") < page.indexOf("<textarea"),
+        `${pathname} puts the offer below the box it is telling them not to retype into`);
+    }
+    if (how === "one click") {
+      assert.match(withoutComments(src(`app${pathname}/page.tsx`)), /<Link href="\/"/,
+        `${pathname} doesn't read the stash and no longer links home either, so the pack is unreachable`);
+    }
+  }
 });
 
 test("/claim throws the pack away only once it is safely in the database", () => {
