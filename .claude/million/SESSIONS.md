@@ -1151,3 +1151,94 @@ beside it said the opposite.
   is owner-only under any instruction.
 - Subscription 2483027 may still be billing the owner $7.99/mo on his school
   account.
+
+## Session 17 — five promises the screens could not keep
+
+`f504c9d`, `f91ec97`, `260eb49`, `02f45e3`, `cf4c156`. Gate: tsc 0 · eslint
+silent · **5323 pass / 0 fail** · build 81/81. Five commits, pushed to main.
+
+One finder wave (`wf_165bdb93-cff`), five confirmed findings, all five fixed,
+**twenty-six mutants killed across four new or extended test files**. What
+joins them is narrower than Session 16's theme and worse: each was a sentence
+or a behaviour the app committed to on a screen, and the code that was supposed
+to honour it either ran somewhere nobody stands or did not exist.
+
+### What shipped
+
+1. **The demo latch was written by the wrong visitor.** `markDemoSpent()` sat
+   in the guard that *refuses* a second press, so it fired for the person
+   coming back for another go and never for the person who got their six cards
+   and left. The read on mount draws the "you have used your free try" state,
+   so a returning first-timer was offered a demo the server would always
+   refuse. Moved to the moment the pack lands — and deliberately **not** beside
+   the catch-block `reportLead()`: a dropped stream calls `releaseDemo`, so
+   latching there spends a demo the server just handed back.
+2. **`syncPush` ran from a screen the people who need it never see.** It exists
+   so a rotated push subscription gets re-posted. It was called from
+   `components/PushAsk`, which draws on a session summary and is hidden once
+   permission is granted — so the one browser it had to reach (granted months
+   ago, opens to a dashboard) is exactly the browser that never mounted it.
+   `public/sw.js` carried a comment promising this ran "every time the app
+   opens"; nothing kept it. Now in `app/loading-wrapper.tsx` behind a dynamic
+   import pre-gated on user + service worker + `permission === "granted"`, so
+   the marketing pages pay nothing.
+3. **Every flip card in the app clipped a long answer.** Five sites, all a
+   fixed-height box with both faces `absolute inset-0` over it: a long answer
+   ran past the border, silently, with no scrollbar and nothing to drag. AI
+   answers are length-checked nowhere, so this is the ordinary case. Both faces
+   now share one grid cell (`col-start-1 row-start-1`) and the heights became
+   `min-h-`, so today's cards look identical and a long one grows.
+4. **The invite screen sold a study guide the pack has not got.** The first
+   Stydra screen a friend of a user ever sees promised "study guide" twice,
+   unconditionally, while `PACK_COLUMNS.render` never reads the column and
+   anything made at /try is written `study_guide: []`. Removed in all ten
+   locales; the quiz half is true and stays.
+5. **"Use a photo instead" stranded the pack it was standing next to.** That
+   link is `signupPath("/upload")` — no `carry`, no `draft` — four lines from a
+   sibling that carries both. Signup exempts only /claim from onboarding,
+   onboarding hands `next` straight on, and /upload's two notices read the
+   query string, so a stranger who watched six cards being built arrived,
+   named, on an empty form. `PendingPackBanner` was already the right sentence
+   and was mounted in exactly one place that is not on the path.
+
+### Lessons
+
+1. **A finding that names three sites has not counted the sites.** The verifier
+   listed three flip cards; a uniqueness assertion in the edit script aborted
+   on the fourth, and a grep for `transform-style:preserve-3d` found a fifth.
+   The new test asserts the count is **5**, so a sixth cannot appear unnoticed.
+   Make the scan, not the finding, the authority on how many there are.
+2. **A regex that also matches the line you are trying to delete cannot kill
+   the mutant.** `/void syncPush\(userId\)/` matched the call inside the
+   message listener as well as the one on app open, so removing the app-open
+   call passed. Slicing the callback and asserting the **count** is 2 killed it.
+   Every source-scanning assertion needs a mutant that removes exactly the
+   thing it claims to pin, and nothing else.
+3. **Fix the roof, not the leak.** Both option 2s offered this wave were
+   per-link patches — a pack-aware `?redirect=` for the nudge, a `markDemoSpent`
+   at the second call site. Both were rejected for the version that sits where
+   the invariant lives: the banner on the screen signup lands on, the latch
+   where the pack lands. The test then guards the class rather than the
+   instance: **every** literal `signupPath("…")` is resolved through
+   `signupDestination` and onboarding's short-circuit, and a terminal screen
+   with no entry in the table fails.
+4. **Two names for one feature defeat a word list.** `GUIDE_WORDS.hi` held
+   `स्टडी गाइड` — what /try's copy says — while the Hindi invite copy said
+   `अध्ययन गाइड`. The extended scan would have passed over Hindi by matching
+   nothing. When a guard is a list of words, check that the list names the
+   words the *other* screen uses before pointing it there.
+5. **`rAF` never fires in a Browser-pane tab that is not fronted.** A double
+   `requestAnimationFrame` await hung `javascript_tool` for its full 45s.
+   `setTimeout` measures the same thing and returns.
+
+### Still open
+
+- `REMINDER_ACTIVATION_WITHIN_DAYS` is built but unset in production. Dry-run
+  with `?preview=1` first — that is read-only; curling the cron without it
+  sends real mail.
+- The Lemon Squeezy seller tax form (W-8BEN/W-9) still blocks every payout, and
+  is owner-only under any instruction.
+- Subscription 2483027 may still be billing the owner $7.99/mo on his school
+  account.
+- The `ahead`-map timezone residue (UTC+10 and east only). Deferred on purpose:
+  no shipped locale and no known user sits there.
