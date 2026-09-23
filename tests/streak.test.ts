@@ -636,6 +636,46 @@ test("the two screens that already read the study days don't read them twice", (
   }
 });
 
+test("the ring and the flame can't disagree about today", () => {
+  // Both screens draw two things about the same day from two different
+  // sources: the flame counts `study_sessions`, which is the server's, and the
+  // ring counts `reviewedToday`, which is a localStorage tally of this browser
+  // (lib/daily.ts opens by saying so). Clear the queue on a phone in the
+  // morning, open a laptop in the afternoon, and the streak is right and the
+  // ring is empty — "0/10 today" in the largest type on the panel, beside a
+  // flame counting that same day, on one visit.
+  //
+  // The home screen reconciled it the day the ring went in and the dashboard
+  // did not, so the app's two signed-in screens answered the same question
+  // opposite ways. Whichever one a student opens second is the one that
+  // tells them the day didn't count.
+  //
+  // Read out of the source because the disagreement needs a database, a
+  // second device and a signed-in session to reproduce; what the rule is
+  // really about is that neither screen loses it in a refactor.
+  for (const path of DERIVED) {
+    const code = source(path);
+    const at = code.indexOf("const dayDoneElsewhere");
+    assert.ok(
+      at > 0,
+      `${path} draws a ring from this browser's counter with no way to say the server ` +
+        "already has the day — see `dayDoneElsewhere` in app/signed-in-home.tsx",
+    );
+    const decl = code.slice(at, at + 400);
+    assert.match(decl, /reviewedToday === 0/, `${path} reconciles a count it didn't check`);
+    assert.match(
+      code.slice(at, code.indexOf("</ProgressRing>", at)),
+      /dayDoneElsewhere \? 100 :/,
+      `${path} works out that the day is done and still draws the empty ring`,
+    );
+    assert.match(
+      code,
+      /dayDoneElsewhere \? \(\s*<Icon name="check"/,
+      `${path} fills the ring around a zero instead of printing a tick`,
+    );
+  }
+});
+
 test("a screen that can't count the days says so instead of counting some", () => {
   // `sessionsRes.complete` is what stands between "no streak" and "part of a
   // streak". Drop the check and a truncated read renders as a smaller number,

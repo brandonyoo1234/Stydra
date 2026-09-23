@@ -638,6 +638,35 @@ export default function Dashboard() {
   // get to warn.
   const todayOnRecord = studiedDates === null ? null : studiedDates.has(localDateKey());
 
+  /**
+   * The day the server already has and this browser never saw.
+   *
+   * `reviewedToday` is a localStorage counter, so it is a fact about this
+   * browser and not about this student. Clear the queue on a phone in the
+   * morning, open the dashboard on a laptop in the afternoon, and the largest
+   * thing on the panel reads "0/10 today" under a grey target — beside a lit
+   * flame counting a streak that includes today, read from `study_sessions` on
+   * this same load. Two numbers about one day, from one visit, disagreeing.
+   *
+   * app/signed-in-home.tsx has answered this since the ring went in
+   * (`dayDoneElsewhere` there), and the two signed-in screens were giving
+   * opposite answers on the same afternoon. The fact that settles it was
+   * already computed one line above and only ever consulted in the branch
+   * where the ring is full anyway.
+   *
+   * Gated on `queueWhole` like the denominator above it: a schedule read that
+   * stopped short looks like nothing due, and "nothing due" is half of what
+   * this claims. `scheduledToday` is called a second time rather than hoisted
+   * because tests/review-queue.test.ts and tests/unknown-queue-ring.test.ts
+   * both assert the literal call inside `dailyGoal`, and it is a pure walk
+   * over arrays already in memory.
+   */
+  const dayDoneElsewhere =
+    todayOnRecord === true &&
+    reviewedToday === 0 &&
+    queueWhole &&
+    scheduledToday(studyPacks, cardProgress, today) === 0;
+
   // Whether the library read landed in full.
   //
   // The same fact the "{n} total" pill beside the pack list already stands down
@@ -750,11 +779,22 @@ export default function Dashboard() {
             <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
               {/* Daily goal ring */}
               <div className="flex items-center gap-5 lg:flex-col lg:items-center lg:justify-center shrink-0">
-                <ProgressRing progress={goalProgress} size={128} stroke={11}>
-                  <Icon name={goalMet ? "burst" : "target"} size={28} weight={1.6} style={{ color: goalMet ? S.primary : S.muted }} />
-                  <p className="mono tnum mt-1 text-lg font-semibold leading-tight" style={{ color: S.text }}>
-                    {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
-                  </p>
+                <ProgressRing progress={dayDoneElsewhere ? 100 : goalProgress} size={128} stroke={11}>
+                  <Icon name={goalMet || dayDoneElsewhere ? "burst" : "target"} size={28} weight={1.6}
+                    style={{ color: goalMet || dayDoneElsewhere ? S.primary : S.muted }} />
+                  {/* A tick rather than "0/10". When the server has the day and
+                      this browser never saw it, the fraction has no honest
+                      numerator — see `dayDoneElsewhere`. Same answer as the
+                      ring on app/signed-in-home.tsx, which is the other screen
+                      a student can open on the second device. */}
+                  {dayDoneElsewhere ? (
+                    <Icon name="check" size={28} weight={2.75} color="var(--primary)"
+                      aria-label={t("dashboard.todayLabel")} />
+                  ) : (
+                    <p className="mono tnum mt-1 text-lg font-semibold leading-tight" style={{ color: S.text }}>
+                      {reviewedToday}<span className="text-sm" style={{ color: S.muted }}>/{goal}</span>
+                    </p>
+                  )}
                   <p className="label text-[10px]">{t("dashboard.todayLabel")}</p>
                 </ProgressRing>
               </div>
