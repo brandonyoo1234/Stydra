@@ -28,7 +28,7 @@ import {
   reminderUrl,
   type ReminderCtx,
 } from "../lib/reminders";
-import { LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
+import { bcp47, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
 import en from "../lib/i18n/dictionaries/en";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -56,15 +56,24 @@ function ctx(over: Partial<ReminderCtx> = {}): ReminderCtx {
  * once, at no cost per send.
  */
 
-/** Every `email.subject*` key, rendered, in every language we ship. */
+/**
+ * Every `email.subject*` key, rendered, in every language we ship — at one
+ * card and at four.
+ *
+ * Both counts, because six of these keys are counted sentences and the
+ * singular is a different sentence, not the plural with a smaller number in
+ * it. A sweep at one count checks half the copy and reports a clean run.
+ */
 async function everySubject(): Promise<{ locale: string; key: string; subject: string }[]> {
   const out: { locale: string; key: string; subject: string }[] = [];
   const keys = Object.keys(en.email).filter((k) => k.startsWith("subject"));
   assert.ok(keys.length >= 10, `only ${keys.length} subject keys — did the section move?`);
   for (const locale of LOCALES) {
     const t = await copyFor(locale);
-    for (const key of keys) {
-      out.push({ locale, key, subject: t(key, { due: 4, streak: 6, next: 7, days: 3 }) });
+    for (const count of [1, 4]) {
+      for (const key of keys) {
+        out.push({ locale, key: `${key} at ${count}`, subject: t(key, { count, due: count, streak: 6, next: 7, days: 3 }) });
+      }
     }
   }
   return out;
@@ -122,7 +131,7 @@ test("the templated subject is localised for every locale", async () => {
   // Rendered, not the raw templates: substituting {due} is exactly what makes
   // an English subject stop looking like the English string it came from.
   const t = await copyFor("en");
-  const vars = { due: 12, streak: 6, next: 7 };
+  const vars = { count: 12, streak: 6, next: 7 };
   const english = new Set(
     Object.keys(en.email)
       .filter((k) => k.startsWith("subject"))
@@ -138,10 +147,60 @@ test("the templated subject is localised for every locale", async () => {
   }
 });
 
+/** The six subject lines that count something. The exam pair does not — see the dictionary. */
+const COUNTED_SUBJECTS = [
+  "subjectStreak",
+  "subjectStreakNext",
+  "subjectStreakShort",
+  "subjectDue",
+  "subjectForget",
+  "subjectReady",
+];
+
+test("a one-card night is a sentence about one card", async () => {
+  // Not an edge: the send gate is only "something is due", and most accounts
+  // here have built one pack. All six of these were written in their plural
+  // and nothing else, so an ordinary night shipped "1 cards are due" as a mail
+  // header — and, because `runPushSends` reuses this subject as the
+  // notification title, on a lock screen as well, over a body that said
+  // "1 card due today" two lines further down.
+  //
+  // Digits removed before comparing: the sentence has to change, not the
+  // number inside it.
+  const bare = (s: string) => s.replace(/\p{N}+/gu, "#");
+  const wrong: string[] = [];
+  for (const locale of LOCALES) {
+    if (!new Intl.PluralRules(bcp47(locale)).resolvedOptions().pluralCategories.includes("one")) continue;
+    const t = await copyFor(locale);
+    for (const key of COUNTED_SUBJECTS) {
+      const one = t(key, { count: 1, streak: 6, next: 7 });
+      const four = t(key, { count: 4, streak: 6, next: 7 });
+      if (bare(one) === bare(four)) wrong.push(`${locale} email.${key}: the same sentence at 1 and at 4`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+
+  // And the path that ships it. `pickForm` reads the count from `count` and
+  // from nowhere else, so a `templateSubject` that sends it as `due` resolves
+  // all six to `other` and leaves the singulars above as decoration — which is
+  // exactly the state this test was written in.
+  for (const locale of LOCALES) {
+    const t = await copyFor(locale);
+    const singular = new Set(COUNTED_SUBJECTS.map((k) => t(k, { count: 1, streak: 6, next: 7 })));
+    for (const streak of [0, 6]) {
+      // Three keys picked at random per send, so once is not a covered branch.
+      for (let i = 0; i < 20; i++) {
+        const subject = await buildSubject(ctx({ locale, due: 1, streak }));
+        assert.ok(singular.has(subject), `${locale}: a one-card night shipped "${subject}"`);
+      }
+    }
+  }
+});
+
 test("the streak subjects render both the streak and the one after it", async () => {
   const t = await copyFor("en");
   const rendered = ["subjectStreak", "subjectStreakNext", "subjectStreakShort"].map((k) =>
-    t(k, { due: 3, streak: 6, next: 7 }),
+    t(k, { count: 3, streak: 6, next: 7 }),
   );
   for (const s of rendered) assert.ok(!s.includes("{"), s);
   assert.ok(rendered.some((s) => s.includes("7")), "no subject mentions the next streak day");
@@ -150,7 +209,7 @@ test("the streak subjects render both the streak and the one after it", async ()
 test("a student with no streak is never offered one they don't have — templated", async () => {
   const t = await copyFor("en");
   const plain = new Set(
-    ["subjectDue", "subjectForget", "subjectReady"].map((k) => t(k, { due: 4 })),
+    ["subjectDue", "subjectForget", "subjectReady"].map((k) => t(k, { count: 4 })),
   );
   const seen = new Set<string>();
   // Random pick of three, so run it enough times to see all three and nothing else.
@@ -171,7 +230,7 @@ test("the subject and the paragraph under it can't disagree", async () => {
   assert.equal(hasStreak(2), true);
   const t = await copyFor("en");
   const streaky = new Set(
-    ["subjectStreak", "subjectStreakNext", "subjectStreakShort"].map((k) => t(k, { due: 4, streak: 1, next: 2 })),
+    ["subjectStreak", "subjectStreakNext", "subjectStreakShort"].map((k) => t(k, { count: 4, streak: 1, next: 2 })),
   );
   for (let i = 0; i < 60; i++) {
     assert.ok(!streaky.has(await buildSubject(ctx({ streak: 1, due: 4 }))), "a one-day streak was sold as a streak");
@@ -319,7 +378,7 @@ test("an exam too far off, on the day, or already past is not a countdown", asyn
   const templates = new Set(
     Object.keys(en.email)
       .filter((k) => k.startsWith("subject") && !k.startsWith("subjectExam") && k !== "subjectNoPack")
-      .map((k) => t(k, { due: 12, streak: 6, next: 7 })),
+      .map((k) => t(k, { count: 12, streak: 6, next: 7 })),
   );
   // 0 is the morning of the exam — by then it is not news — and a date stays
   // set after it passes, so `getDaysUntilExam` answering a negative is routine.
@@ -337,7 +396,7 @@ test("one card is not worth an exam countdown", async () => {
   const templates = new Set(
     Object.keys(en.email)
       .filter((k) => k.startsWith("subject") && !k.startsWith("subjectExam") && k !== "subjectNoPack")
-      .map((k) => t(k, { due: 1, streak: 6, next: 7 })),
+      .map((k) => t(k, { count: 1, streak: 6, next: 7 })),
   );
   assert.ok(templates.has(await buildSubject(ctx({ due: 1, streak: 6, examDays: 3 }))));
 });

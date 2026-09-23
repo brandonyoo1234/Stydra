@@ -1588,18 +1588,41 @@ const si: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "ඔබේ දින {streak} අඛණ්ඩතාව බිඳ ගන්න එපා — කාඩ්පත් {due}ක් ඉතිරියි",
-    subjectStreakNext: "දින {next} අඛණ්ඩතාවට තව කාඩ්පත් {due}ක් විතරයි",
-    subjectStreakShort: "ඔබේ දින {streak} අඛණ්ඩතාවට අද කාඩ්පත් {due}ක් අවශ්‍යයි",
-    subjectDue: "කාඩ්පත් {due}ක් ඉතිරියි — මිනිත්තු පහකින් හිතේ තියාගන්න",
-    subjectForget: "අද පුනරීක්ෂණය නොකළොත් මේ කාඩ්පත් {due} අමතක වෙනවා",
-    subjectReady: "Stydra හි කාඩ්පත් {due}ක් පුනරීක්ෂණයට සූදානම්",
+    subjectStreak: {
+      one: "ඔබේ දින {streak} අඛණ්ඩතාව බිඳ ගන්න එපා — කාඩ්පතක් ඉතිරියි",
+      other: "ඔබේ දින {streak} අඛණ්ඩතාව බිඳ ගන්න එපා — කාඩ්පත් {count}ක් ඉතිරියි",
+    },
+    subjectStreakNext: {
+      one: "දින {next} අඛණ්ඩතාවට තව කාඩ්පතක් විතරයි",
+      other: "දින {next} අඛණ්ඩතාවට තව කාඩ්පත් {count}ක් විතරයි",
+    },
+    subjectStreakShort: {
+      one: "ඔබේ දින {streak} අඛණ්ඩතාවට අද කාඩ්පතක් අවශ්‍යයි",
+      other: "ඔබේ දින {streak} අඛණ්ඩතාවට අද කාඩ්පත් {count}ක් අවශ්‍යයි",
+    },
+    subjectDue: {
+      one: "කාඩ්පතක් ඉතිරියි — මිනිත්තුවකින් හිතේ තියාගන්න",
+      other: "කාඩ්පත් {count}ක් ඉතිරියි — මිනිත්තු පහකින් හිතේ තියාගන්න",
+    },
+    subjectForget: {
+      one: "අද පුනරීක්ෂණය නොකළොත් මේ කාඩ්පත අමතක වෙනවා",
+      other: "අද පුනරීක්ෂණය නොකළොත් මේ කාඩ්පත් {count} අමතක වෙනවා",
+    },
+    subjectReady: {
+      one: "Stydra හි කාඩ්පතක් පුනරීක්ෂණයට සූදානම්",
+      other: "Stydra හි කාඩ්පත් {count}ක් පුනරීක්ෂණයට සූදානම්",
+    },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "විභාගයට තව දින {days}යි — පුනරීක්ෂණයට කාඩ්පත් {due}ක්",
     subjectExamTomorrow: "ඔබේ විභාගය හෙටයි — පුනරීක්ෂණයට කාඩ්පත් {due}ක්",
     greeting: "ආයුබෝවන් {name},",
@@ -1639,9 +1662,9 @@ const si: Dictionary = {
     failedTitle: "යමක් වැරදී ඇත",
     failedBody: "ඔබේ මනාපයන් යාවත්කාලීන කළ නොහැකි විය. පසුව නැවත උත්සාහ කරන්න.",
     offTitle: "සිහිකැඳවීම් අක්‍රියයි",
-    offBody: "ඔබට තවදුරටත් ඉගෙනුම් සිහිකැඳවීම් ඊමේල් නොලැබේ.",
+    offBody: "ඔබට තවදුරටත් ඉගෙනුම් සිහිකැඳවීම් නොලැබේ — ඊමේල් සහ දැනුම්දීම් යන දෙකම නවතී.",
     confirmTitle: "ඉගෙනුම් සිහිකැඳවීම් අක්‍රිය කරන්නද?",
-    confirmBody: "පුනරීක්ෂණයට ඉතිරි කාඩ්පත් ගැන ඊමේල් නොලැබෙනු ඇත. සැකසුම් තුළින් ඔබට ඕනෑම වේලාවක ඒවා නැවත සක්‍රිය කළ හැක.",
+    confirmBody: "පුනරීක්ෂණයට ඉතිරි කාඩ්පත් ගැන ඊමේල් සහ දැනුම්දීම් යන දෙකම නොලැබෙනු ඇත. සැකසුම් තුළින් ඔබට ඕනෑම වේලාවක ඒවා නැවත සක්‍රිය කළ හැක.",
     back: "Stydra වෙත ආපසු →",
   },
   achievements: {

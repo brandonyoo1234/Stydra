@@ -2031,18 +2031,47 @@ const en = {
    * doesn't land in the same inbox every morning.
    */
   email: {
-    subjectStreak: "Don’t break your {streak}-day streak — {due} cards due",
-    subjectStreakNext: "{due} cards between you and a {next}-day streak",
-    subjectStreakShort: "Your {streak}-day streak needs {due} quick reviews today",
-    subjectDue: "{due} cards are due — five minutes to lock them in",
-    subjectForget: "You’ll forget these {due} cards unless you review today",
-    subjectReady: "{due} cards ready for review on Stydra",
+    // Counted, because a one-card night is routine rather than an edge: the
+    // send gate is only "something is due", and lib/push-send.ts reuses this
+    // same subject as the notification title — so "1 cards are due" landed on
+    // a lock screen above a body that said "1 card due today". The singulars
+    // are not the plurals with the number swapped; one card is a minute, not
+    // five, and it is "this card" rather than "these 1 cards".
+    subjectStreak: {
+      one: "Don’t break your {streak}-day streak — one card due",
+      other: "Don’t break your {streak}-day streak — {count} cards due",
+    },
+    subjectStreakNext: {
+      one: "One card between you and a {next}-day streak",
+      other: "{count} cards between you and a {next}-day streak",
+    },
+    subjectStreakShort: {
+      one: "Your {streak}-day streak needs one quick review today",
+      other: "Your {streak}-day streak needs {count} quick reviews today",
+    },
+    subjectDue: {
+      one: "One card is due — a minute to lock it in",
+      other: "{count} cards are due — five minutes to lock them in",
+    },
+    subjectForget: {
+      one: "You’ll forget this card unless you review today",
+      other: "You’ll forget these {count} cards unless you review today",
+    },
+    subjectReady: {
+      one: "One card ready for review on Stydra",
+      other: "{count} cards ready for review on Stydra",
+    },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "Exam in {days} days — {due} cards to review",
     subjectExamTomorrow: "Your exam is tomorrow — {due} cards to review",
     greeting: "Hi {name},",
@@ -2098,6 +2127,14 @@ const en = {
    *
    * The button reuses `email.unsubscribe`, so the page says exactly what the
    * link they came from said.
+   *
+   * The two bodies name both channels because the switch behind this page is
+   * one switch: the route sets `profiles.reminders_enabled = false`, and
+   * `prefsVerdict` is what the push loop in lib/push-send.ts asks before it
+   * sends too. Promising only "emails" here understated what the button does —
+   * a student who turned it off to stop the lock screen would have been told
+   * their notifications were untouched, and a student who only wanted the mail
+   * to stop got no warning that the notifications would go with it.
    */
   unsub: {
     invalidTitle: "Invalid link",
@@ -2107,9 +2144,9 @@ const en = {
     failedTitle: "Something went wrong",
     failedBody: "Couldn’t update your preferences. Try again later.",
     offTitle: "Reminders off",
-    offBody: "You won’t get study reminder emails anymore.",
+    offBody: "You won’t get study reminders anymore — no emails, and no notifications.",
     confirmTitle: "Turn off study reminders?",
-    confirmBody: "You’ll stop getting emails about cards that are due. You can turn them back on any time in Settings.",
+    confirmBody: "You’ll stop getting emails and notifications about cards that are due. You can turn them back on any time in Settings.",
     back: "Back to Stydra →",
   },
   // Badge names and goals for lib/achievements.ts, keyed by achievement id.

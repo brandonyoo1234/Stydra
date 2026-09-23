@@ -1662,18 +1662,23 @@ const ko: Dictionary = {
    * doesn't land in the same inbox every morning.
    */
   email: {
-    subjectStreak: "{streak}일 연속 기록을 놓치지 마세요 — 복습할 카드 {due}장",
-    subjectStreakNext: "{next}일 연속까지 카드 {due}장 남았습니다",
-    subjectStreakShort: "{streak}일 연속 기록에 오늘 {due}장의 짧은 복습이 필요합니다",
-    subjectDue: "복습할 카드 {due}장 — 5분이면 확실히 익힐 수 있어요",
-    subjectForget: "오늘 복습하지 않으면 이 {due}장을 잊게 됩니다",
-    subjectReady: "Stydra에 복습할 카드 {due}장이 준비돼 있습니다",
+    subjectStreak: { other: "{streak}일 연속 기록을 놓치지 마세요 — 복습할 카드 {count}장" },
+    subjectStreakNext: { other: "{next}일 연속까지 카드 {count}장 남았습니다" },
+    subjectStreakShort: { other: "{streak}일 연속 기록에 오늘 {count}장의 짧은 복습이 필요합니다" },
+    subjectDue: { other: "복습할 카드 {count}장 — 5분이면 확실히 익힐 수 있어요" },
+    subjectForget: { other: "오늘 복습하지 않으면 이 {count}장을 잊게 됩니다" },
+    subjectReady: { other: "Stydra에 복습할 카드 {count}장이 준비돼 있습니다" },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "시험까지 {days}일 — 복습할 카드 {due}장",
     subjectExamTomorrow: "시험이 내일입니다 — 복습할 카드 {due}장",
     greeting: "{name}님, 안녕하세요.",
@@ -1713,9 +1718,9 @@ const ko: Dictionary = {
     failedTitle: "문제가 생겼습니다",
     failedBody: "설정을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     offTitle: "알림을 껐습니다",
-    offBody: "이제 학습 알림 메일이 오지 않습니다.",
+    offBody: "이제 학습 알림이 오지 않습니다. 메일도 알림도 모두 중단됩니다.",
     confirmTitle: "학습 알림을 끌까요?",
-    confirmBody: "복습할 카드에 대한 메일이 오지 않게 됩니다. 설정에서 언제든 다시 켤 수 있습니다.",
+    confirmBody: "복습할 카드에 대한 메일과 알림이 오지 않게 됩니다. 설정에서 언제든 다시 켤 수 있습니다.",
     back: "Stydra로 돌아가기 →",
   },
   // Badge names and goals for lib/achievements.ts, keyed by achievement id.

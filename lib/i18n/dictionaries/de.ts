@@ -1585,18 +1585,41 @@ const de: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "Reiß deine {streak}-Tage-Serie nicht ab — {due} Karten fällig",
-    subjectStreakNext: "{due} Karten trennen dich von einer {next}-Tage-Serie",
-    subjectStreakShort: "Deine {streak}-Tage-Serie braucht heute {due} schnelle Wiederholungen",
-    subjectDue: "{due} Karten sind fällig — fünf Minuten, dann sitzen sie",
-    subjectForget: "Diese {due} Karten vergisst du, wenn du heute nicht wiederholst",
-    subjectReady: "{due} Karten warten auf Stydra auf dich",
+    subjectStreak: {
+      one: "Reiß deine {streak}-Tage-Serie nicht ab — eine Karte fällig",
+      other: "Reiß deine {streak}-Tage-Serie nicht ab — {count} Karten fällig",
+    },
+    subjectStreakNext: {
+      one: "Eine Karte trennt dich von einer {next}-Tage-Serie",
+      other: "{count} Karten trennen dich von einer {next}-Tage-Serie",
+    },
+    subjectStreakShort: {
+      one: "Deine {streak}-Tage-Serie braucht heute eine schnelle Wiederholung",
+      other: "Deine {streak}-Tage-Serie braucht heute {count} schnelle Wiederholungen",
+    },
+    subjectDue: {
+      one: "Eine Karte ist fällig — eine Minute, dann sitzt sie",
+      other: "{count} Karten sind fällig — fünf Minuten, dann sitzen sie",
+    },
+    subjectForget: {
+      one: "Diese Karte vergisst du, wenn du heute nicht wiederholst",
+      other: "Diese {count} Karten vergisst du, wenn du heute nicht wiederholst",
+    },
+    subjectReady: {
+      one: "Eine Karte wartet auf Stydra auf dich",
+      other: "{count} Karten warten auf Stydra auf dich",
+    },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "Prüfung in {days} Tagen — {due} Karten zu wiederholen",
     subjectExamTomorrow: "Deine Prüfung ist morgen — {due} Karten zu wiederholen",
     greeting: "Hallo {name},",
@@ -1636,9 +1659,9 @@ const de: Dictionary = {
     failedTitle: "Etwas ist schiefgelaufen",
     failedBody: "Deine Einstellungen konnten nicht gespeichert werden. Versuch es später noch mal.",
     offTitle: "Erinnerungen aus",
-    offBody: "Du bekommst keine Lern-Erinnerungen mehr per E-Mail.",
+    offBody: "Du bekommst keine Lern-Erinnerungen mehr — weder per E-Mail noch als Benachrichtigung.",
     confirmTitle: "Lern-Erinnerungen abschalten?",
-    confirmBody: "Du bekommst dann keine E-Mails mehr zu fälligen Karten. In den Einstellungen kannst du sie jederzeit wieder einschalten.",
+    confirmBody: "Du bekommst dann keine E-Mails und keine Benachrichtigungen mehr zu fälligen Karten. In den Einstellungen kannst du sie jederzeit wieder einschalten.",
     back: "Zurück zu Stydra →",
   },
   achievements: {

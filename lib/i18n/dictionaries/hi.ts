@@ -1576,18 +1576,41 @@ const hi: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "अपनी {streak} दिन की लय मत तोड़िए — {due} कार्ड बाकी हैं",
-    subjectStreakNext: "{next} दिन की लय से आप बस {due} कार्ड दूर हैं",
-    subjectStreakShort: "आपकी {streak} दिन की लय के लिए आज {due} त्वरित रिवीज़न चाहिए",
-    subjectDue: "{due} कार्ड बाकी हैं — पाँच मिनट में पक्के कर लीजिए",
-    subjectForget: "आज रिवीज़न नहीं किया तो ये {due} कार्ड भूल जाएँगे",
-    subjectReady: "Stydra पर {due} कार्ड रिवीज़न के लिए तैयार हैं",
+    subjectStreak: {
+      one: "अपनी {streak} दिन की लय मत तोड़िए — एक कार्ड बाकी है",
+      other: "अपनी {streak} दिन की लय मत तोड़िए — {count} कार्ड बाकी हैं",
+    },
+    subjectStreakNext: {
+      one: "{next} दिन की लय और आपके बीच सिर्फ़ एक कार्ड",
+      other: "{next} दिन की लय से आप बस {count} कार्ड दूर हैं",
+    },
+    subjectStreakShort: {
+      one: "आज एक त्वरित रिवीज़न और आपकी {streak} दिन की लय बनी रहेगी",
+      other: "आपकी {streak} दिन की लय के लिए आज {count} त्वरित रिवीज़न चाहिए",
+    },
+    subjectDue: {
+      one: "एक कार्ड बाकी है — एक मिनट में पक्का कर लीजिए",
+      other: "{count} कार्ड बाकी हैं — पाँच मिनट में पक्के कर लीजिए",
+    },
+    subjectForget: {
+      one: "आज रिवीज़न नहीं किया तो यह कार्ड भूल जाएँगे",
+      other: "आज रिवीज़न नहीं किया तो ये {count} कार्ड भूल जाएँगे",
+    },
+    subjectReady: {
+      one: "Stydra पर एक कार्ड रिवीज़न के लिए तैयार है",
+      other: "Stydra पर {count} कार्ड रिवीज़न के लिए तैयार हैं",
+    },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "परीक्षा में {days} दिन बाकी — {due} कार्ड रिवीज़न के लिए",
     subjectExamTomorrow: "आपकी परीक्षा कल है — {due} कार्ड रिवीज़न के लिए",
     greeting: "नमस्ते {name},",
@@ -1627,9 +1650,9 @@ const hi: Dictionary = {
     failedTitle: "कुछ गड़बड़ हो गई",
     failedBody: "आपकी पसंद सहेजी नहीं जा सकी। बाद में दोबारा कोशिश कीजिए।",
     offTitle: "रिमाइंडर बंद",
-    offBody: "अब आपको पढ़ाई के रिमाइंडर ईमेल नहीं आएँगे।",
+    offBody: "अब आपको पढ़ाई के रिमाइंडर नहीं आएँगे — न ईमेल, न सूचनाएँ।",
     confirmTitle: "पढ़ाई के रिमाइंडर बंद करें?",
-    confirmBody: "जो कार्ड दोहराने बाकी हैं, उनके बारे में ईमेल आना बंद हो जाएगा। सेटिंग्स में जाकर आप इन्हें कभी भी दोबारा चालू कर सकते हैं।",
+    confirmBody: "जो कार्ड दोहराने बाकी हैं, उनके बारे में ईमेल और सूचनाएँ, दोनों आना बंद हो जाएँगी। सेटिंग्स में जाकर आप इन्हें कभी भी दोबारा चालू कर सकते हैं।",
     back: "Stydra पर वापस →",
   },
   achievements: {

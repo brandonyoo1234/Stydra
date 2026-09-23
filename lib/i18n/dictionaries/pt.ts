@@ -1583,18 +1583,41 @@ const pt: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "Não quebre sua sequência de {streak} dias — {due} cartões para revisar",
-    subjectStreakNext: "{due} cartões separam você de uma sequência de {next} dias",
-    subjectStreakShort: "Sua sequência de {streak} dias precisa de {due} revisões rápidas hoje",
-    subjectDue: "{due} cartões para revisar — cinco minutos para fixar",
-    subjectForget: "Você vai esquecer estes {due} cartões se não revisar hoje",
-    subjectReady: "{due} cartões prontos para revisão no Stydra",
+    subjectStreak: {
+      one: "Não quebre sua sequência de {streak} dias — um cartão para revisar",
+      other: "Não quebre sua sequência de {streak} dias — {count} cartões para revisar",
+    },
+    subjectStreakNext: {
+      one: "Um cartão separa você de uma sequência de {next} dias",
+      other: "{count} cartões separam você de uma sequência de {next} dias",
+    },
+    subjectStreakShort: {
+      one: "Sua sequência de {streak} dias precisa de uma revisão rápida hoje",
+      other: "Sua sequência de {streak} dias precisa de {count} revisões rápidas hoje",
+    },
+    subjectDue: {
+      one: "Um cartão para revisar — um minuto para fixar",
+      other: "{count} cartões para revisar — cinco minutos para fixar",
+    },
+    subjectForget: {
+      one: "Você vai esquecer este cartão se não revisar hoje",
+      other: "Você vai esquecer estes {count} cartões se não revisar hoje",
+    },
+    subjectReady: {
+      one: "Um cartão pronto para revisão no Stydra",
+      other: "{count} cartões prontos para revisão no Stydra",
+    },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "Prova em {days} dias — {due} cartões para revisar",
     subjectExamTomorrow: "Sua prova é amanhã — {due} cartões para revisar",
     greeting: "Oi, {name}!",
@@ -1634,9 +1657,9 @@ const pt: Dictionary = {
     failedTitle: "Algo deu errado",
     failedBody: "Não foi possível atualizar suas preferências. Tente mais tarde.",
     offTitle: "Lembretes desativados",
-    offBody: "Você não vai mais receber e-mails de lembrete de estudo.",
+    offBody: "Você não vai mais receber lembretes de estudo: nem e-mails, nem notificações.",
     confirmTitle: "Desativar os lembretes de estudo?",
-    confirmBody: "Você vai parar de receber e-mails sobre os cartões para revisar. Dá para reativar quando quiser nas Configurações.",
+    confirmBody: "Você vai parar de receber e-mails e notificações sobre os cartões para revisar. Dá para reativar quando quiser nas Configurações.",
     back: "Voltar ao Stydra →",
   },
   achievements: {

@@ -242,3 +242,55 @@ test("a token stays a token through the query string", async () => {
   assert.equal(url.searchParams.get("token"), token);
   assert.equal(verifyUnsubToken(url.searchParams.get("token") ?? ""), USER);
 });
+
+// ── what the page promises the switch does ──
+
+/**
+ * A word for each channel, in each language, as that language's own copy
+ * already writes it. Substrings, so that an inflected form still counts:
+ * "notificaciones" contains "notificac", "Benachrichtigungen" contains
+ * "Benachrichtigung".
+ */
+const CHANNEL_WORDS: Record<Locale, { email: string; push: string }> = {
+  en: { email: "email", push: "notification" },
+  es: { email: "correo", push: "notificac" },
+  fr: { email: "e-mail", push: "notification" },
+  pt: { email: "e-mail", push: "notificaç" },
+  de: { email: "E-Mail", push: "Benachrichtigung" },
+  hi: { email: "ईमेल", push: "सूचना" },
+  zh: { email: "邮件", push: "通知" },
+  ja: { email: "メール", push: "通知" },
+  ko: { email: "메일", push: "알림" },
+  si: { email: "ඊමේල්", push: "දැනුම්දීම්" },
+};
+
+test("the page names both channels the one switch turns off", () => {
+  // `reminders_enabled` is one column. The route behind this page clears it,
+  // and `prefsVerdict` is what *both* senders ask before they send — so
+  // pressing the button here stops the email and the lock screen together.
+  // The page used to promise only the email, which was wrong in both
+  // directions: a student silencing their phone was told the notifications
+  // were untouched, and a student who only wanted the mail to stop lost the
+  // notifications without being warned.
+  const missing: string[] = [];
+  for (const locale of LOCALES) {
+    const dict = DICTS[locale] as { unsub: Record<string, string> };
+    const { email, push } = CHANNEL_WORDS[locale];
+    for (const key of ["offBody", "confirmBody"]) {
+      const sentence = dict.unsub[key];
+      if (!sentence.includes(email)) missing.push(`${locale} unsub.${key}: no word for email`);
+      if (!sentence.includes(push)) missing.push(`${locale} unsub.${key}: no word for notifications`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("both senders still read the column this page writes", () => {
+  // The claim above is only true while it is true. If either sender stops
+  // asking, the page is promising something it no longer delivers, and this
+  // is the test that should send someone back to the copy.
+  assert.match(src("app/api/reminders/unsubscribe/route.ts"), /reminders_enabled/);
+  for (const rel of ["app/api/cron/reminders/route.ts", "lib/push-send.ts"]) {
+    assert.match(src(rel), /prefsVerdict\(/, `${rel} no longer asks prefsVerdict`);
+  }
+});

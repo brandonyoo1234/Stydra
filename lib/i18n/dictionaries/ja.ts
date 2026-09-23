@@ -1520,18 +1520,23 @@ const ja: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "{streak}日連続を切らさないで — カードが{due}枚",
-    subjectStreakNext: "あと{due}枚で{next}日連続です",
-    subjectStreakShort: "{streak}日連続の記録は、今日の{due}枚次第です",
-    subjectDue: "カードが{due}枚たまっています — 5分で覚え直せます",
-    subjectForget: "今日復習しないと、この{due}枚は忘れます",
-    subjectReady: "Stydraで{due}枚のカードが復習待ちです",
+    subjectStreak: { other: "{streak}日連続を切らさないで — カードが{count}枚" },
+    subjectStreakNext: { other: "あと{count}枚で{next}日連続です" },
+    subjectStreakShort: { other: "{streak}日連続の記録は、今日の{count}枚次第です" },
+    subjectDue: { other: "カードが{count}枚たまっています — 5分で覚え直せます" },
+    subjectForget: { other: "今日復習しないと、この{count}枚は忘れます" },
+    subjectReady: { other: "Stydraで{count}枚のカードが復習待ちです" },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "試験まであと{days}日 — 復習するカードが{due}枚",
     subjectExamTomorrow: "試験は明日です — 復習するカードが{due}枚",
     greeting: "{name}さん、",
@@ -1571,9 +1576,9 @@ const ja: Dictionary = {
     failedTitle: "問題が発生しました",
     failedBody: "設定を更新できませんでした。しばらくしてからお試しください。",
     offTitle: "リマインダーを停止しました",
-    offBody: "学習リマインダーのメールは今後届きません。",
+    offBody: "学習リマインダーは今後届きません。メールも通知も止まります。",
     confirmTitle: "学習リマインダーを停止しますか？",
-    confirmBody: "復習待ちのカードに関するメールが届かなくなります。設定からいつでも再開できます。",
+    confirmBody: "復習待ちのカードに関するメールと通知が届かなくなります。設定からいつでも再開できます。",
     back: "Stydra に戻る →",
   },
   achievements: {

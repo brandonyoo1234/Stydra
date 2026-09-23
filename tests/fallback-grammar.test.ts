@@ -165,11 +165,19 @@ test("the corpus reaches every counted key in every locale", () => {
   // upwards, so like the two invite sentences its zero form is unreachable on
   // screen and is checked here anyway; it reads "0 times" in English and, in
   // French, "0 fois" off the one form, which is the right French for it.
+  // Then six at once, the same day: the reminder subject lines. They are the
+  // only counted sentences that leave the site — lib/push-send.ts reuses the
+  // subject as the notification title, so one of them lands on a lock screen
+  // above a body that has always said "1 card due today" — and every one of
+  // them was hard-plural until now. Their zero forms are unreachable by the
+  // send gate, which is "something is due"; the corpus reads them at zero
+  // anyway. The exam pair beside them stays uncounted on purpose: two numbers
+  // in one sentence have no single form to agree with.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 48, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 54, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

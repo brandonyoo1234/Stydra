@@ -154,10 +154,18 @@ const SUBJECT_KEYS = {
   plain: ["subjectDue", "subjectForget", "subjectReady"],
 } as const;
 
+/**
+ * One of the six, filled in.
+ *
+ * `count` and not `due`, because all six are counted sentences and `count` is
+ * the only name `pickForm` reads. The other two numbers need no forms of their
+ * own: `hasStreak` keeps the streak pool above 1, so `{streak}` is never one
+ * day and `{next}` is never two.
+ */
 function templateSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string, string | number>) => string): string {
   const pool = hasStreak(ctx.streak) ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
   const key = pool[Math.floor(Math.random() * pool.length)];
-  return t(key, { due: ctx.due, streak: ctx.streak, next: ctx.streak + 1 });
+  return t(key, { count: ctx.due, streak: ctx.streak, next: ctx.streak + 1 });
 }
 
 /**

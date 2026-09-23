@@ -1518,18 +1518,23 @@ const zh: Dictionary = {
   },
   // The retention email — see lib/reminders.ts.
   email: {
-    subjectStreak: "别断了 {streak} 天连续记录 —— 还有 {due} 张卡片",
-    subjectStreakNext: "只差 {due} 张卡片，就是 {next} 天连续记录",
-    subjectStreakShort: "{streak} 天连续记录就差今天这 {due} 张卡片",
-    subjectDue: "{due} 张卡片到期了 —— 五分钟就能记牢",
-    subjectForget: "今天不复习，这 {due} 张卡片就忘了",
-    subjectReady: "Stydra 上有 {due} 张卡片等你复习",
+    subjectStreak: { other: "别断了 {streak} 天连续记录 —— 还有 {count} 张卡片" },
+    subjectStreakNext: { other: "只差 {count} 张卡片，就是 {next} 天连续记录" },
+    subjectStreakShort: { other: "{streak} 天连续记录就差今天这 {count} 张卡片" },
+    subjectDue: { other: "{count} 张卡片到期了 —— 五分钟就能记牢" },
+    subjectForget: { other: "今天不复习，这 {count} 张卡片就忘了" },
+    subjectReady: { other: "Stydra 上有 {count} 张卡片等你复习" },
     // The exam countdown, which is the strongest reason this account has to
     // come back tonight and the one thing the six lines above cannot say. Two
     // sentences rather than one with a number in it: "in 1 days" is the kind
     // of seam a student reads as a machine talking. `EXAM_SUBJECT_WITHIN_DAYS`
     // in lib/reminders.ts is the fortnight, and the day of the exam itself is
     // out — by then the countdown is not news.
+    //
+    // These two are not counted like the six above. The days and the due count
+    // are two numbers in one sentence, so there is no single form to agree
+    // with — and `examDaysInWindow` refuses below two cards anyway, which puts
+    // the singular out of reach.
     subjectExam: "距离考试还有 {days} 天 —— {due} 张卡片待复习",
     subjectExamTomorrow: "明天就考试了 —— {due} 张卡片待复习",
     greeting: "{name}，你好：",
@@ -1569,9 +1574,9 @@ const zh: Dictionary = {
     failedTitle: "出了点问题",
     failedBody: "没能更新你的偏好设置。请稍后再试。",
     offTitle: "提醒已关闭",
-    offBody: "你不会再收到学习提醒邮件了。",
+    offBody: "你不会再收到学习提醒了，邮件和通知都会停止。",
     confirmTitle: "要关闭学习提醒吗？",
-    confirmBody: "你将不再收到关于到期卡片的邮件。随时可以在设置里重新打开。",
+    confirmBody: "你将不再收到关于到期卡片的邮件和通知。随时可以在设置里重新打开。",
     back: "返回 Stydra →",
   },
   achievements: {
