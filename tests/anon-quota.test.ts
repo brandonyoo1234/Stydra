@@ -73,7 +73,28 @@ type Opts = {
   updateError?: PostgrestError;
 };
 
+/**
+ * A database for one request, with the caps' arithmetic in it.
+ *
+ * Both claim functions write their row BEFORE they read any counter — the
+ * correction lib/rate-limit.ts already made for the signed-in path, because
+ * count-then-insert let every request in a parallel burst read the same number
+ * and all pass it. So a real count answers with the request's own row in it,
+ * and this fake has to as well: every `ipCount` / `globalCount` / `dayCount`
+ * knob below means "rows that were there BEFORE this request", and the row the
+ * code writes is added on top, by scope, exactly as the database would add it.
+ *
+ * Written as arithmetic rather than baked into the knobs so that every
+ * boundary in this file still reads as the number it is about — `dayCount:
+ * IP_PER_DAY` is a day that is full, not a day that is full plus one.
+ */
 function fakeDb(o: Opts = {}) {
+  /** Rows written and not yet refunded, in the order they landed. */
+  const live: { id: unknown; row: Record<string, unknown> }[] = [];
+  /** How many live rows a count scoped this way would see. */
+  const ownRows = (scopedTo: string | null) =>
+    live.filter((r) => scopedTo !== "anon_id" || "anon_id" in r.row).length;
+
   const seen = {
     table: undefined as string | undefined,
     inserted: [] as unknown[],
@@ -140,10 +161,18 @@ function fakeDb(o: Opts = {}) {
                 asked = o.globalCount;
                 seen.globalCountWindowed = windowed;
               }
+              // An unreadable count stays unreadable — null and NaN are the
+              // database declining to say how full the table is, and adding
+              // one to that would be inventing an answer.
+              const before = asked === undefined ? 0 : asked;
+              const total =
+                typeof before === "number" && Number.isFinite(before)
+                  ? before + ownRows(scopedTo)
+                  : before;
               return Promise.resolve(
                 o.countError
                   ? { count: null, error: o.countError }
-                  : { count: asked === undefined ? 0 : asked, error: null },
+                  : { count: total, error: null },
               ).then(res);
             },
           };
@@ -156,14 +185,15 @@ function fakeDb(o: Opts = {}) {
             typeof row === "object" &&
             row !== null &&
             "anon_id" in row;
-          return {
-            select: () =>
-              Promise.resolve(
-                carriesAnon
-                  ? { data: null, error: o.anonInsertError as PostgrestError }
-                  : (o.insert ?? { data: [{ id: 42 }], error: null }),
-              ),
-          };
+          const answer = carriesAnon
+            ? { data: null, error: o.anonInsertError as PostgrestError }
+            : (o.insert ?? { data: [{ id: 42 }], error: null });
+          // A refused write never landed, so it counts for nothing. One that
+          // came back without an id did land — it just can't be refunded.
+          if (!answer.error) {
+            live.push({ id: answer.data?.[0]?.id, row: row as Record<string, unknown> });
+          }
+          return { select: () => Promise.resolve(answer) };
         },
         update(row: unknown) {
           const filters: [string, unknown][] = [];
@@ -182,6 +212,9 @@ function fakeDb(o: Opts = {}) {
         delete: () => ({
           eq(_col: string, val: unknown) {
             seen.deletedIds.push(val);
+            // A refund takes the row back out of every count above it.
+            const i = live.findIndex((r) => r.id === val);
+            if (i >= 0 && !o.deleteError) live.splice(i, 1);
             return Promise.resolve({ error: o.deleteError ?? null });
           },
         }),
@@ -277,6 +310,22 @@ test("the exported constant is what the parser makes of the environment", () => 
   assert.equal(GLOBAL_PER_DAY, globalPerDay(process.env.ANON_TRY_GLOBAL_PER_DAY));
 });
 
+/**
+ * What a refused visitor must look like afterwards: logged, then given back.
+ *
+ * "Not logged at all" is what this file used to assert, and it was the shape
+ * of the bug — the row went in after the counts, so a burst of requests all
+ * read the same number and all passed it. Now the row goes in first and a
+ * refusal hands it back, which has to leave the table exactly as it found it.
+ * A refusal that forgot the refund would be worse than the race it fixed: the
+ * lifetime cap here is one demo per visitor for ever, so a row left behind
+ * closes the demo permanently for somebody who was never served one.
+ */
+function refusedAndRefunded(seen: { inserted: unknown[]; deletedIds: unknown[] }, row: unknown) {
+  assert.deepEqual(seen.inserted, [row], "the attempt is logged before the counts are read");
+  assert.deepEqual(seen.deletedIds, [42], "a refused attempt must be handed back, not kept");
+}
+
 // ── the caps ──────────────────────────────────────────────────────────────
 test("one demo below the per-IP cap still passes", async () => {
   const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP - 1, globalCount: 0 });
@@ -286,7 +335,7 @@ test("one demo below the per-IP cap still passes", async () => {
 test("at the per-IP cap it refuses, and spends nothing", async () => {
   const { client, seen } = fakeDb({ ipCount: ANON_PACKS_PER_IP, globalCount: 0 });
   assert.deepEqual(await claimDemo("hash-abc", null, client), { status: "ip_limit" });
-  assert.deepEqual(seen.inserted, [], "a refused visitor must not be logged");
+  refusedAndRefunded(seen, { ip_hash: "hash-abc" });
 });
 
 test("the per-IP cap is lifetime; only the global one rolls over", async () => {
@@ -300,13 +349,24 @@ test("the per-IP cap is lifetime; only the global one rolls over", async () => {
   assert.equal(seen.globalCountWindowed, true, "the global count must stay a daily window");
 });
 
+test("the last demo of the day is still served", async () => {
+  // The other side of the global boundary, and the one with a cost that
+  // doesn't announce itself: the counts include this request's own row now, so
+  // a `>=` left over from count-then-insert would refuse the 200th demo of the
+  // day — a paid click turned away, every day, with the budget unspent and the
+  // logs saying the ceiling was reached.
+  const { client, seen } = fakeDb({ ipCount: 0, globalCount: GLOBAL_PER_DAY - 1 });
+  assert.deepEqual(await claimDemo("last-visitor", null, client), { status: "ok", attemptId: 42 });
+  assert.deepEqual(seen.deletedIds, [], "a served demo is not refunded");
+});
+
 test("at the global cap it refuses even for an IP that has used nothing", async () => {
   const { client, seen } = fakeDb({ ipCount: 0, globalCount: GLOBAL_PER_DAY });
   assert.deepEqual(await quiet(() => claimDemo("fresh-visitor", null, client)), { status: "global_limit" });
-  assert.deepEqual(seen.inserted, []);
+  refusedAndRefunded(seen, { ip_hash: "fresh-visitor" });
 });
 
-test("over the cap counts as at it — the check is >=, not ===", async () => {
+test("over the cap counts as at it — the check is a comparison, not an equality", async () => {
   // A row inserted by a race would otherwise slip past an equality check and
   // leave the endpoint uncapped from then on.
   const { client } = fakeDb({ ipCount: ANON_PACKS_PER_IP + 9, globalCount: 0 });
@@ -343,7 +403,9 @@ test("a global refusal raises a tagged alert, at most once per window", () => {
 
 test("both global refusals go through the alert", () => {
   const body = withoutComments(src("lib/anon-quota.ts"));
-  const refusals = [...body.matchAll(/return \{ status: "global_limit" \}/g)];
+  // `refuse(...)` rather than a bare return: the row is written before the
+  // counts now, so every refusal hands it back on its way out.
+  const refusals = [...body.matchAll(/return refuse\("global_limit"\)/g)];
   assert.equal(refusals.length, 2, "a global refusal was added or removed — does it alert?");
   for (const r of refusals) {
     assert.match(
@@ -358,7 +420,10 @@ test("both global refusals go through the alert", () => {
 test("a failed count refuses rather than spending", async () => {
   const { client, seen } = fakeDb({ countError: ERR });
   assert.deepEqual(await quiet(() => claimDemo("hash-abc", null, client)), { status: "unavailable" });
-  assert.deepEqual(seen.inserted, []);
+  // Refunded, and for a sharper reason than a refusal: nothing reached the
+  // model, so a row kept here would charge a visitor their one lifetime demo
+  // for somebody else's outage — and they'd be told they had used it.
+  refusedAndRefunded(seen, { ip_hash: "hash-abc" });
 });
 
 /**
@@ -410,7 +475,7 @@ for (const [ipWord, ipCount] of COUNT_ANSWERS) {
           { status: "unavailable" },
           "a count nobody could read was compared against a cap, and the cap stopped holding",
         );
-        assert.deepEqual(seen.inserted, [], "a demo was metered against a count that was never read");
+        refusedAndRefunded(seen, { ip_hash: "hash-abc" });
       }
     });
   }
@@ -657,7 +722,7 @@ test("an address past its daily ceiling is refused, even under the hourly one", 
   // pool. The day's ceiling is what makes a patient script need many addresses.
   const { client, seen } = fakeDb({ globalCount: 0, anonCount: 0, burstCount: 0, dayCount: IP_PER_DAY });
   assert.deepEqual(await claimDemo("hash-abc", "visitor-a", client), { status: "ip_daily" });
-  assert.deepEqual(seen.inserted, [], "a refused visitor must not be logged");
+  refusedAndRefunded(seen, { ip_hash: "hash-abc", anon_id: "visitor-a" });
 });
 
 test("one under the daily ceiling still runs", async () => {
@@ -670,8 +735,23 @@ test("the photo read is held to the same daily ceiling on the address", async ()
   // between a script and a vision bill.
   const { client, seen } = fakeDb({ globalCount: 0, burstCount: 0, dayCount: IP_PER_DAY });
   assert.deepEqual(await claimDemoRead("hash-abc", client), { status: "ip_daily" });
-  assert.deepEqual(seen.inserted, []);
+  refusedAndRefunded(seen, { ip_hash: "hash-abc" });
   assert.deepEqual(seen.ipWindows, ["hour", "day"]);
+});
+
+test("the photo read stops at the day's global budget, and gives its row back", async () => {
+  const { client, seen } = fakeDb({ globalCount: GLOBAL_PER_DAY, burstCount: 0, dayCount: 0 });
+  assert.deepEqual(await quiet(() => claimDemoRead("hash-abc", client)), { status: "global_limit" });
+  refusedAndRefunded(seen, { ip_hash: "hash-abc" });
+});
+
+test("the last photo read of the day is still served", async () => {
+  // The photo path's own half of the global boundary. Its row goes in before
+  // the count too, so a `>=` here refuses the last read of the day with the
+  // budget unspent — see the pack path's version of this test.
+  const { client, seen } = fakeDb({ globalCount: GLOBAL_PER_DAY - 1, burstCount: 0, dayCount: 0 });
+  assert.deepEqual(await claimDemoRead("hash-abc", client), { status: "ok", attemptId: 42 });
+  assert.deepEqual(seen.deletedIds, [], "a served read is not refunded");
 });
 
 test("the photo read's hourly ceiling is asked before its daily one", async () => {
@@ -715,7 +795,16 @@ test("before the migration the cookie is ignored, not fatal", async () => {
     "a deployment whose database has not had db/anon-try-cookie.sql run on it " +
       "falls back to the old cap rather than turning the demo off",
   );
-  assert.deepEqual(seen.inserted, [{ ip_hash: "hash-abc" }], "and writes the old row");
+  assert.deepEqual(
+    seen.inserted,
+    [{ ip_hash: "hash-abc", anon_id: "visitor-a" }, { ip_hash: "hash-abc" }],
+    "and writes the old row",
+  );
+  assert.deepEqual(
+    seen.deletedIds, [42],
+    "the row written before the fallback is handed back — kept, it would count " +
+      "this visitor twice against a cap that is one per IP for ever",
+  );
 });
 
 test("a write that refuses the column falls back the same way", async () => {

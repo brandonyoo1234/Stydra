@@ -240,11 +240,26 @@ export type DemoClaim =
   | { status: "unavailable" };
 
 /**
- * Count this visitor's demo against both caps and log it, in that order.
+ * Log this visitor's demo and then count it against every cap, in that order.
  *
  * The attempt is logged BEFORE the model is called, so a crash mid-generation
  * still counts — otherwise the cap is bypassed by hanging up early. The route
  * hands it back on the paths where nothing was spent.
+ *
+ * The row is also written before the counts are read, and the counts include
+ * it. This is the same correction lib/rate-limit.ts already made for the
+ * signed-in path: count-then-insert let every request in a parallel burst read
+ * the same count before any of them had landed, so a dozen requests fired
+ * together at a cap of one all passed. Here that meant one visitor could take
+ * a dozen Sonnet calls out of the day's 200-call pool at once, and the next
+ * real visitor off an advert was told the demo had hit today's limit.
+ *
+ * With the row first, the k-th request to be counted always sees at least k
+ * rows, so no burst gets more than the cap through, and every comparison is
+ * `>` where it used to be `>=`. A refused attempt gives its row straight back
+ * — unlike the signed-in limiter, the cap here is one-per-visitor-for-ever, so
+ * a row left behind would not cost somebody a minute, it would cost them the
+ * only demo they will ever be offered.
  *
  * @param db the seam for tests. Callers leave it out and get the service-role
  *   client; passing null is how a test says "the environment has no key".
@@ -262,6 +277,12 @@ export async function claimDemo(
   const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
   const hourAgo = new Date(Date.now() - HOUR_MS).toISOString();
 
+  // Outside the try, because the catch has to be able to give it back: an
+  // outage between the write and the counts is a demo nobody spent, and a
+  // lifetime cap that kept it would be a visitor refused for ever over a
+  // request that never reached the model.
+  let attemptId: number | null = null;
+
   try {
     // Which identity the lifetime cap is counted on, and what the IP is then
     // for. Two shapes, and the second one is what this route has always done:
@@ -273,6 +294,39 @@ export async function claimDemo(
     //     had db/anon-try-cookie.sql run on it — the lifetime count is the IP,
     //     with no hourly window and no second query. Byte for byte yesterday.
     const cookieCap = typeof anonId === "string" && anonId.length > 0;
+
+    // The row before the counts — see the docblock. supabase-js returns
+    // { error } rather than throwing, and an unchecked insert that failed would
+    // leave the demo uncapped for this visitor and globally, on the one
+    // endpoint that spends tokens with no account behind it.
+    const row: { ip_hash: string; anon_id?: string } = { ip_hash: ipHash };
+    if (cookieCap) row.anon_id = anonId as string;
+
+    const { data: logged, error: logErr } = await supabase
+      .from("anon_try_usage")
+      .insert(row)
+      .select("id");
+    // A database that has not had db/anon-try-cookie.sql run on it refuses the
+    // column, and a migration that has not happened is not a reason to turn the
+    // demo off. Nothing was written, so there is nothing to give back.
+    if (cookieCap && missingColumn(logErr)) {
+      console.warn("[try] anon_try_usage.anon_id is missing on write — run db/anon-try-cookie.sql");
+      return claimDemo(ipHash, null, supabase);
+    }
+    if (logErr) throw logErr;
+
+    // The id is what makes a refund possible, and every refusal below needs
+    // one. An insert that came back without one still counted — that is the
+    // safe direction for the cap, and the visitor loses a demo they were about
+    // to be refused anyway.
+    const insertedId = logged?.[0]?.id;
+    attemptId = typeof insertedId === "number" ? insertedId : null;
+
+    /** Hand the row back and answer. Every refusal below goes through here. */
+    const refuse = async (status: Exclude<DemoClaim["status"], "ok">): Promise<DemoClaim> => {
+      await refundDemo(attemptId, supabase);
+      return { status } as DemoClaim;
+    };
 
     const lifetime = cookieCap
       ? supabase
@@ -303,6 +357,11 @@ export async function claimDemo(
     if (cookieCap && missingColumn(ownErr)) {
       console.warn("[try] anon_try_usage.anon_id is missing — run db/anon-try-cookie.sql; " +
         "until then the demo cap is one per IP, which is one per mobile carrier");
+      // The row is already written, and the call below writes its own. Give
+      // this one back first or the retry counts the same visitor twice — on
+      // the IP-only path that is the whole lifetime cap, so they would be
+      // refused the demo they are still in the middle of asking for.
+      await refundDemo(attemptId, supabase);
       return claimDemo(ipHash, null, supabase);
     }
 
@@ -329,51 +388,35 @@ export async function claimDemo(
 
     // Global first: when the whole day's budget is gone it doesn't matter whose
     // IP this is, and the message that says so is the more useful one.
-    if (globalCount >= GLOBAL_PER_DAY) {
+    // Both counts include this request's own row now, so the limit is the last
+    // count that passes: `>` where the old count-then-insert said `>=`.
+    if (globalCount > GLOBAL_PER_DAY) {
       alertGlobalCeiling("try");
-      return { status: "global_limit" };
+      return refuse("global_limit");
     }
-    if (ownCount >= ANON_PACKS_PER_IP) return { status: "ip_limit" };
+    if (ownCount > ANON_PACKS_PER_IP) return refuse("ip_limit");
 
     // The address ceilings, and only on the cookie path: without a cookie the
     // lifetime cap above is one-per-IP-ever, which is stricter than any hourly
     // or daily number could be, so asking would be round trips to learn nothing.
     if (cookieCap) {
       const address = await addressCounts(supabase, ipHash, hourAgo, dayAgo);
-      if (address !== "ok") return { status: address };
+      if (address !== "ok") return refuse(address);
     }
 
-    // This row is the only thing that moves either counter, and supabase-js
-    // returns { error } rather than throwing — an unchecked insert that failed
-    // would leave the demo uncapped for this IP and globally, on the one
-    // endpoint that spends tokens with no account behind it.
-    const row: { ip_hash: string; anon_id?: string } = { ip_hash: ipHash };
-    if (cookieCap) row.anon_id = anonId as string;
-
-    const { data: logged, error: logErr } = await supabase
-      .from("anon_try_usage")
-      .insert(row)
-      .select("id");
-    // Same fallback as the count above, and it has to be here too: a database
-    // can refuse the column on the write even though the read got as far as
-    // answering. Retried without the cookie rather than refused, because a
-    // migration that has not happened is not a reason to turn the demo off.
-    if (cookieCap && missingColumn(logErr)) {
-      console.warn("[try] anon_try_usage.anon_id is missing on write — run db/anon-try-cookie.sql");
-      return claimDemo(ipHash, null, supabase);
-    }
-    if (logErr) throw logErr;
-
-    // The id is what makes a refund possible. If the insert somehow came back
-    // without one the attempt still counted — that's the safe direction.
-    const id = logged?.[0]?.id;
-    return { status: "ok", attemptId: typeof id === "number" ? id : null };
+    return { status: "ok", attemptId };
   } catch (error) {
     // The way the whole funnel goes dark, and the one that used to be silent:
     // no anon_try_usage table (db/anon-try.sql never run), a policy change,
     // Supabase down. Failing closed is right; failing closed without a word is
     // how it stays broken.
     console.error("[try] metering unavailable — demo disabled:", error);
+    // Nothing was generated, and the row is now the only trace of a request
+    // that never reached the model. Leaving it would charge a lifetime cap for
+    // an outage: the visitor sees "try again", tries again, and is told they
+    // have already had their one demo. Best effort, and it runs on its own
+    // error handling, so a refund that also fails still answers "unavailable".
+    await refundDemo(attemptId, supabase);
     return { status: "unavailable" };
   }
 }
@@ -411,8 +454,10 @@ async function addressCounts(
       `anon_try_usage answered without a usable address count (hour=${burst}, day=${daily})`,
     );
   }
-  if (burst >= IP_PER_HOUR) return "ip_velocity";
-  if (daily >= IP_PER_DAY) return "ip_daily";
+  // Both callers write their row before they ask, so these counts include the
+  // request being decided and the limit is the last count that passes.
+  if (burst > IP_PER_HOUR) return "ip_velocity";
+  if (daily > IP_PER_DAY) return "ip_daily";
   return "ok";
 }
 
@@ -459,7 +504,34 @@ export async function claimDemoRead(
   const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
   const hourAgo = new Date(Date.now() - HOUR_MS).toISOString();
 
+  // See claimDemo: outside the try so the catch can give it back.
+  let attemptId: number | null = null;
+
   try {
+    // The row first, then the counts that include it — the same correction as
+    // claimDemo, and it matters more here. This path has no lifetime cap at
+    // all, so the hourly and daily address ceilings are the only thing between
+    // a script and a vision bill, and count-then-insert let a burst read the
+    // same number and all pass it.
+    //
+    // `ip_hash` only. Writing `anon_id: null` explicitly would refuse the whole
+    // request on a database that has not had db/anon-try-cookie.sql run on it,
+    // and the column's default is already the value this row wants.
+    const { data: logged, error: logErr } = await supabase
+      .from("anon_try_usage")
+      .insert({ ip_hash: ipHash })
+      .select("id");
+    if (logErr) throw logErr;
+
+    const insertedId = logged?.[0]?.id;
+    attemptId = typeof insertedId === "number" ? insertedId : null;
+
+    /** Hand the row back and answer. Every refusal below goes through here. */
+    const refuse = async (status: Exclude<DemoReadClaim["status"], "ok">): Promise<DemoReadClaim> => {
+      await refundDemo(attemptId, supabase);
+      return { status } as DemoReadClaim;
+    };
+
     const [{ count: globalCount, error: globalErr }, address] = await Promise.all([
       supabase
         .from("anon_try_usage")
@@ -474,25 +546,18 @@ export async function claimDemoRead(
       throw new Error(`anon_try_usage answered without a usable count (global=${globalCount})`);
     }
 
-    if (globalCount >= GLOBAL_PER_DAY) {
+    // Includes this request's own row, so `>` — see claimDemo.
+    if (globalCount > GLOBAL_PER_DAY) {
       alertGlobalCeiling("try-photo");
-      return { status: "global_limit" };
+      return refuse("global_limit");
     }
-    if (address !== "ok") return { status: address };
+    if (address !== "ok") return refuse(address);
 
-    // `ip_hash` only. Writing `anon_id: null` explicitly would refuse the whole
-    // request on a database that has not had db/anon-try-cookie.sql run on it,
-    // and the column's default is already the value this row wants.
-    const { data: logged, error: logErr } = await supabase
-      .from("anon_try_usage")
-      .insert({ ip_hash: ipHash })
-      .select("id");
-    if (logErr) throw logErr;
-
-    const id = logged?.[0]?.id;
-    return { status: "ok", attemptId: typeof id === "number" ? id : null };
+    return { status: "ok", attemptId };
   } catch (error) {
     console.error("[try] metering unavailable — photo reading disabled:", error);
+    // Nothing was read, so the row is a vision call nobody made — see claimDemo.
+    await refundDemo(attemptId, supabase);
     return { status: "unavailable" };
   }
 }
