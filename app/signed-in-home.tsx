@@ -25,6 +25,7 @@ import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { NewTabLink } from "@/components/NewTabLink";
+import { BillingHint } from "@/components/BillingHint";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
@@ -1137,6 +1138,12 @@ export default function SignedInHome({
             {t("home.onProSuffix")}
           </p>
         )}
+        {/* Not inside that block: the switch-to-Max button in the toolkit rows
+            opens the same URL for anybody already paying, including a Max
+            subscriber, and the sentence above is Pro-only. Gated on paying so
+            a free account is never told what to do on a billing page it has no
+            reason to open. */}
+        {planRank(plan) > planRank("free") && <BillingHint portalUrl={portalUrl} className="mt-2 text-xs" />}
       </main>
     </div>
   );

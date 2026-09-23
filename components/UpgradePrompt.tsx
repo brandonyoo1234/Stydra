@@ -4,6 +4,7 @@ import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
+import { BillingHint } from "@/components/BillingHint";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
@@ -78,13 +79,19 @@ export function UpgradePrompt({
   // prorates. Sending them to a second checkout would charge them twice.
   if (kind === "plan") {
     return (
-      <div className="mt-3 flex items-center gap-2 flex-wrap">
-        <NewTabLink href={managePlanUrl(portalUrl)} className="btn-glow px-3 py-1.5 text-xs">
-          {t("upload.switchToMax")}
-        </NewTabLink>
-        <span className="text-xs" style={{ color: S.prose }}>
-          {t("upload.switchToMaxHint")}
-        </span>
+      <div className="mt-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <NewTabLink href={managePlanUrl(portalUrl)} className="btn-glow px-3 py-1.5 text-xs">
+            {t("upload.switchToMax")}
+          </NewTabLink>
+          <span className="text-xs" style={{ color: S.prose }}>
+            {t("upload.switchToMaxHint")}
+          </span>
+        </div>
+        {/* The hint beside the button says the portal prorates. It doesn't say
+            what to do when the portal link has aged out into a lookup form,
+            which is most of the time. */}
+        <BillingHint portalUrl={portalUrl} className="mt-2 text-xs" />
       </div>
     );
   }

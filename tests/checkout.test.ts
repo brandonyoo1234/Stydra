@@ -436,10 +436,17 @@ test("no screen writes the fallback into an href by hand", () => {
 test("every screen with a portal link routes it through managePlanUrl", () => {
   // .tsx only: the webhook route has a `portalUrl` of its own, which is the URL
   // arriving from Lemon Squeezy rather than a link being rendered.
+  //
+  // `managePlanIsFallback(portalUrl)` counts as routing it: that is reading the
+  // URL to decide whether to say something about where the press will land, not
+  // building an href out of it. components/BillingHint.tsx does only that, and
+  // the two guards above — no file but lib/checkout.ts may name the lookup
+  // form, and nobody may write `portalUrl ??` — are what actually stop a screen
+  // from inventing its own destination.
   const linking = APP_FILES.filter((f) => f.endsWith(".tsx") && src(f).includes("portalUrl"));
   assert.ok(linking.length >= 5, `only ${linking.length} screens link to the portal`);
   for (const f of linking) {
-    assert.match(src(f), /managePlanUrl\(portalUrl\)|portalUrl=\{portalUrl\}/, f);
+    assert.match(src(f), /managePlanUrl\(portalUrl\)|managePlanIsFallback\(portalUrl\)|portalUrl=\{portalUrl\}/, f);
   }
 });
 

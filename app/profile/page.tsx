@@ -15,6 +15,7 @@ import { isPlan, planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
+import { BillingHint } from "@/components/BillingHint";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
@@ -697,12 +698,22 @@ export default function ProfilePage() {
                     months ago. Same two-plan reason as /settings for leaving
                     the `plan` prop off: see the note there. */}
                 {plan === "free" && <CheckoutTrust />}
-                <p className="text-xs mt-4" style={{ color: S.muted }}>
-                  <NewTabLink href={managePlanUrl(portalUrl)}
-                    className="underline underline-offset-4" style={{ color: S.accent }}>{t("profile.manageSub")}</NewTabLink>
-                </p>
               </div>
             )}
+
+            {/* Outside that gate on purpose. It used to sit inside, so the card
+                that offers a tier above yours carried the screen's only link to
+                billing — and a Max subscriber, who by rank is offered nothing,
+                got no link at all. Neither did anyone on a plan name this build
+                doesn't know, whose rank is Infinity. They are the two readers
+                most likely to be looking for it. */}
+            <p className="text-xs mt-6" style={{ color: S.muted }}>
+              <NewTabLink href={managePlanUrl(portalUrl)}
+                className="underline underline-offset-4" style={{ color: S.accent }}>{t("profile.manageSub")}</NewTabLink>
+            </p>
+            {/* Covers the switch-to-Max button in the card above as well — it
+                opens the same URL, and both are on screen together. */}
+            <BillingHint portalUrl={portalUrl} className="mt-2 text-xs" />
 
             <div className="mt-6">
               <button onClick={() => void signOutOfThisDevice(supabase)}

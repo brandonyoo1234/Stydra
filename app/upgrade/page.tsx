@@ -12,7 +12,7 @@ import {
   yearlyPerMonthUsd, yearlySavingsPercent,
 } from "@/lib/plan";
 import {
-  DISCOUNT_PERCENT, YEARLY_AVAILABLE, firstPaymentUsd, managePlanIsFallback, managePlanUrl, paidPlanNamed,
+  DISCOUNT_PERCENT, YEARLY_AVAILABLE, firstPaymentUsd, managePlanUrl, paidPlanNamed,
   type Billing, type PaidPlan,
 } from "@/lib/checkout";
 import { launchPriceLabel, priceLabel } from "@/lib/launch-price";
@@ -22,6 +22,7 @@ import { CheckoutLink, CopyCheckoutLink } from "@/components/CheckoutLink";
 import { CopyEmail } from "@/components/CopyEmail";
 import LoadFailed from "@/components/LoadFailed";
 import { NewTabLink } from "@/components/NewTabLink";
+import { BillingHint } from "@/components/BillingHint";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -202,7 +203,13 @@ export default function UpgradePage() {
   // by the price, the note under it, the discount line, the button's amount
   // and the checkout link — so there is no arrangement of them that quotes one
   // price and opens another.
-  const yearly = YEARLY_AVAILABLE && billing === "yearly";
+  //
+  // `offering` is in it because the monthly/yearly toggle is hidden from a
+  // subscriber (see the note above billingChoice) while `billing` still starts
+  // at "yearly". Without it, a reader already paying $19.99 a month read
+  // "$12.50 / month, billed once a year at $149.99" on the card labelled as
+  // their current plan — a period they are not on and cannot switch to here.
+  const yearly = YEARLY_AVAILABLE && offering && billing === "yearly";
   const proLabel = t("landing.pricing.pricePro");
   // The per-month equivalent, in the translator's own notation, falling back to
   // the monthly label if this locale wrote one no numeral can be found in.
@@ -703,13 +710,11 @@ export default function UpgradePage() {
                 replaces one. The form it lands on asks for an email address
                 and mails back a link, and a subscriber who was told "cancel
                 any time" and then met a login form reads it as a wall. Said
-                before the tap rather than after it; the same sentence Settings
-                shows, from the same key. */}
-            {managePlanIsFallback(portalUrl) && (
-              <p className="mt-2 text-center text-xs" style={{ color: S.muted }}>
-                {t("settings.billingHint")}
-              </p>
-            )}
+                before the tap rather than after it. This is also the sentence
+                the switch-to-Max button in the pricing card above is relying
+                on — both render only for a subscriber, so the page says it
+                once rather than under each link. */}
+            <BillingHint portalUrl={portalUrl} className="mt-2 text-center text-xs" />
           </>
         )}
       </main>

@@ -11,7 +11,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
-import { managePlanIsFallback, managePlanUrl } from "@/lib/checkout";
+import { managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
 import { billingOutlivesDeletion, manageUrlIn } from "@/lib/cancel-first";
 import { readApi } from "@/lib/api-response";
@@ -20,6 +20,7 @@ import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
+import { BillingHint } from "@/components/BillingHint";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
@@ -1119,13 +1120,10 @@ export default function SettingsPage() {
                   press and the same lookup form as no link at all, and Lemon
                   Squeezy signs these for about a day while only a subscription
                   webhook ever replaces one — so the branch this sentence was
-                  written for is the branch it almost never ran on. See
-                  managePlanIsFallback. */}
-              {managePlanIsFallback(portalUrl) && (
-                <p className="mt-3 text-xs" style={{ color: S.muted }}>
-                  {t("settings.billingHint")}
-                </p>
-              )}
+                  written for is the branch it almost never ran on. That test,
+                  and the sentence, now live in BillingHint, which the seven
+                  other manage-plan links were missing. */}
+              <BillingHint portalUrl={portalUrl} />
             </>
           )}
         </div>
@@ -1215,6 +1213,12 @@ export default function SettingsPage() {
               <NewTabLink href={managePlanUrl(portalUrl)} className="underline underline-offset-4" style={{ color: S.accent }}>
                 {t("settings.manageBilling")}
               </NewTabLink>
+              {/* The one press on this screen that costs money to get wrong.
+                  Somebody who came to delete their account is being told to
+                  cancel the subscription first; if that link drops them on a
+                  lookup form with nothing to read, the likely next move is to
+                  delete the account anyway and keep paying for it. */}
+              <BillingHint portalUrl={portalUrl} className="mt-2 text-xs" />
             </p>
           )}
 
