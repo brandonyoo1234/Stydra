@@ -981,3 +981,164 @@ here is about reaching them or about not driving them off when they do return.
 - `REMINDER_ACTIVATION_WITHIN_DAYS` is built but **not set**. Setting it is an
   owner action: dry-run with `?preview=1` first, which is read-only and safe.
   Curling the cron without it **sends real mail**.
+
+---
+
+## Session 15 — the hour nobody is awake at, and the sentence about one card
+
+`df101b6`, `01a88dc`. Gate: tsc 0 · eslint silent · **5304 pass / 0 fail** ·
+build 81/81. Two commits, pushed to main, production deploy Ready.
+
+Everything here is the **messages** half of the return-channel wave — the only
+finder area of six that survived the session that launched it. The other five
+were re-run at the end of this session; see below.
+
+### What shipped
+
+1. **The cron fired at 01:00 Seoul.** `vercel.json` said `0 16 * * *`. The
+   deferred note in Session 12 had weighed 16:00 against 11:00 only, found that
+   11:00 puts Los Angeles at 03:00, and concluded a fixed hour cannot work —
+   stopping one hour short of the answer. **14:00 UTC is 23:00 Seoul, 19:30
+   Colombo, 15:00 London, 09:00 New York, 06:00 Los Angeles**: nobody in any
+   shipped locale is in bed. `tests/reminder-hour.test.ts` scores all 24 hours
+   against a map of the ten locales' cities, holds the schedule on the efficient
+   frontier, and names the two zones that still pay (Sydney, Auckland — no
+   shipped locale, no known user). The old paragraph is left standing in
+   Session 12 with the correction under it, because the reasoning was sound and
+   the conclusion still wrong; that is worth being able to re-read.
+2. **Every reminder subject line was hard-plural.** A one-card night shipped
+   "1 cards are due". `lib/push-send.ts` reuses the subject as the notification
+   *title*, so that sentence landed on a lock screen directly above a body
+   reading "1 card due today" — the two halves of one message disagreeing about
+   English where the student sees them together. The six counted subjects are
+   `Plural` nodes now in all ten dictionaries, with singulars written as
+   singular sentences rather than the plural with the numeral swapped.
+   `tests/fallback-grammar.test.ts` refuses the swapped kind: its matcher fills
+   holes with a wildcard, so "…बस एक कार्ड…" still matches the `other` template
+   "…बस {count} कार्ड…" and the two forms are indistinguishable. Two Hindi
+   singulars had to be re-framed to pass, which was the test being right.
+3. **`templateSubject` had to change too, or none of it shipped.** `pickForm`
+   reads the count from `vars.count` and nowhere else, so six translated
+   dictionaries with a call site still passing `due` would have left every
+   singular unreachable decoration. The new test drives `buildSubject` end to
+   end for exactly that reason — the dictionary half alone cannot catch a
+   revert of `count:` back to `due:`, and the mutation run confirmed it (5 of
+   33 fail when reverted).
+4. **The unsubscribe page promised only email.** It says "you won't get study
+   reminder emails anymore", but the route clears
+   `profiles.reminders_enabled`, and `prefsVerdict` is what the push loop asks
+   before sending too. The promise understated the button in *both* directions:
+   a student silencing their phone was told the notifications were untouched,
+   and one who only wanted the mail to stop lost the notifications unwarned.
+   Both bodies name both channels now in all ten locales, and a second test
+   fails if either sender stops reading that column — the copy is only true
+   while the code it describes is.
+
+### What was left alone on purpose
+
+- **The exam subject pair keeps `{due}` and stays uncounted.** Two numbers in
+  one sentence have no single form to agree with, and `examDaysInWindow`
+  refuses below two cards, so the singular is unreachable anyway. Written into
+  the dictionary above the pair rather than left for a reader to wonder about.
+- **`cardDue`/`cardsDue`** — the body's `ctx.due === 1 ? … : …` call-site
+  branch. It is the shape `format.ts` complains about, but it prints correctly
+  in all ten shipped locales today. A trap, not a live defect.
+- **The `ahead`-map residue.** Moving the cron to 14:00 fixed the due-count
+  skew for every shipped locale; what survives is UTC+10 and east, where no
+  shipped locale and no known user lives, and the fix reaches push subscribers
+  only. The design stays written down in Session 12; building it now would be
+  spending a session on nobody.
+
+### Lessons
+
+1. **A green suite is not a green suite until it is the whole suite.** tsc,
+   eslint and both touched test files were clean while three tests elsewhere
+   were red — a docs key count and two grammar-corpus tripwires, all three
+   correct to fire.
+2. **`Dictionary = typeof en` propagates plural-ness.** Making an English key a
+   `Plural` is a type error in zh/ja/ko the same minute; they take
+   `{ other: "…" }` because their CLDR set has no `one`.
+3. **The tripwire comments are the feature.** `tests/fallback-grammar.test.ts`
+   asserts a literal count of counted keys purely so that whoever changes it has
+   to read the two rules above it. Updating the number without reading them is
+   the failure mode it exists to prevent, so the new paragraph says what the six
+   are and why the exam pair is not among them.
+
+## Session 16 — four screens that said something the data didn't
+
+`fb15344`, `d3efcc5`, `2e5e4c2`. Gate: tsc 0 · eslint silent · **5311 pass / 0
+fail** · build 81/81. Three commits, pushed to main.
+
+One finder wave (`wf_89aa8df7-ac8`), four confirmed findings, all four fixed,
+all four mutation-tested. The thread joining them is not a subsystem — it is
+that each screen stated something as fact that the data underneath it did not
+support: a pack claiming to be newer than it was, a card claiming a top the
+scrollbar could not reach, a rating claiming a review date the database had
+refused, and a ring claiming nothing had been studied today while the flame
+beside it said the opposite.
+
+### What shipped
+
+1. **/try re-dated the pack on every visit.** `savedAt` means *when the visitor
+   made this pack*; `readPendingPack` compares it against the account's
+   creation time so a pack made before the account existed is never handed
+   over. But /try re-stashes what it restored, so every reload rewrote the key
+   with `Date.now()` and slid the pack past an account that already existed —
+   the confirmation link opened in a new tab, the redirect that fell back to
+   `/`, the signup finished later. `stampFor` inherits the stamp when the
+   browser holds the same cards and starts a new one when it doesn't. **Fixed
+   in the module, not at the call site**, which is what also covers the
+   cap-refusal restore in `app/try/page.tsx` — the finder had only seen one of
+   the two re-stamp sites.
+2. **The card body could not scroll to its own top.** `justify-content: center`
+   on an overflowing column puts the first line above the scroll origin, and
+   `scrollTop` cannot go negative. **Measured, not reasoned: 39px unreachable
+   in Chromium.** The `min-h-full` inner-wrapper fix I preferred measured the
+   same 39px — the inner flex item just shrinks. `justify-center-safe`
+   (Tailwind 4.3 → `justify-content: safe center`) measures 0 at both ends, and
+   an old browser that drops the keyword top-aligns, which is the same answer.
+   Recall mode had it too.
+3. **A refused rating still promised a date.** `rateCard` wrote the optimistic
+   row with `next_review` set even when `saveCardRating` returned an error, and
+   the session summary reads that array back to draw a "next review" line. The
+   row still goes in — the card should leave this sitting's queue either way —
+   it just carries no promise.
+4. **The ring read 0/10 beside a lit flame.** `reviewedToday` is browser-local;
+   the flame reads the server's `todayOnRecord`. Study at lunch on the phone,
+   open the laptop at night, and one screen says both that today is done and
+   that today has not started — and the ring is the half that decides whether
+   the student sits back down. `dayDoneElsewhere` is the narrow case where they
+   can only disagree (server says done, this browser counted nothing, queue
+   whole, nothing scheduled today); then the ring fills and prints a tick.
+
+### Lessons
+
+1. **Measure the CSS question in a browser.** The wrapper fix was the one I
+   believed in and it was wrong by exactly as much as the bug. A throwaway
+   three-box probe served over `python3 -m http.server` settled it in a minute.
+   (A `file://` tab refuses `javascript_tool` — serve the scratchpad instead.)
+2. **A fix placed in the module beats the same fix at the call site** when the
+   invariant belongs to the data. Finding #1 named one caller; the module-level
+   version covered a second one nobody had looked at and every future one.
+3. **Mutation-test the assertion, not just the code.** Two mutants survived the
+   first anti-leak test because it used accounts 30 days old and 30 seconds in
+   the future — neither can tell an inherited stamp from a fresh one. Dating
+   the account *between* the two packs is what made the test able to fail.
+4. **Verify the built CSS, not the class name.** `justify-center-safe` only
+   helps if Lightning CSS emits it; `.justify-center-safe{justify-content:safe
+   center}` is in the shipped chunk. Session 11's lesson, re-earned cheaply.
+5. **A Turbopack cache can fail a build that nothing broke.** `npm run build`
+   died with twelve `next/font/google queries have exactly one entry` errors
+   while the network was fine and no font code had changed; `rm -rf .next` and
+   the same tree compiled 81/81. Clear the cache before believing a build error
+   that names a file you did not touch.
+
+### Still open
+
+- `REMINDER_ACTIVATION_WITHIN_DAYS` is built but unset in production. Dry-run
+  with `?preview=1` first — that is read-only; curling the cron without it
+  sends real mail.
+- The Lemon Squeezy seller tax form (W-8BEN/W-9) still blocks every payout, and
+  is owner-only under any instruction.
+- Subscription 2483027 may still be billing the owner $7.99/mo on his school
+  account.
