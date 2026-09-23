@@ -585,8 +585,8 @@ const fr: Dictionary = {
     goToDashboard: "Aller au tableau de bord",
     invitedToStudy: "Vous avez été invité à étudier",
     meta: {
-      one: "{count} carte · guide de révision · quiz IA inclus",
-      other: "{count} cartes · guide de révision · quiz IA inclus",
+      one: "{count} carte · quiz IA inclus",
+      other: "{count} cartes · quiz IA inclus",
     },
     previewCount: {
       one: "La première carte",
@@ -596,7 +596,7 @@ const fr: Dictionary = {
       one: "et {count} carte de plus",
       other: "et {count} cartes de plus",
     },
-    previewRest: "Rejoindre vous donne le paquet entier : guide de révision, quiz IA et votre propre progression, suivie séparément.",
+    previewRest: "Rejoindre vous donne le paquet entier : toutes les cartes, le quiz IA et votre propre progression, suivie séparément.",
     ownPack: "C’est votre propre paquet",
     openPack: "Ouvrir le paquet →",
     alreadyAccess: "Vous avez déjà accès à ce paquet",

@@ -782,8 +782,8 @@ const en = {
     goToDashboard: "Go to dashboard",
     invitedToStudy: "You’ve been invited to study",
     meta: {
-      one: "{count} flashcard · study guide · AI quiz included",
-      other: "{count} flashcards · study guide · AI quiz included",
+      one: "{count} flashcard · AI quiz included",
+      other: "{count} flashcards · AI quiz included",
     },
     previewCount: {
       one: "The first card",
@@ -793,7 +793,7 @@ const en = {
       one: "and {count} more card",
       other: "and {count} more cards",
     },
-    previewRest: "Joining gives you the whole pack — study guide, AI quiz, and your own progress, tracked separately.",
+    previewRest: "Joining gives you the whole pack — every card, the AI quiz, and your own progress, tracked separately.",
     ownPack: "This is your own pack",
     openPack: "Open pack →",
     alreadyAccess: "You already have access to this pack",

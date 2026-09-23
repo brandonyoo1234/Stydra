@@ -643,7 +643,7 @@ const ko: Dictionary = {
     goToDashboard: "대시보드로 가기",
     invitedToStudy: "함께 공부하자는 초대를 받았습니다",
     meta: {
-      other: "플래시카드 {count}장 · 학습 가이드 · AI 퀴즈 포함",
+      other: "플래시카드 {count}장 · AI 퀴즈 포함",
     },
     previewCount: {
       other: "처음 {count}장",
@@ -651,7 +651,7 @@ const ko: Dictionary = {
     previewMore: {
       other: "그 밖에 {count}장 더",
     },
-    previewRest: "참여하면 학습 가이드, AI 퀴즈, 따로 기록되는 나만의 진행 상황까지 팩 전체를 쓸 수 있습니다.",
+    previewRest: "참여하면 카드 전체, AI 퀴즈, 따로 기록되는 나만의 진행 상황까지 팩 전체를 쓸 수 있습니다.",
     ownPack: "내가 만든 팩입니다",
     openPack: "팩 열기 →",
     alreadyAccess: "이미 이 팩을 이용할 수 있습니다",

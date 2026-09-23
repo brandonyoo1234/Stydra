@@ -105,6 +105,44 @@ const freeCopy = (locale: Locale): [string, string][] => {
   return rows;
 };
 
+/**
+ * The same question asked of the invite screen.
+ *
+ * `/invite/<token>` is the first Stydra screen a friend of a user ever sees,
+ * and it made the identical promise /try had already lost: "{count} flashcards
+ * · study guide · AI quiz included" over the card preview, and "Joining gives
+ * you the whole pack — study guide, AI quiz…" under it. Both unconditional.
+ *
+ * The route cannot qualify them even if it wanted to: `PACK_COLUMNS.render` in
+ * app/api/invite/[token]/route.ts selects `title, flashcards, user_id` and
+ * never reads `study_guide`. And cards-only packs are the normal kind on this
+ * path — a pack made at /try, or someone else's shared pack saved to the
+ * library, is written with `study_guide: []`, which is why app/pack/[id] draws
+ * a whole panel for that shape. So the classmate signed up for a study guide
+ * and landed on a pack that has none.
+ *
+ * The quiz half stays: the quiz link on the pack screen is unconditional, and
+ * `PLAN_UNMETERED.free` lists quizzes. Only the guide was the lie.
+ */
+const invitePromises = (locale: Locale): [string, string][] => {
+  const t = DICTS[locale].invite;
+  assert.ok(t, `${locale}: invite is missing entirely`);
+  const rows: [string, string][] = [];
+  const meta = t.meta;
+  assert.ok(meta, `${locale}: invite.meta is missing`);
+  // `one` is absent in the languages without a plural form, and that is a
+  // shape rather than a gap — `other` is the one every locale has.
+  for (const form of ["one", "other"] as const) {
+    const text: string | undefined = meta[form];
+    if (form === "other") assert.equal(typeof text, "string", `${locale}: invite.meta.other is missing`);
+    if (typeof text === "string") rows.push([`invite.meta.${form}`, text]);
+  }
+  const rest: string | undefined = t.previewRest;
+  assert.equal(typeof rest, "string", `${locale}: invite.previewRest is missing`);
+  rows.push(["invite.previewRest", rest as string]);
+  return rows;
+};
+
 test("the contract still has paid features for this test to look for", () => {
   // A substring, because the contract's own wording is a sentence rather than
   // a name — "deep dives" today, and the row would still be a paid feature if
@@ -181,7 +219,11 @@ const GUIDE_WORDS: Record<Locale, readonly string[]> = {
   de: ["Lernleitfaden"],
   es: ["guía de estudio"],
   fr: ["guide d'étude", "guide de révision"],
-  hi: ["स्टडी गाइड"],
+  // Two names for one feature: /try's copy says स्टडी गाइड, the invite copy
+  // said अध्ययन गाइड. A list with only the first reads the second as no
+  // promise at all, which is how the invite screen kept its for eleven
+  // months after /try lost it.
+  hi: ["स्टडी गाइड", "अध्ययन गाइड"],
   ja: ["学習ガイド"],
   ko: ["학습 가이드"],
   pt: ["guia de estudo"],
@@ -211,15 +253,18 @@ test("GUIDE_WORDS names the words these dictionaries actually use", () => {
 });
 
 for (const locale of LOCALES) {
-  test(`/try's save copy doesn't promise a guide the saved pack won't have — ${locale}`, () => {
-    for (const [key, text] of freeCopy(locale)) {
+  test(`no screen promises a guide the saved pack won't have — ${locale}`, () => {
+    // Both asks, because both are made to someone who has not signed up yet
+    // and both are answered by the same cards-only pack.
+    for (const [key, text] of [...freeCopy(locale), ...invitePromises(locale)]) {
       const haystack = text.toLowerCase();
       for (const word of GUIDE_WORDS[locale]) {
         assert.ok(
           !haystack.includes(word.toLowerCase()),
           `${locale}: ${key} promises "${word}" on a pack that is saved with study_guide: [] ` +
             "(app/claim/page.tsx and app/try/page.tsx both write it empty, and nothing " +
-            "backfills it). Generate one at claim time, or don't name it in the ask.",
+            "backfills it; app/api/invite/[token]/route.ts does not even read the column). " +
+            "Generate one at claim time, or don't name it in the ask.",
         );
       }
     }

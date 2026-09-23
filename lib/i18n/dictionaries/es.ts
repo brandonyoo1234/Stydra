@@ -585,8 +585,8 @@ const es: Dictionary = {
     goToDashboard: "Ir al panel",
     invitedToStudy: "Te han invitado a estudiar",
     meta: {
-      one: "{count} tarjeta · guía de estudio · cuestionario con IA incluido",
-      other: "{count} tarjetas · guía de estudio · cuestionario con IA incluido",
+      one: "{count} tarjeta · cuestionario con IA incluido",
+      other: "{count} tarjetas · cuestionario con IA incluido",
     },
     previewCount: {
       one: "La primera tarjeta",
@@ -596,7 +596,7 @@ const es: Dictionary = {
       one: "y {count} tarjeta más",
       other: "y {count} tarjetas más",
     },
-    previewRest: "Al unirte obtienes el paquete entero: guía de estudio, cuestionario con IA y tu propio progreso, registrado por separado.",
+    previewRest: "Al unirte obtienes el paquete entero: todas las tarjetas, el cuestionario con IA y tu propio progreso, registrado por separado.",
     ownPack: "Este es tu propio paquete",
     openPack: "Abrir paquete →",
     alreadyAccess: "Ya tienes acceso a este paquete",
