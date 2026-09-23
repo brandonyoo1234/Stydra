@@ -69,6 +69,17 @@ import { downscalePhotos } from "@/lib/photo-downscale";
 
 
 /**
+ * Which offer this screen's price is, on both halves of shown→checkout.
+ *
+ * /upload and /pack were the only two price surfaces sending the impression
+ * and the click untagged, and they are the two with the most traffic. The
+ * other offers on this page carry their own labels — UpgradePrompt files
+ * "quota_prompt" and LastFreePack files "last_free_pack" — so this one names
+ * the inline "Pro would make {n} cards" line and nothing else.
+ */
+const SURFACE = "upload_offer";
+
+/**
  * How long a keystroke waits before it becomes a write. Long enough that typing
  * a sentence is one save rather than forty, short enough that by the time a
  * student has moved their hand to the next card it has already happened.
@@ -570,6 +581,7 @@ function UploadForm() {
   useFunnelOnce("upgrade_shown", offersUpgrade && !firstFreePack, {
     userId: userId ?? undefined,
     email: userEmail ?? undefined,
+    refusalCode: SURFACE,
   });
   /**
    * What the form will actually charge on the first payment, or null when no
@@ -1760,7 +1772,7 @@ function UploadForm() {
                         page holds no lifetime signal to key it off instead, so
                         the sentence goes rather than ships wrong. */}
                     {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
-                    <CheckoutLink plan="pro" userId={userId} email={userEmail}
+                    <CheckoutLink plan="pro" userId={userId} email={userEmail} surface={SURFACE}
                       className="relative tap underline underline-offset-4"
                       style={{ color: S.primary }}>
                       {/* The first payment, not the recurring one. The discount

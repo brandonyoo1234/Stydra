@@ -67,6 +67,19 @@ import {
  * The lock pill's tint: the same two values app/signed-in-home.tsx paints its
  * locked toolkit cards with, so the padlock means the same thing on both.
  */
+/**
+ * Which offer this screen's prices are, on both halves of shown→checkout.
+ *
+ * /pack and /upload are the two highest-volume price surfaces on the site and
+ * the only two that were sending both halves untagged — `recordCheckout` files
+ * the click's `surface` in `refusalCode`, and `upgrade_shown` files the
+ * impression's, so an untagged pair lands in the same bucket as every other
+ * untagged row and neither number can be read back. The one string the two
+ * halves share, for the same reason the other ten surfaces have one: see the
+ * `surface` prop in components/CheckoutLink.tsx.
+ */
+const SURFACE = "pack_offer";
+
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
@@ -172,7 +185,7 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
       <section ref={box} className={className ?? ""}>
         <p className="max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
           {t("pack.offer.proSizeLine", { free: PLAN_CARDS.free })}{" "}
-          <CheckoutLink plan="pro" userId={userId} email={email}
+          <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
             className="relative tap underline underline-offset-4" style={{ color: S.accent }}>
             {first ? t("pack.offer.ctaFirst", { first }) : t("pack.offer.cta", { price })}
           </CheckoutLink>
@@ -236,7 +249,7 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <CheckoutLink plan="pro" userId={userId} email={email}
+        <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
           className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
           {/* The first payment on both labels. The capped one keeps the count
               of cards this deck lost, which is what the reader is looking at;
@@ -2546,6 +2559,7 @@ function PackScreen({ id }: { id: string }) {
   useFunnelOnce("upgrade_shown", offerSeen, {
     userId: userId ?? undefined,
     email: userEmail ?? undefined,
+    refusalCode: SURFACE,
   });
 
   /**
