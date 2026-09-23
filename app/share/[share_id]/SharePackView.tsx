@@ -91,16 +91,16 @@ function FlashcardItem({ question, answer }: Flashcard) {
     // reader reads the answer straight after the question and the card stops
     // being a flashcard at all.
     <button type="button" onClick={() => setFlipped((prev) => !prev)} aria-expanded={flipped}
-      className="h-48 w-full [perspective:1000px] text-left">
-      <div className={`relative h-full w-full rounded-xl transition-transform duration-base ease-out [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+      className="w-full [perspective:1000px] text-left">
+      <div className={`relative grid min-h-48 w-full rounded-xl transition-transform duration-base ease-out [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
         style={{ border: LINE }}>
-        <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden]"
+        <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>
           <span className="label">{t("pack.question")}</span>
           <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
           <span className="label">{t("pack.clickToReveal")}</span>
         </div>
-        <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+        <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
           style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
           <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
           <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>

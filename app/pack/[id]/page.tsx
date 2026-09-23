@@ -344,16 +344,16 @@ function FlashcardItem({
           screen reader reads the answer straight after the question and the
           card stops being a flashcard at all. */}
       <button type="button" onClick={() => setFlipped((p) => !p)} aria-expanded={flipped}
-        className="h-48 w-full [perspective:1000px] text-left">
-        <div className={`transition-transform duration-base ease-out relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+        className="w-full [perspective:1000px] text-left">
+        <div className={`transition-transform duration-base ease-out relative grid min-h-48 w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
           style={{ border: `1px solid ${S.border}` }}>
-          <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden]"
+          <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
             style={{ background: S.surface }}>
             <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
             <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
             <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
           </div>
-          <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
             <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
@@ -668,16 +668,16 @@ function StudyMode({
         ) : (
           <>
             <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
-              className="w-full max-w-xl h-56 sm:h-72 [perspective:1200px] text-left">
-              <div className={`transition-transform duration-base ease-out relative h-full w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+              className="w-full max-w-xl [perspective:1200px] text-left">
+              <div className={`transition-transform duration-base ease-out relative grid min-h-56 w-full rounded-xl sm:min-h-72 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
                 style={{ border: `1px solid ${S.border}` }}>
-                <div aria-hidden={flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-5 sm:p-8 [backface-visibility:hidden]"
+                <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-5 sm:p-8 [backface-visibility:hidden]"
                   style={{ background: S.surface }}>
                   <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
                   <p className="text-base sm:text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
                   <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.tapToFlip")}</span>
                 </div>
-                <div aria-hidden={!flipped} className="absolute inset-0 flex flex-col justify-between rounded-xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
                   <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
                   <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>

@@ -57,15 +57,15 @@ function FlipCard({ question, answer }: { question: string; answer: string }) {
       type="button"
       onClick={() => setFlipped((prev) => !prev)}
       aria-expanded={flipped}
-      className="h-52 w-full [perspective:1000px] text-left"
+      className="w-full [perspective:1000px] text-left"
     >
       <div
-        className={`relative h-full w-full rounded-xl transition-transform duration-base ease-out [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+        className={`relative grid min-h-52 w-full rounded-xl transition-transform duration-base ease-out [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
         style={{ border: `1px solid ${S.border}` }}
       >
         <div
           aria-hidden={flipped}
-          className="absolute inset-0 flex flex-col justify-between rounded-xl p-5 [backface-visibility:hidden]"
+          className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-5 [backface-visibility:hidden]"
           style={{ background: S.surface }}
         >
           <span className="label">{t("pack.question")}</span>
@@ -74,7 +74,7 @@ function FlipCard({ question, answer }: { question: string; answer: string }) {
         </div>
         <div
           aria-hidden={!flipped}
-          className="absolute inset-0 flex flex-col justify-between rounded-xl p-5 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-5 [backface-visibility:hidden] [transform:rotateY(180deg)]"
           style={{
             background: "color-mix(in srgb, var(--primary) 10%, transparent)",
             border: "1px solid color-mix(in srgb, var(--primary) 35%, transparent)",
