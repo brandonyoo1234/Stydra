@@ -108,8 +108,8 @@ const SCROLLS = /overflow-(?:x-|y-)?auto|overflow(?:X|Y)?\s*:\s*"?auto/;
 /**
  * The scroll containers that do not need a `tabIndex` of their own, and why.
  *
- * One entry, and the reason is the rule rather than an exception to it: a
- * container whose own children are focusable is already keyboard-scrollable,
+ * Each reason is the rule rather than an exception to it: a container whose
+ * own children are focusable is already keyboard-scrollable,
  * because moving focus to a child scrolls it into view. Matched on a substring
  * of the opening tag, and every entry has to match something — a stale
  * exemption is how a list like this stops describing the app.
@@ -117,10 +117,20 @@ const SCROLLS = /overflow-(?:x-|y-)?auto|overflow(?:X|Y)?\s*:\s*"?auto/;
 const KEYBOARD_EXEMPT: { file: string; marks: string; why: string }[] = [
   {
     file: "app/pack/[id]/page.tsx",
-    marks: "flex flex-1 flex-col items-center justify-center px-4 sm:px-6 py-8 overflow-y-auto",
+    marks: "flex flex-1 flex-col items-center justify-center-safe px-4 sm:px-6 py-8 overflow-y-auto",
     why:
       "The recall screen's body. What scrolls here is the screen itself, and it holds the " +
       "answer box and the rating buttons — tabbing through those is what scrolls it.",
+  },
+  {
+    file: "app/pack/[id]/page.tsx",
+    marks:
+      "flex flex-1 flex-col items-center justify-center-safe px-4 sm:px-6 gap-5 sm:gap-6 " +
+      "overflow-y-auto",
+    why:
+      "The study screen's body — the same box as the recall one above, holding the flashcard " +
+      "and the Hard/Medium/Easy row, and on the way out a summary with Study again, Done and " +
+      "the offer's checkout link. Tabbing to any of those is what scrolls it.",
   },
   {
     file: "app/voice-tutor/page.tsx",
@@ -171,6 +181,52 @@ test("every scroll container can be scrolled from a keyboard", () => {
         "Delete the entry, or fix the marks it matches on.",
     );
   }
+});
+
+/**
+ * `justify-center` on a box that scrolls, which is a scrollbar that cannot
+ * reach the beginning.
+ *
+ * Centring distributes the overflow to both ends, and `scrollTop` cannot go
+ * negative, so whatever is pushed above the top edge is unreachable by any
+ * gesture — the box grows a scrollbar and still hides the first thing in it.
+ * Measured in Chromium: a session summary 77px too tall for a 543px overlay
+ * put 39px of its own heading out of reach, and only the other 39px scrolled.
+ *
+ * `justify-center-safe` is `justify-content: safe center` — centred while the
+ * content fits, aligned to the start the moment it doesn't. A browser too old
+ * for the keyword drops the declaration and top-aligns, which is the same
+ * answer. There is no case where the unsafe one is what a scrolling box wants.
+ */
+test("a scrolling box that centres its content centres it safely", () => {
+  const offenders: string[] = [];
+
+  for (const [rel, raw] of sources()) {
+    if (!rel.endsWith(".tsx")) continue;
+    const code = withoutComments(raw);
+    const seen = new Set<string>();
+
+    for (let i = 0; i < code.length; i++) {
+      if (code[i] !== "<" || !/[A-Za-z]/.test(code[i + 1] ?? "")) continue;
+      const opening = tag(code, i);
+      i += opening.length - 1;
+      if (!SCROLLS.test(opening) || seen.has(opening)) continue;
+      seen.add(opening);
+
+      // The cross axis is centred by `items-center` and overflows sideways,
+      // which is a different box with a different fix; this is the main axis.
+      if (/justify-center(?!-safe)/.test(opening)) {
+        offenders.push(`${rel}: ${opening.replace(/\s+/g, " ").slice(0, 120)}`);
+      }
+    }
+  }
+
+  assert.deepEqual(
+    offenders,
+    [],
+    "These boxes scroll and centre unsafely, so the top of what they hold cannot be " +
+      "scrolled to. Use `justify-center-safe`:\n" + offenders.join("\n"),
+  );
 });
 
 test("every table scrolls inside its own box, and says what it is", () => {

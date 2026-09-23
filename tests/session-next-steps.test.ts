@@ -48,6 +48,31 @@ test("a deck nothing has scheduled says nothing", () => {
   assert.equal(nextReview([{ card_index: 0 }], TODAY), null);
 });
 
+test("a rating the database refused schedules nothing", () => {
+  // The rule above, on the screen that actually renders the block. The helper
+  // is pure and was always right; what fed it was not. `rateCard` applies a
+  // refused rating to local state on purpose — interrupting a session over a
+  // failed write is worse than a stale count — and that optimistic row used to
+  // carry the date too, so a session whose every write was refused still ended
+  // on "6 cards come back Thursday" with a calendar button under it. On a pack
+  // with no prior ratings the refused write was what drew the line at all.
+  //
+  // Read out of the source because nothing else can see it: the value is built
+  // inside a closure in an event handler, and the only way to reach it at
+  // runtime is a signed-in pack page with a database that says no.
+  const setter = PAGE.slice(PAGE.indexOf("const { error, created } = await saveCardRating("));
+  const row = setter.slice(0, setter.indexOf("incrementReviewedToday"));
+
+  assert.match(
+    row,
+    /next_review: error \? undefined : nextReview/,
+    "the optimistic row carries a next_review the database never accepted, and " +
+      "SessionNextSteps reads that array straight back out",
+  );
+  // And the rest of the rating still lands, which is the half worth keeping.
+  assert.match(row, /card_index: cardIndex, ease, review_count: reviewCount/);
+});
+
 test("cards that are already overdue are waiting today, not last Tuesday", () => {
   const next = nextReview(
     [

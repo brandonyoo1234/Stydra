@@ -550,7 +550,29 @@ function StudyMode({
           style={{ width: `${deck.percent}%`, background: S.primary }} />
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 gap-5 sm:gap-6">
+      {/*
+        Scrolls, and centres the safe way — both halves of that are load-bearing.
+
+        `flex-1` on its own leaves this box at `min-height: auto`, so content
+        taller than the overlay grows past the bottom of a `fixed inset-0`
+        parent, which is not part of the document's scrollable area: there is
+        nothing left to scroll. On a 375x600 in-app webview the summary's tally
+        and its two buttons fit and SessionNextSteps does not — its push opt-in
+        and install hint are drawn off the bottom — and for a free owner
+        finishing a ten-card pack the entire ProOffer goes with them, checkout
+        button included. That is the screen 25 of the first 37 accounts were
+        last on. `overflow-y-auto` is what takes the automatic minimum size to
+        0, which is the whole fix.
+
+        `justify-center-safe` is the other half. Plain `justify-center` on an
+        overflowing column pushes content off the TOP as well, and `scrollTop`
+        cannot go negative — 39px of a session summary measured unreachable in
+        Chromium that way, which is the same defect wearing a scrollbar. `safe`
+        aligns to the start as soon as the content stops fitting; a browser that
+        doesn't know the keyword drops the declaration and top-aligns, which is
+        the same answer.
+      */}
+      <div className="flex flex-1 flex-col items-center justify-center-safe px-4 sm:px-6 gap-5 sm:gap-6 overflow-y-auto">
         {showSummary ? (
           /* ── Session summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
@@ -924,7 +946,7 @@ function RecallMode({
           style={{ width: `${((current + (result ? 1 : 0)) / total) * 100}%`, background: S.primary }} />
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-4 sm:px-6 py-8 overflow-y-auto">
+      <div className="flex flex-1 flex-col items-center justify-center-safe px-4 sm:px-6 py-8 overflow-y-auto">
         {showSummary ? (
           /* ── Recall summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
@@ -1837,9 +1859,31 @@ function PackScreen({ id }: { id: string }) {
     // on a measurement. See lib/first-study.ts.
     else void trackFirstStudy(supabase, userId, created);
 
+    // The date is the one part of the rating that does not survive a refused
+    // write, and it is dropped on purpose.
+    //
+    // The tally, the three rating counts and "Last rated" are this session's
+    // own record of what the student did, and they stay — that is what the
+    // paragraph above is protecting. A `next_review` is a different kind of
+    // claim: it is read straight back out of this array by the summary, which
+    // draws "6 cards come back Thursday" and an Add-to-Google-Calendar button
+    // beside it. On a pack with no prior ratings the refused write is what
+    // *creates* that line, because `nextReview([])` is null and nothing is
+    // drawn until a row appears. The student sets a reminder, comes back on
+    // Thursday, and nothing is due — the scheduler never heard about it.
+    //
+    // `undefined` is the shape `lib/next-review.ts` already reads as
+    // unscheduled, so the line and the calendar link simply don't render, and
+    // the card stops counting as due for the rest of the session — which is
+    // what the database actually holds. The next load re-reads the real rows.
+    // components/ReviewSession.tsx has always worked this way: its date comes
+    // from `landed`, which only the success branch appends to.
     setCardProgress((prev) => {
       const filtered = prev.filter((p) => p.card_index !== cardIndex);
-      return [...filtered, { card_index: cardIndex, ease, review_count: reviewCount, next_review: nextReview }];
+      return [...filtered, {
+        card_index: cardIndex, ease, review_count: reviewCount,
+        next_review: error ? undefined : nextReview,
+      }];
     });
 
     incrementReviewedToday(userId);
