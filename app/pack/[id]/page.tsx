@@ -1817,6 +1817,38 @@ function PackScreen({ id }: { id: string }) {
       `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
   }, [loading, packId, title, flashcards, cardProgress]);
 
+  // ── Whose pack this is, as the link that opened it said (?sample=1) ──
+  /**
+   * The ready-made pack is a real `packs` row owned by the account that
+   * pressed the button, so every ownership test on this screen says yes to it
+   * — and for the share prompt below that is the wrong answer. That card is
+   * the only unsolicited share in the signed-in product, it is asked once per
+   * account ever, and it latches on either answer. Firing it on a canned
+   * biology deck spends the account's one ask on material the student did not
+   * write: dismiss and they are never asked about the pack they go on to
+   * build, share and a classmate gets a link to our sample.
+   *
+   * components/DemoPackOffer says so on the link rather than leaving this
+   * screen to guess. Not off a stored mark — the webview three quarters of
+   * this traffic arrives in answers a partitioned store with null instead of
+   * throwing, so "no first-pack mark" would read as "not theirs" for every
+   * returning student on a second device, and the prompt would be suppressed
+   * for exactly the people it is for. And this screen is required to keep no
+   * browser storage of its own besides: tests/study-plan-store.test.ts reads
+   * this file raw, naming either store here is what it looks for.
+   *
+   * Sticky, and unlike `?study=1` not spent: the param stays in the address
+   * bar so a refresh of the sample is still the sample. An effect rather than
+   * a render-time read, for the reason the study effect gives — `window` has
+   * no value during render — and the card cannot draw before this has run,
+   * because it needs a pack that is still being fetched.
+   */
+  const [fromSample, setFromSample] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
+    setFromSample(new URLSearchParams(window.location.search).has("sample"));
+  }, []);
+
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
     if (!pack) return;
@@ -3023,7 +3055,7 @@ function PackScreen({ id }: { id: string }) {
                 this would be a card asking for something already done. Owner
                 only, because the write behind it matches on `user_id` — a
                 collaborator pressing it would get a banner, not a link. */}
-            {!editMode && isOwner && !shareUrl && (
+            {!editMode && isOwner && !shareUrl && !fromSample && (
               <SharePromptCard userId={userId} busy={sharing} onShare={sharePack} />
             )}
 

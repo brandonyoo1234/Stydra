@@ -57,12 +57,45 @@ test("a share sheet that was cancelled is not a copy", () => {
 test("the card is drawn where there is something to send, by someone who can send it", () => {
   assert.match(
     PAGE,
-    /\{!editMode && isOwner && !shareUrl && \(\s*<SharePromptCard userId=\{userId\} busy=\{sharing\} onShare=\{sharePack\} \/>/,
+    /\{!editMode && isOwner && !shareUrl && !fromSample && \(\s*<SharePromptCard userId=\{userId\} busy=\{sharing\} onShare=\{sharePack\} \/>/,
   );
   // One card, one place. The session summaries end with the next review date
   // and a calendar link now; a third thing to press there is the wall of
   // widgets they were written instead of.
   assert.equal(PAGE.match(/<SharePromptCard/g)?.length, 1);
+});
+
+test("the one ask an account gets is not spent on the pack we wrote for them", () => {
+  // `isOwner` is true of the ready-made pack — it is a real row inserted under
+  // the student's own user_id — so the card fired on it, and the card latches
+  // on either answer. Dismissed there, the student is never asked about the
+  // pack they actually write; shared there, a classmate is sent our sample.
+  // Half of all accounts reach that screen straight off the last page of
+  // signup, so this was the common case, not the edge.
+  const OFFER = withoutComments(src("components/DemoPackOffer.tsx"));
+  const marker = /router\.push\(`\/pack\/\$\{data\.id\}\?[^`]*\bsample=1\b[^`]*`\)/;
+  assert.match(OFFER, marker, "the ready-made pack is opened without telling the pack screen whose it is");
+
+  // Read off the address bar, not off a storage latch. lib/first-pack.ts says
+  // what goes wrong with the latch in its own words: an in-app webview with
+  // storage partitioned or refused answers every read with null. That is three
+  // quarters of this traffic and a returning student on a second device, and a
+  // gate that wants proof of a first pack would read all of them as "not
+  // theirs" and suppress the product's only unsolicited share for good.
+  const read = /set(\w+)\(new URLSearchParams\(window\.location\.search\)\.has\("sample"\)\)/.exec(PAGE);
+  assert.ok(read, "the pack screen never reads the sample marker the link carries");
+  const held = new RegExp(`const \\[(\\w+), set${read[1]}\\] = useState`).exec(PAGE);
+  assert.ok(held, `set${read[1]} writes to somewhere this page never reads`);
+  assert.match(PAGE, new RegExp(`!${held[1]} && \\(\\s*<SharePromptCard`),
+    "the marker is read and the card is drawn anyway");
+  assert.doesNotMatch(PAGE, /FIRST_PACK_KEY/, "the gate reaches for a localStorage latch that a webview answers with null");
+
+  // And it is the card alone that the marker silences. The header's Share and
+  // the panel's are ordinary controls a student pressed on purpose; refusing
+  // those on the sample would make the one pack a new account is certain to
+  // open the one pack it cannot send.
+  assert.equal(PAGE.match(new RegExp(`!${held[1]}`, "g"))?.length, 1,
+    "the sample marker now suppresses more than the unsolicited card");
 });
 
 test("the sheet outlives the card that introduced it", () => {

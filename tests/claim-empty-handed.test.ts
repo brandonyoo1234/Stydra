@@ -188,5 +188,10 @@ test("the empty form they land on is not the whole of what they're offered", () 
   assert.match(notice[1], /<DemoPackOffer /, "the notice explains and offers nothing");
   const offer = withoutComments(src("components/DemoPackOffer.tsx"));
   assert.match(offer, /from\("packs"\)\s*\.insert\(/, "the offer no longer writes a pack");
-  assert.match(offer, /router\.push\(`\/pack\/\$\{data\.id\}`\)/, "the pack it writes is never opened");
+  // Anything may follow the id, for the reason given in the test above: which
+  // pack the offer opens is this file's claim, and what the link carries —
+  // `?study=1` to deal the deck, `?sample=1` so the pack screen knows the deck
+  // is ours — is asserted where those parameters are defined, in
+  // tests/first-card.test.ts and tests/share-prompt.test.ts.
+  assert.match(offer, /router\.push\(`\/pack\/\$\{data\.id\}[^`]*`\)/, "the pack it writes is never opened");
 });

@@ -74,6 +74,13 @@ const BUILDS: { file: string; id: string; why: string }[] = [
   // may: the same insert, and for a long time the only one of the six that
   // landed on an overview page.
   { file: "app/try/page.tsx", id: "data.id", why: "the pack a signed-in student saved from the demo" },
+  // The ready-made one, off the last screen of signup and off the notice a
+  // claim with nothing to claim lands on. Aimed squarely at the account that
+  // has never built anything, which makes it the one entry here where the
+  // overview is not merely a worse destination but the end of the loop: no
+  // card rated, no `card_progress`, no SessionNextSteps, and `noPackNudge`
+  // drops the account from the reminder cron for having no progress at all.
+  { file: "components/DemoPackOffer.tsx", id: "data.id", why: "the ready-made pack a new account just opened" },
 ];
 
 for (const { file, id, why } of BUILDS) {

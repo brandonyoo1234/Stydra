@@ -73,7 +73,28 @@ export function DemoPackOffer({ userId }: { userId: string | null }) {
         setFailed(true);
         return;
       }
-      router.push(`/pack/${data.id}`);
+      // Into the cards, and marked as the sample it is.
+      //
+      // `?study=1` because this is the one flow built for an account that has
+      // never made anything: the overview is a page *about* a pack, and the
+      // student who lands there rates nothing, so no `card_progress` row is
+      // written, so components/SessionNextSteps — the only screen in the
+      // product that names a day to come back on, offers the calendar link and
+      // raises the push prompt — never draws, and `noPackNudge` then leaves the
+      // account out of the reminder cron entirely. Half of all accounts arrive
+      // through this button; they were being sent to the one destination that
+      // ends the loop on arrival.
+      //
+      // `?sample=1` because the pack is ours, not theirs. The share prompt on
+      // the pack screen is asked once per account ever and latches on either
+      // answer, and with this row being the first pack the account owns it was
+      // firing here — retiring the product's only unsolicited share on a canned
+      // biology deck the student did not write, before they have written one.
+      // A marker on the link rather than a look at localStorage: the webview
+      // this funnel actually runs in answers a partitioned store with null, not
+      // a throw, so "no first-pack mark" would read as "not theirs" for every
+      // returning student on a second device.
+      router.push(`/pack/${data.id}?study=1&sample=1`);
     } catch (e) {
       // A throw used to leave the button disabled with "Opening…" on it — and
       // on the last screen of signup that is the only thing to press, so the
