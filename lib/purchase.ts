@@ -3,9 +3,9 @@ import { readProfile } from "./profile";
 import { splitName } from "./capi";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { relayToMeta, type Fetcher } from "./capi";
-import { PRICE_USD } from "./plan";
+import { listPriceUsd } from "./plan";
 import { canonicalUrl } from "./public-pages";
-import { firstPaymentUsd, type PaidPlan } from "./checkout";
+import { firstPaymentUsd, type Billing, type PaidPlan } from "./checkout";
 
 /**
  * The purchase, reported from the only place that knows one happened.
@@ -304,6 +304,14 @@ export type PurchaseReport = {
    */
   amountUsd?: number | null;
   /**
+   * Which period the subscription bills on, when the caller worked it out.
+   *
+   * `plan` alone cannot say: a tier's monthly and yearly variants both map to
+   * the same plan, deliberately. Absent is monthly, which is every variant
+   * live today and the reading that understates rather than overstates.
+   */
+  billing?: Billing;
+  /**
    * The buyer's consent answer, out of the checkout's custom data.
    *
    * Absent means yes, for the reason `checkoutConsent` gives. Anything else
@@ -332,11 +340,17 @@ export type PurchaseReport = {
  * full price and is reported 30% low. That is a rarity being understated
  * instead of everybody being overstated, and understating ad performance is
  * the error that costs nothing but a little spend.
+ *
+ * The period is part of the list price and was not. `PRICE_USD[plan]` is the
+ * monthly figure, so a yearly Pro sale — $149.99, $104.99 after the code — was
+ * reported to Meta as $13.99, while components/CheckoutLink.tsx had already
+ * reported the InitiateCheckout for the same click at $104.99. The two events
+ * of one purchase are required to agree; see the note over `billingFor`.
  */
-export function settledUsd(report: Pick<PurchaseReport, "plan" | "amountUsd">): number {
+export function settledUsd(report: Pick<PurchaseReport, "plan" | "amountUsd" | "billing">): number {
   const stated = report.amountUsd;
   if (typeof stated === "number" && Number.isFinite(stated) && stated > 0) return stated;
-  return firstPaymentUsd(PRICE_USD[report.plan]);
+  return firstPaymentUsd(listPriceUsd(report.plan, report.billing ?? "monthly"));
 }
 
 /**

@@ -10,6 +10,7 @@
 // identical unions in two files is one rename away from disagreeing.
 export type { Plan } from "@/lib/plan";
 import type { Plan } from "@/lib/plan";
+import type { Billing } from "@/lib/checkout";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages, PAGE_SIZE } from "@/lib/paged";
 
@@ -83,6 +84,31 @@ export function planFromVariantId(
   if (variantIds(env.LS_VARIANT_MAX).includes(id)) return "max";
   if (variantIds(env.LS_VARIANT_PRO).includes(id)) return "pro";
   return null;
+}
+
+/**
+ * Which period the variant this event names is billed on.
+ *
+ * `planFromVariantId` above folds a tier's monthly and yearly variants into one
+ * plan on purpose — the tier is what the app gates on, and a yearly Pro is a
+ * Pro. The price is not: yearly Pro is $149.99 against monthly's $19.99, and
+ * `settledUsd` was reporting every sale at the monthly figure because the plan
+ * was the only thing the report carried. That understates a yearly sale to Meta
+ * by an order of magnitude, on the one event the optimiser weights by value.
+ *
+ * LS_VARIANT_PRO_YEARLY is the subset of LS_VARIANT_PRO that bills annually.
+ * Unset, or an id that isn't in it, is monthly — the period every variant is on
+ * today, and the one that understates rather than overstates when the env has
+ * not caught up with a new variant.
+ */
+export function billingFromVariantId(
+  variantId: unknown,
+  env: Record<string, string | undefined> = process.env
+): Billing {
+  if (typeof variantId !== "number" && typeof variantId !== "string") return "monthly";
+  const id = String(variantId).trim();
+  if (!id) return "monthly";
+  return variantIds(env.LS_VARIANT_PRO_YEARLY).includes(id) ? "yearly" : "monthly";
 }
 
 /**

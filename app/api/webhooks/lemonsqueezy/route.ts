@@ -4,6 +4,7 @@ import { adminClient } from "@/lib/supabase-admin";
 import { saveProfile, saveProfileIfNewer } from "@/lib/profile";
 import {
   findUserIdByEmail,
+  billingFromVariantId,
   planForSubscriptionEvent,
   subscriptionRefFor,
   subscriptionUpdatedAt,
@@ -49,6 +50,50 @@ import { checkoutConsent, checkoutUserAgent, metaCookies, reportPurchase, report
  * come from the subscription that granted the plan it is lowering. See
  * db/plan-subscription.sql.
  */
+
+/**
+ * Keep a freshly signed portal URL from a delivery that changes no plan.
+ *
+ * The URL Lemon Squeezy signs is good for about a day and the stored copy is
+ * only ever replaced by an applied plan change, so between subscription events
+ * the saved link is expired and every "Manage subscription" on the site falls
+ * back to the my-orders lookup form. Every delivery carries a new one; this
+ * takes the ones the plan path would have dropped.
+ *
+ * Deliberately `saveProfile` and not `saveProfileIfNewer`: the latter stamps
+ * `plan_updated_at`, and a portal refresh is not a plan change — stamping it
+ * would make a later real plan event fail its own out-of-order guard.
+ *
+ * Answers whether it wrote. Never throws and never reports failure upward: the
+ * caller's delivery succeeded, and a Lemon Squeezy retry storm over a link
+ * refresh would be worse than the stale link.
+ */
+async function keepPortalUrl(
+  event: string,
+  claimedId: string | undefined,
+  buyerEmail: string | undefined,
+  portalUrl: string | null,
+): Promise<boolean> {
+  if (!portalUrl) return false;
+  const admin = adminClient("ls-webhook");
+  if (!admin) return false;
+
+  let userId = isUuid(claimedId) ? claimedId : null;
+  if (!userId) {
+    const found = await findUserIdByEmail(admin, buyerEmail);
+    // A half-read user list can't rule an account out, and there is nothing
+    // here worth a retry either way.
+    if (!found.complete || !found.userId) return false;
+    userId = found.userId;
+  }
+
+  const { error } = await saveProfile(admin, userId, { customer_portal_url: portalUrl });
+  if (error) {
+    console.warn(`[ls-webhook] ${event}: kept the plan but couldn't refresh the portal URL — ${error.message}`);
+    return false;
+  }
+  return true;
+}
 
 export async function POST(req: Request) {
   const secret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET;
@@ -142,7 +187,20 @@ export async function POST(req: Request) {
 
   if (decision.kind === "keep") {
     console.log(`[ls-webhook] ${event}: no plan change — ${decision.reason}`);
-    return NextResponse.json({ ok: true, noChange: true, event, status });
+    // The plan is staying put, but the delivery still carried a freshly signed
+    // portal URL, and the stored one is signed for about a day. Returning here
+    // without keeping it was throwing away the only link that works.
+    //
+    // It mattered most at the worst moment: a cancellation arrives as a `keep`
+    // (the plan runs to the end of the period), so the one event that makes
+    // someone want the billing page is the one event that used to leave them
+    // with the my-orders lookup form. Same for every payment_success in a
+    // month where the plan doesn't move.
+    //
+    // Nothing below depends on this and a failed write is cosmetic, so it
+    // never turns a 200 into a retry.
+    const kept = await keepPortalUrl(event, claimedId, payload.data?.attributes?.user_email, portalUrl);
+    return NextResponse.json({ ok: true, noChange: true, event, status, ...(kept ? { portalRefreshed: true } : {}) });
   }
 
   const newPlan = decision.plan;
@@ -270,6 +328,11 @@ export async function POST(req: Request) {
         userId,
         email: payload.data?.attributes?.user_email ?? null,
         plan: newPlan,
+        // The tier does not carry the price. A yearly Pro variant maps to the
+        // same plan as a monthly one, and $149.99 was being reported as the
+        // monthly list price — an order of magnitude under what the checkout
+        // had already told Meta the same click was worth.
+        billing: billingFromVariantId(variantId),
         subscriptionId: subscription ?? userId,
         eventName: event,
         fbp: cookies.fbp,
