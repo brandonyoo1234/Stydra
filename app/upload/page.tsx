@@ -464,6 +464,16 @@ function UploadForm() {
    * `t()` at render and follow a language change like everything else.
    */
   const [truncated, setTruncated] = useState(false);
+  /**
+   * That this is the first pack this account has ever generated.
+   *
+   * The server's answer, off the response header, not a guess made here. It is
+   * a lifetime fact — `isFirstFreePack` counts generate rows ever — and this
+   * page has no way to reach it: `usage` is the calendar-month meter, reset at
+   * midnight UTC on the 1st, and the card count on screen is the model's
+   * opinion of the source material.
+   */
+  const [firstEverPack, setFirstEverPack] = useState(false);
   // Which quota (if any) the last error was about. Kept separate from `error`
   // so the upgrade CTAs never depend on matching English message text — that
   // broke the moment the message became translatable.
@@ -564,16 +574,23 @@ function UploadForm() {
   /**
    * That the pack on screen is the one a new free account gets at Pro's size —
    * `isFirstFreePack` in lib/rate-limit.ts, which is the only way a free pack
-   * comes out over the free ceiling. The card count above is the answer; no
-   * second read is needed to know which pack this is.
+   * comes out over the free ceiling.
    *
    * It is the first screen of first success, and what it used to say there was
    * that the next pack makes 60% fewer cards. True, and the wrong screen for
    * it: the student has not yet studied a single card, so it is the app's
    * answer to "is this worth coming back to" given before there is any
    * evidence. The sentence moves one pack later — see the banner below.
+   *
+   * `firstEverPack` and not `flashcards.length > PLAN_CARDS.free`. That read
+   * the model's opinion of the source material as a fact about the account:
+   * the reverse-trial pack is built at Pro's *ceiling*, not to it, so a real
+   * first pack written from half a page of notes comes out under the free
+   * limit — and got the price instead of the sentence, on the first screen
+   * that ever worked for them, while also landing in the `upgrade_shown`
+   * denominator as an offer nobody was made.
    */
-  const firstFreePack = offersUpgrade && flashcards.length > PLAN_CARDS.free;
+  const firstFreePack = offersUpgrade && firstEverPack;
   // Only where a price is actually drawn. The event's whole contract is that it
   // counts screens that showed one, and the first pack now shows none — left
   // as it was, it would report an offer to twenty-five students who were never
@@ -899,7 +916,7 @@ function UploadForm() {
 
     // Reset and switch to the live streaming view — cards appear as the model writes them.
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
-    setSaved(false); setPackId(null); setTitle(""); setTruncated(false);
+    setSaved(false); setPackId(null); setTitle(""); setTruncated(false); setFirstEverPack(false);
     // Whatever edit failed belonged to the pack being replaced. Left standing,
     // it would sit over the new one warning about a card that is no longer on
     // the screen.
@@ -969,6 +986,9 @@ function UploadForm() {
         }
         throw new UserFacingError(message);
       }
+      // Read before the body, because the body is a stream this function
+      // spends the next half-minute in and the header is already here.
+      setFirstEverPack(res.headers.get("X-First-Pack") === "1");
       // Metered by the route the moment it accepted this, so the count the
       // meter was drawn from is already one behind. Taken back below if the
       // stream turns out to have carried no pack, which is the one case the
@@ -1769,8 +1789,11 @@ function UploadForm() {
                         every month matched, and a student in their third month
                         read "that was your first pack" above a Buy button,
                         about a pack of 10 they had just watched come out. The
-                        page holds no lifetime signal to key it off instead, so
-                        the sentence goes rather than ships wrong. */}
+                        sentence went rather than ship wrong. The page does
+                        hold the lifetime signal now — `firstEverPack`, off the
+                        route's `X-First-Pack` header — but this branch is the
+                        one it is false on, so there is still nothing true to
+                        say here about a first pack. */}
                     {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
                     <CheckoutLink plan="pro" userId={userId} email={userEmail} surface={SURFACE}
                       className="relative tap underline underline-offset-4"

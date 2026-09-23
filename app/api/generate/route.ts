@@ -312,6 +312,21 @@ export async function POST(request: Request) {
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
           "X-Accel-Buffering": "no",
+          // A header rather than a line in the stream, because it is known
+          // before the model is called and the client needs it after the last
+          // card, not during. `firstPack` is `isFirstFreePack`'s answer — a
+          // count of this account's generate rows ever — and it is the one
+          // fact about this pack that only the server holds.
+          //
+          // /upload used to infer it from the card count: a pack bigger than
+          // the free ceiling had to be the reverse-trial one. True of the pack
+          // and not of the student, because the model decides how many cards
+          // the source material is worth. A genuine first pack written from
+          // half a page of notes comes out under the ceiling, missed the
+          // "keep going and the next one is bigger" sentence, and was quoted a
+          // price instead — on the one screen a new account reaches at its
+          // highest intent, and inside the denominator of `upgrade_shown`.
+          "X-First-Pack": firstPack ? "1" : "0",
         },
       });
     }
@@ -377,7 +392,7 @@ export async function POST(request: Request) {
       return aiEmptyResponse("generate");
     }
 
-    return Response.json(pack);
+    return Response.json(pack, { headers: { "X-First-Pack": firstPack ? "1" : "0" } });
   } catch (error) {
     // The thrown message is ours — a JSON.parse failure, a fetch abort, a stack
     // from a dependency. Logged, never shipped: the client gets a code it can
