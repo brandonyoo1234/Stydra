@@ -3107,7 +3107,15 @@ Gate at `a944f45`: tsc 0 · eslint silent · **5599 pass / 0 fail** · build
 all of them return-hint-slot. `a944f45` and this note change comments and
 docs only.
 
-**Deploy.** Filled in by the Ready-time follow-up below.
+**Deploy.** `f69bbc8` was pushed to main at about 20:48:04 UTC on
+2026-09-24. Vercel built `dpl_9Nz9r8ecmU2bem9B7aJzkuHKonj8`
+(stydra-72jhnecqz), created at 20:48:07 and **Ready at about 20:49:19 UTC**
+(start 20:48:09.078 + 69.950 s). It is aliased to stydra.xyz, and
+`vercel inspect stydra.xyz` names it. The first check found it Ready, with
+no next/font retry. IndexNow ran once and answered **200 for 23 URLs**; the
+full output is `scratchpad/w15/indexnow.txt`. https://stydra.xyz/ answered
+200. **Every before/after read of the strip move starts from 2026-09-24
+20:49:19 UTC.**
 
 One loop, w15, ran on 2026-09-25 (KST), about 05:20–06:00. It had two
 implementers in worktrees and an integrator. The briefs and reports are in
