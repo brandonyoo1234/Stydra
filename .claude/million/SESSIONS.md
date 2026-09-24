@@ -2110,9 +2110,9 @@ Gate at `6653141`: tsc 0 · eslint silent · **5515 pass / 0 fail** · build
 IndexNow printed "IndexNow 200: submitted 23 URLs for stydra.xyz", run once
 after Ready. The three w11 commits cherry-picked with no conflicts and no
 fix-up commit, and went out as `d43d051..6653141` without force. `094ec07`
-came after the gate. It changes only `.claude/million/OWNER-DO-THIS.md`, was
-not in that push, and is not on `origin/main` as this checkout last fetched
-it. Mutants: 8 of 8 killed in
+came after the gate. It changes only `.claude/million/OWNER-DO-THIS.md` and
+was not in that push; it went out later with w12's commits and is on
+`origin/main` (checked in Session 23). Mutants: 8 of 8 killed in
 quiz-length and 7 of 7 in honesty-2. session-21 changed no code.
 
 One wave ran late on 2026-09-24 (KST), and a production read followed just
@@ -2524,3 +2524,325 @@ is in `audit.json`.
 - **The w12 loop is running.** It covers mobile-perf, locale, the tutor
   pill, the quiz in CJK and loose ends. It is recorded in Session 23, and
   nothing it does is in this session.
+
+## Session 23 — the w12 and w13 loops
+
+Gate at `f092589`: tsc 0 · eslint silent · **5578 pass / 0 fail** · build
+84/84. That is 35 tests more than w12's 5543, which was itself 28 more than
+Session 22's 5515. This note was written before the push, so the production
+deploy, the IndexNow line and the live spot-checks are in the w13b
+integration report, not here.
+
+Two loops ran on 2026-09-25 (KST), back to back.
+
+- **w12, about 00:48–01:30.** Its implementers covered mobile-perf, locale,
+  the tutor pill, the quiz in CJK and loose ends. Its integrator landed ten
+  code commits, Session 22 and one fix-up. w12's first full run was 2 fail / 5541 pass:
+  a new plural key moved fallback-grammar's counted-key tripwire from 54 to
+  55, and tutor-not-padlocked bound its stripped read across three lines, so
+  source-scan resolved the wrong one. `844afce` fixed both and the gate read
+  5543 / 0. w12 was never written up at the time. Session 22 pointed here,
+  so it is recorded below from its commits.
+- **w13, about 01:47–03:35.** loose-ends-2, a first cjk-parse, and
+  quiz-distractors ran as implementers, with an audit on two lenses,
+  value-gap and unit-economics, each followed by a skeptic. The first
+  cjk-parse and quiz-distractors left no commit on their branches. The
+  follow-up, w13b, ran cjk-parse again with copy-truth, econ and a Sonnet 5
+  measurement, and an integrator. The session hit the usage limit partway
+  and resumed.
+- Neither loop has a `.claude/million/w12/` or `w13/` directory. Their
+  reports live only in the workflow runs and in the scratchpad.
+
+### What shipped in w12
+
+1. **A pack stopped mid-stream was billed.** `/api/generate` wrote its
+   ceiling and stop notices with a bare enqueue, which throws once the tab
+   has cancelled. A student who closed the tab between the title and the
+   notice lost one of their three free packs. Both notices and the close are
+   now guarded, as `/api/try`'s already were. (b03c17b.)
+2. **The sample's "Create my first study pack"** went to students who
+   already had packs. `ownsPackBesides` reads at most one `id`, and only for
+   the owner on the sample. "First" is said only when that read comes back
+   empty; anything else gets "Create new pack". (ce70af7.)
+3. **Filled buttons on /, /try and /upgrade are 44px.** An unlayered
+   `line-height: 1.2` on `.btn-glow` drew `py-3 text-sm` at 43px, `py-2.5`
+   at 39 and `py-2` at 35. `tests/tap-target.test.ts` now reads the
+   line-height out of the sheet. (7320e34.)
+4. **Meta's pixel loads only on `PIXEL_EAGER_PATHS`.** That is the PageView
+   list plus /upgrade. Elsewhere it cost ~110 KB gzip and a ~400–490 ms long
+   task at CPU ×4 and sent nothing. `track()` boots it only after every
+   gate. / and /try are unchanged; that is the owner's ads decision.
+   (7018ef7.)
+5. **The auth SDK no longer downloads for signed-out visitors** from the
+   language provider or the homepage's `readSession`, about 60 KB. The one
+   exception is an address finishing a sign-in. 9 of 9 mutants. (e11ec3f.)
+6. **The tutor button's padlock "Pro" pill** is now "{count} free replies a
+   month", read off `PLAN_CHAT_QUOTA.free` and shown only when the plan read
+   answers "free". 7 mutants. (634ac2a.)
+7. **A Chinese quiz no longer fails whole on an unescaped quoted term.** The
+   four ww1-zh runs that had all failed came back with 11, 10, 10 and 10
+   questions, and the 18 other replies read exactly as before. The length
+   rule was measured in zh/ja and left alone: the w11 prompt leaves the
+   answer longest in 27 of 43 (63%, mean ratio 1.08). Three rewrites gave
+   36%, 71% and 25%, and one run's noise was larger than any rewrite's
+   effect. (cabdc41.)
+8. **pt is Brazilian everywhere.** About 120 leaves of `pt.ts` were European
+   ("Já usaste", "telemóvel", "Tenta de novo"), mostly on the error and
+   quota screens. `tests/untranslated.test.ts` now fails on the tu forms,
+   the "estar a" progressive and the European vocabulary. (0e06e01.)
+9. **Sinhala.** The /try save button's verbless second clause and
+   `pack.keepStudying` are fixed. So are the ලෙබෙන typo, the දර්ශන පත්
+   coinage and deck as තට්ටුව. /try's "no card" now reads "without payment
+   details". (e7cab1a.)
+10. **/ko headings no longer break mid-word.** `word-break: keep-all` on
+    `:lang(ko)` took /ko at 375px from 4 mid-word breaks in 27 headings to 0.
+    (872bc3a.)
+11. **Session 22** (1d0e332) and the fix-up (844afce, above).
+
+### What shipped in w13
+
+1. **A closed tab stops paying for the rest of the pack.** The SSE relay
+   swallowed a throwing emit along with the keepalives, so after a cancel it
+   read the provider to its last token for a socket that was gone. A
+   throwing emit now ends the relay and cancels the provider's body. Billing
+   is unchanged: what was written before the throw is kept.
+   `/api/generate` now logs its own failed write. (ddeabef.)
+2. **The last buttons under 44px.** The nine translated homepages drew the
+   header demo button at 35px and both "try it" buttons at 43. /try's
+   copy-link out of Instagram's browser drew 28px, and the /claim link in
+   `PendingPackBanner` drew 35. All now carry `min-h-11`, and
+   `tests/tap-target.test.ts` walks those three components too. (77efc48.)
+3. **One copy of "this address is finishing a sign-in".** It was written out
+   four times, one of them with its own window guard. It is now
+   `addressCarriesSignIn()` in `lib/auth-hint.ts`. `tests/lazy-module` pins
+   all four readers to it, and the bottom nav's stale "paid feature" tutor
+   comment is fixed. 21 of 21 mutants over the three commits. (cdc3f16.)
+4. **Chinese packs keep their cards.** Every reader of model JSON goes
+   through `parseModelJson` in `lib/model-json.ts`:
+   - the jsonl-stream scanner, used by /try and the `/api/generate` stream;
+   - generate's non-stream path;
+   - deep dive, grade and quiz.
+
+   It parses strictly first. Only when that is refused does it read a quote
+   not followed by `, : ] }` as text. A reply cut at the ceiling gets only
+   the strict reading. The quiz's own copy folded in and gained the ceiling
+   guard. No prompt changed. Live on claude-sonnet-4-6, 4 calls, in steps /
+   terms / cards:
+
+   | Run | Written | Strict reading (the old code) | Shown now |
+   | --- | --- | --- | --- |
+   | /api/generate zh, before | 8/11/26 | 1/9/17 | not rerun |
+   | /api/generate zh, before | 7/12/23 | 0/11/18 | not rerun |
+   | /api/generate zh, after | 8/12/25 | 3/11/17 | 8/12/25 |
+   | /try zh, before (2 runs) | 6, 6 cards | 1, then 0 (voided) | not rerun |
+   | /try zh, after (2 runs) | 6, 6 cards | not recorded | 6 and 6, kept |
+
+   The saved unreadable deep dive now reads (1,351 chars). Lines that
+   already parsed strictly read the same: 32/32, 2/2, 2/2. Japanese, Korean
+   and Sinhala were already whole. 13 of 13 mutants; M11 (quiz
+   `cutOff=false`) survived the first run until a cut quiz that fools the
+   second reading went into `tests/quiz-order.test.ts`. (d06e9d4.)
+5. **"Priority AI" is gone from the Settings and profile upgrade lines.**
+   That was 2 keys × 10 locales, 20 strings to 0. The pricing-truth guard
+   had skipped every model name that was not a quoted literal, so it checked
+   0 claims. It now treats `AI_MODEL`/`AI_GENERATE_MODEL` as one model for
+   everyone and checks 23. 4 of 4 mutants. (48c9ae1.)
+6. **A claimed demo is told its first full pack is 25 cards, free.** A /try
+   claim writes no `api_usage` row, so that account's next /upload pack is
+   Pro-sized on free. The screen under the six cards sold checkout as its
+   only bright button, and 0 screens said so. Now ProOffer says so under a
+   demo-sized pack (`pack.offer.firstPackFree`). Its bright button builds the
+   pack at `/upload?draft=try`, and checkout steps down to ghost. /try's
+   `planNote` opens on the free first pack in 10/10 locales, where 10/10 had
+   opened on the free ceiling. The count is `neverGenerated()` in
+   `lib/usage-month.ts`, shared with `isFirstFreePack`, so there is still one
+   copy of the query. Keys are 1,543 → 1,544. 19 of 19 mutants. (728ba28.)
+7. **The free demo's answer is capped at 3,000 tokens in any language.**
+   `language` comes from an anonymous body, and 'si' allowed 5,070 output
+   tokens: ~$0.10 a demo, ~$51/day at `ANON_TRY_GLOBAL_PER_DAY`=500. Now
+   ~$0.07 and ~$36/day; only si and hi change. Three live demos ended at
+   `end_turn` with 1 title and 6 cards: Sinhala 1,015 and 1,456 tokens,
+   English 453. So the cap is twice the longest real Sinhala demo. The
+   "under ten dollars" line in `lib/anon-quota.ts` and the runbook's
+   circuit-breaker paragraph were wrong and are corrected. Owner item 8f
+   keeps the ceiling at 500, with 150 as the option while ads are off. 4 of
+   4 mutants. (171f7f4.)
+8. **What a maxed-out month really costs.** With every route at its
+   fair-use cap, English, Max is ~$84 and Pro ~$30. They net $37.49 and
+   $18.49 after Lemon Squeezy. The old $36.40 counted only grade, chat and
+   extract, against a $24.99 price that no longer exists.
+   `OWNER-DO-THIS.md` says when to revisit and names the lever,
+   `FAIR_USE_HEADROOM.max = 4`. The stale nets in `lib/rate-limit.ts` and
+   `lib/plan.ts` are labelled as the old prices. Docs and comments only.
+   (f4af984.)
+9. **A sign-in link that lands on the homepage finishes.**
+   `addressCarriesSignIn()` counted a fragment only for a password reset.
+   supabase-js's implicit flow also returns `#access_token=…` for Google (no
+   `type`), an email confirmation (`type=signup`) and a magic link, and
+   those fall back to the Site URL, the homepage, which skips the SDK on
+   "out". Any non-empty `access_token` fragment now counts, and so does
+   `error_description`. The reset page keeps its narrower rule in
+   `lib/recovery-link.ts`. 5 of 5 mutants. (f092589.)
+
+### Measured and not shipped
+
+- **Quiz distractors by over-generation.** The model wrote five wrong
+  options and the route kept the three closest in length. CJK
+  answer-longest went 63% → 47%, p = 0.13, and the two runs disagreed with
+  each other at p = 0.004. 46% of CJK questions had every wrong option
+  shorter than the answer, so no selection can fix those. The tell is on
+  the generation side. The patch is unshipped, at
+  `scratchpad/w13/quiz-distractors/unshipped.patch` in session
+  702f05cf-0188-4dbd-a1ac-d85849340870.
+- **Sonnet 5 for packs: FAIL, stayed on claude-sonnet-4-6.** 8 of 8
+  budgeted calls, nothing committed.
+  - Better: cost per pack vs 4.6 was en 0.87×, zh 0.72× and si 0.64×.
+    Script share was zh 98.7% vs 97.7% and si 95.2% vs 88.3%. With
+    `thinking: disabled` there were no thinking blocks. Every zh card line
+    parsed first time, because it quotes with “” and 《》. Grounding read by
+    hand was parity or better (en closer to source; si card 7 overstates
+    "only").
+  - Failed:
+    - (c) card count: en 22 and si 23 against 25 asked, where 4.6 wrote 26
+      and 25;
+    - (g) si first card 127.2 s vs 96.0 s (1.33×, limit 1.25×);
+    - (a)/(h) the 79k-character Max pack hit `max_tokens` at 12,000/12,000
+      after 105.9 s, cut partway into its 4th topic at 53 cards.
+
+    The /try si demo on Sonnet 5 passed: `end_turn`, 6 cards, 1,082/4,500
+    tokens, 30.7 s.
+
+### The audit's verdicts
+
+- **value-gap.** "Grade quota" and "rate_month_free" were REFUTED. The two
+  copy findings survived and landed as 48c9ae1 and 728ba28.
+- **unit-economics**, three findings, all real:
+  - F0, low. The Max-ceiling paragraph and the stale nets were wrong. This
+    was documentation only; the cross-route budget was rejected as
+    over-engineering at 0 payers. Landed as f4af984.
+  - F1, low-medium. /try's `max_tokens` scaled by an anonymous `language`.
+    Landed as 171f7f4, at ~$0.07 against the skeptic's ~$0.06, because the
+    heaviest measured input was an emoji paste of 9,005 tokens.
+  - F2, low. The "Sonnet 5 costs ~30% more from 1 September" premise is
+    void. Anthropic's pricing page, re-read by the skeptic on 2026-09-25,
+    says the scheduled
+    rise to $3/$15 will not occur and $2/$10 is the standard price. The
+    skeptic measured Sonnet 5's tokenizer at en 1.45–1.52×, de/es ~1.35×
+    and zh/ja/ko/hi/si 1.01–1.13× of 4.6's. So English is roughly a wash
+    (0.95–1.0×) and non-Latin locales ~0.68–0.75×. The measurement failed
+    (above), so the model stays.
+
+### Checked, and not checked
+
+- The four checks at `f092589`, above. The Sonnet 5 and cjk-parse live calls
+  ran against the provider directly or through the routes' exact bodies.
+  Each run's `calls.log` is under `scratchpad/w13b/`.
+- **Not rendered in a browser:** ProOffer's first-pack panel on a signed-in
+  claimed account, and the sign-in fragment on / in production. Both are
+  covered only by stub and source tests.
+
+### What this cost to learn
+
+1. **A repair that runs on a cut reply turns half a card into a card.** The
+   lenient reading is only safe on a reply that closed. `cutOff` gets the
+   strict reading alone, and M11 showed the quiz had lacked that guard.
+2. **A guard that skips what it cannot resolve checks nothing and stays
+   green.** pricing-truth passed for weeks while checking 0 claims, because
+   the model names were constants rather than quoted literals. Count what
+   a guard actually checked; zero is a failure.
+3. **Re-read a vendor's price before a decision rests on it.** "Sonnet 5
+   costs ~30% more after 2026-08-31" steered the model choice, and the rise
+   was cancelled. That line is still in `HANDOFF-CONVERSION.md` (~2157–2195),
+   in the `.claude/million/audit.json` entry "Don't switch generate to Sonnet
+   5 as a quality fix", and in the owner's memory file
+   `project_stydra_model_choice.md`. None of them were corrected in w13
+   (Still open).
+4. **Selection cannot fix what generation never wrote.** When 46% of
+   questions have every wrong option shorter than the answer, picking
+   among them moves nothing. Check the ceiling of a selection fix before
+   building it.
+
+### Still open
+
+**From w13's implementers**
+
+- cjk-parse:
+  - The second reading guesses where a string ends. `"甲", "乙"` is still
+    misread; when the reply stays unparseable the original error stands and
+    that one item is lost, as before. `"a", "b": "c"` could parse to a
+    shorter string.
+  - An odd number of stray quotes, or a lone brace inside a stray-quoted
+    stretch, could stall the stream scanner until flush or its 16 KB limit.
+    No measured reply had an odd-quote line.
+  - An English bare quote not followed by a closer now reads as text instead
+    of dropping the line.
+  - A whole Chinese reply whose ceiling fell exactly after its closing brace
+    is still reported as truncated.
+  - The grade fixture is made up. The one live deep dive quoted with 「」, so
+    the second reading on a deep dive is shown only by replaying the saved
+    reply.
+- copy-truth:
+  - The page's `asksFirstPack` has no `!isSample`, because share-prompt
+    allows one sample negation. ProOffer refuses the sample itself, and on a
+    sample trimmed below 10 cards the count query still runs.
+  - "Built at 25 flashcards" follows `FIRST_PACK_TERMS`; thin notes can come
+    out with fewer.
+- econ:
+  - Hindi was not run live; by the cost ratio it is ~1,100 tokens, ~2.7×
+    under the cap.
+  - A long Sinhala demo took 10.6 s to the first card and 41 s in total, far
+    past the route header's "15s the page can afford". Not fixed.
+  - The cross-route monthly budget was deliberately not built.
+  - `ECONOMICS.md` (w5) and `MILLION-PLAN.md` keep their historical prices.
+- sonnet5:
+  - One call per language per model, so timings are noisy, and the card
+    shortfall (2–3 cards) could move on a rerun.
+  - Call 7 has no 4.6 baseline; 4.6's 8,000 ceiling would probably also cut
+    a 79k-character pack.
+  - The card undershoot might be fixable by stating the count more firmly.
+    Untested.
+  - On Sonnet 5 the English system prompt is ~1,270 tokens, over the 1,024
+    cache minimum, and call 7 read 1,270 from cache.
+  - The stale "~30% more" claim (What this cost to learn, 3).
+- quiz-distractors: the length tell in CJK stands at 63% on the shipped
+  prompt, and the fix belongs on the generation side.
+
+**From w12**
+
+- The auth-hint trade-off: a browser whose storage refuses writes reads as
+  "out", and a student there who returns to / sees the marketing page.
+- The pixel's two accepted side effects: CheckoutLink's same-tab browser
+  InitiateCheckout usually does not leave (CAPI carries it), and a lazy boot
+  after a client-side navigation fires that page's PageView. Part B, on /
+  and /try, is still the owner's.
+- The other "no card" lines on the Sinhala landing page and FAQ.
+
+**Carried from Session 22**
+
+- The owner's combined paste (items 1, 3, 3b, 6) is still unrun as far as
+  this session knows. Until it runs, the seven funnel events are refused and
+  the billing-link leak is open.
+- Grounding on packs and on the quiz, the Back guard, LaTeX in cards,
+  pdf.js on the main thread, `/upgrade`'s refund contact, the Lemon Squeezy
+  tax form, subscription 2483027, `REMINDER_ACTIVATION_WITHIN_DAYS`, and
+  no native-speaker review of any translation.
+- Closed since Session 22: the pixel on silent pages (7018ef7), the auth SDK
+  for signed-out visitors (e11ec3f), pt's register (0e06e01), the Sinhala
+  save button, typo and words (e7cab1a), `/ko` mid-word breaks (872bc3a),
+  tap targets under 44px (7320e34, 77efc48), the tutor's padlock pill
+  (634ac2a), the sampler's "first pack" (ce70af7), the Chinese quiz parse
+  (cabdc41), and the stream-stop notices outside a try/catch (b03c17b).
+
+### Next candidates
+
+1. **Correct the Sonnet 5 price claim everywhere it steers a decision:**
+   `HANDOFF-CONVERSION.md`, `audit.json` and the memory file. Record that
+   4.6 was kept on card count and latency, not price.
+2. **Sonnet 5, second try.** State the card count more firmly, scale the
+   Max ceiling past 12,000, and rerun with more than one call per language.
+3. **The quiz length tell in CJK, on the generation side.** The prompt's
+   word rules are undefined for zh/ja; the distractor patch shows selection
+   is not enough.
+4. **/try's Sinhala latency**, 10.6 s to the first card.
+5. **The owner's paste**, then read `first_study` and `return_visit` after a
+   day of traffic.
