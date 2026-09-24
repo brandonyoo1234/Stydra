@@ -145,7 +145,7 @@ const SOLD: { key: string; hole: string; constant: string; value: number; file: 
   },
   {
     key: "pack.offer.capCta", hole: "cards", constant: "PLAN_CARDS.pro", value: PLAN_CARDS.pro,
-    file: "app/pack/[id]/page.tsx", what: "the button that unlocks the cards a capped pack lost",
+    file: "app/pack/[id]/page.tsx", what: "the button under a capped pack that sells Pro's cards per pack",
   },
   {
     key: "pack.offer.proSizeLine", hole: "free", constant: "PLAN_CARDS.free", value: PLAN_CARDS.free,

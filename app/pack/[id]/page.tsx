@@ -251,10 +251,12 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
           className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
-          {/* The first payment on both labels. The capped one keeps the count
-              of cards this deck lost, which is what the reader is looking at;
-              the price beside it is the one the checkout opens with, and the
-              recurring price is in the trust block directly below. */}
+          {/* The first payment on both labels. The capped one names the size
+              Pro builds every pack at, next to the tiles showing what that
+              size would have meant here, and not an unlock: paying adds
+              nothing to this pack, it changes the next one. The price beside
+              it is the one the checkout opens with, and the recurring price is
+              in the trust block directly below. */}
           {capped
             ? (first ? t("pack.offer.capCtaFirst", { cards: PLAN_CARDS.pro, first }) : t("pack.offer.capCta", { cards: PLAN_CARDS.pro }))
             : (first ? t("pack.offer.ctaFirst", { first }) : t("pack.offer.cta", { price }))}

@@ -1692,6 +1692,14 @@ const en = {
     // `proSizeLine` is the reverse trial's pack, bigger than Free builds,
     // which stopped at nothing and should be studied rather than sold against.
     //
+    // `capCta` sells the size, per pack, and never an unlock. It said "Unlock
+    // all {cards} cards" under the padlocked tiles, and paying unlocks nothing
+    // in this pack: the cards it lacks were never generated, no route adds
+    // cards to a pack that exists, and after checkout the panel and its tiles
+    // simply go away and leave the same ten cards. What Pro buys is the next
+    // pack built at {cards}. A student who paid for the one they were reading
+    // would find that out with the refund window still open.
+    //
     // It says "this pack" and not "your first pack" because the screen knows
     // the size of the pack in front of it and nothing about the order it was
     // made in: a pack from before the cap existed, or one left behind by a
@@ -1706,8 +1714,8 @@ const en = {
       ctaFirst: "Get Pro — {first} first month",
       compare: "Compare plans",
       capTitle: "This pack stopped at {free} cards",
-      capCta: "Unlock all {cards} cards — Pro",
-      capCtaFirst: "Unlock all {cards} cards — {first} first month",
+      capCta: "Get {cards} cards per pack — Pro",
+      capCtaFirst: "Get {cards} cards per pack — {first} first month",
       proSizeLine: "This pack was built at Pro size. Free packs make {free} cards.",
     },
     // The one place the app suggests sharing. Says what the reader gets
