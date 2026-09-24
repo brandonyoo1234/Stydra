@@ -20,6 +20,23 @@ import { megabytes, overImageBudget } from "@/lib/upload-limits";
  *  unformatted so the reader's language decides how it's written. */
 const MAX_IMAGE_MB = megabytes(MAX_IMAGE_BYTES, "down");
 
+/**
+ * How to write a formula, said to both calls.
+ *
+ * The solve screen prints the hint and the working as plain text — a line at a
+ * time through `stripEmphasis` (app/solve/page.tsx), with no math renderer
+ * anywhere in the app — so LaTeX reaches the student as the code that would
+ * have drawn it: `\frac{1}{2}` where they needed ½. Neither prompt said how to
+ * write math, and nothing stopped a model showing working on an equation from
+ * reaching for the notation it was trained to show working in. Unicode is the
+ * one that survives being printed as it arrives.
+ *
+ * One sentence for both, so the hint and the working it leads to are written
+ * in the same notation.
+ */
+const MATH_FORMAT =
+  "Write math in plain Unicode, never LaTeX: x², √2, ½, ≤, π, and fractions as a/b. Your reply is shown as plain text, so LaTeX would reach the student as raw code.";
+
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
   if (errorResponse) return errorResponse;
@@ -153,6 +170,7 @@ export async function POST(req: Request) {
 First, identify what subject and type of problem this is.
 Then give ONE helpful hint that guides the student toward the answer WITHOUT giving away the answer.
 The hint should make them think, not just copy.
+${MATH_FORMAT}
 
 Respond in this exact format:
 SUBJECT: [subject name]
@@ -182,7 +200,8 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
 
 Show your full working. Explain each step clearly so the student understands WHY, not just WHAT the answer is.
 Be thorough but clear. Use numbered steps.
-End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
+End with the final answer clearly stated.
+${MATH_FORMAT}${langNote ? `\n\n${langNote}` : ""}`,
                 },
               ],
             },
