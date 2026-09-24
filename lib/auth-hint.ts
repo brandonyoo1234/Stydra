@@ -19,8 +19,6 @@
  * constants are interpolated into the script, so the two cannot drift — the
  * same reason the language script interpolates LOCALES from lib/i18n/config.
  */
-import { hasRecoveryCredentials } from "@/lib/recovery-link";
-
 /** supabase-js writes `sb-<project-ref>-auth-token`, chunking to `.0`, `.1`… */
 export const AUTH_TOKEN_PREFIX = "sb-";
 export const AUTH_TOKEN_MARKER = "-auth-token";
@@ -75,13 +73,22 @@ export function authHint(keys: () => readonly string[] = browserKeys): AuthHint 
  * Is this address in the middle of signing somebody in?
  *
  * The exception every "out" above needs. An address carrying a sign-in to
- * finish — a `?code=` to exchange, or a password-reset fragment (see
- * lib/recovery-link.ts) — belongs to the one visitor for whom "no token in
- * storage" is true and about to stop being: the token is written when the
- * client reads the address, and a page that trusted the hint never creates
- * the client, so it never would be. The shell, the language sync, the
- * homepage and /try all skip the auth SDK on "out", and all four load it
- * anyway for this.
+ * finish — a `?code=` to exchange, or a fragment the client reads — belongs to
+ * the one visitor for whom "no token in storage" is true and about to stop
+ * being: the token is written when the client reads the address, and a page
+ * that trusted the hint never creates the client, so it never would be. The
+ * shell, the language sync, the homepage and /try all skip the auth SDK on
+ * "out", and all four load it anyway for this.
+ *
+ * The fragment is any `#access_token=…`, whatever its `type`: supabase-js's
+ * implicit flow hands one back for a Google sign-in (no `type`), an email
+ * confirmation (`type=signup`), a magic link and a password reset alike, and
+ * the Site URL those links fall back to is the homepage. `#error_description=`
+ * is the same callback refusing — an expired confirmation link — and it is the
+ * client that reads it and clears it, so it counts too. This is deliberately
+ * wider than lib/recovery-link.ts, which asks a narrower question (was this a
+ * *reset*?) and needs `type=recovery` to answer it; this one only asks whether
+ * the page has something for the client to read.
  *
  * Asked synchronously, before anything is awaited. The client strips both
  * from the URL once it has consumed them, and another reader on the same page
@@ -98,7 +105,9 @@ export function addressCarriesSignIn(
   where: { search: string; hash: string } | null = typeof window === "undefined" ? null : window.location,
 ): boolean {
   if (!where) return false;
-  return new URLSearchParams(where.search).has("code") || hasRecoveryCredentials(where.hash);
+  if (new URLSearchParams(where.search).has("code")) return true;
+  const fragment = new URLSearchParams(where.hash.startsWith("#") ? where.hash.slice(1) : where.hash);
+  return !!fragment.get("access_token") || fragment.has("error_description");
 }
 
 /**

@@ -146,6 +146,38 @@ test("a recovery fragment counts only with the token it promises", () => {
   assert.equal(at("", "#type=recovery"), false);
 });
 
+test("any access-token fragment is a sign-in to finish, not only a password reset", () => {
+  // supabase-js's implicit flow puts the session in the fragment for more than
+  // resets: a Google sign-in comes back with no `type`, an email confirmation
+  // with `type=signup`, a magic link with `type=magiclink`. A confirmation link
+  // falls back to the Site URL — the homepage — which skips the SDK for
+  // everybody with no token yet. Counted as "out", the student who just
+  // clicked the link in their inbox lands on the sales page, signed out, and
+  // the token that would have signed them in is never read.
+  assert.equal(at("", "#access_token=abc&expires_in=3600&refresh_token=def&token_type=bearer"), true);
+  assert.equal(at("", "#access_token=abc&refresh_token=def&type=signup"), true);
+  assert.equal(at("", "#access_token=abc&refresh_token=def&type=magiclink"), true);
+  assert.equal(at("?lang=ko", "#access_token=abc&type=invite"), true);
+});
+
+test("a refused callback is the client's to read too", () => {
+  // An expired confirmation link lands with the error in the fragment. The
+  // client is what reads it and clears it; a page that skipped the client
+  // leaves the student looking at an address full of an error nobody showed.
+  assert.equal(
+    at("", "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired"),
+    true,
+  );
+});
+
+test("a fragment that only names a token field is not one", () => {
+  // `#access_token=` with nothing after it promises nothing, and an in-page
+  // anchor is an anchor.
+  assert.equal(at("", "#access_token="), false);
+  assert.equal(at("", "#pricing"), false);
+  assert.equal(at("", "#type=signup"), false);
+});
+
 test("with no window there is no address, and nothing to finish", () => {
   // The language provider's copy guarded for this before there was one copy,
   // and the guard moved here with it: no address answers "no", not a throw.
