@@ -30,7 +30,7 @@ import assert from "node:assert/strict";
 
 import { cachedWhileItWorks } from "../lib/supabase-lazy";
 import { withoutComments } from "./strip-comments";
-import { src } from "./source-scan";
+import { block, src } from "./source-scan";
 
 /** A loader that answers from a script and records how often it was called. */
 function loader(...answers: ("ok" | "fail")[]) {
@@ -184,4 +184,77 @@ test("nothing in the shell reads a third auth state", () => {
   // "unknown" as its own thing, so leaving it there is never the honest answer.
   assert.equal(/auth === "unknown"/.test(code), false,
     "if the shell grows a real waiting state, the catch above should set that instead");
+});
+
+// ── the other two root readers, which asked the SDK on every visit ──────────
+
+/** The language provider's mount effect, braces balanced. */
+function languageSync(): string {
+  const code = withoutComments(src("app/language-provider.tsx"));
+  const open = code.indexOf("useEffect(() => {");
+  assert.ok(open > 0, "the provider's mount effect moved — these tests are about it");
+  const effect = block(code, code.indexOf("{", open));
+  assert.match(effect, /let chosen: Locale = DEFAULT_LOCALE;/, "that is not the mount effect");
+  return effect;
+}
+
+/** The homepage's `readSession`, braces balanced. */
+function homepageRead(): string {
+  const code = withoutComments(src("app/landing-page.tsx"));
+  const open = code.indexOf("const readSession = useCallback(async () => {");
+  assert.ok(open > 0, "the homepage's session read moved — these tests are about it");
+  return block(code, code.indexOf("{", open));
+}
+
+/** `?code=` from a provider, or a recovery fragment: a sign-in not in storage yet. */
+const FINISHING =
+  /const finishingSignIn =[^;]*new URLSearchParams\(window\.location\.search\)\.has\("code"\) \|\|\s*hasRecoveryCredentials\(window\.location\.hash\)\)?;/;
+
+test("the language sync asks the hint before it asks the network", () => {
+  // The provider is in the root layout, so this was every page an advert can
+  // land on: the dictionary applied, and then the auth chunk and a `getUser()`
+  // round trip to find there was no account to sync a language for.
+  const effect = languageSync();
+  const gate = effect.indexOf('if (authHint() === "out" && !finishingSignIn) return;');
+  assert.ok(gate > 0, "every signed-out visitor is downloading the auth SDK to sync nobody's language");
+  const load = effect.indexOf("await loadSupabase()");
+  assert.ok(load > 0, "the sync stopped loading the client — this test is about that load");
+  assert.ok(gate < load, "a gate after the download skips nothing");
+});
+
+test("the language sync reads the sign-in off the address before its first await", () => {
+  // The client that exchanges a `?code=` or a recovery fragment strips it from
+  // the URL on its way through, and the shell starts that exchange at mount.
+  // Read after the dictionary's await, the evidence can be gone while the
+  // token it becomes is not yet in storage — "out", for the one visitor whose
+  // account this sync exists for.
+  const effect = languageSync();
+  const decided = FINISHING.exec(effect);
+  assert.ok(decided, "a sign-in arriving by link has to still reach the sync");
+  assert.ok(decided.index < effect.indexOf("(async () => {"),
+    "read inside the async sync, the address may already have been cleaned");
+});
+
+test("the homepage settles a signed-out visitor without the SDK", () => {
+  // `page_view` on `/` fires on `loggedIn === false`, so the landing count for
+  // every advert click waited on a 58 KB chunk and an auth round trip.
+  const read = homepageRead();
+  const decided = FINISHING.exec(read);
+  assert.ok(decided, "a sign-in arriving by link has to still reach `getUser()`");
+  const gate = /if \(authHint\(\) === "out" && !finishingSignIn\) \{\s*setLoggedIn\(false\);\s*return;\s*\}/.exec(read);
+  assert.ok(gate, "a signed-out visitor is downloading the auth SDK to be told so — or is never settled, and never counted");
+  assert.ok(decided.index < gate.index, "the gate reads a value it has not computed");
+  const load = read.indexOf("loadSupabase()");
+  assert.ok(load > 0, "the read stopped loading the client — this test is about that load");
+  assert.ok(gate.index < load, "a gate after the download skips nothing");
+});
+
+test("the homepage hears a sign-in in another tab, as the shell around it does", () => {
+  // Settled from storage, nothing on this page created the client, so nothing
+  // is listening. app/loading-wrapper.tsx re-reads on the same event, and
+  // without this the chrome would say signed in over a marketing page.
+  const code = withoutComments(src("app/landing-page.tsx"));
+  assert.match(code,
+    /void readSession\(\);\s*return subscribeAuthHint\(\(\) => \{\s*if \(authHint\(\) === "in"\) void readSession\(\);\s*\}\);\s*\}, \[readSession\]\);/,
+    "a student who signs in elsewhere keeps the sales pitch in this tab, under signed-in chrome");
 });

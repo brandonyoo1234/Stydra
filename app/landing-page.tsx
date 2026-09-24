@@ -7,7 +7,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
-import { authAttrFor, authHint } from "@/lib/auth-hint";
+import { authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
+import { hasRecoveryCredentials } from "@/lib/recovery-link";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import LoadFailed from "@/components/LoadFailed";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -465,6 +466,26 @@ export default function Home() {
    */
   const readSession = useCallback(async () => {
     setOutage(false);
+    // A browser holding no token has no session for `getUser()` to find, and
+    // asking cost this page the 58 KB auth chunk plus a round trip before the
+    // `page_view` above could count the visit. So a visitor lib/auth-hint
+    // reads as "out" is settled from storage, with no network — the same call
+    // app/loading-wrapper.tsx and app/try/page.tsx make. Not while the address
+    // is finishing a sign-in: its token is on the way and not in storage yet.
+    //
+    // The one reader this gets wrong is a browser whose storage refuses writes,
+    // where supabase-js keeps the session in memory and no key appears. A
+    // student there who taps the logo back to this page gets the marketing
+    // copy, and its sign-in links reach /auth, which finds that session and
+    // sends them on — a detour, where the shell's version of the same guess
+    // was a loop (see its gate in app/loading-wrapper.tsx).
+    const finishingSignIn =
+      new URLSearchParams(window.location.search).has("code") ||
+      hasRecoveryCredentials(window.location.hash);
+    if (authHint() === "out" && !finishingSignIn) {
+      setLoggedIn(false);
+      return;
+    }
     try {
       const supabase = await loadSupabase();
       const { data, error } = await supabase.auth.getUser();
@@ -512,6 +533,15 @@ export default function Home() {
     // signed-in-home.tsx's business, and answering this fast is what lets that
     // chunk start downloading.
     void readSession();
+    // A visitor settled from storage never created the client, so nothing is
+    // listening for a sign-in in another tab. `storage` fires here when that
+    // tab writes the token — the same write the hint reads — and from then on
+    // this page does want the real session. app/loading-wrapper.tsx, which
+    // draws the chrome around this page, re-reads on the same event, and the
+    // two would otherwise disagree about who is here.
+    return subscribeAuthHint(() => {
+      if (authHint() === "in") void readSession();
+    });
   }, [readSession]);
 
   // Tell the pre-hydration hint in app/layout.tsx what turned out to be true.

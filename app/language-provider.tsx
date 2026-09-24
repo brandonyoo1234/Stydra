@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 import { usePathname } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { readProfile, saveProfile } from "@/lib/profile";
+import { authHint } from "@/lib/auth-hint";
+import { hasRecoveryCredentials } from "@/lib/recovery-link";
 import {
   DEFAULT_LOCALE,
   STORAGE_KEY,
@@ -95,6 +97,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         if (typeof navigator !== "undefined") chosen = detectLocale(navigator.language);
       }
     }
+    // Read now, before the first await: the address is the evidence, and the
+    // client that exchanges a provider's `?code=` or a recovery fragment strips
+    // it from the URL on its way through. See the sync below.
+    const finishingSignIn =
+      typeof window !== "undefined" &&
+      (new URLSearchParams(window.location.search).has("code") ||
+        hasRecoveryCredentials(window.location.hash));
 
     (async () => {
       // `adoptLocale` rather than `loadDictionary`, here and at both sites
@@ -112,6 +121,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // `?lang=si` watching the page flip back a second later would read as
       // the app ignoring them, and the picker is still there if they disagree.
       if (asked || picked.current) return;
+      // Nobody to sync for. This provider is in the root layout, so every
+      // visitor an ad sends in was downloading the auth SDK here — after the
+      // page had rendered, but on the same phone and the same data plan — to
+      // be told by `getUser()` that there is no account. lib/auth-hint answers
+      // that from the keys supabase-js leaves in localStorage, with no network;
+      // app/loading-wrapper.tsx and app/try/page.tsx make the same call. An
+      // address finishing a sign-in still goes through, because its token is
+      // not in storage yet and the sync is what that account is owed.
+      if (authHint() === "out" && !finishingSignIn) return;
       try {
         // After the dictionary is applied, deliberately: this is a
         // cross-device refinement, and the page must not wait on an auth SDK
