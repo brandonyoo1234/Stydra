@@ -14,6 +14,7 @@ import {
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { readQuizAnswer } from "@/lib/quiz-answer";
+import { answerLengthRatio, shuffleOptions } from "@/lib/quiz-order";
 import { readSourceText, requestPackId } from "@/lib/pack-source";
 import { adminClient } from "@/lib/supabase-admin";
 
@@ -64,8 +65,8 @@ RULES YOU MUST FOLLOW:
 1. The correct answer MUST be factually accurate and directly supported by the provided flashcard content. Verify it before including it.
 2. Distractors (wrong options) must be PLAUSIBLE — built from the most common student misconceptions, look-alike terms, or half-right reasoning. A student who didn't study should find them tempting; a student who understood the material should rule them out. Never use obviously silly or throwaway options.
 3. Mix question types: some direct recall, but the majority should test application, cause/effect, comparison ("which best explains…", "what would happen if…", "which is the exception"). Avoid two questions that test the same fact.
-4. Keep each option roughly the same length and style so the answer isn't given away by formatting.
-5. Spread correct answers across all four positions (0, 1, 2, 3) — no single position appears more than 3 times across the 10 questions.
+4. Write every option, the correct one included, in your own words as a phrase of similar length and detail. Do not copy a flashcard's answer. If the correct answer needs detail, give the wrong options the same amount of detail.
+5. Every option must stand on its own. The options are shown in a random order, so never write one that refers to other options by letter or position — no "All of the above", "None of the above" or "Both A and C".
 6. Return ONLY valid JSON — no markdown, no explanation, nothing else.
 
 OUTPUT FORMAT:
@@ -179,7 +180,19 @@ The "correct" field is the 0-based index of the correct option in the options ar
       return aiEmptyResponse("quiz");
     }
 
-    return NextResponse.json({ questions: answer.questions });
+    // The prompt no longer asks where the answer goes, because asking didn't
+    // work: nine of ten at option B. Shuffled here, after the questions have
+    // been read and checked, and only here — a quiz saved mid-way is read back
+    // in the order it was dealt. See lib/quiz-order.ts.
+    //
+    // The length is logged and not acted on. It is how to find out whether
+    // rule 4 above holds before anything is dropped for breaking it — a cut at
+    // 1.5 would have taken seven questions of ten under the old prompt, and
+    // nine on the new one's first run.
+    console.log(
+      `[quiz] answer length over longest wrong option: ${answer.questions.map((q) => answerLengthRatio(q).toFixed(2)).join(" ")}`,
+    );
+    return NextResponse.json({ questions: answer.questions.map((q) => shuffleOptions(q)) });
   } catch (err) {
     console.error("[quiz]", err);
     await refundRateLimit(user.id, "quiz");
