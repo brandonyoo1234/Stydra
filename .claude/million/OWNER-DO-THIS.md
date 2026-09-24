@@ -25,6 +25,14 @@ I never need your password for any of them:
 Total time for items 1–5, 2b and 3b included, which is everything that
 matters: **about an hour**, and 10 minutes of it is the first three pastes.
 
+> **2026-09-25: the four Supabase pastes (items 1, 3, 3b, 6) are one file now.**
+> Idempotent, in a safe order, and it ends with a query whose 5 rows should all
+> say `true`: `scratchpad/owner-paste-2026-09-25.sql` from the session that wrote
+> it — every statement in it is the one quoted under its item below, so pasting
+> the items one by one is the same thing. The project in the dashboard is named
+> **Stydra** (org "Memora"), branch **main**. Supabase warns about the `drop`
+> statements; that is the old CHECK and the open profiles policy being replaced.
+
 ---
 
 ## 1. Close the billing-link leak — Supabase SQL editor, 1 paste
@@ -128,6 +136,16 @@ offers to.
 
 Take the `alter ... drop constraint / add constraint` block from
 `db/funnel-events.sql` (it is also quoted in `owner-items.md`) and run it.
+
+> **Verified 2026-09-25 against production, read-only: it is worse than this
+> section says.** The live CHECK still admits only the **original ten** events,
+> so seven have never landed a single row in the table's life —
+> `signup_submitted`, `demo_sample`, `share_created`, `share_saved`,
+> `first_study`, `return_visit` and `checkout_intent`. All-time, the table holds
+> page_view 266, view_content 106, upgrade_shown 39, complete_registration 13,
+> initiate_checkout 10, first_pack 7, demo_refused 6, lead 6, purchase 1 (our own
+> test) and nothing else. Any "nobody tried the sample" or "nobody came back"
+> read of this table so far was reading a refusal, not a behaviour.
 
 `funnel_events.event` has a CHECK list and an existing table keeps the list it
 was created with, so **every `first_study`, `return_visit` and `checkout_intent`
