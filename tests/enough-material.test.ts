@@ -73,6 +73,7 @@ const ROUTES = [
   "app/api/try/route.ts",
   "lib/demo-limits.ts",
   "lib/notes-limits.ts",
+  "lib/pdf-in-browser.ts",
 ] as const;
 
 /** Every string in a pack, in a fixed order, so two packs line up position by

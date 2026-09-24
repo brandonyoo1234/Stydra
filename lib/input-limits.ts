@@ -18,6 +18,8 @@
 import { NextResponse } from "next/server";
 
 import { MAX_NOTES_CHARS } from "./notes-limits";
+import { MAX_EXTRACTED_CHARS } from "./notes-limits";
+import { MAX_PDF_UPLOAD_BYTES } from "./upload-limits";
 
 /**
  * Re-exported, not defined here, so the ten routes and tests that import it
@@ -67,33 +69,13 @@ export const MAX_CARD_TEXT_CHARS = 4_000;
 export const MAX_HISTORY_TURNS = 20;
 
 /**
- * Ceiling on an uploaded PDF, checked against `file.size` BEFORE the body is
- * buffered. /api/extract-pdf used to check a size only on its scanned-PDF
- * branch, which is reached after `arrayBuffer()` and a full unpdf parse have
- * already happened — so an arbitrarily large upload was read into memory and
- * parsed before anything looked at how big it was.
- *
- * Generous on purpose: a scanned lecture course legitimately runs to tens of
- * megabytes, and the vision path caps itself far lower anyway.
- *
- * Much larger than the browser-side ceiling in lib/upload-limits.ts, and that
- * is not an oversight to reconcile. Vercel refuses a body over 4.5 MB before
- * this route runs at all, so this number never applies to an upload from our
- * own form — it's the backstop for a request that didn't come from one, and
- * the limit that would still be doing the work on a host without an edge cap.
+ * The PDF ceiling and the extracted-text ceiling, re-exported for the reason
+ * MAX_NOTES_CHARS is: /upload now reads a PDF too big to send in the browser,
+ * and it has to hold that read to these same two numbers without importing
+ * this module. The definitions, and why each is the size it is, are in
+ * lib/upload-limits.ts and lib/notes-limits.ts.
  */
-export const MAX_PDF_UPLOAD_BYTES = 40 * 1024 * 1024;
-
-/**
- * Ceiling on the text an extraction route hands back to the browser.
- *
- * Deliberately several times MAX_NOTES_CHARS rather than equal to it: extracted
- * text lands in an editable textarea, and someone with a 90k-character deck
- * should get the chance to trim it into a pack rather than be refused at upload
- * time. Past this the textarea itself stops being usable and splitting the file
- * is the only real answer, so say so here rather than after another round trip.
- */
-export const MAX_EXTRACTED_CHARS = MAX_NOTES_CHARS * 5;
+export { MAX_PDF_UPLOAD_BYTES, MAX_EXTRACTED_CHARS };
 
 /** Shared by every extraction route, so they can't drift on the message. */
 export function checkExtracted(text: string): NextResponse | null {

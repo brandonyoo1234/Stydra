@@ -69,6 +69,22 @@ export const NOTES_MIN_CHARS = 200;
 export const MAX_NOTES_CHARS = 80_000;
 
 /**
+ * Ceiling on the text an extraction hands back to the browser.
+ *
+ * Deliberately several times MAX_NOTES_CHARS rather than equal to it: extracted
+ * text lands in an editable textarea, and someone with a 90k-character deck
+ * should get the chance to trim it into a pack rather than be refused at upload
+ * time. Past this the textarea itself stops being usable and splitting the file
+ * is the only real answer, so say so here rather than after another round trip.
+ *
+ * Defined here and re-exported by lib/input-limits.ts for the same reason as
+ * the ceiling above: /upload reads a PDF too big to send in the browser itself
+ * (lib/pdf-in-browser.ts), and that read must hand the box no more than a
+ * route would — without pulling `next/server` in to find out how much that is.
+ */
+export const MAX_EXTRACTED_CHARS = MAX_NOTES_CHARS * 5;
+
+/**
  * What to tell someone about what is in the box, or null when it is fine.
  *
  * Both variants carry a distance rather than a position, because a distance is

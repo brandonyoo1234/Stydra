@@ -2,6 +2,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import { normalizeImageMime } from "@/lib/image-mime";
 import { MAX_IMAGE_BYTES } from "@/lib/vision-limits";
+import { uploadFileKind, type PickedFile } from "@/lib/upload-file-kind";
 
 /**
  * The real ceiling on anything the browser POSTs to an /api route.
@@ -36,6 +37,14 @@ import { MAX_IMAGE_BYTES } from "@/lib/vision-limits";
  * side by side. Any future per-file cap under MAX_UPLOAD_BYTES belongs here for
  * the same reason — tests/picker-caps.test.ts reads the extraction routes and
  * fails if one appears that this file has never heard of.
+ *
+ * A single PDF goes past this cap altogether, and not by raising anything the
+ * server enforces. A lecture exported from slides with its images in easily
+ * runs to 10 or 20 MB and carries a few hundred KB of text, and
+ * /api/extract-pdf only wanted the text. So a PDF over this cap is not sent at
+ * all: /upload reads its text layer in the browser (lib/pdf-in-browser.ts, with
+ * the route's own parser) and the wire never sees the file. `readInBrowser` is
+ * that decision, and MAX_PDF_UPLOAD_BYTES is the ceiling it has instead.
  */
 
 /** Vercel's documented request-body limit. */
@@ -48,6 +57,50 @@ const PLATFORM_LIMIT_BYTES = 4.5 * 1024 * 1024;
  * form just said was fine is the exact failure this module exists to prevent.
  */
 export const MAX_UPLOAD_BYTES = PLATFORM_LIMIT_BYTES - 256 * 1024;
+
+/**
+ * Ceiling on one PDF, however it is read.
+ *
+ * /api/extract-pdf checks it against `file.size` BEFORE the body is buffered.
+ * It used to check a size only on its scanned-PDF branch, which is reached
+ * after `arrayBuffer()` and a full unpdf parse have already happened — so an
+ * arbitrarily large upload was read into memory and parsed before anything
+ * looked at how big it was. Generous on purpose: a scanned lecture course
+ * legitimately runs to tens of megabytes, and the vision path caps itself far
+ * lower anyway.
+ *
+ * It lived in lib/input-limits.ts as a number that "never applies to an upload
+ * from our own form", because the edge refused anything near it first. That
+ * stopped being true when a big PDF stopped being uploaded: the picker now
+ * holds a PDF it will read in the browser to this, so the browser is never
+ * asked to parse a file the route would have refused, and the number moved
+ * here so a client component can read it. lib/input-limits.ts re-exports it.
+ */
+export const MAX_PDF_UPLOAD_BYTES = 40 * 1024 * 1024;
+
+/**
+ * One PDF on its own — the only selection that can be read without sending it.
+ *
+ * On its own because the browser read is one file's text layer. Photos have no
+ * text layer to read, an Office file is unzipped by a parser that only exists
+ * on the server, and /upload never holds two documents at once anyway (see
+ * lib/picked-files.ts), so anything else still goes over the wire whole.
+ */
+function onePdf(files: readonly PickedFile[]): boolean {
+  return files.length === 1 && uploadFileKind(files) === "pdf";
+}
+
+/**
+ * Whether /upload reads this selection itself instead of POSTing it.
+ *
+ * Only a PDF the wire cannot carry. One that fits still goes to the route,
+ * because the route can do the thing the browser can't: a scan with no text
+ * layer is transcribed there by the vision model. Reading every PDF locally
+ * would take that away from exactly the files small enough to have it.
+ */
+export function readInBrowser(files: readonly File[]): boolean {
+  return onePdf(files) && files[0].size > MAX_UPLOAD_BYTES;
+}
 
 /** Total bytes a multi-file selection will put on the wire. */
 export function totalBytes(files: File[]): number {
@@ -109,6 +162,12 @@ export function formatMb(
  * student who picked five photos needs to know which one to retake, and the
  * screen only ever shows the total.
  *
+ * `total` is measured against MAX_PDF_UPLOAD_BYTES rather than the wire cap for
+ * a single PDF, because that is the selection `readInBrowser` keeps off the
+ * wire. It used to be refused here at 4.2 MB with advice to split it, which
+ * sent a student with an ordinary 12 MB slide export off to find a PDF editor
+ * to do what the browser can do without uploading anything at all.
+ *
  * Callers still do the wording, because the copy differs between one document
  * and a batch of photos and all three sentences have to be translatable.
  */
@@ -121,7 +180,8 @@ export function overUploadLimit(files: File[], locale: Locale): OverUploadLimit 
     // Images only: MAX_IMAGE_BYTES is the vision API's own ceiling, and the
     // per-file caps on the PDF and Office routes are both far above
     // MAX_UPLOAD_BYTES, so a document that gets past the total can't be
-    // refused for its own size. `normalizeImageMime` rather than
+    // refused for its own size — and a PDF read in the browser is held to the
+    // route's own ceiling by the total below. `normalizeImageMime` rather than
     // `type.startsWith("image/")` because the OS reports `image/jpg` and
     // `image/jpeg; charset=…` for ordinary photos — the same reason /upload
     // stopped matching on the raw type.
@@ -134,11 +194,12 @@ export function overUploadLimit(files: File[], locale: Locale): OverUploadLimit 
     };
   }
   const total = totalBytes(files);
-  if (total <= MAX_UPLOAD_BYTES) return null;
+  const cap = onePdf(files) ? MAX_PDF_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+  if (total <= cap) return null;
   return {
     kind: "total",
     size: formatMb(locale, total, "up"),
-    limit: formatMb(locale, MAX_UPLOAD_BYTES, "down"),
+    limit: formatMb(locale, cap, "down"),
   };
 }
 

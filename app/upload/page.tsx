@@ -15,7 +15,8 @@ import { DemoPackOffer } from "@/components/DemoPackOffer";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { TRUNCATED_T } from "@/lib/pack-stream";
-import { formatMb, overUploadLimit } from "@/lib/upload-limits";
+import { formatMb, overUploadLimit, readInBrowser } from "@/lib/upload-limits";
+import { readPdfInBrowser, type ExtractedText } from "@/lib/pdf-in-browser";
 import { formatList } from "@/lib/i18n/format";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { imageFormats } from "@/lib/image-mime";
@@ -23,7 +24,7 @@ import { readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-fi
 import { ignoredFor, sortPicked, type Ignored } from "@/lib/picked-files";
 import { notesHint, canGenerate, tooLittleMaterial, NOTES_MIN_CHARS } from "@/lib/notes-limits";
 import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
-import { readApi, apiErrorMessage } from "@/lib/api-response";
+import { readApi, apiErrorMessage, type ApiResult } from "@/lib/api-response";
 import {
   fetchWithDeadline,
   readWithStallDeadline,
@@ -782,20 +783,29 @@ function UploadForm() {
     setCutShortAt(null);
     setThinExtract(false);
     try {
-      const formData = new FormData();
-      for (const f of docFiles) formData.append("file", f);
-      const authHdrs = await getAuthHeaders();
-      const res = await fetchWithDeadline(routeFor(docFiles[0]), {
-        method: "POST",
-        signal: leaveSignal(),
-        headers: authHdrs,
-        body: formData,
-        // The slow half of this request is the student's own upstream — a
-        // 4.5 MB scan off a phone on a train — not the extraction at the far
-        // end. Cutting that off is the exact case the deadline exists to
-        // protect, so this tier is the long one.
-      }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
-      const r = await readApi<{ text: string; truncated?: boolean }>(res);
+      let r: ApiResult<ExtractedText>;
+      if (readInBrowser(docFiles)) {
+        // A PDF too big to put on the wire. Its text layer is read here instead
+        // (lib/pdf-in-browser.ts), and the answer comes back in the route's own
+        // shape, so everything below treats it exactly as it treats the route's
+        // — the same refusal sentences, the same undo, the same cut-short notice.
+        r = await readPdfInBrowser(docFiles[0]);
+      } else {
+        const formData = new FormData();
+        for (const f of docFiles) formData.append("file", f);
+        const authHdrs = await getAuthHeaders();
+        const res = await fetchWithDeadline(routeFor(docFiles[0]), {
+          method: "POST",
+          signal: leaveSignal(),
+          headers: authHdrs,
+          body: formData,
+          // The slow half of this request is the student's own upstream — a
+          // 4.5 MB scan off a phone on a train — not the extraction at the far
+          // end. Cutting that off is the exact case the deadline exists to
+          // protect, so this tier is the long one.
+        }, { ms: UPLOAD_DEADLINE_MS, message: t("common.timedOut") });
+        r = await readApi<{ text: string; truncated?: boolean }>(res);
+      }
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "uploads.failed"));
       // Before the write, because this is the write it is the undo for. Empty
       // is null rather than "": an undo that puts an empty box back is a button
