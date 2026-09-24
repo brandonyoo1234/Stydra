@@ -27,7 +27,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { type Locale } from "../lib/i18n/config";
 import type { StudyPack } from "../lib/pack-shape";
-import { SAMPLE_PACK_TITLES, isSamplePackTitle } from "../lib/demo-packs/titles";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { SAMPLE_PACK_TITLES, isSamplePackTitle, ownsPackBesides } from "../lib/demo-packs/titles";
 import { block, blockEnd, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -119,9 +120,13 @@ test("every session summary on the sample ends on the way to their own pack", ()
   const [, onSample, otherwise] = head;
 
   // The paste box, through the same link the page's demo bridge uses, under
-  // the copy onboarding already asks the same question with.
-  assert.match(onSample, /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{t\("onboarding\.createFirst"\)\}\s*<\/Link>\s*<\/div>\s*$/,
-    "the sample's summary no longer leads to /upload");
+  // the copy onboarding already asks the same question with — to a sampler
+  // the read below has said owns nothing else, and "Create new pack", which
+  // is true of every sampler, to the rest. Not `!ownsOtherPack`: that is also
+  // a read that failed or hasn't answered, and it would tell a student with a
+  // library of their own to make their first.
+  assert.match(onSample, /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{ownsOtherPack === false \? t\("onboarding\.createFirst"\) : t\("pack\.createNewPack"\)\}\s*<\/Link>\s*<\/div>\s*$/,
+    "the sample's summary no longer leads to /upload, or calls it their first pack without knowing");
   assert.doesNotMatch(onSample, /ProOffer|CheckoutLink/, "the sample's summary still sells");
   assert.match(otherwise, /^\s*<ProOffer [^>]*onSeen=\{markOfferSeen\}[^>]*\/>\s*$/,
     "every other pack's summary lost its price");
@@ -198,4 +203,121 @@ test("the price under the sample's cards stays, and does not say it was built at
   // The Pro-size branch returns before the panel, so the panel is what the
   // sample gets: what Pro builds, and the price.
   assert.ok(blockEnd(offer, offer.indexOf("{", offer.lastIndexOf("if (", line))) < offer.indexOf("const capped"));
+});
+
+// ── "Your first study pack", said only to somebody who hasn't made one ──
+
+/** A `packs` row with only the columns the read below is filtered on. */
+type Owned = { id: number; user_id: string; title: string };
+
+const ME = "11111111-1111-4111-8111-111111111111";
+const SOMEONE_ELSE = "22222222-2222-4222-8222-222222222222";
+
+/**
+ * A stand-in for `packs` that answers by applying the filters it was given to
+ * one table, rather than handing back a canned answer per test — so a filter
+ * the read stops sending is a row that comes back, not a fake that still
+ * agrees. Anything the read asks for that isn't below throws, which the read
+ * turns into "don't know" and every test here then fails on.
+ */
+function packsTable(rows: Owned[], fail?: "error" | "throw") {
+  const asked: { columns: string; limit: number | null }[] = [];
+  const client = {
+    from(table: string) {
+      assert.equal(table, "packs");
+      const record = { columns: "", limit: null as number | null };
+      asked.push(record);
+      const keep: ((row: Owned) => boolean)[] = [];
+      const builder = {
+        select(columns: string) {
+          record.columns = columns;
+          return builder;
+        },
+        eq(column: keyof Owned, value: unknown) {
+          keep.push((row) => row[column] === value);
+          return builder;
+        },
+        neq(column: keyof Owned, value: unknown) {
+          keep.push((row) => row[column] !== value);
+          return builder;
+        },
+        notIn(column: keyof Owned, values: readonly unknown[]) {
+          keep.push((row) => !values.includes(row[column]));
+          return builder;
+        },
+        limit(count: number) {
+          record.limit = count;
+          return builder;
+        },
+        then<T>(
+          resolve: (value: { data: { id: number }[] | null; error: unknown }) => T,
+          reject: (reason: unknown) => T,
+        ) {
+          if (fail === "throw") return Promise.reject(new TypeError("fetch failed")).then(resolve, reject);
+          if (fail === "error") {
+            return Promise.resolve({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } })
+              .then(resolve, reject);
+          }
+          const hits = rows.filter((row) => keep.every((kept) => kept(row)));
+          const data = (record.limit === null ? hits : hits.slice(0, record.limit)).map(({ id }) => ({ id }));
+          return Promise.resolve({ data, error: null }).then(resolve, reject);
+        },
+      };
+      return builder;
+    },
+  };
+  return { db: client as unknown as SupabaseClient, asked };
+}
+
+test("a sampler whose only packs are samples is told it would be their first", async () => {
+  // The sample on screen, the sample taken again in every language — an
+  // account can press the button more than once, on /onboarding and on
+  // /upload — and somebody else's pack. None of them is this student's own.
+  const rows: Owned[] = [
+    { id: 1, user_id: ME, title: SAMPLE_PACK_TITLES.en },
+    ...Object.values(SAMPLE_PACK_TITLES).map((title, i) => ({ id: 10 + i, user_id: ME, title })),
+    { id: 99, user_id: SOMEONE_ELSE, title: "Cell biology, week 3" },
+  ];
+  const { db, asked } = packsTable(rows);
+  assert.equal(await ownsPackBesides(db, ME, 1), false, "a sample, or another student's pack, was read as one of theirs");
+  // And the cost the page's comment states: one column of at most one row.
+  assert.deepEqual(asked, [{ columns: "id", limit: 1 }]);
+});
+
+test("a sampler with a pack of their own is not told to make their first", async () => {
+  const { db } = packsTable([
+    { id: 1, user_id: ME, title: SAMPLE_PACK_TITLES.ko },
+    { id: 2, user_id: ME, title: SAMPLE_PACK_TITLES.en },
+    { id: 3, user_id: ME, title: "Cell biology, week 3" },
+  ]);
+  assert.equal(await ownsPackBesides(db, ME, 1), true);
+});
+
+test("the sample on screen is never its own reason, even renamed", async () => {
+  // Opened from the link that says `?sample=1`, under a name the student gave
+  // it. The title no longer says sample; the id still says it is this pack.
+  const { db } = packsTable([{ id: 1, user_id: ME, title: "My photosynthesis notes" }]);
+  assert.equal(await ownsPackBesides(db, ME, 1), false);
+});
+
+test("a read that failed is \"don't know\", never \"none\"", async () => {
+  // "None" is the answer that says "your first", and a timeout is not
+  // evidence of an empty library.
+  for (const fail of ["error", "throw"] as const) {
+    const { db } = packsTable([{ id: 3, user_id: ME, title: "Cell biology, week 3" }], fail);
+    assert.equal(await ownsPackBesides(db, ME, 1), null, `a read that ended in ${fail} was given an answer`);
+  }
+});
+
+test("the page asks only on its owner's sample, and only about the pack on screen", () => {
+  // Every other pack costs nothing: no sample, no read. A classmate's copy of
+  // a shared sample is never offered the paste box, so it isn't asked either.
+  assert.match(PAGE, /const sampleOwned = isSample && isOwner;/, "the read is no longer gated on the owner's sample");
+  assert.match(PAGE, /if \(!sampleOwned \|\| !userId \|\| shownPackId === null\) return;/,
+    "the read runs on packs whose summary never says \"first\"");
+  assert.match(PAGE, /const shownPackId = pack\?\.id \?\? null;/);
+  assert.match(PAGE, /ownsPackBesides\(supabase, userId, shownPackId\)\.then\(\(owns\) => \{\s*if \(alive\) setOwnsOtherPack\(owns\);/,
+    "the answer no longer reaches the summary, or lands after the page has moved on");
+  // The only setter, so nothing else can tell the summary "none".
+  assert.equal((PAGE.match(/setOwnsOtherPack\(/g) ?? []).length, 1);
 });

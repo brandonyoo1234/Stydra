@@ -53,7 +53,7 @@ import { firstPaymentOf } from "@/lib/launch-price";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { SessionNextSteps } from "@/components/SessionNextSteps";
 import { SharePromptCard } from "@/components/SharePromptCard";
-import { isSamplePackTitle } from "@/lib/demo-packs/titles";
+import { isSamplePackTitle, ownsPackBesides } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import {
@@ -1943,6 +1943,30 @@ function PackScreen({ id }: { id: string }) {
   }, []);
   const isSample = fromSample || isSamplePackTitle(pack?.title);
 
+  /**
+   * Whether the student studying their sample has made a pack of their own —
+   * for the one sentence on this screen that is only true if they haven't.
+   * See `summaryOffer`.
+   *
+   * A read of its own, because nothing loaded above answers it, and only on
+   * the sample: every other pack costs nothing. One `packs` row of one column
+   * at most, after the screen is up, and the summary it feeds is a whole
+   * session away. `null` until it answers, and after a read that failed.
+   */
+  const [ownsOtherPack, setOwnsOtherPack] = useState<boolean | null>(null);
+  const sampleOwned = isSample && isOwner;
+  const shownPackId = pack?.id ?? null;
+  useEffect(() => {
+    if (!sampleOwned || !userId || shownPackId === null) return;
+    let alive = true;
+    void ownsPackBesides(supabase, userId, shownPackId).then((owns) => {
+      if (alive) setOwnsOtherPack(owns);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [sampleOwned, userId, shownPackId]);
+
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
     if (!pack) return;
@@ -2747,6 +2771,14 @@ function PackScreen({ id }: { id: string }) {
    * does not. Owner only, as that bridge is: a classmate studying a sample
    * someone shared with them was never sold to here either.
    *
+   * "My first study pack" only once `ownsOtherPack` has said no. The sample
+   * stays in the library beside the packs the student goes on to make, and
+   * the calendar link its summary hands out brings it back weeks later — and
+   * this told everybody on it to make their first, the student with a library
+   * of their own included. Anyone else, and anyone the read has not
+   * answered for, gets "Create new pack": true of every sampler, first or not.
+   * The same link either way.
+   *
    * Centred by its own row, the way the summary's buttons are. Both summaries
    * draw the offer in a `text-left` box, which is right for the price — a
    * panel of prose — and left this one button flush left under two centred
@@ -2755,7 +2787,7 @@ function PackScreen({ id }: { id: string }) {
   const summaryOffer = isSample && isOwner ? (
     <div className="flex justify-center">
       <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
-        {t("onboarding.createFirst")}
+        {ownsOtherPack === false ? t("onboarding.createFirst") : t("pack.createNewPack")}
       </Link>
     </div>
   ) : offersUpgrade ? (

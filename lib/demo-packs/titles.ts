@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Locale } from "@/lib/i18n/config";
 
 /**
@@ -53,4 +54,46 @@ const TITLES: ReadonlySet<string> = new Set(Object.values(SAMPLE_PACK_TITLES));
  */
 export function isSamplePackTitle(title: string | null | undefined): boolean {
   return typeof title === "string" && TITLES.has(title);
+}
+
+/**
+ * Whether this student owns a pack besides `besides` that is not the sample —
+ * one they made.
+ *
+ * For the end of a session on the sample, whose way to the paste box said
+ * "Create my first study pack" to everybody who studied it. The sample is not
+ * only a new account's: it stays in the library beside every pack the student
+ * goes on to make, and the calendar link its own summary hands out brings it
+ * back weeks later. "First" to somebody with ten packs of their own is the
+ * screen not knowing who it is talking to.
+ *
+ * Nothing the pack screen already reads answers it — its one `packs` read is
+ * the row on screen — so this is a read of its own, and the smallest one that
+ * does: one column of at most one row. The samples are left out on the server
+ * rather than filtered here, because an account can take the sample more than
+ * once, and a page of rows that came back holding only samples would have to
+ * be read as "don't know". `besides` goes by id as well as by title, for the
+ * sample a student renamed and opened from the link that still says so.
+ *
+ * `null` when the read failed or threw. That is "don't know", and the caller
+ * has to say the sentence that is true either way.
+ */
+export async function ownsPackBesides(
+  db: SupabaseClient,
+  userId: string,
+  besides: number,
+): Promise<boolean | null> {
+  try {
+    const { data, error } = await db
+      .from("packs")
+      .select("id")
+      .eq("user_id", userId)
+      .neq("id", besides)
+      .notIn("title", [...TITLES])
+      .limit(1);
+    if (error || !data) return null;
+    return data.length > 0;
+  } catch {
+    return null;
+  }
 }
