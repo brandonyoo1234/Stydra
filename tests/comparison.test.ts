@@ -34,8 +34,17 @@ import {
   rivalNamed,
   type Capability,
 } from "../lib/comparison";
-import { LOCALES } from "../lib/i18n/config";
-import en from "../lib/i18n/dictionaries/en";
+import { LOCALES, type Locale } from "../lib/i18n/config";
+import de from "../lib/i18n/dictionaries/de";
+import en, { type Dictionary } from "../lib/i18n/dictionaries/en";
+import es from "../lib/i18n/dictionaries/es";
+import fr from "../lib/i18n/dictionaries/fr";
+import hi from "../lib/i18n/dictionaries/hi";
+import ja from "../lib/i18n/dictionaries/ja";
+import ko from "../lib/i18n/dictionaries/ko";
+import pt from "../lib/i18n/dictionaries/pt";
+import si from "../lib/i18n/dictionaries/si";
+import zh from "../lib/i18n/dictionaries/zh";
 
 const ROOT = join(import.meta.dirname, "..");
 const LANDING = readFileSync(join(ROOT, "app/landing-page.tsx"), "utf8");
@@ -276,4 +285,92 @@ test("the pricing cards name every capability no rival has", () => {
       `${key} is no longer ours alone — re-read the card that claims it`,
     );
   }
+});
+
+// ── the FAQ, which the matrix does not reach ──────────────────────────
+
+/**
+ * landing.faq.a2 said "Quizlet makes you build cards by hand and Anki has a
+ * brutal learning curve", in all ten languages and in the FAQPage markup that
+ * an answer engine quotes for "Stydra vs Quizlet". Quizlet's own feature page
+ * advertises generating cards, guides and practice tests from uploaded notes,
+ * so the first half was false to exactly the reader it was written for, and
+ * the second half is an opinion. Every test above missed it, because the FAQ
+ * is dictionary copy and does not render from RIVALS.
+ *
+ * So the rule there is narrower than on a /vs page: a sentence in an FAQ
+ * answer that names another product may only say that our export goes into
+ * it — lib/export.ts writes a file with Anki's own import header, which
+ * Quizlet also reads, and that is the one thing this repo has checked about
+ * Quizlet at all. A real Quizlet comparison belongs in RIVALS, with a site and
+ * a date, and a column on the landing table to go with it.
+ *
+ * Every language, not only English. Product names stay in Latin letters in
+ * all ten dictionaries, so the names are found the same way everywhere; the
+ * words for export and import cannot be derived, so they are listed.
+ */
+const NOT_IN_RIVALS = [
+  "Quizlet",
+  // Turbo AI, under the name the site's own links still call it by.
+  "TurboLearn",
+];
+
+const EXPORT_WORDS: Record<Locale, RegExp> = {
+  en: /(ex|im)port/i,
+  de: /(ex|im)port/i,
+  es: /(ex|im)port/i,
+  fr: /(ex|im)port/i,
+  pt: /(ex|im)port/i,
+  hi: /एक्सपोर्ट|इम्पोर्ट/,
+  ja: /エクスポート|インポート/,
+  // Hangul folds the ending into the syllable, so 내보내 + ㄹ is 내보낼.
+  ko: /내보[내낼]|가져[오올]/,
+  zh: /导出|导入/,
+  si: /අපනයන|ආනයන/,
+};
+
+const DICTS: Record<Locale, Dictionary> = { de, en, es, fr, hi, ja, ko, pt, si, zh };
+
+/** The sentences in `text` that name another product and say something else about it. */
+function claimsAboutOthers(text: string, locale: Locale): string[] {
+  const names = [...RIVALS.map((r) => r.name), ...NOT_IN_RIVALS];
+  return text
+    .split(/(?<=[.!?。！？।])\s*/)
+    .filter((s) => names.some((name) => s.includes(name)))
+    .filter((s) => !EXPORT_WORDS[locale].test(s));
+}
+
+test("the check can tell a claim about a rival from the export", () => {
+  // It passes by finding nothing, which is also what a check that has stopped
+  // looking finds. So, the sentence that shipped, and the one that replaced it.
+  assert.deepEqual(
+    claimsAboutOthers(
+      "Quizlet makes you build cards by hand and Anki has a brutal learning curve. Stydra generates everything.",
+      "en",
+    ),
+    ["Quizlet makes you build cards by hand and Anki has a brutal learning curve."],
+  );
+  assert.deepEqual(
+    claimsAboutOthers("Every pack exports as a file Anki and Quizlet both import. Solvely has no tutor.", "en"),
+    ["Solvely has no tutor."],
+  );
+  assert.deepEqual(claimsAboutOthers("Quizlet 要你手动建卡。", "zh"), ["Quizlet 要你手动建卡。"]);
+});
+
+test("no FAQ answer says what another product does or lacks", () => {
+  assert.deepEqual(Object.keys(DICTS).sort(), [...LOCALES].sort(), "a language ships unchecked");
+  const offenders: string[] = [];
+  for (const locale of LOCALES) {
+    const faq = DICTS[locale].landing.faq as Record<string, string>;
+    const answers = Object.entries(faq).filter(([key]) => /^a\d+$/.test(key));
+    assert.ok(answers.length >= 5, `${locale}: only ${answers.length} FAQ answers found`);
+    for (const [key, answer] of answers) {
+      for (const sentence of claimsAboutOthers(answer, locale)) {
+        offenders.push(`${locale} landing.faq.${key}: "${sentence}"`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [],
+    "an FAQ sentence names another product for something other than our export — " +
+      "check it against their own pages and put it in RIVALS, or say only what Stydra does");
 });

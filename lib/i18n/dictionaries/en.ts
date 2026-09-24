@@ -349,8 +349,13 @@ const en = {
       askSuffix: "— we read everything.",
       q1: "Is Stydra really free?",
       a1: "Yes. The Free plan lets you create study packs with flashcards, step-by-step guides, quizzes, XP and streaks — no credit card, ever. You only upgrade if you want more packs and the advanced tools.",
-      q2: "How is this different from Quizlet or Anki?",
-      a2: "Quizlet makes you build cards by hand and Anki has a brutal learning curve. Stydra generates everything from your notes in seconds — flashcards, guides, quizzes — with built-in spaced repetition, an AI tutor that knows your material, and an interface that actually feels good to use.",
+      // Only Stydra's own features, and the one thing checked about the other
+      // two: the export imports into both. This said Quizlet makes you build
+      // cards by hand, which Quizlet's own AI generator disproves, and nothing
+      // on this page is read from lib/comparison.ts — so a contrast here is a
+      // claim nobody checked. tests/comparison.test.ts holds the line.
+      q2: "Can I keep using Quizlet or Anki?",
+      a2: "Yes — every Stydra pack exports as a file Anki and Quizlet both import, so your cards can go wherever you already study. Inside Stydra, your notes become a study guide, flashcards and a quiz in one pack; the cards are scheduled with spaced repetition, an AI tutor has read the same notes, and Recall Mode grades what you write from memory against them.",
       q3: "Will it work for my subject?",
       a3: "Any subject. Paste your notes, upload a PDF or lecture slides, photograph a page of handwriting, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it.",
       q4: "Can I cancel anytime?",
