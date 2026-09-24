@@ -345,8 +345,12 @@ export async function POST(request: Request) {
          *
          * `enqueue` throwing is the runtime saying the stream has been
          * cancelled, which is the one thing here that is evidence rather than
-         * inference. Recorded and rethrown: the relay's catch ends the read
-         * loop, which is what should happen when there is nobody to send to.
+         * inference. Recorded and rethrown, and the rethrow is what stops the
+         * spend: the relay takes a throwing `emit` as the end of its read loop
+         * and cancels the provider's body, so the model stops writing a demo
+         * nobody will see. Until the relay did that, this sentence claimed it
+         * and the throw was swallowed with the keepalives — the rest of the
+         * pack was read, and paid for, into a socket that had gone.
          *
          * Deliberately NOT `request.signal.aborted`. That is also true of a
          * visitor who received the whole pack and then closed the tab, so

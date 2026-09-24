@@ -166,6 +166,16 @@ test("the route says a stream stopped when the relay says it didn't finish", () 
   // Not when the student left. `request.signal` is what cut the provider off
   // then, the reader is gone, and every closed tab would log as an outage.
   assert.match(cond, /!request\.signal\.aborted\b/, "a closed tab is now reported as the provider failing");
+  // Nor when our own write threw. The relay hangs up on the provider itself
+  // then, so `finished` is false for a student who simply left — the runtime
+  // need not have aborted the signal yet, or at all. Set by the failed enqueue
+  // and rethrown, because the rethrow is what stops the relay paying on.
+  assert.match(cond, /!lost\b/, "a student who closes the tab mid-pack is now logged as the provider failing");
+  assert.match(
+    ROUTE,
+    /catch \(error\) \{\s*lost = true;\s*throw error;/,
+    "the route's record of its own write throwing is set by something other than a failed enqueue, or no longer stops the relay",
+  );
 
   const ifCeiling = ROUTE.lastIndexOf("if (ceiling) {", notice.index);
   assert.ok(ifCeiling > 0, "the stop notice stopped being the other branch of the ceiling notice");
@@ -366,6 +376,9 @@ let tail: string[] = [];
 let openGate: () => void = () => {};
 let voids = 0;
 let refunds = 0;
+/** Times the route hung up on the provider's body, and what it logged as an error. */
+let hungUp = 0;
+let errors: string[] = [];
 let server: Server;
 const realFetch = globalThis.fetch;
 
@@ -386,6 +399,9 @@ function answer(): Response {
       await gate;
       for (const f of tail) c.enqueue(encoder.encode(f));
       c.close();
+    },
+    cancel() {
+      hungUp++;
     },
   });
   return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
@@ -453,9 +469,13 @@ after(() => {
 async function stream({ leaves }: { leaves: boolean }): Promise<string> {
   voids = 0;
   refunds = 0;
+  hungUp = 0;
+  errors = [];
   let logged = false;
   const quiet = { error: console.error, log: console.log };
-  console.error = () => {};
+  console.error = (...args: unknown[]) => {
+    errors.push(args.map(String).join(" "));
+  };
   console.log = (...args: unknown[]) => {
     if (String(args[0]).includes("[usage]")) logged = true;
   };
@@ -542,4 +562,25 @@ test("a pack cut short stays billed when the student leaves before the notice", 
   await stream({ leaves: true });
   assert.equal(voids, 0, "a pack the student received was handed back because they closed the tab");
   assert.equal(refunds, 0, "a pack the student received was deleted from the meters");
+});
+
+test("a student who leaves mid-pack stops the provider writing it", async () => {
+  // The rest of the pack arrives after they have gone. The relay used to
+  // swallow the write that threw and read the provider to its last token for a
+  // socket that had closed — every card after the tab, paid for. Now the throw
+  // ends the relay and cancels the provider's body, and none of that may move
+  // the bill: a card reached them, so the pack stays a pack.
+  head = [START, delta(`${TITLE}\n${CARD}\n`)];
+  tail = [delta(`${CARD}\n`), END_TURN, STOP];
+  await stream({ leaves: true });
+  assert.equal(hungUp, 1, "the student left and the route read on — the provider kept writing a pack nobody would see");
+  assert.equal(voids, 0, "a pack the student received was handed back because the route hung up");
+  assert.equal(refunds, 0, "a pack the student received was deleted from the meters");
+  // The relay's `finished` is false here, as it is for a provider that went
+  // away, and only the route's record of its own write tells them apart.
+  assert.deepEqual(
+    errors.filter((line) => line.includes("message_stop")),
+    [],
+    "a student closing the tab mid-pack was logged as the provider failing",
+  );
 });

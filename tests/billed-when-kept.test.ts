@@ -232,19 +232,50 @@ test("an emit that throws stops the relay, and the relay still answers", async (
   // signature: the throw has to stop the read loop (there is nobody left to
   // send to), and it must not come out of `relayTextDeltas`, or the release
   // written below the call never runs and the demo is spent anyway.
+  //
+  // And stopping has to reach the provider. This fixture used to end on the
+  // chunk that threw, so a relay that swallowed the throw and read on passed
+  // it — which is what the relay did, paying for every token after the
+  // visitor left. So there is pack after the throw here, one frame of it in
+  // the same chunk, and the reader counts what it was asked for.
   const out: string[] = [];
   let calls = 0;
+  let reads = 0;
+  let cancels = 0;
+  const chunks = [
+    delta(`${TITLE}\n`),
+    delta(`${CARD}\n`),
+    delta(`${CARD}\n`) + delta(`${CARD}\n`),
+    delta(`${CARD}\n`),
+    frame({ type: "message_stop" }),
+  ];
+  const encoder = new TextEncoder();
+  const reader = {
+    async read() {
+      if (reads < chunks.length) return { done: false, value: encoder.encode(chunks[reads++]) };
+      return { done: true, value: undefined };
+    },
+    async cancel() {
+      cancels += 1;
+    },
+  } as unknown as ReadableStreamDefaultReader<Uint8Array>;
   const r = await relayTextDeltas(
-    readerOf([delta(`${TITLE}\n`), delta(`${CARD}\n`), delta(`${CARD}\n`)]),
+    reader,
     (t) => {
       calls += 1;
-      // Exactly what a cancelled ReadableStream's controller throws.
-      if (calls === 3) throw new TypeError("Invalid state: Controller is already closed");
+      // Exactly what a cancelled ReadableStream's controller throws, and it
+      // goes on throwing: every enqueue after the cancel does.
+      if (calls >= 3) throw new TypeError("Invalid state: Controller is already closed");
       out.push(t);
     },
     isKeptItem,
   );
   assert.equal(calls, 3, "the relay went on writing into a socket that had gone");
+  assert.equal(reads, 3, "the relay went on reading the provider for a socket that had gone — every token after it is paid for");
+  assert.equal(cancels, 1, "the relay stopped reading and left the provider writing — the request was never cancelled");
+  // Hung up by us, so the model never finished. The routes tell this from a
+  // provider that went away by their own record of the write that threw.
+  assert.equal(r.finished, false, "a relay that hung up reports the pack as finished");
   assert.equal(out.join(""), `${TITLE}\n${CARD}\n`);
   // And the gap this closes, stated as an assertion: the relay's own answer is
   // "a pack was written", because that is all it can see. Whether it arrived is

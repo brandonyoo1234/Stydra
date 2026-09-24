@@ -69,6 +69,10 @@ export type RelayResult = {
    * without this a caller reads a pack that stopped at card nine as a pack that
    * had nine cards. A `max_tokens` stop still ends in `message_stop`, which is
    * why that case is `ceiling` and not this.
+   *
+   * Also false when the relay hung up itself because `emit` threw: the model
+   * never got the chance to finish, and that is the caller's reader going, not
+   * the provider — see `emit` on `relayTextDeltas`.
    */
   finished: boolean;
   /**
@@ -90,6 +94,16 @@ export type RelayResult = {
  * stream on the way out regardless. `finished` is how the caller tells that
  * ending from the model's own.
  *
+ * @param emit hands each piece of text on to the caller's own stream. A throw
+ *   out of it is that stream saying it has been cancelled — `enqueue` on a
+ *   response whose reader went away — and it ends the relay the way a dead
+ *   upstream does, except that this end is ours: the provider's body is
+ *   cancelled, which aborts the request, so the model stops writing a pack
+ *   nobody will see and we stop paying for the output. It used to be swallowed
+ *   with the keepalives, and the loop read the provider to its last token for
+ *   a socket that had gone. Not rethrown, and `finished` stays false, so a
+ *   caller that decides anything on the ending has to know its own write threw
+ *   — both routes record that in the `emit` they pass.
  * @param keeps decides whether a complete JSONL object the model emitted is one
  *   that counts. Given one, the relay parses what it re-emits with the same
  *   brace scanner the browser will run over it, which is the only way for a
@@ -115,6 +129,9 @@ export async function relayTextDeltas(
         if (keeps(obj)) kept = true;
       })
     : null;
+  // Set when `emit` threw, and what takes the relay out of both loops: the rest
+  // of this chunk's lines are as undeliverable as the next chunk.
+  let gone = false;
 
   try {
     for (;;) {
@@ -139,7 +156,17 @@ export async function relayTextDeltas(
             evt.delta?.type === "text_delta" &&
             typeof evt.delta.text === "string"
           ) {
-            emit(evt.delta.text);
+            try {
+              emit(evt.delta.text);
+            } catch {
+              // Nobody left to send to. Hung up on the provider here, rather
+              // than left to a stall clock or to a request signal the runtime
+              // may never fire; a cancel that itself fails has nothing left to
+              // tell us.
+              gone = true;
+              void reader.cancel().catch(() => {});
+              break;
+            }
             if (scan && !kept) scan.push(evt.delta.text);
           } else if (evt.type === "message_delta") {
             if (hitCeiling(evt.delta)) ceiling = true;
@@ -162,6 +189,7 @@ export async function relayTextDeltas(
           // ignore non-JSON keepalive lines
         }
       }
+      if (gone) break;
     }
   } catch {
     // Upstream error or stall. Report what arrived, and that it didn't finish —

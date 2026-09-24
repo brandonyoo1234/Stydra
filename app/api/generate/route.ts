@@ -267,9 +267,26 @@ export async function POST(request: Request) {
           // client refuses to make: a title followed by a ceiling hit is bytes,
           // and it is also the student being told generation failed while one
           // of three monthly packs stays spent.
+          //
+          // `lost` is our own write throwing — the student's end of the stream
+          // cancelled while there was pack left to send — and it is rethrown
+          // because that throw is what makes the relay stop reading and cancel
+          // the provider's body, rather than pay for the rest of a pack nobody
+          // will see. It bills nothing: `kept` is still whatever the student
+          // was sent before it, so a pack they got part of stays a pack. What
+          // it decides is the log below, since a relay that hung up itself
+          // reports `finished` false exactly as a provider that went away does.
+          let lost = false;
           const { kept, ceiling, finished, upstreamError, usage, model } = await relayTextDeltas(
             upstream,
-            (text) => controller.enqueue(encoder.encode(text)),
+            (text) => {
+              try {
+                controller.enqueue(encoder.encode(text));
+              } catch (error) {
+                lost = true;
+                throw error;
+              }
+            },
             isKeptItem,
           );
           // The most expensive call this app makes, and until now the only one
@@ -295,15 +312,16 @@ export async function POST(request: Request) {
               // Cancelled since the relay's last write. Nobody left to tell,
               // and the void below doesn't wait on this line having arrived.
             }
-          } else if (!finished && !request.signal.aborted) {
+          } else if (!finished && !lost && !request.signal.aborted) {
             // The provider stopped before the model did — an error event after
             // the 200, a dropped socket, a stall — and closing here with nothing
             // said is what saved half a pack as a whole one. Said in-band and
             // not by erroring the stream, for the reasons at STOPPED_LINE.
             //
-            // Not when the student left: `request.signal` is what cut the
-            // provider off then, there is nobody to tell, and a log line for
-            // every closed tab would bury the ones that are ours.
+            // Not when the student left: then it was us that cut the provider
+            // off — the relay on our write throwing, or `request.signal` — there
+            // is nobody to tell, and a log line for every closed tab would bury
+            // the ones that are ours.
             console.error("[generate] the stream ended before message_stop:", upstreamError ?? "no error event");
             try {
               controller.enqueue(encoder.encode(STOPPED_LINE));
