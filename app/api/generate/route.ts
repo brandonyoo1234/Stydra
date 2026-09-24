@@ -43,14 +43,15 @@ key_concepts (8-12 terms):
 
 flashcards (the count is given with the source material — build exactly that many):
 - Each card tests exactly ONE idea. Never staple two concepts into one card.
+- No two cards may ask for the same answer. A second card on an idea must test a different angle (cause, consequence, comparison, application), not restate the first.
 - Favor understanding over recall: ask "why," "how," "what happens if," "how does X differ from Y," "predict the result of…" Around a third can be direct definition/fact cards for foundational vocab; the rest should make the student reason.
 - Answers are self-contained and correct — no "see above," no hedging.
 - Cover the FULL breadth of the material, including the middle and end of the source, not just the opening.
 - Anticipate exam traps: where students commonly get it wrong, write a card that targets that exact misconception.
-- Write a few (2-4) as fill-in-the-blank: put the term inside a sentence that gives it context and blank it out with ___ ("The ___ converts light energy into chemical energy"), with the missing word as the answer. Recalling a word inside a sentence is a different act from defining it, and it is where most exam marks are.
+- Write a few (2-4) as fill-in-the-blank: put the term inside a sentence that gives it context and blank it out with ___ ("The ___ converts light energy into chemical energy"), with the missing word as the answer. Recalling a word inside a sentence is a different act from defining it, and it is where most exam marks are. Each has exactly ONE ___ (never two, even in a formula) and a single short answer, and blanks a term no other card already asks for.
 - Plain, confident language. No vague cards ("What is important about X?"), no trivia that won't be tested.
 
-If the source material is thin, low-quality, or off-topic, still produce the best honest pack you can from what's there — never invent facts that aren't supported by the material.`;
+Build every card from the source material. An answer must be stated in the material or follow directly from it, and so must any reason or background you add to it. Add no outside facts, names, dates, motives or historians' views, even true ones, and no "what would have happened if" card the material can't answer. Keep asking why and how: build those cards on the causes, effects and contrasts the material itself gives. A practice problem may use new numbers or a new case, but only to apply a rule the material states. If the material is thin, low-quality, or off-topic, still produce the best honest pack you can from what's there.`;
 
 const JSON_CONTRACT = `You will be given a student's source material (lecture notes, a transcript, or a textbook excerpt) and must produce a study pack as a single JSON object — nothing before or after it, no markdown fences.
 
@@ -83,24 +84,26 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
 /**
  * How many cards to build, as a line for the user turn.
  *
- * Deliberately not part of the system prompt, though probably not for a saving
- * that exists today. That block carries `cache_control: ephemeral`, and
- * Anthropic does not cache a prefix shorter than 1,024 tokens (more on some
- * models). Measured: TEACHING_GUIDANCE is 2,202 characters and the contract
- * that follows it 953, so the block is 3,157 — call it 880 tokens — and a
- * non-English generation appends a further 470-character language instruction
- * for about 1,010. That is under the minimum on both counts, but only by a few
- * percent, which is closer than a characters-per-token estimate can resolve. So
- * this comment no longer asserts that no cache entry ever forms: `cache_read`
- * is now on every `[usage]` line this route writes, and the provider's own
- * number settles it either way. See lib/ai-usage.ts.
+ * Deliberately not part of the system prompt. That block carries
+ * `cache_control: ephemeral`, and Anthropic does not cache a prefix shorter
+ * than 1,024 tokens (more on some models). Measured 2026-09-24 with the
+ * provider's own token count for AI_GENERATE_MODEL: TEACHING_GUIDANCE is 2,958
+ * characters and the stream contract after it 953, which comes to 951 tokens
+ * (939 with the non-stream contract). That is under the minimum, and an English
+ * pack's usage shows no cache write. A non-English generation appends a
+ * language instruction of about 425 characters and reaches 1,041, which is over
+ * it: a probe against the real model wrote 1,042 tokens to the cache and read
+ * them back on the next call. So a non-English pack now forms one cache entry
+ * per language, and `cache_read` on every `[usage]` line this route writes is
+ * where that shows. See lib/ai-usage.ts.
  *
- * Whichever way it falls, the marker stays. If nothing caches, it costs
- * nothing; if something does, it is already asking for it. The 2026-09 audit
- * put the whole saving at under $0.002 a pack, which is not worth padding a
- * prompt to reach. The count stays out anyway because if that prompt ever grows
- * past the minimum, a plan-varying sentence in it would be three cache entries
- * instead of one. The user turn isn't cached either way.
+ * Either way the marker stays. If nothing caches, it costs nothing; if
+ * something does, it is already asking for it. The 2026-09 audit put the whole
+ * saving at under $0.002 a pack, which is not worth padding a prompt to reach
+ * or trimming one to avoid. The count stays out because the block is now past
+ * the minimum for some packs, and a plan-varying sentence in it would make
+ * three cache entries per language instead of one. The user turn isn't cached
+ * either way.
  *
  * The wording matters as much as the number. "Exactly 10" on its own produces
  * the first ten ideas in the source, which on a free plan is a pack that covers
@@ -113,7 +116,7 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
 function cardCountInstruction(plan: string | null, firstPack: boolean): string {
   const target = firstPack ? PLAN_CARDS.pro : cardTarget(plan);
   return isFinite(target)
-    ? `FLASHCARD COUNT: build exactly ${target} flashcards — no more, no fewer. With only ${target} to spend, choose the ${target} highest-value cards for an exam and spread them across the WHOLE source, not the first ${target} ideas you meet.`
+    ? `FLASHCARD COUNT: build exactly ${target} flashcards — no more, no fewer. With only ${target} to spend, choose the ${target} highest-value cards for an exam and spread them across the WHOLE source, not the first ${target} ideas you meet. If the material is too short for that many distinct cards, cover its ideas from different angles rather than repeating a card or adding facts the material doesn't contain.`
     : `FLASHCARD COUNT: build as many flashcards as the material genuinely supports — usually 25-40. Never pad with filler or near-duplicates to reach a number.`;
 }
 

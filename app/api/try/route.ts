@@ -60,11 +60,13 @@ const DEMO_SYSTEM = `You are an elite study coach. From the student's source mat
 
 Card quality bar:
 - Each card tests exactly ONE idea. Never staple two concepts together.
+- One question, one answer: never ask two things in one card ("What is X, and why…?"), and a fill-in-the-blank card has exactly one ___. No two cards ask for the same answer.
 - Favour understanding over rote recall: "why", "how", "what happens if", "how does X differ from Y".
 - Answers are self-contained and correct — 1-2 sentences, no hedging, no "see above".
 - Spread the cards across the WHOLE material, not just the opening lines.
 - A long document arrives as an excerpt: its opening, a slice from the middle and its ending, joined by a line reading [...]. Where you see that line, material has been cut out. Build cards only from what is actually in front of you, never from what you think the gap contained, and never mention the cut.
-- If the material is thin or off-topic, still build the best honest pack you can. Never invent facts it doesn't support.
+- Every answer, and any reason you add to it, is stated in the material or follows directly from it. Add no outside facts, names, dates or motives, even true ones. Build the "why" and "how" cards on the causes and contrasts the material itself gives.
+- If the material is short, thin or off-topic, still build the best honest pack you can: ask about what is there from different angles rather than repeating a card or reaching past it.
 
 Language: unless a language requirement follows below, write the title, questions and answers in the language the source material is written in. Notes in Spanish get a Spanish pack; do not switch to English on your own.
 
@@ -285,17 +287,17 @@ export async function POST(request: Request) {
           {
             type: "text",
             text: `${DEMO_SYSTEM}${langInstruction ? `\n\n${langInstruction}` : ""}`,
-            // Almost certainly inert, and kept anyway. DEMO_SYSTEM is 1,601
-            // characters — on the order of 450 tokens, and about 580 with a
-            // language instruction appended — against a 1,024-token minimum
-            // cacheable prefix, so there is most likely no entry here to read.
-            // Unlike /api/generate's block, which sits just under the line,
-            // this one is not close to it. It is left in place because a marker
-            // on a prompt too short to cache costs nothing, and because the
-            // prompt is the thing likely to grow. What nobody should do is
-            // budget a saving from it: `cache_read` on this route's `[usage]`
-            // line is what would show one, and see lib/ai-usage.ts for why that
-            // field is on the line at all.
+            // Inert, and kept anyway. DEMO_SYSTEM is 2,091 characters, which
+            // the provider counts as 519 tokens, and 609 with a language
+            // instruction appended (measured 2026-09-24), against a
+            // 1,024-token minimum cacheable prefix, so there is no entry here
+            // to read. Unlike /api/generate's block, which a non-English pack
+            // now takes past the line, this one is not close to it. It is left
+            // in place because a marker on a prompt too short to cache costs
+            // nothing, and because the prompt is the thing likely to grow.
+            // What nobody should do is budget a saving from it: `cache_read`
+            // on this route's `[usage]` line is what would show one, and see
+            // lib/ai-usage.ts for why that field is on the line at all.
             cache_control: { type: "ephemeral" },
           },
         ],
