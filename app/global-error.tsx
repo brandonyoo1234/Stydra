@@ -64,7 +64,7 @@ const TEXT = {
   },
   pt: {
     title: "Algo deu errado.",
-    body: "O Stydra encontrou um erro inesperado. O que terminou de ser guardado continua no servidor.",
+    body: "O Stydra encontrou um erro inesperado. O que terminou de ser salvo continua no servidor.",
     retry: "Tentar de novo",
     reference: "Referência",
     home: "Voltar ao início",

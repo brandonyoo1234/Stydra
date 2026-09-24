@@ -77,7 +77,7 @@ const UNKNOWABLE: Record<Locale, [RegExp, RegExp]> = {
   en: [/\byour (?:packs|progress)\b/i, /\bnothing (?:was|is|has been) (?:lost|deleted)\b/i],
   es: [/\btus? (?:paquetes|progreso)\b/i, /no se ha perdido nada|nada se ha perdido|nada se perdió/i],
   fr: [/\bt(?:es|a) (?:paquets|progression)\b/i, /rien n['’](?:a été|est) perdu/i],
-  pt: [/\b(?:os )?teus pacotes|\bo teu progresso/i, /nada foi perdido|nada se perdeu/i],
+  pt: [/\b(?:teus|seus) pacotes|\b(?:teu|seu) progresso/i, /nada foi perdido|nada se perdeu/i],
   de: [/\bdeine[nr]? (?:pakete|fortschritt)\b/i, /nichts (?:ist )?verloren/i],
   hi: [/आपके पैक|आपकी प्रगति/, /कुछ (?:भी )?नहीं खोया/],
   zh: [/你的学习包|你的进度/, /没有(?:任何)?(?:内容)?丢失|未丢失/],

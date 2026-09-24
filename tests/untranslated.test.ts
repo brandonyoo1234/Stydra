@@ -48,6 +48,7 @@ import ko from "../lib/i18n/dictionaries/ko";
 import pt from "../lib/i18n/dictionaries/pt";
 import si from "../lib/i18n/dictionaries/si";
 import zh from "../lib/i18n/dictionaries/zh";
+import { bcp47, LOCALE_ENGLISH_NAMES } from "../lib/i18n/config";
 
 const OTHERS: Record<string, unknown> = { de, es, fr, hi, ja, ko, pt, si, zh };
 
@@ -235,6 +236,56 @@ test("Portuguese counts cards the way the rest of the file does", () => {
     assert.equal(theirs[`${path}.one`], "{count} cartão", path);
     assert.equal(theirs[`${path}.other`], "{count} cartões", path);
   }
+});
+
+/**
+ * The European Portuguese a Brazilian reader does not say.
+ *
+ * lib/i18n/config.ts serves `pt` as pt-BR — the Intl region, the speech
+ * language, and "Brazilian Portuguese" as the language every pack is generated
+ * in — and most of pt.ts is written that way: "você", "salvar", "celular". A
+ * hundred and fifteen leaves were not. The upload screen said "A ler o teu
+ * material…" while it built a pack that would come back in Brazilian; the
+ * free-pack cap said "Já usaste os {quota} pacotes gratuitos"; the photo cap
+ * named a "foto normal de telemóvel". Most of them were on the error and quota
+ * screens, which is to say the ones read when something has gone wrong or is
+ * about to cost money.
+ *
+ * Each alternative is a form Brazil does not use: the "tu" verbs and
+ * possessives, the tu imperatives ("tenta de novo", "verifica a ligação") where
+ * Brazil says "tente", the "estar a" + infinitive progressive, and the European
+ * vocabulary. What the two share — "tem", "pode", "registro", "contato",
+ * "guardar", "o porquê" — is not on it. An imperative that doubles as a
+ * Brazilian third person is only here capitalised, because "você só faz
+ * upgrade" is Brazilian and "Faz upgrade para a desbloquear" is not. The edges
+ * are letter lookarounds, since `\b` is ASCII-only here and would split
+ * "telemóvel"; the one in front also keeps "compartilhar" from reading as
+ * "partilhar".
+ */
+const PT_PT = new RegExp(
+  "(?<!\\p{L})(?:" +
+    [
+      "usaste|chegaste|copiaste|convidaste|[Ff]oste|saíste|[Tt]ens|[Pp]odes|precisares|entrares|[Ee]stás|Voltas|[Vv]ais|[Qq]ueres|[Ff]icas",
+      "[Tt]eus?|[Tt]uas?",
+      "Tenta|[Tt]enta (?:de novo|outra vez|mais uma vez|com|um|uma)|Verifica|[Vv]erifica a|Muda para|[Tt]oca (?:em|para)|Adiciona|[Ii]nicia sessão|[Dd]efine a|Escolhe|Experimenta|Faz upgrade|Cria uma",
+      "\\p{L}+-(?:te|lhe)",
+      "^A (?:ler|escrever|criar|pensar|extrair|entrar|carregar|gerar|preparar|enviar)",
+      "(?:estás?|estão|estar|estou) (?:mesmo )?a \\p{L}{3,}[aei]r",
+      "[Aa]pontamentos|[Tt]elemóve(?:l|is)|[Uu]tilizador(?:es)?|[Pp]artilh\\p{L}*|ecrã|registar|registad[oa]s?|registo|[Ff]icheiros?|aceder|contact\\p{L}*|ligação|connosco|secç\\p{L}*|\\p{L}+ámos",
+    ].join("|") +
+    ")(?!\\p{L})",
+  "u",
+);
+
+test("Portuguese is Brazilian, as config.ts says", () => {
+  // The premise first: if `pt` is ever re-declared as European Portuguese,
+  // this is the test that has to go, not the file that has to change.
+  assert.equal(bcp47("pt"), "pt-BR");
+  assert.match(LOCALE_ENGLISH_NAMES.pt, /Brazilian/);
+  const european = Object.entries(leaves(pt))
+    .filter(([, value]) => PT_PT.test(value))
+    .map(([path, value]) => `pt: ${path} = ${JSON.stringify(value)} (${value.match(PT_PT)?.[0]})`);
+  assert.deepEqual(european, []);
 });
 
 /**
