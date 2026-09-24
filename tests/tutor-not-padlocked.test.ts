@@ -36,10 +36,13 @@ import { withoutComments } from "./strip-comments";
 /** `<Icon name="lock">`, the one padlock this codebase draws — components/Icon.tsx. */
 const LOCK = /\bname=(?:"lock"|\{\s*"lock"\s*\})/;
 
-/** Every screen, comment-free: a comment explaining the old padlock is not one. */
-const SCREENS = sources()
-  .filter(([rel]) => /^(app|components)\/.*\.tsx$/.test(rel))
-  .map(([rel, text]) => [rel, withoutComments(text)] as const);
+const SCREEN_FILES = sources().filter(([rel]) => /^(app|components)\/.*\.tsx$/.test(rel));
+/**
+ * Every screen, comment-free: a comment explaining the old padlock is not one.
+ * Stripped on the line that binds it, which is where tests/source-scan.test.ts
+ * looks to tell a stripped read from a raw one before it reaches `tagEnd`.
+ */
+const SCREENS = SCREEN_FILES.map(([rel, text]) => [rel, withoutComments(text)] as const);
 
 /**
  * The index just past the element that opens at `start`, closing tag included.

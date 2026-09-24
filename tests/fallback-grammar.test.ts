@@ -172,12 +172,16 @@ test("the corpus reaches every counted key in every locale", () => {
   // them was hard-plural until now. Their zero forms are unreachable by the
   // send gate, which is "something is due"; the corpus reads them at zero
   // anyway. The exam pair beside them stays uncounted on purpose: two numbers
-  // in one sentence have no single form to agree with.
+  // in one sentence have no single form to agree with. Then 2026-09-25:
+  // pack.tutorFreeReplies, the allowance pill that replaced the padlock on
+  // /pack's tutor button. Its count is PLAN_CHAT_QUOTA.free and it is drawn
+  // only while that is above zero, so its zero form is unreachable on screen
+  // and read here anyway.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 54, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 55, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;
