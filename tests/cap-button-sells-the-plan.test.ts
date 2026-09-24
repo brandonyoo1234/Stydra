@@ -134,7 +134,9 @@ function leaf(locale: Locale, key: string): string {
  */
 function panelKeys(): string[] {
   const page = withoutComments(src(PAGE));
-  const from = page.indexOf("const capped = cards === PLAN_CARDS.free");
+  // The declaration, whatever else it also tests: the ready-made sample is
+  // never capped (`!sample && …`), and that does not move where the panel starts.
+  const from = page.search(/const capped = [^;]*\bcards === PLAN_CARDS\.free\b/);
   assert.ok(from >= 0, `${PAGE} no longer decides a capped pack the way this test reads it`);
   const ret = page.indexOf("return (", from);
   assert.ok(ret > from, `the capped panel in ${PAGE} returns nothing this test can find`);
