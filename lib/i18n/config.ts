@@ -279,6 +279,7 @@ export const FIXED_LANGUAGE_PATHS: Readonly<Record<string, Locale>> = {
   "/vs/turbolearn": DEFAULT_LOCALE,
   "/vs/anki": DEFAULT_LOCALE,
   "/vs/solvely": DEFAULT_LOCALE,
+  "/vs/quizlet": DEFAULT_LOCALE,
   // The public shelf. English-only for the same reason as the /vs pages: it
   // exists to be found by an English search for a subject, and the packs it
   // lists carry their own language on their own already-translated pages.

@@ -43,6 +43,7 @@ const SIBLINGS = [
   { href: "/vs/turbolearn", label: "Stydra vs TurboLearn AI" },
   { href: "/vs/anki", label: "Stydra vs Anki" },
   { href: "/vs/solvely", label: "Stydra vs Solvely" },
+  { href: "/vs/quizlet", label: "Stydra vs Quizlet" },
 ];
 
 const LINE = `1px solid ${S.border}`;

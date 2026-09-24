@@ -154,7 +154,13 @@ test("the comparison pages quote the free tutor allowance instead of calling the
   // live#8: each /vs FAQ said "The AI tutor — typed or spoken — … is on Pro"
   // for weeks after a free account started getting replies. The number comes
   // from the table, so the next change to it reaches these pages by itself.
-  for (const rival of ["turbolearn", "anki", "solvely"]) {
+  // The pages are read off the directory: a hand-kept list of three is how
+  // the fourth would have shipped with nothing checking its FAQ.
+  const rivals = readdirSync(`${import.meta.dirname}/../app/vs`, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => d.name);
+  assert.ok(rivals.includes("quizlet") && rivals.length >= 4, `found only ${rivals.join(", ")}`);
+  for (const rival of rivals) {
     const code = withoutComments(src(`app/vs/${rival}/page.tsx`));
     assert.match(code, /\$\{PLAN_CHAT_QUOTA\.free\} AI tutor replies a month/,
       `/vs/${rival} stopped quoting the free tutor allowance from lib/plan.ts`);

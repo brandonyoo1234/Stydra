@@ -1186,7 +1186,7 @@ export default function Home() {
               above — they stay English rather than going through the
               dictionaries, heading included. Linking them from the homepage
               is also how a crawler discovers them without relying on the
-              sitemap, so all eight search and comparison pages are here, one
+              sitemap, so all nine search and comparison pages are here, one
               line each: this block is an exemption from the translation rule,
               and tests/landing-i18n.test.ts caps how much of the page it may
               cover. */}
@@ -1202,6 +1202,7 @@ export default function Home() {
                 <li><Link href="/vs/turbolearn" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Stydra vs TurboLearn</Link></li>
                 <li><Link href="/vs/anki" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Stydra vs Anki</Link></li>
                 <li><Link href="/vs/solvely" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Stydra vs Solvely</Link></li>
+                <li><Link href="/vs/quizlet" className="inline-flex min-h-11 min-w-11 items-center hover:underline">Stydra vs Quizlet</Link></li>
               </ul>
             </nav>
           )}

@@ -119,6 +119,70 @@ export type Rival = {
  * short-answer questions, so `recall` here is a claim about *what the grading
  * does*, and the /vs/solvely page states the distinction rather than implying
  * they have nothing.
+ *
+ * **Quizlet** was added 2026-09-24, and it is the column that cost the most:
+ * it is the first rival credited with `recall`, which until then was one of
+ * the two rows nobody else had. quizlet.com answers an automated reader with a
+ * "press and hold" human check, which we did not attempt to get past, so every
+ * line below was read from Quizlet's own help centre — its product
+ * documentation, written by Quizlet — on 2026-09-24. The number after each
+ * fact is the article it came from, at
+ * https://help.quizlet.com/hc/en-us/articles/<number>:
+ *
+ * - `generate`: Study Guides — "Upload or paste your course materials to
+ *   generate a study guide equipped with an outline, flashcard set, and more"
+ *   — for people using Quizlet in English, French or German, with limited
+ *   free access (18312306436365). Practice Tests "generate questions based on
+ *   your uploaded notes or flashcard sets", for subscribers using Quizlet in
+ *   English, with limited free access (25946589648013). Both also set a
+ *   minimum age that varies by country. Audio Notes turns a recorded or
+ *   uploaded lecture into "a Study Guide and flashcard set", up to five hours
+ *   (47540466130829).
+ * - `srs`: Spaced Repetition, with Repeat / Hard / Okay / Easy ratings and "a
+ *   daily reminder at 10 a.m. local time" when cards are due — "currently only
+ *   available on the Quizlet website" (48324742264077).
+ * - `chat`: Ask Quizlet answers "based on your study materials" from up to
+ *   three uploaded files, and "is currently only available for users in the
+ *   United States who are 14 years old or older" (42790350723725).
+ * - `audio`: Podcasts, "a conversation between hosts" made from a set, a study
+ *   guide or uploaded notes (49085623511565).
+ * - `recall`: Write mode's smart grading "gives you credit for understanding
+ *   the concept, not the exact way it's worded" (360030990531), and Learn's
+ *   Relaxed grading accepts "the general meaning of your answer" for sets in
+ *   English, French, German or Spanish (360048313652). Both are on the paid
+ *   plans — Write mode says Quizlet Plus, the subscriptions page says Plus
+ *   Unlimited (360041181691), so the page says only "paid" — with one free
+ *   Learn session (360030986971) and free Learn for students added to a
+ *   teacher's class (34270983035149). This is a real AI meaning-grade of a
+ *   typed answer, so the row is theirs, and the pricing-card probe in
+ *   tests/comparison.test.ts that treated `recall` as ours alone went with it.
+ * - `weakSpots`: Write mode's second round "focuses on questions you missed
+ *   the first time" (360030990531).
+ * - `photo`: Expert Solutions, "step-by-step question and textbook solutions
+ *   that are written and verified by experts", found by scanning a textbook or
+ *   a question with the camera (5649137275789). Credited generously — it looks
+ *   a solution up and shows it, where row 8 is a solver that hints first.
+ * - `examPlan`: study paths, "suggestions for the smartest study sequence,
+ *   adapted to your level", set up by choosing a goal (360048314692). No date
+ *   appears anywhere in it, so this is the most generous `true` in the file
+ *   and the one to re-read first.
+ *
+ * Not found, after searching the help centre for explanation, incorrect,
+ * wrong answer, hint and mistake: an explanation of why *your* answer was
+ * wrong (`whyWrong` — Ask Quizlet explains concepts and Expert Solutions
+ * explains steps, neither of which is feedback on an attempt), and any voice
+ * conversation (`voice` — the voice features are text-to-speech on cards and
+ * recording your own audio). No price was read, and the /vs/quizlet page
+ * states none.
+ *
+ * The page's other sentences about Quizlet, from the same help centre on the
+ * same day: sets "created by students and teachers" that anyone can search
+ * and copy (360029772872); joining a teacher's class (360030764951); Quizlet
+ * Live (360030955952), Match (360031183611) and Blast (27393733229965);
+ * Export, then Copy text, for sets you created, website only, and "If you
+ * copied a set from another user, you won't be able to export it"
+ * (360034345672); and Import, which takes terms and definitions separated by
+ * "a comma, tab, or dash" and works "only … on the website" (360029977151).
  */
 export const RIVALS: readonly Rival[] = [
   {
@@ -176,6 +240,45 @@ export const RIVALS: readonly Rival[] = [
       { capability: "photo", text: "A photo solver — point a camera at a problem and get it worked out" },
       { capability: "examPlan", text: "A plan built around your exam date, with a readiness score" },
       { capability: null, text: "Web, iOS, Android, and browser extensions" },
+    ],
+  },
+  // Every line here is true of both products, not only of Quizlet: this list
+  // renders under "What both tools do", so a line only one of them can do is a
+  // claim about Stydra as well. The lecture line is the one to watch — Quizlet
+  // takes a recording, Stydra a YouTube link or notes taken live.
+  {
+    name: "Quizlet",
+    site: "https://help.quizlet.com",
+    checked: "2026-09-24",
+    has: ["generate", "srs", "chat", "audio", "recall", "weakSpots", "photo", "examPlan"],
+    parity: [
+      {
+        capability: "generate",
+        text: "Turn pasted or uploaded notes into a study guide and a set of flashcards",
+      },
+      { capability: "generate", text: "AI-written practice questions from your notes" },
+      { capability: "generate", text: "Turn a lecture into a study guide and flashcards" },
+      {
+        capability: "srs",
+        text: "Spaced repetition on your flashcards, with a reminder when cards are due",
+      },
+      { capability: "chat", text: "An AI chat that answers from your own study material" },
+      { capability: "audio", text: "An audio version of your material to listen to" },
+      {
+        capability: "recall",
+        text: "Typed answers graded on their meaning rather than their exact wording",
+      },
+      { capability: "weakSpots", text: "Review that comes back to the questions you missed" },
+      {
+        capability: "photo",
+        text: "Scan a problem with your camera and get a step-by-step solution",
+      },
+      {
+        capability: "examPlan",
+        text: "A study plan that tells you what to work on next, toward a goal you set",
+      },
+      { capability: null, text: "Share what you made with classmates and study it together in a group" },
+      { capability: null, text: "Works on the web and on a phone" },
     ],
   },
 ];

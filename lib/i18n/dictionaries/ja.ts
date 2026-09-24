@@ -228,7 +228,7 @@ const ja: Dictionary = {
       c4q: "化学浸透とは何ですか？", c4a: "H+ 勾配が ATP 合成酵素を動かす",
     },
     comparison: {
-      eyebrow: "横並び比較", title: "Stydra が本当に違うところ。", note: "公開されている機能に基づく比較（2026年8月）。各ツールは頻繁に更新されるため、最新情報は公式サイトをご確認ください。",
+      eyebrow: "横並び比較", title: "Stydra が本当に違うところ。", note: "公開されている機能に基づく比較（2026年8月・9月）。各ツールは頻繁に更新されるため、最新情報は公式サイトをご確認ください。",
       capability: "機能",
       // あり/なし rather than はい/いいえ: a feature table states presence,
       // and はい answers a question nobody asked.

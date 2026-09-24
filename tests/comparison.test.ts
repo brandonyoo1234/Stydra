@@ -22,7 +22,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -45,6 +45,7 @@ import ko from "../lib/i18n/dictionaries/ko";
 import pt from "../lib/i18n/dictionaries/pt";
 import si from "../lib/i18n/dictionaries/si";
 import zh from "../lib/i18n/dictionaries/zh";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const LANDING = readFileSync(join(ROOT, "app/landing-page.tsx"), "utf8");
@@ -55,6 +56,7 @@ const VS_PAGES: Record<string, string> = {
   "Turbo AI": "app/vs/turbolearn/page.tsx",
   Anki: "app/vs/anki/page.tsx",
   Solvely: "app/vs/solvely/page.tsx",
+  Quizlet: "app/vs/quizlet/page.tsx",
 };
 
 const rival = (name: string) => {
@@ -78,6 +80,12 @@ test("the products' own headline features are not denied", () => {
   assert.equal(rivalHas(rival("Anki"), "srs"), true, "Anki is the spaced repetition app");
   assert.equal(rivalHas(rival("Solvely"), "photo"), true, "Solvely is a photo solver");
   assert.equal(rivalHas(rival("Solvely"), "generate"), true);
+  // Quizlet is the flashcard app most readers already have open, and its help
+  // centre documents AI generation, scheduling, a chat and meaning-graded
+  // typed answers. Denying any of those is the lie its users would catch.
+  for (const capability of ["generate", "srs", "chat", "recall"] as Capability[]) {
+    assert.equal(rivalHas(rival("Quizlet"), capability), true, `Quizlet does ${capability}`);
+  }
 });
 
 test("no comparison page can disagree with the table about what a rival does", () => {
@@ -215,6 +223,18 @@ test("the parity list on every comparison page comes from the same file", () => 
   }
 });
 
+test("every comparison page on disk is one the checks above read", () => {
+  // VS_PAGES is written out, so a page added under app/vs/ without a line here
+  // would render a parity list nothing compares against the matrix. The
+  // directory is the list that can't be forgotten.
+  const onDisk = readdirSync(join(ROOT, "app/vs"), { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .map((d) => `app/vs/${d.name}/page.tsx`)
+    .sort();
+  assert.ok(onDisk.length >= 4, `only ${onDisk.length} comparison pages found`);
+  assert.deepEqual(Object.values(VS_PAGES).sort(), onDisk);
+});
+
 test("every row of the table has a label in the dictionary", () => {
   for (const capability of CAPABILITIES) {
     const label = comparison[capabilityKey(capability)];
@@ -235,11 +255,13 @@ test("every row of the table has a label in the dictionary", () => {
  * and "AI tutor" and "deep-dive articles" are, in a student's reading, a
  * chatbot and a chatbot's essays.
  *
- * The matrix above already knows which claims survive contact with the three
+ * The matrix above already knows which claims survive contact with the
  * rivals: a capability no `RIVALS` entry has is one this repo can say and they
- * cannot. There are two of them, `recall` and `voice`, and both are built —
- * see rows 5 and 9 in `landing.comparison`. If the pricing cards do not say
- * them, the page that takes the money is arguing on the ground the rivals are
+ * cannot. Since Quizlet joined the table that is one, `voice` — row 9 in
+ * `landing.comparison`. `recall` was the other until 2026-09-24, when Quizlet's
+ * help centre turned out to document meaning-graded typed answers, and its
+ * probe was removed with it. If the pricing cards do not say what is left,
+ * the page that takes the money is arguing on the ground the rivals are
  * strongest on and staying quiet about the ground it owns.
  *
  * The probes are English phrases, one per sole capability, because the check
@@ -251,7 +273,6 @@ test("every row of the table has a label in the dictionary", () => {
  * the reminder.
  */
 const SOLE_CAPABILITY_PROBES: Partial<Record<Capability, RegExp>> = {
-  recall: /from memory/i,
   voice: /live voice/i,
 };
 
@@ -273,7 +294,7 @@ test("the pricing cards name every capability no rival has", () => {
     assert.ok(
       cards.some((line) => probe.test(line)),
       `no pricing card names ${capability} — "${comparison[capabilityKey(capability)]}" ` +
-        "is a thing none of Turbo AI, Anki or Solvely does, and the cards sell around it",
+        `is a thing none of ${RIVALS.map((r) => r.name).join(", ")} does, and the cards sell around it`,
     );
   }
 
@@ -301,16 +322,16 @@ test("the pricing cards name every capability no rival has", () => {
  * So the rule there is narrower than on a /vs page: a sentence in an FAQ
  * answer that names another product may only say that our export goes into
  * it — lib/export.ts writes a file with Anki's own import header, which
- * Quizlet also reads, and that is the one thing this repo has checked about
- * Quizlet at all. A real Quizlet comparison belongs in RIVALS, with a site and
- * a date, and a column on the landing table to go with it.
+ * Quizlet also reads. Quizlet has since been checked properly and is in
+ * RIVALS, with a site, a date and /vs/quizlet; the FAQ rule did not loosen
+ * with it, because a dated page can carry a claim and a one-line FAQ answer
+ * in ten languages cannot.
  *
  * Every language, not only English. Product names stay in Latin letters in
  * all ten dictionaries, so the names are found the same way everywhere; the
  * words for export and import cannot be derived, so they are listed.
  */
 const NOT_IN_RIVALS = [
-  "Quizlet",
   // Turbo AI, under the name the site's own links still call it by.
   "TurboLearn",
 ];
@@ -373,4 +394,40 @@ test("no FAQ answer says what another product does or lacks", () => {
   assert.deepEqual(offenders, [],
     "an FAQ sentence names another product for something other than our export — " +
       "check it against their own pages and put it in RIVALS, or say only what Stydra does");
+});
+
+// ── /vs/quizlet, the page most likely to be read by a user of the rival ──────
+
+/**
+ * Most readers of this page have Quizlet open in another tab, so a sentence
+ * saying Quizlet can't do something is the sentence most likely to be checked.
+ * Its help centre was read on 2026-09-24 (the article numbers are in
+ * lib/comparison.ts), and what it didn't turn up is stated as "we couldn't
+ * find", because not finding a feature in a help centre is not the same as
+ * the product lacking it.
+ */
+const QUIZLET_PAGE = withoutComments(readFileSync(join(ROOT, VS_PAGES.Quizlet), "utf8"));
+
+test("the Quizlet page says what it couldn't find, not what Quizlet lacks", () => {
+  // The page's own question "…that Quizlet doesn't?" is a question, which is
+  // why a `?` straight after the verb is let through.
+  const denial = /Quizlet(?:[’']s)? (?:doesn[’']t|does not|can[’']t|cannot|has no|lacks|won[’']t|never)(?![?])/;
+  assert.doesNotMatch(QUIZLET_PAGE, denial);
+  assert.match(QUIZLET_PAGE, /couldn[’']t find/, "the page no longer hedges what it didn't find");
+});
+
+test("the Quizlet page grades recall against what the grade route is given", () => {
+  // The route is handed the card's answer and nothing else, so "graded against
+  // your notes" would be a claim about Stydra the code does not back.
+  const route = withoutComments(readFileSync(join(ROOT, "app/api/grade/route.ts"), "utf8"));
+  assert.match(route, /const \{[^}]*\bcorrectAnswer\b[^}]*\} = body/);
+  assert.doesNotMatch(route, /readSourceText|source_text/);
+  assert.doesNotMatch(QUIZLET_PAGE, /(?:graded|grades|marked) against (?:your|the) (?:notes|material|source|document)/i);
+  assert.match(QUIZLET_PAGE, /graded against the answer on the card/);
+});
+
+test("the Quizlet page names no price", () => {
+  // No Quizlet price was read, so none may be stated — and a Stydra price on
+  // this page would be a second copy of the pricing table to drift.
+  assert.doesNotMatch(QUIZLET_PAGE, /[$€£₹¥]\s?\d/);
 });

@@ -234,6 +234,7 @@ test("every screen that isn't deliberately public is behind the gate", () => {
     "/vs/turbolearn", // the comparison pages
     "/vs/anki",
     "/vs/solvely",
+    "/vs/quizlet",
     // The public shelf of curated packs. Public to read by definition — it is
     // a page for a stranger who has never heard of this product — and it never
     // shows anything a signed-out visitor could not already open.

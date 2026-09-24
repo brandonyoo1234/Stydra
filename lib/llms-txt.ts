@@ -88,6 +88,8 @@ const PAGE_NOTES: Record<string, string> = {
     "A dated comparison with Anki that concedes Anki's scheduler is better, and explains the CSV export that puts Stydra's generated cards into an Anki collection.",
   "/vs/solvely":
     "A dated comparison with Solvely, which does eight of the ten things compared here; the two that differ are free-recall grading and a live voice tutor.",
+  "/vs/quizlet":
+    "A dated comparison with Quizlet, read from Quizlet's own help centre: eight of the ten things compared are shared, and the differences are a live voice tutor, explanations of wrong answers, and which features are free and in which languages.",
   "/privacy": "What is stored, what is not, and how to delete an account and its contents.",
   "/terms": "The subscription terms, the quotas each plan commits to, and the refund position.",
   /**

@@ -234,7 +234,7 @@ const fr: Dictionary = {
       c4q: "Qu’est-ce que la chimiosmose ?", c4a: "Le gradient de H+ actionne l’ATP synthase",
     },
     comparison: {
-      eyebrow: "Côte à côte", title: "Là où Stydra fait vraiment la différence.", note: "Comparaison basée sur les fonctionnalités publiées, août 2026. Ces outils évoluent constamment — vérifiez sur leurs sites.",
+      eyebrow: "Côte à côte", title: "Là où Stydra fait vraiment la différence.", note: "Comparaison basée sur les fonctionnalités publiées, août et septembre 2026. Ces outils évoluent constamment — vérifiez sur leurs sites.",
       capability: "Fonctionnalité",
       has: "Oui", lacks: "Non",
       r1: "Notes, cartes et quiz à partir de vos documents",

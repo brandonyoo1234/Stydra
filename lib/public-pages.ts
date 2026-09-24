@@ -71,7 +71,7 @@ export type PublicPage = {
  * itself the tell that nothing generated it but a build clock.
  */
 export const PUBLIC_PAGES: readonly PublicPage[] = [
-  { path: "/", updated: "2026-07-28", changeFrequency: "weekly", priority: 1 },
+  { path: "/", updated: "2026-09-24", changeFrequency: "weekly", priority: 1 },
   // The no-signup demo is the highest-intent entry point we have.
   { path: "/try", updated: "2026-08-25", changeFrequency: "weekly", priority: 0.9 },
   // The same proof without the demo's one condition — that you have notes on
@@ -82,12 +82,13 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   // of Stydra. See components/UseCasePage.tsx.
   { path: "/free-flashcard-maker", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/pdf-to-flashcards", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
-  { path: "/youtube-to-notes", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/youtube-to-notes", updated: "2026-09-24", changeFrequency: "monthly", priority: 0.8 },
   { path: "/powerpoint-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
   { path: "/handwritten-notes-to-flashcards", updated: "2026-09-24", changeFrequency: "monthly", priority: 0.8 },
   { path: "/vs/turbolearn", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/anki", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/solvely", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
+  { path: "/vs/quizlet", updated: "2026-09-24", changeFrequency: "monthly", priority: 0.7 },
   /**
    * The curated pack shelf, submitted only while it has something on it.
    *
@@ -122,7 +123,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
    */
   ...LOCALES.filter((l) => l !== "en").map((l) => ({
     path: localeHomePath(l),
-    updated: "2026-08-31",
+    updated: "2026-09-24",
     changeFrequency: "weekly" as const,
     priority: 0.8,
   })),
@@ -291,6 +292,7 @@ const GENERATED_CARDS: readonly string[] = [
   "/vs/turbolearn",
   "/vs/anki",
   "/vs/solvely",
+  "/vs/quizlet",
 ];
 
 /** Whether the segment rendering `path` draws its own preview card. */

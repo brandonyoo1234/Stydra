@@ -234,7 +234,7 @@ const es: Dictionary = {
       c4q: "¿Qué es la quimiosmosis?", c4a: "El gradiente de H+ impulsa la ATP sintasa",
     },
     comparison: {
-      eyebrow: "Cara a cara", title: "En qué se diferencia Stydra de verdad.", note: "Comparado con funciones publicadas públicamente, agosto de 2026. Estas herramientas cambian constantemente — consulta sus webs para lo último.",
+      eyebrow: "Cara a cara", title: "En qué se diferencia Stydra de verdad.", note: "Comparado con funciones publicadas públicamente, agosto y septiembre de 2026. Estas herramientas cambian constantemente — consulta sus webs para lo último.",
       capability: "Función",
       has: "Sí", lacks: "No",
       r1: "Apuntes, tarjetas y cuestionarios desde tu material",

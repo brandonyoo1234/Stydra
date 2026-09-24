@@ -154,4 +154,14 @@ export const OG_CARDS = {
     headline: ["Solvely gets answers.", "Stydra makes it stick."],
     chips: ["Free-recall grading", "Voice tutor", "Checked and dated"],
   },
+  // Quizlet does eight of the ten as well, and it grades typed answers on
+  // meaning, so the card can't lead with recall the way Solvely's does. The
+  // chips are the two differences that hold on every plan: the voice tutor,
+  // and the AI answering in all ten languages.
+  "/vs/quizlet": {
+    alt: "Stydra vs Quizlet — an honest, dated comparison",
+    eyebrow: "Comparison",
+    headline: ["Stydra vs Quizlet:", "an honest comparison."],
+    chips: ["What both do", "Voice tutor", "Ten languages", "Checked and dated"],
+  },
 } as const satisfies Record<string, OgCardCopy>;

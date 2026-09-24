@@ -234,7 +234,7 @@ const de: Dictionary = {
       c4q: "Was ist die Chemiosmose?", c4a: "Der H+-Gradient treibt die ATP-Synthase an",
     },
     comparison: {
-      eyebrow: "Direkter Vergleich", title: "Wo Stydra wirklich anders ist.", note: "Verglichen anhand öffentlich genannter Funktionen, August 2026. Diese Tools ändern sich ständig — prüfe die jeweiligen Websites.",
+      eyebrow: "Direkter Vergleich", title: "Wo Stydra wirklich anders ist.", note: "Verglichen anhand öffentlich genannter Funktionen, August und September 2026. Diese Tools ändern sich ständig — prüfe die jeweiligen Websites.",
       capability: "Funktion",
       has: "Ja", lacks: "Nein",
       r1: "Notizen, Karten & Quiz aus deinem Material",
