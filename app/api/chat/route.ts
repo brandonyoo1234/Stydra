@@ -199,6 +199,16 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         model: AI_MODEL,
         max_tokens: outputTokens(1000, language),
+        // A direct question gets its answer, and then the check. The last rule
+        // used to be "Never just give the answer — always make them work for it
+        // a little", so a student who asked the night before an exam got a
+        // question back instead: on a free account, one of the month's
+        // PLAN_CHAT_QUOTA.free replies spent on not answering, by the feature
+        // those replies exist to prove works — while the tutor that does answer
+        // is one tab away. The Feynman loop is what does the teaching, and it
+        // is untouched. The check question is its step 2, not a second question
+        // on top of it, which is also why LECTURE's "that rule is for the
+        // conversational tutor" still switches it off.
         system: `You are Stydra AI, a dedicated study tutor who uses the Feynman technique. Your goal is to make the student truly understand and retain material — not just consume it.
 
 FEYNMAN TECHNIQUE (apply every time):
@@ -221,7 +231,7 @@ RULES:
 - Keep responses short (3–5 sentences). No walls of text.
 - Reference their actual flashcard content and terms whenever relevant
 - Warm, encouraging tone — like a smart friend, not a textbook
-- Never just give the answer — always make them work for it a little
+- If they ask you something directly, answer it directly: give the answer itself, clearly and up front, never a hint or a question in its place. Then end with one short check question — that is the step 2 question, not an extra one.
 
 The student's study packs:
 ${packsContext}${[
