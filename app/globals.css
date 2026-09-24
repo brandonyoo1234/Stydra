@@ -247,6 +247,25 @@ html[data-lang="ko"] .font-display {
   font-family: var(--font-geist-sans), var(--font-kr), var(--font-jp), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+/* Korean puts spaces between words, as English does, but a browser's default
+   is to break it between any two syllables, the way Chinese and Japanese are
+   broken. So a heading on /ko wrapped as "준" at the end of one line and "비"
+   at the start of the next — one word, cut in half. `keep-all` breaks Korean
+   only at the spaces; the `overflow-wrap` on body still breaks a word that
+   cannot fit a line of its own.
+   On `:lang(ko)` rather than on data-lang="ko": data-lang is the reader's
+   choice, and /ko is Korean for a reader who chose English too. The landing
+   page's wrapper says lang="ko-KR" and the page wrapper says lang="ko", and
+   `:lang(ko)` is a prefix match that takes both.
+   In the base layer so a `break-all` utility still beats it: an unlayered
+   rule outranks every utility whatever its specificity, and BrowserHint's
+   copied URL relies on `break-all` to fit a phone. */
+@layer base {
+  :lang(ko) {
+    word-break: keep-all;
+  }
+}
+
 /* The two web fonts are named only for the languages written in them.
    Naming a web font in a stack is a standing offer to download it: the browser
    walks the list per character, and anything Geist can't draw goes to the next

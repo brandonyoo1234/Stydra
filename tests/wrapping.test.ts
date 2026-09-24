@@ -20,6 +20,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
+import { bcp47, LOCALES, pageLanguage } from "../lib/i18n/config";
 import { blockEnd, src, sources, tag } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
 
@@ -74,6 +75,36 @@ test("the app opts out of `overflow-wrap: normal` once, somewhere inherited", ()
         `Expected one of ${BREAKING.join(", ")}.`,
     );
   }
+});
+
+/**
+ * Korean, broken between its words rather than inside them.
+ *
+ * A browser breaks Korean between any two syllables by default, so a heading
+ * on /ko ended one line on "준" and began the next on "비". The fix is one
+ * declaration, and two things make it the wrong declaration without making it
+ * disappear: a selector the Korean words do not carry, and a layer that
+ * outranks the `break-all` a copied URL depends on.
+ */
+test("Korean breaks at its spaces, not between syllables", () => {
+  const keepAll = rules(CSS)
+    .filter((r) => /^@layer\s+base$/.test(r.selector))
+    .flatMap((r) => rules(r.body))
+    .filter((r) => r.selector === ":lang(ko)" && /(^|[;\s])word-break\s*:\s*keep-all\b/.test(r.body));
+  assert.equal(
+    keepAll.length,
+    1,
+    "app/globals.css has no `@layer base { :lang(ko) { word-break: keep-all } }`. Without it " +
+      "Korean wraps between any two syllables and headings split mid-word; unlayered, it " +
+      "would outrank every `break-all` utility in the app.",
+  );
+
+  // The selector has to be one the Korean words carry. The page wrapper takes
+  // its `lang` from pageLanguage, which is "ko" on /ko whoever is reading; the
+  // landing page's own wrapper takes bcp47, and `:lang(ko)` matches a tag only
+  // when it is "ko" or starts "ko-".
+  for (const reader of LOCALES) assert.equal(pageLanguage("/ko", reader), "ko", `/ko for a ${reader} reader`);
+  assert.match(bcp47("ko"), /^ko(?:-|$)/);
 });
 
 test("nothing puts `overflow-wrap` back to normal", () => {
