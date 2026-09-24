@@ -219,8 +219,11 @@ test("a demo pack on screen leaves the paste in place", () => {
 });
 
 test("the demo pack's bridge opens /upload asking for the draft", () => {
+  // Two presses carry this label now: the bridge under a demo pack, and the
+  // offer's first-pack button (ProOffer, `firstFree`). Both promise a pack from
+  // the same notes, so both have to ask for the same draft.
   const PACK = withoutComments(src("app/pack/[id]/page.tsx"));
-  const bridge = /<Link href="([^"]+)"[^>]*>\s*\{t\("pack\.demoBridgeCta"\)\}/.exec(PACK);
-  assert.ok(bridge, "the bridge link moved");
-  assert.equal(bridge[1], "/upload?draft=try");
+  const bridges = [...PACK.matchAll(/<Link href="([^"]+)"[^>]*>\s*\{t\("pack\.demoBridgeCta"\)\}/g)];
+  assert.ok(bridges.length >= 2, `only ${bridges.length} link(s) carry the bridge label — one moved`);
+  for (const bridge of bridges) assert.equal(bridge[1], "/upload?draft=try");
 });

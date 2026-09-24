@@ -1742,6 +1742,13 @@ const en = {
       capCta: "Get {cards} cards per pack — Pro",
       capCtaFirst: "Get {cards} cards per pack — {first} first month",
       proSizeLine: "This pack was built at Pro size. Free packs make {free} cards.",
+      // Under the price, only for a free owner who has never had a pack
+      // generated — a claimed /try demo writes no usage row, so the next pack
+      // they build is the Pro-size one, free (FIRST_PACK_TERMS in lib/plan.ts).
+      // Without it the panel sold that size for a price to the one reader
+      // about to get it for nothing. "First", never "trial": nothing is
+      // switched on and taken away (tests/no-trial.test.ts).
+      firstPackFree: "Your first full pack is built at {cards} flashcards, free. Pro builds every pack at that size.",
     },
     // The one place the app suggests sharing. Says what the reader gets
     // (a pack that opens with no account) rather than what we get.
@@ -1973,7 +1980,14 @@ const en = {
       // stale one. And nothing here is a nudge: no deadline, no discount, no
       // scarcity, no second price. It states the free plan's real ceiling and
       // what the next one costs, which is the whole of it.
-      planNote: "Free is {packs} study packs a month, {freeCards} flashcards each, and {replies} AI tutor replies about them. It stays free. Pro is {price} a month: {proCards} flashcards a pack, unlimited packs and an unlimited tutor — no card until you choose it.",
+      //
+      // It leads with the first pack, which is the next thing this reader gets:
+      // the demo above writes no usage row, so the first pack built from their
+      // own notes comes out at `{proCards}` on the free plan (FIRST_PACK_TERMS).
+      // Opening on the free ceiling told them the smaller number first and left
+      // the bigger one sounding like something only the price buys. The first
+      // pack counts as one of the month's `{packs}`, and the sentence says so.
+      planNote: "Your first full pack is built at {proCards} flashcards, free. After it, Free is {freeCards} flashcards a pack and {packs} study packs a month, that first one included, with {replies} AI tutor replies about them. It stays free. Pro is {price} a month: {proCards} flashcards a pack, unlimited packs and an unlimited tutor — no card until you choose it.",
       sampleHeading: "Now do it with yours",
       // The sample discloses both halves now, not just the input.
       //

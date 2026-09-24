@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "r
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { readPlan, saveExamDate } from "@/lib/profile";
 import { PLAN_CARDS, PLAN_CHAT_QUOTA } from "@/lib/plan";
+import { neverGenerated } from "@/lib/usage-month";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
@@ -146,13 +147,19 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  *
  * `onSeen` is how the impression is counted. See the note over `offersUpgrade`.
  */
-function ProOffer({ userId, email, cards, sample = false, onSeen, className }: {
+function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false, onSeen, className }: {
   userId: string | null;
   email: string | null;
   /** How many cards this pack actually holds — what the offer is about. */
   cards: number;
   /** The pack is the ready-made sample — see `isSample` on the page. */
   sample?: boolean;
+  /**
+   * This account has never had a pack generated, so the next one is built at
+   * Pro size for nothing — see `firstPackAhead` on the page. Absent means "not
+   * known to be", which draws the panel exactly as before.
+   */
+  firstPackAhead?: boolean;
   /**
    * Called once, when this panel has actually been on screen. Must be stable
    * across renders (a `useCallback`), or the observer is torn down and rebuilt
@@ -240,6 +247,11 @@ function ProOffer({ userId, email, cards, sample = false, onSeen, className }: {
   // no generator stopped that deck anywhere.
   const capped = !sample && cards === PLAN_CARDS.free;
   const locked = PLAN_CARDS.pro - cards;
+  // The next press builds a Pro-size pack free, so that press is the bright
+  // button and the price steps down beside it. Selling 25 cards for a price to
+  // somebody whose next pack is 25 cards for nothing is true and backwards. Never
+  // on the sample: it is shown to readers with no account to be first on.
+  const firstFree = firstPackAhead && !sample;
 
   return (
     <section ref={box} className={`rounded-xl p-5 sm:p-6 ${className ?? ""}`}
@@ -251,6 +263,11 @@ function ProOffer({ userId, email, cards, sample = false, onSeen, className }: {
       <p className="mt-1.5 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
         {t("pack.offer.body", { cards: PLAN_CARDS.pro, price })}
       </p>
+      {firstFree && (
+        <p className="mt-2 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+          {t("pack.offer.firstPackFree", { cards: PLAN_CARDS.pro })}
+        </p>
+      )}
       {/* The cards this pack didn't get, at the size they'd have been. Drawn
           from a count, not from a model call: nothing here was generated, and
           nothing here is hidden from the owner that we hold — the deck above is
@@ -268,8 +285,17 @@ function ProOffer({ userId, email, cards, sample = false, onSeen, className }: {
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        {/* The same door and label as the demo bridge further down: /upload,
+            asking for the /try draft, which opens with the notes in the box
+            when this browser still holds them and empty when it doesn't. */}
+        {firstFree && (
+          <Link href="/upload?draft=try"
+            className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+            {t("pack.demoBridgeCta")}
+          </Link>
+        )}
         <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
-          className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
+          className={`${firstFree ? "btn-ghost" : "btn-glow"} inline-flex items-center justify-center px-5 py-2.5 text-sm`}>
           {/* The first payment on both labels. The capped one names the size
               Pro builds every pack at, next to the tiles showing what that
               size would have meant here, and not an unlock: paying adds
@@ -2735,6 +2761,44 @@ function PackScreen({ id }: { id: string }) {
   });
 
   /**
+   * Whether the next pack this student builds is their first — and so built at
+   * Pro size, free (lib/plan.ts, FIRST_PACK_TERMS).
+   *
+   * Asked for the reader of a claimed /try demo. Their six cards came with an
+   * account and no `api_usage` row (app/claim/page.tsx writes none), so the
+   * first pack they build from their own notes is built at Pro size on the
+   * free plan. The offer under those cards said only that Pro builds that many
+   * from the same notes, for a price — true, and it sold them the one thing
+   * their next press gives away. With this, ProOffer says that press comes
+   * first and makes it the bright button.
+   *
+   * The same query the route asks when they press (`neverGenerated`, which
+   * `isFirstFreePack` calls), so the sentence cannot promise a size the server
+   * then declines to build. Only where a price is drawn, and only below the
+   * free size: at it the panel draws the padlocked cards and above it steps
+   * aside for one line, and both are about the deck on screen. The sample is
+   * refused inside ProOffer (`firstFree`), where `sample` already decides what
+   * the panel says, rather than by a second `!isSample` here —
+   * tests/share-prompt.test.ts holds the marker to refusing one thing on this
+   * page. The sample's sixteen cards are over the free size unless somebody
+   * trims them, and then the count is read and ProOffer still says nothing.
+   * `null` until it answers, and a read that failed answers "not the first", as
+   * the route would.
+   */
+  const [firstPackAhead, setFirstPackAhead] = useState<boolean | null>(null);
+  const asksFirstPack = offersUpgrade && flashcards.length < PLAN_CARDS.free;
+  useEffect(() => {
+    if (!asksFirstPack || !userId) return;
+    let alive = true;
+    void neverGenerated(supabase, userId).then((first) => {
+      if (alive) setFirstPackAhead(first);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [asksFirstPack, userId]);
+
+  /**
    * What every session summary ends with: the day this deck comes back, the
    * exam date, and a calendar link for each.
    *
@@ -2800,7 +2864,8 @@ function PackScreen({ id }: { id: string }) {
       </Link>
     </div>
   ) : offersUpgrade ? (
-    <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
+    <ProOffer userId={userId} email={userEmail} cards={flashcards.length}
+      firstPackAhead={firstPackAhead === true} onSeen={markOfferSeen} />
   ) : null;
 
   return (
@@ -3705,7 +3770,8 @@ function PackScreen({ id }: { id: string }) {
                 `summaryOffer`. */}
             {offersUpgrade && (
               <ProOffer userId={userId} email={userEmail} cards={flashcards.length}
-                sample={isSample} onSeen={markOfferSeen} className="mt-10" />
+                sample={isSample} firstPackAhead={firstPackAhead === true} onSeen={markOfferSeen}
+                className="mt-10" />
             )}
 
             {/* ── Study Plan ───────────────────────────────────────

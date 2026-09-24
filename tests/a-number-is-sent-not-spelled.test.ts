@@ -151,6 +151,10 @@ const SOLD: { key: string; hole: string; constant: string; value: number; file: 
     key: "pack.offer.proSizeLine", hole: "free", constant: "PLAN_CARDS.free", value: PLAN_CARDS.free,
     file: "app/pack/[id]/page.tsx", what: "the line telling a first pack it was built at Pro size",
   },
+  {
+    key: "pack.offer.firstPackFree", hole: "cards", constant: "PLAN_CARDS.pro", value: PLAN_CARDS.pro,
+    file: "app/pack/[id]/page.tsx", what: "the line telling a claimed demo its first full pack is Pro size, free",
+  },
 ];
 
 test("the card counts a plan is sold on are sent to the sentence, not written into it", () => {

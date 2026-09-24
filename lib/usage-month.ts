@@ -79,6 +79,39 @@ export async function countThisMonth(
   return { used: count, error: null };
 }
 
+/**
+ * True only when this account has never had a pack generated — so the next one
+ * it builds is its first, at Pro size (lib/plan.ts, FIRST_PACK_TERMS).
+ *
+ * The one count here that is not over the month, and here anyway: this is the
+ * file both the server and a screen may count `api_usage` from, and the two
+ * have to agree on what "first" means. `isFirstFreePack` in lib/rate-limit.ts
+ * decides the size of the pack with it; the pack screen decides whether to say
+ * so before the student presses. A screen with its own copy of the query is a
+ * sentence promising a 25-card pack that the route, counting differently, then
+ * builds at 10.
+ *
+ * All-time, because "your first pack" is a fact about an account — a monthly
+ * window would hand out a Pro-size pack every January. `.eq("route",
+ * "generate")` is exact on purpose: a `generate:void` row is a generation the
+ * student didn't get, and a claimed /try demo writes no row at all, so neither
+ * spends the first pack.
+ *
+ * Every uncertainty reads as "not the first": a failed read, or a count the
+ * HEAD request didn't come back with. The other direction would, on the
+ * server, build every request at Pro size during an outage, and on a screen
+ * promise a free pack the route then builds at the free size.
+ */
+export async function neverGenerated(client: SupabaseClient, userId: string): Promise<boolean> {
+  const { count, error } = await client
+    .from("api_usage")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("route", "generate");
+  if (error || !countedRows(count)) return false;
+  return count === 0;
+}
+
 /** This month's spend against this plan's ceiling, for a meter to draw. */
 export type Allowance = { used: number; quota: number };
 

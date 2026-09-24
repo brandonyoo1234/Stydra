@@ -192,7 +192,7 @@ test("the price under the sample's cards stays, and does not say it was built at
   // at exactly ten are the same claim drawn instead of said — a sample the
   // student trimmed to ten in the editor was stopped by no generator.
   const offer = fn("ProOffer");
-  assert.match(PAGE, /\nfunction ProOffer\(\{ userId, email, cards, sample = false, onSeen, className \}/);
+  assert.match(PAGE, /\nfunction ProOffer\(\{ userId, email, cards, sample = false, firstPackAhead = false, onSeen, className \}/);
   const line = offer.indexOf(`t("pack.offer.proSizeLine"`);
   assert.notEqual(line, -1, "the Pro-size line moved out of ProOffer");
   const branch = offer.slice(offer.lastIndexOf("if (", line), offer.indexOf("{", offer.lastIndexOf("if (", line)));

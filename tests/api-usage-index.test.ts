@@ -149,17 +149,19 @@ test("the scan sees every count of the usage table, and no write", () => {
   // Every count that decides an allowance is also over a window, because a cap
   // without one refuses somebody in September for what they did in March.
   //
-  // Exactly one read is allowed to skip it, and it is not a cap: isFirstFreePack
+  // Exactly one read is allowed to skip it, and it is not a cap: neverGenerated
   // asks whether this account has ever generated anything, which is a fact about
   // its whole history — a monthly window there would hand out a Pro-size first
   // pack every January. It is scoped by the same two equalities as the others,
   // so the index below serves it as a seek on its leading columns; it simply
-  // stops before the third. Anything else counting the whole table is a cap that
-  // has lost its window, so this is a list of one rather than a rule relaxed.
+  // stops before the third. It lives in lib/usage-month.ts, not beside the
+  // limiter, because the server's isFirstFreePack and the pack screen's offer
+  // both ask it. Anything else counting the whole table is a cap that has lost
+  // its window, so this is a list of one rather than a rule relaxed.
   const allTime = found.filter((r) => !r.scans.includes("created_at"));
   assert.deepEqual(
     allTime.map((r) => r.file),
-    ["lib/rate-limit.ts"],
+    ["lib/usage-month.ts"],
     `${allTime.map((r) => r.file).join(", ")} counts with no window`,
   );
 });
