@@ -320,9 +320,10 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   //
   // The tutor sidebar and its mobile sheet mount for every signed-in student
   // now, so this file withholds nothing; it still reads the plan, to pick the
-  // fifth tab in the bottom bar — a crown to /upgrade on free where paid gets
-  // the mic to /voice-tutor. Both plans reach the same tutor from the home
-  // card, so that is a nudge and not a gate.
+  // fifth tab in the bottom bar — a crown to /upgrade on free, once the
+  // account owns a pack (lib/fifth-tab.ts; before that, no fifth tab), where
+  // paid gets the mic to /voice-tutor. Both plans reach the same tutor from
+  // the home card, so that is a nudge and not a gate.
   { file: "app/loading-wrapper.tsx", withholds: null },
   // Locks the cards for the two above, and prints the plan's name. It
   // withholds nothing of its own — the test below holds it to mirroring.
