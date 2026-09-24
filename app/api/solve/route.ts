@@ -122,22 +122,33 @@ export async function POST(req: Request) {
       },
     };
 
-    // --- Hint call ---
-    const hintResponse = await anthropicFetch("solve/hint", {
-      method: "POST",
-      signal: req.signal,
-      headers,
-      body: JSON.stringify({
-        model: AI_MODEL,
-        max_tokens: outputTokens(1000, language),
-        messages: [
-          {
-            role: "user",
-            content: [
-              imageBlock,
-              {
-                type: "text",
-                text: `You are a study assistant helping a student learn. Look at this problem or question in the image.
+    // Both calls at once. They read the same photo and neither reads the
+    // other's reply, but the hint was awaited, and checked, before the solution
+    // was sent — and the screen gets both in one response — so a student looked
+    // at a spinner for the hint's whole run and then the solution's before
+    // seeing a word of either. Side by side, the wait is the slower of the two,
+    // and the worst case is one AI_DEADLINE_MS instead of two.
+    //
+    // anthropicFetch never throws — a timeout or a dropped connection comes
+    // back as a 504 Response — so neither call can reject this Promise.all and
+    // leave the other running with nobody to read it. Each still carries
+    // `req.signal`, so a student who leaves stops both.
+    const [hintResponse, solutionResponse] = await Promise.all([
+      anthropicFetch("solve/hint", {
+        method: "POST",
+        signal: req.signal,
+        headers,
+        body: JSON.stringify({
+          model: AI_MODEL,
+          max_tokens: outputTokens(1000, language),
+          messages: [
+            {
+              role: "user",
+              content: [
+                imageBlock,
+                {
+                  type: "text",
+                  text: `You are a study assistant helping a student learn. Look at this problem or question in the image.
 
 First, identify what subject and type of problem this is.
 Then give ONE helpful hint that guides the student toward the answer WITHOUT giving away the answer.
@@ -147,13 +158,50 @@ Respond in this exact format:
 SUBJECT: [subject name]
 PROBLEM: [one sentence describing what the problem is asking]
 HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${langNote} Keep the labels "SUBJECT:", "PROBLEM:", "HINT:" in English exactly (they are parsed by the app), but write the text after each label in ${langName}.` : ""}`,
-              },
-            ],
-          },
-        ],
-      }),
-    }, AI_DEADLINE_MS);
+                },
+              ],
+            },
+          ],
+        }),
+      }, AI_DEADLINE_MS),
+      anthropicFetch("solve/solution", {
+        method: "POST",
+        signal: req.signal,
+        headers,
+        body: JSON.stringify({
+          model: AI_MODEL,
+          max_tokens: outputTokens(2000, language),
+          messages: [
+            {
+              role: "user",
+              content: [
+                imageBlock,
+                {
+                  type: "text",
+                  text: `You are a study assistant. Solve this problem completely with clear step-by-step explanation.
 
+Show your full working. Explain each step clearly so the student understands WHY, not just WHAT the answer is.
+Be thorough but clear. Use numbered steps.
+End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
+                },
+              ],
+            },
+          ],
+        }),
+      }, AI_DEADLINE_MS),
+    ]);
+
+    // Both calls were already sent by the time either is read, so every exit
+    // below has paid for both — including a failed hint, which used to return
+    // before the solution was asked for and now has bought the solution call
+    // too: the photo a second time and up to its output ceiling, on the order
+    // of a cent, and only when our upstream has already failed. We eat them.
+    // The student sees an error and no hint, so they got nothing — charging
+    // them for our upstream's bad half-hour is the wrong end of that trade.
+    //
+    // The hint is still read first, so a request where both failed answers with
+    // the hint's code, as it always did, and is refunded once, because it
+    // returns there.
     if (!hintResponse.ok) {
       await refundRateLimit(user.id, "solve");
       return aiUpstreamFailure("solve/hint", hintResponse);
@@ -166,36 +214,6 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
       return aiEmptyResponse("solve/hint");
     }
 
-    // --- Solution call ---
-    const solutionResponse = await anthropicFetch("solve/solution", {
-      method: "POST",
-      signal: req.signal,
-      headers,
-      body: JSON.stringify({
-        model: AI_MODEL,
-        max_tokens: outputTokens(2000, language),
-        messages: [
-          {
-            role: "user",
-            content: [
-              imageBlock,
-              {
-                type: "text",
-                text: `You are a study assistant. Solve this problem completely with clear step-by-step explanation.
-
-Show your full working. Explain each step clearly so the student understands WHY, not just WHAT the answer is.
-Be thorough but clear. Use numbered steps.
-End with the final answer clearly stated.${langNote ? `\n\n${langNote}` : ""}`,
-              },
-            ],
-          },
-        ],
-      }),
-    }, AI_DEADLINE_MS);
-
-    // The hint call's tokens are already spent here, and we're eating them.
-    // The student sees an error and no hint, so they got nothing — charging
-    // them for our upstream's bad half-hour is the wrong end of that trade.
     if (!solutionResponse.ok) {
       await refundRateLimit(user.id, "solve");
       return aiUpstreamFailure("solve/solution", solutionResponse);
