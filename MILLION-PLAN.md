@@ -111,7 +111,10 @@ then show the price to everyone while the value is still on screen.**
 - **Max $24.99** stays on `/upgrade` as a price anchor only; removed from
   in-flow prompts (pack offer, nudges, walls asking for Pro).
 - Every free pack at the card cap shows the locked cards it didn't get
-  ("15 more cards on Pro — Unlock all 25").
+  ("15 more cards on Pro — Get 25 cards per pack").
+  *Copy changed 2026-09-24 (2d0f697): it said "Unlock all 25", but paying
+  never adds cards to a pack that exists — checkout buys the size of the next
+  pack, so the button sells that.*
 - Offer placement: under the cards on every free pack (not behind a finished
   recall session), under the study-session summary, and on the claim bridge.
 
@@ -246,8 +249,9 @@ build 76/76 static pages, eslint silent, `npm test` fail 0 (5,000 passing).
 With this batch Wave 1 is complete — all eight agents merged.
 
 - **Shipped — W1-C1 pack conversion:** monetization#0 (the offer leads with the
-  cards *this* pack lost — padlocked tiles and "Unlock all {cards} cards" —
-  not "unlimited packs"), market#1 (offer moved from the page foot to directly
+  cards *this* pack lost — padlocked tiles and "Get {cards} cards per pack" —
+  not "unlimited packs"; the button said "Unlock all {cards} cards" until
+  2d0f697 on 2026-09-24, a promise checkout never kept), market#1 (offer moved from the page foot to directly
   under the flashcards), market#4 (a Pro-size first pack gets the quiet
   reverse-trial line instead of a sales panel), monetization#9 (`upgrade_shown`
   fires from an IntersectionObserver over the panel, once per screen, so the
@@ -645,7 +649,7 @@ Severity 5 = blocks revenue outright, 1 = polish. `OWNER` = needs a login or dec
 - **[5] The price is shown to almost nobody: offer sits behind a 2nd pack or a finished recall session** (`market#1`, effort S)  
   Fix: Show the existing ProOffer on the pack page the first time a free owner opens a freshly generated pack, above the cards and not behind recall completion, with a plain 'Keep studying free' dismiss. Set NEXT_PUBLIC_UPGRADE_NUDGE_AT=1 in Vercel (NUDGE_AT accepts any integer ≥1, lib/upgrade-nudge.ts) so the dashboard nudge also appears after pack 1. Hold the quota and prices unchanged so the only variable is exposure; the upgrade_shown funnel event already measures it.
 - **[5] Paid value is never felt in the first session, so the paywall almost never bites** (`monetization#0`, effort M)  
-  Fix: On a free user's pack, show the 10 cards plus locked or blurred tiles for the other 15 Pro would make, with one CheckoutLink 'Unlock all 25 cards — Pro'. Cheapest version: render 15 placeholder tiles, no extra AI cost. Stronger version: generate PLAN_CARDS.pro for free users and hide cards 11-25 on the client; accept the leak, and check that no save-path cap rejects more than 10 cards. Leave the 3-pack quota as it is.
+  Fix: On a free user's pack, show the 10 cards plus locked or blurred tiles for the other 15 Pro would make, with one CheckoutLink 'Get 25 cards per pack — Pro' (this finding first proposed 'Unlock all 25 cards — Pro'; 2d0f697 changed it, because paying never adds cards to an existing pack). Cheapest version: render 15 placeholder tiles, no extra AI cost. Stronger version: generate PLAN_CARDS.pro for free users and hide cards 11-25 on the client; accept the leak, and check that no save-path cap rejects more than 10 cards. Leave the 3-pack quota as it is.
 - **[4] The free /try demo is charged as 1 of the 3 free packs, so a claimed user hits the upgrade nudge after one real pack** (`activation#2`, effort S)  
   Fix: Don't write the claimed demo into api_usage (keep the anon_try_usage row for abuse limits only), so a new account starts at 0 of 3. If a charge is kept for abuse reasons, exclude claimed demo rows from the quota and nudge counts.
 - **[4] No annual plan: monthly-only, while comparable apps take ~80% of buyers on annual** (`market#2`, effort M · OWNER)  

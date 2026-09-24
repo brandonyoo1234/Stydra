@@ -1669,3 +1669,435 @@ Both passed.
 - **The w8 loop audit is running**, with lenses prod-errors, study-loop/SRS,
   organic/SEO, pre-purchase trust and wave3-round2. A w8 fix wave follows;
   nothing it finds is in this session.
+
+## Session 21 — the w8, w9 and w10 loops
+
+Gate at `d43d051`: tsc 0 · eslint silent · **5512 pass / 0 fail** · build
+84/84. Production deploy `stydra-85863thpq` (dpl_29ZFD9YAwt26j5Gtt4t1xcvo8AbY)
+Ready on `d43d051`, and the live `llms.txt` already carries its wording. The
+two gates before it ran on the tree that was pushed each time: `ae4edeb` (w8)
+5448 / 0, build 82/82, deploy `stydra-pl6shaekc`; `ecda49c` (w9) 5474 / 0,
+build 84/84, deploy `stydra-han7xz22r`. tsc was 0 and eslint silent at both.
+Every integration cherry-picked with no conflicts and pushed without force.
+Mutants: 46 of 46 killed in w8, 29 of 29 in w9 and 36 of 36 in w10.
+
+Three waves ran on 2026-09-24, all after Session 20, and used 4.48M subagent
+tokens between them:
+
+- **w8** was a loop audit on five lenses: **prod-errors, study-loop,
+  organic, pre-purchase and wave3-round2**, 12 agents in all. Seven findings
+  came back and **all seven survived**. Five were high confidence; the
+  stream-stop and SRS findings were medium. None was refuted. A fix wave of
+  six implementers shipped all seven, plus two of Session 20's leftovers, in
+  eight commits. Two more commits corrected counts. The claims, verdicts,
+  better fixes and every lens's clean notes are in
+  `.claude/million/w8/findings.json`.
+- **w9** ran three follow-ups that w8's caveats and Session 20's list had
+  named: the demo's own stream-stop, a `/vs/quizlet` page, and the solver's
+  math format. Beside them ran a second audit on **return-loop, pack-quality
+  and paid-funnel-live**. It found three things, all three survived and none
+  was refuted. Paid-funnel-live came back empty. The first run was killed
+  entirely by the session limit and had to be run again (see What this cost
+  to learn). The audit and the implementers' reports are in
+  `.claude/million/w9/result.json`.
+- **w10** had no audit. Four implementers fixed w9's three findings and ran
+  the honesty sweep that the `/vs/quizlet` implementer's caveats called for.
+  The report, including the probes' before and after numbers, is in
+  `.claude/million/w10/report.json`.
+
+### What shipped
+
+**w8**
+
+1. **Studying a card early pushed it weeks out.** The pack screen deals the
+   whole deck whether or not it is due: Study, Study again, `?study=1` and
+   Recall. Every easy or medium rating there climbed the ladder as though a
+   full interval had passed. In the audit, four easy passes in one evening
+   moved a new card to 09-27, then 10-01, then 10-08, then 10-24. The due
+   queue, the home screen and the reminder cron then went quiet for a month
+   for the students who had studied the most. `gradeCard` now takes the
+   card's current `next_review`. While that date is still in the future, a
+   success keeps the count and takes the earlier of the old date and the
+   rung's own date, so it can pull a card in but never push it out. Hard
+   still resets. A card that is due, overdue or never scheduled climbs as
+   before. Only the pack screen passes the date.
+   `tests/spaced-repetition.test.ts`. (e63ba62.)
+2. **A pack whose provider stopped partway was saved as finished.**
+   Anthropic answers 200 and then streams. When it runs out of capacity it
+   sends `overloaded_error` and closes, and a dropped socket or a stall ends
+   the same way without the event. The relay never throws, so all three
+   reached the browser as a clean close. `/upload` saved the half as the
+   whole. `/notes` saved it and cleared the draft that held the rest of the
+   lecture. The relay now reports `finished`, meaning `message_stop`
+   arrived, and `upstreamError`. `/api/generate` logs the error and appends
+   `STOPPED_LINE`, an in-band line like `TRUNCATED_LINE`. It does not error
+   the stream, because an errored stream drops cards that are queued but
+   not yet sent. `/upload` shows "That pack stopped partway" with Save and
+   Retry. `/notes` keeps the cut-off pack and the draft. There is no new
+   copy. `tests/stream-stopped.test.ts`. (602c630.)
+3. **The FAQ said something about Quizlet that Quizlet disproves.** It said
+   "Quizlet makes you build cards by hand and Anki has a brutal learning
+   curve", in ten languages and in the FAQPage JSON-LD that answer engines
+   read, despite Quizlet's own AI flashcard generator. The question is now
+   "Can I keep using Quizlet or Anki?". The answer names Stydra's features
+   plus one fact about the other two, the export, which w10 found is only
+   half true (see Still open). `tests/comparison.test.ts` reads every
+   `landing.faq` answer in every locale. It fails on any sentence that names
+   a RIVALS product, Quizlet or TurboLearn, unless the sentence is about the
+   export. (a7d764c.)
+4. **The `/youtube-to-notes` snippet promised no account.** It said "no
+   account needed to try it", but `/api/extract-youtube` starts with
+   `requireAuth`, and the no-account demo at `/try` cannot take a link. It
+   now says "Free account, no credit card; no account for the text demo."
+   `tests/no-account-means-the-demo.test.ts` checks every UseCasePage whose
+   primary button is the signup. (53db036.)
+5. **Checkout still called Pro "10 packs per month".** The Lemon Squeezy
+   product description and the Pro variant card contradict every page of
+   the site. Item 2 of `OWNER-DO-THIS.md` sent the owner to that screen to
+   change the prices, and said "Nothing else". It now has him rewrite both
+   descriptions in the same visit, gives the exact text, and tells him not
+   to rename the variants. `LS_VARIANT_PRO/MAX` are unset, so the webhook
+   finds the plan by "Pro" or "Max" in the variant name. The same item is
+   at the bottom of `owner-items.md`. This is owner-only work, and no code
+   changed. (c808252.)
+6. **The friends search ended at "No one found" with nothing to press.** An
+   empty leaderboard sent the student to /friends, an empty friends list to
+   the search, and the search finds only people who already have an
+   account. All three dead ends now offer "Invite a classmate". It opens the
+   share sheet where there is one and copies the message and link where
+   there is not. When the clipboard refuses, it shows the link in a field
+   the student can copy by hand. The link goes to `/try` and carries only
+   `utm_source=friend_invite&utm_medium=friends`, which the existing
+   first-touch attribution already counts. It adds three keys in each of
+   the ten locales. `tests/friend-invite.test.ts`. (17d190d.)
+7. **The only way to show a quiz score was a screenshot.** "Share result"
+   now gives the share sheet a 1080×1920 card, a translated sentence and a
+   `/try` link tagged `utm_source=quiz_result`. The sheet opens only inside
+   the tap, and the tap is used up at the first await. So the card is
+   fetched when the results arrive, and `shareResult` is synchronous on
+   purpose. `app/api/og/result` is public. It takes two integers, clamped to
+   0 ≤ s ≤ n ≤ 50, draws only ASCII and no pack title, and is cached as
+   immutable. `apiRoutes()` in `tests/source-scan.ts` now reads `route.tsx`
+   too; otherwise this route would sit outside every route guard. It adds
+   three keys. `tests/result-card.test.ts`. (32877d0.)
+8. **Two of Session 20's leftovers.** The unpdf import moved inside
+   `readPdfInBrowser`'s try. A chunk can fail to download because the
+   connection dropped, or because a deploy retired it while the tab was
+   open. That now gets the `file_too_large` refusal, naming the file and the
+   4.2 MB cap, instead of "Couldn't read that file". The sample's "Create my
+   first study pack" link now sits in its own centred row. (861eb62.)
+9. **Counting.** friend-invite and result-card each moved the handoff's key
+   count from 1,535 to 1,538. The merge took that identical line once, and
+   `tests/docs.test.ts` caught the result three short, because en.ts has
+   1,541 (ae4edeb). The new `/api/og/result` joined the static-generation
+   pass, so the build now reads 82/82 (468065b).
+
+**w9**
+
+10. **The demo had the same stream-stop hole.** `/api/try` read the relay
+    only for billing. Four cards landed on `/try` as the whole demo, the
+    page marked the demo as spent, and the stranger was never told there
+    should have been six. Every paid click lands on that page. The route now
+    does what 602c630 does. When
+    `stopped = !finished && !lost && !request.signal.aborted` is true, it
+    logs and appends `STOPPED_LINE`. `/try` keeps the cards and says "please
+    try again in a moment". That catch never marks the demo as spent, so the
+    route releases a stopped demo and the retry is not refused as already
+    used. The per-IP and global ceilings still count the tokens. The notice
+    is enqueued inside a try. (23984a1.)
+11. **`/vs/quizlet`.** Quizlet is the study tool most students already have,
+    and the organic lens named this page its highest-leverage gap. Every
+    sentence about Quizlet was read from help.quizlet.com on 2026-09-24, and
+    the article IDs are in `lib/comparison.ts`. quizlet.com itself sits
+    behind a PerimeterX bot check that was not solved. The page says eight
+    of ten capabilities are shared, and credits Quizlet with smart grading,
+    classes and games. It claims two differences, a live voice tutor and an
+    explanation of the wrong answer, and words both as what the help centre
+    does not describe. The page is listed in the sitemap, llms.txt, the
+    preview cards, the English-only paths and every guide's footer.
+    `tests/vs-pages-listed.test.ts` reads `app/vs` from disk, so a fifth page
+    cannot be left out. The comparison footnote now says August and
+    September 2026 in all ten languages. (30a6424; the build became 84/84 in
+    ecda49c.)
+12. **The solver's math format, Session 20's other half.** Both `/solve`
+    prompts now say to write math in plain Unicode (x², ½) and never LaTeX,
+    because nothing in the app renders LaTeX.
+    `tests/solve-math-format.test.ts` reads the prompts that actually went
+    out, in English and in Korean. It also checks the premise that no math
+    renderer is installed. (b10ad7d.)
+13. **The handwriting page said photos need an account.** That stopped being
+    true on 2026-09-07, when `/try` started reading one photographed page
+    with no account. This is the one page where that is the whole question.
+    Both passages and the hero's second button now name the demo, and
+    UseCasePage takes a `secondaryLabel`. `tests/demo-reads-a-photo.test.ts`
+    also scans every source string outside `app/api` for a sentence that
+    calls the demo text-only. (e7ec338.)
+
+**w10**
+
+14. **The quiz's answer was at option B.** On the ww1 deck, the quiz put the
+    answer at B in nine questions of ten, even with the "spread the
+    positions" rule in the prompt. The route now shuffles each question's
+    options itself, in `lib/quiz-order.ts`: Fisher-Yates on a copy, with
+    `correct` found again by its text. Only the route shuffles.
+    `lib/quiz-shape.ts` keeps the order, because saved runs store answers as
+    option indexes. The prompt drops the position rule. It adds a rule
+    against options that point at other options, such as "All of the
+    above", which a shuffle would break. The length rule now covers the
+    correct option too, and that part has not worked. So the route logs the
+    ratio of the answer to the longest wrong option instead of dropping
+    questions. `tests/quiz-order.test.ts`. (12f3151.)
+15. **Cards tested facts the notes never say.** The no-invention rule sat
+    inside "if the source material is thin", so on full notes the model read
+    it as permission. Now every card, and every reason added to an answer,
+    must come from the material. A cloze card gets exactly one blank. No two
+    cards may ask for the same answer. A capped plan on short notes takes
+    new angles rather than padding. `/try` gets the same three rules. The
+    non-English generate block is now 1,041 tokens, over the 1,024-token
+    cache minimum, and a probe wrote and read 1,042 cached tokens.
+    `tests/cards-from-the-notes.test.ts`. The measured effect is under What
+    this cost to learn. (6b4afcf.)
+16. **The site said the tutor had read your notes.** In ten languages, the
+    landing page, the FAQ, three /vs pages, the site description and
+    llms.txt said three things: the tutor "has read the same notes", a
+    missed quiz question is explained "from your own notes", and Recall marks
+    an answer "against the source". In fact `/api/grade` is given the card's
+    answer and never the notes. `packs.source_text` does not exist in
+    production, so the tutor answers from the cards. Every claim now says
+    cards, and `/vs/solvely`'s "in the language your notes are in" went too.
+    `tests/claims-match-product.test.ts` ties each family of claims to the
+    premise in the source that makes it false. The tutor family switches off
+    by name once the owner runs `db/pack-source-text.sql`, which is now item
+    3b in `OWNER-DO-THIS.md`. (1aa3b58.)
+17. **The phone's Back skipped the paused summary.** Study and Recall are
+    React state on the pack page, not routes. So Android's Back button, the
+    iOS edge swipe and an in-app browser's arrow went straight past them. That
+    skipped the due date and the only push-permission ask. The first card
+    rated now pushes one history entry with no URL, inside that click
+    (`lib/session-back-guard.ts`). Popping it calls the same `exit` as the
+    Exit button, so the first Back pauses and the second leaves. Done, Study
+    again and the second Exit each step off the entry in their own click,
+    never from an unmount. `tests/session-back-guard.test.ts`. (d43d051.)
+
+### Checked in a browser, not only in the suite
+
+- **The Back guard**, on `/pack/1?mock` at mobile size. Back paused and then
+  left, Done stepped off the guard, a reload kept the marker, and a fresh
+  tab logged no console errors. On `?mock` the `/api/grade` 401 and the
+  "didn't save" toast were already there before the change. A stale service
+  worker on localhost:3107 had to be unregistered first.
+- **The paid path in production**, by w9's paid-funnel-live lens. It used
+  headless Chrome with an iOS Instagram in-app user agent at 375×812,
+  390×844 and 390×664, on /, /try, /auth, /upgrade and the nine locale
+  homes. `/api/events`, `/api/try`, `/api/capi`, `/api/lead` and the pixel
+  were blocked, so nothing was written. It found no horizontal scroll on
+  any page, locale or viewport. The primary button was above the fold even
+  at 390×664, with its bottom at 425px on / and 465px on /try. There were no
+  console exceptions. Unthrottled, / had an LCP of 812 ms and a CLS of about
+  0.004. Google sign-in was hidden in the webview and the open-in-browser
+  strip was shown. The auto-mode classifier denied its click on "See it work
+  on sample notes", so nothing after that click was observed.
+- **The public pages under throttling**, by w8's organic lens. These are CDP
+  lab numbers at 4× CPU and 1.6 Mbps, because PageSpeed Insights answered
+  429 on the keyless quota. / had an LCP of 2.0–2.1 s and a TBT of
+  2.15–2.41 s, from hydration plus the Meta pixel. This was not raised,
+  because a site this size has no CrUX field data.
+- **Live after each deploy**, checked with curl rather than a browser:
+  - `/api/og/result?s=9&n=10` returned 200 image/png (150,851 bytes) with
+    `immutable`.
+  - `/vs/quizlet` returned HTTP/2 200.
+  - `/llms.txt` read "graded on its meaning against the card's answer".
+- **Not driven in a browser:**
+  - both stream-stop paths, which have source scans and relay unit tests
+    but never met a real `overloaded_error`;
+  - the PDF chunk-load path and the centred sample link, which is reachable
+    only signed in, on an owned sample pack, after a finished session;
+  - the invite and the result card's share sheet;
+  - the early-review rule.
+
+### What was left alone on purpose
+
+- **ReviewSession keeps the old ladder and has no Back guard.** Early review
+  is wired only on the pack screen, because ReviewSession also drives
+  `/weak-spots`. The w10 spec left ReviewSession out of the guard as well.
+- **The guard is pushed in the click, not in `useFullscreenDialog`.** The w9
+  finding proposed a push from the shared hook's mount effect. The skeptic
+  showed why that fails. On the `?study=1` auto-open paths no user
+  activation is left, so Chrome marks the pushed entry as skippable and Back
+  skips the pack entirely. The same hook also opens the dashboard's
+  MilestoneModal on page load. What shipped is the skeptic's better fix: the
+  push happens on the first rating, inside that click, and an overlay opened
+  and closed without a rating costs no Back. The paused panel's Link to `/`
+  was left alone: it is
+  already navigating, and a `back()` in the same click would race it.
+  Reusing a stale guard through `replaceState` was rejected, because after a
+  reload Back would reload the pack.
+- **No question is dropped over the length ratio.** The ratio is logged
+  instead. The shuffle stays out of `lib/quiz-shape.ts`.
+- **`desc=0` on the buy URL.** It cannot fix the variant card, and once the
+  text is right it would only hide correct copy.
+- **The invite carries no `ref` and no username, and sends no friend
+  request.** A forwarded link would tell everyone it reaches who sent it.
+  The feature that would need the name waits until invites show any
+  signups.
+- **The result card's words are English.** The built-in font has no Hangul,
+  Devanagari, Sinhala or CJK. The share sentence is translated.
+- **`/vs/quizlet` names no Quizlet price**, because none was read. It says
+  "paying subscribers" for smart grading, because the help centre puts that
+  on two different tiers.
+- **A PDF reader that fails to download gets the size refusal, not a
+  retry.** That answer is true: the route that could read the file needs an
+  upload the file is too big for. A retry might still have worked, and none
+  is offered.
+- **Wave 3's remaining landing work stays out.** wave3-round2 left the
+  below-fold lazy loading and the section merge out on money-per-line
+  grounds. The CTAs are SSR anchors that work before hydration, and the
+  57 KB motion chunk is needed by the hero. Source anchors on cards
+  (product#10) touch at least six places and add output tokens against the
+  8,000 ceiling, which risks truncated packs. The CSP `script-src` needs
+  nonces and a proxy, and has no money impact.
+
+### What this cost to learn
+
+1. **A page with an `opengraph-image` is two static pages.** 30a6424 wrote
+   83/83 for one new page; the build said 84, because `/vs/quizlet` and
+   `/vs/quizlet/opengraph-image` are both static routes (ecda49c). /example
+   had already gone 76 → 78 the same way in 6016b63. A route handler with a
+   GET and no dynamic segment also joins the static-generation pass, even
+   when it ends up dynamic: `/api/og/result` made 81 → 82 (468065b). Read
+   the number from the build log, not from the count of pages added.
+2. **Two branches that each "fix" the same count merge cleanly and
+   wrongly.** friend-invite and result-card each added three keys and each
+   moved HANDOFF-CONVERSION's count from 1,535 to 1,538. Git saw the same
+   edit on both sides and took it once, so the merged line was three short.
+   Only `tests/docs.test.ts` noticed (ae4edeb). A derived number has to be
+   recomputed on the merged tree. No branch's copy of it can be trusted.
+3. **Back-to-back waves hit the 5-hour session limit, and every agent
+   died.** w8's audit and fix wave used about 2.06M subagent tokens. The w9
+   run that started straight after lost all seven agents to "You've hit your
+   session limit · resets 10pm (Asia/Seoul)": 736,521 tokens and empty
+   results. After the reset, check each dead worktree for partial work
+   before rerunning. The rerun resumed try-stream-stop without isolation in
+   the dead run's worktree, reviewed the partial route diff and kept it. The
+   other two implementers started fresh.
+4. **Vercel Hobby keeps runtime logs for about an hour, so production errors
+   are invisible.** `vercel logs --since 7d` returned 45 middleware rows.
+   `--since 1h` returned 100, every one a 200 or the audit's own 404s.
+   `vercel metrics` answered `payment_required`, and `--follow` printed
+   nothing. The prod-errors lens fell back to reading code. It found the
+   stream-stop defect by inference, not from a log line. The new
+   `[generate]` stop line and the quiz's length-ratio line are subject to
+   the same hour.
+5. **Position bias has to be fixed in code, and length bias survived the
+   prompt.** Without the position rule, the model put the answer at B 7
+   times in 10, at positions [1,7,2,0]. With the rule, w9 had measured 9 of
+   10. The shuffle made it [3,2,3,2]. The rule on option length did not
+   hold: the answer was still the longest option in 10 of 10, with
+   answer-to-longest-wrong ratios of 1.49–1.96 against 1.29–2.16 before.
+   This is n=1, from Haiku on the ww1 deck.
+6. **The same prompt fixed one defect and not the other.** The prompt rules
+   took cloze cards with two blanks from 4 to 1 to 0. Duplicate-answer
+   groups went from 10 to 8 to 13, so that rule had no measurable effect.
+   Cards the notes do not support went from 9 to 7 to 6. This was
+   sonnet-4-6, one pack each on bio, ww1 and math, about $0.65. Measure
+   each rule on its own against the real model; a prompt that reads as
+   complete is not evidence that it worked.
+
+### Still open
+
+**From w10's report**
+
+- **The quiz's length tell is not fixed.** The answer is still the longest
+  option in 10 of 10, so a student who picks the longest option scores. The
+  suggested next step is a firm per-option word cap on all four options,
+  then a rerun of the probe on bio, math and ww1 with several seeds. The
+  evidence so far is n=1. The route now writes one `console.log` line per
+  generated quiz.
+- **Grounding.** Every number is small-sample, and the ungrounded counts
+  come from the implementer's own card-by-card reading.
+  - The no-duplicate rule had no effect. The same pairs keep recurring:
+    anaerobic 2 ATP, chemiosmosis, ETC ~32, Treaty of London, MAIN/trigger.
+  - Invented detail survived every run: the Dreadnought "reset", "evolved
+    before oxygen", the "Austrian nationalists" misattribution and
+    "Franco-Prussian War".
+  - Card counts came out 26, 24 and 26 when 25 were asked for. This
+    predates the change.
+  - `/try` still has 3 two-part questions in 18.
+  - The quiz path, which copies cards, was not re-run.
+  - The English generate block is under the 1,024-token minimum and does
+    not cache.
+- **Honesty.**
+  - `faq.a2` still says "a file Anki and Quizlet both import" in all ten
+    locales, but Quizlet imports only pasted text (help article
+    360029977151). This is the one "checked fact" that a7d764c kept.
+  - `/youtube-to-notes` still calls the voice tutor "a Pro feature", but
+    free accounts get 10 tutor replies.
+  - "Re-upload … the lecture recording" on `/vs/solvely` and `/vs/anki` is
+    unverified.
+  - `llms.txt` still calls free-text recall the "distinguishing feature",
+    though Quizlet also grades recall on meaning.
+  - The quiz-explain prompt still labels the cards "Their study notes".
+  - `tests/claims-match-product.test.ts` scans en.ts only.
+  - Editing the premise comment in `lib/pack-source.ts` switches the tutor
+    family off. The premises test would then fail loudly.
+  - `/api/try`'s source-language rule is not scanned.
+- **The Back guard.**
+  - Leaving through the paused panel's Link to `/` leaves a stale entry.
+    Coming back costs one extra Back, and a new session started on that
+    entry needs 3 Backs to leave.
+  - After Done or a restart, a forward entry stays.
+  - The Recall auto-grade path pushes after an await and relies on sticky
+    user activation.
+  - ReviewSession is not covered.
+  - It was tested only on `?mock`.
+
+**From w8 and w9**
+
+- Neither stream-stop path has run live or met a real `overloaded_error`.
+  In `/api/generate`, the `STOPPED_LINE` enqueue is still outside a
+  try/catch and runs before `voidRateLimit`, so a cancelled response stream
+  could skip the void. `TRUNCATED_LINE` has the same exposure. `/api/try`
+  guards its own copy.
+- The math rule steers the model but cannot guarantee plain Unicode, and
+  nothing strips LaTeX on the client.
+- Only `/`, the locale homes and `/youtube-to-notes` got a new `updated`
+  date. The other guide pages that list siblings keep their old dates.
+- Quizlet's help centre puts smart grading on Plus in one place and on Plus
+  Unlimited in another.
+- An invite press is not counted. Invites can be measured only through
+  `utm_source=friend_invite`. A quiz with more than 50 questions gets no
+  card.
+- The w8 and w10 translations were written by agents and have not been
+  reviewed by native speakers.
+- Small things w9 saw but did not raise:
+  - tap targets under 44px, including `/try`'s primary button at 43px;
+  - `/ko` headings breaking mid-word ("준/비");
+  - `/upgrade` giving the owner's Gmail as the refund contact.
+
+**From Session 20**
+
+- **pdf.js still runs on the main thread**, with no deadline and no worker.
+  861eb62 moved only the import.
+- **A sampler who already has packs still sees "Create my first study
+  pack".** `summaryOffer` still asks `isSample && isOwner`.
+- **The Recall-mode summary on the sample is still not browser-verified.**
+- `REMINDER_ACTIVATION_WITHIN_DAYS` is still unset in production, which
+  `activationWindowDays` reads as 14 (w9 return-loop). `?preview=1` is the
+  read-only dry run, but it still needs `Bearer CRON_SECRET`, which is not
+  in `.env.local`. Curling the cron without `?preview=1` sends real mail.
+- The Lemon Squeezy seller tax form (W-8BEN/W-9) still blocks every payout.
+  Only the owner can do it. So are item 2's checkout descriptions and item
+  3b's `db/pack-source-text.sql` paste.
+- Subscription 2483027 may still be billing the owner $7.99/mo on his school
+  account.
+- The `ahead`-map timezone residue (UTC+10 and east only) is still deferred.
+- Closed since Session 20:
+  - the unpdf chunk falling outside the try (861eb62);
+  - the solver's math-format half (b10ad7d);
+  - the sample CTA sitting left-aligned (861eb62);
+  - `MILLION-PLAN.md`'s old cap copy, now "Get 25 cards per pack" with a
+    note on the change (this session's commit);
+  - "the w8 loop audit is running", which is recorded above.
+- **The w11 loop is running.** It covers the quiz's length tell, a second
+  honesty sweep (honesty-2) and a performance and locale audit. It is
+  recorded in Session 22, and nothing it finds is in this session.
