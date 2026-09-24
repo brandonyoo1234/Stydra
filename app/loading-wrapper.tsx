@@ -21,6 +21,8 @@ import { signInHref } from "@/lib/safe-path";
 import { railReserve, clearOfRail } from "@/lib/tutor-rail";
 import { ownsScreen } from "@/lib/owns-screen";
 import { showsBottomNav } from "@/lib/bottom-nav";
+import { fifthTab } from "@/lib/fifth-tab";
+import { ownsAnyPack } from "@/lib/owns-pack";
 
 /**
  * The tutor chrome, loaded when somebody signs in and not before. It only ever
@@ -130,13 +132,15 @@ const TUTOR_ITEM: { href: string; icon: IconName; labelKey: string } =
  * a phone session, and before it did, the only paths to checkout were the
  * tail of the home page and the walls a refusal raises. A paid plan has no
  * checkout to be pointed at, so there the same slot is the tutor's.
+ *
+ * And not before the account owns a pack: see lib/fifth-tab.ts.
  */
 const UPGRADE_ITEM: { href: string; icon: IconName; labelKey: string } =
   { href: "/upgrade", icon: "crown", labelKey: "nav.upgrade" };
 
 function BottomNav({
-  loggedIn, plan,
-}: { loggedIn: boolean; plan: string }) {
+  loggedIn, plan, ownsPack,
+}: { loggedIn: boolean; plan: string; ownsPack: boolean | null }) {
   const pathname = usePathname();
   const { t } = useI18n();
   // Not signed in, and not on the landing page or the two flows that own the
@@ -144,10 +148,15 @@ function BottomNav({
   // question to decide whether to reserve the room this bar needs.
   if (!showsBottomNav(loggedIn, pathname)) return null;
 
-  // `plan` defaults to "free" while the profile read is in flight, so the
-  // fifth tab can flicker from crown to mic on a paid account's first paint —
-  // the same accepted tradeoff as the rest of the chrome.
-  const items = [...NAV_ITEMS, plan !== "free" ? TUTOR_ITEM : UPGRADE_ITEM];
+  // `plan` defaults to "free" while the profile read is in flight and
+  // `ownsPack` is null until its own read answers, so a paid account's first
+  // paint is four tabs and then the mic — never the crown and then the mic —
+  // and a free account keeps four until it is seen to own a pack. The grid
+  // below sizes itself from `items.length`. See lib/fifth-tab.ts.
+  const fifth = fifthTab(plan, ownsPack);
+  const items = fifth === "tutor" ? [...NAV_ITEMS, TUTOR_ITEM]
+    : fifth === "upgrade" ? [...NAV_ITEMS, UPGRADE_ITEM]
+    : [...NAV_ITEMS];
 
   // The theme picker rides in this bar as a sixth cell rather than a link, and
   // it is the one cell that is not a tab: its pill is an intrinsic 56px — a
@@ -315,6 +324,12 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const [userId, setUserId] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
+  // Whether a free account owns a pack yet, which is what puts the crown in the
+  // bottom nav: null until the read answers, and after a failed one. The ref is
+  // the account it was confirmed for — a pack owned is not un-owned by anything
+  // this shell sees, so once it is true the read stops being asked.
+  const [ownsPack, setOwnsPack] = useState<boolean | null>(null);
+  const ownsPackFor = useRef<string | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   // Stable: the sheet lists it as a dependency of its Escape handler, so a fresh
   // closure per render meant tearing down and re-adding that listener on every
@@ -433,7 +448,11 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
           setAuth(session?.user ? "in" : "out");
           setUserId(session?.user?.id ?? null);
-          if (!session?.user) setPlan("free");
+          if (!session?.user) {
+            setPlan("free");
+            setOwnsPack(null);
+            ownsPackFor.current = null;
+          }
         });
         unsubscribe = () => sub.subscription.unsubscribe();
         // Unmounted while the module was in flight: the cleanup below has already
@@ -471,6 +490,8 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       setAuth("out");
       setUserId(null);
       setPlan("free");
+      setOwnsPack(null);
+      ownsPackFor.current = null;
     };
     // This wrapper is in the root layout, so every visitor the ad sends to a
     // marketing page was downloading the 58 KB auth chunk to be told they have
@@ -528,6 +549,26 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   useEffect(() => {
     if (authHint() === "in") readSessionRef.current();
   }, [pathname]);
+
+  // The crown's own read, asked again on each navigation until the account is
+  // seen to own a pack. The first pack is made on /upload, or claimed from the
+  // demo, without this wrapper remounting — and it is that pack that earns the
+  // tab, so the tab belongs on the very next screen rather than after a reload.
+  // Once it is true the ref latches and a navigation asks nothing. A paid plan
+  // never asks: its fifth tab is the tutor whatever it owns.
+  useEffect(() => {
+    if (!userId || plan !== "free" || ownsPackFor.current === userId) return;
+    let alive = true;
+    void loadSupabase()
+      .then((sb) => ownsAnyPack(sb, userId))
+      .then((owns) => {
+        if (!alive) return;
+        if (owns === true) ownsPackFor.current = userId;
+        setOwnsPack(owns);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [userId, plan, pathname]);
 
   // The gate. One place, rather than seventeen screens each deciding on their
   // own — which is how four of them ended up deciding nothing at all.
@@ -619,8 +660,9 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
 
   // Every signed-in student, free included — see the note on AITutorChrome
   // above. `plan` still decides the fifth tab in BottomNav, which is a nudge
-  // rather than a gate: free gets a crown that opens /upgrade where paid gets
-  // the mic, and both reach this same tutor through the home card.
+  // rather than a gate: free gets a crown that opens /upgrade — once it owns a
+  // pack — where paid gets the mic, and both reach this same tutor through the
+  // home card.
   // Not on /auth or /onboarding: lib/owns-screen.ts is where the argument is,
   // and it is the same one lib/bottom-nav.ts already made about the nav.
   const showSidebar = loggedIn && !ownsScreen(pathname);
@@ -683,7 +725,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         />
       )}
       {/* Mobile bottom nav */}
-      {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} />}
+      {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} ownsPack={ownsPack} />}
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
       {splash === "done" && <InstallPrompt />}
       {/* Desktop: floating theme picker, top-right */}

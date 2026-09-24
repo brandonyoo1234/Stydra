@@ -475,6 +475,16 @@ export default function SignedInHome({
   // which keeps `LastFreePack` and its own line apart.
   const offersUpgrade = ready && plan === "free";
   useFunnelOnce("upgrade_shown", offersUpgrade, { userId, email: userEmail ?? undefined, refusalCode: SURFACE });
+  // The two price surfaces above the fold — the header's Upgrade and the phone
+  // banner — wait for a pack. Eight of September's thirteen sign-ups never
+  // made one, and four of those were on /upgrade inside a minute of signing
+  // up: these two and the bottom nav's crown were the first things on their
+  // screen, ahead of anything the app does. Owned packs only, the same count
+  // as the rail, so a shared pack earns nothing here; and `null`, a library
+  // nobody managed to read, holds them back too, which is the smaller wrong.
+  // The event above is untouched: it is still the home's only record that a
+  // free student arrived.
+  const sellsPlan = plan === "free" && packsCount !== null && packsCount > 0;
 
   // Rendering the shell with zeros first would tell a student with a 40-day
   // streak that they have none, then correct itself. The wait is one round trip
@@ -527,8 +537,9 @@ export default function SignedInHome({
               `=== "free"`: plan is null until the profile read answers, and a
               button drawn on a guess would flash at every subscriber. Desktop
               only — on a phone this bar has no room left, and the bottom nav's
-              crown tab is the mobile answer. */}
-          {plan === "free" && (
+              crown tab is the mobile answer. And only once there is a pack —
+              see `sellsPlan`. */}
+          {sellsPlan && (
             <Link href="/upgrade" className="hidden sm:inline-flex btn-glow px-4 py-2 text-sm">
               {t("nav.upgrade")}
             </Link>
@@ -594,8 +605,9 @@ export default function SignedInHome({
         {/* The phone counterpart of the nav's Upgrade button: the plan banner
             proper sits below the whole toolkit, which on a phone is a lot of
             thumb before the first mention of paying. Same strict `=== "free"`
-            gate, same keys as the banner so there is one sentence to keep true. */}
-        {plan === "free" && (
+            gate, same keys as the banner so there is one sentence to keep true,
+            and held back like the nav's button until there is a pack. */}
+        {sellsPlan && (
           <Link href="/upgrade"
             className="sm:hidden mb-6 rounded-xl p-4 flex items-center gap-3"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
