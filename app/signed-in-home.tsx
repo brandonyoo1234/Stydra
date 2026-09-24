@@ -14,6 +14,7 @@ import { StudyHeatmap } from "@/components/StudyHeatmap";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { BrowserHint } from "@/components/BrowserHint";
+import { returnHintSlot } from "@/lib/return-hint-slot";
 import { useScrolled } from "@/lib/use-scrolled";
 import LoadFailed from "@/components/LoadFailed";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
@@ -486,6 +487,12 @@ export default function SignedInHome({
   // free student arrived.
   const sellsPlan = plan === "free" && packsCount !== null && packsCount > 0;
 
+  // Which of the two sites below draws the way-back strip: under the hero for
+  // a library read whole and found empty, at the top otherwise. See
+  // lib/return-hint-slot.ts.
+  // `null` stays at the top: nothing renders before the first read, so it can't jump, and it may be a pack owner's.
+  const hintSlot = returnHintSlot(packsCount, loadFailed);
+
   // Rendering the shell with zeros first would tell a student with a 40-day
   // streak that they have none, then correct itself. The wait is one round trip
   // and the page underneath is already hidden by the auth hint in layout.tsx.
@@ -591,8 +598,10 @@ export default function SignedInHome({
             thirty-seven people who have built a pack built exactly one and
             never came back — this is the half of that we can actually do
             something about, said once, dismissibly, to the only people it
-            applies to. Renders nothing in a real browser. */}
-        <BrowserHint variant="return" />
+            applies to. Renders nothing in a real browser. Here for anyone
+            with a pack, or a library we could not read; an account with no
+            pack yet gets it under the hero, the second site below. */}
+        {hintSlot === "top" && <BrowserHint variant="return" />}
 
         {/* Greeting */}
         <div className="mb-8">
@@ -809,6 +818,15 @@ export default function SignedInHome({
             )}
           </div>
         </div>
+
+        {/* The way-back strip again, for an account whose library came back
+            empty. At the top of this screen it took 331px of an 844px
+            Instagram view — about 39% — above "Build your first study pack",
+            and an account with nothing built has nothing to come back to yet.
+            Straight into this column rather than in a wrapper: in a real
+            browser it renders nothing, and an empty box here would still take
+            the column's gap. */}
+        {hintSlot === "belowHero" && <BrowserHint variant="return" />}
 
         {/* The newest pack in the library — see `newestPack` above for why the
             label names creation order rather than promising a resumed session. */}
