@@ -44,6 +44,7 @@ import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
+import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
@@ -473,7 +474,21 @@ function StudyMode({
     if (current > 0) { setCurrent((c) => c - 1); setFlipped(false); }
   }, [current]);
 
+  const deck = deckProgress(rated, total);
+
+  // The history entry that makes the platform Back an Exit — the phone's back
+  // button used to go straight past the paused summary below. See
+  // lib/session-back-guard.ts.
+  const backGuard = useBackGuard();
+
   const handleRate = useCallback((ease: Ease) => {
+    // The first card rated is the first thing a paused summary has to say, so
+    // it is where Back starts meaning Exit. Pushed here, in the click or key
+    // press that rated it — Chrome's Back skips a page that pushed an entry
+    // without being touched — and never from an effect or the `setRated`
+    // updater below, which run when React gets to them, not when the student
+    // did something.
+    if (deck.done === 0) backGuard.arm();
     onRate(current, ease);
     // Keep session progress in sync so the "Last rated" label updates
     setSessionProgress((prev) => {
@@ -483,9 +498,8 @@ function StudyMode({
     setRated((prev) => rateInDeck(prev, current, ease));
     setFlipped(false);
     if (current < total - 1) setCurrent((c) => c + 1);
-  }, [current, total, onRate]);
+  }, [current, total, onRate, deck.done, backGuard]);
 
-  const deck = deckProgress(rated, total);
   // Nothing left to rate, so the summary is what's on screen — there is no
   // card under it and no question the student has just answered.
   const allDone = deck.left === 0;
@@ -504,14 +518,24 @@ function StudyMode({
   // leave unconditionally, so Exit is never a button that doesn't exit.
   const [paused, setPaused] = useState(false);
   const pausedOnce = useRef(false);
+  // Closing from a button takes the Back guard down in the same click, so the
+  // next Back doesn't land on this same pack and look like it did nothing.
+  const leave = useCallback(() => {
+    backGuard.release();
+    onExit();
+  }, [backGuard, onExit]);
   const exit = useCallback(() => {
     if (!allDone && !paused && deck.done > 0 && !pausedOnce.current) {
       pausedOnce.current = true;
       setPaused(true);
       return;
     }
-    onExit();
-  }, [allDone, paused, deck.done, onExit]);
+    leave();
+  }, [allDone, paused, deck.done, leave]);
+  // And the platform Back is this same `exit`, so it pauses wherever Exit
+  // would. Nothing puts the guard back afterwards, so the Back after that
+  // leaves the pack the way Back always did.
+  useBackGuardPop(backGuard, exit);
   // Everything that exists because there is no card under the summary — the
   // focus move, the keyboard guard — follows the summary being on screen, not
   // the deck being finished. Those were the same condition until now.
@@ -551,6 +575,9 @@ function StudyMode({
   }, [goNext, goPrev, handleRate, flipped, showSummary]);
 
   function restart() {
+    // A new run has rated nothing yet, so there is nothing for Back to stop on
+    // until its own first card pushes a guard of its own.
+    backGuard.release();
     setCurrent(0);
     setFlipped(false);
     setRated(NOTHING_RATED);
@@ -659,7 +686,14 @@ function StudyMode({
                 And the first button is "Keep studying", never "Study again":
                 nothing has ended, and it returns to the card they were on with
                 the session's ratings intact, which `restart` would throw
-                away. */}
+                away.
+
+                The finished Done is `leave`, which steps off the Back guard.
+                The paused one is a link, and must not: it is already
+                navigating, and a `history.back()` in the same click races that
+                push to `/` over where the student lands. Its guard stays
+                behind `/` as one extra entry for this pack — see
+                lib/session-back-guard.ts. */}
             <div className="mt-7 flex gap-3 justify-center">
               {allDone ? (
                 <button onClick={restart}
@@ -669,7 +703,7 @@ function StudyMode({
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
               )}
               {allDone ? (
-                <button onClick={onExit}
+                <button onClick={leave}
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
               ) : (
                 <Link href="/" onClick={onExit}
@@ -832,14 +866,23 @@ function RecallMode({
   // of Exit always leaves.
   const [paused, setPaused] = useState(false);
   const pausedOnce = useRef(false);
+  // The platform Back as Exit, the study overlay's way: pushed by the first
+  // answer `record` marks, taken down by the button that closes the session,
+  // and popped by the phone's back into this same `exit`.
+  const backGuard = useBackGuard();
+  const leave = useCallback(() => {
+    backGuard.release();
+    onExit();
+  }, [backGuard, onExit]);
   const exit = useCallback(() => {
     if (!done && !paused && answered > 0 && !pausedOnce.current) {
       pausedOnce.current = true;
       setPaused(true);
       return;
     }
-    onExit();
-  }, [done, paused, answered, onExit]);
+    leave();
+  }, [done, paused, answered, leave]);
+  useBackGuardPop(backGuard, exit);
   const showSummary = done || paused;
 
   const dialogRef = useFullscreenDialog<HTMLDivElement>(exit);
@@ -871,6 +914,12 @@ function RecallMode({
   // outlives the session. Both together or neither — a tally that disagrees
   // with the schedule is two different records of one answer.
   function record(v: Verdict) {
+    // The first marked answer is where Back starts meaning Exit, as the first
+    // rating is in study. From a self-grade button this is the click; from
+    // Check it lands after the grade comes back, and what Chrome asks of the
+    // push is that the student has interacted with this entry — typing the
+    // answer did.
+    if (answered === 0) backGuard.arm();
     setTally((t) => ({ ...t, [v]: t[v] + 1 }));
     // Feed the verdict into spaced repetition: correct→easy, partial→medium, incorrect→hard.
     onRate(current, v === "correct" ? "easy" : v === "partial" ? "medium" : "hard");
@@ -953,6 +1002,8 @@ function RecallMode({
   }
 
   function restart() {
+    // A new run marks its own first answer and pushes its own guard.
+    backGuard.release();
     setCurrent(0); setAnswer(""); setResult(null); setDone(false); setPaused(false);
     setTally({ correct: 0, partial: 0, incorrect: 0 });
   }
@@ -1035,8 +1086,10 @@ function RecallMode({
                    `restart` would wipe it. */
                 <button onClick={() => setPaused(false)} className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
               )}
-              {/* `onExit`, never `exit`: from this panel, Done leaves. */}
-              <button onClick={onExit} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
+              {/* `leave`, never `exit`: from this panel, Done leaves — and
+                  steps off the Back guard on the way, which `onExit` alone
+                  would leave behind as a dead Back on this same pack. */}
+              <button onClick={leave} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
             {/* The same block the study summary ends with, in the same place.
                 Only after a session something was marked in: a run the grader
