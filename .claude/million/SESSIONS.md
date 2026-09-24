@@ -2846,3 +2846,251 @@ Two loops ran on 2026-09-25 (KST), back to back.
 4. **/try's Sinhala latency**, 10.6 s to the first card.
 5. **The owner's paste**, then read `first_study` and `return_visit` after a
    day of traffic.
+
+## Session 24 — w14, activation after signup
+
+Gate at `03534b1`: tsc 0 · eslint silent · **5593 pass / 0 fail** · build
+84/84. That is 15 tests more than Session 23's 5578: owns-pack 8, fifth-tab
+6 and funnel-wiring 1. `80396ab` and this note are docs only. tsc and eslint
+were rerun on `80396ab` and stayed at 0 and silent.
+
+**Deploy.** Pushed to main on 2026-09-24 (UTC). The production Ready time
+goes here in a follow-up commit: _pending_. **Every before/after read of this
+wave starts from that time**, not from the commit dates.
+
+One loop, w14, ran on 2026-09-25 (KST), about 03:55–05:15. It was a walk and
+an audit, a judge, three implementers in worktrees and an integrator. Its
+reports are in the scratchpad of session
+702f05cf-0188-4dbd-a1ac-d85849340870 under `scratchpad/w14/`:
+`w14a-result.json`, `owner-notes.md`, the three `brief-*.md` and
+`integrate/report.json`. There is no `.claude/million/w14/`.
+
+### The diagnosis
+
+- 13 accounts were made since 09-01. 8 of them have no `api_usage` row, so
+  they never built a pack. 4 of the 8 logged an `upgrade_shown` within about
+  60 s of registering.
+- After `complete_registration` the log went dark. Onboarding step 2,
+  /upload and /dashboard recorded nothing until a pack existed, so the 8
+  could be read only up to the signup.
+- The walk ran at 390×844 in Instagram's browser. It found:
+  - **The ads land on bare `/auth`, which renders LOGIN mode:** "Welcome
+    back", with a filled Login button and Sign up only as the outlined
+    secondary. `/auth?mode=signup` renders "Create your account". This is
+    the ad URL, so it is an owner fix.
+  - On the signed-in home, the crown banner "You're on the Free plan"
+    (→ /upgrade) sat above the fold, ahead of the first-pack hero.
+  - For a zero-pack account the bottom-nav crown was the only tab with
+    anything behind it, because Review and Quiz are empty. It was one tap
+    away on /upload and /dashboard.
+  - Step 2's primary, "Create my first study pack", sent a student with no
+    notes to /upload, which had nothing for them. The ready-made pack was
+    only a ghost secondary on step 2.
+  - The BrowserHint takes about 40% of the zero-pack home's first screen.
+    That is a next candidate.
+
+### What shipped in w14
+
+1. **The three dark screens are recorded.** Onboarding step 2, /upload and
+   /dashboard each write one `page_view` per mount. Each row carries
+   `user_id`, locale, path and a `refusal_code` label: `app_onboarding_step2`,
+   `app_upload` or `app_dashboard`. The live CHECK admits `page_view`, and
+   it is never relayed to Meta. The signed-in home is left out on purpose,
+   because it already writes `upgrade_shown` 'home'. (c59e709.)
+2. **/upload offers the ready-made pack to an account with no pack.**
+   `ownsAnyPack()` in `lib/owns-pack.ts` reads at most one `id`. A sample
+   counts as owned, and `null` (could not tell) shows nothing.
+   `DemoPackOffer` sits under `onboarding.noNotesHint`, above the paste
+   box. It is not shown on a lost or foreign carry. Both save sites set
+   ownership to true. 8 tests. (e28fb8c.)
+3. **No above-the-fold price before the first pack.** `fifthTab(plan,
+   ownsPack)` in `lib/fifth-tab.ts` gives:
+   - paid → tutor;
+   - free with a pack → crown;
+   - otherwise no fifth tab.
+
+   The wrapper re-reads ownership on each route change until it is true,
+   then latches per user. The home's phone crown banner and desktop header
+   Upgrade link need `packsCount > 0`. `upgrade_shown` 'home' still fires
+   for a zero-pack free account, so the home's arrival record is unchanged.
+   6 tests. (03534b1.)
+4. **The Sonnet 5 price claim is corrected** in `HANDOFF-CONVERSION.md` and
+   in the `audit.json` entry "Don't switch generate to Sonnet 5 as a quality
+   fix". $2/$10 is the standard price, and the rise to $3/$15 did not
+   happen. Per pack against 4.6, the cost is en 0.87×, zh 0.72× and
+   si 0.64×. generate stays on claude-sonnet-4-6 for card count and latency,
+   not price. The owner's memory file is outside the repo and was not
+   touched. (80396ab.)
+5. **Session 24**, this note, and the Ready-time follow-up.
+
+### How to read the new rows
+
+At about 3 registrations per ad-week, no rate will resolve. Read each
+account's trail:
+
+```sql
+select user_id, event, path, refusal_code, created_at
+from funnel_events
+where user_id is not null and created_at >= '<Ready time above>'
+order by user_id, created_at
+```
+
+- `DISTINCT ON (user_id, refusal_code)` answers "which screens did each new
+  account reach".
+- **The stranger-landing count must now filter `user_id is null`**, with
+  path in ('/', '/try', '/auth'). The new signed-in `page_view` rows carry a
+  `user_id`.
+- Sample take-up from the /upload offer fires no funnel event. It shows only
+  as `packs` rows with a sample title (`lib/demo-packs/titles.ts`).
+- `upgrade_shown` 'home' keeps firing for zero-pack accounts, which no
+  longer see a price above the fold. Compare shown → checkout by surface,
+  before against after the Ready time.
+
+### What the judge rejected
+
+- **Bare /auth in login mode.** Real, but the fix is the ad URL, so it moved
+  to the owner.
+- **Flip `authIntent`'s default to signup.** Returning students, sign-in
+  links and gate bounces also land on bare /auth.
+- **Point AD4/AD5 at /try.** Owner-only, and already the 09-13 decision.
+- **Photo-first /upload on phones.** `photoHint` is already one tap away.
+  Auto-extract is M-sized, and no trail reached the paste box.
+- **Skip onboarding step 2.** It was unmeasured until c59e709, and it holds
+  the no-notes offer and the exam-date question.
+- **A `page_view` on the signed-in home.** `upgrade_shown` 'home' already
+  records it, and a `page_view` would mix into the stranger count.
+- **Promise "25 cards at full Pro size" on the home hero.** The home's
+  "first" and the server's `isFirstFreePack` can disagree.
+- **Gate `offersUpgrade`, the toolkit CheckoutLinks and the bottom plan
+  banner on ownership.** That would erase `upgrade_shown` 'home', the home's
+  only arrival record.
+- **Direct checkout links on the signed-out '/'.** They are below the fold,
+  and no trail reached them.
+- **Delete the dead `stydra-sample-notes` reader.** Not a conversion defect.
+- **Trail 4, / → reg → /upgrade ×2.** A pricing-card signup carrying
+  `?next=/upgrade`, which is intended.
+- **Fire `first_pack` from DemoPackOffer.** A sample is not a generated
+  pack, so it would inflate the metric this wave is judged on.
+- **Lean on the no-pack reminder email.** Resend bounces with 550-5.7.1,
+  and `holdsPack` counts a sample.
+
+### Checked, and not checked
+
+- The four checks at `03534b1`, above.
+- **One combined render on the merged tree.** Dev ran on :3947, with Chrome
+  at 390×844 and an Instagram UA. Every Supabase call was answered by a fake
+  PostgREST, and `/api/*` and Facebook were aborted.
+  - The leak counter `nonLocalNotInterceptedByFetch` = 0. There were 145
+    non-local requests, all 145 faked, including 3 fake writes. 8 `/api/*`
+    calls were aborted: 7 POST /api/events and 1 members read. Nothing
+    reached /api/generate or /api/try.
+  - Step 1 wrote no `page_view`. Step 2 wrote exactly one,
+    `app_onboarding_step2`, with the account's `user_id`.
+  - Step 2's primary → /upload wrote one `app_upload`. The hint sat at
+    y386, the offer at y443 and the paste box at y511. There were four
+    tabs, no crown, no banner, no header link and no horizontal scroll.
+  - Tapping the offer: a fake insert of "Photosynthesis (sample pack)",
+    16 cards. /pack/900014 opened with `?sample=1`, and the crown was back
+    (5 tabs).
+  - Home tab → /dashboard wrote one `app_dashboard`, with the crown
+    present.
+  - Logo → '/': the crown banner was back above the fold (y580) and the
+    header link was in the DOM. The hero read "16 cards ready for review".
+    It wrote no `page_view`, only `upgrade_shown` 'home'.
+  - A fresh zero-pack account on '/' showed no banner and no header link.
+    "Build your first study pack" was at y633, above the fold, and
+    `upgrade_shown` still fired. Its /dashboard had 4 tabs and wrote one
+    `app_dashboard` with its own `user_id`.
+- Four screenshots were viewed, under `scratchpad/w14/integrate/`. The Next
+  dev indicator overlaps the Home tab label, but only in dev.
+- **Not rendered:**
+  - anything in production;
+  - the pricing-card signup path (`?next=/upgrade`), which skips step 2 and
+    its offer;
+  - the generation wait on /upload.
+
+### What this cost to learn
+
+1. **A screen that records nothing reads as a screen nobody reached.** The
+   8 zero-pack accounts looked as if they left at signup, because the three
+   screens after it were silent. Instrument the path before diagnosing where
+   it loses people.
+2. **Two briefs that need the same helper will both write it.** no-notes and
+   zero-pack each created `lib/owns-pack.ts`. The bodies were identical and
+   the doc comments were not, so the cherry-pick hit an add/add conflict.
+   Name one brief as the file's owner, and have the other import it.
+3. **A dev server that 404s on routes production serves has a stale
+   `.next/dev`.** /onboarding, /upload and /dashboard were 404 while / was
+   200. Delete `.next/dev` and restart before debugging a route.
+
+### Still open
+
+**From w14's implementers**
+
+- measure-the-dark-screens:
+  - The rows mean something only from the Ready time.
+  - Its commit body says 4 of 8 "logged an upgrade_shown within ~60 s"
+    rather than "on /upgrade", because those trails left for '/' or
+    /upgrade.
+  - Turbopack warns about the workspace root because of the worktree's
+    symlinked `node_modules`.
+- no-notes-on-upload:
+  - `setOwnsPack(true)` at both save sites goes beyond the brief.
+  - Its commit cites "4 of them on /upgrade within ~60 s", as the brief
+    spelled it. That is looser than fix 1's wording.
+- zero-pack-no-price:
+  - `fifthTab` lives in the new `lib/fifth-tab.ts`, not `lib/bottom-nav.ts`,
+    because of pricing-truth's PLAN_AWARE rule.
+  - The PLAN_AWARE note for `loading-wrapper` in
+    `tests/pricing-truth.test.ts` still says "a crown to /upgrade on free",
+    without "once it owns a pack". It was left alone.
+  - Its branch rendered with `--webpack`, because Turbopack returned 500 on
+    next/font in the worktree.
+  - The home has no bottom nav, so the crown was checked on /upload,
+    /dashboard and /review.
+- None of the three ran the full suite or build on its branch. The
+  integrator's gate covers the merge.
+
+**From the walk**
+
+- Pricing-card signups carry `?next=/upgrade`. They skip step 2 and its
+  ready-made offer and go straight to /upgrade with no pack. That is
+  intended for a visitor who clicked a price, and it is unmeasured.
+- The BrowserHint on the zero-pack home starts at y103 and is 331 px of 844,
+  about 39% of the first screen.
+
+**Owner items**
+
+1. **The ad URL.** Change bare /auth to `/auth?mode=signup`, keeping every
+   `utm_*`, or to `/try` (the 09-13 decision). Also check that no live ad
+   still sends a literal `{{campaign.name}}`.
+2. **The unrun Supabase paste**, including the funnel_events CHECK DDL.
+   `page_view` and `upgrade_shown` are admitted, so this wave's rows land
+   today. demo_sample, signup_submitted, share_*, first_study, return_visit
+   and checkout_intent are still refused.
+3. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
+   the first sale would be collected and not paid out.
+4. **Subscription 2483027** on the owner's school account may still be
+   billing $7.99/mo.
+5. **Read-only checks on the 8 no-pack accounts:**
+   - their `packs` rows, flagging sample titles;
+   - trail 5's first_pack and claim_lost rows;
+   - `profiles.last_reminder_sent`;
+   - the Vercel `[extract-image]` and `[generate]` logs for their ids.
+
+**Carried from Session 23**
+
+- Everything under Session 23's "Still open", except the Sonnet 5 price
+  claim in the repo, which 80396ab closed.
+
+### Next candidates
+
+1. **Shrink or move the BrowserHint on the zero-pack home.** It takes about
+   39% of the first screen, above "Build your first study pack".
+2. **Read the first trails** once a few registrations land after the Ready
+   time. Check which of step 2, /upload and /dashboard each new account
+   reached, and whether any took the sample.
+3. **The owner's ad URL** (mode=signup or /try). Until it changes, every ad
+   signup starts on a login screen.
+4. **Session 23's list:** Sonnet 5 second try, the CJK quiz length tell,
+   /try's Sinhala latency, and the owner's paste.
