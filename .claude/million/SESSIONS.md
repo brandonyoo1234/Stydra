@@ -1466,3 +1466,206 @@ invite screen told the funnel nothing, so no fix to it could ever be measured.
 - The `ahead`-map timezone residue (UTC+10 and east only). Deferred on purpose:
   no shipped locale and no known user sits there.
 - A new loop-audit wave (w7) is in flight; nothing it finds is in this session.
+
+## Session 20 — the w7 loop
+
+Gate at `430ff8f`: tsc 0 · eslint silent · **5399 pass / 0 fail** · build
+81/81. Production deploy `stydra-5i9uwgm6q` Ready, cloned from `430ff8f` and
+aliased to stydra.xyz.
+
+One loop audit, five lenses: **front-door, activation, paywall, return and
+wave3-status** — the last one checking which Wave 3 items `MILLION-PLAN.md`
+still carries as not done. Eight findings came back and the skeptic refuted
+one; **seven survived at high confidence and all seven are fixed on main** —
+the solver's in part, see Still open — in six commits, because the two
+sample-pack findings hang on the same `isSample` and shipped as one. The seventh commit is not a finding: it is the
+integrator's re-anchor of a test that two of the fixes collided on. Front-door
+came back empty. The claims, verdicts and the skeptic's better fixes are in
+`.claude/million/w7/findings.json`.
+
+The one refuted was the activation lens's copy of a paywall finding: the same
+line in `app/pack/[id]/page.tsx`, the same claim that the sample shows a false
+"built at Pro size" sentence and inflates `upgrade_shown`. The skeptic judged
+two of its three parts by design. The paywall copy survived with a fix that
+took the sample out of `offersUpgrade`; what shipped took the refutation's
+side on the price and the finding's side on the sentence. See below.
+
+The invite commits 6d8b9ef and 87a5eb9, also in this range, are Session 19's
+items 7 and 8 and are recorded there.
+
+### What shipped
+
+1. **The capped pack's button sold an unlock that paying never delivers.**
+   Under a free pack that stopped at ten cards, the button said "Unlock all 25
+   cards" in all ten languages. The fifteen cards were never generated, no
+   route adds cards to a pack that exists, and after checkout the panel and
+   its padlocked tiles simply go away and leave the same ten. The readers are
+   the owners of free packs two and three — the students who came back, the
+   likeliest first customer — with the seven-day refund line printed right
+   under the button. Both labels now say what is bought, "Get 25 cards per
+   pack", each locale using the per-pack phrase its own plan copy already
+   uses; no key added, placeholders unchanged.
+   `tests/cap-button-sells-the-plan.test.ts` reads the panel's keys out of the
+   page, so a line added there later is checked without anyone listing it.
+   (2d0f697.)
+2. **The sample pack ended every session on a price.** About half of all
+   accounts take the ready-made pack, and sixteen cards later its summary
+   offered Study again on our deck, a date to come back to our deck, and Pro.
+   Nothing led to the paste box, and the sample is kept out of `first_pack` on
+   purpose, so a sampler who stopped there was an account that never started.
+   `summaryOffer` is now one node for all four overlays — Study, Recall, Weak
+   spots, Due — and on the sample it is "Create my first study pack →" to
+   `/upload?draft=try`, the demo bridge's link, owner only, no new key. The
+   second finding hung on the same flag: the price under the sample's cards
+   led with "This pack was built at Pro size", false of a deck nobody built,
+   so `ProOffer` takes `sample` and gives it the plain panel. And because only
+   the first visit carries `?sample=1` — the summary's own calendar link and
+   home's "Study anyway" reopen it with `?study=1` alone — the row's title
+   answers too, matched exactly against the ten localized titles in
+   `lib/demo-packs/titles.ts`. No column marks the sample; one would be a
+   migration. `tests/sample-pack.test.ts`. (95e5e73.)
+3. **The webview student was told to install and never told the way back.**
+   `components/SessionNextSteps.tsx` ended on "Tap Share, then Add to Home
+   Screen" for every iPhone not already installed, including inside
+   Instagram, Facebook, Threads and TikTok, whose share sheets have no such
+   item — three quarters of paid traffic, and `canOfferInstall` had already
+   taken the same sentence off the install banner for exactly that reason.
+   PushAsk draws nothing there and the calendar links open Google where
+   Google signs nobody in. The iOS line now asks `isInAppBrowser` too, and the
+   block ends on `BrowserHint variant="return"` — written and translated long
+   ago, but mounted only on the home screen, which a finished session's Done
+   never reaches. A new `embedded` option draws it as a hairline section
+   rather than a box inside the box. `tests/session-next-steps.test.ts` pins
+   both halves and the unchanged frame on the four pages that already drew
+   the strip. (1602e85.)
+4. **The tutor would not just answer.** "Never just give the answer" governed
+   every turn of the text tutor and `/voice-tutor`. On a free account a
+   counter-question spent one of the ten monthly replies that exist to prove
+   the tutor works, and pointed the student at the chatbot that does answer.
+   The rule now gives the answer clearly and up front, then one short check
+   question — the Feynman loop's own step 2, not a second one, so every reply
+   still ends on exactly one question for `lib/tutor-history.ts` and
+   `lib/card-context.ts` to lean on. `tests/tutor-answers-first.test.ts`
+   reads the prompt out of the route. (78683e3.)
+5. **The photo solver ran its two vision calls end to end.** Hint, wait,
+   check, then solution, though neither reads the other's reply. Both now go
+   out in one `Promise.all`: the wait is the slower of the two, and the worst
+   case is one deadline instead of two. The hint is still checked first, so
+   the refund and the error code are what they were on every path.
+   `tests/solve-calls-together.test.ts` runs the real handler against a stub
+   Supabase and a stub Anthropic: both calls open at the same moment, and each
+   of nine failures refunds exactly once and passes on none of the provider's
+   text. (468c469.)
+6. **A lecture PDF over the wire cap was refused with "split it".** The picker
+   held every selection to `MAX_UPLOAD_BYTES`, about 4.2 MB, and slides
+   exported to PDF are routinely 10 to 20 MB of images around a few hundred KB
+   of text — the first-pack path, before a single card. A single PDF over the
+   cap is now read on the device by unpdf, the route's own parser, imported
+   only on the press, and answered in the route's `ApiResult` shape so
+   `/upload` runs the same four writes and the same cut-short notice
+   (`lib/pdf-in-browser.ts`). It is held to `MAX_PDF_UPLOAD_BYTES`, the
+   route's 40 MB ceiling, which moved to `lib/upload-limits.ts` — and
+   `MAX_EXTRACTED_CHARS` to `lib/notes-limits.ts` — so the browser reads both
+   without pulling in `next/server`. A text layer under 200 characters answers
+   `pdf_scan_too_large` and a parse failure `file_too_large`, both existing
+   codes. No server cap, route, i18n key or error code changed.
+   `tests/big-pdf-read-in-browser.test.ts`. (e00fcbc.)
+7. **The integrator's re-anchor.** `tests/cap-button-sells-the-plan.test.ts`
+   found the capped panel by the exact text `const capped = cards ===
+   PLAN_CARDS.free`. The sample-pack commit made that `!sample && cards ===
+   PLAN_CARDS.free`, the anchor matched nothing, and all eleven panel checks
+   failed on integration. It now matches
+   `/const capped = [^;]*\bcards === PLAN_CARDS\.free\b/`. (430ff8f.)
+
+### Checked in a browser, not only in the suite
+
+An agent drove e00fcbc and 95e5e73 against dev and against a production build.
+Both passed.
+
+- **Fidelity.** A 6.5 MB PDF gave text identical to node's unpdf. A 20 MB,
+  80-page PDF gave 94,896 characters and 80 of 80 page markers.
+- **Time.** 338 ms cold, 21 ms warm, 129 ms for the 80 pages. The main thread
+  blocked for at most 228 ms on a Mac — likely several times that on a phone.
+- **Weight.** The unpdf chunk is lazy: 1.6 MB, 471 KB gzip, fetched only when
+  the read is called, so a student who pastes notes never downloads it.
+- **Old Safari.** unpdf 1.6.2 polyfills `Promise.withResolvers` (it is in
+  `node_modules/unpdf/dist/pdfjs.mjs`), so a simulated Safari 17.0 reads the
+  file.
+- **The sample.** The summary shows "Create my first study pack →" to
+  `/upload?draft=try`, with no price.
+
+### What was left alone on purpose
+
+- **The sample's price stays, and `upgrade_shown` still counts it.** The
+  surviving paywall finding's fix was `&& !fromSample` on `offersUpgrade`.
+  95e5e73 declined it: a free owner should learn that Stydra is paid, sample
+  or not, and a price that is drawn is a price that is counted. Only the false
+  sentence went.
+- **Over-limit text is truncated, not refused.** The route refuses at
+  `MAX_EXTRACTED_CHARS` because a file it was sent can be split and sent
+  again; this one could not be sent at all, and "split it" is the advice that
+  sent the student away. The first five packs' worth is kept and `truncated`
+  raises the existing cut-short sentence.
+- **A failed hint now also spends the solution call** — about a cent, and only
+  on an upstream failure. The student is refunded as before.
+- **A renamed sample is not recognised as a sample** on a visit without
+  `?sample=1`. The title match is exact on purpose; anything looser needs a
+  column, and a column is a migration.
+- **The padlocked tiles keep their old picture.** They still draw this pack's
+  missing cards behind locks, the image the old "Unlock all" copy went with.
+  They are `aria-hidden` and wordless, so there was no copy on them to move,
+  and the new cap test cannot see them.
+
+### What this cost to learn
+
+1. **When two waves' fixes touch the same line, an anchor on the exact line
+   breaks at integration.** Each fix was green on its own branch; merged, the
+   cap test found nothing and eleven checks went red. Anchor on a regex of the
+   invariant — here, that `capped` is still decided by `cards ===
+   PLAN_CARDS.free` — not on the line as it happened to read that afternoon.
+2. **Orchestrator mode started 2026-09-24.** The main loop scopes and decides;
+   Opus agents implement and verify.
+3. **Verify a risky client-side change in a real browser, including a
+   production build, before calling it done.** "Old Safari refuses" and
+   "`withResolvers` is missing" were both argued from reading, and both were
+   too pessimistic: unpdf 1.6.2 polyfills it, and a simulated Safari 17.0
+   reads the file. Only running it showed that. The measured costs — 228 ms
+   of blocked main thread, a 471 KB chunk — were just as invisible to the
+   suite.
+
+### Still open
+
+- **pdf.js runs on the main thread and ignores the upload deadline.**
+  `fetchWithDeadline` wraps only the server path; the in-browser read has no
+  timeout and no worker. 228 ms on a Mac is tolerable; a low-end phone on an
+  80-page deck is the unmeasured case.
+- **A failed download of the unpdf chunk falls outside `readPdfInBrowser`'s
+  try.** `await import("unpdf")` throws past it into `/upload`'s own catch,
+  so the student sees the generic upload failure, not the size sentence.
+- **The solver's math-format half did not ship.** The finding also proposed
+  "Write math in plain Unicode, never LaTeX" in both prompts, since `/solve`
+  renders plain text with no KaTeX; 468c469 made the calls parallel and left
+  the prompts' format rules as they were. Raw `\frac{}{}` is inferred from
+  the code, never observed in a live reply.
+- **The sample CTA link sits left-aligned under centred buttons.**
+- **A sampler who already has packs still sees "Create my first study
+  pack".** `summaryOffer` asks whether the pack is the sample, not whether the
+  account has made one.
+- **The Recall-mode summary on the sample was not browser-verified.** The
+  Study summary was.
+- **`MILLION-PLAN.md` still quotes the old cap copy** — "Unlock all 25" in
+  Pillar 2 and in Appendix A's pricing finding, and "Unlock all {cards} cards"
+  in the W1-C1 status. It is where a fix wave reads intent from, so it can
+  bring the promise back.
+- `REMINDER_ACTIVATION_WITHIN_DAYS` is built but unset in production. Dry-run
+  with `?preview=1` first — that is read-only; curling the cron without it
+  sends real mail.
+- The Lemon Squeezy seller tax form (W-8BEN/W-9) still blocks every payout, and
+  is owner-only under any instruction.
+- Subscription 2483027 may still be billing the owner $7.99/mo on his school
+  account.
+- The `ahead`-map timezone residue (UTC+10 and east only). Deferred on purpose:
+  no shipped locale and no known user sits there.
+- **The w8 loop audit is running**, with lenses prod-errors, study-loop/SRS,
+  organic/SEO, pre-purchase trust and wave3-round2. A w8 fix wave follows;
+  nothing it finds is in this session.
