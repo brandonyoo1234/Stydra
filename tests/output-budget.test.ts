@@ -93,8 +93,12 @@ const NOT_IN_THE_READER_S_LANGUAGE = "lib/vision-extract.ts";
 test("every ceiling on language-instructed output is sized for that language", () => {
   for (const [file, value] of tokenCeilings()) {
     if (file === NOT_IN_THE_READER_S_LANGUAGE) continue;
+    // A ceiling may be clamped below what its language would get — /api/try's
+    // is, because its `language` is whatever an anonymous body says — but the
+    // number being clamped still has to be the language-sized one.
+    const sized = value.replace(/^Math\.min\(\s*/, "");
     assert.ok(
-      value.startsWith("outputTokens("),
+      sized.startsWith("outputTokens("),
       `${file} caps the answer at \`${value}\`. That number is however much ` +
         `English needs; this call asks for the answer in the student's language, ` +
         `which can cost nearly four times as much. Wrap it: outputTokens(${value}, language).`,
@@ -123,7 +127,9 @@ test("the twelve ceilings, and the English budget each one keeps", () => {
       "app/api/solve/route.ts: outputTokens(1000, language)",
       "app/api/solve/route.ts: outputTokens(2000, language)",
       "app/api/study-plan/route.ts: outputTokens(1200, language)",
-      "app/api/try/route.ts: outputTokens(1300, language)",
+      // The one public ceiling, so the one clamped: unclamped, a body naming
+      // 'si' bought 5,070 tokens of demo. A real Sinhala demo measured 1,456.
+      "app/api/try/route.ts: Math.min(outputTokens(1300, language), 3000)",
       // The exemption above, named here too so it can't disappear unnoticed.
       "lib/vision-extract.ts: maxTokens",
     ],

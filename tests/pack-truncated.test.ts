@@ -199,8 +199,9 @@ test("something still writes the announcement, and something still reads it", ()
   );
   // /api/try and /try are deliberately not among them. The demo asks for a
   // title and six short cards against a 1300-token English budget, which is
-  // roughly triple what that costs, so the ceiling isn't a case it reaches —
-  // and its screen has no truncated variant to render if it did.
+  // roughly triple what that costs (453 measured), and Sinhala's is clamped at
+  // 3,000, twice the longest one measured (1,456), so the ceiling isn't a case
+  // it reaches — and its screen has no truncated variant to render if it did.
 });
 
 test("every screen that parses a pack stream flushes it", () => {

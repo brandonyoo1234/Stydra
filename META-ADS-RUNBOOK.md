@@ -852,9 +852,11 @@ cannot print a secret, is in PRE-FLIGHT § 2. Re-read it before spending.
 Unset, the code falls back to 200 a day, and that
 ceiling is one counter shared with organic traffic: once it is reached the demo
 refuses everyone, paid and not, and every refusal after that is a click the
-campaign paid for and a `demo_refused` row. `500` is the safe value — at a cent
-or two per pack that is under ten dollars a day in the worst case, which is
-why it is the circuit breaker and not a formality.
+campaign paid for and a `demo_refused` row. `500` is the safe value — a real
+demo is one to three cents, but a script that asks for Sinhala and sends the
+heaviest paste the demo reads makes each one about seven, so the worst case is
+about $36 a day (the arithmetic is in `lib/anon-quota.ts`), which is why it is
+the circuit breaker and not a formality.
 
 **Read section 6's subtractions with these, not instead of them.** Rows before
 2026-08-31 still carry the robot inflation; rows 66–70 and 71–81 are the ones

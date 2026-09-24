@@ -8,7 +8,8 @@
  *     the adverts buy a showcase for the cheap output. Timed 2026-09-18 on a
  *     170-word paste, one streamed call each: Haiku first card 2.0s / six in
  *     4.6s; Sonnet 3.5s / six in 8.6s — inside the 15s the page can afford,
- *     for about a cent a demo at the global ceiling.
+ *     about a cent for a typical English demo (two to three in Sinhala), and
+ *     at most about seven cents (see the max_tokens cap below).
  *   - Title + 6 flashcards only, small max_tokens, input truncated.
  *   - ONE demo per visitor ever, hourly and daily ceilings per IP, AND a
  *     global daily ceiling, so a script can't drain the API budget. Requires
@@ -281,7 +282,13 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         model: AI_GENERATE_MODEL,
-        max_tokens: outputTokens(1300, language),
+        // Capped because `language` comes from an anonymous body: uncapped, 'si'
+        // allows 5,070 tokens (~$0.10 a demo with the heaviest input the excerpt
+        // lets through, ~$51/day at 500). A real six-card Sinhala demo measured
+        // 1,015 tokens on the sample notes and 1,456 on a 7,500-character
+        // English lecture (2026-09-25), so 3,000 is 2x headroom over the longer
+        // and bounds the ceiling at ~$0.07. Only si and hi are affected.
+        max_tokens: Math.min(outputTokens(1300, language), 3000),
         stream: true,
         system: [
           {

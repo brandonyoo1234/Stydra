@@ -19,7 +19,7 @@ I never need your password for any of them:
 | Login | What it unlocks here |
 | --- | --- |
 | Supabase → SQL editor (project `memora`) | items 1, 3, 3b, 6, and the read-only query in 9 |
-| Vercel → Settings → Environment Variables (Production) | items 4, 7, 8a, 8b |
+| Vercel → Settings → Environment Variables (Production) | items 4, 7, 8a, 8b, 8f |
 | Lemon Squeezy → Products & Subscriptions | items 2, 2b, 5, 7, 8c |
 
 Total time for items 1–5, 2b and 3b included, which is everything that
@@ -367,6 +367,16 @@ one-person company could plausibly reach. It needs a new Lemon Squeezy product
 currently zero. **Do not let me build it until one teacher has said yes.** If
 one ever does, that conversation is worth more than everything else on this
 page.
+
+**8f. The free demo's daily ceiling.** `ANON_TRY_GLOBAL_PER_DAY` is `500` in
+Production. A real demo costs one to three cents, but a script that asks for
+Sinhala and sends the heaviest paste the demo reads makes each one cost about
+seven, so a deliberate drain at 500 is about **$36 a day** (about $51 before the
+demo's `max_tokens` was capped at 3,000 on 2026-09-25). At ~4 visitors a day
+with the ads paused, real spend is cents, so **leaving it at 500 is fine.** If
+you want that worst case under ~$11 while the ads are off, set it to `150` in
+Vercel Production and redeploy — and raise it back before the next campaign,
+because once the ceiling is reached the demo refuses paid clicks too.
 
 ---
 

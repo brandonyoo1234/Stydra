@@ -68,9 +68,14 @@ export const DEFAULT_GLOBAL_PER_DAY = 200;
  *
  * Budget math for whoever sets it: the ceiling times the cost of one demo
  * generation is the worst-case daily AI spend on the unauthenticated route.
- * At roughly a cent or two per pack, 200 is a few dollars a day and 500 is
- * under ten — pick the number the ad budget can survive losing, and keep it
- * finite. It is the circuit breaker, not a formality.
+ * A typical demo is one to three cents (measured 2026-09-25: $0.012 for an
+ * English lecture, $0.021-0.027 in Sinhala). The ceiling per demo is about
+ * $0.026 for English prose and about $0.07 for a script that asks for Sinhala
+ * and sends the heaviest input the excerpt lets through (9,005 tokens in, 3,000
+ * out — max_tokens is capped at 3,000 in app/api/try, so no language goes past
+ * it). So a scripted drain costs 200/day ≈ $5-14 and 500/day ≈ $13 (en) to
+ * ~$36 (si). 0 closes the demo — pick the number the ad budget can survive
+ * losing, and keep it finite. It is the circuit breaker, not a formality.
  */
 export function globalPerDay(raw: string | undefined): number {
   return capFromEnv(raw, DEFAULT_GLOBAL_PER_DAY);
