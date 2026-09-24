@@ -24,11 +24,14 @@
  * own dropped-stream path, and the route releases the demo that path invites
  * the visitor to try again with.
  */
-import { test } from "node:test";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 
+import { POST } from "../app/api/generate/route";
 import { createJsonObjectStream } from "../lib/jsonl-stream";
-import { STOPPED_LINE, STOPPED_T, TRUNCATED_T, isKeptItem } from "../lib/pack-stream";
+import { STOPPED_LINE, STOPPED_T, TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "../lib/pack-stream";
 import { relayTextDeltas } from "../lib/sse-relay";
 import { block, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -338,4 +341,205 @@ test("the demo gives back the demo it tells to try again", () => {
   // Released, not refunded: the tokens were spent, and the row is also both
   // spend ceilings. A stop is no more ours to delete than an empty stream is.
   assert.doesNotMatch(DEMO_ROUTE, /\bstopped\b[^;]*await refundDemo/, "a stopped demo deletes its row — both spend ceilings, gone");
+});
+
+// ── A student who leaves before the notice still gets the pack back ────────
+
+/**
+ * Each notice is the route's last write, and it was the one thing in `start`
+ * that could throw. `enqueue` on a stream the browser has cancelled throws, and
+ * a throw out of `start` skips everything under it — the void included. So a
+ * student who closed the tab after the title and before the notice was charged
+ * one of three monthly packs for a stream that carried nothing. /api/try had
+ * already guarded its own copy; this route had not.
+ *
+ * Run against the real handler, a stub Supabase and a stub Anthropic whose
+ * answer waits at a gate: the test reads what arrived, cancels, and only then
+ * lets the provider finish, so the notice is written into a stream that is
+ * already gone. "Voided" is a count of PATCHes on api_usage.
+ */
+const STUDENT = "66666666-6666-4666-8666-666666666666";
+
+/** What the provider sends before the gate, and after it. */
+let head: string[] = [];
+let tail: string[] = [];
+let openGate: () => void = () => {};
+let voids = 0;
+let refunds = 0;
+let server: Server;
+const realFetch = globalThis.fetch;
+
+async function until(done: () => boolean, ms: number): Promise<void> {
+  const by = Date.now() + ms;
+  while (!done() && Date.now() < by) await new Promise((r) => setTimeout(r, 5));
+}
+
+/** The provider's streamed answer: `head`, then nothing until the gate opens, then `tail`. */
+function answer(): Response {
+  const encoder = new TextEncoder();
+  const gate = new Promise<void>((resolve) => {
+    openGate = resolve;
+  });
+  const body = new ReadableStream<Uint8Array>({
+    async start(c) {
+      for (const f of head) c.enqueue(encoder.encode(f));
+      await gate;
+      for (const f of tail) c.enqueue(encoder.encode(f));
+      c.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+
+before(async () => {
+  server = createServer((req, res) => {
+    const url = req.url ?? "";
+    const method = req.method ?? "GET";
+    const json = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+      res.writeHead(status, { "Content-Type": "application/json", ...headers });
+      res.end(JSON.stringify(body));
+    };
+    req.resume();
+
+    if (url.startsWith("/auth/v1/user")) {
+      return json(200, { id: STUDENT, email: "leaver@school.test", aud: "authenticated" });
+    }
+    if (url.startsWith("/rest/v1/profiles")) return json(200, [{ plan: "free" }]);
+    if (url.startsWith("/rest/v1/api_usage")) {
+      // One generation this month, this one: not the first pack, under every cap.
+      if (method === "HEAD") return json(200, [], { "Content-Range": "0-0/1" });
+      if (method === "POST") return json(201, []);
+      if (method === "PATCH") {
+        voids++;
+        return json(204, []);
+      }
+      if (method === "DELETE") {
+        refunds++;
+        return json(204, []);
+      }
+      // The void's lookup of the row it settles.
+      return json(200, [{ id: 42 }]);
+    }
+    return json(200, []);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
+  process.env.ANTHROPIC_API_KEY = "test-anthropic-key";
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    return url.startsWith("https://api.anthropic.com/") ? answer() : realFetch(input, init);
+  }) as typeof fetch;
+});
+
+after(() => {
+  globalThis.fetch = realFetch;
+  server.closeAllConnections();
+  server.close();
+});
+
+/**
+ * One streamed generation. The student reads the first chunk and then, if
+ * `leaves`, cancels before the provider finishes. Returns what reached them.
+ *
+ * When they leave there is no end of stream to wait for, so the wait is on the
+ * usage line: the route writes it after the relay and before the notice, and
+ * from there the rest of `start` is the notice, the void if one is owed, and
+ * the close. Then on the void, for as long as one could take.
+ */
+async function stream({ leaves }: { leaves: boolean }): Promise<string> {
+  voids = 0;
+  refunds = 0;
+  let logged = false;
+  const quiet = { error: console.error, log: console.log };
+  console.error = () => {};
+  console.log = (...args: unknown[]) => {
+    if (String(args[0]).includes("[usage]")) logged = true;
+  };
+  try {
+    const res = await POST(
+      new Request("https://stydra.test/api/generate", {
+        method: "POST",
+        headers: { authorization: "Bearer header.payload.signature", "content-type": "application/json" },
+        body: JSON.stringify({ notes: "Photosynthesis turns light into sugar.", stream: true, language: "en" }),
+      }),
+    );
+    assert.equal(res.status, 200, "the generation was refused before it streamed, so nothing below is tested");
+    assert.ok(res.body, "a streamed generation came back with no body");
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    assert.equal(first.done, false, "the title never reached the student");
+    let text = decoder.decode(first.value, { stream: true });
+    if (leaves) {
+      // The tab closes between the relay's last write and the notice.
+      await reader.cancel();
+      openGate();
+      await until(() => logged, 2000);
+      assert.ok(logged, "the route never finished reading the provider");
+      await until(() => voids > 0, 1000);
+      // And a moment more, so a second void — a real attempt taken off the
+      // meter along with this one — is counted rather than raced.
+      await new Promise((r) => setTimeout(r, 100));
+      return text;
+    }
+    openGate();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    return text;
+  } finally {
+    // A gate left shut holds the relay's read open on a 60-second stall clock.
+    openGate();
+    console.error = quiet.error;
+    console.log = quiet.log;
+  }
+}
+
+/** A title and a card the ceiling cut in half: nothing the screen keeps. */
+const HALF_A_CARD = delta(`${TITLE}\n{"t":"card","question":"What ha`);
+
+test("a ceiling hit before any card, read to the end, is voided", async () => {
+  // The control for the cancelled cases below. Without it, a void count of
+  // zero could be a harness that never saw a PATCH rather than a route that
+  // never sent one.
+  head = [START, HALF_A_CARD];
+  tail = [CEILING, STOP];
+  const text = await stream({ leaves: false });
+  assert.ok(text.endsWith(TRUNCATED_LINE), "the ceiling notice never reached a student who stayed");
+  assert.equal(voids, 1, "a stream that carried nothing was billed as a pack");
+  assert.equal(refunds, 0, "the attempt was deleted, burst and fair-use caps with it");
+});
+
+test("a student who leaves before the ceiling notice is not charged the pack", async () => {
+  head = [START, HALF_A_CARD];
+  tail = [CEILING, STOP];
+  await stream({ leaves: true });
+  assert.equal(voids, 1, "the ceiling notice threw into the cancelled stream and skipped the void");
+  assert.equal(refunds, 0, "the attempt was deleted, burst and fair-use caps with it");
+});
+
+test("a student who leaves before the stop notice is not charged the pack", async () => {
+  head = [START, delta(`${TITLE}\n`)];
+  tail = [OVERLOADED];
+  await stream({ leaves: true });
+  assert.equal(voids, 1, "the stop notice threw into the cancelled stream and skipped the void");
+  assert.equal(refunds, 0, "the attempt was deleted, burst and fair-use caps with it");
+});
+
+test("a pack cut short stays billed when the student leaves before the notice", async () => {
+  // The other half of the rule, which the guard must not widen: a card
+  // arrived, so the pack is real, and a closed tab is not a reason to hand it
+  // back. The void would be the first request after the usage line, so the
+  // wait above has already given it the time it would take.
+  head = [START, delta(`${TITLE}\n${CARD}\n`)];
+  tail = [CEILING, STOP];
+  await stream({ leaves: true });
+  assert.equal(voids, 0, "a pack the student received was handed back because they closed the tab");
+  assert.equal(refunds, 0, "a pack the student received was deleted from the meters");
 });

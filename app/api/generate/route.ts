@@ -283,8 +283,18 @@ export async function POST(request: Request) {
           // the buffer rescanned, and the announcement is found on that pass.
           // tests/pack-truncated.test.ts holds that against the shapes a real
           // cut-off pack ends in.
+          //
+          // Both notices are guarded, as /api/try guards its own. The student
+          // can go between the relay's last write and this one, and `enqueue`
+          // on a cancelled stream throws — out of `start`, past the void below,
+          // which left them charged a pack for a stream that carried nothing.
           if (ceiling) {
-            controller.enqueue(encoder.encode(TRUNCATED_LINE));
+            try {
+              controller.enqueue(encoder.encode(TRUNCATED_LINE));
+            } catch {
+              // Cancelled since the relay's last write. Nobody left to tell,
+              // and the void below doesn't wait on this line having arrived.
+            }
           } else if (!finished && !request.signal.aborted) {
             // The provider stopped before the model did — an error event after
             // the 200, a dropped socket, a stall — and closing here with nothing
@@ -295,7 +305,11 @@ export async function POST(request: Request) {
             // provider off then, there is nobody to tell, and a log line for
             // every closed tab would bury the ones that are ours.
             console.error("[generate] the stream ended before message_stop:", upstreamError ?? "no error event");
-            controller.enqueue(encoder.encode(STOPPED_LINE));
+            try {
+              controller.enqueue(encoder.encode(STOPPED_LINE));
+            } catch {
+              // Cancelled since the relay's last write, as above.
+            }
           }
           // The announcement deliberately doesn't count — it is this route
           // talking, not the model, and it is written after the relay has
@@ -323,7 +337,11 @@ export async function POST(request: Request) {
           // student charged for the pack that didn't arrive. It costs the
           // failure path one round trip and the success path nothing.
           if (!kept) await voidRateLimit(user.id, "generate");
-          controller.close();
+          try {
+            controller.close();
+          } catch {
+            // Already cancelled. Nothing to close, and nobody left to tell.
+          }
         },
       });
 
