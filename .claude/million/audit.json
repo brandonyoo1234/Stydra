@@ -319,8 +319,8 @@
     "title": "Don't switch generate to Sonnet 5 as a quality fix",
     "severity": 1,
     "area": "cost",
-    "evidence": "lib/ai-error.ts:60 AI_GENERATE_MODEL = 'claude-sonnet-4-6'. The project's model-choice note records that Sonnet 5 produces ~30% more tokens for the same text and needs thinking: {type:'disabled'} in this raw-fetch call. Pack quality is limited by the 10-card cap and missing sources, not by the model.",
-    "fix": "Keep claude-sonnet-4-6. Fix the card count, sources and cloze instructions first, and revisit the model only if cards are judged wrong, not thin.",
+    "evidence": "lib/ai-error.ts:60 AI_GENERATE_MODEL = 'claude-sonnet-4-6'. Corrected 2026-09-25: the earlier '+30% cost after 2026-08-31' premise is dead. Anthropic's pricing page, re-read 2026-09-25, lists $2/$10 as Sonnet 5's standard price; the rise to $3/$15 did not happen. Sonnet 5 still spends more tokens on the same text, but measured per pack it cost 0.87x Sonnet 4.6 in en, 0.72x in zh and 0.64x in si, so it is cheaper. It still needs thinking: {type:'disabled'} in this raw-fetch call. The reason to stay is quality and latency: the 2026-09-25 live A/B failed it. It made 22 (en) and 23 (si) of 25 cards, its first si card took 127 s vs 96 s, and a Max pack was cut off at 12000 tokens after 106 s. Pack quality is limited by the 10-card cap and missing sources, not by the model.",
+    "fix": "Keep claude-sonnet-4-6, for quality and latency, not price. Fix the card count, sources and cloze instructions first. Revisit the model only if cards are judged wrong, not thin, and only after a retry clears the card count, the first-card time and the Max pack.",
     "effort": "S",
     "needs_owner": false
    }

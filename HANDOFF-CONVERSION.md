@@ -2169,28 +2169,46 @@ budget, so on a long pack the thinking could eat the budget and the pack would
 stop mid-card. Keeping today's behaviour means sending
 `thinking: {type: "disabled"}` alongside the new model ID, not just the ID.
 
-**And it is not free, despite the price list.** Both models list at the same
-$3/$15 per million tokens, and Sonnet 5 is discounted to $2/$10 through
-**2026-08-31**. But Sonnet 5 counts tokens differently: the same text comes to
-roughly **30% more tokens**. So from 1 September, the same pack costs about 30%
-more to build. This whole branch was built under "don't spend anything extra",
-which is why I'm not making that change on your behalf.
+**Price is no longer the objection (corrected 2026-09-25).** An earlier version
+of this section said Sonnet 5's $2/$10 launch price ended on 2026-08-31, that it
+would then list at $3/$15 like 4.6, and that because its tokenizer spends more
+tokens on the same text, a pack would cost about 30% more from 1 September. The
+rise did not happen: Anthropic's pricing page, re-read on 2026-09-25, lists
+$2/$10 as Sonnet 5's standard price. It does still spend more tokens (about
+1.5× in English, close to 1× in Chinese or Sinhala), but at two-thirds of 4.6's
+price per token the measured cost per pack was **0.87×** 4.6's in English,
+**0.72×** in Chinese and **0.64×** in Sinhala. Sonnet 5 is cheaper, not dearer.
+
+**Quality and speed are the objection.** A live A/B on 2026-09-25 ran both
+models on the same notes, and Sonnet 5 failed it:
+- It made too few cards: 22 of the 25 asked in English and 23 of 25 in Sinhala.
+- Its first Sinhala card took 127 s, against 96 s on 4.6.
+- It cut a Max pack off at the 12,000-token ceiling after 106 s.
+
+That was one call per language, so it is noisy. But a student sees every one of
+those misses.
 
 There's a smaller third thing: the per-language cost multipliers in
 [lib/i18n/content-language.ts](lib/i18n/content-language.ts) were measured
-against the old tokenizer, so they'd be right for the twelve Haiku routes and
-slightly low for this one.
+against the old tokenizer. The twelve Haiku routes share them, and on Sonnet 5
+they would only overstate the non-Latin scripts, so they can stay as they are.
 
-**My recommendation: stay on `claude-sonnet-4-6` for now.** It is a good model,
-packs built with it are what your landing page already claims, and the upgrade's
-bill lands right when you're trying to prove the product converts. Revisit it
-when you have paying students, where a 30% better pack is worth 30% more cost.
+**My recommendation: stay on `claude-sonnet-4-6`.** The reason is the pack, not
+the bill. Revisit it when a retry clears the card count, the first-card time and
+the Max pack. Firmer count wording in the prompt might fix the undershoot, but
+nobody has tested that. Sonnet 4.6 retires no earlier than 2027-02-17, so a move
+is forced by early 2027 either way.
 
-If you'd rather switch, say so and it's about twenty minutes: the model ID, the
-`thinking: {type: "disabled"}` line, more `max_tokens` headroom, the four gates,
-and an update to `tests/ai-model.test.ts`. It's also the one route with a
-120-second deadline, so generate one pack from a long PDF afterwards and watch
-it finish.
+If you'd rather switch, it's about twenty minutes:
+- the model ID
+- the `thinking: {type: "disabled"}` line
+- about 1.5× the `max_tokens`
+- the same changes on `/api/try`, which uses this model too
+- the four gates
+- an update to `tests/ai-model.test.ts`
+
+Generate is also the one route with a 120-second deadline, so afterwards build
+one pack from a long PDF and watch it finish.
 
 `tests/ai-model.test.ts` names `/api/generate` as the only route allowed on the
 strong model, so a future feature can't reach for it by being copied from the pack
