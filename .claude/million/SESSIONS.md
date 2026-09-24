@@ -2101,3 +2101,426 @@ tokens between them:
 - **The w11 loop is running.** It covers the quiz's length tell, a second
   honesty sweep (honesty-2) and a performance and locale audit. It is
   recorded in Session 22, and nothing it finds is in this session.
+
+## Session 22 — the w11 loop, and the funnel events the table refused
+
+Gate at `6653141`: tsc 0 · eslint silent · **5515 pass / 0 fail** · build
+84/84. That is 3 tests more than Session 21's 5512. Production deploy
+`stydra-kuoyzl79t` (dpl_A9jsCA7bXwPMnrun3EpwmMbsV3jc) Ready on `6653141`.
+IndexNow printed "IndexNow 200: submitted 23 URLs for stydra.xyz", run once
+after Ready. The three w11 commits cherry-picked with no conflicts and no
+fix-up commit, and went out as `d43d051..6653141` without force. `094ec07`
+came after the gate. It changes only `.claude/million/OWNER-DO-THIS.md`, was
+not in that push, and is not on `origin/main` as this checkout last fetched
+it. Mutants: 8 of 8 killed in
+quiz-length and 7 of 7 in honesty-2. session-21 changed no code.
+
+One wave ran late on 2026-09-24 (KST), and a production read followed just
+after midnight. The wave was eight claude-opus-5-5 agents, 943,130 subagent
+tokens and 601 tool calls. The token figure is a sum of each agent's
+`totalTokens`, not a billed figure.
+
+- **Three implementers.** quiz-length (87,803 tokens) took the length tell
+  that w10 left open. honesty-2 (129,723) was the second honesty sweep, on
+  the honesty items in Session 21's Still open, and it found one more family.
+  session-21 (151,617) wrote Session 21.
+- **An audit on two lenses, mobile-perf and locale-quality**, each followed
+  by a skeptic. The finders used 81,341 and 105,362 tokens and the skeptics
+  161,625 and 143,133. Eight findings came back. **Five survived and three
+  were refuted.** The skeptics rated all five survivors low; three of them
+  had come in as medium. None was fixed in w11. The findings, verdicts,
+  better fixes and both lenses' clean notes are in
+  `.claude/million/w11/audit.json`.
+- **The integrator** (82,526) cherry-picked, gated, pushed, deployed and ran
+  IndexNow. The implementers' reports and the integration report are in
+  `.claude/million/w11/report.json`.
+- **The production read on 2026-09-25** was not part of the wave. It found
+  that the funnel table has refused seven events for as long as they have
+  existed. It is recorded as `094ec07` and under Checked below.
+
+### What shipped
+
+1. **The quiz's answer was the longest option.** w10 left this open: the
+   answer was still the longest option in 10 of 10 on ww1, so a student who
+   picked the longest option scored. Rule 4 of the `/api/quiz` prompt now has
+   the model write the correct answer first, in its own words as one short
+   phrase. Each wrong option then matches it: the same number of words give
+   or take one, the same grammatical form and the same detail, reached with
+   real content and never with filler such as "always". New rule 5 caps
+   every option at 15 words. The JSON asks for the answer at index 0 and a
+   `words` field, the length chosen before any option is written. Nothing
+   reads that field. The route still shuffles, still reads `correct`, and
+   still logs the answer-to-longest-wrong ratio. The model stays
+   claude-haiku-4-5-20251001, and nothing is dropped or regenerated. Measured
+   on the final prompt, two runs per deck, 20 questions per deck:
+
+   | Deck | Answer strictly longest | Answer / longest wrong |
+   | --- | --- | --- |
+   | bio | 100% → 10% | 1.47 → 0.93 |
+   | ww1 | 90% → 15% | 1.35 → 0.95 |
+   | math | 60% → 25% | 1.05 → 0.93 |
+   | all | 26/31 (84%) → 10/60 (17%) | 1.30 → 0.93 |
+
+   The answer is now the shortest option in 17 of 60 (28%, where chance is
+   25%), so the tell did not just move to the other end. No answer was more
+   than 1.13× the longest wrong option. Options that were only a hedge or a
+   full sentence went from about 6% to 3%. Two variants were tried and
+   dropped. Without the `words` field and with a two-word tolerance, the
+   answer was longest in 43% of questions. Told only to match counts, the
+   model added "always" to 22% of wrong options. `tests/quiz-order.test.ts`
+   now pins that the route reads `correct` and never assumes 0. This is
+   English only, and grounding moved the wrong way (What this cost to learn,
+   Still open). (a374b2b.)
+2. **Honesty, the second sweep.** 22 files, no new keys; only values
+   changed. (8464ac6.)
+   - `faq.a2` no longer says Quizlet imports the export file. Anki imports
+     the CSV, and the cards go into Quizlet through its paste box. All ten
+     locales.
+   - `/youtube-to-notes` no longer calls the voice tutor "a Pro feature". It
+     says `${PLAN_CHAT_QUOTA.free}` replies a month free, typed or spoken, and
+     unlimited on Pro. Its recording FAQ now says there is no audio or video
+     upload, and offers live recording or a PDF, PPT or Word file instead.
+   - `/vs/anki`, `/vs/solvely` and `/vs/turbolearn` point at the lecture's
+     YouTube link instead of "the lecture recording". The rivals' parity
+     lines say "lectures", not "recorded lectures".
+   - `llms.txt` no longer calls free-text recall the "distinguishing
+     feature". `recallCompany()` names whichever rivals have recall in the
+     comparison matrix, today Quizlet, and `tests/llms-txt.test.ts` holds the
+     summary to that list.
+   - The quiz-explain prompt labels its input as flashcards and tells the
+     model not to call them the student's notes.
+   - A family the sweep found on its own: "an audio recap of your notes".
+     `/podcast` writes the recap from the pack. It was fixed in
+     `toolkit.tkPodcastDesc` and `features.r4` in all ten locales, in the
+     TurboLearn, Solvely and Quizlet audio parity lines, on `/vs/turbolearn`
+     and in `llms.txt`. `tests/claims-match-product.test.ts` gained a recap
+     family with a `RECAPS_FROM_PACK` premise.
+   - `tests/untranslated.test.ts` now allows `CSV` in every locale, the way
+     it allows PDF, because the new `faq.a2` puts it in hi, ja, ko, si and zh.
+3. **Session 21.** `.claude/million/SESSIONS.md` gained Session 21, and the
+   w8, w9 and w10 data went in as `.claude/million/w8/findings.json`,
+   `w9/result.json` and `w10/report.json`. `MILLION-PLAN.md`'s old cap copy
+   now reads "Get 25 cards per pack", with a note that 2d0f697 changed it.
+   (6653141.)
+4. **The funnel table's refusals, written where the owner reads.** Item 3 of
+   `OWNER-DO-THIS.md` now carries the 2026-09-25 read (below). The top of the
+   page points at one combined, idempotent paste for items 1, 3, 3b and 6. It
+   runs them in the order 3b, 6, 3, 1 and ends with a five-row query whose
+   rows should all read true. The note names the dashboard project (Stydra,
+   org Memora, branch main) and warns that Supabase will flag the `drop`
+   statements. No code changed. (094ec07.)
+
+### Checked in a browser and in production, not only in the suite
+
+- **The funnel table, read-only, on 2026-09-25.** `funnel_events_event_check`
+  still admits only the ten events the table was created with on 2026-08-25
+  (fe75ae6). Seven events that the code sends have never landed a row:
+
+  | Events | Added in | On |
+  | --- | --- | --- |
+  | `demo_sample`, `signup_submitted` | e9e13dc | 2026-09-07 |
+  | `share_created`, `share_saved` | b82f4ce | 2026-09-18 |
+  | `first_study`, `return_visit` | e2a29d0 | 2026-09-18 |
+  | `checkout_intent` | 2705409 | 2026-09-18 |
+
+  Each commit added the event to the code and to `db/funnel-events.sql`
+  together. Nobody re-ran the file's constraint block in production. The
+  all-time counts at the read were page_view 266, view_content 106,
+  upgrade_shown 39, complete_registration 13, initiate_checkout 10,
+  first_pack 7, demo_refused 6, lead 6 and purchase 1, the owner's own test.
+  There was nothing else; `claim_lost` is admitted and has 0 rows. The route
+  catches the 23514, logs `[events] row dropped` and answers 204. Vercel
+  Hobby keeps logs for about an hour, so the refusals showed nowhere. The
+  rows were never stored, so all seven start from zero once the CHECK is
+  widened. There is nothing to backfill.
+  - **What it takes back.** `META-ADS-RUNBOOK.md`'s section "`sample_only` is
+    zero, and that is the bad answer" (1a30f79, 2026-09-09) read
+    `sample_only` = 0. From that it concluded the hopeful reading was dead
+    and that 27 of 27 paid visitors "landed and did nothing at all". But
+    `sample_only` is built on `demo_sample`, which could not be recorded.
+    The query's `did_nothing` means landed with no own notes, no sample
+    press and no refusal, so any sample press was counted as doing nothing.
+    Neither conclusion follows. The runbook's 09-13 "AD 4 goes to `/try`"
+    repeats the 27-of-27 line from the same read. The note in
+    `OWNER-DO-THIS.md` says it plainly: every "nobody tried the sample" or
+    "nobody came back" read of this table was reading a refusal.
+  - **What still stands.** `own_notes` is `lead`, which is one of the ten, so
+    paid 0 of 27 against organic 2 of 5 on pasting their own notes (Fisher
+    p ≈ 0.02) stands. `refused` = 0 stands, because `demo_refused` is
+    admitted. So does every count of registrations, checkouts and the one
+    purchase. The "25 of 37 who built a pack never came back" figure came
+    from a hand join on `packs`, not from `return_visit`, so it stands. But
+    return has no measurement going forward until the paste runs.
+- **Item 1 was checked before it went into the paste.** On 2026-09-25 no
+  other table's policy read `profiles`, the `public_profiles` view did not
+  exist, and the open select policy did. So the billing-link leak that
+  item 1 closes was live that day. The deployed app already reads the view,
+  and it falls back to `profiles` once on a missing relation, so the paste is
+  safe under the current build.
+- **The agent did not run the DDL.** The auto-mode classifier would not let
+  it run or even stage the statements in the production SQL editor,
+  including through the owner's own Chrome. The owner pastes the file.
+- **Mobile performance on production**, by w11's mobile-perf lens. It used
+  its own headless Chrome rather than the built-in tab, which was hidden,
+  and a hidden tab's timings are unreliable. The runs used:
+  - an Instagram Android webview user agent at 375×812 and DPR 3;
+  - a disabled cache and CPU ×4;
+  - network throttling on subresources only;
+  - 2 to 3 runs per variant.
+
+  Every run blocked facebook.com, `/api/events` and Vercel insights, so none
+  wrote a funnel row or sent a Meta event. Other agents pushed the machine's
+  load average to about 54 at one point. Runs from that period were thrown
+  away and rerun once it fell below 9.
+  - Clean: on /, LCP was the server-rendered H1 at 432–492 ms unthrottled
+    and 548–724 ms at CPU ×4. On /try it was about 560 ms at CPU ×4. On
+    /upgrade, /vs/quizlet and /handwritten-notes-to-flashcards it was
+    490–850 ms. CLS was 0–0.0012 everywhere, and render-blocking CSS was
+    13 KB.
+  - Not clean: the Meta pixel and the Supabase auth SDK, both under Still
+    open. The skeptic re-ran the pixel A/B itself with the profiler on and
+    got fbevents.js self time of 663–677 ms on /try, about twice react-dom's
+    chunk.
+  - A few built-in-browser visits early in the session did not block
+    beacons. They may have written 1 or 2 `page_view` rows, or sent a Meta
+    PageView, from the Seoul machine.
+- **Locale layout.** /si and /try?lang=si at 375px had no horizontal
+  overflow and no clipped button. The real AI demo was not run, to keep the
+  AI cost and the funnel rows out.
+- **Live after the deploy.** `llms.txt` had 0 matches for "distinguishing
+  feature" and for "audio recap of your notes", and its summary names
+  Quizlet as a rival with recall.
+- **The quiz probe ran outside the app.** It lifted the prompt from the
+  worktree's source and called claude-haiku-4-5-20251001 directly, 25 calls
+  in all.
+- **Not driven in a browser:**
+  - a quiz in the app on the new prompt;
+  - a quiz in any language but English;
+  - honesty-2's pages, apart from `llms.txt`.
+
+### What was left alone on purpose
+
+- **The quiz has no drop-or-regenerate loop.** The fix is prompt-only, the
+  model stays Haiku, and the ratio is logged, not enforced. Session 21's
+  rule that no question is dropped over the ratio stands.
+- **Part B of the pixel fix, on / and /try, is the owner's ads decision.**
+  The skeptic also noted that all ads are paused, so the lens's "every paid
+  Reels visitor" is zero today.
+- **The three refuted locale findings.**
+  - "No card" under "Save my 6 cards" is the standard signup phrase for a
+    payment card. English has the same pairing in the same place, and ko
+    has no campaign.
+  - Deck against pack in es, pt, de, fr and zh: the "stray" word is either
+    the native form of the same noun or plainly the same thing in context.
+    pt's "baralho" can become "pacote" in the pt rewrite, which touches that
+    file anyway.
+  - `/try?lang=si` unfurls in English, but ads draw their own headline, and
+    this audience's phones are set to English. The proposed `/si/try`-style
+    routes would also reverse a recorded decision. Setting `document.title`
+    from `growth.try.heading`, the way `/auth` does, is an optional nicety.
+- **Sinhala keeps both forms of its words.** The skeptic said not to unify
+  පැක්/පැකේජය or ෆ්ලෑෂ්කාඩ්/කාඩ්පත් across the file. The first pair is the
+  colloquial and formal form of one loanword. The second mirrors English's
+  own flashcards/cards split. Only the typo, the coinage and "deck" survive
+  (Still open).
+- **Loose but true copy.** Landing `freeF7` says "Export to Anki or
+  Quizlet", which holds because Quizlet takes the cards by paste. "An audio
+  recap of the pages" (the handwritten page) and "An audio recap of the
+  deck" (the pptx page) name no notes word.
+- **The tutor's padlock "Pro" pill** was outside honesty-2, because it is
+  UI, not copy. It is w12's tutor-pill.
+- **The chat prompt got no rule against claiming it read the notes.** It
+  already calls its context study packs and flashcard content.
+
+### What this cost to learn
+
+1. **Check that a table's CHECK or enum admits an event before reading a
+   zero off it.** On 2026-09-09 the runbook read `sample_only` = 0 and wrote
+   down that 27 of 27 paid visitors did nothing. The table had refused
+   `demo_sample` since the day it shipped. `PRE-FLIGHT.md` §3.1 had said so
+   on 2026-09-07, two days before the read: "every one of those rows is
+   dropped with a 204". The zero went on into the runbook's 09-13 decision.
+   In w11 it reached a skeptic's reasoning too ("27 of 27 paid visitors on /
+   made nothing"); that refutation stands on its other grounds. The route
+   answers 204 and the log lasts an hour, so the constraint is the only
+   place a refusal shows. Before reading a zero, read the constraint with
+   `pg_get_constraintdef`, or group the event column over all time. A name
+   the code has sent for weeks with no row at all is a refusal, not a
+   behaviour.
+2. **A length rule stated in words is undefined for Chinese and Japanese.**
+   Rules 4 and 5 count words: "the same number of words give or take one",
+   "15 words or fewer", and a `words` field. Chinese and Japanese are written
+   without spaces, so a word count has no one answer there. The route's own
+   check measures characters (`answerLengthRatio` uses `.length`), so the log
+   line still works in those languages. The rule the model is given does
+   not say what it means in them. The one zh call came back unusable, its
+   raw reply was not saved, and there is no zh baseline. So there is no
+   measurement either way, and the prompt is live.
+3. **A prompt rule that fixes one tell can loosen grounding, by padding with
+   invented detail.** The length rule worked, 84% → 17%. To reach the
+   length, the model added what the cards do not say. It put a wrong date
+   ("the previous day") on a ww1 answer and overstated an Entente answer,
+   and two wrong options came out arguably true. The old prompt, which
+   copied the cards, stayed closer to them. When told only to match counts,
+   it padded with filler instead ("always" on 22% of wrong options), which
+   the final prompt forbids. This is 60 questions, read by the implementer.
+   Measure grounding alongside the tell being fixed, not only the tell.
+4. **A skeptic caught that the proposed lazy boot would have undone its own
+   saving.** The mobile-perf lens proposed booting the pixel on demand from
+   `track()`, at about line 448 of `lib/pixel-boot.ts`. That is before the
+   event-name and `pixelMaySee` checks. `return_visit`, `upgrade_shown` and
+   `page_view` all go through `track()` at load. So the library would have
+   booted on almost every signed-in page and on `/pack/<id>`, and the pages
+   with the most repeat loads would still pay the ~400 ms task. The
+   skeptic's fix boots only after every gate, and keeps an explicit
+   `PIXEL_EAGER_PATHS` list for the pages that need it at once. A lazy
+   trigger belongs after every filter that decides whether the thing is
+   needed.
+
+### Still open
+
+**From w11's report**
+
+- **The quiz in any language but English is unproven, and it is live.** See
+  What this cost to learn, 2.
+- **Grounding on the quiz is looser than before:** the added date, the
+  overstated Entente answer and the two arguably true wrong options.
+- The math deck breaks the 15-word cap: 27 of 80 options went over, the
+  longest at 22 words. The answers stayed balanced anyway (25%, 0.93).
+- The `words` number the model writes often is not the count it then
+  writes. It still works as a way to commit to one length.
+- The sample is small: 60 questions on the final prompt.
+- The prompt asks for the answer at index 0, so the shuffle is the only
+  thing hiding its position. The model put it elsewhere once in 150
+  questions, and a test pins that the route reads `correct`.
+- The before-and-after table in `lib/quiz-order.ts`'s docblock goes stale
+  when the prompt next changes.
+- **The tutor button still shows a padlock "Pro" pill to free users**
+  (app/pack/[id]/page.tsx, around 2957–2978), although free accounts get 10
+  tutor replies a month.
+- "Quizlet's import takes pasted text only" comes from `/vs/quizlet` and
+  `lib/export.ts`. Quizlet's help centre was not re-checked in w11.
+- The chat prompt has no explicit rule against claiming it read the notes.
+- `.claude/million/w11/report.json`, like w7–w10's transcripts, holds a
+  scratchpad path that contains a session id. `audit.json` holds none.
+
+**From w11's audit**, five findings, all low and none fixed. Each better fix
+is in `audit.json`.
+
+1. **Meta's fbevents.js is the largest main-thread cost on every page, and
+   it loads on pages where it sends nothing.** Pixel blocked against not
+   blocked, at CPU ×4:
+
+   | Page | TBT with the pixel | TBT with it blocked |
+   | --- | --- | --- |
+   | /try | 579–609 ms | 88–112 ms |
+   | / | 922–1404 ms | 414–461 ms |
+   | /vs/quizlet | 639–657 ms | 193–214 ms |
+
+   Its self time is 651 ms on / and 707 ms on /try. A key pressed on /try
+   at about 1.6 s waits 363–366 ms, and under 16 ms with the pixel blocked.
+   It costs 111 KB gzip on the wire (425 KB decoded), plus 81 KB of signals
+   config. The docblock's "Quiet costs nothing" is false. The skeptic's fix
+   has three parts:
+   - `PIXEL_EAGER_PATHS` is `PIXEL_PAGE_VIEW_PATHS` plus /upgrade.
+   - Other paths park the loader without calling it.
+   - `track()` boots it only after every gate.
+
+   Two side effects are to be accepted and stated in the commit:
+   - On CheckoutLink's same-tab branch, the browser's InitiateCheckout will
+     usually not leave before unload on in-app browsers. The CAPI copy with
+     the same eventID carries it.
+   - A lazy boot after a client-side navigation onto a listed page fires
+     that page's PageView.
+
+   Part B, on / and /try, is the owner's.
+2. **The Supabase auth SDK still downloads for every signed-out visitor.**
+   That is chunks 0a3lip (52.1 KB) and 08vwq (7.5 KB), about 80 ms of main
+   thread at CPU ×4. The loaders are `app/language-provider.tsx:119–120` in
+   the root layout and `app/landing-page.tsx:469`. Both defeat the
+   `authHint` gate that `loading-wrapper` and `/try` document. It also
+   starts /'s `page_view` denominator later: 2.61–2.83 s, against 2.46–2.52 s
+   with the SDK blocked, while /try counts from 1.1–1.24 s. That flatters /
+   in a / against /try read. The fix copies `loading-wrapper`'s gate. On /,
+   the early return goes inside `readSession`'s `useCallback`, not as a bare
+   setState in the effect, or `react-hooks/set-state-in-effect` breaks
+   ESLint's silence.
+3. **pt ships as Brazilian Portuguese, but about 72 keys are in the European
+   register** (the lens counted 52). They include the first-pack screen and
+   the quota walls. Examples are "O teu pacote", "Já usaste", "telemóvel",
+   "ficheiro", and "Tenta de novo" in about 20 error keys. It is low while
+   no pt traffic is bought, and it becomes medium the day it is. No test
+   covers register.
+4. **The Sinhala /try save button is ungrammatical** (si.ts:1515
+   `growth.try.saveCta`). It is the only save/signup link on that screen,
+   and its second clause has no verb. `pack.keepStudying` (si.ts:1288) has
+   the same fault.
+5. **Sinhala has a typo on the free-pack cap and two wrong words.** The typo
+   is ලෙබෙන for ලැබෙන (si.ts:397). The coinage දර්ශන පත් is used for cards
+   on the first-pack screen (380, 394). Deck is rendered as තට්ටු, "floors"
+   (169, 214).
+
+**The owner's paste**
+
+- Items 1, 3, 3b and 6 are one idempotent file. Until it runs:
+  - the billing-link leak is open, as it was on 2026-09-25;
+  - the seven funnel events are refused;
+  - the tutor and the quiz cannot read the notes;
+  - the share counter has no column.
+- The combined file is `scratchpad/owner-paste-2026-09-25.sql` from the
+  session that wrote it. It is not in the repo. Every statement in it is
+  also quoted under its own item in `OWNER-DO-THIS.md`.
+- Once it runs, the query under item 3 should show `first_study` and
+  `return_visit` rows within a day of traffic. Zero for both means it did
+  not take.
+
+**From Session 21**
+
+- **Grounding on packs.** The no-duplicate rule had no effect. The invented
+  details still survive, card counts are off by one, `/try` has two-part
+  questions, and the English generate block does not cache. The quiz path
+  was run in w11, for length, and its grounding came out looser (above).
+- `tests/claims-match-product.test.ts` scans en.ts only. Editing the premise
+  comment in `lib/pack-source.ts` switches the tutor family off.
+  `/api/try`'s source-language rule is not scanned.
+- **The Back guard.** A stale entry is left after leaving through the
+  paused panel's Link. A forward entry stays after Done or a restart. The
+  Recall auto-grade path pushes after an await. ReviewSession is not
+  covered, and the guard was tested only on `?mock`.
+- Neither stream-stop path has run live. In `/api/generate` the
+  `STOPPED_LINE` enqueue (line 298) is still outside a try/catch and runs
+  before `voidRateLimit` (line 325). `TRUNCATED_LINE` has the same exposure.
+- The math rule cannot guarantee plain Unicode, and nothing strips LaTeX on
+  the client.
+- The other guide pages that list siblings keep their old `updated` dates.
+- Quizlet's help centre puts smart grading on two different tiers.
+- An invite press is not counted, and a quiz of more than 50 questions gets
+  no result card.
+- The w8, w10 and now w11 translations were written by agents. No native
+  speaker has reviewed them. honesty-2 changed values in all ten locales.
+- Tap targets under 44px, `/ko` headings breaking mid-word, and `/upgrade`
+  giving the owner's Gmail as the refund contact.
+- pdf.js still runs on the main thread.
+- A sampler who already has packs still sees "Create my first study pack".
+  `summaryOffer` still asks `isSample && isOwner` (app/pack/[id]/page.tsx:2755).
+- The Recall-mode summary on the sample is still not browser-verified.
+- `REMINDER_ACTIVATION_WITHIN_DAYS` was unset in production at w9's read.
+  It was not re-read in w11.
+- The Lemon Squeezy seller tax form still blocks every payout. Item 2's
+  checkout descriptions are still undone. Item 3b is now part of the
+  combined paste. All three are owner-only.
+- Subscription 2483027 may still be billing the owner $7.99/mo.
+- The `ahead`-map timezone residue (UTC+10 and east only) is still deferred.
+- Closed since Session 21:
+  - `faq.a2`'s Quizlet import claim (8464ac6);
+  - `/youtube-to-notes` calling the tutor "a Pro feature" (8464ac6);
+  - the unverified "lecture recording" lines on `/vs/solvely` and
+    `/vs/anki` (8464ac6);
+  - `llms.txt`'s "distinguishing feature" (8464ac6);
+  - the quiz-explain prompt's "Their study notes" (8464ac6);
+  - the quiz's length tell, in English, on three decks and 60 questions
+    (a374b2b);
+  - "the w11 loop is running", which is recorded above.
+- **The w12 loop is running.** It covers mobile-perf, locale, the tutor
+  pill, the quiz in CJK and loose ends. It is recorded in Session 23, and
+  nothing it does is in this session.
