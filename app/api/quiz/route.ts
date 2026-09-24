@@ -59,20 +59,37 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "quiz");
   if (limited) return limited;
 
+  // Rules 4 and 5 are the length tell. The model used to copy a card's own
+  // answer as the right option and write three short guesses beside it, so on
+  // three test decks the answer was the longest option in 26 questions of 31,
+  // and asking for "similar length" didn't move it. The order of writing did:
+  // the answer first, as one short phrase, then each wrong option matched to
+  // its word count. That is why the format asks for the answer at index 0 —
+  // the route deals the position again below, so asking costs nothing — and
+  // why each question carries a `words` field that nothing reads.
+  // `coerceQuizQuestion` ignores it, and the number the model puts there is
+  // often not the count it then writes; it is there because picking one length
+  // before writing any option is what holds all four to it. A run with the
+  // field taken out (and the tolerance loosened to two words) went back to the
+  // answer longest in 43% of questions. The filler clause is measured too: told
+  // only to match counts, the model got there by tacking "always" onto 22% of
+  // its wrong options, which a student crosses out as fast as a long answer.
+  // See answerLengthRatio in lib/quiz-order.ts for where this stands.
   const system = `You are an expert exam writer. You craft multiple-choice questions that measure real understanding — the kind a sharp professor writes, not a trivia bot.
 
 RULES YOU MUST FOLLOW:
 1. The correct answer MUST be factually accurate and directly supported by the provided flashcard content. Verify it before including it.
 2. Distractors (wrong options) must be PLAUSIBLE — built from the most common student misconceptions, look-alike terms, or half-right reasoning. A student who didn't study should find them tempting; a student who understood the material should rule them out. Never use obviously silly or throwaway options.
 3. Mix question types: some direct recall, but the majority should test application, cause/effect, comparison ("which best explains…", "what would happen if…", "which is the exception"). Avoid two questions that test the same fact.
-4. Write every option, the correct one included, in your own words as a phrase of similar length and detail. Do not copy a flashcard's answer. If the correct answer needs detail, give the wrong options the same amount of detail.
-5. Every option must stand on its own. The options are shown in a random order, so never write one that refers to other options by letter or position — no "All of the above", "None of the above" or "Both A and C".
-6. Return ONLY valid JSON — no markdown, no explanation, nothing else.
+4. Write the correct answer first, in your own words as one short phrase. Do not copy a flashcard's answer. Then write each wrong option to match it: the same number of words give or take one, in the same grammatical form, with the same amount of detail. Reach that length with real content from the material, never with filler such as a trailing "always" or "completely", and never cut a phrase short to fit. If the correct answer has a qualifier, a second clause or a reason attached, every wrong option has one too. A student must not be able to pick the answer out by its length, its wording or its detail.
+5. Every option, the correct one included, is 15 words or fewer. If the correct answer will not fit, cut its detail rather than lengthen the others.
+6. Every option must stand on its own. The options are shown in a random order, so never write one that refers to other options by letter or position — no "All of the above", "None of the above" or "Both A and C".
+7. Return ONLY valid JSON — no markdown, no explanation, nothing else.
 
 OUTPUT FORMAT:
-{"questions":[{"question":"Question text?","options":["Option A","Option B","Option C","Option D"],"correct":2}]}
+{"questions":[{"question":"Question text?","words":9,"options":["Correct answer","Wrong option","Wrong option","Wrong option"],"correct":0}]}
 
-The "correct" field is the 0-based index of the correct option in the options array.${langNote ? `\n\n${langNote}` : ""}`;
+Put the correct answer first in "options" and set "correct" to 0; the options are shuffled before a student sees them. "words" is the length you choose for this question's options before writing any of them: the correct answer and every wrong option have that many words, give or take one.${langNote ? `\n\n${langNote}` : ""}`;
 
   // `flashcards` is already a string — `checkText` above returns 400 for
   // anything else — so `JSON.stringify` here was encoding it a second time.
@@ -180,15 +197,20 @@ The "correct" field is the 0-based index of the correct option in the options ar
       return aiEmptyResponse("quiz");
     }
 
-    // The prompt no longer asks where the answer goes, because asking didn't
-    // work: nine of ten at option B. Shuffled here, after the questions have
-    // been read and checked, and only here — a quiz saved mid-way is read back
-    // in the order it was dealt. See lib/quiz-order.ts.
+    // The prompt asks for the answer first only so the wrong options can be
+    // written to it; where a student sees it is decided here, because asking
+    // the model to spread answers out didn't work: nine of ten at option B.
+    // And `correct` is read, not assumed to be 0 — asked for index 0 on 150
+    // questions, the model put the answer somewhere else once. Shuffled here,
+    // after the questions have been read and checked, and only here — a quiz
+    // saved mid-way is read back in the order it was dealt. See
+    // lib/quiz-order.ts.
     //
-    // The length is logged and not acted on. It is how to find out whether
-    // rule 4 above holds before anything is dropped for breaking it — a cut at
-    // 1.5 would have taken seven questions of ten under the old prompt, and
-    // nine on the new one's first run.
+    // The length is logged and not acted on. It is how to see whether rules 4
+    // and 5 above still hold on real decks, and a question over some ratio is
+    // still a right question: a cut at 1.5 would have taken seven questions of
+    // ten under the old prompt, and on this one nothing in sixty measured
+    // questions went past 1.13.
     console.log(
       `[quiz] answer length over longest wrong option: ${answer.questions.map((q) => answerLengthRatio(q).toFixed(2)).join(" ")}`,
     );

@@ -16,6 +16,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { answerLengthRatio, shuffleOptions } from "../lib/quiz-order";
+import { readQuizAnswer } from "../lib/quiz-answer";
 import { coerceQuizQuestions, type QuizQuestion } from "../lib/quiz-shape";
 import { blockEnd, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -174,12 +175,36 @@ function systemPrompt(): string {
   return m[1];
 }
 
-test("the model is no longer asked where to put the answer", () => {
-  // Asking was the old fix and it did nothing: nine of ten at B. A rule the
-  // code now overrides is a rule the model spends attention on for nothing.
+test("the model is asked for the answer first, and never to spread it", () => {
+  // Asking it to spread answers was the old fix and it did nothing: nine of
+  // ten at B. It is asked for the answer first now, which would be the same
+  // tell if it reached a student. It doesn't — the route deals every question
+  // again — and first is about the order of writing: the wrong options are
+  // written to the answer's length, so the answer has to be written first.
   const prompt = systemPrompt();
   assert.doesNotMatch(prompt, /spread correct answers/i);
   assert.doesNotMatch(prompt, /\(0, 1, 2, 3\)|more than 3 times/);
+  assert.match(
+    prompt,
+    /Put the correct answer first in "options" and set "correct" to 0; the options are shuffled before a student sees them\./,
+  );
+});
+
+test("the answer is found by `correct`, not assumed to be first", () => {
+  // Asked for index 0 on 150 questions, the model put the answer somewhere
+  // else once. Assuming 0 because the prompt asks for it would mark that
+  // question's right answer wrong, so `correct` goes from the reply to the
+  // deal as the model wrote it — and the `words` field beside it is ignored.
+  const q = answeredAt(2);
+  const reply = {
+    content: [{ type: "text", text: JSON.stringify({ questions: [{ ...q, words: 9 }] }) }],
+    stop_reason: "end_turn",
+  };
+  const read = readQuizAnswer(reply);
+  assert.ok(read.ok, "a well-formed quiz with a `words` field on it no longer reads");
+  assert.deepEqual(read.questions, [q]);
+  const code = withoutComments(src(ROUTE)).replace(/const system = `[\s\S]*?`;/, "");
+  assert.doesNotMatch(code, /\bcorrect\s*:\s*0\b|\.correct\s*=\s*0\b/, "the route pins `correct` to 0 somewhere");
 });
 
 test("no option may point at the others, because the others will have moved", () => {
@@ -191,15 +216,29 @@ test("no option may point at the others, because the others will have moved", ()
   assert.match(prompt, /"Both A and C"/);
 });
 
-test("every option is written to the same length and detail as the answer", () => {
-  // The answer was the card's own two sentences beside three short guesses.
-  // The rule has to cover the right option too — "keep options the same
-  // length" was already there, and the model read it as a rule about the
-  // wrong ones.
+test("the answer is written first and every wrong option to its word count", () => {
+  // The answer was the card's own two sentences beside three short guesses,
+  // and "similar length and detail", the rule this replaced, didn't move it:
+  // still the longest in ten of ten. Writing the answer first and every wrong
+  // option to its word count did, measured on three decks — see
+  // answerLengthRatio in lib/quiz-order.ts. Each clause below was added
+  // because a run without it measured worse.
   const prompt = systemPrompt();
-  assert.match(prompt, /Write every option, the correct one included, in your own words as a phrase of similar length and detail\./);
+  assert.match(prompt, /Write the correct answer first, in your own words as one short phrase\./);
   assert.match(prompt, /Do not copy a flashcard's answer\./);
-  assert.match(prompt, /give the wrong options the same amount of detail/);
+  assert.match(
+    prompt,
+    /Then write each wrong option to match it: the same number of words give or take one, in the same grammatical form, with the same amount of detail\./,
+  );
+  // Matching counts alone, it padded 22% of wrong options with a trailing
+  // "always" — an absolute word, which students are taught to cross out.
+  assert.match(prompt, /never with filler such as a trailing "always" or "completely", and never cut a phrase short to fit/);
+  // A cap on all four, so the answer can't win its length back as detail.
+  assert.match(prompt, /Every option, the correct one included, is 15 words or fewer\./);
+  // One length, picked before any option is written. Nothing reads the field
+  // back; taken out, the answer went back to the longest in 43% of questions.
+  assert.match(prompt, /"words":\d+,"options":\["Correct answer","Wrong option","Wrong option","Wrong option"\],"correct":0\}/);
+  assert.match(prompt, /"words" is the length you choose for this question's options before writing any of them/);
   // And not by making the answer the short one, which is the same tell
   // pointing the other way: "pick the shortest" scores just as well.
   assert.doesNotMatch(prompt, /must not be the longest|shorter than the/i);

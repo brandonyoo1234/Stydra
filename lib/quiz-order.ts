@@ -8,8 +8,11 @@
  * scores 9/10 and notices by question three, and the score the quiz shows —
  * and shares as a Story card — stops measuring anything.
  *
- * So the position is decided here, in code, and the model is no longer asked
- * about it. Only the route calls this, and only on a quiz it has just
+ * So the position is decided here, in code. The prompt does now ask for the
+ * answer first, but for a different reason — so the wrong options can be
+ * written to its length (see `answerLengthRatio` below) — and where the model
+ * puts it decides nothing, because this deals every question whichever index
+ * `correct` names. Only the route calls this, and only on a quiz it has just
  * generated. lib/quiz-shape.ts must stay in the order it was given, because
  * lib/quiz-run-store.ts reads a saved quiz back through it and a saved quiz
  * stores the student's answers as option indexes: a quiz reshuffled on resume
@@ -44,17 +47,29 @@ export function shuffleOptions(q: QuizQuestion, random: () => number = Math.rand
  * The other tell. The model copied the card's own answer as the right option —
  * two or three sentences — and wrote short wrong ones beside it, so on the ww1
  * deck the longest option was the answer in ten questions of ten, at 1.3 to 2.2
- * times the longest distractor. The prompt now asks for options of matching
- * length and detail, and this is how the route watches whether it gets them.
- * The first read says it doesn't yet: one run of the same deck on the new
- * prompt still had the answer longest in ten of ten, at 1.49 to 1.96. Position
- * is fixed by the shuffle above; length is still a tell, and this is where a
- * fix for it will show.
+ * times the longest distractor. Asking for "similar length and detail" didn't
+ * fix it: one run of the same deck on that prompt still had the answer longest
+ * in ten of ten, at 1.49 to 1.96.
+ *
+ * What fixed it was the order of writing — the answer first as one short
+ * phrase, a word count picked for all four options, then each wrong option
+ * written to that count with real content rather than filler (rules 4 and 5 in
+ * the route). Over the bio, ww1 and math test decks, before and after, with two
+ * runs of the new prompt per deck:
+ *
+ *   answer the longest option    26 of 31 (84%)   →   10 of 60 (17%)
+ *   mean of this ratio           1.30             →   0.93
+ *   answer the shortest option    1 of 31 (3%)    →   17 of 60 (28%)
+ *
+ * Chance is 25% for either end, so picking the longest now does worse than a
+ * guess and picking the shortest about as well as one. The ratio sits under 1
+ * without a tell because it is one option against the longest of three.
  *
  * Measured, not enforced. A question over some ratio is still a right question,
- * and under the old prompt 7 of those 10 were at 1.5 or more: a threshold
- * picked before the new prompt has been read at scale would throw most of a
- * quiz away. Above 1 means the answer is the longest option.
+ * and under the old prompt 7 of those 10 were at 1.5 or more: a cut there
+ * would have thrown most of a quiz away, and on the new prompt nothing went
+ * past 1.13. This is how the route watches that it stays that way on decks
+ * nobody measured. Above 1 means the answer is the longest option.
  */
 export function answerLengthRatio(q: QuizQuestion): number {
   const wrong = q.options.filter((_, i) => i !== q.correct).map((o) => o.length);
