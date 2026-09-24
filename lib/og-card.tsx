@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { headlineFontSize, type OgCardCopy } from "./og-copy";
+import { resultCardFill, resultCardWords, resultScoreFontSize } from "./result-card";
 
 /**
  * The one link-preview card, shared by every static public page.
@@ -122,6 +123,111 @@ export function OgCard({ eyebrow, headline, chips }: Omit<OgCardCopy, "alt">): R
             {chip}
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The quiz result, in a Story frame (1080x1920) — served by
+ * app/api/og/result/route.tsx and shared from the quiz results screen.
+ *
+ * The same two Satori rules as `OgCard`, and the same palette, so the picture a
+ * student posts and the preview their friend's link unfurls into look like one
+ * product. Every string on it comes from `resultCardWords` — nothing here
+ * writes a word or a digit of its own — and it takes only the two clamped
+ * integers, so there is nothing a caller can hand it that it would draw.
+ *
+ * The padding is the Stories safe area rather than a margin: Instagram lays its
+ * header over the top ~250px and the reply bar over the bottom ~340px, so
+ * nothing that has to be read sits in either.
+ */
+export function ResultCard({ score, total }: { score: number; total: number }): ReactElement {
+  const words = resultCardWords(score, total);
+
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        background: BG,
+        backgroundImage: `radial-gradient(900px 900px at 50% 40%, rgba(16,185,129,0.18), transparent 70%), radial-gradient(700px 600px at 100% 100%, rgba(16,185,129,0.10), transparent 70%)`,
+        padding: "260px 96px 340px",
+        fontFamily: "sans-serif",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
+        <div
+          style={{
+            width: 88,
+            height: 88,
+            borderRadius: 24,
+            background: PRIMARY,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: BG,
+            fontSize: 54,
+            fontWeight: 800,
+          }}
+        >
+          {words.mark}
+        </div>
+        <div style={{ color: TEXT, fontSize: 60, fontWeight: 700 }}>{words.brand}</div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <div style={{ color: PRIMARY, fontSize: 40, letterSpacing: 8 }}>{words.eyebrow}</div>
+        <div
+          style={{
+            color: TEXT,
+            fontSize: resultScoreFontSize(words.score),
+            fontWeight: 800,
+            lineHeight: 1,
+            letterSpacing: -8,
+            marginTop: 24,
+          }}
+        >
+          {words.score}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            width: "100%",
+            height: 28,
+            marginTop: 48,
+            borderRadius: 999,
+            background: SURFACE,
+            border: `2px solid ${BORDER}`,
+          }}
+        >
+          <div style={{ display: "flex", width: resultCardFill(score, total), height: "100%", borderRadius: 999, background: PRIMARY }} />
+        </div>
+        <div style={{ color: TEXT, fontSize: 64, fontWeight: 700, marginTop: 40 }}>{words.percent}</div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <div style={{ color: TEXT, fontSize: 60, fontWeight: 700 }}>{words.line}</div>
+        <div style={{ color: MUTED, fontSize: 40, marginTop: 20 }}>{words.cta}</div>
+        <div
+          style={{
+            display: "flex",
+            alignSelf: "flex-start",
+            marginTop: 28,
+            padding: "18px 36px",
+            borderRadius: 999,
+            background: SURFACE,
+            border: `2px solid ${BORDER}`,
+            color: PRIMARY,
+            fontSize: 52,
+            fontWeight: 700,
+          }}
+        >
+          {words.host}
+        </div>
       </div>
     </div>
   );

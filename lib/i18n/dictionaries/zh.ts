@@ -1180,6 +1180,9 @@ const zh: Dictionary = {
     correctLabel: "正确：{answer}",
     retakeQuiz: "重新测验",
     backToPackBtn: "返回学习包",
+    shareResult: "分享成绩",
+    shareText: "我用自己的笔记生成的测验得了 {score}/{total}。用你的笔记也试试：",
+    shareFailed: "暂时无法分享。请稍后再试。",
   },
   pack: {
     notYoursTitle: "这个学习包属于别人的账号",

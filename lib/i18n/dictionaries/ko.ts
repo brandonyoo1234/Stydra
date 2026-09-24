@@ -1308,6 +1308,9 @@ const ko: Dictionary = {
     correctLabel: "정답: {answer}",
     retakeQuiz: "퀴즈 다시 풀기",
     backToPackBtn: "팩으로 돌아가기",
+    shareResult: "결과 공유",
+    shareText: "내 노트로 만든 퀴즈에서 {score}/{total} 맞혔어요. 직접 해 보세요:",
+    shareFailed: "지금은 공유하지 못했습니다. 잠시 후 다시 시도해 주세요.",
   },
   pack: {
     notYoursTitle: "이 팩은 다른 사람의 계정에 있습니다",

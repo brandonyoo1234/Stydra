@@ -25,6 +25,8 @@ import { packIdFrom } from "@/lib/pack-id";
 import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
 import { quizSource } from "@/lib/quiz-source";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
+import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
 import { Icon } from "@/components/Icon";
 
 type Pack = {
@@ -117,6 +119,16 @@ function QuizScreen({ id }: { id: string }) {
   // server and is true, but "today is locked in" is a claim about a row that
   // isn't there, and the run it names breaks tomorrow.
   const [dayRecorded, setDayRecorded] = useState(true);
+  // Sharing the result. `canSend` is whether this browser has a share sheet at
+  // all; `resultCard` is the picture, fetched ahead of the press and kept with
+  // the address it was drawn from, so a retake can never post the last score.
+  // `copied` is the fallback's report where there is no sheet — see
+  // `shareResult`.
+  const [canSend, setCanSend] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
+  const [resultCard, setResultCard] = useState<{ path: string; file: File } | null>(null);
+  const [copied, setCopied] = useState<CopyState>("idle");
+  const copyTimer = useRef<number | null>(null);
 
   // The results replace the question block, and the button that finished the
   // quiz was in it — so focus fell to <body> and a keyboard user's next Tab
@@ -441,6 +453,88 @@ function QuizScreen({ id }: { id: string }) {
   // The question on screen counts once it is answered, not once it is reached
   // — see `quizProgress`.
   const progress = quizProgress(answers, questions.length);
+
+  // Once, after mount, because a share sheet does not come and go — the read
+  // /try makes, for the same reason: `navigator` is undefined on the server.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- `navigator` is the external system, and reading it during render is the hydration mismatch this effect exists to avoid
+    setCanSend(typeof navigator.share === "function");
+  }, []);
+
+  // The card's address, once there is a result to draw. Null past the card's
+  // cap, where the picture would say a different number from the screen — the
+  // share then goes out as the words and the link alone.
+  const cardPath = finished && resultCardFits(result.total) ? resultCardPath(result.score, result.total) : null;
+
+  // The picture, fetched as the results arrive rather than on the press. A
+  // share sheet opens only from inside the tap that asked for it, and the
+  // browser stops counting the code as that tap at the first await that goes
+  // to the network — so a card fetched inside `shareResult` would reach a
+  // `navigator.share` that refuses to open, on exactly the phones this is for.
+  //
+  // Kept only where the sheet says it takes a file. Everywhere else the share
+  // is the words and the link, which every sheet takes, and a card that failed
+  // to arrive is the same thing: no picture is not a failure worth a sentence.
+  useEffect(() => {
+    if (!cardPath || !canSend || typeof navigator.canShare !== "function") return;
+    // A retake replaces this run, and nothing it fetched may land after that.
+    // See tests/stale-effect.test.ts.
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await fetchWithDeadline(cardPath, { signal: leaveSignal() });
+        if (!res.ok) return;
+        // `ImageResponse` reports a drawing that threw inside the stream, after
+        // a 200 has already gone out — so the body is checked, not the status.
+        const blob = await res.blob();
+        if (blob.type !== "image/png" || blob.size === 0) return;
+        const file = new File([blob], RESULT_CARD_FILENAME, { type: "image/png" });
+        if (!alive || !navigator.canShare?.({ files: [file] })) return;
+        setResultCard({ path: cardPath, file });
+      } catch {
+        // Cut off by leaving, or never arrived: the press shares without it.
+      }
+    })();
+    return () => { alive = false; };
+  }, [cardPath, canSend, leaveSignal]);
+
+  // Only the card drawn for the result on screen. A retake leaves the last one
+  // in state, and it must not go out under a new score.
+  const cardFile = resultCard !== null && resultCard.path === cardPath ? resultCard.file : null;
+
+  /**
+   * Hand the result to the share sheet: the card, a sentence, and a link to
+   * the demo.
+   *
+   * Not async, and that is the design rather than a style. The sheet opens
+   * only while the browser still counts this as the student's tap, and it
+   * stops counting at the first await — so the card is fetched beforehand (the
+   * effect above), `navigator.share` is the first thing that happens here, and
+   * everything after it is chained rather than awaited. tests/result-card.test.ts
+   * holds the handler to that.
+   *
+   * No sheet at all is most desktops, and there the sentence and the link go to
+   * the clipboard instead. Never after a sheet has refused, though: that tap
+   * is spent by then, and a clipboard write outside one is refused as well — so
+   * a refusal is said out loud, and a cancelled sheet says nothing, because
+   * somebody who opened it and changed their mind did what the button is for.
+   */
+  function shareResult() {
+    const text = t("quiz.shareText", { score: result.score, total: result.total });
+    const url = resultShareUrl(window.location.origin);
+    if (!canSend) {
+      void copyText(`${text}\n\n${url}`).then((ok) => reportCopy(copyTimer, setCopied, ok ? "ok" : "failed"));
+      return;
+    }
+    const shared = cardFile ? navigator.share({ files: [cardFile], text, url }) : navigator.share({ text, url });
+    shared.then(
+      () => setShareFailed(false),
+      (e) => {
+        // A cancel also takes down an earlier refusal: the sheet just opened.
+        setShareFailed(!(e instanceof DOMException && e.name === "AbortError"));
+      },
+    );
+  }
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -783,9 +877,16 @@ function QuizScreen({ id }: { id: string }) {
               {/* Retake buys a new quiz, so the old run has to go with the old
                   questions — otherwise the load effect restores it over the
                   start screen the moment this page is opened again. */}
-              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); clearQuizRun(userId, packId); }}
+              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); clearQuizRun(userId, packId); }}
                 className="btn-ghost px-5 py-2.5 text-sm">
                 {t("quiz.retakeQuiz")}
+              </button>
+              {/* The one number in the app worth showing somebody, and until
+                  this the only way to show it was a screenshot — no name on it
+                  and nowhere for a friend to go. See `shareResult`. */}
+              <button onClick={shareResult}
+                className="btn-ghost px-5 py-2.5 text-sm">
+                {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("quiz.shareResult")}
               </button>
               {/* Into the cards, not onto the pack page. A quiz is the other
                   first-class exit from a brand-new pack — it sits beside
@@ -813,6 +914,11 @@ function QuizScreen({ id }: { id: string }) {
                 {t("pack.startStudying")}
               </Link>
             </div>
+            {shareFailed && (
+              <p role="alert" className="mt-3 text-sm" style={{ color: "#F87171" }}>
+                {t("quiz.shareFailed")}
+              </p>
+            )}
           </div>
         )}
       </main>

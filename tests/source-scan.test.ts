@@ -406,13 +406,15 @@ test("routesOnDisk() lists pages, as the pathnames a browser would ask for", () 
 test("apiRoutes() reaches the nested handlers, not just the top level", () => {
   const paths = apiRoutes().map(([rel]) => rel);
   assert.deepEqual(paths, [...paths].sort());
-  for (const rel of paths) assert.match(rel, /^app\/api\/.+\/route\.ts$/);
+  for (const rel of paths) assert.match(rel, /^app\/api\/.+\/route\.tsx?$/);
   // The ones a flat read of app/api misses: the two that take money and the
-  // one that runs unattended, named in the walker's own docblock.
+  // one that runs unattended, named in the walker's own docblock — and the one
+  // written as .tsx, which a walk for `route.ts` alone steps over.
   for (const nested of [
     "app/api/webhooks/lemonsqueezy/route.ts",
     "app/api/cron/reminders/route.ts",
     "app/api/share/[share_id]/route.ts",
+    "app/api/og/result/route.tsx",
   ]) assert.ok(paths.includes(nested), `${nested} is missing — the walk isn't recursing`);
   assert.ok(paths.length > 20, `only ${paths.length} routes — a rule about routes just narrowed`);
 });

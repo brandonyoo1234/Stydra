@@ -1,12 +1,13 @@
 /**
  * Every API handler names the credential it runs on.
  *
- * Seventeen of this app's twenty-four routes are `requireAuth` and nothing
- * else: a verified Supabase JWT, or a 401. The other seven are reachable
- * without one on purpose — a cron secret, a webhook signature, two opaque URL
- * tokens, the free demo, and the funnel log — and each of those is a
- * different, hand-rolled credential, or in the log's case an argument for why
- * it needs none.
+ * Nineteen of this app's twenty-eight routes are `requireAuth` and nothing
+ * else: a verified Supabase JWT, or a 401. The other nine are reachable
+ * without one on purpose — a cron secret, a webhook signature, a signed
+ * unsubscribe link, two opaque URL tokens, the free demo's two routes, the
+ * funnel log and the quiz result card — and each of those is a different,
+ * hand-rolled credential, or in the log's and the card's case an argument for
+ * why it needs none.
  *
  * That asymmetry is the risk. The authenticated routes look identical to each
  * other, so a new one written by copying a neighbour inherits the check for
@@ -104,6 +105,16 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     // the photo is for.
     credential: "the per-visitor demo quota",
     proof: /claimDemoRead\(/,
+  },
+  "app/api/og/result/route.tsx": {
+    // The quiz result card, fetched by the results screen with no header and
+    // posted to a Story by the student. It needs no credential because it has
+    // nothing to guard: two integers in, clamped, and a picture out — no read,
+    // no write, no model, no secret. The proof is that it stays that way: the
+    // moment this file reaches a database, the network, a provider or the
+    // environment, it is a different route and this entry stops being true.
+    credential: "no credential — draws two clamped integers, and reads and writes nothing",
+    proof: /^(?![\s\S]*(supabase|\bfetch\s*\(|anthropic|process\.env))[\s\S]*resultCardScore\(/,
   },
 };
 

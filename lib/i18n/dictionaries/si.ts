@@ -1222,6 +1222,9 @@ const si: Dictionary = {
     correctLabel: "නිවැරදි: {answer}",
     retakeQuiz: "ප්‍රශ්නාවලිය නැවත කරන්න",
     backToPackBtn: "පැකේජයට ආපසු",
+    shareResult: "ප්‍රතිඵලය බෙදාගන්න",
+    shareText: "මගේම සටහන් වලින් හැදූ ප්‍රශ්නාවලියකින් මට {score}/{total} ලැබුණා. ඔබේ සටහන් වලින් උත්සාහ කරන්න:",
+    shareFailed: "දැන් බෙදාගත නොහැකි විය. මොහොතකින් නැවත උත්සාහ කරන්න.",
   },
   pack: {
     notYoursTitle: "මෙම පැකේජය වෙනත් අයෙකෙක්ගේ ගිණුමට අයත් වේ",

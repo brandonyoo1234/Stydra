@@ -1217,6 +1217,9 @@ const pt: Dictionary = {
     correctLabel: "Correta: {answer}",
     retakeQuiz: "Refazer quiz",
     backToPackBtn: "Voltar ao pacote",
+    shareResult: "Compartilhar resultado",
+    shareText: "Tirei {score}/{total} num quiz feito com minhas próprias anotações. Experimente com as suas:",
+    shareFailed: "Não foi possível compartilhar agora. Tente de novo em instantes.",
   },
   pack: {
     notYoursTitle: "Este pacote pertence à conta de outra pessoa",

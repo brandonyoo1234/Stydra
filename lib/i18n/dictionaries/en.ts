@@ -1539,6 +1539,9 @@ const en = {
     correctLabel: "Correct: {answer}",
     retakeQuiz: "Retake quiz",
     backToPackBtn: "Back to pack",
+    shareResult: "Share result",
+    shareText: "I got {score}/{total} on a quiz made from my own notes. Try it with yours:",
+    shareFailed: "Couldn’t share just now. Try again in a moment.",
   },
   pack: {
     notYoursTitle: "This pack belongs to someone’s account",

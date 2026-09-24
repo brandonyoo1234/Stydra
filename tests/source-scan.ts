@@ -78,11 +78,16 @@ export function routesOnDisk(): string[] {
  * take money and the one that runs unattended. A rule about routes that skips
  * those is a rule that stopped applying the first time someone nested one, and
  * says nothing while it happens.
+ *
+ * `route.tsx` too, for the same reason. A handler that draws an image with JSX
+ * (app/api/og/result) is written as .tsx, and a walk that read only .ts would
+ * leave it outside every guard here — including the one that asks each public
+ * route why it is public.
  */
 export function apiRoutes(): [string, string][] {
   const base = join(ROOT, "app", "api");
   return (readdirSync(base, { recursive: true }) as string[])
-    .filter((rel) => rel.endsWith("route.ts"))
+    .filter((rel) => /(^|[\\/])route\.tsx?$/.test(rel))
     .map((rel) => rel.split(sep).join("/"))
     .sort()
     .map((rel) => [`app/api/${rel}`, src(`app/api/${rel}`)]);

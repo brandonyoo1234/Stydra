@@ -1182,6 +1182,9 @@ const ja: Dictionary = {
     correctLabel: "正解：{answer}",
     retakeQuiz: "クイズをやり直す",
     backToPackBtn: "パックに戻る",
+    shareResult: "結果をシェア",
+    shareText: "自分のノートから作ったクイズで{score}/{total}でした。あなたのノートでも試してみてください：",
+    shareFailed: "今は共有できませんでした。少し待ってもう一度お試しください。",
   },
   pack: {
     notYoursTitle: "このパックは他の人のアカウントのものです",

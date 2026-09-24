@@ -1210,6 +1210,9 @@ const hi: Dictionary = {
     correctLabel: "सही: {answer}",
     retakeQuiz: "क्विज़ फिर से दें",
     backToPackBtn: "पैक पर वापस",
+    shareResult: "नतीजा शेयर करें",
+    shareText: "मेरे अपने नोट्स से बने क्विज़ में मुझे {score}/{total} मिले। अपने नोट्स के साथ आज़माएँ:",
+    shareFailed: "अभी शेयर नहीं हो सका। थोड़ी देर में फिर कोशिश करें।",
   },
   pack: {
     notYoursTitle: "यह पैक किसी और के खाते का है",
