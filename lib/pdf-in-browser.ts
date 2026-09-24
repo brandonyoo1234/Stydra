@@ -49,7 +49,6 @@ export type ExtractedText = { text: string; truncated?: boolean };
  * otherwise download it, including the ones pasting notes.
  */
 export async function readPdfInBrowser(file: File): Promise<ApiResult<ExtractedText>> {
-  const { extractText } = await import("unpdf");
   // The file itself is read outside the catch below: a file that cannot be
   // read at all is not a PDF with no text in it, and it takes the screen's own
   // "couldn't read that file" instead.
@@ -58,12 +57,19 @@ export async function readPdfInBrowser(file: File): Promise<ApiResult<ExtractedT
 
   let text: string;
   try {
+    // Inside the catch, because being fetched on the press means the fetch can
+    // fail — a dropped connection, or a deploy that retired the chunk while the
+    // tab was open. Outside it, that failure escaped to /upload and read as
+    // "couldn't read that file", which is a claim about a file nothing had
+    // looked at yet.
+    const { extractText } = await import("unpdf");
     text = (await extractText(bytes, { mergePages: true })).text.trim();
   } catch {
-    // Encrypted, malformed, or a browser too old for pdf.js. The route would
-    // send this to vision; that needs an upload, and this file is too big for
-    // one — which is a claim about its size, not its contents, so the sentence
-    // is the size one, naming the file and the cap.
+    // Encrypted, malformed, a browser too old for pdf.js, or a pdf.js that
+    // never arrived. The route would send this to vision; that needs an upload,
+    // and this file is too big for one — which is a claim about its size, not
+    // its contents, so the sentence is the size one, naming the file and the
+    // cap.
     return { ok: false, status: 413, error: null, code: "file_too_large", vars: { name: file.name, limit: wire }, body: null };
   }
 

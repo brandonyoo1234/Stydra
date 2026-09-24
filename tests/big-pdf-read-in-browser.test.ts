@@ -34,7 +34,7 @@ import { readPdfInBrowser } from "../lib/pdf-in-browser";
 import { apiErrorMessage } from "../lib/api-response";
 import { translate } from "../lib/i18n";
 import en from "../lib/i18n/dictionaries/en";
-import { block, src } from "./source-scan";
+import { block, blockEnd, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -176,6 +176,45 @@ test("/upload reads a big PDF itself and sends everything else", () => {
 test("pdf.js is loaded on the press, not with the page", () => {
   assert.match(LIB, /await import\("unpdf"\)/, "the browser read no longer loads its parser");
   assert.doesNotMatch(LIB, /from "unpdf"|import "unpdf"/, "unpdf is in /upload's first download for every student");
+});
+
+/**
+ * Loading on the press makes the load a fetch, and a fetch can fail: a dropped
+ * connection, or a deploy that retired the chunk while the tab was open. The
+ * import sat above the try, so that failure left readPdfInBrowser as a throw
+ * and /upload printed "couldn't read that file" about a file nothing had read.
+ * A parser that never arrived is this browser being unable to read the file,
+ * which the catch already answers with the size refusal — so the load has to
+ * be inside the try that catch belongs to. This reads the shape because a
+ * failed dynamic import cannot be staged here: the other tests have already
+ * loaded unpdf into this process, and a second import is answered from cache.
+ */
+test("a parser that fails to download is refused on the file's size, not thrown", () => {
+  const fnAt = LIB.indexOf("export async function readPdfInBrowser(");
+  assert.ok(fnAt >= 0, "readPdfInBrowser moved");
+  const fn = block(LIB, LIB.indexOf("{", fnAt));
+  const load = fn.indexOf('await import("unpdf")');
+  assert.ok(load >= 0, "the browser read no longer loads its parser");
+
+  // The innermost try around the load — the last one opened before it that is
+  // still open at it — because that is the catch a failed load lands in.
+  let open = -1;
+  for (const m of fn.matchAll(/\btry\s*\{/g)) {
+    const at = m.index + m[0].length - 1;
+    if (at < load && blockEnd(fn, at) > load) open = at;
+  }
+  assert.ok(open >= 0, "a parser that fails to download escapes readPdfInBrowser as a throw");
+
+  const rest = fn.slice(blockEnd(fn, open));
+  const head = rest.match(/^\s*catch\s*(?:\([^)]*\)\s*)?\{/);
+  assert.ok(head, "the try around the parser's load has no catch");
+  const handler = block(rest, head[0].length - 1);
+  assert.match(
+    handler,
+    /return \{[^}]*code: "file_too_large", vars: \{ name: file\.name, limit: wire \}/,
+    "a parser that never arrived is answered with something other than the size refusal",
+  );
+  assert.doesNotMatch(handler, /\bthrow\b/, "the catch around the parser's load throws some failures on to /upload");
 });
 
 test("the browser read reaches nothing server-only", () => {

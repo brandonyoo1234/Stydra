@@ -120,7 +120,7 @@ test("every session summary on the sample ends on the way to their own pack", ()
 
   // The paste box, through the same link the page's demo bridge uses, under
   // the copy onboarding already asks the same question with.
-  assert.match(onSample, /^\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{t\("onboarding\.createFirst"\)\}\s*<\/Link>\s*$/,
+  assert.match(onSample, /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{t\("onboarding\.createFirst"\)\}\s*<\/Link>\s*<\/div>\s*$/,
     "the sample's summary no longer leads to /upload");
   assert.doesNotMatch(onSample, /ProOffer|CheckoutLink/, "the sample's summary still sells");
   assert.match(otherwise, /^\s*<ProOffer [^>]*onSeen=\{markOfferSeen\}[^>]*\/>\s*$/,
@@ -137,6 +137,31 @@ test("every session summary on the sample ends on the way to their own pack", ()
   // copy that drifts back to a price on the sample.
   const offers = [...PAGE.matchAll(/\boffer=\{/g)].map((m) => block(PAGE, m.index + "offer=".length));
   assert.deepEqual(new Set(offers), new Set(["{summaryOffer}"]));
+});
+
+test("the sample's way to their own pack sits centred under the summary's buttons", () => {
+  // Both summaries draw the offer in a `text-left` box, which suits the price
+  // — a panel of prose — and put the sample's one inline button flush left
+  // under two centred ones. So the link brings its own row, centred the way
+  // the buttons' row is, and the price's box is left as it is.
+  const summaries = ["StudyMode", "RecallMode"].map((name) => [name, fn(name)] as const);
+  const rows = summaries.map(([name, body]) => {
+    const at = body.indexOf("{offer && ");
+    assert.notEqual(at, -1, `${name}'s summary no longer draws the offer`);
+    // A whole class, so the overlay's own `justify-center-safe` is not a row.
+    const row = [...body.slice(0, at).matchAll(/<div className="((?:[^"]*\s)?justify-center(?:\s[^"]*)?)">/g)].at(-1);
+    assert.ok(row, `${name}'s summary has no centred row of buttons above the offer`);
+    return row[1].split(/\s+/);
+  });
+
+  const [, onSample] = /^const summaryOffer = isSample && isOwner \? \(([\s\S]*?)\) : /.exec(constant("summaryOffer"))!;
+  const wrap = /^\s*<div className="([^"]*)">\s*<Link /.exec(onSample);
+  assert.ok(wrap, "the sample's link sits straight in the summary's left-aligned box");
+  const mine = wrap[1].split(/\s+/);
+  for (const cls of ["flex", "justify-center"]) {
+    assert.ok(mine.includes(cls), `the sample's link is not centred: no \`${cls}\` on its row`);
+    for (const row of rows) assert.ok(row.includes(cls), `the summary's buttons stopped using \`${cls}\`, so the sample's row no longer matches them`);
+  }
 });
 
 test("the price under the sample's cards stays, and does not say it was built at Pro size", () => {

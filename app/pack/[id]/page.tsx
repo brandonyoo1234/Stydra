@@ -2693,11 +2693,18 @@ function PackScreen({ id }: { id: string }) {
    * /try notes when this browser still holds them, and an empty form when it
    * does not. Owner only, as that bridge is: a classmate studying a sample
    * someone shared with them was never sold to here either.
+   *
+   * Centred by its own row, the way the summary's buttons are. Both summaries
+   * draw the offer in a `text-left` box, which is right for the price — a
+   * panel of prose — and left this one button flush left under two centred
+   * ones.
    */
   const summaryOffer = isSample && isOwner ? (
-    <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
-      {t("onboarding.createFirst")}
-    </Link>
+    <div className="flex justify-center">
+      <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
+        {t("onboarding.createFirst")}
+      </Link>
+    </div>
   ) : offersUpgrade ? (
     <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
   ) : null;
