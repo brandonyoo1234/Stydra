@@ -88,9 +88,11 @@ export function getNextReviewDate(
  * What to store and when to show a card again, for a card just graded `ease`.
  *
  * `priorCount` is the card's `review_count` as it stands *before* this rating —
- * 0 for a card being rated for the first time.
+ * 0 for a card being rated for the first time. `currentDue` is its
+ * `next_review`, also as it stands before this rating.
  *
- * Two rules live here, and neither of them survived at the call sites.
+ * Three rules live here. The first two did not survive at the call sites, and
+ * the third is one neither caller ever had.
  *
  * The first is the ladder offset. `getNextReviewDate` counts rungs from 0, but
  * both callers incremented the stored count and passed the new total, so every
@@ -107,6 +109,30 @@ export function getNextReviewDate(
  * count on a lapse is the mechanism that makes an interval mean "how well you
  * know this" instead of "how many times you have seen it".
  *
+ * The third is early review. The pack screen deals the whole deck whether or not
+ * it is due — "Study", "Study again", `?study=1` and Recall all do — and every
+ * success there climbed a rung as though a full interval had gone by. A re-read
+ * ten minutes after the last one is not a spaced recall. Four easy passes in
+ * one evening put a new card thirty days out, the due queue and the home screen
+ * went quiet for a month, and the reminder cron skipped the student for as long:
+ * the students it happened to were the ones who had studied the most.
+ *
+ * So when `currentDue` is still in the future and the card is recalled, the
+ * count stays where it is and the card keeps the earlier of the date it already
+ * had and the one this rating would give from the same rung. An early success
+ * can pull a card in — medium on a card two weeks out brings it to a week — but
+ * never push one further out. A lapse is a lapse whenever it happens: hard still
+ * resets the count and means tomorrow. A card due today or overdue climbs as it
+ * always did, and so does one with no readable date, because that card has
+ * never been scheduled. It also means a card rated hard and then easy in one
+ * sitting comes back tomorrow, not in three days — the easy came before it was
+ * due.
+ *
+ * Only the pack screen passes `currentDue`. components/ReviewSession.tsx deals
+ * due and new cards, where the rule changes nothing, but it also runs
+ * /weak-spots, whose cards were rated hard and are due tomorrow — so wiring it
+ * there changes that screen too, and is its own decision.
+ *
  * `review_count` is never shown to anyone, so it is free to mean precisely what
  * the scheduler needs it to mean: consecutive successful recalls. Rows written
  * before this fix carry inflated counts and will read as further along the
@@ -121,11 +147,19 @@ export function gradeCard(
   ease: Ease,
   priorCount: number,
   now: Date = new Date(),
-  examDate?: string | null
+  examDate?: string | null,
+  currentDue?: string | null,
 ): { reviewCount: number; nextReview: string } {
+  const scheduled = getNextReviewDate(ease, priorCount, now, examDate);
+  // Through `dayKey`, so a timestamp in the column reads as its day and an
+  // unreadable one as no date at all.
+  const due = dayKey(currentDue);
+  if (ease !== "hard" && due !== "" && due > localDateKey(now)) {
+    return { reviewCount: priorCount, nextReview: scheduled < due ? scheduled : due };
+  }
   return {
     reviewCount: ease === "hard" ? 0 : priorCount + 1,
-    nextReview: getNextReviewDate(ease, priorCount, now, examDate),
+    nextReview: scheduled,
   };
 }
 

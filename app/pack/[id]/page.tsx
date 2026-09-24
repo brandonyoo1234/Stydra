@@ -1923,8 +1923,14 @@ function PackScreen({ id }: { id: string }) {
     // `examDate` only ever shortens the interval (`clampToExam`), so a pack
     // with no date set, or one whose exam read failed and left it null, is
     // scheduled exactly as before.
+    //
+    // The card's own due date goes in too, because this screen deals cards
+    // that aren't due — "Study", "Study again", `?study=1` and Recall all deal
+    // the whole deck — and a success before the date is not a spaced recall.
+    // `gradeCard` holds such a card on its rung instead of climbing it. Read
+    // through `dayKey`, like every other stored day on this screen.
     const { reviewCount, nextReview } = gradeCard(
-      ease, existing?.review_count ?? 0, new Date(), examDate,
+      ease, existing?.review_count ?? 0, new Date(), examDate, dayKey(existing?.next_review),
     );
 
     // The rating is applied to local state either way — interrupting a study

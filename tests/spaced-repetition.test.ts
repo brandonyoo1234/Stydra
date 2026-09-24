@@ -16,6 +16,8 @@ import {
   clampToExam,
   EASES,
 } from "../lib/spaced-repetition";
+import { closeParen, skipString, src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 /** A Date at a given LOCAL wall-clock time, whatever the host timezone is. */
 function at(y: number, m: number, d: number, h = 12, min = 0): Date {
@@ -250,4 +252,97 @@ test("the clamp counts local calendar days across a DST boundary", () => {
   assert.equal(getNextReviewDate("easy", 3, at(2026, 3, 7, 12), "2026-03-15"), "2026-03-11");
   assert.equal(clampToExam(30, "2026-11-08", at(2026, 10, 31, 12)), 4);
   assert.equal(getNextReviewDate("easy", 3, at(2026, 10, 31, 12), "2026-11-08"), "2026-11-04");
+});
+
+/**
+ * Early review. The pack screen deals the whole deck whether or not it is due,
+ * and every success there used to climb a rung — four easy passes in one
+ * evening put a new card thirty days out, and the whole pack went quiet for a
+ * month. `currentDue` is the card's date before this rating; while it is still
+ * in the future, a success holds the card on its rung and can only keep or
+ * shorten the date it already had.
+ */
+const EVENING = at(2026, 7, 1, 20);
+
+test("a card studied again before it is due stays on its rung and keeps its date", () => {
+  // Rung 1, back on the 4th. Ten minutes later "Study again" deals it again.
+  assert.deepEqual(gradeCard("easy", 1, EVENING, null, "2026-07-04"), { reviewCount: 1, nextReview: "2026-07-04" });
+
+  // The evening from the finding, end to end: a new card and four easy passes.
+  // It went 3, 7, 14 then 30 days out; now the first pass sets the date and
+  // the other three leave it alone.
+  let card = gradeCard("easy", 0, EVENING);
+  for (let pass = 0; pass < 3; pass++) {
+    card = gradeCard("easy", card.reviewCount, EVENING, null, card.nextReview);
+  }
+  assert.deepEqual(card, { reviewCount: 1, nextReview: "2026-07-04" });
+
+  // The column may answer with a timestamp. The same day is the same card.
+  assert.deepEqual(
+    gradeCard("easy", 1, EVENING, null, "2026-07-04T00:00:00+00:00"),
+    { reviewCount: 1, nextReview: "2026-07-04" },
+  );
+});
+
+test("an early rating can pull a card in, and never pushes it further out", () => {
+  // Two weeks out on rung 2, rated medium today. Rung 2's medium interval is a
+  // week, and a week is sooner, so the card comes in.
+  assert.deepEqual(gradeCard("medium", 2, EVENING, null, "2026-07-15"), { reviewCount: 2, nextReview: "2026-07-08" });
+  // An exam still clamps, from the same rung: 7 days out halves to 3.
+  assert.deepEqual(gradeCard("easy", 3, EVENING, "2026-07-08", "2026-07-20"), { reviewCount: 3, nextReview: "2026-07-04" });
+});
+
+test("a lapse is a lapse whenever it happens", () => {
+  // Hard before the date still resets the count and means tomorrow.
+  assert.deepEqual(gradeCard("hard", 3, EVENING, null, "2026-07-20"), { reviewCount: 0, nextReview: "2026-07-02" });
+  // And a card got right straight after it was missed, in the same sitting, is
+  // not due until tomorrow — so it stays there instead of going three days out.
+  assert.deepEqual(gradeCard("easy", 0, EVENING, null, "2026-07-02"), { reviewCount: 0, nextReview: "2026-07-02" });
+});
+
+test("a card due today, overdue or never scheduled climbs as it always did", () => {
+  for (const currentDue of ["2026-07-01", "2026-06-20", "2026-07-01T00:00:00+00:00", null, undefined, "", "not a date"]) {
+    assert.deepEqual(
+      gradeCard("easy", 1, EVENING, null, currentDue), { reviewCount: 2, nextReview: "2026-07-08" },
+      `a card with next_review ${String(currentDue)} is due, and a success climbs a rung`,
+    );
+  }
+});
+
+/** One call's arguments, split on the commas that are not inside something. */
+function topLevelArgs(inner: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
+    if (c === '"' || c === "'" || c === "`") { i = skipString(inner, i); continue; }
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === "," && depth === 0) { out.push(inner.slice(start, i)); start = i + 1; }
+  }
+  out.push(inner.slice(start));
+  // A trailing comma before the `)` is punctuation, not an empty argument.
+  const args = out.map((a) => a.trim());
+  if (args.length > 1 && args[args.length - 1] === "") args.pop();
+  return args;
+}
+
+test("the pack screen hands gradeCard the date the card already has", () => {
+  // The rule above only runs when a caller passes the date, and the pack screen
+  // is where not-due cards get dealt. Read without comments, so a call left in
+  // a comment can't answer for the one that runs.
+  const code = withoutComments(src("app/pack/[id]/page.tsx"));
+  const calls = [...code.matchAll(/\bgradeCard\(/g)];
+  assert.ok(calls.length > 0, "no gradeCard call on the pack screen — has rating moved?");
+  for (const m of calls) {
+    const open = m.index + m[0].length - 1;
+    const args = topLevelArgs(code.slice(open + 1, closeParen(code, open) - 1));
+    assert.equal(args[1], "existing?.review_count ?? 0",
+      "the count is read from the card's own progress row");
+    assert.equal(args[4], "dayKey(existing?.next_review)",
+      "the same row's next_review is the fifth argument, or a card studied before it is due climbs the ladder");
+  }
+  assert.match(code, /const existing = progressForCard\(cardProgress, cardIndex\);/,
+    "`existing` is the rated card's own row");
 });
