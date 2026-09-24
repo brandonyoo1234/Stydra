@@ -801,7 +801,7 @@ const en = {
     joining: "Joining…",
     joinPack: "Join pack",
     joinFree: "Create a free account",
-    redirectNote: "You’ll come straight back to this pack once you’re in",
+    redirectNote: "You’ll come straight back to this invite",
   },
   // Public shared-pack page (/share/[share_id]) — reached by people who may
   // never have seen Stydra, so it carries its own conversion copy.

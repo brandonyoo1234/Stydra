@@ -575,7 +575,7 @@ const zh: Dictionary = {
     joining: "加入中…",
     joinPack: "加入学习包",
     joinFree: "创建免费账户",
-    redirectNote: "完成后会直接回到这个学习包",
+    redirectNote: "完成后会直接回到这个邀请",
   },
   share: {
     signUpFree: "免费注册",

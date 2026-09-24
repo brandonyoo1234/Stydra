@@ -601,7 +601,7 @@ const hi: Dictionary = {
     joining: "शामिल हो रहे हैं…",
     joinPack: "पैक में शामिल हों",
     joinFree: "मुफ़्त खाता बनाएँ",
-    redirectNote: "खाता बनते ही आप सीधे इसी पैक पर लौट आएँगे",
+    redirectNote: "आप सीधे इसी न्योते पर लौट आएँगे",
   },
   share: {
     signUpFree: "मुफ़्त साइन अप करें",

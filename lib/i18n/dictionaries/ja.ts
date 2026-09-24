@@ -576,7 +576,7 @@ const ja: Dictionary = {
     joining: "参加中…",
     joinPack: "パックに参加",
     joinFree: "無料アカウントを作成",
-    redirectNote: "登録が終わると、このパックにそのまま戻ります",
+    redirectNote: "登録が終わると、この招待にそのまま戻ります",
   },
   share: {
     signUpFree: "無料で登録",

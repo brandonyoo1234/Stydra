@@ -22,6 +22,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import en from "../lib/i18n/dictionaries/en";
 import { publicModules } from "./source-scan";
 
 /**
@@ -173,4 +174,33 @@ test("the shared pack sends the classmate back to the pack", () => {
     "one of the ways off this page names its own destination again",
   );
   assert.match(source, /href=\{signedIn \? "\/dashboard" : signUpHref\}/, "the nav's button dropped the pack again");
+});
+
+test("the invite promises the return it actually makes", () => {
+  const source = publicModules().get("app/invite/[token]/page.tsx");
+  assert.ok(source, "the invite is no longer reachable by a signed-out reader");
+
+  // Where the signup link puts them: back on the invite, which is the right
+  // destination — `/pack/<id>` would be a locked pack for somebody who has
+  // still not joined it.
+  const back = /signupPath\(`\/(\w+)\/\$\{encodeURIComponent\(token\)\}`\)/.exec(source);
+  assert.ok(back, "the invite's signup link no longer carries a destination this test can read");
+  assert.equal(back[1], "invite", "the signup link sends the reader somewhere other than back here");
+
+  // And there is a press waiting for them when they land. Joining is a POST
+  // and this screen never makes it on its own — see the note on `joinPack`
+  // about the app claiming things the reader pressed nothing to say.
+  assert.match(source, /onClick=\{joinPack\}/, "the invite joins without being pressed");
+
+  // So the sentence under the link may not say the pack. It did: "You'll come
+  // straight back to this pack once you're in" — and what arrives is this
+  // screen again, with a Join button on it. A promise of the pack is a promise
+  // the machinery above does not keep, and the reader who reads it as done is
+  // the one who closes the tab on the last press of the whole invite funnel.
+  assert.doesNotMatch(
+    en.invite.redirectNote,
+    /\bpacks?\b/i,
+    `the return note promises the pack: "${en.invite.redirectNote}"`,
+  );
+  assert.match(en.invite.redirectNote, /\binvite\b/i, "the return note doesn't say where it lands");
 });

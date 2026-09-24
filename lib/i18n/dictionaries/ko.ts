@@ -659,7 +659,7 @@ const ko: Dictionary = {
     joining: "참여하는 중…",
     joinPack: "팩 참여하기",
     joinFree: "무료 계정 만들기",
-    redirectNote: "가입이 끝나면 바로 이 팩으로 돌아옵니다",
+    redirectNote: "가입이 끝나면 바로 이 초대로 돌아옵니다",
   },
   // Public shared-pack page (/share/[share_id]) — reached by people who may
   // never have seen Stydra, so it carries its own conversion copy.

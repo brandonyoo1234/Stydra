@@ -604,7 +604,7 @@ const fr: Dictionary = {
     joining: "Adhésion…",
     joinPack: "Rejoindre le paquet",
     joinFree: "Créer un compte gratuit",
-    redirectNote: "Vous reviendrez directement sur ce paquet une fois à l’intérieur",
+    redirectNote: "Vous reviendrez directement à cette invitation",
   },
   share: {
     signUpFree: "Inscription gratuite",
