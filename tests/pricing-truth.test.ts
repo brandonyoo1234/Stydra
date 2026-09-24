@@ -494,19 +494,33 @@ test("a card is locked only if the page it opens locks too", () => {
 });
 
 test("nothing claims a speed the plans cannot deliver", () => {
-  // Every AI route spells its model as a bare string literal — eleven of them,
-  // one line each. A model chosen by plan cannot be a literal, so this is a
-  // cheap, exact reading of "the route knows who is asking". Priority, faster
-  // generation and a shorter queue all need at least that much.
+  // Every AI route names its model as a string literal or as one of the two
+  // shared constants in lib/ai-error.ts, which are literals themselves — so
+  // every plan gets the same model. A model chosen by plan could be neither,
+  // so this is a cheap, exact reading of "the route knows who is asking".
+  // Priority, faster generation and a shorter queue all need at least that much.
+  //
+  // It used to accept only a literal written at the call. When the routes moved
+  // to the constants, `AI_MODEL` read as a model chosen per plan, and the check
+  // skipped every claim below it: "priority AI" sat in two upgrade lines in all
+  // ten languages while this passed.
   //
   // "Priority support" is left alone deliberately: it is a promise about a human
   // answering email, and no test here can check it.
+  const shared = ["AI_MODEL", "AI_GENERATE_MODEL"];
+  const models = withoutComments(src("lib/ai-error.ts"));
+  for (const name of shared) {
+    assert.match(models, new RegExp(`export const ${name} = "[^"]+";`), `${name} is no longer one model for everyone`);
+  }
   const perPlanModel = apiRoutes().some(([, raw]) =>
-    [...withoutComments(raw).matchAll(/model:\s*(\S)/g)].some((m) => m[1] !== '"'),
+    [...withoutComments(raw).matchAll(/model:\s*([^\s,}]+)/g)]
+      .some((m) => !m[1].startsWith('"') && !shared.includes(m[1])),
   );
   const speed = /(priorit|fastest|faster|queue|instant)\w*[^\n]*\b(ai|generat|process|render|pack)/;
-  const claims = englishBullets()
-    .split("\n")
+  // The table, and the two lines that sell the plan outside it: the upgrade
+  // box in Settings and the one on the profile.
+  const upsell = [en.settings.upgradeBlurb, en.profile.upgradePlanSub].map((s) => s.toLowerCase());
+  const claims = [...englishBullets().split("\n"), ...upsell]
     .filter((b) => speed.test(b) || /\b(ai|generat)\w*[^\n]*(priorit|fastest|faster|queue)/.test(b));
   assert.deepEqual(
     perPlanModel ? [] : claims,
