@@ -94,7 +94,21 @@ function shownLink(url: string): string {
  */
 export type BrowserHintVariant = "full" | "line" | "return";
 
-export function BrowserHint({ variant = "full" }: { variant?: BrowserHintVariant } = {}) {
+export function BrowserHint({
+  variant = "full",
+  embedded = false,
+}: {
+  variant?: BrowserHintVariant;
+  /**
+   * Drawn as one section of a box somebody else already drew, rather than as
+   * a panel of its own. The end-of-session block (components/SessionNextSteps)
+   * is the case: it is a bordered box, and the strip dropped into it as-is
+   * would be a second bordered box inside the first with a page's worth of
+   * margin under it — the one thing globals.css says a panel never is. The
+   * words are the same either way; only the frame changes.
+   */
+  embedded?: boolean;
+} = {}) {
   const { t, locale } = useI18n();
   const inApp = useInAppBrowser();
   const [dismissed, setDismissed] = useState(false);
@@ -159,8 +173,12 @@ export function BrowserHint({ variant = "full" }: { variant?: BrowserHintVariant
       role="region"
       aria-label={heading}
       // Margin follows the placement, which follows the variant: the panel
-      // sits above what the page is for, the line sits below it.
-      className={`panel mx-auto ${detailed ? "mb-4" : "mt-8"} max-w-3xl px-4 py-3`}
+      // sits above what the page is for, the line sits below it. Embedded, it
+      // takes the host box's rhythm instead — the same top margin as the rows
+      // around it and a hairline over it, which is how `.rows` separates like
+      // things without boxing them.
+      className={embedded ? "mt-3 pt-3" : `panel mx-auto ${detailed ? "mb-4" : "mt-8"} max-w-3xl px-4 py-3`}
+      style={embedded ? { borderTop: `1px solid ${S.border}` } : undefined}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">

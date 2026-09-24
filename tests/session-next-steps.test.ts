@@ -19,6 +19,10 @@ import { join } from "node:path";
 import { nextReview } from "../lib/next-review";
 import { googleCalendarUrl } from "../lib/calendar-link";
 import { dayAfterKey } from "../lib/dates";
+import { isIOSAgent } from "../lib/install-boot";
+import { isInAppBrowser } from "../lib/webview";
+import { block, blockEnd, closeParen, src, tag } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
 const BLOCK = readFileSync(join(import.meta.dirname, "../components/SessionNextSteps.tsx"), "utf8");
@@ -226,4 +230,117 @@ test("the pack screen asks for an exam date above the cards, once", () => {
   // And the section it came out of is about a date that exists now: a heading
   // and a blurb over an empty space is not a second place to ask.
   assert.match(PAGE, /\{!editMode && examDate && \(/, "the study plan section draws with no date");
+});
+
+// ── inside an app's browser ───────────────────────────────────────────
+//
+// Three quarters of paid traffic reads this block inside Instagram's browser.
+// It used to end there on "Tap Share, then Add to Home Screen" — an item that
+// share sheet does not have — while the sentence that is true there, how to
+// get back to this account from a real browser, was written, translated, and
+// mounted only on a home screen a finished session never reaches.
+
+const CODE = withoutComments(BLOCK);
+const HINT = withoutComments(src("components/BrowserHint.tsx"));
+
+const SAFARI_IOS =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+
+/** iPhones in the browsers a Meta or TikTok advert opens — the same strings tests/webview.test.ts reads. */
+const IN_APP_IOS: [string, string][] = [
+  ["Instagram",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 331.0.0.36.90 (iPhone14,5; iOS 17_5; en_US)"],
+  ["Facebook",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/468.0.0.47.107;FBBV/604613559;FBDV/iPhone14,5]"],
+  ["Threads",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Barcelona 331.0.0.36.90 (iPhone14,5; iOS 17_5; en_US; en; scale=3.00; 1170x2532; 592958734)"],
+  ["TikTok",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_35.0.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/en Region/US isDarkMode/0 WKWebView/1 RevealType/Dialog BytedanceWebview/d8a21c6"],
+];
+
+/**
+ * The iOS line's initializer, lifted out of the component and run, so the
+ * question it asks is answered rather than restated. `new Function` parses
+ * JavaScript, so the one cast comes out; the detectors handed in are the
+ * real ones, and a rewrite that moves the question somewhere this cannot
+ * find fails here rather than passing by not looking.
+ */
+function iosHintFor(userAgent: string, standalone = false): boolean {
+  const at = CODE.indexOf("const [iosHint] = useState(");
+  assert.ok(at >= 0, "the iOS line no longer decides itself in a lazy initializer");
+  const open = at + "const [iosHint] = useState".length;
+  const init = CODE.slice(open + 1, closeParen(CODE, open) - 1)
+    .replace(" as unknown as { standalone?: boolean }", "")
+    .replace(/,\s*$/, "");
+  return new Function("navigator", "window", "isIOSAgent", "isInAppBrowser", `return (${init})();`)(
+    { userAgent, standalone },
+    { matchMedia: () => ({ matches: false }) },
+    isIOSAgent,
+    isInAppBrowser,
+  ) as boolean;
+}
+
+test("the install line is never offered inside an app's browser", () => {
+  // The control first: in Safari it is still the one true thing to say, and
+  // an installed app is not told to install itself.
+  assert.equal(iosHintFor(SAFARI_IOS), true, "Safari on an iPhone lost the install line");
+  assert.equal(iosHintFor(SAFARI_IOS, true), false, "the installed app is told to install itself");
+  for (const [name, ua] of IN_APP_IOS) {
+    assert.equal(isIOSAgent(ua), true, `the ${name} fixture is not an iPhone, so it proves nothing`);
+    assert.equal(
+      iosHintFor(ua), false,
+      `${name}'s browser is told to "Add to Home Screen", which its share sheet does not have`,
+    );
+  }
+  // And the sentence is printed from behind that answer and nowhere else.
+  const gate = CODE.indexOf("{iosHint && (");
+  assert.ok(gate >= 0, "the iOS line is no longer drawn on iosHint");
+  assert.equal(CODE.split('t("pwa.iosHint")').length, 2, "the iOS line is printed more than once");
+  assert.ok(block(CODE, gate).includes('t("pwa.iosHint")'), "the iOS line is printed outside its gate");
+});
+
+test("an app's browser is told the way back instead, inside the block", () => {
+  assert.match(CODE, /import \{ BrowserHint \} from "@\/components\/BrowserHint";/);
+  const at = CODE.indexOf("<BrowserHint");
+  assert.ok(at >= 0, "the end of a session says nothing that works to a student inside Instagram");
+  const hint = tag(CODE, at);
+  assert.match(
+    hint, /\bvariant="return"/,
+    "the strip for somebody who has an account, with its own dismissal, is the one this screen needs",
+  );
+  assert.match(hint, /\bembedded\b/, "the strip draws a panel inside this block's box");
+  // Unconditional. It returns null outside an app's browser on its own, and a
+  // condition in front of it is a second opinion that can only disagree —
+  // `iosHint &&` there would be false in exactly the browsers it is for.
+  assert.doesNotMatch(CODE, /(&&|\?|\|\|)\s*\(?\s*<BrowserHint/, "the way back is drawn behind a condition");
+  // In the iOS line's place: after it, not inside it.
+  assert.ok(at > blockEnd(CODE, CODE.indexOf("{iosHint && (")), "the way back sits inside the iOS line's gate");
+});
+
+test("embedded, the strip is a section of the box, and every other page keeps its frame", () => {
+  // globals.css: "Never a panel inside a panel." The frame is read out of the
+  // region's className and run for every combination the component can reach.
+  const region = tag(HINT, HINT.lastIndexOf("<div", HINT.indexOf('role="region"')));
+  const attr = region.indexOf("className={");
+  assert.ok(attr >= 0, "the strip's frame is no longer one className expression");
+  const expr = block(region, attr + "className=".length).slice(1, -1);
+  const frame = new Function("embedded", "detailed", `return (${expr});`) as
+    (embedded: boolean, detailed: boolean) => string;
+
+  for (const detailed of [true, false]) {
+    const classes = frame(true, detailed).split(/\s+/);
+    assert.ok(!classes.includes("panel"), "embedded, the strip draws a second box inside the first");
+    for (const layout of ["mx-auto", "mb-4", "mt-8", "max-w-3xl"]) {
+      assert.ok(!classes.includes(layout), `embedded, the strip still lays itself out as a page (${layout})`);
+    }
+  }
+  // The four pages that drew it before draw exactly what they drew.
+  assert.equal(frame(false, true), "panel mx-auto mb-4 max-w-3xl px-4 py-3");
+  assert.equal(frame(false, false), "panel mx-auto mt-8 max-w-3xl px-4 py-3");
+  for (const page of ["app/signed-in-home.tsx", "app/auth/page.tsx", "app/try/page.tsx", "app/voice-tutor/page.tsx"]) {
+    const source = withoutComments(src(page));
+    const tagAt = source.indexOf("<BrowserHint");
+    assert.ok(tagAt >= 0, `${page} no longer draws the strip`);
+    assert.doesNotMatch(tag(source, tagAt), /\bembedded\b/, `${page} changed frame`);
+  }
 });

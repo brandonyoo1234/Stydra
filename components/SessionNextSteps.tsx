@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
+import { BrowserHint } from "@/components/BrowserHint";
 import { Icon } from "@/components/Icon";
 import { NewTabLink } from "@/components/NewTabLink";
 import { PushAsk } from "@/components/PushAsk";
@@ -10,6 +11,7 @@ import { googleCalendarUrl } from "@/lib/calendar-link";
 import { isIOSAgent } from "@/lib/install-boot";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
+import { isInAppBrowser } from "@/lib/webview";
 
 /**
  * The end of a session, and how the student hears about the next one.
@@ -64,13 +66,18 @@ export function SessionNextSteps({
   const [saving, setSaving] = useState(false);
   // A lazy initializer rather than an effect: this block only ever exists after
   // a student has finished a session in the browser, so there is no server
-  // render of it to disagree with. The two questions are InstallPrompt's, and
+  // render of it to disagree with. The questions are InstallPrompt's, and
   // asked for the same reason — the hint is useless to somebody who already
-  // installed the app, and untrue for everyone not on iOS.
+  // installed the app, and untrue for everyone not on iOS. The in-app browser
+  // is canOfferInstall's (lib/install-boot.ts), asked of the same detector:
+  // the share sheet inside Instagram or TikTok has no "Add to Home Screen", so
+  // the sentence was an instruction nobody could follow, read by three
+  // quarters of paid traffic. What is true there is at the bottom of this block.
   const [iosHint] = useState(
     () =>
       typeof navigator !== "undefined" &&
       isIOSAgent(navigator.userAgent) &&
+      !isInAppBrowser(navigator.userAgent) &&
       !(
         window.matchMedia("(display-mode: standalone)").matches ||
         (navigator as unknown as { standalone?: boolean }).standalone === true
@@ -186,6 +193,19 @@ export function SessionNextSteps({
           {t("pwa.getTheApp")} — {t("pwa.iosHint")}
         </p>
       )}
+
+      {/* The in-app browser's half of the line above, and never drawn with it:
+          both ask lib/webview.ts, so wherever this one draws, that one has
+          already said no.
+          An account made inside Instagram has a session that lives in
+          Instagram's cookie jar, and nothing else on this screen reaches it —
+          PushAsk draws nothing without a Push API, and the calendar links open
+          Google where Google signs nobody in. A finished session's Done stays
+          on the pack page, so for an advert's student this is the last screen
+          of the day, and the home screen that says this is never reached.
+          Unconditional because it decides for itself; embedded because this
+          block is already a box, and a panel inside it would be a second one. */}
+      <BrowserHint variant="return" embedded />
     </div>
   );
 }
