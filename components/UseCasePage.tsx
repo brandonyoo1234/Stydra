@@ -215,6 +215,16 @@ export type UseCaseContent = {
    * and cannot invent a destination.
    */
   heroLabel?: string;
+  /**
+   * What the second button says, when the mode's own label undersells it.
+   *
+   * The same miss as `heroLabel`, on the other button. "Or paste text, no
+   * account" is true of every page that leads with the signup, but beside a
+   * primary about photographing a page it reads as "a photo needs the account"
+   * — and the demo reads a photographed page with none. Same rule too: the
+   * href stays derived from `input`, so this can only restate what's behind it.
+   */
+  secondaryLabel?: string;
   /** Small line above the H1. */
   eyebrow: string;
   h1: string;
@@ -311,6 +321,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
   const c = content;
   const hero = HERO[c.input];
   const primaryLabel = c.heroLabel ?? hero.primary.label;
+  const secondaryLabel = c.secondaryLabel ?? hero.secondary.label;
   return (
     <div style={{ background: S.bg, color: S.text, minHeight: "100vh" }}>
       {/* Escaping `<` guards against HTML injection if copy ever contains
@@ -349,7 +360,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
               href={hero.secondary.href}
               className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base no-underline"
             >
-              {hero.secondary.label}
+              {secondaryLabel}
             </Link>
           </div>
           <p className="mt-4 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -471,7 +482,7 @@ export default function UseCasePage({ content }: { content: UseCaseContent }) {
               href={hero.secondary.href}
               className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base no-underline"
             >
-              {hero.secondary.label}
+              {secondaryLabel}
             </Link>
           </div>
           <p className="mt-4 text-sm" style={{ color: S.muted }}>

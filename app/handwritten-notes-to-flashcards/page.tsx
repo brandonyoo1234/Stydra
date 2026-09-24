@@ -41,6 +41,10 @@ const content: UseCaseContent = {
   // the button changes. See `heroLabel` in components/UseCasePage.tsx.
   input: "pdf",
   heroLabel: "Photograph a page — it’s free",
+  // The demo reads a photographed page too, and "Or paste text" beside a
+  // button about photographs read as "photos need the account". They don't,
+  // for one page. See `secondaryLabel` in components/UseCasePage.tsx.
+  secondaryLabel: "Or try a page in the demo, no account",
   eyebrow: "Handwritten notes to flashcards",
   h1: "Turn your handwritten notes into flashcards",
   intro:
@@ -92,7 +96,7 @@ const content: UseCaseContent = {
     },
     {
       q: "Do I need an account?",
-      a: "For photos, yes — a free one, no credit card, three packs a month. The demo needs no account but takes pasted text only, so it can show you the quality of the cards, not the reading of the page.",
+      a: "Not to find out whether it reads your handwriting. The full demo takes one photo of a page with no account: it reads the page into text you can check and correct, then writes cards from it. Photographing up to five pages into a whole pack, with the study guide and quiz, takes a free account — no credit card, three packs a month.",
     },
     {
       q: "Does it work on a phone?",
@@ -101,7 +105,7 @@ const content: UseCaseContent = {
   ],
   cta: {
     heading: "Photograph one page and see",
-    body: "One page is enough to tell you whether it reads your handwriting. A free account, no card, and about a minute.",
+    body: "One page is enough to tell you whether it reads your handwriting, and the full demo reads one without an account, in about a minute. The rest of the notebook goes in five pages at a time on a free account, no card.",
   },
   demo: {
     heading: "Try it on a section you can type out",

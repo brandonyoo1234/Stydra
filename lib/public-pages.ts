@@ -84,7 +84,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
   { path: "/pdf-to-flashcards", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/youtube-to-notes", updated: "2026-07-28", changeFrequency: "monthly", priority: 0.8 },
   { path: "/powerpoint-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
-  { path: "/handwritten-notes-to-flashcards", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/handwritten-notes-to-flashcards", updated: "2026-09-24", changeFrequency: "monthly", priority: 0.8 },
   { path: "/vs/turbolearn", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/anki", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
   { path: "/vs/solvely", updated: "2026-08-31", changeFrequency: "monthly", priority: 0.7 },
