@@ -116,6 +116,9 @@ const FIELDS: Record<string, Kind> = {
   // there is nothing for a hint to say.
   "pack-share-link": "untyped",
   "pack-invite-link": "untyped",
+  // The same again for the "Invite a classmate" link on /friends and
+  // /leaderboard — components/InviteClassmate.tsx.
+  "friend-invite-link": "untyped",
 };
 
 /** The values `enterKeyHint` actually accepts. A typo here is silently ignored. */

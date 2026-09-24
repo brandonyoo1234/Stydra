@@ -1050,6 +1050,9 @@ const fr: Dictionary = {
     addFriend: "Ajouter un ami",
     searchFailed: "Impossible d’effectuer cette recherche. Réessayez dans un instant.",
     noResults: "Personne trouvé avec ce nom d’utilisateur.",
+    invite: "Inviter un camarade",
+    inviteText: "Je transforme mes notes en cartes de révision avec Stydra. Il suffit de coller ses notes pour essayer — sans compte.",
+    inviteCopied: "Invitation copiée — collez-la dans une conversation",
   },
   profile: {
     settings: "⚙️ Paramètres",

@@ -1139,6 +1139,9 @@ const ko: Dictionary = {
     addFriend: "친구 추가",
     searchFailed: "검색을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     noResults: "그 사용자 이름을 가진 사람이 없습니다.",
+    invite: "반 친구 초대하기",
+    inviteText: "Stydra로 필기를 플래시카드로 만들고 있어요. 필기를 붙여 넣기만 하면 가입 없이 써 볼 수 있어요.",
+    inviteCopied: "초대 문구를 복사했습니다 — 채팅에 붙여 넣으세요",
   },
   profile: {
     settings: "⚙️ 설정",

@@ -1016,6 +1016,9 @@ const zh: Dictionary = {
     addFriend: "添加好友",
     searchFailed: "无法完成搜索，请稍后再试。",
     noResults: "没有找到使用该用户名的人。",
+    invite: "邀请同学",
+    inviteText: "我在用 Stydra 把笔记变成抽认卡。粘贴你的笔记就能试试——无需账号。",
+    inviteCopied: "邀请已复制——粘贴到聊天中发给对方",
   },
   profile: {
     settings: "⚙️ 设置",

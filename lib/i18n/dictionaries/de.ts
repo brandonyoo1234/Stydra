@@ -1049,6 +1049,9 @@ const de: Dictionary = {
     addFriend: "Freund hinzufügen",
     searchFailed: "Die Suche konnte nicht ausgeführt werden. Versuch es gleich noch einmal.",
     noResults: "Niemand mit diesem Benutzernamen gefunden.",
+    invite: "Mitschüler einladen",
+    inviteText: "Ich mache mit Stydra aus meinen Notizen Karteikarten. Füg deine ein und probier’s aus — ohne Konto.",
+    inviteCopied: "Einladung kopiert — füg sie in einen Chat ein",
   },
   profile: {
     settings: "⚙️ Einstellungen",

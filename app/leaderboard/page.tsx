@@ -16,6 +16,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { levelStanding, levelName, xpFromCards } from "@/lib/gamification";
 import { rankByScore, type Standing } from "@/lib/leaderboard";
 import { Icon } from "@/components/Icon";
+import { InviteClassmate } from "@/components/InviteClassmate";
 
 type LeaderboardEntry = {
   user_id: string;
@@ -191,11 +192,17 @@ export default function LeaderboardPage() {
             <p className="mt-2 text-sm" style={{ color: S.prose }}>
               {t("leaderboard.noFriendsSub")}
             </p>
-            <Link href="/friends"
-              className="btn-glow mt-6 inline-flex text-sm px-4 py-2"
-              >
-              {t("leaderboard.findFriends")}
-            </Link>
+            {/* The first dead end of the loop: Find friends leads to a search
+                that only finds people who already have an account. See
+                lib/friend-invite.ts. */}
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/friends"
+                className="btn-glow inline-flex text-sm px-4 py-2"
+                >
+                {t("leaderboard.findFriends")}
+              </Link>
+              <InviteClassmate />
+            </div>
           </div>
         )}
 

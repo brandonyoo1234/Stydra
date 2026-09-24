@@ -2216,7 +2216,7 @@ asked:
 
 Every string in the app is translated in every locale (si, es, fr, pt, de, hi, zh,
 ja, ko), not just falling back to English. Korean was added last and is the tenth.
-A parity check confirms 1,535/1,535 keys present in each, with `{n}`/`{count}`
+A parity check confirms 1,538/1,538 keys present in each, with `{n}`/`{count}`
 placeholders intact — and it runs in `npm test`, so a key added to English in one
 locale and forgotten in the other nine fails the build rather than shipping.
 

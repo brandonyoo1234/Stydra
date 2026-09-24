@@ -1018,6 +1018,9 @@ const ja: Dictionary = {
     addFriend: "友達を追加",
     searchFailed: "検索できませんでした。少し時間をおいて試してください。",
     noResults: "そのユーザー名の人は見つかりませんでした。",
+    invite: "クラスメイトを招待",
+    inviteText: "Stydraでノートをフラッシュカードにしています。ノートを貼り付けるだけで試せます——アカウント不要です。",
+    inviteCopied: "招待をコピーしました — チャットに貼り付けてください",
   },
   profile: {
     settings: "⚙️ 設定",

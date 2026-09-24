@@ -20,6 +20,7 @@ import { isSubmitEnter } from "@/lib/keyboard";
 import { answerFor, type SearchAnswer } from "@/lib/search-answer";
 import { planUserSearch } from "@/lib/user-search";
 import { Icon } from "@/components/Icon";
+import { InviteClassmate } from "@/components/InviteClassmate";
 
 const LINE = `1px solid ${S.border}`;
 
@@ -520,9 +521,16 @@ export default function FriendsPage() {
                 {friends !== null && acceptedFriends.length === 0 ? (
                   <div className="mt-10">
                     <p className="max-w-[var(--measure)] text-base" style={{ color: S.prose }}>{t("friends.noFriends")}</p>
-                    <button onClick={() => setTab("search")} className="btn-glow mt-4 inline-flex px-4 py-2 text-sm">
-                      {t("friends.findFriends")}
-                    </button>
+                    {/* Find friends only reaches people who already have an
+                        account, under a username their email made up. The
+                        classmate who hasn't got one is the likelier case, and
+                        the invite is the only way to them. */}
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      <button onClick={() => setTab("search")} className="btn-glow inline-flex px-4 py-2 text-sm">
+                        {t("friends.findFriends")}
+                      </button>
+                      <InviteClassmate />
+                    </div>
                   </div>
                 ) : (
                   <div className="rows" style={acceptedFriends.length > 0 ? { borderTop: LINE, borderBottom: LINE } : undefined}>
@@ -604,10 +612,18 @@ export default function FriendsPage() {
                     {t("friends.searchFailed")}
                   </p>
                 )}
+                {/* Not the end of the search. Nobody by that name usually
+                    means nobody with an account yet, and that is somebody the
+                    invite can still reach. */}
                 {searchOutcome.kind === "none" && (
-                  <p className="mt-4 text-sm" style={{ color: S.prose }}>
-                    {t("friends.noResults")}
-                  </p>
+                  <>
+                    <p className="mt-4 text-sm" style={{ color: S.prose }}>
+                      {t("friends.noResults")}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-3">
+                      <InviteClassmate />
+                    </div>
+                  </>
                 )}
                 <div className="rows mt-4" style={searchResults.length > 0 ? { borderTop: LINE, borderBottom: LINE } : undefined}>
                   {searchResults.map((user) => {

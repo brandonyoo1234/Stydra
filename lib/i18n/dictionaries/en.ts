@@ -1348,6 +1348,12 @@ const en = {
     addFriend: "Add friend",
     searchFailed: "Couldn’t run that search. Try again in a moment.",
     noResults: "No one found with that username.",
+    invite: "Invite a classmate",
+    // Sent in the student's own name, to somebody who has never heard of
+    // Stydra, and followed by a link to /try — so it says what the link does
+    // and that no account stands in front of it.
+    inviteText: "I’ve been turning my notes into flashcards with Stydra. Paste yours in and try it — no account needed.",
+    inviteCopied: "Invite copied — paste it into a chat",
   },
   profile: {
     settings: "⚙️ Settings",

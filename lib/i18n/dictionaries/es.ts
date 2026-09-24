@@ -1050,6 +1050,9 @@ const es: Dictionary = {
     addFriend: "Añadir amigo",
     searchFailed: "No se pudo realizar la búsqueda. Inténtalo de nuevo en un momento.",
     noResults: "No se encontró a nadie con ese nombre de usuario.",
+    invite: "Invitar a un compañero",
+    inviteText: "Estoy convirtiendo mis apuntes en tarjetas con Stydra. Pega los tuyos y pruébalo, sin cuenta.",
+    inviteCopied: "Invitación copiada: pégala en un chat",
   },
   profile: {
     settings: "⚙️ Ajustes",
