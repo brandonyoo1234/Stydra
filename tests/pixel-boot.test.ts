@@ -20,15 +20,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createContext, runInContext } from "node:vm";
 import {
+  bootPixel,
   FBEVENTS_SRC,
   PIXEL_BOOT_GLOBAL,
+  PIXEL_EAGER_PATHS,
   PIXEL_EVENTS,
   PIXEL_PAGE_VIEW_PATHS,
   pixelConfigured,
   pixelEventName,
+  pixelLoadsOn,
   pixelMaySee,
   preHydrationPixelScript,
   sha256Hex,
+  track,
 } from "../lib/pixel-boot";
 import { CAPI_EVENTS, hashEmail, hashId } from "../lib/capi";
 import { CONSENT_COOKIE, FUNNEL_EVENTS, REGION_COOKIE } from "../lib/funnel";
@@ -76,10 +80,16 @@ test("the layout renders no element for the empty script", () => {
 type Call = unknown[];
 
 type Run = {
-  /** Every fbq call, in the order it was made. */
+  /** Every fbq call the script queued, in the order it was made. */
   calls: Call[];
-  /** The `src` of every script element the snippet inserted. */
+  /** The `src` of every script element inserted so far — this array keeps filling after the run. */
   loaded: string[];
+  /** The loader the script parked on `window`, when it parked one. */
+  boot: (() => void) | undefined;
+  /** The fbq queue read again, for calls made after the script: a `boot()`, a `track`. */
+  queued: () => Call[];
+  /** The page's global object, which is also its `window`. */
+  sandbox: Record<string, unknown>;
 };
 
 /**
@@ -91,11 +101,31 @@ type Run = {
  * object when `window` really is the global. Passing it as a parameter would
  * make those calls throw into the script's own catch and this file would
  * assert happily about a pixel that never fired.
+ *
+ * No stub is not an error here. Off `PIXEL_EAGER_PATHS` the script is meant
+ * to install nothing, and that run reads as no calls and nothing loaded —
+ * which is what the PageView test below expects of `/pack/<id>` either way.
+ *
+ * `jar` is `document.cookie`, and it appends the way a browser's does: a plain
+ * string property is replaced whole by the first write, and `track` writes the
+ * anon cookie before it reads consent a second time.
  */
-function runScript(pathname: string): Run {
+function runScript(pathname: string, jar = ""): Run {
   const loaded: string[] = [];
   const first = { parentNode: { insertBefore: (t: { src?: string }) => { loaded.push(t.src ?? ""); } } };
+  const cookies = new Map<string, string>();
+  const keep = (pair: string) => {
+    const eq = pair.indexOf("=");
+    if (eq > 0) cookies.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+  };
+  jar.split(";").forEach(keep);
   const document = {
+    get cookie() {
+      return Array.from(cookies, ([k, v]) => `${k}=${v}`).join("; ");
+    },
+    set cookie(written: string) {
+      keep(written.split(";")[0]);
+    },
     createElement: () => ({} as Record<string, unknown>),
     getElementsByTagName: () => [first],
   };
@@ -104,14 +134,22 @@ function runScript(pathname: string): Run {
   createContext(sandbox);
   runInContext(configured(() => preHydrationPixelScript()), sandbox);
 
-  const fbq = sandbox.fbq as { queue?: Call[] } | undefined;
-  assert.ok(fbq, "the snippet did not install its queueing stub");
   // `Array.from` twice, and not decoration: the queue is an array built
   // inside the vm realm, so its own `map` returns another one, and a
   // deepStrictEqual against a plain array here fails on the prototype rather
   // than on anything the script did.
-  const queued = Array.from(fbq.queue ?? []);
-  return { calls: queued.map((args) => Array.from(args as ArrayLike<unknown>)), loaded };
+  const queued = () => {
+    const fbq = sandbox.fbq as { queue?: Call[] } | undefined;
+    return Array.from(fbq?.queue ?? []).map((args) => Array.from(args as ArrayLike<unknown>));
+  };
+  const boot = sandbox[PIXEL_BOOT_GLOBAL];
+  return {
+    calls: queued(),
+    loaded,
+    boot: typeof boot === "function" ? (boot as () => void) : undefined,
+    queued,
+    sandbox,
+  };
 }
 
 test("autoConfig is turned off before init, not after", () => {
@@ -152,12 +190,47 @@ test("PageView fires on the funnel pages and nowhere else", () => {
   }
 });
 
-test("a page outside the list still gets a pixel, initialised and silent", () => {
-  // So that a client-side navigation onto a funnel page has an fbq to call.
-  // Quiet costs nothing; absent would make `track` a no-op for the whole visit.
-  const { calls, loaded } = runScript("/pack/9d1e");
-  assert.equal(loaded.length, 1);
-  assert.deepEqual(calls.map((c) => c[0]), ["set", "init"]);
+test("a page outside the list loads nothing, and parks a loader that queues set and init", () => {
+  // These used to get the library anyway, initialised and silent, on the
+  // argument that quiet costs nothing. It cost ~110 KB and a ~400 ms long task
+  // at CPU×4 on every comparison and use-case page, for a pixel that sent
+  // nothing from them. Parked is the half of that argument that was true:
+  // `track` still has a loader to call when one of these pages has an event.
+  for (const path of ["/pack/9d1e", "/vs/quizlet", "/handwritten-notes-to-flashcards", "/dashboard", "/privacy"]) {
+    const run = runScript(path);
+    assert.deepEqual(run.loaded, [], `${path} requested fbevents.js with nothing to send`);
+    assert.deepEqual(run.calls, [], `${path} queued pixel calls before anything asked for them`);
+    assert.equal(typeof run.boot, "function", `${path} parked no loader, so track can never reach Meta from it`);
+  }
+  // And the parked loader is the whole loader, not a stand-in for one.
+  const pack = runScript("/pack/9d1e");
+  pack.boot?.();
+  assert.deepEqual(pack.loaded, [FBEVENTS_SRC]);
+  assert.deepEqual(pack.queued().map((c) => c[0]), ["set", "init"],
+    "a late boot on a page off the PageView list reported a view anyway");
+});
+
+test("/upgrade loads the library up front and reports no view", () => {
+  // The checkout button's page: `initiate_checkout` fires in the instant
+  // before the tab leaves for Lemon Squeezy, and a library requested then has
+  // not arrived when the page is torn down.
+  for (const path of ["/upgrade", "/upgrade/"]) {
+    const run = runScript(path);
+    assert.deepEqual(run.loaded, [FBEVENTS_SRC], `${path} left the checkout page's pixel parked`);
+    assert.deepEqual(run.calls.map((c) => c[0]), ["set", "init"], `${path} reported a view it is not on the list for`);
+  }
+});
+
+test("the head script and pixelLoadsOn agree on every page", () => {
+  // The script is an ES5 transcription of `pixelLoadsOn`, and `bootPixel`
+  // decides with the TypeScript. Two readings of one list that disagree are a
+  // page where Accept and a fresh load do different things.
+  assert.deepEqual(PIXEL_EAGER_PATHS, [...PIXEL_PAGE_VIEW_PATHS, "/upgrade"]);
+  const paths = [...PIXEL_EAGER_PATHS, ...PIXEL_EAGER_PATHS.map((p) => `${p}/`),
+    "/pack/9d1e", "/vs/quizlet", "/dashboard", "/upgrades", "/try/x", ""];
+  for (const path of paths) {
+    assert.equal(runScript(path).loaded.length === 1, pixelLoadsOn(path), `the two readings disagree on "${path}"`);
+  }
 });
 
 test("no funnel page in the PageView list is one this app would redact", () => {
@@ -295,11 +368,11 @@ test("nothing unhashed is handed to the pixel", () => {
 /**
  * The head script in a browser with a given cookie jar and privacy signal.
  *
- * Deliberately not `runScript`: that one asserts the fbq stub exists, which is
- * the thing this section is here to watch *not* happen. `installed` is whether
- * Meta's snippet ran at all, and `parked` is whether the loader was defined
- * for a later Accept to call — the two are independent, and the difference
- * between them is the whole design.
+ * Separate from `runScript` because it sets a privacy signal that one has no
+ * way to, and because it names the two facts this section is about. `installed`
+ * is whether Meta's snippet ran at all, and `parked` is whether the loader was
+ * defined for a later Accept to call — the two are independent, and the
+ * difference between them is the whole design.
  */
 function runConsent(
   pathname: string,
@@ -393,6 +466,130 @@ test("the consent read is in the dialect every phone in the audience runs", () =
   assert.doesNotMatch(script, /=>/, "an arrow function reached the head script");
   assert.doesNotMatch(script, /\blet\b|\bconst\b/, "a block-scoped declaration reached the head script");
   assert.doesNotMatch(script, /\.includes\(/, "Array.prototype.includes reached the head script");
+});
+
+// ── Loading late: `track` and Accept on a page the head script parked ──────
+
+/** Instagram's in-app browser on an iPhone: the audience, not a robot. */
+const INSTAGRAM =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 329.0.0.41.93 (iPhone14,3; iOS 17_5)";
+
+/**
+ * The head script, then hydration: the real script's sandbox made into the
+ * `window` that `track` and `bootPixel` read. So the loader they call is the
+ * one the script parked, and the `fbq` they find afterwards is the stub it
+ * installs — nothing here stands in for either.
+ */
+function hydrated(pathname: string, jar = "") {
+  const run = runScript(pathname, jar);
+  const g = globalThis as Record<string, unknown>;
+  const saved = {
+    window: g.window,
+    document: g.document,
+    // A getter on node's globalThis, replaced through its descriptor.
+    navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),
+  };
+  const store = new Map<string, string>();
+  run.sandbox.localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => void store.set(key, String(value)),
+    removeItem: (key: string) => void store.delete(key),
+  };
+  Object.assign(run.sandbox.location as object, {
+    search: "", protocol: "https:", href: `https://stydra.xyz${pathname}`,
+  });
+  const beacons: string[] = [];
+  g.window = run.sandbox;
+  g.document = run.sandbox.document;
+  Object.defineProperty(g, "navigator", {
+    configurable: true,
+    value: { userAgent: INSTAGRAM, sendBeacon: (url: string) => beacons.push(url) > 0 },
+  });
+  const restore = () => {
+    g.window = saved.window;
+    g.document = saved.document;
+    if (saved.navigator) Object.defineProperty(g, "navigator", saved.navigator);
+    else delete g.navigator;
+  };
+  return { ...run, beacons, restore };
+}
+
+test("track loads the parked library for an event Meta hears, on a page it may see", () => {
+  // The use-case pages are off the list, and components/UseCaseDemo.tsx fires
+  // `lead` from them. The Lead must still reach Meta: the stub queues it the
+  // moment the library is requested, and replays it when the file arrives.
+  const page = hydrated("/handwritten-notes-to-flashcards");
+  try {
+    assert.deepEqual(page.loaded, [], "the page loaded the library before anything asked");
+    const id = configured(() => track("lead"));
+    assert.deepEqual(page.beacons, ["/api/events"], "the first-party copy was lost");
+    assert.deepEqual(page.loaded, [FBEVENTS_SRC], "a Lead on a parked page never loaded the library");
+    assert.deepEqual(page.queued(), [
+      ["set", "autoConfig", false, TEST_PIXEL],
+      ["init", TEST_PIXEL],
+      ["track", "Lead", {}, { eventID: id }],
+    ], "the Lead was lost, reordered, or sent with a view this page is not on the list for");
+    configured(() => track("lead"));
+    assert.equal(page.loaded.length, 1, "a second event requested the library a second time");
+  } finally {
+    page.restore();
+  }
+});
+
+test("track loads nothing for an event Meta never hears, or from a page it may not see", () => {
+  // The placement the parking depends on. These three fire on load from
+  // signed-in screens; a boot above the event-name gate would put the ~400 ms
+  // task back on every one of them.
+  const signedIn = hydrated("/dashboard");
+  try {
+    configured(() => {
+      track("page_view");
+      track("return_visit");
+      track("upgrade_shown");
+    });
+    assert.equal(signedIn.beacons.length, 3, "the first-party copies were lost");
+    assert.deepEqual(signedIn.loaded, [], "an event with no Meta name loaded Meta's library");
+  } finally {
+    signedIn.restore();
+  }
+  // And a Meta-named event on a page whose URL holds a pack id loads nothing
+  // either: the library would never be told anything there, and loading it
+  // is its own request to facebook.com.
+  const pack = hydrated("/pack/9d1e");
+  try {
+    configured(() => track("lead"));
+    assert.deepEqual(pack.loaded, [], "the library was loaded on a page whose URL holds a pack id");
+    assert.deepEqual(pack.queued(), []);
+  } finally {
+    pack.restore();
+  }
+});
+
+test("Accept loads the library where a fresh load would have, and nowhere else", () => {
+  // `bootPixel` is what the consent strip calls. It does what the head script
+  // would have done had the answer been yes when it ran — including leaving a
+  // comparison page parked.
+  const pending = `${REGION_COOKIE}=eu`;
+  const granted = `${pending}; ${CONSENT_COOKIE}=granted`;
+
+  const landing = hydrated("/try", pending);
+  try {
+    assert.deepEqual(landing.loaded, [], "the pixel loaded before the question was answered");
+    (landing.sandbox.document as { cookie: string }).cookie = `${CONSENT_COOKIE}=granted`;
+    configured(() => bootPixel());
+    assert.deepEqual(landing.loaded, [FBEVENTS_SRC], "Accept on the ad's landing page loaded nothing");
+    assert.deepEqual(landing.queued().at(-1), ["track", "PageView"], "Accept did not send the view it was owed");
+  } finally {
+    landing.restore();
+  }
+
+  const comparison = hydrated("/vs/quizlet", granted);
+  try {
+    configured(() => bootPixel());
+    assert.deepEqual(comparison.loaded, [], "Accept on a parked page spent the load the head script declined");
+  } finally {
+    comparison.restore();
+  }
 });
 
 /**

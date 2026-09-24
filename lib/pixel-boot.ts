@@ -111,6 +111,32 @@ export const PIXEL_PAGE_VIEW_PATHS: readonly string[] = [
 ];
 
 /**
+ * The pages the head script loads the library on, rather than parking it.
+ *
+ * The PageView pages, plus /upgrade. /upgrade reports no view, but it is the
+ * page whose one job is the checkout button, and `initiate_checkout` fires
+ * there in the instant before the tab navigates to Lemon Squeezy — a library
+ * requested at that moment is a library that has not arrived when the page
+ * is torn down. Loaded up front, the browser's copy has a chance; the server's
+ * copy in lib/capi.ts carries the same event id either way.
+ *
+ * Everywhere else gets the loader parked and not called, and `track` calls it
+ * the first time that page has something to report. See the header of
+ * `preHydrationPixelScript` for what loading it anyway used to cost.
+ */
+export const PIXEL_EAGER_PATHS: readonly string[] = [...PIXEL_PAGE_VIEW_PATHS, "/upgrade"];
+
+/**
+ * Whether the head script loads the library on this path. The same one-slash
+ * trim the script does, and for the same reason: `/upgrade/` is the same route
+ * to Next and a different string to an array search.
+ */
+export function pixelLoadsOn(path: string): boolean {
+  const route = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  return PIXEL_EAGER_PATHS.includes(route);
+}
+
+/**
  * Whether the pixel may fire from this path at all.
  *
  * Defined against `redactPath` rather than against a second list of prefixes,
@@ -191,10 +217,18 @@ export function pixelEventName(event: string): string | null {
  *   2. `init` — which sends nothing on its own.
  *   3. `track PageView`, and only on the routes in PIXEL_PAGE_VIEW_PATHS.
  *
- * A path outside that list still gets the library, initialised and quiet, so
- * that a client-side navigation onto a funnel page has an `fbq` to call. A
- * quiet pixel makes no request; an absent one would make `track` a no-op for
- * the rest of the visit.
+ * Only a page in `PIXEL_EAGER_PATHS` — that list, and /upgrade — gets the
+ * library at load. Anywhere else the loader is parked and not called, and
+ * `track` calls it the first time that page has an event Meta is allowed to
+ * hear. Every page used to get it, initialised and quiet, on the argument that
+ * a quiet pixel costs nothing and an absent one would make `track` a no-op for
+ * the rest of the visit. The second half was true. The first was not:
+ * fbevents.js is ~110 KB gzip, and evaluating it is one ~400 ms long task on a
+ * mid-range phone (CPU ×4, measured) — the largest single block of main-thread
+ * work on the comparison and use-case pages, where a tap in that window waits
+ * for it, spent on a library that sent nothing from them. A parked loader
+ * keeps the half that was true: Meta's stub queues synchronously, so the call
+ * that asked for the library is replayed the moment it arrives.
  *
  * A robot gets none of it. The user agent is read against
  * `PIXEL_CRAWLER_TOKENS` before the snippet runs, and a match skips the whole
@@ -206,14 +240,14 @@ export function pixelEventName(event: string): string | null {
  *
  * And neither does anyone who has not agreed to it. The three fbq calls are
  * wrapped in a function parked on `window` under `PIXEL_BOOT_GLOBAL` and the
- * snippet calls it immediately only when the consent rule in lib/funnel.ts
- * says "granted" — read here from `document.cookie` and
- * `navigator.globalPrivacyControl`, in ES5, because this runs before any
- * bundle and cannot import the rule it is transcribing. Everything else is
- * still defined: a visitor who presses Accept later gets the same loader,
- * called from `bootPixel()`, rather than a second copy of Meta's snippet
- * written out somewhere in the bundle. The function is the only place the
- * library is installed, so the two paths cannot drift.
+ * snippet calls it immediately only on one of those pages and only when the
+ * consent rule in lib/funnel.ts says "granted" — read here from
+ * `document.cookie` and `navigator.globalPrivacyControl`, in ES5, because this
+ * runs before any bundle and cannot import the rule it is transcribing.
+ * Everything else is still defined: a visitor who presses Accept later, and
+ * `track` on a page that was parked, get the same loader rather than a second
+ * copy of Meta's snippet written out somewhere in the bundle. The function is
+ * the only place the library is installed, so the paths cannot drift.
  *
  * Denied and pending both mean no library and no `fbq` at all, which also
  * means no `_fbp` — Meta's cookie is written by fbevents.js, and the way not
@@ -266,23 +300,46 @@ export function preHydrationPixelScript(): string {
     // spec has no other truthy spelling of it.
     "var G=!!(window.navigator&&window.navigator.globalPrivacyControl===true);",
     `var OK=S==='granted'||(S!=='denied'&&!G&&R!==${JSON.stringify(REGION_CONSENT_REQUIRED)});`,
-    `if(OK)window[${boot}]();`,
+    // `pixelLoadsOn`, transcribed, with the same one-slash trim as the
+    // PageView search inside the loader. Off the list, the loader stays
+    // parked for `track` to call when this page has something to send.
+    "var q=location.pathname;if(q.length>1&&q.charAt(q.length-1)==='/')q=q.slice(0,q.length-1);",
+    `var W=false,Z=${JSON.stringify(PIXEL_EAGER_PATHS)};for(var k=0;k<Z.length;k++){if(Z[k]===q){W=true;break;}}`,
+    `if(OK&&W)window[${boot}]();`,
     "}",
     "}catch(e){}",
   ].join("");
 }
 
 /**
- * Load and initialise the pixel now, and fire the PageView the head script
- * skipped. Safe to call twice; safe to call when there is nothing to do.
+ * Do now what the head script would have done had consent been granted when
+ * it ran: on a page in `PIXEL_EAGER_PATHS`, load and initialise the pixel and
+ * fire the PageView it skipped; anywhere else, nothing, and the loader stays
+ * parked for `track`. Safe to call twice; safe to call when there is nothing
+ * to do.
  *
- * This is the whole of what pressing Accept has to do to the pixel. It calls
- * the function the head script parked on `window` rather than reimplementing
- * Meta's snippet, so there is one loader in this app and it is the one that
- * has been read. Nothing happens when the head script never ran — no pixel
- * configured, or a crawler — because then the global is not there.
+ * This is the whole of what pressing Accept has to do to the pixel. Accepting
+ * on a comparison page is not a reason to spend the ~400 ms the head script
+ * declined to spend there — it is a reason for the next event from that page
+ * to reach Meta, which `track` sees to.
  */
 export function bootPixel(): void {
+  const path = pixelPath();
+  if (path === undefined || !pixelLoadsOn(path)) return;
+  loadPixel();
+}
+
+/**
+ * Call the loader the head script parked, whatever page this is.
+ *
+ * It calls the function the head script parked on `window` rather than
+ * reimplementing Meta's snippet, so there is one loader in this app and it is
+ * the one that has been read. Nothing happens when the head script never ran —
+ * no pixel configured, or a crawler — because then the global is not there.
+ * Two callers: `bootPixel` above, and `track` on a page the head script left
+ * parked, which is the one caller that may load it off the list.
+ */
+function loadPixel(): void {
   if (typeof window === "undefined") return;
   if (!pixelConfigured()) return;
   // The state is re-read rather than trusted from the caller: this is the last
@@ -439,15 +496,14 @@ export function track(
   // guard here would only hide a bug in it.
   trackFunnel(event, { ...extra, eventId });
 
-  // Consent, before anything about Meta is decided. Usually redundant — a
-  // visitor who never granted it has no `fbq` for the line below to find —
-  // but not always: someone who accepted and then opted out in the same visit
-  // still has Meta's library loaded, and this is what stops it being used.
+  // Consent, before anything about Meta is decided. Not redundant: someone who
+  // accepted and then opted out in the same visit still has Meta's library
+  // loaded, and this is what stops it being used — and, below, what stops a
+  // parked loader being called for them.
   if (readConsent() !== "granted") return eventId;
 
-  const send = fbq();
   const name = pixelEventName(event);
-  if (!send || !name || !pixelConfigured()) return eventId;
+  if (!name || !pixelConfigured()) return eventId;
   // The robot check `/api/events` makes at the top, made here for the half the
   // server never sees. A fetcher that ran the head script was already refused
   // a library; this is for one that arrived by client-side navigation, or that
@@ -460,6 +516,16 @@ export function track(
   // carries somebody's pack in its `dl`.
   const path = pixelPath();
   if (path === undefined || !pixelMaySee(path)) return eventId;
+
+  // Only now, with every gate above passed, is there a reason for the library
+  // to be on this page: the head script left it parked here if this is not one
+  // of `PIXEL_EAGER_PATHS`. Any earlier and `page_view`, `return_visit` and
+  // `upgrade_shown` — events Meta never hears — would load it on every
+  // signed-in screen and on /pack/<id>, which is the cost the parking saves.
+  // The stub queues synchronously, so the call below is not lost to the fetch.
+  if (!fbq()) loadPixel();
+  const send = fbq();
+  if (!send) return eventId;
 
   if (extra.email || extra.userId) {
     void setPixelIdentity({ email: extra.email, userId: extra.userId });
