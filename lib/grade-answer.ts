@@ -20,7 +20,7 @@
  * own "compare with the model answer below" was already asking them to do.
  */
 
-import { displayText, objectFields, proseText } from "./model-json";
+import { displayText, hitCeiling, objectFields, parseModelJson, proseText } from "./model-json";
 
 /**
  * The whole vocabulary of a grade, in the order the recall summary counts them.
@@ -52,7 +52,13 @@ export function readGrade(data: unknown): Grade {
   const end = clean.lastIndexOf("}");
   let parsed: Record<string, unknown> | null = null;
   try {
-    parsed = objectFields(JSON.parse(start !== -1 && end > start ? clean.slice(start, end + 1) : clean));
+    // `parseModelJson`: feedback written in Chinese quotes a term with a bare
+    // `"`, and a strict parse would turn a real grade into nobody's.
+    parsed = objectFields(
+      parseModelJson(start !== -1 && end > start ? clean.slice(start, end + 1) : clean, {
+        cutOff: hitCeiling(data),
+      }),
+    );
   } catch {
     return null;
   }

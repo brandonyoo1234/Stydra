@@ -23,7 +23,7 @@ import {
 } from "@/lib/ai-error";
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 import { UNTITLED_PACK } from "@/lib/pack-name";
-import { hitCeiling, proseText } from "@/lib/model-json";
+import { hitCeiling, parseModelJson, proseText } from "@/lib/model-json";
 import { STOPPED_LINE, STOPPED_T, TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "@/lib/pack-stream";
 import { relayTextDeltas } from "@/lib/sse-relay";
 import { logAnthropicUsage } from "@/lib/ai-usage";
@@ -435,7 +435,12 @@ export async function POST(request: Request) {
     // Every field checked before it leaves here. This used to be four `??`
     // fallbacks, which meant a card whose question came back as an object went
     // straight to React and crashed the screen the student was waiting on.
-    const pack = coercePack(JSON.parse(jsonSlice), UNTITLED_PACK);
+    //
+    // Read by `parseModelJson`, as the streaming path's lines are: a Chinese
+    // pack quotes its terms with a bare `"`, and here one of those is the whole
+    // pack rather than one card. No `cutOff` — a reply that hit the ceiling
+    // returned above.
+    const pack = coercePack(parseModelJson(jsonSlice), UNTITLED_PACK);
 
     // Nothing survived: the model answered with something that isn't a pack.
     // The student doesn't pay a pack for that — but the generation ran, so the

@@ -28,7 +28,20 @@
  * that never closes is abandoned rather than accumulated. Both are recoveries
  * rather than aborts: the scan resumes one character in and picks up every real
  * object that was hiding behind the bad brace.
+ *
+ * Finding an object and reading it are two steps, and the second one is
+ * `parseModelJson`'s, not `JSON.parse`'s. In Chinese the model quotes a term
+ * with a bare `"` inside a card — `"answer":"强调的是"选择"——…"` — and the scan
+ * finds that card whole, because the quotes come in pairs and every brace still
+ * balances; it was the strict parse after it that threw the card away. On a
+ * Chinese demo that was 5 of its 6 cards on one run and all 6 on the next, and
+ * the page told the visitor it had failed. A slice only reaches the parse once
+ * its braces have closed, so a card the ceiling cut in half is still never one
+ * of them — it is stepped over exactly as before, and TRUNCATED_LINE behind it
+ * still says so.
  */
+import { parseModelJson } from "./model-json";
+
 export type JsonObjectStream = {
   /** Feed the next decoded chunk of the response body. */
   push(chunk: string): void;
@@ -169,9 +182,10 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
       const slice = buf.slice(start, end + 1);
       buf = buf.slice(end + 1);
       try {
-        onObject(JSON.parse(slice));
+        onObject(parseModelJson(slice));
       } catch {
-        // Balanced braces but not valid JSON — skip it and keep going.
+        // Balanced braces but not JSON under either reading — skip it and keep
+        // going.
       }
     }
   }

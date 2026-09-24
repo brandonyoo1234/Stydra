@@ -47,14 +47,16 @@ import { withoutComments } from "./strip-comments";
  * Every file that turns a model's reply into a structure, comment-free.
  *
  * Both halves are needed to be one: `proseText` is how a file gets at what the
- * model wrote, and `JSON.parse` is what it does to it. lib/model-json declares
- * `proseText` and mentions the parse only in prose, so it drops out, which is
- * right — it is the thing being called, not a caller.
+ * model wrote, and `parseModelJson` is what it does to it — or a bare
+ * `JSON.parse`, which is what every one of them called before that existed.
+ * lib/model-json declares both of the first two and drops out, which is right —
+ * it is the thing being called, not a caller.
  */
 function structuredReadings(): [string, string][] {
   return sources()
     .map(([rel, raw]) => [rel, withoutComments(raw)] as [string, string])
-    .filter(([, code]) => /proseText\(/.test(code) && /JSON\.parse\(/.test(code));
+    .filter(([, code]) => !/function parseModelJson\(/.test(code))
+    .filter(([, code]) => /proseText\(/.test(code) && /(?:JSON\.parse|parseModelJson)\(/.test(code));
 }
 
 /**

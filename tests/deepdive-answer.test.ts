@@ -141,6 +141,13 @@ test("a wrapper broken by an unescaped quote is not prose", () => {
   // Every word of the article is in there, and none of it is extractable
   // without guessing. Answering "try again" costs a retry; forwarding it costs
   // the student a saved row full of JSON.
+  //
+  // PREMISE CHANGED: a bare quote is no longer unreadable by itself — a quoted
+  // term followed by more words is read as text now, which is what rescued the
+  // Chinese articles (tests/a-quoted-term-is-text.test.ts). This one is still
+  // broken because its quote is followed by a comma, and a comma after a quote
+  // is where valid JSON ends a string; `parseModelJson` can't tell the two
+  // apart and doesn't guess.
   const broken = '{"title":"How plants eat light","content":"He called it "the battery", which stuck."}';
   assert.deepEqual(readDeepDive(answer(broken), FALLBACK), { ok: false, reason: "unreadable" });
 });

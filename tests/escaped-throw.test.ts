@@ -109,7 +109,8 @@ const inside = (list: Span[], at: number) => list.some(([s, e]) => at > s && at 
  * Every `await`, because in an async handler a rejected promise is the throw:
  * each one here is a network read, a database write or a body parse. Plus
  * `JSON.parse`, which is the one synchronous call in these routes that throws
- * as part of its contract rather than by accident.
+ * as part of its contract rather than by accident — and `parseModelJson`,
+ * which stands in for it on a model's text and throws where it would.
  *
  * `await refundRateLimit(` is the single exclusion, and it is the refund
  * itself — requiring the refund to be guarded in order to guard the refund is
@@ -119,7 +120,7 @@ const inside = (list: Span[], at: number) => list.some(([s, e]) => at > s && at 
 function throwSites(source: string, from: number): { at: number; reads: string }[] {
   const { handlers } = spans(source);
   const out: { at: number; reads: string }[] = [];
-  for (const m of source.matchAll(/\bawait\s+|\bJSON\.parse\s*\(/g)) {
+  for (const m of source.matchAll(/\bawait\s+|\b(?:JSON\.parse|parseModelJson)\s*\(/g)) {
     const at = m.index;
     if (at < from) continue;
     if (inside(handlers, at)) continue;

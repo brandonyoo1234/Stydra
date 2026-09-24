@@ -9,8 +9,9 @@
  *
  * These are the primitives that decision needs, plus the two facts about a
  * Messages response that no route can work out for itself: where the text is,
- * and whether there was more of it than there was room. Nothing here throws;
- * every function answers "what, if anything, of this is usable".
+ * and whether there was more of it than there was room. Nothing here throws but
+ * `parseModelJson`, which stands in for `JSON.parse` and throws where it would;
+ * every other function answers "what, if anything, of this is usable".
  */
 
 /**
@@ -80,6 +81,89 @@ export function proseText(value: unknown): string {
     .filter((t): t is string => t !== null)
     .join("\n")
     .trim();
+}
+
+/**
+ * JSON a model wrote, read the way `JSON.parse` reads it — and, only when that
+ * refuses, read once more with a quotation mark inside a string taken as text.
+ *
+ * In Chinese the model quotes a term with a straight `"` and doesn't escape it:
+ * `"content":"经济学的一切问题都源于"稀缺性"：…"`. That closes the string in
+ * the middle of the sentence, and the strict parse throws the whole object
+ * away. Measured on production's prompts with claude-sonnet-4-6, a Chinese pack
+ * the model wrote with 8 steps, 11 terms and 26 cards reached the student's
+ * screen as 1, 9 and 17; the signed-out demo wrote 6 cards and showed 1, and on
+ * the next run 0, and the server voided it as a generation that produced
+ * nothing. The source notes quote with “ ” and the model writes `"` anyway, and
+ * a prompt rule asking for “ ” didn't stop it on the quiz. Japanese quotes with
+ * 「」, and Korean and Sinhala escaped theirs, in every reply measured.
+ *
+ * Nothing that parses is read any differently: the second reading runs only on
+ * text `JSON.parse` has already refused. In it, a quote followed by a comma, a
+ * colon or a closing bracket, whitespace aside, closes its string, as it would
+ * in valid JSON; any other quote inside a string is a character of the text.
+ * The quote marks stay where the model put them, as the words the student
+ * reads. A quoted term that is itself followed by one of those four characters
+ * is misread as the end of its string, which leaves the text as unparseable as
+ * it was — the refusal stands, and the caller loses that one item, as it did
+ * before this existed. Fullwidth `，` and `：` are text, and they are what
+ * Chinese writes.
+ *
+ * Throws what `JSON.parse` threw when neither reading works, so a caller's
+ * `catch` still means "not JSON" and nothing else.
+ *
+ * @param opts.cutOff the model ran out of room before it finished — pass
+ *   `hitCeiling` of the response. That text is only ever read strictly. The
+ *   second reading moves where strings end, and in text that stops in the
+ *   middle of one it can find an early end that the model never wrote: an
+ *   article cut after `写成 {"a"}` reads as a closed envelope whose content is
+ *   `写成 {"a`. Half an answer passed off as a whole one is the failure every
+ *   reader of `stop_reason` in this file exists to prevent, so a cut reply
+ *   stays exactly as unreadable as it was and is reported as cut.
+ */
+export function parseModelJson(text: string, opts: { cutOff?: boolean } = {}): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (refused) {
+    if (opts.cutOff) throw refused;
+    const repaired = escapeStrayQuotes(text);
+    // No quote to reread, so there is no second reading — the refusal stands.
+    if (repaired === text) throw refused;
+    try {
+      return JSON.parse(repaired);
+    } catch {
+      throw refused;
+    }
+  }
+}
+
+/** Every quote inside a string that doesn't end it, escaped. See `parseModelJson`. */
+function escapeStrayQuotes(json: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (inString && c === "\\") {
+      // An escape the model did write, kept whole so its quote isn't read again.
+      out += c + (json[i + 1] ?? "");
+      i++;
+    } else if (c !== '"') {
+      out += c;
+    } else if (!inString) {
+      inString = true;
+      out += c;
+    } else {
+      let j = i + 1;
+      while (j < json.length && /\s/.test(json[j])) j++;
+      if (/[,:\]}]/.test(json[j] ?? "")) {
+        inString = false;
+        out += c;
+      } else {
+        out += '\\"';
+      }
+    }
+  }
+  return out;
 }
 
 /** A model's prose, and whether there was more of it than there was room. */

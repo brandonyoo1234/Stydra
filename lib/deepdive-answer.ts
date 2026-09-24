@@ -12,8 +12,8 @@
  * single JSON string, so a ceiling hit leaves a wrapper that never closes and
  * `JSON.parse` throws — indistinguishable, from the catch block, from a model
  * that answered in prose instead of JSON. And a wrapper that parses but yields
- * nothing readable is the third: an unescaped quote in the prose, or a `content`
- * that arrived as an object.
+ * nothing readable is the third: an empty one, or a `content` that arrived as an
+ * object.
  *
  * The prose case is real and worth keeping — models do sometimes write the piece
  * and skip the envelope, and that piece is the article the student paid for. But
@@ -22,7 +22,7 @@
  * endings below are told apart by whether what's left still looks like JSON.
  */
 
-import { displayText, hitCeiling, objectFields, proseText } from "./model-json";
+import { displayText, hitCeiling, objectFields, parseModelJson, proseText } from "./model-json";
 
 export type DeepDiveAnswer =
   | { ok: true; title: string; content: string }
@@ -67,7 +67,15 @@ export function readDeepDive(data: unknown, fallbackTitle: string): DeepDiveAnsw
   const end = clean.lastIndexOf("}");
   let parsed: Record<string, unknown> | null = null;
   try {
-    parsed = objectFields(JSON.parse(start !== -1 && end > start ? clean.slice(start, end + 1) : clean));
+    // `parseModelJson`, because a Chinese article quotes its terms with a bare
+    // `"` and one of those used to fail the whole piece as unreadable — one of
+    // the two Chinese articles measured. A cut article gets only the strict
+    // reading, so it still can't parse and is still reported as cut.
+    parsed = objectFields(
+      parseModelJson(start !== -1 && end > start ? clean.slice(start, end + 1) : clean, {
+        cutOff: hitCeiling(data),
+      }),
+    );
   } catch {
     // Not JSON — one of the three endings below.
   }

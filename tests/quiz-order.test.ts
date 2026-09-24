@@ -252,8 +252,8 @@ test("the answer is written first and every wrong option to its word count", () 
  * in straight marks it didn't escape, and once in marks it did. The first
  * question is a real one from the Chinese ww1 deck, whose every run failed to
  * parse on exactly this. The `topic` nobody asked for is there so one string
- * ends its object, as it would the day the model adds a field. See parseReply
- * in lib/quiz-answer.ts.
+ * ends its object, as it would the day the model adds a field. See
+ * parseModelJson in lib/model-json.ts.
  */
 const QUOTED = `{
   "questions": [
@@ -302,9 +302,9 @@ test("a term the model quoted in Chinese doesn't cost the student the quiz", () 
 });
 
 test("a Chinese quiz cut off at the ceiling is still called cut off", () => {
-  // The second reading runs only on a reply that didn't parse, and a cut one
-  // never does. Wherever the ceiling falls it must still be the ceiling, and
-  // never a shorter quiz read out of what came before the cut.
+  // A reply the ceiling cut gets only the strict reading, and a cut one never
+  // parses. Wherever the ceiling falls it must still be the ceiling, and never
+  // a shorter quiz read out of what came before the cut.
   for (let at = 0; at < QUOTED.length; at++) {
     assert.deepEqual(
       readQuizAnswer(reply(QUOTED.slice(0, at), "max_tokens")),
@@ -312,6 +312,13 @@ test("a Chinese quiz cut off at the ceiling is still called cut off", () => {
       `cut after ${at} characters`,
     );
   }
+  // The cut that would fool the second reading: stopped just after a question
+  // that writes out `{"a"}]}`, which it reads as the second question, the
+  // array and the wrapper all closing — question one, as a finished quiz.
+  const second = QUOTED.indexOf("{", QUOTED.indexOf("},"));
+  const fooled = `${QUOTED.slice(0, second)}{\n      "question": "空集写成 {"a"}]}`;
+  assert.ok(readQuizAnswer(reply(fooled)).ok, "the fixture no longer fools the second reading");
+  assert.deepEqual(readQuizAnswer(reply(fooled, "max_tokens")), { ok: false, reason: "truncated" });
 });
 
 test("a quoted term the second reading gets wrong costs its question, not the quiz", () => {
