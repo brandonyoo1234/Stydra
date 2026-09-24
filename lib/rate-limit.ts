@@ -122,8 +122,9 @@ export const LIMITS: Record<RouteName, Limit> = {
   // Vision extraction: photos of notes and scanned PDFs. Only charged when the
   // cheap text-layer path fails, but a 40-page scan is many image tokens, and
   // the ceiling was the largest single line of unbudgeted tail risk we had —
-  // Pro 90 scans is $8.10 of vision against $7.09 of net revenue, i.e. one
-  // subscriber could be underwater on this route alone.
+  // Pro 90 scans is $8.10 of vision against $7.09 of net revenue at the old
+  // $7.99 price (now $18.49 at $19.99), i.e. one subscriber could be
+  // underwater on this route alone.
   //
   // It used to carry `paidPerMonth: { pro: 90, max: 240 }`. That override was
   // added when the free base was cut to 10, to keep subscribers where they
@@ -149,8 +150,9 @@ export const LIMITS: Record<RouteName, Limit> = {
   // AI tutor (Haiku — cheap per turn, and the only route with no natural end).
   // 150/month is 450 turns for Pro and 1,200 for Max: 15 a day and 40 a day.
   // It was 300, which is 900 and 2,400 — $17.10 and $45.60 of tail risk
-  // against $7.09 and $23.24 of net revenue, so Max was underwater on this one
-  // route. Chat is called "the headline Pro feature" at app/api/chat/route.ts,
+  // against $7.09 and $23.24 of net revenue at the old $7.99/$24.99 prices
+  // (now $18.49 and $37.49), so Max was underwater on this one route. Chat is
+  // called "the headline Pro feature" at app/api/chat/route.ts,
   // so this is the first ceiling to revisit if a real power user ever appears
   // — but nobody has come close, and an unreachable ceiling that bankrupts us
   // in the one case it is reached is not a feature.
@@ -158,7 +160,8 @@ export const LIMITS: Record<RouteName, Limit> = {
   // Recall-mode answer grading (Haiku, one call per card). 400/month is 13
   // graded cards a day, which is above a real study session and well above
   // anything measured. It was 2,000 — 6,000 cards for Pro and 16,000 for Max,
-  // $12.00 and $32.00 of grading against $7.09 and $23.24 of net revenue.
+  // $12.00 and $32.00 of grading against $7.09 and $23.24 of net revenue at
+  // the old $7.99/$24.99 prices (now $18.49 and $37.49).
   // Nothing about grading justified eight times the headroom of generating.
   grade: { perMinute: 30, perMonth: 400 },
   // Transcript fetches. Costs no Anthropic tokens but burns the Supadata quota,

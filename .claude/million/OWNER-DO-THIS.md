@@ -87,10 +87,15 @@ evidence says price is not the thing stopping people — 25 of 37 people who
 built a pack never came back, and only 12 accounts in this product's life have
 seen a price at all.
 
-**Max at $39.99 is not aesthetic.** After the ceiling cuts that shipped with
-this, a Max subscriber's worst possible month is $36.40 of model spend. At
-$24.99 you net $23.24, so Max was underwater at the ceiling it sells. At $39.99
-you net about $37.50.
+**Max at $39.99 is not aesthetic.** If one account hit every route's fair-use
+cap in the same month, English content, Max's model spend would be about $84
+and Pro's about $30. Sinhala/Hindi packs or chat at its absolute ceiling would
+push that higher. After Lemon Squeezy's 5% + $0.50, Max nets $37.49 and Pro
+$18.49. So both plans are underwater only at a ceiling that no account has come
+within a fraction of, and the earlier $36.40 counted only the three routes that
+were cut (grade, chat, extract). Revisit when the first Max subscriber pays, or
+when any account passes 50% of two route caps in one month. The one-line lever
+then is `FAIR_USE_HEADROOM.max = 4` in `lib/plan.ts` (Max ceiling about $42).
 
 **LAUNCH30 still applies**, so a first month is $13.99 for Pro and $27.99 for
 Max. Those are the figures the site prints and the figures the Meta pixel

@@ -62,8 +62,9 @@ export function planRank(plan: unknown): number {
  * packs & flashcards" on Max — and until now nothing in the product read it.
  * The generation prompt asked for 15-24 cards for everybody, so a free account
  * already got more than one of the seven things Pro is sold on, and a Max
- * subscriber paying $24.99 for "unlimited" got the same pack as somebody paying
- * nothing. The differentiator existed only on the page selling it.
+ * subscriber paying $24.99 (the price then; now $39.99) for "unlimited" got the
+ * same pack as somebody paying nothing. The differentiator existed only on the
+ * page selling it.
  *
  * So the number lives here, the route asks the model for it, and
  * tests/plan-cards.test.ts holds every dictionary to it — a copy of a number in
@@ -230,8 +231,9 @@ export const PLAN_CHAT_QUOTA: Record<string, number> = {
  * reads like prudence and was a refund waiting to happen. PLAN_SOLVE_QUOTA gave
  * Pro 40 photo solves and Max `Infinity`; LIMITS.solve.perMonth was 40; so the
  * 41st solve was refused on both plans, and Max — at $24.99 against Pro's $7.99
- * — bought exactly zero extra solves. The sentence a Pro subscriber was shown
- * when they hit it read "Upgrade to Max for unlimited."
+ * (the prices then; now $39.99 and $19.99) — bought exactly zero extra solves.
+ * The sentence a Pro subscriber was shown when they hit it read "Upgrade to
+ * Max for unlimited."
  *
  * Nothing related the two tables, which is why nobody noticed one of them
  * silently repealing the other. tests/fair-use-vs-plan.test.ts is that
