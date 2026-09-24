@@ -463,3 +463,37 @@ sign the tax form. Verification resumes payouts automatically.
 the sending domain recovers. Nothing to do by hand: it is the concrete case the
 Resend bounce webhook above exists to handle, and worth remembering as the
 reason that item is not hypothetical.
+
+## From the Wave 8 pre-purchase audit (2026-09-24)
+
+### The checkout says Pro is "10 packs per month" — fix it with the price
+
+**Status: seen live on 2026-09-18 and again on 2026-09-24, and now folded into
+item 2 of `OWNER-DO-THIS.md`.** It was recorded on 09-18 as monetization#2 in
+`MILLION-PLAN.md` and never reached either owner file, so the one instruction
+that sends you to this exact Lemon Squeezy screen said "Nothing else".
+
+The Pro checkout link renders the product description and both variant cards,
+and they still say Pro is "10 packs per month, 25 flashcards per pack…", with
+"Unlimited packs" as the Max upgrade. The site sells the opposite:
+`PLAN_PACK_QUOTA.pro` is `Infinity` in `lib/plan.ts`, the pricing table's Pro
+line is "Unlimited study packs", and `/upgrade` opens with "Pro is unlimited
+study packs". A buyer reads that contradiction on the last screen before the
+card — a reason to abandon, or grounds for a "not as described" refund later.
+
+**In Lemon Squeezy → Products, in the same sitting as the price change:**
+
+- Product description and **Pro** variant description: "Unlimited study packs,
+  25 flashcards per pack, unlimited AI tutor, 40 photo solves a month,
+  deep-dive articles."
+- **Max** variant description: "Everything in Pro, plus unlimited flashcards
+  per pack, unlimited photo solves, audio recaps and the highest usage limits."
+- **Do not rename the variants.** `LS_VARIANT_PRO` and `LS_VARIANT_MAX` are
+  unset in production, so the webhook resolves the plan from the words
+  "Pro"/"Max" in the variant name. A tidy-up that drops either word means a
+  charged customer never gets the plan.
+
+**Why there is no code half.** Adding `desc=0` to the buy URL hides the
+product-level paragraph and keeps LAUNCH30, but the Pro variant card still
+reads "10 packs per month" — only the dashboard text fixes that. Once the text
+is right, `desc=0` would only hide correct copy, so it was left out on purpose.

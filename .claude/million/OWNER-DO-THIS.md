@@ -52,8 +52,17 @@ back `42703`.
 ## 2. Make the store charge what the site says — Lemon Squeezy, ~10 minutes
 
 Change the **Pro** variant to **$19.99/month** and the **Max** variant to
-**$39.99/month**. Nothing else; same products, same variant ids, so the webhook
-keeps resolving them and no existing subscription changes plan.
+**$39.99/month**. In the same screen, rewrite the text buyers see at checkout:
+set the product description and the Pro variant description to "Unlimited study
+packs, 25 flashcards per pack, unlimited AI tutor, 40 photo solves a month,
+deep-dive articles." Set the Max variant description to "Everything in Pro,
+plus unlimited flashcards per pack, unlimited photo solves, audio recaps and
+the highest usage limits." Today both say Pro is "10 packs per month", which
+contradicts every page of the site. Change nothing else. Keep the same products
+and variant ids, and **do not rename the variants**: `LS_VARIANT_PRO`/`MAX` are
+unset, so the webhook finds the plan by the words "Pro"/"Max" in the variant
+name. That way the webhook keeps resolving them and no existing subscription
+changes plan.
 
 **Why the number moved.** `.claude/million/w5/ECONOMICS.md` is the long version;
 the short one is a single sentence from it: *at $7.99 a subscriber can carry at
