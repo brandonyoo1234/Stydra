@@ -364,6 +364,10 @@ export type FunnelPayload = {
    * components/CheckoutLink, which makes shown→checkout readable per surface
    * with a two-column group-by.
    *
+   * And on a `page_view` from /invite/*, what the reader arrived at:
+   * `invite_live`, `invite_dead` (expired, or never resolved) or
+   * `invite_unreached` (the load failed on our side).
+   *
    * The honest alternative was a `surface` column, which is a migration and
    * therefore an owner action; this column is unconstrained `text` on every
    * row and already accepted by the ingest route on any event, so the label

@@ -18,6 +18,7 @@ import { loadFailure, loadFailureView, routeJoinFailure } from "@/lib/invite-joi
 import { type Standing } from "@/lib/invite-standing";
 import { packName } from "@/lib/pack-name";
 import { Icon } from "@/components/Icon";
+import { useFunnelOnce } from "@/lib/use-funnel";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -77,7 +78,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 function InviteScreen({ token }: { token: string }) {
   const leaveSignal = useLeaveSignal();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -253,6 +254,29 @@ function InviteScreen({ token }: { token: string }) {
   // drawing for both — it is how either of them confirms which pack this link
   // is, which is the one thing a bare title has never settled.
   const alreadyIn = invite?.standing === "owner" || invite?.standing === "member";
+
+  // The arrival, which this screen never reported. Nothing here wrote to
+  // funnel_events, and an untagged link records no first touch, so the one URL
+  // whose job is turning one account into two was the one the log could not
+  // see. Counted on the render that settled the load — a mount still spinning
+  // has not arrived at anything — and once per mount, which is once per token
+  // because of the key above. A retry that succeeds after a failed load is not
+  // a second arrival, so the row keeps the first answer.
+  //
+  // Not for the owner or a member: they opened a link to a pack they already
+  // have, and that is not an invitation working. The same `alreadyIn` the
+  // panels are drawn from, so the count and the screen can't disagree about
+  // who was invited.
+  //
+  // The label says what they arrived at, read off the load's own verdict
+  // rather than re-decided here: `retryable` false is the page saying the link
+  // itself is dead (expired, or never resolved), and any other failure is ours
+  // — the reader got here and we couldn't show them the invite. `refusalCode`
+  // is the column that carries what a row is about; see lib/funnel.ts. `path`
+  // is already /invite/* by the time it is sent. First-party only: `page_view`
+  // has no Meta name.
+  const arrival = invite ? "invite_live" : failure && !failure.retryable ? "invite_dead" : "invite_unreached";
+  useFunnelOnce("page_view", !loading && !alreadyIn, { locale, refusalCode: arrival });
 
   if (loading) {
     return (

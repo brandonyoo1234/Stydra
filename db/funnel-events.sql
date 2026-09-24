@@ -102,6 +102,10 @@ create table if not exists funnel_events (
   -- A `surface` column would have been cleaner and is a migration, which is
   -- the trade being made here.
   --
+  -- On page_view rows with path /invite/*: what the reader arrived at —
+  -- invite_live, invite_dead (expired, or never resolved) or invite_unreached
+  -- (the load failed on our side).
+  --
   -- So: this column is no longer a synonym for "this row is a refusal".
   -- Group by `event` as well, or a demo cap count silently picks up every
   -- price impression in the app.

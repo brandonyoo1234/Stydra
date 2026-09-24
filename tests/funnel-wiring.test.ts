@@ -27,13 +27,15 @@ import {
   shouldStartSchedule,
   type MarkMemory,
 } from "../lib/plan-refresh";
-import { src, sources } from "./source-scan";
+import { loadFailure, loadFailureView } from "../lib/invite-join";
+import { closeParen, src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const TRY = withoutComments(src("app/try/page.tsx"));
 const ONBOARDING = withoutComments(src("app/onboarding/page.tsx"));
 const CHECKOUT = withoutComments(src("components/CheckoutLink.tsx"));
 const LANDING = withoutComments(src("app/landing-page.tsx"));
+const INVITE = withoutComments(src("app/invite/[token]/page.tsx"));
 
 /** Every `track("…"` and `useFunnelOnce("…"` in a file, in source order. */
 function fired(code: string): string[] {
@@ -266,6 +268,53 @@ test("the landing page counts strangers, not returning students", () => {
   // — auth not yet settled — is not the same answer as `false`.
   assert.match(LANDING, /useFunnelOnce\("page_view", loggedIn === false/,
     "the landing denominator counts visits that were never a landing");
+});
+
+test("an invite link reports the classmate who arrived, and only once the invite has loaded", () => {
+  // The one URL whose job is turning one account into two, and it wrote
+  // nothing to funnel_events: an untagged link records no first touch, so an
+  // invite arrival was indistinguishable from nobody arriving at all.
+  const calls = [...INVITE.matchAll(/\buseFunnelOnce\(/g)].map((m) => m.index);
+  assert.equal(calls.length, 1, "the invite screen reports its arrival from no place, or from two");
+  assert.doesNotMatch(INVITE, /\btrack\(/, "a second writer beside the latch can count one arrival twice");
+
+  const open = calls[0] + "useFunnelOnce".length;
+  const call = INVITE.slice(calls[0], closeParen(INVITE, open));
+  const shape = call.match(/^useFunnelOnce\(\s*"(\w+)",\s*([^,]+?),\s*\{([\s\S]*)\}\s*\)$/);
+  assert.ok(shape, `the arrival call changed shape and this test is now reading nothing: ${call}`);
+  const [, event, gate, extra] = shape;
+  assert.ok((FUNNEL_EVENTS as readonly string[]).includes(event),
+    `"${event}" is not in the taxonomy, so the check constraint refuses every row`);
+  assert.equal(event, "page_view", "an arrival is reported as something other than an arrival");
+
+  // The gate, as conjuncts. `!loading` — a mount still spinning has not
+  // arrived at anything, and firing there would count every link as live
+  // before the load said whether it was. `!alreadyIn` — the owner and members
+  // opened a link to a pack they already have.
+  const conjuncts = gate.split("&&").map((part) => part.trim());
+  assert.ok(conjuncts.includes("!loading"), "the arrival fires while the invite is still loading");
+  assert.ok(conjuncts.includes("!alreadyIn"), "the pack's owner and its members are counted as arrivals");
+  assert.match(INVITE, /const alreadyIn = invite\?\.standing === "owner" \|\| invite\?\.standing === "member";/,
+    "`alreadyIn` no longer excludes both the owner and a member, so one of them counts as invited");
+
+  // Live and dead told apart, in a column the route keeps (`refusal_code`),
+  // and read off the load's own verdict rather than a second copy of it.
+  assert.match(extra, /\blocale\b/, "the arrival lost its locale, which every other page_view carries");
+  assert.match(extra, /refusalCode: arrival\b/, "a live invite and a dead link land as the same row");
+  assert.match(INVITE,
+    /const arrival = invite \? "invite_live" : failure && !failure\.retryable \? "invite_dead" : "invite_unreached";/,
+    "the arrival label no longer separates a live invite from a dead link from a load of ours that failed");
+  // And `retryable` false means what the label claims: a verdict about the
+  // link. A 500 is ours, and must not be filed as a dead invitation.
+  assert.equal(loadFailureView(loadFailure(410)).retryable, false, "an expired link would be filed as unreached");
+  assert.equal(loadFailureView(loadFailure(404)).retryable, false, "a link that never resolved would be filed as unreached");
+  assert.equal(loadFailureView(loadFailure(500)).retryable, true, "a failure of ours would be filed as a dead link");
+
+  // Inside the keyed screen, so "once per mount" is once per token, and above
+  // the spinner's early return, where a hook is still called on every render.
+  assert.ok(calls[0] > INVITE.indexOf("function InviteScreen("), "the arrival is reported outside the keyed screen");
+  const early = INVITE.indexOf("if (loading) {");
+  assert.ok(early !== -1 && calls[0] < early, "the hook sits below an early return, so it is not called on every render");
 });
 
 // ── One id per event, all the way through ──────────────────────────────────
