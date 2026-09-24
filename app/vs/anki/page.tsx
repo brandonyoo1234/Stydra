@@ -70,15 +70,15 @@ const DIFFERENT: { title: string; body: string }[] = [
   },
   {
     title: "It grades what you meant, not what you typed",
-    body: "Anki does have typed answers — {{type:Field}} — and it is worth knowing that it compares your string to the field character by character, so a right answer in different words comes back red. Stydra’s Recall Mode hides the card, takes a couple of sentences in your own words, and marks them against the source material: which parts you had, which you missed, and what you said that isn’t right. That is the difference between checking your spelling and checking your understanding.",
+    body: "Anki does have typed answers — {{type:Field}} — and it is worth knowing that it compares your string to the field character by character, so a right answer in different words comes back red. Stydra’s Recall Mode hides the card, takes a couple of sentences in your own words, and grades their meaning against the answer on the card — right, partly right or wrong, with a sentence on what you missed. That is the difference between checking your spelling and checking your understanding.",
   },
   {
     title: "Wrong answers come back explained",
-    body: "Miss a quiz question and you get the misconception behind it written out from your own material, rather than the correct option shown again. Anki shows you the back of the card; what the back of the card cannot tell you is why you thought the other thing.",
+    body: "Miss a quiz question and you get the misconception behind it written out from the cards in your pack, rather than the correct option shown again. Anki shows you the back of the card; what the back of the card cannot tell you is why you thought the other thing.",
   },
   {
     title: "You can ask it questions — typed or out loud",
-    body: "An AI chat that has read your material, and a live voice tutor you can talk to about it. Explaining a topic in speech is how you find the holes in it; a deck of cards cannot answer a follow-up.",
+    body: "An AI chat with your packs’ cards in front of it, and a live voice tutor you can talk to about them. Explaining a topic in speech is how you find the holes in it; a deck of cards cannot answer a follow-up.",
   },
   {
     title: "An audio recap, a photo solver, and a plan for the exam",

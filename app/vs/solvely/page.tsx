@@ -23,10 +23,13 @@ import { Icon } from "@/components/Icon";
  *
  * Note what the `recall` row does and does not say. Solvely's quiz generator
  * does produce short-answer questions. The claim here is about what the
- * grading does — marking a couple of sentences against the source material and
- * naming what you missed — not that they have no text box. Do not shorten that
- * into "Solvely can't test recall"; it isn't true and it's the sentence a
- * Solvely user would catch.
+ * grading does — marking a couple of sentences on their meaning and naming what
+ * you missed — not that they have no text box. Do not shorten that into
+ * "Solvely can't test recall"; it isn't true and it's the sentence a Solvely
+ * user would catch. And say what it is marked against: the answer on the card.
+ * app/api/grade/route.ts is handed `correctAnswer` and never the notes, so
+ * "against the source" or "against your material" is a claim about Stydra the
+ * code does not back — tests/claims-match-product.test.ts holds that line.
  */
 
 /** Named so the `WebPage` node can reuse the exact meta description string. */
@@ -60,7 +63,7 @@ const SAME = SOLVELY.parity.map((p) => p.text);
 const DIFFERENT: { title: string; body: string }[] = [
   {
     title: "It grades what you recall, not what you recognise",
-    body: "Recall Mode hides the card, asks for the answer in your own words, and marks what you wrote against the source: which parts you had, which you missed, and what you said that isn’t right. Solvely generates short-answer questions too, so the distinction is what happens after you type — a multiple-choice option you can recognise, or a paragraph you had to produce. Producing it is the thing the exam asks for, and it is the only way to find out you can’t.",
+    body: "Recall Mode hides the card, asks for the answer in your own words, and grades the meaning of what you wrote against the answer on the card — right, partly right or wrong, with a sentence on what you missed. Solvely generates short-answer questions too, so the distinction is what happens after you type — a multiple-choice option you can recognise, or a paragraph you had to produce. Producing it is the thing the exam asks for, and it is the only way to find out you can’t.",
   },
   {
     title: "You can talk to it out loud",
@@ -68,7 +71,7 @@ const DIFFERENT: { title: string; body: string }[] = [
   },
   {
     title: "Your cards leave with you",
-    body: "Every pack exports as a CSV written with Anki’s own import header, which Quizlet and Excel also read. We couldn’t find an export anywhere on Solvely’s site. This matters less than it sounds until the term you want to keep something, and then it matters a lot.",
+    body: "Every pack exports as a CSV written with Anki’s own import header, which a spreadsheet opens too. We couldn’t find an export anywhere on Solvely’s site. This matters less than it sounds until the term you want to keep something, and then it matters a lot.",
   },
   {
     title: "It’s a memory tool, not a homework service",
@@ -76,7 +79,7 @@ const DIFFERENT: { title: string; body: string }[] = [
   },
   {
     title: "It speaks ten languages, not four",
-    body: "The whole interface is translated into English, Spanish, French, Brazilian Portuguese, German, Hindi, Simplified Chinese, Japanese, Korean and Sinhala, and it generates study material in the language your notes are in. Solvely’s site publishes English, Spanish, German and Italian. If you study in a language outside that four, this is not a small difference.",
+    body: "The whole interface is translated into English, Spanish, French, Brazilian Portuguese, German, Hindi, Simplified Chinese, Japanese, Korean and Sinhala, and the packs, quiz explanations, recall feedback and tutor answer in whichever of those you pick, even when your notes are in English. Solvely’s site publishes English, Spanish, German and Italian. If you study in a language outside that four, this is not a small difference.",
   },
   {
     title: "You can see all of it before you have an account",
@@ -91,7 +94,7 @@ const DIFFERENT: { title: string; body: string }[] = [
 const QA: { q: string; a: string }[] = [
   {
     q: "What does Stydra do that Solvely doesn’t?",
-    a: "Two things, and the honest answer is that it’s a short list: Recall Mode, which makes you produce the answer from memory and grades the meaning of what you wrote against your material, and a live voice tutor you can actually talk to. Alongside those, Stydra exports your cards to a file Anki and Quizlet read, and its interface is in ten languages rather than four.",
+    a: "Two things, and the honest answer is that it’s a short list: Recall Mode, which makes you produce the answer from memory and grades the meaning of what you wrote against the answer on the card, and a live voice tutor you can actually talk to. Alongside those, Stydra exports your cards to a file Anki imports directly, and its interface is in ten languages rather than four.",
   },
   {
     q: "What does Solvely do that Stydra doesn’t?",

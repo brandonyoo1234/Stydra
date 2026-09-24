@@ -262,7 +262,7 @@ export const RIVALS: readonly Rival[] = [
         capability: "srs",
         text: "Spaced repetition on your flashcards, with a reminder when cards are due",
       },
-      { capability: "chat", text: "An AI chat that answers from your own study material" },
+      { capability: "chat", text: "An AI chat you can ask about your own study material" },
       { capability: "audio", text: "An audio version of your material to listen to" },
       {
         capability: "recall",

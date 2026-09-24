@@ -18,12 +18,12 @@ I never need your password for any of them:
 
 | Login | What it unlocks here |
 | --- | --- |
-| Supabase → SQL editor (project `memora`) | items 1, 3, 6, and the read-only query in 9 |
+| Supabase → SQL editor (project `memora`) | items 1, 3, 3b, 6, and the read-only query in 9 |
 | Vercel → Settings → Environment Variables (Production) | items 4, 7, 8a, 8b |
 | Lemon Squeezy → Products & Subscriptions | items 2, 2b, 5, 7, 8c |
 
-Total time for items 1–5, which is everything that matters: **about an hour**,
-and 10 minutes of it is the first three pastes.
+Total time for items 1–5, 2b and 3b included, which is everything that
+matters: **about an hour**, and 10 minutes of it is the first three pastes.
 
 ---
 
@@ -155,6 +155,54 @@ group by event;
 ```
 
 Zero rows for both, with traffic in that window, means it did not take.
+
+## 3b. Let the quiz and the tutor read the notes — Supabase SQL editor, 1 paste
+
+Paste the whole of `db/pack-source-text.sql` and run it. Expect `Success. No
+rows returned`. No deploy, no env var, no code change — the code that writes and
+reads the column has been on `main` since Wave 2 and is waiting for it. Safe to
+run twice.
+
+**What it unlocks.** Today a student pastes a lecture, it becomes a pack, and
+the lecture is thrown away — nothing stores it. So the quiz writes its questions
+from ten cards, and the tutor answers from the cards of the packs it was handed,
+at most 12 packs × 15 cards. A card is one idea; the reason somebody pasted six
+thousand words is that there were more ideas in them than fit on cards. After the
+paste, a new pack keeps the notes it was built from (up to 80,000 characters,
+the same cap `/api/generate` accepts), and both the quiz and the tutor on that
+pack read the document instead of 10–25 cards. That is the difference between
+this product and pasting the same notes into a free chatbot.
+
+**Why it is raised to here.** It has sat in `owner-items.md` as "optional,
+nothing is waiting on it" since 2026-09-18, and that was true of the code but not
+of the students: **only packs saved after the paste carry notes, and packs saved
+before it never will** — the text was never kept, so there is nothing to
+backfill. Every day it waits is a day of packs that will answer from their cards
+for the rest of their life. Same login as items 1 and 3, thirty seconds.
+
+**Check it took.** Straight away every row is null, which is correct:
+
+```sql
+select count(*) as packs, count(source_text) as with_notes from public.packs;
+```
+
+Build one pack from `/upload` or `/notes`, run it again, and `with_notes` should
+be 1. If it stays 0, run `notify pgrst, 'reload schema';` on its own.
+
+**To undo:** `alter table public.packs drop column source_text;` — the app goes
+back to the cards on its own, no deploy.
+
+**Then tell me, because the site copy can change back.** On 2026-09-24 every
+line that said the tutor "knows your notes" or has "read your material" was
+changed, in all ten languages, to say it knows your cards — because that is what
+it does today. Once the column exists that stops being the whole truth, and
+"the tutor knows your notes" can be restored for packs made from then on. It is
+held by `tests/claims-match-product.test.ts`, which refuses those claims for as
+long as `lib/pack-source.ts` says the column does not exist in production; the
+change that restores the copy rewrites that sentence and deletes the one test
+line that names it, and nothing else has to be unlocked. Two claims stay as they are even then: Recall Mode grades against
+the answer on the card, and the "why you got it wrong" explanation is written
+from the cards — neither reads the notes, with or without the column.
 
 ## 4. Show the price to everyone who builds a pack — Vercel, 1 line + redeploy
 
@@ -397,6 +445,8 @@ without guessing at it, which is not something I have been able to do before.
 2 is first on consequence — it is the only item that changes whether the
 business can arithmetically work, and the only one where the site is currently
 saying something the store does not do. 3 is first on value: it is the only item
-that changes what you can *learn*. 4 is first on effort, and sits after 2 on
-purpose so the denominator it collects means one thing. 5 is the cheapest
+that changes what you can *learn*. 3b rides with 3 — same editor, same
+sitting — and is the only item whose cost of waiting can never be recovered: a
+pack saved before it has no notes behind it, for good. 4 is first on effort, and
+sits after 2 on purpose so the denominator it collects means one thing. 5 is the cheapest
 certain win on the page. 6 and 7 are real but neither is load-bearing.

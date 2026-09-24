@@ -8,9 +8,13 @@
  * page had nothing behind it.
  *
  * It is also the thing a sceptical student asks before typing anything in: a
- * pack you can export to Anki, Quizlet or a spreadsheet is a pack that isn't
- * hostage to whether this app is still here next term. Neither Turbo AI nor
- * Solvely advertise an export.
+ * pack you can export to Anki or a spreadsheet is a pack that isn't hostage to
+ * whether this app is still here next term. Quizlet is not on that list the way
+ * Anki is: its import takes no file, only text pasted into a box on its website
+ * (help.quizlet.com, 360029977151 — see lib/comparison.ts), so it reads these
+ * rows only when a student copies them in, and the `#` header lines below would
+ * go in as cards. What a rival does or doesn't export is claimed, with a date,
+ * on the /vs page about that rival, not here.
  *
  * Everything here is a pure string function so it can be tested without a
  * browser; `downloadFile` is the one piece that touches the DOM.
@@ -58,7 +62,9 @@ export function csvCell(value: unknown): string {
   if (FORMULA_START.test(text) && !isPlainNumber(text)) text = `'${text}`;
 
   // RFC 4180: a field containing a quote, a comma or a line break is quoted,
-  // and quotes inside it are doubled. Anki, Quizlet and Excel all read this.
+  // and quotes inside it are doubled. Anki and Excel both read this; Quizlet's
+  // import splits pasted text on a comma, tab or dash, and is not what this
+  // quoting was written for.
   if (/["\n\r,]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
   return text;
 }
@@ -81,7 +87,7 @@ export function cardsToCsv(cards: readonly { question: string; answer: string }[
 /**
  * Excel on Windows reads a file without a byte-order mark as the local
  * codepage, which turns every Sinhala, Hindi, Japanese and Chinese card into
- * mojibake — and this app is in nine languages. Anki ignores the mark.
+ * mojibake — and this app is in ten languages. Anki ignores the mark.
  */
 export const CSV_BOM = "\uFEFF";
 

@@ -239,7 +239,7 @@ const en = {
     toolkit: {
       demoWrong: "B) Mitochondria stores DNA",
       demoWhyLabel: "Why:",
-      demoWhy: "your notes say the nucleus stores DNA — mitochondria make ATP.",
+      demoWhy: "your cards say the nucleus stores DNA — mitochondria make ATP.",
       demoHint: "💡 Hint: what’s the derivative of x²?",
       eyebrow: "The toolkit",
       title: "Six tools. One system. Built to make things stick.",
@@ -250,14 +250,14 @@ const en = {
       duePack2: "Microecon",
       duePack3: "Spanish vocab",
       reviewCards: "Review 16 cards",
-      tutorTitle: "A tutor that knows your notes",
+      tutorTitle: "A tutor that knows your packs",
       tutorDesc: "Not a generic chatbot — it reads your packs and quizzes you back instead of just handing over answers.",
       // Sample exchange shown inside the tutor card.
       demoQ1: "Why does SN2 prefer primary carbons?",
       demoA1: "Think about what blocks the backside attack… what did your Ch. 4 notes say about steric hindrance?",
       demoQ2: "Bulky groups get in the way — so primary is open!",
       quizTitle: "Quizzes that explain",
-      quizDesc: "Miss a question and the why is explained instantly — pulled from your own notes, not a generic answer.",
+      quizDesc: "Miss a question and the why is explained instantly — drawn from your own cards, not a generic answer.",
       solverTitle: "Hint-first photo solver",
       solverDesc: "Snap a problem and get a nudge before the answer — so you learn the method, not just the result.",
       audioTitle: "Audio recaps",
@@ -270,7 +270,7 @@ const en = {
       title: "Other apps generate. Stydra teaches.",
       desc: "Dumping flashcards on you is the easy part. The hard part is making sure you remember them on exam day — that’s what the rest of the system is for.",
       row1Title: "Explains every wrong answer",
-      row1Body: "Miss a quiz question and Stydra explains why — pulling from your own notes. You leave understanding it, not just knowing you were wrong.",
+      row1Body: "Miss a quiz question and Stydra explains why — drawing on the cards in your pack. You leave understanding it, not just knowing you were wrong.",
       row1Them: "Most apps mark you wrong and move on.",
       row2Title: "Remembers what you struggle with",
       row2Body: "Hard-rated cards are tracked and resurfaced. Overdue reviews appear automatically. You always know exactly what needs work.",
@@ -308,12 +308,17 @@ const en = {
       // Row labels only. Who has what is in lib/comparison.ts, with the date
       // and URL each claim was read from — these used to be booleans sitting
       // next to the text, and they said Anki has no spaced repetition.
-      // Rows 1-4 are honest parity: pretending competitors lack the basics
-      // reads as a lie and costs more trust than it wins. Rows 5-10 are the
-      // genuine differentiators, all of which are built in this repo.
+      // None of them may read as "only Stydra": which rows are parity and
+      // which are ours alone is worked out per rival from `has` there, and it
+      // moves at every re-check — the Solvely one took two rows, the Quizlet
+      // one took recall. Pretending competitors lack the basics reads as a lie
+      // and costs more trust than it wins. A label is also a claim about
+      // Stydra, so it says only what the code does: r3 is a chat about what
+      // you study, because the tutor answers from your packs' cards and not
+      // from the notes they were made from (see lib/pack-source.ts).
       r1: "Notes, flashcards & quizzes from your material",
       r2: "Spaced repetition scheduling",
-      r3: "AI chat over your own notes",
+      r3: "AI chat about what you’re studying",
       r4: "Audio recap of your material",
       r5: "Free-recall grading — type it from memory, AI marks it",
       r6: "Explains why your wrong answer was wrong",
@@ -336,7 +341,7 @@ const en = {
       freeName: "Free", freeDesc: "Everything you need to try the system.", freeCta: "Get started",
       freeF1: "3 study packs per month", freeF2: "10 flashcards per pack", freeF3: "Quizzes with explanations, study guide & key concepts", freeF4: "Spaced repetition & recall practice — type it from memory, graded on meaning", freeF5: "Share packs, friends & the leaderboard", freeF6: "5 photo problem solves a month",
       freeF7: "Export to Anki or Quizlet", freeF8: "10 AI tutor replies a month", freeFirstPack: "Your first pack is built at full Pro size — {cards} cards",
-      proName: "Pro", proDesc: "Unlimited packs and an AI tutor that knows your own notes.", proCta: "Get Pro",
+      proName: "Pro", proDesc: "Unlimited packs and an AI tutor that knows what’s in them.", proCta: "Get Pro",
       proF1: "Everything in Free, plus:", proF2: "25 flashcards per pack", proF3: "Unlimited study packs", proF4: "40 photo problem solves a month", proF5: "Unlimited AI tutor replies — text anywhere, live voice in Safari or Chrome", proF6: "Deep-dive articles on any subject you’ve studied",
       maxName: "Max", maxDesc: "Every feature, with our highest limits — including 7 audio recaps a month.", maxCta: "Get Max",
       maxF1: "Everything in Pro", maxF2: "Unlimited flashcards per pack", maxF3: "Audio recaps (exclusive) — read aloud by your device’s built-in voice", maxF4: "Highest usage limits on every AI feature", maxF5: "Unlimited photo problem solves", maxF6: "First access to new features", maxF7: "Priority support",
@@ -355,7 +360,7 @@ const en = {
       // on this page is read from lib/comparison.ts — so a contrast here is a
       // claim nobody checked. tests/comparison.test.ts holds the line.
       q2: "Can I keep using Quizlet or Anki?",
-      a2: "Yes — every Stydra pack exports as a file Anki and Quizlet both import, so your cards can go wherever you already study. Inside Stydra, your notes become a study guide, flashcards and a quiz in one pack; the cards are scheduled with spaced repetition, an AI tutor has read the same notes, and Recall Mode grades what you write from memory against them.",
+      a2: "Yes — every Stydra pack exports as a file Anki and Quizlet both import, so your cards can go wherever you already study. Inside Stydra, your notes become a study guide, flashcards and a quiz in one pack; the cards are scheduled with spaced repetition, an AI tutor works from the same cards, and Recall Mode grades what you write from memory against the answer on each card.",
       q3: "Will it work for my subject?",
       a3: "Any subject. Paste your notes, upload a PDF or lecture slides, photograph a page of handwriting, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it.",
       q4: "Can I cancel anytime?",
@@ -2038,7 +2043,7 @@ const en = {
       c1Title: "Say it from memory",
       c1Body: "Recall Mode makes you type the answer in your own words before you see it. The AI marks what you actually got right — no more nodding along to a card you flipped too fast.",
       c2Title: "Find out why you were wrong",
-      c2Body: "Miss a quiz question and Stydra explains the specific misconception using your own material, not a generic definition.",
+      c2Body: "Miss a quiz question and Stydra explains the specific misconception using the cards in your own pack, not a generic definition.",
       c3Title: "Meet your weak spots again",
       c3Body: "Every rating feeds spaced repetition, so the cards you fumbled come back on schedule — and weak-spots sessions drill only those.",
       honest: "Stydra is new, so you won’t find invented five-star reviews on this page. Try it on your own notes and judge it yourself.",

@@ -497,3 +497,37 @@ card — a reason to abandon, or grounds for a "not as described" refund later.
 product-level paragraph and keeps LAUNCH30, but the Pro variant card still
 reads "10 packs per month" — only the dashboard text fixes that. Once the text
 is right, `desc=0` would only hide correct copy, so it was left out on purpose.
+
+## From Wave 10 honesty (2026-09-24, branch million/w10-honesty)
+
+### `db/pack-source-text.sql` is no longer optional — raised to item 3b
+
+**Status: the same paste as the Wave 2 area T entry above, re-ranked, not a new
+one.** That entry called it "optional, nothing is waiting on it". The code was
+not waiting on it; the students were, and the site was saying otherwise.
+
+What was found: in all ten languages the landing page, the FAQ, three `/vs`
+pages, `/youtube-to-notes`, the site description and `llms.txt` said the tutor
+"knows your notes" or "has read your material", and that Recall Mode marks an
+answer "against the source". None of it held. `packs.source_text` does not exist
+in production, so the tutor answers from the cards of the packs it is handed
+(12 × 15 at most) and the quiz from ten; and `/api/grade` is given the card's
+answer and never the notes, with or without the column. All of that copy now
+says cards, and `tests/claims-match-product.test.ts` refuses the notes wording
+for as long as `lib/pack-source.ts` says the column is missing.
+
+What to do: Supabase SQL editor, paste the whole of `db/pack-source-text.sql`,
+run. No deploy. Verify with
+`select count(*) as packs, count(source_text) as with_notes from public.packs;`
+— null everywhere at first, then 1 after the next pack is built.
+
+Why now rather than when convenient: only packs saved after the paste keep their
+notes. Every pack saved before it never will — the text was not stored, so
+there is nothing to backfill. It is the one item on the list whose delay is
+permanent.
+
+After it runs: "the tutor knows your notes" can come back for the tutor and the
+quiz questions on packs made from then on. The change that restores it must also
+change the sentence in `lib/pack-source.ts` that says the column does not exist
+in production — that sentence is what the test reads. Recall grading and the
+"why you got it wrong" explanation stay on the cards either way.

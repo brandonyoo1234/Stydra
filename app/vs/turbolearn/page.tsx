@@ -59,7 +59,7 @@ const DIFFERENT: { title: string; body: string }[] = [
   },
   {
     title: "It tells you why your wrong answer was wrong",
-    body: "Miss a quiz question and you get an explanation of the specific misconception, written from your own material — not a restatement of the correct option.",
+    body: "Miss a quiz question and you get an explanation of the specific misconception, written from the cards in your pack — not a restatement of the correct option.",
   },
   {
     title: "A session made only of your weak spots",

@@ -15,7 +15,7 @@ const share = shareMeta({
   path: "/",
   title: "Stydra — Stop re-reading. Start remembering.",
   description:
-    "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
+    "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your cards, and audio recaps.",
   tweet:
     "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
 });

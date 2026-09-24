@@ -99,7 +99,7 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: "Stydra — Stop re-reading. Start remembering.",
     description:
-      "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your material, and audio recaps.",
+      "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your cards, and audio recaps.",
     // Site-wide fallback card, for the pages that write no `openGraph` of
     // their own — /auth, and anything added later. It does NOT reach a page
     // that writes one: this whole block is replaced, images included, which is

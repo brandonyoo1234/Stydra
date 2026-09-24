@@ -191,7 +191,7 @@ export function llmsTxt(): string {
       "flashcards, a quiz, a study guide and an audio recap, then schedules the cards with " +
       "spaced repetition. Its distinguishing feature is that it grades free-text recall: " +
       "the card stays hidden, the student types the answer in their own words, and the " +
-      "answer is marked against the source material rather than merely revealed.",
+      "answer is graded on its meaning against the card's answer rather than merely revealed.",
     "",
     `Web app, works in a mobile browser and installs to a home screen. Interface translated into ${languageLine()}.`,
     "",
@@ -199,7 +199,7 @@ export function llmsTxt(): string {
     "",
     "- Flashcards written from the student's own material, one idea per card, editable.",
     "- **Recall Mode** — the card is hidden, the student types the answer from memory, and " +
-      "the attempt is graded against the source with the specific parts they missed named. " +
+      "the attempt is graded on its meaning against the card's answer, with a sentence naming what they missed. " +
       "This is the feature most comparable tools do not have; flipping a card cannot " +
       "distinguish recognising an answer from producing one.",
     "- A multiple-choice quiz that explains the misconception behind a wrong answer, rather " +

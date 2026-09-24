@@ -43,7 +43,7 @@ const content: UseCaseContent = {
     },
     {
       title: "Revise from it, out loud if you want",
-      body: "Go straight into the deck, take the quiz, or open the voice tutor (a Pro feature) and talk the topic through with something that has the lecture in front of it. Explaining it back is how you find out which ten minutes you weren’t following.",
+      body: "Go straight into the deck, take the quiz, or open the voice tutor (a Pro feature) and talk the topic through with a tutor that has the lecture’s cards in front of it. Explaining it back is how you find out which ten minutes you weren’t following.",
     },
   ],
   outputs: [
@@ -52,7 +52,7 @@ const content: UseCaseContent = {
     { text: "Flashcards covering the whole video, not just the intro" },
     { text: "A quiz that explains what your wrong answer got confused with" },
     { text: "Spaced repetition, so the deck resurfaces what you keep missing" },
-    { text: "A live voice tutor that knows the lecture’s content", plan: "Pro" },
+    { text: "A live voice tutor that knows the deck made from the lecture", plan: "Pro" },
     { text: "An audio recap — the ninety-minute video as a few minutes of review", plan: "Max" },
   ],
   why: {
