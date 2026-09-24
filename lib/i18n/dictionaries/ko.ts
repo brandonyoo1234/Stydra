@@ -1353,6 +1353,7 @@ const ko: Dictionary = {
     stepByStep: "단계별 정리",
     studyWithTutor: "튜터와 공부하기",
     tutorNeedsBrowser: "Safari나 Chrome 필요",
+    tutorFreeReplies: { other: "월 {count}회 무료" },
     share: "공유",
     flashcards: "플래시카드",
     concepts: "핵심 개념",

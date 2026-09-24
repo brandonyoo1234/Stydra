@@ -1594,6 +1594,7 @@ const en = {
     stepByStep: "Step by step breakdown",
     studyWithTutor: "Study with Tutor",
     tutorNeedsBrowser: "Needs Safari or Chrome",
+    tutorFreeReplies: { one: "{count} free reply a month", other: "{count} free replies a month" },
     share: "Share",
     flashcards: "Flashcards",
     concepts: "Key concepts",

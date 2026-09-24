@@ -1227,6 +1227,7 @@ const ja: Dictionary = {
     stepByStep: "ステップごとの解説",
     studyWithTutor: "チューターと学ぶ",
     tutorNeedsBrowser: "Safari か Chrome が必要",
+    tutorFreeReplies: { other: "月{count}回まで無料" },
     share: "共有",
     flashcards: "フラッシュカード",
     concepts: "重要概念",

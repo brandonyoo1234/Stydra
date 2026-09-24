@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { readPlan, saveExamDate } from "@/lib/profile";
-import { planRank, PLAN_CARDS } from "@/lib/plan";
+import { PLAN_CARDS, PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
@@ -66,10 +66,6 @@ import {
 } from "@/lib/pack-shape";
 
 /**
- * The lock pill's tint: the same two values app/signed-in-home.tsx paints its
- * locked toolkit cards with, so the padlock means the same thing on both.
- */
-/**
  * Which offer this screen's prices are, on both halves of shown→checkout.
  *
  * /pack and /upload are the two highest-volume price surfaces on the site and
@@ -82,6 +78,13 @@ import {
  */
 const SURFACE = "pack_offer";
 
+/**
+ * The tint of this screen's pills and of the padlocked tiles for the cards Pro
+ * would add: the same two values app/signed-in-home.tsx paints its locked
+ * toolkit cards with, so a padlock means the same thing on both — this plan
+ * does not get this. Which is why the tutor button's pill wears the tint and
+ * never the padlock: see the pill.
+ */
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 
@@ -93,7 +96,9 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * affordance on it was a padlock pill on the voice tutor, which is a label and
  * not a link, and which in Instagram's webview is not even a button: there is
  * no speech recognition there, so app/pack/[id]/page.tsx renders a dead
- * `<span>` instead. A student could study here for days without learning there
+ * `<span>` instead. (It was not even true. The tutor has been metered on free
+ * rather than walled since 2026-09-07, and the pill now says how much of it
+ * free comes with.) A student could study here for days without learning there
  * was a price at all, and the two surfaces built to tell them
  * (components/UpgradeNudge, components/LastFreePack) are both counting things
  * an account holding one claimed pack does not have.
@@ -1365,13 +1370,13 @@ function PackScreen({ id }: { id: string }) {
    * Whether this browser has a speech recogniser — asked here so the toolbar
    * below can stop advertising a feature it cannot deliver.
    *
-   * "Study with tutor" is the only Pro feature this page sells, so for a
-   * reader arriving from the advert it is the first paid thing they ever
-   * touch — and on iOS anything that is not Safari, Instagram's in-app
-   * webview included, has no recogniser at all. Sending them to /voice-tutor
-   * from here landed them on that screen's own "needs Safari or Chrome"
-   * panel, which is a better dead end than a mic error but is still a dead
-   * end reached through a padlock.
+   * "Study with tutor" is the one button on this page that talks back, so for
+   * a reader arriving from the advert it is the first thing they try that is
+   * more than a flashcard — and on iOS anything that is not Safari,
+   * Instagram's in-app webview included, has no recogniser at all. Sending
+   * them to /voice-tutor from here landed them on that screen's own "needs
+   * Safari or Chrome" panel, which is a better dead end than a mic error but
+   * is still a dead end, and one they had spent a click to reach.
    */
   const speechSupported = useSpeechRecognitionSupported();
   const [pack, setPack] = useState<Pack | null>(null);
@@ -1440,15 +1445,19 @@ function PackScreen({ id }: { id: string }) {
   // A lookup on the click would be a round-trip standing in front of a
   // purchase, which is the round-trip CheckoutLink was written to avoid.
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  // The viewer's plan, for one thing: the "Pro" pill on the tutor button.
-  // `null` until the read answers and `null` when it fails, and the pill
-  // stays off for both — a padlock drawn over a subscriber's button on the
-  // strength of a dropped read is the mistake tests/plan-unrecognised.test.ts
-  // exists to keep out. Nothing here gates on it: /voice-tutor draws its own
-  // wall, and the pill is a forecast of that wall, not a second copy of it.
+  // The viewer's plan, for two things: whether this screen offers Pro at all
+  // (`offersUpgrade`), and the free allowance pill on the tutor button.
+  // `null` until the read answers and `null` when it fails, and both stay off
+  // for both — a free plan's allowance printed on a subscriber's button, on
+  // the strength of a dropped read, would tell them their unlimited tutor
+  // runs out, which is the mistake tests/plan-unrecognised.test.ts exists to
+  // keep out. Nothing here gates on it: the tutor is metered on the server
+  // (PLAN_CHAT_QUOTA, enforceChatQuota), /voice-tutor draws its own meter,
+  // and the pill is a forecast of that meter, not a second copy of it.
   const [plan, setPlan] = useState<string | null>(null);
   // Somebody who pays in the checkout tab and comes back to this pack: the
-  // pill comes off, instead of padlocking a subscriber's own tutor.
+  // allowance pill comes off, instead of counting down a tutor they just paid
+  // to stop counting.
   usePlanRefresh(userId, plan, setPlan);
   // "We couldn't reach the database" is a different sentence from "this pack
   // is gone", and only one of them should look like the student lost work.
@@ -2960,23 +2969,28 @@ function PackScreen({ id }: { id: string }) {
                     {/* A link on a browser that can transcribe, and a plain
                         badge on one that cannot.
 
-                        The padlock version of this used to be shown to
-                        everybody, which meant a reader in Instagram's webview
-                        met "Pro" on the one feature their browser has no
-                        recogniser for: they either paid and found out on the
-                        next screen, or read a padlock on a dead end. Neither
-                        is a price worth putting in front of somebody. So
-                        where there is no recogniser the control keeps its
+                        Both used to be one link with a padlock on it, shown
+                        to everybody, which meant a reader in Instagram's
+                        webview met "Pro" on the one feature their browser has
+                        no recogniser for: they either paid and found out on
+                        the next screen, or read a padlock on a dead end.
+                        Neither is a price worth putting in front of somebody.
+                        So where there is no recogniser the control keeps its
                         place in the row — the feature is real, and it is one
                         browser away — and stops being something to press,
-                        with the reason in the pill instead of a padlock.
+                        with the reason in the pill.
 
                         The pill is the only part that changes: a `<span>`
                         rather than an anchor is what makes it not a tap, and
                         the muted colours are what makes it not look like
-                        one. */}
+                        one. `flex-wrap` on both, because the pill is the
+                        widest thing in this row — in Spanish, French and
+                        Sinhala the button is wider than a phone's 343px — and
+                        without it the label and the pill each break onto two
+                        lines inside it. With it the pill drops whole to a line
+                        of its own under the label. */}
                     {flashcards.length > 0 && !speechSupported && (
-                      <span className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold"
+                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-4 py-2 text-sm font-semibold"
                         style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.muted }}>
                         <Icon name="mic" size={16} aria-hidden /> {t("pack.studyWithTutor")}
                         <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
@@ -2987,24 +3001,41 @@ function PackScreen({ id }: { id: string }) {
                     )}
                     {flashcards.length > 0 && speechSupported && (
                       <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
-                        className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold"
+                        className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-4 py-2 text-sm font-semibold"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
                         <Icon name="mic" size={16} /> {t("pack.studyWithTutor")}
-                        {/* Said here, before the click. The button read the
-                            same to every plan, and a free student learned it
-                            was a paid feature only on the next screen — so
-                            the lock pill the home toolkit wears, and the same
-                            mark means the same thing in both places.
-                            `planRank(plan) < planRank("pro")` rather than a
-                            ternary on the name: it is also false for a tier
-                            this build has never heard of, which ranks above
-                            Max (lib/plan.ts), so an unrecognised subscriber
-                            is not padlocked. "Pro" is the plan's name, not a
-                            word — the home screen prints it untranslated too. */}
-                        {plan !== null && planRank(plan) < planRank("pro") && (
-                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        {/* Said here, before the click: how much of this a
+                            free plan comes with, and never a padlock.
+
+                            This pill used to be the lock the home toolkit
+                            puts on a feature a plan does not get, with "Pro"
+                            beside it. That stopped being true on 2026-09-07,
+                            when the tutor went from a feature gate to a meter
+                            — PLAN_CHAT_QUOTA.free replies a month, typed or
+                            spoken, counted by enforceChatQuota — and the home
+                            toolkit took its padlock off that day. This one
+                            stayed, so the button that opens the tutor told
+                            every free student it was locked while the tutor
+                            behind it answered them. A padlock on something
+                            that works is the one way to guarantee nobody
+                            finds out that it does.
+
+                            The number comes off the same table the server
+                            meters with, so the pill cannot promise a reply
+                            the route will refuse; tests/tutor-not-padlocked
+                            .test.ts holds both ends. `plan === "free"`
+                            positively, like `offersUpgrade`: null until the
+                            read answers, and a tier this build has never
+                            heard of is somebody paying for more than free,
+                            so neither is told their tutor runs out. And
+                            nothing at all if free is ever walled again: a
+                            pill reading "0 free replies" is a padlock in
+                            words, and a walled tutor should get the real
+                            padlock back, not this. */}
+                        {plan === "free" && PLAN_CHAT_QUOTA.free > 0 && (
+                          <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
                             style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
-                            <Icon name="lock" weight={2.25} aria-hidden size={10} /> Pro
+                            {t("pack.tutorFreeReplies", { count: PLAN_CHAT_QUOTA.free })}
                           </span>
                         )}
                       </Link>

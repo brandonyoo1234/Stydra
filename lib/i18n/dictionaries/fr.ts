@@ -1262,6 +1262,7 @@ const fr: Dictionary = {
     stepByStep: "Explication étape par étape",
     studyWithTutor: "Réviser avec le tuteur",
     tutorNeedsBrowser: "Nécessite Safari ou Chrome",
+    tutorFreeReplies: { one: "{count} réponse gratuite par mois", other: "{count} réponses gratuites par mois" },
     share: "Partager",
     flashcards: "Cartes",
     concepts: "Concepts clés",

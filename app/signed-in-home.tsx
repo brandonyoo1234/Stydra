@@ -426,7 +426,10 @@ export default function SignedInHome({
     // dispatches the open-ai-tutor event, so while it wore a padlock the tutor
     // — two of the seven lines on the Pro card — was a feature no free account
     // had ever watched work. It is metered instead: PLAN_CHAT_QUOTA in
-    // lib/plan.ts.
+    // lib/plan.ts. So this row wears no badge — not the padlock, and not the
+    // allowance pill the tutor button on /pack wears either: beside "Tuteur IA"
+    // or its Sinhala name that pill outruns the 240px name column below
+    // (`w-60`), and the chat this row opens puts its own meter on screen.
     { href: "#ai-tutor", icon: "chat" as const, title: t("home.tkTutorTitle"), desc: t("home.tkTutorDesc"), access: "free" },
     { href: "/deepdive", icon: "flask" as const, title: t("home.tkDeepDiveTitle"), desc: t("home.tkDeepDiveDesc"), access: "pro" },
     { href: "/friends", icon: "users" as const, title: t("home.tkFriendsTitle"), desc: t("home.tkFriendsDesc"), access: "free" },

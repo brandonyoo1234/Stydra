@@ -1261,6 +1261,7 @@ const de: Dictionary = {
     stepByStep: "Schritt-für-Schritt-Erklärung",
     studyWithTutor: "Mit Tutor lernen",
     tutorNeedsBrowser: "Braucht Safari oder Chrome",
+    tutorFreeReplies: { one: "{count} kostenlose Antwort pro Monat", other: "{count} kostenlose Antworten pro Monat" },
     share: "Teilen",
     flashcards: "Karteikarten",
     concepts: "Schlüsselkonzepte",

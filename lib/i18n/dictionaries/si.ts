@@ -1267,6 +1267,7 @@ const si: Dictionary = {
     stepByStep: "පියවරෙන් පියවර විග්‍රහය",
     studyWithTutor: "ගුරුවරයා සමඟ අධ්‍යයනය",
     tutorNeedsBrowser: "Safari හෝ Chrome අවශ්‍යයි",
+    tutorFreeReplies: { one: "මසකට පිළිතුරු {count}ක් නොමිලේ", other: "මසකට පිළිතුරු {count}ක් නොමිලේ" },
     share: "බෙදාගන්න",
     flashcards: "ෆ්ලෑෂ්කාඩ්",
     concepts: "ප්‍රධාන සංකල්ප",

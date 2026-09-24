@@ -1255,6 +1255,7 @@ const hi: Dictionary = {
     stepByStep: "चरण-दर-चरण व्याख्या",
     studyWithTutor: "ट्यूटर के साथ पढ़ें",
     tutorNeedsBrowser: "Safari या Chrome चाहिए",
+    tutorFreeReplies: { one: "हर महीने {count} जवाब मुफ़्त", other: "हर महीने {count} जवाब मुफ़्त" },
     share: "साझा करें",
     flashcards: "फ़्लैशकार्ड",
     concepts: "प्रमुख अवधारणाएँ",

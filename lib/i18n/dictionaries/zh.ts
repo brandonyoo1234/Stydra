@@ -1225,6 +1225,7 @@ const zh: Dictionary = {
     stepByStep: "分步讲解",
     studyWithTutor: "与导师一起学习",
     tutorNeedsBrowser: "需要 Safari 或 Chrome",
+    tutorFreeReplies: { other: "每月免费 {count} 次" },
     share: "分享",
     flashcards: "抽认卡",
     concepts: "关键概念",
