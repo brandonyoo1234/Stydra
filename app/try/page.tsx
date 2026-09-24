@@ -62,6 +62,7 @@ import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pen
 import { demoSpent, markDemoSpent } from "@/lib/demo-spent";
 import { EN_SAMPLE_NOTES, sampleNotes } from "@/lib/demo-packs/sample-notes";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
+import { STOPPED_T } from "@/lib/pack-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { BrowserHint } from "@/components/BrowserHint";
@@ -89,7 +90,13 @@ import { prefersReducedMotion, scrollBehavior } from "@/lib/reduced-motion";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { downscalePhoto } from "@/lib/photo-downscale";
 
-type GenItem = { t: "title"; title: string } | { t: "card"; question: string; answer: string };
+type GenItem =
+  | { t: "title"; title: string }
+  | { t: "card"; question: string; answer: string }
+  // Always last when it comes: the provider went away before the model
+  // finished, which is the connection dropping by another name, and gets the
+  // same answer. See lib/pack-stream.
+  | { t: typeof STOPPED_T };
 
 /**
  * The notes "Use sample notes" pastes for an English reader.
@@ -1355,7 +1362,7 @@ export default function TryPage() {
     let ours = true;
 
     // Accumulate in locals — state is async and would go stale in the read loop.
-    const acc = { title: "", cards: [] as Flashcard[] };
+    const acc = { title: "", cards: [] as Flashcard[], stopped: false };
     // Coerced, not cast — see lib/pack-shape.ts. This is the first screen a
     // visitor ever sees, so a malformed line has to cost them one card, not
     // the demo.
@@ -1372,6 +1379,11 @@ export default function TryPage() {
         if (!card) return;
         acc.cards.push(card);
         setCards([...acc.cards]);
+      } else if (obj.t === STOPPED_T) {
+        // The route's last line when the provider stopped before the model
+        // did. Only noted here: what it means depends on whether any card
+        // arrived at all, which isn't known until the flush.
+        acc.stopped = true;
       }
     };
 
@@ -1462,6 +1474,16 @@ export default function TryPage() {
       // A stream that arrived and carried no usable card is our failure, not
       // theirs — same as any 5xx, and it gets the same way forward.
       if (acc.cards.length === 0) throw new Error("stream carried no usable card");
+      // Half a demo whose provider went away, arriving as a stream that closed
+      // cleanly. Read as success it was the whole demo: latched as spent
+      // below, with nothing on the screen to say there were meant to be six.
+      // Thrown rather than handled here so it takes the path a dropped
+      // connection takes — the catch, the cards kept, "please try again in a
+      // moment" — and not one of its own that could drift from it. That
+      // invitation is honoured: the route released the demo when it sent the
+      // line. After the empty check, so a stop before the first card is still
+      // told as the stream that carried nothing.
+      if (acc.stopped) throw new Error("the provider stopped before the demo was finished");
       // The demo is spent here, where a pack exists — not seventeen hundred
       // lines up where the *next* press is refused. That latch fires one press
       // too late for the visitor it was written for: lib/demo-spent.ts exists
@@ -1507,8 +1529,9 @@ export default function TryPage() {
       // no cards and claims nothing.
       if (acc.cards.length > 0) reportLead();
       // And no `markDemoSpent` beside it, unlike the clean end. Landing here
-      // with cards means the read stalled or the connection went, which is the
-      // case the route answers by *releasing* the demo — `if (!kept || lost)
+      // with cards means the read stalled, the connection went, or the route
+      // said its provider stopped partway, which are the cases the route
+      // answers by *releasing* the demo — `if (!kept || lost || stopped)
       // await releaseDemo(...)` in app/api/try/route.ts. The visitor still has
       // their one demo, and a flag written here would take it away on the next
       // visit with a button they can no longer press. The lead is a different

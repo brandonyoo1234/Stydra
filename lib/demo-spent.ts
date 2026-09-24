@@ -32,10 +32,11 @@
  * only spared them the visit after that. A demo is spent by succeeding, so the
  * latch belongs at the clean end of the stream in app/try/page.tsx.
  *
- * Not in the catch beside it. Cards on screen there mean the read stalled or
- * the connection went, and that is the case app/api/try/route.ts answers by
- * *releasing* the demo — `if (!kept || lost) await releaseDemo(...)`. The
- * visitor still has one, and a flag written there would take it away.
+ * Not in the catch beside it. Cards on screen there mean the read stalled,
+ * the connection went, or the provider stopped partway, and those are the
+ * cases app/api/try/route.ts answers by *releasing* the demo —
+ * `if (!kept || lost || stopped) await releaseDemo(...)`. The visitor still
+ * has one, and a flag written there would take it away.
  *
  * The refusal latch stays, for the browser that never got a pack at all: site
  * data cleared, or carrier-grade NAT on the IP-keyed fallback. Only that one

@@ -38,6 +38,13 @@
  * what the relay had emitted, which is true of a card handed to a socket that
  * had already gone — the exact webview suspension the release was written for,
  * arriving one card too late to be caught.
+ *
+ * Finished, not closed. A provider that runs out of capacity after the 200
+ * ends the stream the way a finished pack does, so four cards used to arrive
+ * on /try as the whole demo, spent. The route now says so with STOPPED_LINE,
+ * the page answers it as it answers a dropped connection — "please try again
+ * in a moment" under the cards that did arrive — and the demo is released so
+ * that invitation is one the cap will honour. See `stopped` below.
  */
 import { anthropicFetch, AI_DEADLINE_MS, AI_GENERATE_MODEL } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
@@ -47,7 +54,7 @@ import { adminClient } from "@/lib/supabase-admin";
 import { TRY_MAX_CHARS, demoExcerpt, demoTooShort } from "@/lib/demo-limits";
 import { relayTextDeltas } from "@/lib/sse-relay";
 import { logAnthropicUsage } from "@/lib/ai-usage";
-import { isKeptItem } from "@/lib/pack-stream";
+import { STOPPED_LINE, isKeptItem } from "@/lib/pack-stream";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
 
@@ -353,7 +360,7 @@ export async function POST(request: Request) {
         // and it accepts exactly what the browser's `coerceCard` will keep —
         // so `kept` is false on precisely the streams the page answers with
         // "that didn't work, please try again".
-        const { kept, usage, model } = await relayTextDeltas(
+        const { kept, finished, upstreamError, usage, model } = await relayTextDeltas(
           upstream,
           (text) => {
             try {
@@ -369,6 +376,35 @@ export async function POST(request: Request) {
         // route is one assumption — how much a stranger pastes — and this is
         // the only place that ever knows. lib/ai-usage.ts has the rest.
         logAnthropicUsage("try", model, usage);
+        /**
+         * The provider stopped before the model did — an error event after the
+         * 200, a dropped socket, a stall — while the visitor was still reading.
+         *
+         * Closing here with nothing said is what showed four cards as the
+         * finished demo. Said in-band, as /api/generate says it, for the
+         * reasons at STOPPED_LINE: erroring the stream would drop the last
+         * cards it had queued.
+         *
+         * Neither half of the "still reading" is decoration. `lost` means the
+         * relay stopped because our own write threw, so the provider never got
+         * the chance to finish; that is the visitor going, and it is released
+         * on its own term below. `request.signal` is what cut the provider off
+         * when they closed the tab, and without it here a visitor who reads
+         * five cards and hangs up would have their demo back every time — the
+         * lever the note on `lost` refuses. A provider running out of capacity
+         * is not something a visitor can cause, and hanging up is.
+         */
+        const stopped = !finished && !lost && !request.signal.aborted;
+        if (stopped) {
+          // The type only, never the sentence beside it — see `upstreamError`.
+          console.error("[try] the stream ended before message_stop:", upstreamError ?? "no error event");
+          try {
+            controller.enqueue(encoder.encode(STOPPED_LINE));
+          } catch {
+            // Cancelled since the relay's last write. Nobody left to tell, and
+            // the release below doesn't wait on this line having arrived.
+          }
+        }
         // Released, not refunded, and the difference is the whole of the old
         // objection here. "Refund me when the output was empty" *is* the lever
         // an abuser pulls, because a refund deletes the row and the row is
@@ -383,13 +419,15 @@ export async function POST(request: Request) {
         // leaves the visitor holding the refusal this exists to prevent. It
         // costs the failure path one round trip and the success path nothing.
         //
-        // Two ways to have not got a pack, and the same answer to both: the
-        // model never wrote one, or it wrote one into a connection that had
-        // already gone. Releasing on the second costs no more than releasing
-        // on the first — `releaseDemo` clears the lifetime identity and leaves
-        // the row, so the hourly per-IP ceiling and the global daily ceiling
-        // still count every token this attempt spent.
-        if (!kept || lost) await releaseDemo(claim.attemptId, identity.id);
+        // Three ways to have not got the pack, and the same answer to all of
+        // them: the model never wrote one, it wrote one into a connection that
+        // had already gone, or the provider stopped it partway and the page is
+        // about to say "please try again" under what did arrive. Releasing on
+        // the second and third costs no more than releasing on the first —
+        // `releaseDemo` clears the lifetime identity and leaves the row, so the
+        // hourly per-IP ceiling and the global daily ceiling still count every
+        // token this attempt spent.
+        if (!kept || lost || stopped) await releaseDemo(claim.attemptId, identity.id);
         try {
           controller.close();
         } catch {

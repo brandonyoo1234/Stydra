@@ -16,6 +16,13 @@
  * and both screens send that line down the path a connection that threw takes.
  * These are the three hops, each held on its own, because a break in any one
  * of them is silent in the way the bug was.
+ *
+ * The demo had the same gap, on the page every paid click lands on: /api/try
+ * read the relay's answer for billing and never asked whether the model had
+ * finished, so four cards arrived on /try as the whole demo and latched it
+ * spent. The route says so with the same line now, /try takes it down its
+ * own dropped-stream path, and the route releases the demo that path invites
+ * the visitor to try again with.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -187,14 +194,27 @@ function generate(rel: string, name: string): string {
 
 /**
  * Where each screen saves a pack it believes is whole — the thing a stopped
- * stream must never reach — and what its catch does with a pack that isn't.
+ * stream must never reach — what its catch does with a pack that isn't, and
+ * how it refuses a stream that carried nothing at all.
+ *
+ * /try saves nothing; what it does with a pack it believes is whole is latch
+ * the one demo as spent, and what its catch does is say "please try again in a
+ * moment" under the cards that arrived.
  */
+const UNKEPT = 'throw new UserFacingError(t("upload.errEmpty"))';
 const SCREENS = [
-  { rel: "app/upload/page.tsx", fn: "runGenerate", save: ".insert(", caught: "setGenFailed(true)" },
-  { rel: "app/notes/page.tsx", fn: "runGenerateFromTranscript", save: "savePack(data)", caught: "setCutOff(true)" },
+  { rel: "app/upload/page.tsx", fn: "runGenerate", save: ".insert(", caught: "setGenFailed(true)", empty: UNKEPT },
+  { rel: "app/notes/page.tsx", fn: "runGenerateFromTranscript", save: "savePack(data)", caught: "setCutOff(true)", empty: UNKEPT },
+  {
+    rel: "app/try/page.tsx",
+    fn: "runGenerate",
+    save: "markDemoSpent()",
+    caught: 'userMessage(err, t("growth.try.failed"))',
+    empty: 'throw new Error("stream carried no usable card")',
+  },
 ];
 
-for (const { rel, fn, save, caught } of SCREENS) {
+for (const { rel, fn, save, caught, empty: unkept } of SCREENS) {
   const body = generate(rel, fn);
 
   test(`${rel} notes the stop notice when it lands`, () => {
@@ -217,9 +237,9 @@ for (const { rel, fn, save, caught } of SCREENS) {
 
     // After the empty check, so a provider that died before the first card
     // is still refunded and still told as "nothing came back".
-    const empty = after.indexOf('throw new UserFacingError(t("upload.errEmpty"))');
+    const empty = after.indexOf(unkept);
     assert.ok(empty > 0, `${rel} stopped refusing an empty pack`);
-    assert.ok(empty < check.index, `${rel} checks for a stop before it checks for nothing at all — an empty stop is no longer refunded`);
+    assert.ok(empty < check.index, `${rel} checks for a stop before it checks for nothing at all — an empty stop is no longer told as one`);
 
     // Before anything that treats the pack as whole.
     const saved = after.indexOf(save);
@@ -234,3 +254,88 @@ for (const { rel, fn, save, caught } of SCREENS) {
     assert.ok(handler.includes(caught), `${rel}'s catch stopped keeping a pack that was cut off`);
   });
 }
+
+test("/try leaves a stopped demo unspent, as the route left it", () => {
+  // The catch is where a stopped demo lands, and the route released the demo
+  // when it sent the line. A latch written there would retire the button on
+  // the next visit for a demo the visitor still has — the retry this whole
+  // path exists to offer, taken back by the page that offered it.
+  const body = generate("app/try/page.tsx", "runGenerate");
+  const catchAt = body.lastIndexOf("} catch (err) {");
+  assert.ok(catchAt > 0, "/try's generate lost its catch");
+  const handler = block(body, body.indexOf("{", catchAt + 2));
+  assert.ok(!handler.includes("markDemoSpent("), "/try latches a demo as spent in the catch the route released it for");
+});
+
+// ── The demo says so, and gives back the demo it tells to try again ────────
+
+const DEMO_ROUTE = withoutComments(src("app/api/try/route.ts"));
+
+/** The `{…}` body of the demo's `if (stopped)`. */
+function stoppedBlock(): string {
+  const at = DEMO_ROUTE.indexOf("if (stopped) {");
+  assert.ok(at > 0, "/api/try no longer acts on a stream that stopped — four cards read as the whole demo again");
+  return block(DEMO_ROUTE, DEMO_ROUTE.indexOf("{", at));
+}
+
+test("the demo says a stream stopped when the relay says it didn't finish", () => {
+  const relayed = /const \{([^}]*)\} = await relayTextDeltas/.exec(DEMO_ROUTE);
+  assert.ok(relayed, "the demo stopped reading the relay's answer by name");
+  const fields = relayed[1].split(",").map((s) => s.trim());
+  assert.ok(fields.includes("finished"), "the demo no longer asks the relay whether the model finished");
+
+  const decided = /const stopped = ([^;]*);/.exec(DEMO_ROUTE);
+  assert.ok(decided, "the demo no longer decides whether its provider stopped");
+  // A conjunction and nothing else: every term narrows it, so none of them
+  // can widen it into something a visitor could reach on their own.
+  assert.doesNotMatch(decided[1], /\|\|/, "the demo's stop has a second way in");
+  const terms = decided[1].split("&&").map((s) => s.trim());
+  assert.ok(terms.includes("!finished"), "the stop is decided on something other than the relay's answer");
+  // Not when the visitor left, and this is the term with money on it. The
+  // abort is what cut the provider off when they closed the tab, and a stop
+  // that counted it would release the demo for anyone who reads five cards and
+  // hangs up — as many times as they like.
+  assert.ok(
+    terms.includes("!request.signal.aborted"),
+    "a visitor who closes the tab mid-demo now reads as the provider failing, and gets the demo back",
+  );
+  // Nor when our own write threw. That demo is released on its own term, and
+  // logging it as an outage would bury the stops that are the provider's.
+  assert.ok(terms.includes("!lost"), "a visitor going is now logged as the provider failing");
+
+  const said = stoppedBlock();
+  assert.ok(said.includes("encoder.encode(STOPPED_LINE)"), "nothing writes STOPPED_LINE on /try — a stopped demo reads as finished again");
+  // Logged by the type the relay read, the one line that tells an overload
+  // from a stall when the visitor sees the same thing either way.
+  assert.match(said, /console\.error\([^;]*\bupstreamError\b/, "the demo's stop is no longer logged with what the provider said");
+});
+
+test("the demo's stop notice can't cost the visitor the release", () => {
+  const at = DEMO_ROUTE.indexOf("encoder.encode(STOPPED_LINE)");
+  assert.ok(DEMO_ROUTE.indexOf("await relayTextDeltas") < at, "the route's own notice can reach the counter that decides");
+  assert.ok(at < DEMO_ROUTE.indexOf("controller.close()"), "the notice is enqueued after the stream is closed, where it throws");
+
+  // Guarded. The visitor can go between the relay's last write and this one,
+  // and an enqueue that throws out of `start` skips everything under it — the
+  // release included — leaving the demo spent on the stream that stopped.
+  const said = stoppedBlock();
+  const tried = said.indexOf("try {");
+  assert.ok(tried >= 0, "the stop notice is enqueued bare, where a closed tab can throw past the release");
+  const opened = said.indexOf("{", tried);
+  const guarded = block(said, opened);
+  assert.ok(guarded.includes("encoder.encode(STOPPED_LINE)"), "the stop notice sits outside the try that guards it");
+  assert.match(said.slice(opened + guarded.length), /^\s*catch\b/, "the try around the stop notice lost its catch");
+});
+
+test("the demo gives back the demo it tells to try again", () => {
+  // The page answers a stopped stream with "please try again in a moment",
+  // and without this the retry is refused as "you've already used your free
+  // demo pack" — a paid click told a lie about a pack it saw half of.
+  const release = /if \(([^)]*)\) await releaseDemo/.exec(DEMO_ROUTE);
+  assert.ok(release, "the demo stopped releasing anything");
+  const terms = release[1].split("||").map((s) => s.trim());
+  assert.ok(terms.includes("stopped"), "a demo whose provider stopped stays spent, and the retry /try offers is refused");
+  // Released, not refunded: the tokens were spent, and the row is also both
+  // spend ceilings. A stop is no more ours to delete than an empty stream is.
+  assert.doesNotMatch(DEMO_ROUTE, /\bstopped\b[^;]*await refundDemo/, "a stopped demo deletes its row — both spend ceilings, gone");
+});

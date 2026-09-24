@@ -370,7 +370,13 @@ test("the demo releases the visitor's pack on the same answer, and does not refu
   // the first card; one card in, the visitor's one lifetime demo was spent on a
   // pack that went nowhere. The second term is `enqueue` throwing, which is the
   // runtime saying the stream was cancelled while there was still pack to send.
-  const guard = /if \(!(\w+) \|\| (\w+)\) await releaseDemo/.exec(route);
+  //
+  // PREMISE CHANGED again: a third term, for a provider that went away partway.
+  // The page answers that with "please try again" under the cards that did
+  // arrive — the catch a dropped connection lands in — and a retry the cap then
+  // refuses is the sentence this release exists to stop. That term, and the
+  // one way it must never be read, are held in tests/stream-stopped.test.ts.
+  const guard = /if \(!(\w+) \|\| (\w+) \|\| \w+\) await releaseDemo/.exec(route);
   assert.ok(guard, "the demo stopped releasing a pack that was never written or never delivered");
   assert.ok(
     relayFields(route).includes(guard[1]),
@@ -381,8 +387,11 @@ test("the demo releases the visitor's pack on the same answer, and does not refu
     new RegExp(String.raw`catch \(error\) \{\s*${guard[2]} = true;\s*throw error;`),
     "the delivery half of the release is set by something other than a failed enqueue",
   );
+  // Refused on, never released on. The stop notice reads the abort to tell a
+  // provider that went away from a visitor who did, and that negation is the
+  // only way the flag may appear.
   assert.doesNotMatch(
-    route,
+    route.replaceAll("!request.signal.aborted", ""),
     /signal\.aborted/,
     "an aborted request is also a visitor who read the whole pack and closed the tab — " +
     "releasing on that is a demo anyone can have as often as they like",

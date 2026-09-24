@@ -118,10 +118,11 @@ test("the demo is spent where the pack lands, not where the next press is refuse
   const after = DEMO.slice(end, DEMO.indexOf("revealResult();", end));
   assert.match(after, /markDemoSpent\(\);/, "a finished pack does not spend the demo");
 
-  // And not in the catch. Cards there mean the read stalled or the connection
-  // went, which is the case app/api/try/route.ts answers by releasing the
-  // demo — `if (!kept || lost) await releaseDemo(...)`. A flag written there
-  // takes away a demo the visitor still has.
+  // And not in the catch. Cards there mean the read stalled, the connection
+  // went, or the provider stopped partway, which are the cases
+  // app/api/try/route.ts answers by releasing the demo —
+  // `if (!kept || lost || stopped) await releaseDemo(...)`. A flag written
+  // there takes away a demo the visitor still has.
   const caught = DEMO.indexOf("if (acc.cards.length > 0) reportLead();");
   assert.ok(caught > 0, "the dropped-stream lead moved");
   assert.ok(
