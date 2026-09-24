@@ -3222,12 +3222,41 @@ branch's walk and mutants) and `integrate/` (the merged render). There is no
   at the top, with the retry notice); desktop Chrome at 1280×900 (no strip
   either way); and 320×844 zero-pack (strip under the hero, scrollWidth 320
   = 320).
-- **The Anthropic credit outage (below) is unconfirmed in production.**
-  Production runtime logs keep about 49 minutes: 15 requests, none to
-  `/api/*`, and no "credit balance" message. The production
-  `ANTHROPIC_API_KEY` is a Secret created about 113 days ago and cannot be
-  pulled. A `vercel env run` comparison fell back to `.env.local` and proves
-  nothing. No live AI route was called, because that would spend and write.
+- **The Anthropic credit outage is CONFIRMED in production** (follow-up,
+  2026-09-24 20:54 UTC):
+  - The integrator could not settle it. Production logs held about 49
+    minutes with no `/api/*` request in them, and the production
+    `ANTHROPIC_API_KEY` is a Secret that cannot be pulled.
+  - So the orchestrator made one live `POST https://stydra.xyz/api/try`
+    with a paragraph of photosynthesis notes. It answered
+    `502 {"code":"ai_unavailable"}` in 4.4s. The Vercel log line is
+    `[try] anthropic refused: 400`.
+  - The local key still answered 400 "credit balance is too low" on a
+    1-token call at 20:53.
+  - A refused `/try` refunds the demo, so the probe spent nothing.
+  - Every AI route (generate, /try, quiz, chat, grade, solve and the rest)
+    fails for every student until the balance is topped up.
+  - The start time is unknown. Log retention is about an hour, and the last
+    pack in `packs` was made 2026-09-22 19:48 UTC. The local key last
+    succeeded at 20:27:22 (w15 round 3's first calls).
+- **The ad URL is settled: both live ads land on `/auth?mode=signup`.**
+  - Read from each ad, not inferred: `ads_get_ad_preview` → open its
+    `preview_url` → regex the page HTML for `stydra.xyz/…`.
+  - AD4 (the 09-13 decision was `/try`) and AD5 both carry
+    `/auth?mode=signup&utm_source=facebook&utm_medium=paid_social` plus
+    `{{campaign.name}}`/`{{adset.name}}`/`{{ad.name}}`.
+  - Session 24's "ads land on bare /auth" was an inference, and it was
+    wrong.
+  - Literal `{{…}}` tags reached `funnel_events` only on 2026-09-21, 4
+    page_views, launch day. Every row from 09-22 on is substituted.
+- **Paid traffic, 2026-09-22 to 09-24:**
+  - 19 distinct visitors: AD4 8, AD5 11, 12 of them in-app.
+  - 3 `complete_registration`, 16%, against 1/50 for the old campaign.
+    One-sided Fisher p = 0.06, so suggestive, not established.
+  - All 3 accounts have 0 packs. Two opened `/upgrade` 12s and 44s after
+    registering, and one's `upgrade_shown` fired on `/`.
+  - All three signed up before w14's Ready time, so they are the "before"
+    trail for w14's crown gate.
 - **Not rendered:** anything in production.
 
 ### What this cost to learn
@@ -3240,20 +3269,31 @@ branch's walk and mutants) and `integrate/` (the merged render). There is no
 2. **One run per arm cannot measure this tell.** Per-run rates spanned
    20–64% and 27–70%. w12's 25% for this idea came from one run. A
    5-point effect needs about 80 calls per arm.
-3. **An experiment's API errors can be a production outage.** Four calls in
-   a row got HTTP 400 "credit balance is too low". The first question is
-   whether production shares that account.
+3. **An experiment's API errors can be a production outage, and this one
+   was.** Four calls in a row got HTTP 400 "credit balance is too low", and
+   production shares the account.
+   - Every live-model experiment since w12 ran on `.env.local`'s key: the
+     CJK quiz runs, w13's distractors, and w13b's Sonnet 5 A/B.
+   - All of them drew on the same prepaid balance that serves students.
+   - Until dev has its own key with its own cap: before a live experiment,
+     make a 1-token call to confirm the balance.
+   - When a run starts returning 400s, check production first. Resume the
+     experiment second.
 
 ### Still open
 
 **Owner, urgent**
 
-- **The Anthropic credit balance.** From round 3, the key in
-  `/Users/brandon/memora/.env.local` answered HTTP 400 "Your credit balance
-  is too low to access the Anthropic API" on 4 consecutive calls. If
-  production's key is in the same organisation, then generate, /try, quiz,
-  chat and every other AI route is failing for students now. Top up, then
-  verify with one live /try. Billing is owner-only.
+- **The Anthropic credit balance: production is DOWN.** Confirmed by a live
+  /try at 20:54 UTC; see "Checked" above.
+  - Top up at console.anthropic.com → Billing. Turn on auto-reload so an
+    empty balance cannot take the product down silently again.
+  - Ideally, give development its own key in a separate workspace with a
+    spend limit, so experiments cannot drain what students run on.
+  - AD4 and AD5 are live and keep buying visitors who cannot make a pack.
+    Signup and the ready-made pack still work; generation does not.
+    Pausing them until the top-up is the owner's call.
+  - Billing is owner-only.
 
 **From w15's implementers**
 
@@ -3286,12 +3326,10 @@ branch's walk and mutants) and `integrate/` (the merged render). There is no
 **Owner items**
 
 1. **The Anthropic credit balance**, above.
-2. **The ad URL**, carried from Session 24: bare /auth → `/auth?mode=signup`,
-   keeping every `utm_*`, or `/try`. The owner's own notes from 2026-09-25
-   read both live ads (AD4/AD5) as already landing on `/auth?mode=signup`,
-   read from the ad's preview iframe. If that holds, the item is closed:
-   confirm it rather than change anything. Also check that no live ad still
-   sends a literal `{{campaign.name}}`.
+2. ~~**The ad URL**~~ — CLOSED. Both live ads already land on
+   `/auth?mode=signup` with substituted tags; see "Checked" above. The only
+   open question is AD4 → `/try` (the 09-13 decision) vs signup, and that
+   is the owner's call.
 3. **The unrun Supabase paste**, including the funnel_events CHECK DDL.
    demo_sample, signup_submitted, share_*, first_study, return_visit and
    checkout_intent are still refused.
