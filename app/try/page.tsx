@@ -332,7 +332,7 @@ function MoreCta({ carryBlocked, onBlocked }: { carryBlocked: boolean; onBlocked
   const { t } = useI18n();
   if (carryBlocked) {
     return (
-      <button type="button" onClick={onBlocked} className="btn-glow w-full sm:w-auto px-5 py-3 text-sm">
+      <button type="button" onClick={onBlocked} className="btn-glow min-h-11 w-full sm:w-auto px-5 py-3 text-sm">
         {t("growth.try.moreCta")}
       </button>
     );
@@ -340,7 +340,7 @@ function MoreCta({ carryBlocked, onBlocked }: { carryBlocked: boolean; onBlocked
   return (
     <Link
       href={carry(signupPath("/claim"))}
-      className="btn-glow inline-block w-full sm:w-auto px-5 py-3 text-center text-sm"
+      className="btn-glow inline-flex min-h-11 w-full items-center justify-center sm:w-auto px-5 py-3 text-center text-sm"
     >
       {t("growth.try.moreCta")}
     </Link>
@@ -378,7 +378,7 @@ function SpentCta({ draftStashed }: { draftStashed: boolean }) {
            plain signup, because /upload with an empty box and a notice about
            notes that aren't there is worse than no promise at all. */
         href={carry(draftStashed ? DRAFT_SIGNUP : signupPath())}
-        className="btn-glow inline-flex w-full items-center justify-center px-5 py-3 text-sm sm:w-auto"
+        className="btn-glow inline-flex min-h-11 w-full items-center justify-center px-5 py-3 text-sm sm:w-auto"
       >
         {t("growth.try.createAccount")}
       </Link>
@@ -1922,7 +1922,7 @@ export default function TryPage() {
               </p>
               <Link
                 href="/upload"
-                className="btn-glow shrink-0 px-4 py-2 text-sm no-underline text-center"
+                className="btn-glow inline-flex min-h-11 shrink-0 items-center justify-center px-4 py-2 text-sm no-underline text-center"
               >
                 {t("growth.try.signedInNoticeCta")}
               </Link>
@@ -1956,7 +1956,7 @@ export default function TryPage() {
                   revealed.current = false;
                   revealResult();
                 }}
-                className="btn-glow shrink-0 px-4 py-2 text-sm"
+                className="btn-glow min-h-11 shrink-0 px-4 py-2 text-sm"
               >
                 {t("growth.pending.cta")}
               </button>
@@ -2090,7 +2090,15 @@ export default function TryPage() {
               /* `justRefused` is the live refusal, above; the mount case never
                  reaches this button at all, having replaced it. */
               disabled={streaming || reading || justRefused || (mounted && notes.trim().length === 0)}
-              className="btn-glow w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+              /* `min-h-11` because `py-3 text-sm` is not the 46px it adds up
+                 to. `.btn-glow` sets `line-height: 1.2` outside any layer in
+                 globals.css, which beats the 20px Tailwind pairs with
+                 `text-sm`, so this measured 43px — a pixel under the floor,
+                 on the one button every ad click is sent here to press. Every
+                 primary on this page carries it for the same reason, and
+                 tests/tap-target.test.ts measures them the way the sheet
+                 draws them. */
+              className="btn-glow min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
@@ -2270,10 +2278,11 @@ export default function TryPage() {
                    that aren't there is worse than no promise at all. */
                 href={accountId ? "/upload" : carry(draftStashed ? DRAFT_SIGNUP : signupPath())}
                 /* The same target as the primary button above it. At px-5
-                   py-2 this was 38px tall, under the 44px a thumb is aimed
+                   py-2 this was 35px tall, under the 44px a thumb is aimed
                    at, and it is the only way forward on the screen a refused
-                   visitor is left holding. */
-                className="btn-glow mt-3 inline-flex px-5 py-3 text-sm"
+                   visitor is left holding. `py-3` alone made it 43px, not 44
+                   — see the primary's `min-h-11`. */
+                className="btn-glow mt-3 inline-flex min-h-11 items-center px-5 py-3 text-sm"
               >
                 {accountId ? t("growth.try.signedInNoticeCta") : t("growth.try.createAccount")}
               </Link>
@@ -2426,7 +2435,7 @@ export default function TryPage() {
                     <button
                       onClick={() => void save()}
                       disabled={saving}
-                      className="btn-glow w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="btn-glow min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {saving ? t("growth.try.signedInSaving") : t("growth.try.signedInCta")}
                     </button>
@@ -2448,7 +2457,7 @@ export default function TryPage() {
                     <div className="flex w-full flex-col items-center gap-2">
                       <Link
                         href={carry(UPLOAD_SIGNUP)}
-                        className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
+                        className="btn-glow inline-flex min-h-11 w-full items-center justify-center sm:w-auto px-5 py-3 text-sm"
                       >
                         {t("growth.try.createAccount")}
                       </Link>
@@ -2503,7 +2512,7 @@ export default function TryPage() {
                     <>
                       <button
                         onClick={() => void copyCards()}
-                        className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
+                        className="btn-glow min-h-11 w-full sm:w-auto px-5 py-3 text-sm"
                       >
                         {copied === "ok"
                           ? t("pack.copied")
@@ -2546,7 +2555,7 @@ export default function TryPage() {
                     <>
                       <Link
                         href={carry(signupPath("/claim"))}
-                        className="btn-glow w-full sm:w-auto px-5 py-3 text-sm"
+                        className="btn-glow inline-flex min-h-11 w-full items-center justify-center sm:w-auto px-5 py-3 text-sm"
                       >
                         {t("growth.try.saveCta")}
                       </Link>

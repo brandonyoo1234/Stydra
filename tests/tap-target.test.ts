@@ -242,3 +242,135 @@ test("the grown hit area has something to be positioned against", () => {
       "screen entirely, or nowhere. Add `relative`.",
   );
 });
+
+/**
+ * The floor a thumb asks for, on the three pages a stranger pays through.
+ *
+ * 24px is the least WCAG will accept, and it is what the whole tree is held to
+ * above. The filled buttons that carry the funnel — the landing's (`/` renders
+ * app/landing-page.tsx), every ask on /try, the buy buttons on /upgrade — are
+ * held to 44: the AAA size (2.5.5) and what both phone platforms ask for,
+ * because a press missed there is a visitor lost rather than a retry.
+ * `min-h-11` is how the app spells it; the landing's footer and pricing cards
+ * already did.
+ *
+ * Primaries only. `btn-glow` is the one filled button a screen offers, and the
+ * outlines beside it are allowed to be the smaller thing they look like.
+ */
+const THUMB = 44;
+const MONEY_PATH = ["app/landing-page.tsx", "app/try/page.tsx", "app/upgrade/page.tsx"];
+const GLOW = /(?<![\w-])btn-glow(?![\w-])/;
+
+/**
+ * What `.btn-glow` does to the box, read out of the sheet.
+ *
+ * `lineHeight` above answers with the leading Tailwind pairs with each size,
+ * and for nearly everything in the tree that is what renders. Not for the
+ * buttons: `.btn-glow, .btn-ghost` in app/globals.css set `line-height: 1.2`
+ * outside any `@layer`, and an unlayered rule beats Tailwind's utilities
+ * whatever their specificity — so `text-sm` on a button draws a 16.8px line,
+ * not 20, and no `leading-*` puts it back. That is how /try's main button
+ * measured 43px while its classes added up to 46. The walk above can afford
+ * the generous reading at 24px; at 44 it is the whole difference.
+ *
+ * No ratio in the sheet means Tailwind's pairing wins after all, so `null`
+ * hands the question back to `lineHeight`. No border means none.
+ */
+function glowBox(): { ratio: number | null; border: number } {
+  const css = withoutCssComments(src("app/globals.css"));
+  const rule = (selector: RegExp) => {
+    const m = selector.exec(css);
+    if (!m) return "";
+    const open = css.indexOf("{", m.index);
+    return css.slice(open, blockEnd(css, open));
+  };
+  const shared = rule(/\.btn-glow,\s*\.btn-ghost\s*\{/);
+  const own = rule(/\.btn-glow\s*\{/);
+  const leading = /line-height:\s*([\d.]+)\s*;/;
+  const ratio = (leading.exec(own) ?? leading.exec(shared))?.[1];
+  const border = /border:\s*([\d.]+)px/.exec(own)?.[1];
+  return { ratio: ratio ? parseFloat(ratio) : null, border: border ? parseFloat(border) : 0 };
+}
+
+/**
+ * Every class list in a file that paints a `.btn-glow`, with the constants it
+ * is built from filled in.
+ *
+ * Not only `className="…"`: /upgrade builds its buy button out of a `ctaBase`
+ * constant and hands it down, and the landing's pricing cards pick the class
+ * in a ternary. A scan that read literal attributes alone would find nothing
+ * on the page that takes the money, and call it clean.
+ */
+function glowLists(rel: string): { where: string; cls: string }[] {
+  const s = withoutComments(src(rel));
+  const consts = new Map<string, string>();
+  for (const m of s.matchAll(/const\s+(\w+)\s*=\s*(?:"([^"]*)"|`([^`]*)`)/g)) consts.set(m[1], m[2] ?? m[3]);
+  const fill = (text: string, depth = 0): string =>
+    depth > 4
+      ? text
+      : text.replace(/\$\{([^{}]*)\}/g, (whole, expr: string) => {
+          // `a ? "x" : "y"`: the branch that paints the glow is the one measured.
+          const branches = expr.includes("?") ? expr.slice(expr.indexOf("?") + 1).split(":") : [expr];
+          const values = branches.map((b) => {
+            const t = b.trim();
+            const quoted = /^"([^"]*)"$/.exec(t);
+            if (quoted) return quoted[1];
+            return consts.has(t) ? fill(consts.get(t)!, depth + 1) : undefined;
+          });
+          if (values.includes(undefined)) return whole;
+          return values.find((v) => GLOW.test(v!)) ?? values[0]!;
+        });
+  const out: { where: string; cls: string }[] = [];
+  const lists = /className=(?:"([^"]*)"|\{`([^`]*)`\})|const\s+\w+\s*=\s*(?:"([^"]*)"|`([^`]*)`)/g;
+  for (const m of s.matchAll(lists)) {
+    const cls = fill(m[1] ?? m[2] ?? m[3] ?? m[4]).replace(/\s+/g, " ");
+    if (!GLOW.test(cls)) continue;
+    out.push({ where: `${rel}:${s.slice(0, m.index).split("\n").length}`, cls });
+  }
+  return out;
+}
+
+/**
+ * The height a `.btn-glow` with these classes draws on a phone.
+ *
+ * Unprefixed classes only: the phone is the base, and `sm:` is somebody with a
+ * mouse. `min-h-*` and `h-*` count as box heights — the sheet leaves
+ * `box-sizing` at Tailwind's `border-box`, so they include the padding and the
+ * border rather than adding to them.
+ */
+function glowHeight(cls: string, box: { ratio: number | null; border: number }): number {
+  const bare = (name: string) => len(new RegExp(`(?<![\\w:-])${name}-(\\[[\\d.]+px\\]|[\\d.]+)(?![\\w.-])`).exec(cls)?.[1]);
+  const fixed = bare("h");
+  if (fixed !== undefined) return fixed;
+  const size = /(?<![\w:-])text-(xs|sm|base|lg|xl|2xl|3xl|\[[\d.]+px\])(?![\w-])/.exec(cls)?.[1];
+  const font = size === undefined ? 16 : size.startsWith("[") ? parseFloat(size.slice(1)) : FONT[size];
+  const line = box.ratio === null ? lineHeight(cls) : font * box.ratio;
+  const drawn = Math.round((line + padY(cls) + 2 * box.border) * 10) / 10;
+  return Math.max(bare("min-h") ?? 0, drawn);
+}
+
+test("the money path's filled buttons are the size a thumb is aimed at", () => {
+  const box = glowBox();
+  const short: string[] = [];
+  const unread: string[] = [];
+  for (const rel of MONEY_PATH) {
+    const lists = glowLists(rel);
+    // A scan that finds nothing passes everything; each of these pages has at
+    // least its one filled button, so none found is the scan failing.
+    assert.ok(lists.length > 0, `${rel}: no \`btn-glow\` class list found — the scan has stopped reading this page`);
+    for (const { where, cls } of lists) {
+      if (cls.includes("${")) { unread.push(`${where}  ${cls}`); continue; }
+      const h = glowHeight(cls, box);
+      if (h < THUMB) short.push(`${where}  ${h}px  ${cls}`);
+    }
+  }
+  assert.deepEqual(unread, [], "These build their classes out of something the scan cannot fill in, so their height is unknown.");
+  assert.deepEqual(
+    short,
+    [],
+    "These primaries draw under 44px on a phone. Add `min-h-11` (with `items-center` " +
+      "if the element is a flex box, and `inline-flex items-center` if it is a link " +
+      "that isn't) — padding alone is measured against `.btn-glow`'s 1.2 line-height, " +
+      "not the one `text-*` brings.",
+  );
+});

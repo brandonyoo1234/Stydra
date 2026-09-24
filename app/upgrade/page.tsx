@@ -259,7 +259,12 @@ export default function UpgradePage() {
   // identical glowing buttons made Max look like a coin-flip rather than the
   // bigger plan, so Max wears the outline the landing page gives its secondary
   // actions and keeps the same size and position.
-  const ctaBase = "mt-5 sm:mt-7 flex items-center justify-center px-4 py-2.5 text-sm";
+  //
+  // `min-h-11` because the padding never reached 44px: `.btn-glow` and
+  // `.btn-ghost` set `line-height: 1.2` in globals.css outside any layer, so
+  // `text-sm` draws a 16.8px line here, and `py-2.5` around it came to 39px on
+  // the button that takes the money. On the base, so Max keeps Pro's size.
+  const ctaBase = "mt-5 sm:mt-7 flex min-h-11 items-center justify-center px-4 py-2.5 text-sm";
   const primaryClass = `${ctaBase} btn-glow`;
   const ghostClass = `${ctaBase} btn-ghost`;
 

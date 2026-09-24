@@ -630,7 +630,11 @@ export default function Home() {
             >
               {t("landing.nav.getStarted")}
             </Link>
-            <Link href="/try" className="btn-glow whitespace-nowrap px-3 py-2 text-sm sm:px-4">
+            {/* The demo, and the one filled button in the header. `py-2`
+                alone drew it 35px tall — `.btn-glow`'s own line-height
+                undercuts the one `text-sm` brings — so the floor is stated
+                rather than hoped for; the bar is 56px and has the room. */}
+            <Link href="/try" className="btn-glow inline-flex min-h-11 items-center whitespace-nowrap px-3 py-2 text-sm sm:px-4">
               {t("landing.nav.tryShort")}
             </Link>
           </div>
