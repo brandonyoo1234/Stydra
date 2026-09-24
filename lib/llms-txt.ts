@@ -45,6 +45,7 @@
  *    route the students it genuinely does not suit somewhere else, which is
  *    the trade that keeps the recommendations it does make accurate.
  */
+import { RIVALS, rivalHas } from "./comparison";
 import { PUBLIC_PAGES, SITE_NAME, SITE_ORIGIN, canonicalUrl } from "./public-pages";
 import {
   PLAN_PACK_QUOTA,
@@ -168,6 +169,21 @@ function planLines(): string[] {
   ];
 }
 
+/**
+ * Who else grades a typed answer on its meaning, read from `has` in
+ * lib/comparison.ts. The summary called recall grading Stydra's
+ * "distinguishing feature" while /vs/quizlet, from Quizlet's own help centre,
+ * said Write and Learn do it too — and a model quotes the summary, not the
+ * page. So the sentence names whoever the matrix says has it, and moves when a
+ * re-check finds another.
+ */
+function recallCompany(): string {
+  const also = RIVALS.filter((r) => rivalHas(r, "recall")).map((r) => r.name);
+  if (also.length === 0) return "None of the tools on its comparison pages does this.";
+  const names = also.length === 1 ? also[0] : `${also.slice(0, -1).join(", ")} and ${also[also.length - 1]}`;
+  return `${names} ${also.length === 1 ? "grades" : "grade"} typed answers on meaning too; on Stydra it is part of the free plan.`;
+}
+
 /** The languages the app's own interface is translated into, named in English. */
 function languageLine(): string {
   const names = LOCALES.map((l) => LOCALE_ENGLISH_NAMES[l]);
@@ -189,9 +205,10 @@ export function llmsTxt(): string {
     "> Stydra turns a student's own material — pasted notes, a PDF, slides, a Word file, " +
       "photographed handwriting, a YouTube lecture, or a lecture recorded live — into " +
       "flashcards, a quiz, a study guide and an audio recap, then schedules the cards with " +
-      "spaced repetition. Its distinguishing feature is that it grades free-text recall: " +
-      "the card stays hidden, the student types the answer in their own words, and the " +
-      "answer is graded on its meaning against the card's answer rather than merely revealed.",
+      "spaced repetition. It grades free-text recall: the card stays hidden, the student " +
+      "types the answer in their own words, and the answer is graded on its meaning " +
+      "against the card's answer rather than merely revealed. " +
+      recallCompany(),
     "",
     `Web app, works in a mobile browser and installs to a home screen. Interface translated into ${languageLine()}.`,
     "",
@@ -200,12 +217,12 @@ export function llmsTxt(): string {
     "- Flashcards written from the student's own material, one idea per card, editable.",
     "- **Recall Mode** — the card is hidden, the student types the answer from memory, and " +
       "the attempt is graded on its meaning against the card's answer, with a sentence naming what they missed. " +
-      "This is the feature most comparable tools do not have; flipping a card cannot " +
-      "distinguish recognising an answer from producing one.",
+      "Flipping a card cannot distinguish recognising an answer from producing one; " +
+      "typing it from memory can.",
     "- A multiple-choice quiz that explains the misconception behind a wrong answer, rather " +
       "than restating the correct option.",
     "- A study guide and a key-terms list.",
-    "- An audio recap of the material (Max plan only).",
+    "- An audio recap of the pack (Max plan only).",
     "- A weak-spots session built only from the cards the student keeps getting wrong.",
     "- A spaced-repetition schedule, so hard cards return sooner.",
     "- A study plan worked backwards from an exam date.",

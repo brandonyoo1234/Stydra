@@ -267,6 +267,7 @@ const LATIN_OK: Record<string, string> = {
   // ── File types and units. Latin in every language. ──
   doc: "*", docx: "*", GIF: "*", JPG: "*", MB: "*", PDF: "*", PNG: "*",
   ppt: "*", pptx: "*", txt: "*", WebP: "*",
+  CSV: "*", // landing.faq.a2 — the export downloads as a .csv (app/pack/[id])
   URL: "hi ja si", // zh writes 网址
 
   // ── The demo pack's own content: notation, and the notes file it opens. ──

@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { llmsTxt } from "../lib/llms-txt";
+import { RIVALS, rivalHas } from "../lib/comparison";
 import { PUBLIC_PAGES, SITE_ORIGIN, canonicalUrl } from "../lib/public-pages";
 import { PLAN_PACK_QUOTA, PLAN_PODCAST_QUOTA, PLAN_SOLVE_QUOTA, PRICE_USD } from "../lib/plan";
 import { LOCALE_ENGLISH_NAMES, LOCALES } from "../lib/i18n/config";
@@ -118,6 +119,23 @@ test("the share-link claim is the one the share route keeps", () => {
     /NextResponse\.json\(\{ pack: \{ id, title, flashcards \}, signedIn: false \}\)/,
     "app/api/share stopped giving a signed-out reader the cards — llms.txt now claims something false",
   );
+});
+
+test("the summary names whoever else grades recall on meaning", () => {
+  // It called recall grading Stydra's "distinguishing feature" while
+  // /vs/quizlet, from Quizlet's own help centre, said Write and Learn grade a
+  // typed answer on its meaning too. The summary is the line a model quotes, so
+  // it is held to the matrix in lib/comparison.ts rather than to the page.
+  const summary = doc.split("\n").find((l) => l.startsWith("> "));
+  assert.ok(summary, "llms.txt lost its summary line");
+  const also = RIVALS.filter((r) => rivalHas(r, "recall"));
+  if (also.length > 0) {
+    assert.doesNotMatch(summary, /\b(?:distinguishing|unique)\b/i, "the summary calls recall grading Stydra's own while a rival has it");
+  }
+  for (const r of also) {
+    const name = r.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(summary, new RegExp(String.raw`\b${name}\b[^.]*\bmeaning\b`), `the summary leaves out that ${r.name} grades on meaning too`);
+  }
 });
 
 test("the limits section is present", () => {

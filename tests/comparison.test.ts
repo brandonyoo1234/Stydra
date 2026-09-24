@@ -321,11 +321,12 @@ test("the pricing cards name every capability no rival has", () => {
  *
  * So the rule there is narrower than on a /vs page: a sentence in an FAQ
  * answer that names another product may only say that our export goes into
- * it — lib/export.ts writes a file with Anki's own import header, which
- * Quizlet also reads. Quizlet has since been checked properly and is in
- * RIVALS, with a site, a date and /vs/quizlet; the FAQ rule did not loosen
- * with it, because a dated page can carry a claim and a one-line FAQ answer
- * in ten languages cannot.
+ * it — lib/export.ts writes a file with Anki's own import header, and
+ * Quizlet's import takes the same cards pasted in as text (it reads no file,
+ * which the answer said it did until it was checked). Quizlet has since been
+ * checked properly and is in RIVALS, with a site, a date and /vs/quizlet;
+ * the FAQ rule did not loosen with it, because a dated page can carry a
+ * claim and a one-line FAQ answer in ten languages cannot.
  *
  * Every language, not only English. Product names stay in Latin letters in
  * all ten dictionaries, so the names are found the same way everywhere; the

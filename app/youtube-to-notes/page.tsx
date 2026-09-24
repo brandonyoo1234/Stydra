@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import UseCasePage, { type UseCaseContent } from "@/components/UseCasePage";
+import { PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { shareMeta } from "@/lib/public-pages";
 
 /**
@@ -43,7 +44,10 @@ const content: UseCaseContent = {
     },
     {
       title: "Revise from it, out loud if you want",
-      body: "Go straight into the deck, take the quiz, or open the voice tutor (a Pro feature) and talk the topic through with a tutor that has the lecture’s cards in front of it. Explaining it back is how you find out which ten minutes you weren’t following.",
+      // The tutor is metered, not gated: typed or spoken, every reply goes
+      // through /api/chat and PLAN_CHAT_QUOTA, so a free account gets the
+      // voice too. This said "(a Pro feature)" and tagged it Pro below.
+      body: `Go straight into the deck, take the quiz, or open the voice tutor and talk the topic through with a tutor that has the lecture’s cards in front of it. Explaining it back is how you find out which ten minutes you weren’t following. A free account gets ${PLAN_CHAT_QUOTA.free} tutor replies a month, typed or spoken; Pro makes them unlimited.`,
     },
   ],
   outputs: [
@@ -52,7 +56,7 @@ const content: UseCaseContent = {
     { text: "Flashcards covering the whole video, not just the intro" },
     { text: "A quiz that explains what your wrong answer got confused with" },
     { text: "Spaced repetition, so the deck resurfaces what you keep missing" },
-    { text: "A live voice tutor that knows the deck made from the lecture", plan: "Pro" },
+    { text: `A live voice tutor that knows the deck made from the lecture — ${PLAN_CHAT_QUOTA.free} replies a month free, unlimited on Pro` },
     { text: "An audio recap — the ninety-minute video as a few minutes of review", plan: "Max" },
   ],
   why: {
@@ -78,8 +82,10 @@ const content: UseCaseContent = {
       a: "The demo needs no account and no card. A free account adds saving, spaced repetition and sharing, with three packs a month. Paid plans lift the cap.",
     },
     {
+      // /upload takes PDF, PowerPoint, Word and photos (lib/upload-file-kind.ts)
+      // and nothing with sound in it, so "yes" read as "upload the recording".
       q: "Can I use my own recording instead of a YouTube link?",
-      a: "Yes — you can record a lecture in the app directly, or upload the slides and your notes. The output is the same kind of pack.",
+      a: "Not as a file — there’s no audio or video upload. You can record the lecture live in the app instead, which writes the transcript as it’s spoken, or upload the slides and your notes as a PDF, PowerPoint or Word file. Either way the output is the same kind of pack.",
     },
   ],
   cta: {

@@ -62,7 +62,7 @@ const SAME = ANKI.parity.map((p) => p.text);
 const DIFFERENT: { title: string; body: string }[] = [
   {
     title: "It writes the cards for you",
-    body: "This is the whole difference, and everything below it is detail. Anki is a scheduler with an empty deck in it: the hours go into typing the cards, and most people who quit Anki quit there rather than at the reviewing. Stydra takes the PDF, the slides, the lecture recording or the photographed page you already have and gives you the deck back, one idea per card, editable before you keep it.",
+    body: "This is the whole difference, and everything below it is detail. Anki is a scheduler with an empty deck in it: the hours go into typing the cards, and most people who quit Anki quit there rather than at the reviewing. Stydra takes the PDF, the slides, the lecture’s YouTube link or the photographed page you already have and gives you the deck back, one idea per card, editable before you keep it.",
   },
   {
     title: "…and hands them to Anki if that’s where you want them",

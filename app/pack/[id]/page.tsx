@@ -3549,7 +3549,8 @@ function PackScreen({ id }: { id: string }) {
                     // and "Export cards" is "Karten exportieren" in German and
                     // longer again in Sinhala. Wrap rather than overflow.
                     <div className="flex flex-wrap justify-end gap-2">
-                    {/* Anki, Quizlet and a spreadsheet all read this file. A
+                    {/* Anki and a spreadsheet read this file, and Quizlet takes
+                        its cards pasted into its import box (lib/export.ts). A
                         student who can take the cards out is a student who
                         doesn't have to bet a term's revision on us still being
                         here — and it's the question the sceptical ones ask

@@ -193,12 +193,12 @@ export const RIVALS: readonly Rival[] = [
     parity: [
       {
         capability: "generate",
-        text: "Turn notes, PDFs, slides and lecture recordings into study material",
+        text: "Turn notes, PDFs, slides and lectures into study material",
       },
       { capability: "generate", text: "Auto-generated flashcards and quizzes" },
       { capability: "srs", text: "Spaced repetition scheduling" },
-      { capability: "chat", text: "An AI chat you can ask about your own uploaded material" },
-      { capability: "audio", text: "An audio version of your notes to listen to" },
+      { capability: "chat", text: "An AI chat you can ask about your own study material" },
+      { capability: "audio", text: "An audio recap of what you’re studying, to listen to" },
       { capability: null, text: "Web and mobile-friendly, works on a phone" },
     ],
   },
@@ -227,11 +227,11 @@ export const RIVALS: readonly Rival[] = [
     parity: [
       {
         capability: "generate",
-        text: "Turn notes, PDFs, slides and recorded lectures into flashcards, quizzes, notes and a study guide",
+        text: "Turn notes, PDFs, slides and lectures into flashcards, quizzes, notes and a study guide",
       },
       { capability: "srs", text: "A daily plan that tells you what to review next" },
       { capability: "chat", text: "An AI tutor you can ask follow-up questions until it clicks" },
-      { capability: "audio", text: "A podcast version of your material to listen to" },
+      { capability: "audio", text: "A podcast-style recap of what you’re studying, to listen to" },
       {
         capability: "whyWrong",
         text: "Quiz answers come back with an explanation of why they were right or wrong",
@@ -245,7 +245,9 @@ export const RIVALS: readonly Rival[] = [
   // Every line here is true of both products, not only of Quizlet: this list
   // renders under "What both tools do", so a line only one of them can do is a
   // claim about Stydra as well. The lecture line is the one to watch — Quizlet
-  // takes a recording, Stydra a YouTube link or notes taken live.
+  // takes a recording, Stydra a YouTube link or notes taken live — and so is
+  // the audio line: Stydra's recap is written from the pack, not the notes
+  // (app/podcast/page.tsx). Both hold for every rival's list, not only this one.
   {
     name: "Quizlet",
     site: "https://help.quizlet.com",
@@ -263,7 +265,7 @@ export const RIVALS: readonly Rival[] = [
         text: "Spaced repetition on your flashcards, with a reminder when cards are due",
       },
       { capability: "chat", text: "An AI chat you can ask about your own study material" },
-      { capability: "audio", text: "An audio version of your material to listen to" },
+      { capability: "audio", text: "An audio recap of what you’re studying, to listen to" },
       {
         capability: "recall",
         text: "Typed answers graded on their meaning rather than their exact wording",

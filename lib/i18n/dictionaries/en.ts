@@ -315,11 +315,13 @@ const en = {
       // and costs more trust than it wins. A label is also a claim about
       // Stydra, so it says only what the code does: r3 is a chat about what
       // you study, because the tutor answers from your packs' cards and not
-      // from the notes they were made from (see lib/pack-source.ts).
+      // from the notes they were made from (see lib/pack-source.ts), and r4
+      // is a recap of what you study for the same reason: /podcast writes it
+      // from the pack's guide, concepts and cards.
       r1: "Notes, flashcards & quizzes from your material",
       r2: "Spaced repetition scheduling",
       r3: "AI chat about what you’re studying",
-      r4: "Audio recap of your material",
+      r4: "Audio recap of what you’re studying",
       r5: "Free-recall grading — type it from memory, AI marks it",
       r6: "Explains why your wrong answer was wrong",
       r7: "Weak-spots session built from cards you missed",
@@ -355,12 +357,15 @@ const en = {
       q1: "Is Stydra really free?",
       a1: "Yes. The Free plan lets you create study packs with flashcards, step-by-step guides, quizzes, XP and streaks — no credit card, ever. You only upgrade if you want more packs and the advanced tools.",
       // Only Stydra's own features, and the one thing checked about the other
-      // two: the export imports into both. This said Quizlet makes you build
-      // cards by hand, which Quizlet's own AI generator disproves, and nothing
-      // on this page is read from lib/comparison.ts — so a contrast here is a
-      // claim nobody checked. tests/comparison.test.ts holds the line.
+      // two: how the export gets into each. Anki imports the CSV as it is;
+      // Quizlet's import takes pasted text only, so the cards are copied in
+      // (lib/export.ts, /vs/quizlet) — "a file both import" was true of one of
+      // them. Before that, this said Quizlet makes you build cards by hand,
+      // which Quizlet's own AI generator disproves, and nothing on this page
+      // is read from lib/comparison.ts — so a contrast here is a claim nobody
+      // checked. tests/comparison.test.ts holds the line.
       q2: "Can I keep using Quizlet or Anki?",
-      a2: "Yes — every Stydra pack exports as a file Anki and Quizlet both import, so your cards can go wherever you already study. Inside Stydra, your notes become a study guide, flashcards and a quiz in one pack; the cards are scheduled with spaced repetition, an AI tutor works from the same cards, and Recall Mode grades what you write from memory against the answer on each card.",
+      a2: "Yes — every Stydra pack exports as a CSV file that Anki imports directly, and you can copy its cards into Quizlet’s import box, so your cards can go wherever you already study. Inside Stydra, your notes become a study guide, flashcards and a quiz in one pack; the cards are scheduled with spaced repetition, an AI tutor works from the same cards, and Recall Mode grades what you write from memory against the answer on each card.",
       q3: "Will it work for my subject?",
       a3: "Any subject. Paste your notes, upload a PDF or lecture slides, photograph a page of handwriting, or drop a YouTube lecture link — biology, calculus, law, languages, history, you name it. If you can study it, Stydra can build a pack for it.",
       q4: "Can I cancel anytime?",
@@ -668,7 +673,7 @@ const en = {
     tkDeepDiveTitle: "Deep dive", tkDeepDiveDesc: "Expert-level articles on any topic.",
     tkFriendsTitle: "Friends", tkFriendsDesc: "Study together, keep each other honest.",
     tkLeaderboardTitle: "Leaderboard", tkLeaderboardDesc: "Friendly competition, ranked by XP.",
-    tkPodcastTitle: "Podcast recap", tkPodcastDesc: "Your notes as a 2-minute audio recap.",
+    tkPodcastTitle: "Podcast recap", tkPodcastDesc: "Any study pack as a 2-minute audio recap.",
   },
   // The /dashboard route — reached from the "My packs" link after building a
   // pack, so it's on the main path, not a side page.

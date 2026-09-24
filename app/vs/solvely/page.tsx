@@ -106,7 +106,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Can I move my Solvely material into Stydra?",
-    a: "Not directly — there’s no importer between the two, and we’d rather say so than imply one. Re-upload the source instead: the PDF, the slide deck, the lecture recording or the notes you made the original from. It takes a couple of minutes a subject and produces a cleaner pack than a conversion would.",
+    a: "Not directly — there’s no importer between the two, and we’d rather say so than imply one. Re-upload the source instead: the PDF, the slide deck or the notes you made the original from, or paste the lecture’s YouTube link — there’s no audio or video upload. It takes a couple of minutes a subject and produces a cleaner pack than a conversion would.",
   },
   {
     q: "Is Stydra affiliated with Solvely?",

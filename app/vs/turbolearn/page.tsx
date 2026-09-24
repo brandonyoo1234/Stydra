@@ -87,11 +87,11 @@ const DIFFERENT: { title: string; body: string }[] = [
 const QA: { q: string; a: string }[] = [
   {
     q: "Is Stydra free?",
-    a: `There is a free plan, and it isn’t a trial — it doesn’t expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, ${PLAN_CHAT_QUOTA.free} AI tutor replies a month — typed or spoken — and the social side in full: shared packs, study groups, friends and the XP leaderboard. Unlimited tutor replies and deep-dive articles are on Pro; the audio recap of your notes is on Max. The demo needs no account at all.`,
+    a: `There is a free plan, and it isn’t a trial — it doesn’t expire. It covers three study packs a month, unlimited flashcard review, quizzes with explanations of your wrong answers, Recall Mode grading, five photo-solver questions a month, ${PLAN_CHAT_QUOTA.free} AI tutor replies a month — typed or spoken — and the social side in full: shared packs, study groups, friends and the XP leaderboard. Unlimited tutor replies and deep-dive articles are on Pro; the audio recap is on Max. The demo needs no account at all.`,
   },
   {
     q: "Can I move my TurboLearn notes into Stydra?",
-    a: "Not directly — there’s no importer between the two. What you do instead is re-upload the source material: the PDF, slide deck, lecture recording or notes you made the original from. That takes a couple of minutes per subject and gives you a cleaner pack than a converted one would.",
+    a: "Not directly — there’s no importer between the two. What you do instead is re-upload the source material: the PDF, slide deck or notes you made the original from, or paste the lecture’s YouTube link — there’s no audio or video upload. That takes a couple of minutes per subject and gives you a cleaner pack than a converted one would.",
   },
   {
     q: "What does Stydra do that TurboLearn doesn’t?",

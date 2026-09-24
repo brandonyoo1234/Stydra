@@ -91,7 +91,12 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         model: AI_MODEL,
         max_tokens: outputTokens(200, language),
-        system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Reference the actual content from their notes. Don't start with "I" or repeat the question back. Just explain clearly and move on.${langNote ? `\n\n${langNote}` : ""}`,
+        // Cards, and called cards. These were labelled "their study notes", so
+        // the model was invited to write "as your notes say…" about text it
+        // had never seen: this route is handed EXPLAIN_CARDS cards and nothing
+        // else, and the notes are not kept once the pack is made
+        // (lib/pack-source.ts). It may quote the cards; it may not cite notes.
+        system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Ground it in the flashcards from their study pack below. Those cards are all you have of what they studied — you have not seen their notes — so if you refer to them, call them "your cards", never "your notes". Don't start with "I" or repeat the question back. Just explain clearly and move on.${langNote ? `\n\n${langNote}` : ""}`,
         messages: [
           {
             role: "user",
@@ -99,7 +104,7 @@ export async function POST(req: Request) {
 Student chose: "${chosenAnswer}"
 Correct answer: "${correctAnswer}"
 
-Their study notes for context:
+Flashcards from their study pack, for context:
 ${context.map((f) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}
 
 Briefly explain why their answer was wrong and why the correct answer is right.`,

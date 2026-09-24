@@ -16,6 +16,11 @@
  *    from ten cards. The notes were thrown away when the pack was made.
  *  - `/api/quiz-explain` writes "why you got it wrong" from `EXPLAIN_CARDS`
  *    cards, column or no column.
+ *  - `/podcast` writes the audio recap from the pack's guide, key terms and
+ *    cards (`readPackNotes` in lib/pack-content.ts, named for the route's
+ *    `notes` field and not for the notes). The toolkit still called it "your
+ *    notes as a 2-minute audio recap", and /vs/turbolearn, llms.txt and three
+ *    rivals' parity lines said the same.
  *
  * Each claim is only as false as the code under it, so each family of claim
  * is tied to the premise that makes it false, read from the source that holds
@@ -71,6 +76,16 @@ const EXPLAINS_FROM_CARDS =
   /\bEXPLAIN_CARDS\b/.test(withoutComments(src("app/api/quiz-explain/route.ts"))) &&
   !readsNotes("app/api/quiz-explain/route.ts");
 
+/**
+ * The recap's script is written from what /podcast sends: the pack's three
+ * arrays, read by lib/pack-content.ts. None of the three files reads the notes.
+ */
+const RECAPS_FROM_PACK =
+  /\bcontent\.flashcards\b/.test(withoutComments(src("app/podcast/page.tsx"))) &&
+  !readsNotes("app/podcast/page.tsx") &&
+  !readsNotes("app/api/podcast/route.ts") &&
+  !readsNotes("lib/pack-content.ts");
+
 /** Output follows the interface language and says so even over English notes. */
 const LANGUAGE_IS_LOCALE = src("lib/i18n/content-language.ts").includes(
   "Even if the source material is in English",
@@ -88,7 +103,7 @@ const OWNER = String.raw`(?:all\s+)?(?:the\s+same\s+|your\s+|the\s+|their\s+|its
  */
 const NOT_DERIVED = String.raw`(?!(?:'|’)s\s+(?:cards|deck|pack|flashcards))`;
 
-type Family = "recall" | "tutor" | "explain" | "language";
+type Family = "recall" | "tutor" | "explain" | "recap" | "language";
 
 const RECALL: readonly RegExp[] = [
   // "marks what you wrote against the source", "graded against your material"
@@ -110,6 +125,17 @@ const NOTES_SAY = /\b(?:your|the)\s+(?:own\s+)?notes\s+(?:say|says|said)\b/i;
 const TUTOR_SUBJECT = /\b(?:tutor|chat)\b/i;
 const EXPLAIN_SUBJECT = /\b(?:explain\w*|explanation|why|misconception\w*)\b/i;
 
+/**
+ * "an audio recap of your notes", "your notes as a 2-minute audio recap". A
+ * recap "of the pack" or "of what you're studying" is what it is, and a
+ * summary of the notes is what a study guide is — hence the subject below.
+ */
+const RECAP: readonly RegExp[] = [
+  new RegExp(String.raw`\b(?:recap|version|summary|podcast)\s+of\s+${OWNER}${NOTES}\b${NOT_DERIVED}`, "i"),
+  new RegExp(String.raw`\b(?:your|the|their)\s+(?:own\s+)?(?:study\s+)?${NOTES}\s+as\s+an?\b[^.!?]{0,30}?\b(?:recap|podcast|audio)\b`, "i"),
+];
+const RECAP_SUBJECT = /\b(?:audio|podcast\w*|recaps?|listen\w*|spoken)\b/i;
+
 const LANGUAGE: readonly RegExp[] = [
   new RegExp(String.raw`\blanguage\s+${OWNER}${NOTES}\s+(?:is|are)\s+(?:written\s+)?in\b`, "i"),
   new RegExp(String.raw`\bsame\s+language\s+as\s+${OWNER}${NOTES}\b`, "i"),
@@ -128,6 +154,7 @@ function claims(sentence: string, where = ""): Family[] {
   const hasNotes = HAS_THE_NOTES.test(sentence) || IN_FRONT_OF_IT.test(sentence) || NOTES_SAY.test(sentence);
   if (hasNotes && TUTOR_SUBJECT.test(about)) out.push("tutor");
   if (hasNotes && EXPLAIN_SUBJECT.test(about)) out.push("explain");
+  if (RECAP.some((re) => re.test(sentence)) && RECAP_SUBJECT.test(about)) out.push("recap");
   if (LANGUAGE.some((re) => re.test(sentence))) out.push("language");
   return out;
 }
@@ -231,6 +258,18 @@ test(
 );
 
 test(
+  "nothing says the audio recap is of the notes — /podcast writes it from the pack",
+  { skip: RECAPS_FROM_PACK ? false : "app/podcast/page.tsx no longer builds the recap from the pack's guide, terms and cards" },
+  () => {
+    assert.deepEqual(
+      offenders("recap"),
+      [],
+      "the recap is written from the pack's guide, key terms and cards; say 'of a pack' or 'of what you're studying'",
+    );
+  },
+);
+
+test(
   "nothing says the output follows the notes' language — it follows the one the student picked",
   { skip: LANGUAGE_IS_LOCALE ? false : "lib/i18n/content-language.ts no longer says the locale wins over English notes" },
   () => {
@@ -246,6 +285,7 @@ test("the premises are the ones this file was written against", () => {
   assert.equal(COLUMN_MISSING, true, "lib/pack-source.ts: if the column now exists, delete this line and let the tutor claims back");
   assert.equal(GRADES_ON_CARD, true, "app/api/grade/route.ts should destructure correctAnswer and read no notes");
   assert.equal(EXPLAINS_FROM_CARDS, true, "app/api/quiz-explain/route.ts should build from EXPLAIN_CARDS and read no notes");
+  assert.equal(RECAPS_FROM_PACK, true, "app/podcast/page.tsx should build the recap from content.flashcards and read no notes");
   assert.equal(LANGUAGE_IS_LOCALE, true, "lib/i18n/content-language.ts should tell the model to teach in the picked language");
 });
 
@@ -270,6 +310,10 @@ test("the scan reaches the copy it exists for", () => {
   assert.ok(
     SURFACES["the rivals' parity lines"].some((s) => /\bchat\b/i.test(s.text)),
     "no rival's parity line mentions the chat — the capability this surface is scanned for",
+  );
+  assert.ok(
+    SURFACES["the rivals' parity lines"].some((s) => RECAP_SUBJECT.test(s.text)),
+    "no rival's parity line mentions the audio recap any more — the recap family has nothing to read there",
   );
 });
 
@@ -296,6 +340,12 @@ test("the matchers catch the sentences that shipped false", () => {
     ["Miss a quiz question and Stydra explains the specific misconception using your own material, not a generic definition.", "explain"],
     ["When you miss one, you get the misconception behind it written out from your own material, rather than the right answer repeated.", "explain"],
     ["your notes say the nucleus stores DNA — mitochondria make ATP.", "explain", "toolkit.demoWhy"],
+    ["Your notes as a 2-minute audio recap.", "recap", "toolkit.tkPodcastDesc"],
+    ["Audio recap of your material", "recap"],
+    ["An audio version of your notes to listen to", "recap"],
+    ["A podcast version of your material to listen to", "recap"],
+    ["Unlimited tutor replies and deep-dive articles are on Pro; the audio recap of your notes is on Max.", "recap"],
+    ["- An audio recap of the material (Max plan only).", "recap"],
     ["Stydra is in ten languages, and it generates study material in the language your notes are in.", "language"],
   ];
   for (const [sentence, family, where] of shipped) {
@@ -315,6 +365,12 @@ test("the matchers pass the sentences that are true", () => {
     ["A live voice tutor that knows the deck made from the lecture"],
     ["Miss a quiz question and Stydra explains why — drawing on the cards in your pack."],
     ["your cards say the nucleus stores DNA — mitochondria make ATP.", "toolkit.demoWhy"],
+    ["Any study pack as a 2-minute audio recap.", "toolkit.tkPodcastDesc"],
+    ["Audio recap of what you’re studying"],
+    ["An audio recap of the pack (Max plan only)."],
+    ["Turn any study pack into a 2-3 minute audio recap you can listen to anywhere."],
+    ["An audio recap of the lecture’s cards, for the walk to campus."],
+    ["A study guide that is a summary of your notes, step by step."],
     ["The answer is graded on its meaning against the card's answer rather than merely revealed."],
     ["The packs, quiz explanations, recall feedback and tutor answer in whichever of those you pick, even when your notes are in English."],
   ];
