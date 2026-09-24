@@ -9,8 +9,11 @@ import { shareMeta } from "@/lib/public-pages";
  */
 export const metadata: Metadata = {
   title: "YouTube video to notes and flashcards",
+  // The search snippet. A link needs a free account — app/api/extract-youtube
+  // starts with requireAuth — so "no account" belongs to the text demo only;
+  // tests/no-account-means-the-demo.test.ts holds every use-case page to that.
   description:
-    "Paste a YouTube link and get a study guide, key terms, flashcards and a quiz from the lecture — free, no credit card, no account needed to try it.",
+    "Paste a YouTube link and get a study guide, key terms, flashcards and a quiz from the lecture. Free account, no credit card; no account for the text demo.",
   // See the note in app/free-flashcard-maker/page.tsx: a child's `openGraph` and
   // `twitter` blocks replace the root layout's rather than merging with them,
   // which is why both come off the one path through `shareMeta`.
