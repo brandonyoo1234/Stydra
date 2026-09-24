@@ -52,6 +52,7 @@ import { firstPaymentOf } from "@/lib/launch-price";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { SessionNextSteps } from "@/components/SessionNextSteps";
 import { SharePromptCard } from "@/components/SharePromptCard";
+import { isSamplePackTitle } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import {
@@ -125,17 +126,27 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  *  - below it — a claimed /try demo, or notes too short to fill a deck — the
  *    same panel says what Pro would build from the same notes.
  *
+ * Except on the ready-made sample (`sample`), where the size of the deck is
+ * evidence of nothing. Its sixteen cards were written by us, not built by any
+ * plan, so "this pack was built at Pro size" is false of it — and it tells a
+ * student who has not yet made a single card the wrong thing about the packs
+ * they will make. The padlocks would be the same claim drawn instead of said.
+ * So the sample gets the plain panel whatever its size: what Pro builds, and
+ * the price.
+ *
  * `CheckoutLink` rather than an anchor of its own, for the reason that
  * component exists: it drops `target="_blank"` inside an in-app browser
  * (lib/use-in-app-browser.ts), and a new tab is where this funnel dies.
  *
  * `onSeen` is how the impression is counted. See the note over `offersUpgrade`.
  */
-function ProOffer({ userId, email, cards, onSeen, className }: {
+function ProOffer({ userId, email, cards, sample = false, onSeen, className }: {
   userId: string | null;
   email: string | null;
   /** How many cards this pack actually holds — what the offer is about. */
   cards: number;
+  /** The pack is the ready-made sample — see `isSample` on the page. */
+  sample?: boolean;
   /**
    * Called once, when this panel has actually been on screen. Must be stable
    * across renders (a `useCallback`), or the observer is torn down and rebuilt
@@ -179,8 +190,9 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
   // reverse trial's first pack. One line, muted, no panel: below "Start
   // studying" in weight, which is the whole point of putting it on a pack this
   // good. The sentence claims only what this is evidence of — the size of the
-  // deck on screen — and not that it is anybody's first.
-  if (cards > PLAN_CARDS.free) {
+  // deck on screen — and not that it is anybody's first. On the sample it is
+  // evidence of nothing, so the sample never takes this branch.
+  if (!sample && cards > PLAN_CARDS.free) {
     return (
       <section ref={box} className={className ?? ""}>
         <p className="max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.muted }}>
@@ -218,8 +230,9 @@ function ProOffer({ userId, email, cards, onSeen, className }: {
   // Exactly the free cap: the generator was told to stop there, so the cards
   // the same notes would have made on Pro are missing from this deck and can be
   // counted. Below the cap — a six-card demo, or thin notes — nothing was cut,
-  // so nothing is drawn as cut.
-  const capped = cards === PLAN_CARDS.free;
+  // so nothing is drawn as cut. Nor on a sample trimmed to ten in the editor:
+  // no generator stopped that deck anywhere.
+  const capped = !sample && cards === PLAN_CARDS.free;
   const locked = PLAN_CARDS.pro - cards;
 
   return (
@@ -431,6 +444,9 @@ function StudyMode({
    *
    * Study is the session most students finish, and it was the one that ended
    * with two buttons and no statement that Stydra is a paid product.
+   *
+   * On the ready-made sample the slot carries the way to the student's own
+   * first pack instead of a price — see `summaryOffer` on the page.
    */
   offer?: ReactNode;
 }) {
@@ -787,6 +803,9 @@ function RecallMode({
    * would land — the moment a student has just been marked on answers they
    * typed from memory, which is the thing this product does that a flashcard
    * app does not.
+   *
+   * On the ready-made sample it is the way to their own first pack instead —
+   * see `summaryOffer` on the page.
    */
   offer?: ReactNode;
 }) {
@@ -1819,16 +1838,25 @@ function PackScreen({ id }: { id: string }) {
       `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
   }, [loading, packId, title, flashcards, cardProgress]);
 
-  // ── Whose pack this is, as the link that opened it said (?sample=1) ──
+  // ── Whose pack this is: the sample, or theirs (?sample=1, or its title) ──
   /**
    * The ready-made pack is a real `packs` row owned by the account that
    * pressed the button, so every ownership test on this screen says yes to it
-   * — and for the share prompt below that is the wrong answer. That card is
-   * the only unsolicited share in the signed-in product, it is asked once per
-   * account ever, and it latches on either answer. Firing it on a canned
-   * biology deck spends the account's one ask on material the student did not
-   * write: dismiss and they are never asked about the pack they go on to
-   * build, share and a classmate gets a link to our sample.
+   * — and three things on this screen answer wrongly because of it:
+   *
+   *  - The share prompt below. That card is the only unsolicited share in the
+   *    signed-in product, it is asked once per account ever, and it latches on
+   *    either answer. Firing it on a canned biology deck spends the account's
+   *    one ask on material the student did not write: dismiss and they are
+   *    never asked about the pack they go on to build, share and a classmate
+   *    gets a link to our sample.
+   *  - The end of every session on it. The student studying the sample has not
+   *    made a pack of their own — that is what the button was for — and the
+   *    summary ended on a price and a date to come back to our deck, with
+   *    nothing pointing at the paste box. See `summaryOffer`.
+   *  - The price under the cards, which is kept — a free owner is told Stydra
+   *    is paid, sample or not — but told `sample`, because its usual line
+   *    about a sixteen-card deck is "built at Pro size", and nobody built this.
    *
    * components/DemoPackOffer says so on the link rather than leaving this
    * screen to guess. Not off a stored mark — the webview three quarters of
@@ -1844,12 +1872,23 @@ function PackScreen({ id }: { id: string }) {
    * a render-time read, for the reason the study effect gives — `window` has
    * no value during render — and the card cannot draw before this has run,
    * because it needs a pack that is still being fetched.
+   *
+   * But the link only speaks for the visit the button started, and the visits
+   * after it arrive without it: the calendar link the sample's own summary
+   * hands out, and the home screen's "Study anyway", both open it with
+   * `?study=1` alone. So the row's title answers too. No column marks the
+   * sample and one would be a migration; its title, which says "sample pack"
+   * in each of the ten languages and has never changed, is the one thing on
+   * the row that does — lib/demo-packs/titles.ts. The title as loaded rather
+   * than the edit field's, so typing a new name does not change what the
+   * screen around the field is.
    */
   const [fromSample, setFromSample] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
     setFromSample(new URLSearchParams(window.location.search).has("sample"));
   }, []);
+  const isSample = fromSample || isSamplePackTitle(pack?.title);
 
   // ── Rate card ───────────────────────────────────────────────────
   async function rateCard(cardIndex: number, ease: Ease) {
@@ -2584,6 +2623,13 @@ function PackScreen({ id }: { id: string }) {
    * Owner only — a pack somebody shared is not this reader's to upgrade around
    * — and not in edit mode, where every other press on the screen saves
    * something.
+   *
+   * Not "and not the sample". The price under the sample's cards is a real
+   * price on screen, drawn for the reason its mount gives — nobody should study
+   * here for days without learning Stydra is paid — so it is counted like any
+   * other. What the sample changes is which sentence that panel leads with
+   * (`sample` on ProOffer) and what the session summaries end on
+   * (`summaryOffer`), where no price is drawn and so none is counted.
    */
   const offersUpgrade = pack !== null && isOwner && !editMode && plan === "free";
   const [offerSeen, setOfferSeen] = useState(false);
@@ -2621,6 +2667,35 @@ function PackScreen({ id }: { id: string }) {
     />
   ) : null;
 
+  /**
+   * What every session summary ends on, under the buttons and the next steps:
+   * the Pro offer, or — on the ready-made sample — the way to a pack of their
+   * own.
+   *
+   * The sample is the flow built for an account with no notes to hand, and
+   * sixteen cards later its summary offered "Study again" on our deck, "Done"
+   * back to our deck's overview, a date to come back to our deck, and a price.
+   * Nothing on it led to the paste box, and the pack they make there is the
+   * one the product is for: the sample is kept out of `first_pack` on purpose,
+   * so a student who stops here is an account that never started. Making their
+   * own pack is the next step, not paying for more of ours.
+   *
+   * All four overlays, not the first: `?sample=1` stays in the address bar for
+   * the visit, and a student who presses Done can go on to Recall, Weak spots
+   * or Due on the same deck. One node, so none of them can drift. The link is
+   * the demo bridge's, for the reason given there — `?draft=try` reopens the
+   * /try notes when this browser still holds them, and an empty form when it
+   * does not. Owner only, as that bridge is: a classmate studying a sample
+   * someone shared with them was never sold to here either.
+   */
+  const summaryOffer = isSample && isOwner ? (
+    <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
+      {t("onboarding.createFirst")}
+    </Link>
+  ) : offersUpgrade ? (
+    <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
+  ) : null;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       {/* A failed write has to be visible from inside the study and recall
@@ -2654,9 +2729,7 @@ function PackScreen({ id }: { id: string }) {
               ? t("pack.dueTodayLabel", { count: studyDeal.pairs.length })
               : t("pack.allCards")}
           nextSteps={nextSteps}
-          offer={offersUpgrade
-            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
-            : null}
+          offer={summaryOffer}
         />
       )}
       {recallMode && studyPairs.length > 0 && (
@@ -2665,9 +2738,7 @@ function PackScreen({ id }: { id: string }) {
           onRate={(sessionIdx, ease) => rateCard(studyPairs[sessionIdx].idx, ease)}
           onExit={() => setRecallMode(false)}
           nextSteps={nextSteps}
-          offer={offersUpgrade
-            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
-            : null}
+          offer={summaryOffer}
         />
       )}
       {weakSpotsMode && weakSpotsPairs.length > 0 && (
@@ -2678,9 +2749,7 @@ function PackScreen({ id }: { id: string }) {
           onExit={() => setWeakSpotsMode(false)}
           modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
           nextSteps={nextSteps}
-          offer={offersUpgrade
-            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
-            : null}
+          offer={summaryOffer}
         />
       )}
       {dueMode && duePairs.length > 0 && (
@@ -2691,9 +2760,7 @@ function PackScreen({ id }: { id: string }) {
           onExit={() => setDueMode(false)}
           modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
           nextSteps={nextSteps}
-          offer={offersUpgrade
-            ? <ProOffer userId={userId} email={userEmail} cards={flashcards.length} onSeen={markOfferSeen} />
-            : null}
+          offer={summaryOffer}
         />
       )}
 
@@ -3057,7 +3124,7 @@ function PackScreen({ id }: { id: string }) {
                 this would be a card asking for something already done. Owner
                 only, because the write behind it matches on `user_id` — a
                 collaborator pressing it would get a banner, not a link. */}
-            {!editMode && isOwner && !shareUrl && !fromSample && (
+            {!editMode && isOwner && !shareUrl && !isSample && (
               <SharePromptCard userId={userId} busy={sharing} onShare={sharePack} />
             )}
 
@@ -3499,10 +3566,16 @@ function PackScreen({ id }: { id: string }) {
 
                 The same panel is handed to the recall overlay above; both are
                 gated on `offersUpgrade`, and whichever one is seen first
-                counts the impression, exactly once. */}
+                counts the impression, exactly once.
+
+                The sample keeps this one — every free owner, for the reason
+                above — with `sample` set, so it says what Pro builds rather
+                than that our sixteen cards were built at Pro size. Its session
+                summaries end on the way to a pack of their own instead; see
+                `summaryOffer`. */}
             {offersUpgrade && (
               <ProOffer userId={userId} email={userEmail} cards={flashcards.length}
-                onSeen={markOfferSeen} className="mt-10" />
+                sample={isSample} onSeen={markOfferSeen} className="mt-10" />
             )}
 
             {/* ── Study Plan ───────────────────────────────────────

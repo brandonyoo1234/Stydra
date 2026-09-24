@@ -90,6 +90,9 @@ export function DemoPackOffer({ userId }: { userId: string | null }) {
       // answer, and with this row being the first pack the account owns it was
       // firing here — retiring the product's only unsolicited share on a canned
       // biology deck the student did not write, before they have written one.
+      // The same marker ends each session on the sample with the way to their
+      // own first pack instead of a price, and the later visits that arrive
+      // without it are recognised by the row's title (lib/demo-packs/titles.ts).
       // A marker on the link rather than a look at localStorage: the webview
       // this funnel actually runs in answers a partitioned store with null, not
       // a throw, so "no first-pack mark" would read as "not theirs" for every

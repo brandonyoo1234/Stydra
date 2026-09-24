@@ -57,7 +57,7 @@ test("a share sheet that was cancelled is not a copy", () => {
 test("the card is drawn where there is something to send, by someone who can send it", () => {
   assert.match(
     PAGE,
-    /\{!editMode && isOwner && !shareUrl && !fromSample && \(\s*<SharePromptCard userId=\{userId\} busy=\{sharing\} onShare=\{sharePack\} \/>/,
+    /\{!editMode && isOwner && !shareUrl && !isSample && \(\s*<SharePromptCard userId=\{userId\} busy=\{sharing\} onShare=\{sharePack\} \/>/,
   );
   // One card, one place. The session summaries end with the next review date
   // and a calendar link now; a third thing to press there is the wall of
@@ -86,16 +86,26 @@ test("the one ask an account gets is not spent on the pack we wrote for them", (
   assert.ok(read, "the pack screen never reads the sample marker the link carries");
   const held = new RegExp(`const \\[(\\w+), set${read[1]}\\] = useState`).exec(PAGE);
   assert.ok(held, `set${read[1]} writes to somewhere this page never reads`);
-  assert.match(PAGE, new RegExp(`!${held[1]} && \\(\\s*<SharePromptCard`),
+  // The link speaks for one visit, and the sample is opened again without it —
+  // from the calendar link its own summary hands out, and from the home
+  // screen's "Study anyway". So the gate reads the marker or the row's title,
+  // through the one name tests/sample-pack.test.ts pins.
+  const sample = new RegExp(`const (\\w+) = ${held[1]} \\|\\| isSamplePackTitle\\(pack\\?\\.title\\);`).exec(PAGE);
+  assert.ok(sample, `${held[1]} is read and never folded into the page's one answer to "is this the sample"`);
+  assert.match(PAGE, new RegExp(`!${sample[1]} && \\(\\s*<SharePromptCard`),
     "the marker is read and the card is drawn anyway");
   assert.doesNotMatch(PAGE, /FIRST_PACK_KEY/, "the gate reaches for a localStorage latch that a webview answers with null");
 
-  // And it is the card alone that the marker silences. The header's Share and
-  // the panel's are ordinary controls a student pressed on purpose; refusing
-  // those on the sample would make the one pack a new account is certain to
-  // open the one pack it cannot send.
-  assert.equal(PAGE.match(new RegExp(`!${held[1]}`, "g"))?.length, 1,
-    "the sample marker now suppresses more than the unsolicited card");
+  // And the card is the one thing the sample *refuses*. The marker has two
+  // other jobs now — the session summaries end on the way to the student's own
+  // pack instead of a price, and the price under the cards drops its "built at
+  // Pro size" line — and neither takes anything away, so neither is a negation
+  // (tests/sample-pack.test.ts holds those). The header's Share and the
+  // panel's are ordinary controls a student pressed on purpose; refusing those
+  // on the sample would make the one pack a new account is certain to open the
+  // one pack it cannot send.
+  assert.equal(PAGE.match(new RegExp(`!(?:${held[1]}|${sample[1]})\\b`, "g"))?.length, 1,
+    "the sample marker now refuses more than the unsolicited card");
 });
 
 test("the sheet outlives the card that introduced it", () => {
