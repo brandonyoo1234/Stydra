@@ -2854,9 +2854,14 @@ Gate at `03534b1`: tsc 0 · eslint silent · **5593 pass / 0 fail** · build
 6 and funnel-wiring 1. `80396ab` and this note are docs only. tsc and eslint
 were rerun on `80396ab` and stayed at 0 and silent.
 
-**Deploy.** Pushed to main on 2026-09-24 (UTC). The production Ready time
-goes here in a follow-up commit: _pending_. **Every before/after read of this
-wave starts from that time**, not from the commit dates.
+**Deploy.** `dd904f6` was pushed to main at about 20:11:38 UTC on
+2026-09-24. Vercel built `dpl_HC9G8cuU1d1P63dt47doiSwY4xeU`
+(stydra-ra1c5zvbu), created at 20:11:41 and **Ready at about 20:12:53 UTC**
+(start 20:11:43.079 + 70.154 s). It is aliased to stydra.xyz, and
+`app_upload` is in its production chunk. IndexNow ran once and answered 2xx
+for 23 URLs; the exact code was cut off by a `tail`. /, /upload and
+/onboarding answered 200. **Every before/after read of this wave starts from
+2026-09-24 20:12:53 UTC**, not from the commit dates.
 
 One loop, w14, ran on 2026-09-25 (KST), about 03:55–05:15. It was a walk and
 an audit, a judge, three implementers in worktrees and an integrator. Its
