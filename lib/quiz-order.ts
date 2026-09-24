@@ -65,11 +65,30 @@ export function shuffleOptions(q: QuizQuestion, random: () => number = Math.rand
  * guess and picking the shortest about as well as one. The ratio sits under 1
  * without a tell because it is one option against the longest of three.
  *
+ * Those decks are English, and the fix is a word count, which means little in
+ * Chinese or Japanese: neither puts spaces between words. The bio and ww1
+ * decks translated into both, one run each, sent the way a zh or ja student's
+ * quiz is sent — on this prompt, and on three rewritten for those two
+ * languages, each of which also said never to pad an option with a fact the
+ * cards don't state:
+ *
+ *                                  answer longest   ratio   English decks
+ *   this prompt                    27 of 43 (63%)   1.08    10 of 60 (17%)
+ *   characters beside words        15 of 42 (36%)   0.98     6 of 30 (20%)
+ *   the same, less one sentence    30 of 42 (71%)   1.19    10 of 30 (33%)
+ *   characters in place of words   10 of 40 (25%)   1.01    not run
+ *
+ * The middle two differ by one sentence, about quotation marks, so a single
+ * run moves on its own by more than any rewrite moved it. The last got its
+ * 25% by writing Chinese options four to twelve characters long, and keyed one
+ * answer its card contradicts. None was kept, and the gap is still open.
+ *
  * Measured, not enforced. A question over some ratio is still a right question,
  * and under the old prompt 7 of those 10 were at 1.5 or more: a cut there
- * would have thrown most of a quiz away, and on the new prompt nothing went
- * past 1.13. This is how the route watches that it stays that way on decks
- * nobody measured. Above 1 means the answer is the longest option.
+ * would have thrown most of a quiz away, and on the new prompt nothing on the
+ * English decks went past 1.13 (on the translated ones, 1.47). This is how the
+ * route watches that it stays that way on decks nobody measured. Above 1 means
+ * the answer is the longest option.
  */
 export function answerLengthRatio(q: QuizQuestion): number {
   const wrong = q.options.filter((_, i) => i !== q.correct).map((o) => o.length);

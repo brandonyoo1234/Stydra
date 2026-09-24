@@ -39,6 +39,64 @@ export type QuizAnswer =
       reason: "truncated" | "unusable";
     };
 
+/**
+ * The reply as JSON, reading a quotation mark inside a string as text when the
+ * reply doesn't parse any other way.
+ *
+ * In Chinese the model quotes a term with a straight `"` and doesn't escape it:
+ * `"德国的"空白支票"对七月危机…"`. That closes the string in the middle of the
+ * question, so the whole quiz failed to parse and the student was told the
+ * generation didn't work — on all four runs of a Chinese translation of the
+ * ww1 test deck, under four versions of the prompt, although the deck itself
+ * writes “空白支票” and “双刃剑” with curly marks. The version that told it to
+ * quote with “ ” got `"` all the same. Read this way, the four come back with
+ * 11, 10, 10 and 10 questions. Japanese quotes with 「」 and never hit it.
+ *
+ * Only a reply `JSON.parse` has already refused is read this way, so nothing
+ * that parsed before can read differently now. A quote followed by a comma, a
+ * colon or a closing bracket, whitespace aside, is taken to close its string,
+ * as it would in valid JSON; any other is a character of the text. A quoted
+ * term that is itself followed by one of those is misread as the end of its
+ * string, and that either leaves the reply as unparseable as it was or splits
+ * an option in two, and `coerceQuizQuestion` drops a question with five
+ * options.
+ */
+function parseReply(clean: string): unknown {
+  try {
+    return JSON.parse(clean);
+  } catch {
+    return JSON.parse(escapeStrayQuotes(clean));
+  }
+}
+
+function escapeStrayQuotes(json: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (inString && c === "\\") {
+      // An escape the model did write, kept whole so its quote isn't read again.
+      out += c + (json[i + 1] ?? "");
+      i++;
+    } else if (c !== '"') {
+      out += c;
+    } else if (!inString) {
+      inString = true;
+      out += c;
+    } else {
+      let j = i + 1;
+      while (j < json.length && /\s/.test(json[j])) j++;
+      if (/[,:\]}]/.test(json[j] ?? "")) {
+        inString = false;
+        out += c;
+      } else {
+        out += '\\"';
+      }
+    }
+  }
+  return out;
+}
+
 /** The questions the model wrote, or why there are none to show. */
 export function readQuizAnswer(data: unknown): QuizAnswer {
   // Every text block, not `content[0]` — see `proseText`. The questions arrive
@@ -51,7 +109,7 @@ export function readQuizAnswer(data: unknown): QuizAnswer {
       // `objectFields` rather than `.questions` off the parse: `JSON.parse` is
       // happy to answer `null` or `7`, and reading a field off those is a
       // second throw arriving at a catch written for the first one.
-      const questions = coerceQuizQuestions(objectFields(JSON.parse(clean))?.questions);
+      const questions = coerceQuizQuestions(objectFields(parseReply(clean))?.questions);
       // Asked before the stop reason, not after. A wrapper that parsed is a
       // wrapper that closed, so the questions inside it are whole even in the
       // freak case where the ceiling fell on the last brace — and refusing a

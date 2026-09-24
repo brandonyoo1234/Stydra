@@ -11,7 +11,8 @@
  * generated the quiz. These pin that the deal keeps every answer right, that it
  * reaches every position, that it happens where a quiz is born and nowhere a
  * quiz is read back, and that the prompt asks for options a student can't tell
- * apart by length.
+ * apart by length. And, last, that a quiz written in Chinese reads at all: the
+ * model quotes a term there with a bare `"`, which no quiz survived before.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -242,4 +243,84 @@ test("the answer is written first and every wrong option to its word count", () 
   // And not by making the answer the short one, which is the same tell
   // pointing the other way: "pick the shortest" scores just as well.
   assert.doesNotMatch(prompt, /must not be the longest|shorter than the/i);
+});
+
+// ── A quiz written in Chinese ──────────────────────────────────────────────
+
+/**
+ * A Chinese reply as the model writes one: pretty-printed, with terms quoted
+ * in straight marks it didn't escape, and once in marks it did. The first
+ * question is a real one from the Chinese ww1 deck, whose every run failed to
+ * parse on exactly this. The `topic` nobody asked for is there so one string
+ * ends its object, as it would the day the model adds a field. See parseReply
+ * in lib/quiz-answer.ts.
+ */
+const QUOTED = `{
+  "questions": [
+    {
+      "question": "德国的"空白支票"对七月危机的升级产生了什么影响？",
+      "words": 6,
+      "options": [
+        "解除了对奥匈帝国的约束",
+        "迫使俄国立即全面动员",
+        "说服英国保持严格中立",
+        "促使意大利退出三国同盟"
+      ],
+      "correct": 0
+    },
+    {
+      "question": "为什么无畏号被称为\\"双刃剑\\"？",
+      "words": 8,
+      "options": [
+        "它让英国拥有了"永久"的海军优势",
+        "它让所有旧战舰过时，竞赛从零开始",
+        "它使德国放弃了建造战列舰的计划",
+        "它迫使法国扩建地中海的舰队"
+      ],
+      "correct": 1,
+      "topic": "海军竞赛"
+    }
+  ]
+}`;
+
+function reply(text: string, stop = "end_turn") {
+  return { content: [{ type: "text", text }], stop_reason: stop };
+}
+
+test("a term the model quoted in Chinese doesn't cost the student the quiz", () => {
+  assert.throws(() => JSON.parse(QUOTED), SyntaxError, "the fixture no longer has the quotes that broke the parse");
+  const read = readQuizAnswer(reply(QUOTED));
+  assert.ok(read.ok, "a Chinese quiz with a quoted term in it is refused again");
+  // The quotes are text the student reads, kept where the model put them —
+  // in a question, in an option, and escaped already, which stays one quote.
+  assert.deepEqual(
+    read.questions.map((q) => q.question),
+    ['德国的"空白支票"对七月危机的升级产生了什么影响？', '为什么无畏号被称为"双刃剑"？'],
+  );
+  assert.equal(read.questions[1].options[0], '它让英国拥有了"永久"的海军优势');
+  assert.deepEqual(read.questions.map((q) => q.correct), [0, 1]);
+});
+
+test("a Chinese quiz cut off at the ceiling is still called cut off", () => {
+  // The second reading runs only on a reply that didn't parse, and a cut one
+  // never does. Wherever the ceiling falls it must still be the ceiling, and
+  // never a shorter quiz read out of what came before the cut.
+  for (let at = 0; at < QUOTED.length; at++) {
+    assert.deepEqual(
+      readQuizAnswer(reply(QUOTED.slice(0, at), "max_tokens")),
+      { ok: false, reason: "truncated" },
+      `cut after ${at} characters`,
+    );
+  }
+});
+
+test("a quoted term the second reading gets wrong costs its question, not the quiz", () => {
+  // A quote followed by an ASCII comma reads as the end of its string, so
+  // "甲", "乙" is two options where the model meant one. Five options is not a
+  // question, and coerceQuizQuestion drops it; the rest of the quiz reads.
+  const split = QUOTED.replace('"它让英国拥有了"永久"的海军优势"', '"分为"甲", "乙"两派"');
+  assert.throws(() => JSON.parse(split), SyntaxError);
+  const read = readQuizAnswer(reply(split));
+  assert.ok(read.ok, "one misread question took the whole quiz with it");
+  assert.deepEqual(read.questions.map((q) => q.question), ['德国的"空白支票"对七月危机的升级产生了什么影响？']);
 });
