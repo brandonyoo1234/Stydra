@@ -5,8 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
-import { authHint, subscribeAuthHint } from "@/lib/auth-hint";
-import { hasRecoveryCredentials } from "@/lib/recovery-link";
+import { addressCarriesSignIn, authHint, subscribeAuthHint } from "@/lib/auth-hint";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Icon, type IconName } from "@/components/Icon";
@@ -113,7 +112,7 @@ const NAV_ITEMS: { href: string; icon: IconName; labelKey: string }[] = [
 ];
 
 /**
- * The sixth tab, for anyone past the free plan. It renders through the same
+ * The fifth tab, for anyone past the free plan. It renders through the same
  * loop as the other four rather than beside it: as a hand-written copy it had
  * drifted to its own inactive opacity, and it was going to keep drifting.
  */
@@ -121,11 +120,16 @@ const TUTOR_ITEM: { href: string; icon: IconName; labelKey: string } =
   { href: "/voice-tutor", icon: "mic", labelKey: "nav.tutor" };
 
 /**
- * What the free plan gets in that slot instead. The tutor tab is a paid
- * feature's front door, so on free the same position sells the upgrade — the
- * bottom bar is the one piece of chrome on every screen of a phone session,
- * and before this the only paths to checkout were the tail of the home page
- * and the walls a refusal raises.
+ * What the free plan gets in that slot instead.
+ *
+ * Not because the tutor is shut to free. It is metered, not walled —
+ * PLAN_CHAT_QUOTA.free replies a month, counted by enforceChatQuota — and a
+ * free student reaches it from the home toolkit and from each pack's "Study
+ * with tutor", which says how many replies free comes with. The slot sells the
+ * upgrade because the bottom bar is the one piece of chrome on every screen of
+ * a phone session, and before it did, the only paths to checkout were the
+ * tail of the home page and the walls a refusal raises. A paid plan has no
+ * checkout to be pointed at, so there the same slot is the tutor's.
  */
 const UPGRADE_ITEM: { href: string; icon: IconName; labelKey: string } =
   { href: "/upgrade", icon: "crown", labelKey: "nav.upgrade" };
@@ -477,9 +481,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     // carries a sign-in to finish: a page that never creates the client never
     // exchanges a provider's `?code=` or the recovery fragment. app/try/page.tsx
     // makes the same call for the same visitor.
-    const finishingSignIn =
-      new URLSearchParams(window.location.search).has("code") ||
-      hasRecoveryCredentials(window.location.hash);
+    const finishingSignIn = addressCarriesSignIn();
     if (authHint() === "out" && !finishingSignIn) {
       settleSignedOut();
       // onAuthStateChange was what caught a sign-in in another tab, and the

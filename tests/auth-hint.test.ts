@@ -12,6 +12,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  addressCarriesSignIn,
   isAuthTokenKey,
   authHintFromKeys,
   authHint,
@@ -116,4 +117,38 @@ test("once asked, the reader is whoever the storage says", () => {
   // returns a boolean, and shows every signed-in student the stranger's screen.
   assert.equal(readerNow(() => ["sb-abc-auth-token"]), true);
   assert.equal(readerNow(() => ["stydra-theme"]), false);
+});
+
+// ── The exception to "out" ──
+
+const at = (search: string, hash = "") => addressCarriesSignIn({ search, hash });
+
+test("an address with a sign-in to finish is one, wherever in the query the code sits", () => {
+  // The visitor with no token in storage yet and one on its way. Read as "out",
+  // the page never creates the client that would have written it.
+  assert.equal(at("?code=abc"), true);
+  assert.equal(at("?lang=si&code=abc&redirect=%2Fclaim"), true);
+  assert.equal(at("", "#access_token=abc&refresh_token=def&type=recovery"), true);
+});
+
+test("an advert's address is not a sign-in", () => {
+  // The visitor this whole file saves a download for. Every one of them arrives
+  // carrying a query string, and none of it is a code.
+  assert.equal(at(""), false);
+  assert.equal(at("?lang=si&utm_source=ig&utm_campaign=ad1&fbclid=x"), false);
+  assert.equal(at("?codes=1&promo_code=LAUNCH30"), false);
+  assert.equal(at("", "#main"), false);
+});
+
+test("a recovery fragment counts only with the token it promises", () => {
+  // Same rule lib/recovery-link holds the reset page to: `type=recovery` is a
+  // string anyone can type, and on its own it names no sign-in to finish.
+  assert.equal(at("", "#type=recovery"), false);
+});
+
+test("with no window there is no address, and nothing to finish", () => {
+  // The language provider's copy guarded for this before there was one copy,
+  // and the guard moved here with it: no address answers "no", not a throw.
+  assert.equal(typeof window, "undefined", "this runner grew a window — the case below no longer tests the default");
+  assert.equal(addressCarriesSignIn(), false);
 });

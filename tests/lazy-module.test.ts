@@ -206,9 +206,30 @@ function homepageRead(): string {
   return block(code, code.indexOf("{", open));
 }
 
-/** `?code=` from a provider, or a recovery fragment: a sign-in not in storage yet. */
-const FINISHING =
-  /const finishingSignIn =[^;]*new URLSearchParams\(window\.location\.search\)\.has\("code"\) \|\|\s*hasRecoveryCredentials\(window\.location\.hash\)\)?;/;
+/**
+ * `?code=`, or a recovery fragment: a sign-in not in storage yet. Asked of
+ * lib/auth-hint's one copy, which has its own tests in tests/auth-hint.test.ts.
+ */
+const FINISHING = /const finishingSignIn = addressCarriesSignIn\(\);/;
+
+/** Everything that skips the SDK on the hint's "out", and so owes a sign-in link the exception. */
+const HINT_READERS = ["app/loading-wrapper.tsx", "app/language-provider.tsx", "app/landing-page.tsx", "app/try/page.tsx"];
+
+test("every reader that trusts the hint makes the same exception for a sign-in link", () => {
+  // It was written out four times, and a copy that drifted — one that forgot
+  // the fragment, or read it after an await — would be the page a sign-in link
+  // lands signed out on, with nothing else on that page to create the client
+  // that would have finished it.
+  for (const rel of HINT_READERS) {
+    const code = withoutComments(src(rel));
+    const decided = FINISHING.exec(code);
+    assert.ok(decided, `${rel}: the gate's exception is no longer lib/auth-hint's addressCarriesSignIn`);
+    const gate = code.indexOf('authHint() === "out" && !finishingSignIn', decided.index);
+    assert.ok(gate > decided.index, `${rel}: the gate reads a value it has not computed, or stopped reading it`);
+    assert.doesNotMatch(code, /\.has\("code"\)|hasRecoveryCredentials\(/,
+      `${rel}: spells the check out again beside the one it shares`);
+  }
+});
 
 test("the language sync asks the hint before it asks the network", () => {
   // The provider is in the root layout, so this was every page an advert can

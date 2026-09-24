@@ -4,8 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 import { usePathname } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { readProfile, saveProfile } from "@/lib/profile";
-import { authHint } from "@/lib/auth-hint";
-import { hasRecoveryCredentials } from "@/lib/recovery-link";
+import { addressCarriesSignIn, authHint } from "@/lib/auth-hint";
 import {
   DEFAULT_LOCALE,
   STORAGE_KEY,
@@ -100,10 +99,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // Read now, before the first await: the address is the evidence, and the
     // client that exchanges a provider's `?code=` or a recovery fragment strips
     // it from the URL on its way through. See the sync below.
-    const finishingSignIn =
-      typeof window !== "undefined" &&
-      (new URLSearchParams(window.location.search).has("code") ||
-        hasRecoveryCredentials(window.location.hash));
+    const finishingSignIn = addressCarriesSignIn();
 
     (async () => {
       // `adoptLocale` rather than `loadDictionary`, here and at both sites

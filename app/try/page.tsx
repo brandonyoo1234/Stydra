@@ -37,8 +37,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import { loadSupabase } from "@/lib/supabase-lazy";
-import { authHint } from "@/lib/auth-hint";
-import { hasRecoveryCredentials } from "@/lib/recovery-link";
+import { addressCarriesSignIn, authHint } from "@/lib/auth-hint";
 import { useConsentReplay, useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { readConsent } from "@/lib/funnel";
@@ -826,9 +825,7 @@ export default function TryPage() {
         if (demoSpent()) setSpent("mount");
       }
     };
-    const finishingSignIn =
-      new URLSearchParams(window.location.search).has("code") ||
-      hasRecoveryCredentials(window.location.hash);
+    const finishingSignIn = addressCarriesSignIn();
     if (authHint() === "out" && !finishingSignIn) {
       // Straight to the answer, with no network at all: lib/auth-hint reads the
       // keys Supabase leaves in localStorage, and "out" is the case an ad

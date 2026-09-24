@@ -7,8 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
-import { authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
-import { hasRecoveryCredentials } from "@/lib/recovery-link";
+import { addressCarriesSignIn, authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import LoadFailed from "@/components/LoadFailed";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -479,9 +478,7 @@ export default function Home() {
     // copy, and its sign-in links reach /auth, which finds that session and
     // sends them on — a detour, where the shell's version of the same guess
     // was a loop (see its gate in app/loading-wrapper.tsx).
-    const finishingSignIn =
-      new URLSearchParams(window.location.search).has("code") ||
-      hasRecoveryCredentials(window.location.hash);
+    const finishingSignIn = addressCarriesSignIn();
     if (authHint() === "out" && !finishingSignIn) {
       setLoggedIn(false);
       return;

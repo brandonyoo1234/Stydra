@@ -19,6 +19,7 @@
  * constants are interpolated into the script, so the two cannot drift — the
  * same reason the language script interpolates LOCALES from lib/i18n/config.
  */
+import { hasRecoveryCredentials } from "@/lib/recovery-link";
 
 /** supabase-js writes `sb-<project-ref>-auth-token`, chunking to `.0`, `.1`… */
 export const AUTH_TOKEN_PREFIX = "sb-";
@@ -68,6 +69,36 @@ export function authHint(keys: () => readonly string[] = browserKeys): AuthHint 
   } catch {
     return "out";
   }
+}
+
+/**
+ * Is this address in the middle of signing somebody in?
+ *
+ * The exception every "out" above needs. An address carrying a sign-in to
+ * finish — a `?code=` to exchange, or a password-reset fragment (see
+ * lib/recovery-link.ts) — belongs to the one visitor for whom "no token in
+ * storage" is true and about to stop being: the token is written when the
+ * client reads the address, and a page that trusted the hint never creates
+ * the client, so it never would be. The shell, the language sync, the
+ * homepage and /try all skip the auth SDK on "out", and all four load it
+ * anyway for this.
+ *
+ * Asked synchronously, before anything is awaited. The client strips both
+ * from the URL once it has consumed them, and another reader on the same page
+ * may already have created it, so a read after an await can find a clean
+ * address and a token not yet in storage — "out", for exactly the visitor this
+ * exists for.
+ *
+ * One copy because there were four, and a fifth that spelled it slightly
+ * differently would be the page a sign-in link lands signed out on. `where`
+ * is an argument so the answer is checkable without a browser; with no window
+ * there is no address, and nothing to finish.
+ */
+export function addressCarriesSignIn(
+  where: { search: string; hash: string } | null = typeof window === "undefined" ? null : window.location,
+): boolean {
+  if (!where) return false;
+  return new URLSearchParams(where.search).has("code") || hasRecoveryCredentials(where.hash);
 }
 
 /**
