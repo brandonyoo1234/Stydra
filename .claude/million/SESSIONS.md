@@ -1342,3 +1342,127 @@ deciding to pay and the money arriving.
    moves the parity number quoted in `HANDOFF-CONVERSION.md`; a new
    `readProfile` caller moves the census in `tests/read-profile.test.ts`. Both
    are deliberate tripwires and both fail loudly, which is the point.
+
+## Session 19 — the share hole and the return hole
+
+Gate: tsc 0 · eslint silent · **5344 pass / 0 fail** · build 81/81.
+
+Two verification waves, each pointed at one hole in the loop. The **share
+hole** is everything between a student holding a pack and a classmate holding
+it too: the preview a link unfurls as, the sheet that sends it, the screen it
+lands on. The **return hole** is everything between a first pack and a second
+visit: the pack a new account is dealt, the reminders prompt, the first-pack
+screen, the promise made to a stranger signing up. Every finding that survived
+verification was fixed, one commit each, and **every guard was mutation-tested
+before it was trusted** — a test no mutant can fail is a test of nothing. The
+eighth commit was not a wave finding. It closes the gap both waves shared: the
+invite screen told the funnel nothing, so no fix to it could ever be measured.
+
+### What shipped
+
+1. **A pasted invite link unfurled as the homepage.** Both heads in
+   `app/invite/[token]/layout.tsx` set `title` and `description` and nothing
+   else, and Next replaces a duplicated `openGraph` wholesale rather than
+   merging it, so the root card's image went with it and a dead invite
+   previewed in the group chat as the site. It hit every classmate an invite
+   was pasted to, before they had clicked. Both returns now go through
+   `shareMeta`, where the card rule already lived. (7432060,
+   `tests/invite-preview.test.ts`.)
+2. **The /try visitor who could not keep the pack could not send it either.**
+   The blocked arm — the browser refused the signup stash — offered sign-up or
+   copy; the send control lived only in the arm where the carry had worked.
+   `sendCards` in `app/try/page.tsx` ends in `navigator.share` and never in
+   `copyText`, because the clipboard is holding the only copy. It is offered
+   only where `canSend` says a sheet exists (read in an effect, so no hydration
+   mismatch), and `sendFailed` makes a refusal that is not a cancel say so.
+   Ten dictionaries and the count in `HANDOFF-CONVERSION.md` moved. (6280c01.)
+3. **The share sheet retired after one answer.** `SharePromptCard` latches on
+   its first answer and was the only caller of `sharePack`, so every owner who
+   had answered it once got, on every pack after, a read-only field and a copy
+   button hidden below `sm` — on the device class that is three quarters of
+   this traffic. The header's Share and a new one in the panel of
+   `app/pack/[id]/page.tsx` both open the sheet at every width. (9c1c3a7.)
+4. **The ready-made pack ended the loop on arrival.** Half of all accounts
+   reach the product through it, and `components/DemoPackOffer.tsx` opened the
+   overview: nothing rated, so no `card_progress`, so no SessionNextSteps, and
+   `noPackNudge` then left the account out of the reminder cron. It now carries
+   `?study=1`, the fifth entry in `tests/first-card.test.ts`'s table, and
+   `?sample=1`, which silences `SharePromptCard` — the once-per-account ask —
+   and nothing else, so the ask is not spent on our biology deck. (a6f0aec.)
+5. **The reminders prompt was raised after the press had ended.** `enablePush`
+   awaited `servedKey()` — auth, then a fetch of /api/push/key — before
+   `Notification.requestPermission()`. WebKit rejected with `NotAllowedError`
+   and PushAsk vanished without recording a no, for every student on an
+   iPhone. `primePushKey` in `lib/push-client.ts` fetches the key on mount; a
+   closed prompt ("default") is now "dismissed", not "denied"; and a press that
+   comes back with nothing says so. (fd0faef,
+   `tests/push-asks-inside-the-gesture.test.ts`.)
+6. **The first-pack screen was a guess about size.** `app/upload/page.tsx`
+   took a pack bigger than the free ceiling to be the account's first. A real
+   first pack made from half a page came out smaller, was quoted a price on
+   the first screen that ever worked for that student, and was counted in
+   `upgrade_shown`. `isFirstFreePack` in `app/api/generate/route.ts` now leaves
+   on an `X-First-Pack` header on both 200s, read before the body is drained
+   and cleared per run. (3b6a069.)
+7. **The invite promised the pack; the link returns to the invite.** The note
+   under the sign-up link said "come straight back to this pack", but the link
+   is `signupPath('/invite/<token>')` and joining is still a deliberate press.
+   The copy moved in all ten locales, not the routing;
+   `tests/auth-return.test.ts` pins copy to route, and four mutants were
+   killed. (6d8b9ef.)
+8. **The invite screen reported nothing to the funnel.** Every classmate who
+   followed a link arrived invisibly, so none of 1, 3 or 7 could be measured.
+   `app/invite/[token]/page.tsx` now sends one `page_view` per mount, after the
+   invite settles and never for an owner or member, with `refusal_code` set to
+   `invite_live`, `invite_dead` or `invite_unreached` off the verdict
+   `loadFailureView` already gives the retry button. `page_view` is in the list
+   the table was created with, so these rows land today without the owner's
+   CHECK paste. Seven mutants against `tests/funnel-wiring.test.ts`, all
+   killed. (87a5eb9.)
+
+### What this cost to learn
+
+1. **A guard that reads source raw reads its comments too.**
+   `tests/study-plan-store.test.ts` reads `app/pack/[id]/page.tsx` with
+   `readFileSync` and fails on the words `localStorage` or `sessionStorage`
+   anywhere in it. The `?sample=1` docblock explaining why the pack screen does
+   *not* use storage tripped it. Reword the comment; don't delete the guard —
+   it is right, and it cannot tell an explanation from a use.
+2. **A first-occurrence anchor is an anchor to whatever lands first.** A slice
+   from `indexOf('pushState === "ready"')` in `app/settings/page.tsx` found the
+   panel until `primePushKey` put a hook with the same text above the markup;
+   then it read four hundred characters of loader. The test now finds the
+   panel first (`pushState !== null`) and anchors inside it.
+3. **Transient activation is spent at the first await that reaches the
+   network.** `Notification.requestPermission()` after a `fetch` is outside the
+   gesture, and WebKit rejects it. Whatever a gesture-gated call needs is
+   fetched before the press — primed on mount — so the press awaits nothing
+   above the prompt.
+4. **In-app webviews answer null from partitioned storage rather than
+   throwing.** So "gate on a stored latch" quietly becomes "always the first
+   time", and a missing mark reads as "not theirs" on every second device. The
+   demo pack's state rides in the URL (`?sample=1`) instead, which no storage
+   the webview refuses can lose.
+5. **Only the server knows the lifetime count.** The client guessed "first
+   pack" from `flashcards.length > PLAN_CARDS.free`, which is true of the pack
+   and false of the student — the model writes what the notes are worth. The
+   server now sends an `X-First-Pack` header, known before the model is called
+   and read before the streamed body.
+6. **Copy that names a destination is a routing claim.** "Back to this pack"
+   is a statement about where a link goes, and the link went to the invite,
+   with joining still a press. Either the route moves or the copy does; the
+   press was deliberate, so the copy moved, and the test now pins the sentence
+   to the route so the two cannot drift apart again.
+
+### Still open
+
+- `REMINDER_ACTIVATION_WITHIN_DAYS` is built but unset in production. Dry-run
+  with `?preview=1` first — that is read-only; curling the cron without it
+  sends real mail.
+- The Lemon Squeezy seller tax form (W-8BEN/W-9) still blocks every payout, and
+  is owner-only under any instruction.
+- Subscription 2483027 may still be billing the owner $7.99/mo on his school
+  account.
+- The `ahead`-map timezone residue (UTC+10 and east only). Deferred on purpose:
+  no shipped locale and no known user sits there.
+- A new loop-audit wave (w7) is in flight; nothing it finds is in this session.
