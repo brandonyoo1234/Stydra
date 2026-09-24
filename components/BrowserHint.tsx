@@ -217,9 +217,12 @@ export function BrowserHint({
           <Icon name="x" size={16} weight={2} />
         </button>
       </div>
+      {/* A thumb's height, not the text's: this is the way out of the
+          webview, and at `py-1.5 text-xs` it drew 28px under a panel
+          of prose. The padding stays; the floor is stated. */}
       <button
         onClick={() => void copyLink()}
-        className="btn-glow mt-3 w-full sm:w-auto px-3 py-1.5 text-xs"
+        className="btn-glow mt-3 min-h-11 w-full sm:w-auto px-3 py-1.5 text-xs"
       >
         {copied === "ok"
           ? t("pack.copied")

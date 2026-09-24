@@ -244,21 +244,38 @@ test("the grown hit area has something to be positioned against", () => {
 });
 
 /**
- * The floor a thumb asks for, on the three pages a stranger pays through.
+ * The floor a thumb asks for, on the path a stranger pays through.
  *
  * 24px is the least WCAG will accept, and it is what the whole tree is held to
  * above. The filled buttons that carry the funnel — the landing's (`/` renders
- * app/landing-page.tsx), every ask on /try, the buy buttons on /upgrade — are
- * held to 44: the AAA size (2.5.5) and what both phone platforms ask for,
- * because a press missed there is a visitor lost rather than a retry.
- * `min-h-11` is how the app spells it; the landing's footer and pricing cards
- * already did.
+ * app/landing-page.tsx, and the nine translated homepages all render
+ * components/LocalizedLanding.tsx), every ask on /try, the buy buttons on
+ * /upgrade — are held to 44: the AAA size (2.5.5) and what both phone
+ * platforms ask for, because a press missed there is a visitor lost rather
+ * than a retry. `min-h-11` is how the app spells it; the landing's footer and
+ * pricing cards already did.
+ *
+ * Files, not pages, because a page's asks are not all in the page's file. The
+ * copy-link button in components/BrowserHint.tsx is the way out of Instagram's
+ * browser on /try, which is where the paid traffic lands, and the /claim
+ * button in components/PendingPackBanner.tsx is what carries a demo pack into
+ * the account just made for it. They drew 28px and 35px while the pages that
+ * import them were held to 44, and the translated homepages' three drew 35px
+ * and 43px beside an English one that passed — a list of pages walked straight
+ * past all five.
  *
  * Primaries only. `btn-glow` is the one filled button a screen offers, and the
  * outlines beside it are allowed to be the smaller thing they look like.
  */
 const THUMB = 44;
-const MONEY_PATH = ["app/landing-page.tsx", "app/try/page.tsx", "app/upgrade/page.tsx"];
+const MONEY_PATH = [
+  "app/landing-page.tsx",
+  "components/LocalizedLanding.tsx",
+  "app/try/page.tsx",
+  "components/BrowserHint.tsx",
+  "components/PendingPackBanner.tsx",
+  "app/upgrade/page.tsx",
+];
 const GLOW = /(?<![\w-])btn-glow(?![\w-])/;
 
 /**

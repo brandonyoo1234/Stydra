@@ -481,10 +481,15 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
             >
               {L.nav.login}
             </LangLink>
+            {/* The demo, and the one filled button in the header. `py-2`
+                alone drew it 35px — `.btn-glow`'s own line-height undercuts
+                the one `text-sm` brings — so the floor is stated, as it is
+                on the English homepage; the login link beside it is 44
+                already, so the bar does not grow. */}
             <LangLink
               href="/try"
               locale={locale}
-              className="btn-glow whitespace-nowrap px-3 py-2 text-sm no-underline sm:px-4"
+              className="btn-glow inline-flex min-h-11 items-center whitespace-nowrap px-3 py-2 text-sm no-underline sm:px-4"
             >
               {L.nav.tryShort}
             </LangLink>
@@ -525,11 +530,14 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
                 at a radius and a weight nothing else in the app uses, with no
                 hover, no press and no focus ring between them. The app owns
                 that pair already. Using it is what makes the ten localized
-                pages look like the product they are selling. */}
+                pages look like the product they are selling. The filled one
+                carries `min-h-11` because `py-3 text-sm` on it draws 43px,
+                and 44 is what the funnel's filled buttons are held to
+                (tests/tap-target.test.ts). */}
             <LangLink
               href="/try"
               locale={locale}
-              className="btn-glow px-5 py-3 text-sm no-underline"
+              className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-3 text-sm no-underline"
             >
               {L.hero.ctaSecondary}
             </LangLink>
@@ -703,7 +711,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
             <LangLink
               href="/try"
               locale={locale}
-              className="btn-glow mt-6 inline-block px-5 py-3 text-sm no-underline"
+              className="btn-glow mt-6 inline-flex min-h-11 items-center justify-center px-5 py-3 text-sm no-underline"
             >
               {L.finalCta.button}
             </LangLink>

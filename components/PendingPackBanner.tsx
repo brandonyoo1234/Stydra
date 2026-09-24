@@ -60,7 +60,9 @@ export default function PendingPackBanner({ accountCreated }: { accountCreated: 
       <p className="mt-1.5 text-sm leading-relaxed" style={{ color: S.prose }}>
         {t("growth.pending.body", { title: pack.title, count: pack.count })}
       </p>
-      <Link href="/claim" className="btn-glow mt-4 inline-flex items-center gap-2 px-4 py-2 text-sm">
+      {/* `py-2` alone drew this 35px — `.btn-glow`'s own line-height
+          undercuts the one `text-sm` brings — so the floor is stated. */}
+      <Link href="/claim" className="btn-glow mt-4 inline-flex min-h-11 items-center gap-2 px-4 py-2 text-sm">
         {t("growth.pending.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
       </Link>
     </div>
