@@ -24,7 +24,7 @@ import {
 import { coercePack, isEmptyPack } from "@/lib/pack-shape";
 import { UNTITLED_PACK } from "@/lib/pack-name";
 import { hitCeiling, proseText } from "@/lib/model-json";
-import { TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "@/lib/pack-stream";
+import { STOPPED_LINE, STOPPED_T, TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "@/lib/pack-stream";
 import { relayTextDeltas } from "@/lib/sse-relay";
 import { logAnthropicUsage } from "@/lib/ai-usage";
 
@@ -130,7 +130,13 @@ type GenItem =
    * Spelled `typeof TRUNCATED_T` rather than the word, so the type and the
    * bytes on the wire can't drift: both come from lib/pack-stream.
    */
-  | { t: typeof TRUNCATED_T };
+  | { t: typeof TRUNCATED_T }
+  /**
+   * The provider went away before the model said it was done. Always last,
+   * never with content, and never alongside the one above: a ceiling hit is
+   * the model finishing, just short.
+   */
+  | { t: typeof STOPPED_T };
 
 export async function POST(request: Request) {
   const { user, errorResponse } = await requireAuth(request);
@@ -258,7 +264,7 @@ export async function POST(request: Request) {
           // client refuses to make: a title followed by a ceiling hit is bytes,
           // and it is also the student being told generation failed while one
           // of three monthly packs stays spent.
-          const { kept, ceiling, usage, model } = await relayTextDeltas(
+          const { kept, ceiling, finished, upstreamError, usage, model } = await relayTextDeltas(
             upstream,
             (text) => controller.enqueue(encoder.encode(text)),
             isKeptItem,
@@ -276,6 +282,17 @@ export async function POST(request: Request) {
           // cut-off pack ends in.
           if (ceiling) {
             controller.enqueue(encoder.encode(TRUNCATED_LINE));
+          } else if (!finished && !request.signal.aborted) {
+            // The provider stopped before the model did — an error event after
+            // the 200, a dropped socket, a stall — and closing here with nothing
+            // said is what saved half a pack as a whole one. Said in-band and
+            // not by erroring the stream, for the reasons at STOPPED_LINE.
+            //
+            // Not when the student left: `request.signal` is what cut the
+            // provider off then, there is nobody to tell, and a log line for
+            // every closed tab would bury the ones that are ours.
+            console.error("[generate] the stream ended before message_stop:", upstreamError ?? "no error event");
+            controller.enqueue(encoder.encode(STOPPED_LINE));
           }
           // The announcement deliberately doesn't count — it is this route
           // talking, not the model, and it is written after the relay has

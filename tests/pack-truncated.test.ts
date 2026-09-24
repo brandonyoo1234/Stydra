@@ -31,7 +31,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createJsonObjectStream } from "../lib/jsonl-stream";
-import { TRUNCATED_LINE, TRUNCATED_T } from "../lib/pack-stream";
+import { STOPPED_LINE, STOPPED_T, TRUNCATED_LINE, TRUNCATED_T } from "../lib/pack-stream";
 import { sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -113,6 +113,27 @@ test("the announcement is what the client switches on", () => {
   // same constant, and the line is one object with nothing else on it.
   assert.deepEqual(JSON.parse(TRUNCATED_LINE.trim()), ANNOUNCEMENT);
   assert.deepEqual(run(TRUNCATED_LINE), [ANNOUNCEMENT]);
+});
+
+// ── The other notice lands in the same wreckage ────────────────────────────
+
+// STOPPED_LINE is what the route appends when the provider went away before
+// the model finished, and a provider going away cuts an object in half exactly
+// as a ceiling does. Same append, same salvage, same shapes — and the same
+// silence if it is lost: half a pack, saved as a whole one.
+const STOPPED = { t: STOPPED_T };
+
+for (const [where, partial] of Object.entries(CUT_OFF)) {
+  test(`stopped ${where}: the pack arrives and the stop notice arrives after it`, () => {
+    const out = run(`${TITLE}\n${CARD}\n${partial}`, STOPPED_LINE);
+    assert.deepEqual(out.slice(0, WHOLE.length), WHOLE);
+    assert.deepEqual(out.at(-1), STOPPED);
+  });
+}
+
+test("the stop notice is what the client switches on", () => {
+  assert.deepEqual(JSON.parse(STOPPED_LINE.trim()), STOPPED);
+  assert.deepEqual(run(STOPPED_LINE), [STOPPED]);
 });
 
 // ── The two halves of the contract, each without the other ─────────────────

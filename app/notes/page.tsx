@@ -9,7 +9,7 @@ import { useI18n } from "@/app/language-provider";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { fetchWithDeadline, readWithStallDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
-import { TRUNCATED_T } from "@/lib/pack-stream";
+import { STOPPED_T, TRUNCATED_T } from "@/lib/pack-stream";
 import {
   coerceCard,
   coerceConcept,
@@ -523,6 +523,7 @@ export default function LiveNotesPage() {
       concepts: [] as KeyConcept[],
       cards: [] as Flashcard[],
       truncated: false,
+      stopped: false,
     };
 
     try {
@@ -661,6 +662,11 @@ export default function LiveNotesPage() {
           // rather than the end of the pack. Everything above this arrived
           // whole and is kept; this only says there was meant to be more.
           acc.truncated = true;
+        } else if (obj.t === STOPPED_T) {
+          // The route's last line when the provider stopped before the model
+          // did. Acted on after the flush, once whether a pack arrived at all
+          // is known.
+          acc.stopped = true;
         }
       };
 
@@ -703,6 +709,13 @@ export default function LiveNotesPage() {
         setUsage(refundOne);
         throw new UserFacingError(t("upload.errEmpty"));
       }
+
+      // Half a pack whose provider went away, arriving as a stream that closed
+      // cleanly. Read as success, it was saved as the whole pack and the draft
+      // was cleared — the rest of the lecture gone with it. Thrown so the catch
+      // below does what it does for a dropped connection: keeps and saves what
+      // arrived, says it was cut off, and leaves the draft where it is.
+      if (acc.stopped) throw new Error("the provider stopped before the pack was finished");
 
       // The cards, concepts and steps are already on screen — `handleItem` put
       // each one there as it landed. What is left is the fallback title, for a

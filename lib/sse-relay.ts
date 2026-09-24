@@ -8,8 +8,10 @@
  * three lines it looks like — an event can be split across chunk boundaries mid
  * frame, `data:` lines arrive interleaved with keepalives, a provider that goes
  * quiet after sending its headers has to be given up on rather than waited for,
- * and an upstream that dies mid-pack has to close the stream gracefully because
- * the 200 went out long ago and there is no status left to change.
+ * and an upstream that dies mid-pack can't fail the response, because the 200
+ * went out long ago and there is no status left to change. What the caller can
+ * still do is say so in the body, and it can only do that if this says whether
+ * the model ever finished.
  *
  * Living in a route is also what made it untestable. /api/generate decides,
  * inside this loop, whether the student is charged for the generation — and
@@ -58,6 +60,25 @@ export type RelayResult = {
    * dated snapshot, and a cost line naming the alias cannot be priced later.
    */
   model: string | null;
+  /**
+   * The provider said the message was over: `message_stop`, its last frame.
+   *
+   * The only thing that tells a finished answer from one whose upstream died.
+   * An `error` event, a dropped socket and a stall all end the relay the same
+   * way a finished answer does, with whatever arrived and nothing thrown, so
+   * without this a caller reads a pack that stopped at card nine as a pack that
+   * had nine cards. A `max_tokens` stop still ends in `message_stop`, which is
+   * why that case is `ceiling` and not this.
+   */
+  finished: boolean;
+  /**
+   * The `error.type` of an `error` event the provider sent after the 200 —
+   * `overloaded_error` is its documented way to fail a stream that has started.
+   *
+   * The type only, for the operator's log. The message beside it is the
+   * provider's sentence about our account and is not ours to pass on.
+   */
+  upstreamError: string | null;
 };
 
 /**
@@ -66,7 +87,8 @@ export type RelayResult = {
  * Never throws. An upstream that errors or stalls ends the relay with whatever
  * arrived before it — the caller's response status went out before the first
  * token, so the only honest thing left is to stop, and every caller closes its
- * stream on the way out regardless.
+ * stream on the way out regardless. `finished` is how the caller tells that
+ * ending from the model's own.
  *
  * @param keeps decides whether a complete JSONL object the model emitted is one
  *   that counts. Given one, the relay parses what it re-emits with the same
@@ -86,6 +108,8 @@ export async function relayTextDeltas(
   let ceiling = false;
   let usage: AnthropicUsage | null = null;
   let model: string | null = null;
+  let finished = false;
+  let upstreamError: string | null = null;
   const scan = keeps
     ? createJsonObjectStream((obj) => {
         if (keeps(obj)) kept = true;
@@ -128,6 +152,11 @@ export async function relayTextDeltas(
             // one that names the snapshot the alias resolved to.
             usage = mergeUsage(usage, readUsage(evt.message));
             if (typeof evt.message?.model === "string") model = evt.message.model;
+          } else if (evt.type === "message_stop") {
+            finished = true;
+          } else if (evt.type === "error") {
+            // An error frame with no type is still an error frame.
+            upstreamError = typeof evt.error?.type === "string" ? evt.error.type : "error";
           }
         } catch {
           // ignore non-JSON keepalive lines
@@ -135,7 +164,8 @@ export async function relayTextDeltas(
       }
     }
   } catch {
-    // Upstream error or stall. Report what arrived; the caller closes.
+    // Upstream error or stall. Report what arrived, and that it didn't finish —
+    // `finished` is still false. The caller closes.
   }
 
   // Flushed, not just pushed. A candidate whose string never closed swallows
@@ -146,5 +176,5 @@ export async function relayTextDeltas(
   // student is holding.
   if (scan && !kept) scan.flush();
 
-  return { kept, ceiling, usage, model };
+  return { kept, ceiling, usage, model, finished, upstreamError };
 }

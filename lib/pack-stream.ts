@@ -1,5 +1,5 @@
 /**
- * The one line in a generated pack's stream that isn't part of the pack.
+ * The lines in a generated pack's stream that aren't part of the pack.
  *
  * /api/generate streams JSONL: one object per line, title then steps then
  * concepts then cards, and the client renders each as it lands. Nothing in that
@@ -9,7 +9,7 @@
  * it, and /upload saves the short pack as a finished one having spent the
  * student's monthly generation on it.
  *
- * So the route appends this. It is deliberately a normal item rather than a
+ * So the route appends one of these. Each is deliberately a normal item, not a
  * side-channel: the client already has a parser, a switch on `t`, and a habit
  * of ignoring shapes it doesn't know, so an announcement shaped like everything
  * else costs nothing to send and nothing to skip on an older client.
@@ -39,6 +39,27 @@ export const TRUNCATED_T = "truncated";
  */
 export const TRUNCATED_LINE = `\n{"t":"${TRUNCATED_T}"}\n`;
 
+export const STOPPED_T = "stopped";
+
+/**
+ * The other way a pack ends early: the provider went away before the model
+ * said it was done — an `overloaded_error` event after the 200, a dropped
+ * socket, a stall. Not a ceiling, so not the line above, and not something the
+ * student should be told is a finished pack either, which is what a stream that
+ * simply closed used to say.
+ *
+ * The route closes gracefully after it, and the screens treat it as the same
+ * thing a read that threw is: the pack that arrived is kept, and the student is
+ * offered the rest again. Sent as a line rather than by erroring the response,
+ * because an errored stream drops whatever it had queued and not yet sent — the
+ * last cards to arrive — and because whether a proxy passes an error on as a
+ * broken body is not something this app gets to decide.
+ *
+ * Appended the same way and recovered the same way as TRUNCATED_LINE, so the
+ * same wreckage tests hold it.
+ */
+export const STOPPED_LINE = `\n{"t":"${STOPPED_T}"}\n`;
+
 /**
  * Whether this item is one the student ends up with a pack because of.
  *
@@ -58,9 +79,9 @@ export const TRUNCATED_LINE = `\n{"t":"${TRUNCATED_T}"}\n`;
  *
  * Concepts deliberately don't count, on the same reasoning `isEmptyPack` gives:
  * terms with no cards and no guide is the shape of a truncation. Neither does
- * the title, and neither does the truncation announcement above — a pack cut
- * short is still a pack the student keeps, and stays billed, but the
- * announcement is the route talking, not the model.
+ * the title, and neither do the two announcements above — a pack cut short is
+ * still a pack the student keeps, and stays billed, but an announcement is the
+ * route talking, not the model.
  */
 export function isKeptItem(parsed: unknown): boolean {
   const o = parsed as { t?: unknown } | null;

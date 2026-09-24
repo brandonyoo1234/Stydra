@@ -14,7 +14,7 @@ import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { DemoPackOffer } from "@/components/DemoPackOffer";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
-import { TRUNCATED_T } from "@/lib/pack-stream";
+import { STOPPED_T, TRUNCATED_T } from "@/lib/pack-stream";
 import { formatMb, overUploadLimit, readInBrowser } from "@/lib/upload-limits";
 import { readPdfInBrowser, type ExtractedText } from "@/lib/pdf-in-browser";
 import { formatList } from "@/lib/i18n/format";
@@ -141,7 +141,11 @@ type GenItem =
   // ended. It arrives appended to whatever object the ceiling cut in half, and
   // survives because the parser steps over a candidate that never closes and
   // rescans what's behind it.
-  | { t: typeof TRUNCATED_T };
+  | { t: typeof TRUNCATED_T }
+  // Also always last, and never with the one above: the provider went away
+  // before the model finished, which is the connection dropping by another
+  // name, and gets the same answer.
+  | { t: typeof STOPPED_T };
 
 
 /**
@@ -936,7 +940,7 @@ function UploadForm() {
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
-    const acc = { title: "", steps: [] as StudyStep[], concepts: [] as KeyConcept[], cards: [] as Flashcard[] };
+    const acc = { title: "", steps: [] as StudyStep[], concepts: [] as KeyConcept[], cards: [] as Flashcard[], stopped: false };
 
     // Each line is coerced rather than cast. The stream is model output: one
     // card whose question arrived as an object used to reach React and take
@@ -971,6 +975,11 @@ function UploadForm() {
         // rather than the end of the pack. Everything above this arrived
         // whole and is kept; this only says there was meant to be more.
         setTruncated(true);
+      } else if (obj.t === STOPPED_T) {
+        // The route's last line when the provider stopped before the model
+        // did. Only noted here: what it means depends on whether a pack
+        // arrived at all, which isn't known until the flush.
+        acc.stopped = true;
       }
     };
 
@@ -1045,6 +1054,15 @@ function UploadForm() {
         setUsage(refundOne);
         throw new UserFacingError(t("upload.errEmpty"));
       }
+
+      // Half a pack whose provider went away, arriving as a stream that closed
+      // cleanly. Until the route said so this read as success: the half was
+      // saved as the whole and the student was never offered the rest. Thrown
+      // rather than handled here so it takes the path a dropped connection
+      // takes — the catch below, "That pack stopped partway", Save and Retry —
+      // and not one of its own that could drift from it. After the empty check,
+      // so a stop before the first card is still refunded and said as that.
+      if (acc.stopped) throw new Error("the provider stopped before the pack was finished");
 
       setTitle(pack.title);
 
