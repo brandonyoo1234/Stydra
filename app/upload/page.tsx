@@ -46,6 +46,7 @@ import { saveExamDate } from "@/lib/profile";
 import { clearExamIntent, readExamIntent } from "@/lib/exam-intent";
 import { localDateKey } from "@/lib/dates";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
+import { ownsAnyPack } from "@/lib/owns-pack";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import LastFreePack from "@/components/LastFreePack";
@@ -526,6 +527,14 @@ function UploadForm() {
   const [saved, setSaved] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  /**
+   * Whether this account owns any pack at all, the sample included — which is
+   * what decides the ready-made offer under the tabs. Its own read, not the
+   * meter's: `usage` counts this month, and a student who made a pack in
+   * August has nothing on it in September. Null until that read answers, and
+   * null draws nothing.
+   */
+  const [ownsPack, setOwnsPack] = useState<boolean | null>(null);
   // Someone who paid in the tab this screen's own upgrade line opened comes
   // back to this one, mid-paste, with the line still under the meter.
   usePlanRefresh(userId, plan, setPlan);
@@ -671,6 +680,9 @@ function UploadForm() {
       setUserEmail(data.user?.email ?? null);
       setAccountCreated(data.user?.created_at ?? null);
       if (!uid) return;
+      // Beside the allowance read rather than after it: that one returns early
+      // on an error, and this answer does not depend on it.
+      void ownsAnyPack(supabase, uid).then(setOwnsPack);
       // What the student has left, before they paste a lecture in rather than
       // after. The cap used to be introduced by the refusal — three packs of
       // work done, and the app's first word about the limit is a price.
@@ -1097,6 +1109,9 @@ function UploadForm() {
           setError(t("upload.errSaveFailed"));
         } else if (savedData) {
           setPackId(savedData.id);
+          // The account owns a pack now, so "New pack" brings the form back
+          // without the ready-made offer the mount's read left standing.
+          setOwnsPack(true);
           setSaved(true);
           // On the insert coming back, not on the generation finishing: a pack
           // that streamed and then failed to save is not a pack this account
@@ -1299,6 +1314,7 @@ function UploadForm() {
         setError(t("upload.errSaveFailed"));
       } else if (savedData) {
         setPackId(savedData.id);
+        setOwnsPack(true);
         setSaved(true);
         trackFirstPack(uid);
         if (draftCarried) clearPendingNotes();
@@ -1488,6 +1504,26 @@ function UploadForm() {
                 style={{ color: S.primary }}>
                 {t("uploads.photoHint")}
               </button>
+            )}
+
+            {/* The way out for a student with no notes at all, paper
+                included. Onboarding's big button sends everybody here, and the
+                no-notes offer sat below it after an "or" — so the student who
+                pressed it with nothing to paste found a 200-character floor and
+                a file picker, and no card anywhere. The same component and the
+                same line as onboarding, so it stays the same offer.
+
+                Only to an account that owns no pack, the sample included: one
+                that holds any has made its own or already taken this one, and a
+                second tap would write the same sample twice. Not while the
+                read is out or after it failed — `false`, not "not true". And
+                not beside either carry notice: `carry=lost` already carries
+                this button, and `carry=notyours` came holding cards. */}
+            {ownsPack === false && !carryLost && !carryNotYours && (
+              <div className="mb-6">
+                <p className="mb-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("onboarding.noNotesHint")}</p>
+                <DemoPackOffer userId={userId} />
+              </div>
             )}
 
             {mode === "text" && (
