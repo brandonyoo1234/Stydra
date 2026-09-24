@@ -3099,3 +3099,218 @@ order by user_id, created_at
    signup starts on a login screen.
 4. **Session 23's list:** Sonnet 5 second try, the CJK quiz length tell,
    /try's Sinhala latency, and the owner's paste.
+
+## Session 25 — w15, the strip under the hero and the CJK quiz in characters
+
+Gate at `a944f45`: tsc 0 · eslint silent · **5599 pass / 0 fail** · build
+84/84 (✓ Compiled in 13.7 s). That is 6 tests more than Session 24's 5593,
+all of them return-hint-slot. `a944f45` and this note change comments and
+docs only.
+
+**Deploy.** Filled in by the Ready-time follow-up below.
+
+One loop, w15, ran on 2026-09-25 (KST), about 05:20–06:00. It had two
+implementers in worktrees and an integrator. The briefs and reports are in
+the scratchpad of session 702f05cf-0188-4dbd-a1ac-d85849340870 under
+`scratchpad/w15/`: the two `brief-*.md`, `home-hint-below-hero/` (the
+branch's walk and mutants) and `integrate/` (the merged render). There is no
+`.claude/million/w15/`.
+
+### What shipped in w15
+
+1. **The browser strip moves under the hero on a new account's home.**
+   `returnHintSlot(packsCount, loadFailed)` in `lib/return-hint-slot.ts`
+   returns "belowHero" only for `packsCount === 0 && !loadFailed`. Every
+   other case, `null` included, gets "top". `app/signed-in-home.tsx` asks it
+   once and has two sites, so exactly one of them draws
+   `<BrowserHint variant="return" />`. The second site sits straight after
+   the hero card with no wrapper, so a real browser gets no empty box in the
+   column gap. `null` stays at the top: nothing renders before the first
+   read, so the strip cannot jump, and an unread library may belong to a pack
+   owner. 6 tests, 8/8 mutants killed. (e43ddea; branch commit 76c8a0d.)
+2. **The pricing-truth note says the crown waits for a pack.** The PLAN_AWARE
+   entry for `app/loading-wrapper.tsx` now reads "a crown to /upgrade on
+   free, once the account owns a pack (lib/fifth-tab.ts; before that, no
+   fifth tab)". It is comment text only and closes Session 24's open item.
+   (a944f45.)
+3. **Session 25**, this note, and the Ready-time follow-up.
+
+### Measured and not shipped
+
+- **zh/ja quiz length in characters, not words: FAIL.** Nothing was
+  committed, and the branch `million/w15-quiz-cjk-length` had no commits.
+  - The candidate changed rules 4 and 5 of the quiz prompt for zh and ja
+    only: zh 33 characters max, ±2, example 20; ja 45 max, ±3, example 27.
+    The `"words"` field became `"characters"`. The other 8 locales stayed
+    byte-identical, checked offline for en/es/fr/pt/de/hi/ko/si, `""`,
+    `undefined`, "EN", "zh-CN" and 7.
+  - The setup was pre-registered in PREREG.md before any call. Model
+    claude-haiku-4-5-20251001, with max_tokens zh 4500 and ja 5400. The
+    decks were w12's zh-bio, zh-ww1, ja-bio and ja-ww1. The baseline prompt
+    shas matched w12's exactly. B and C were interleaved per deck in each
+    round. 25 of the 32-call cap were used and 21 completed: baseline 10,
+    candidate 11.
+  - **Answer strictly longest (primary): candidate 52/113 = 46.0% vs
+    baseline 54/106 = 50.9%, one-sided Fisher p = 0.2764** (two-sided
+    0.5003). With matched (round, deck) pairs only, it was C 49/103 = 47.6%
+    vs B 54/106, p = 0.3636. The rule needed p < 0.05.
+  - Answer strictly shortest: C 2/113 = 1.8% vs B 4/106 = 3.8% (PASS, limit
+    about 35%). Parse failures: 0 vs 0, with 0 questions lost (PASS).
+    Grounding: 10/10 candidate keys correct; ja-ww1 #8 is incomplete but not
+    wrong (PASS).
+  - Mean answer to longest-wrong ratio: C 1.044 (max 1.46) vs B 1.067 (max
+    1.62). Mean option length: C 14.7 characters (zh 11.4, ja 18.5) vs B 24.2
+    (zh 19.8, ja 30.9). Output tokens: C 17,609 vs B 20,830.
+  - By language: C zh 26/60 (43%), ja 26/53 (49%). B zh 32/64 (50%), ja
+    22/42 (52%).
+  - **Per-run rates: C 20–64% and B 27–70%.** w12's single-run 25% for this
+    same idea was noise.
+  - The mechanism (`declared.ts`): the declared count is detached from what
+    was written. zh declared exactly 33, the ceiling, on 36 of 60 questions.
+    ja declared 27–56, often over its own 45. The mean |answer − declared|
+    was 20.5 characters. **0 of 113 questions had all four options within
+    the stated slack.** The options shrank by about 40%, but the spread
+    within a question stayed at about 20% of the longest option in both
+    arms, and that spread is the tell.
+  - Robustness: imputing the 3 lost round-3 cells at each deck's own rate
+    gives C 59/124 vs B 65/127, p = 0.3285. Only the implausible worst-case
+    fill passes (C 52/124 vs B 75/127, p = 0.0048).
+  - Power: to resolve 46.0% vs 50.9% at one-sided p < 0.05 needs about 800
+    questions per arm, about 80 calls per arm.
+  - Raw replies, the probe, the analysis and the unshipped candidate
+    (`candidate-route.diff`, `candidate-quiz-length-unit.ts`,
+    `candidate-system-{zh,ja}.txt`) are in
+    `/private/tmp/claude-501/-Users-brandon-memora/702f05cf-0188-4dbd-a1ac-d85849340870/scratchpad/w15/quiz-cjk-length/`:
+    `calls.log`, `round{1,2,3}.txt`, `analysis-{all,matched}.txt` and
+    `runs/`.
+
+### Checked, and not checked
+
+- The four checks at `a944f45`, above.
+- **One render on the merged tree.** Dev ran on :3947 with Chrome CDP on
+  :9347, at 390×844 with an Instagram UA. A temporary
+  `.env.development.local` blanked the five keys and was deleted afterwards.
+  Every Supabase call was answered by a fake PostgREST, and `/api/*` and
+  Facebook were aborted. The harness is
+  `scratchpad/w15/integrate/walk.mjs`, the branch's walk repointed at main.
+  - **Zero-pack account on '/':** greeting h1 at y129, and the hero ("Build
+    your first study pack") at y233 h258 with its heading at y286. The
+    "Create your first pack" CTA is at y428, above the fold. The strip is
+    directly under the hero at y511 h331, and its previous sibling is the
+    hero div. The CTA sits above the strip, where w14 had the CTA at y633
+    under the strip. There is no crown banner and no /upgrade link in main,
+    and no horizontal scroll (390 = 390).
+  - **One-pack account on '/':** the strip is the first child of main at
+    y103 h331, as before. The crown banner "You're on the Free plan" is
+    present at y580. The bottom nav is not drawn on '/' (`NO_BOTTOM_NAV`), so
+    its crown was not expected here.
+  - **Leak counter `nonLocalNotInterceptedByFetch` = 0.** There were 62
+    non-local requests and all 62 were faked, with 0 fake writes. 2 `/api/*`
+    calls were aborted, both POST /api/events. 0 Facebook, 0 other hosts.
+  - 2 screenshots were viewed: `merged_ig390_zero.png` and
+    `merged_ig390_onePack.png`. The Next dev "N" badge overlaps the strip's
+    button, but only in dev.
+- **On the branch only, not on the merge:** a failed packs read (the strip
+  at the top, with the retry notice); desktop Chrome at 1280×900 (no strip
+  either way); and 320×844 zero-pack (strip under the hero, scrollWidth 320
+  = 320).
+- **The Anthropic credit outage (below) is unconfirmed in production.**
+  Production runtime logs keep about 49 minutes: 15 requests, none to
+  `/api/*`, and no "credit balance" message. The production
+  `ANTHROPIC_API_KEY` is a Secret created about 113 days ago and cannot be
+  pulled. A `vercel env run` comparison fell back to `.env.local` and proves
+  nothing. No live AI route was called, because that would spend and write.
+- **Not rendered:** anything in production.
+
+### What this cost to learn
+
+1. **A count the model declares is not a count it keeps.** The candidate
+   asked for a character count first, and zh wrote the ceiling on 36 of 60
+   questions. Not one of 113 questions kept all four options within the
+   declared slack. Check the mechanism, not only the outcome, before tuning
+   the numbers again.
+2. **One run per arm cannot measure this tell.** Per-run rates spanned
+   20–64% and 27–70%. w12's 25% for this idea came from one run. A
+   5-point effect needs about 80 calls per arm.
+3. **An experiment's API errors can be a production outage.** Four calls in
+   a row got HTTP 400 "credit balance is too low". The first question is
+   whether production shares that account.
+
+### Still open
+
+**Owner, urgent**
+
+- **The Anthropic credit balance.** From round 3, the key in
+  `/Users/brandon/memora/.env.local` answered HTTP 400 "Your credit balance
+  is too low to access the Anthropic API" on 4 consecutive calls. If
+  production's key is in the same organisation, then generate, /try, quiz,
+  chat and every other AI route is failing for students now. Top up, then
+  verify with one live /try. Billing is owner-only.
+
+**From w15's implementers**
+
+- home-hint-below-hero:
+  - `packsCount` counts owned packs only. An account with only joined or
+    shared packs reads as 0 and gets the strip under the hero.
+  - On a zero-pack account the strip is still fully on the first 844px
+    screen (y511–842), about 39% of it. The move changed the order, not the
+    share.
+  - Under the hero, the strip's `mb-4` plus the column's `gap-5` leaves about
+    36px below it, against about 16px at the top.
+  - The dev log's `[tutor] couldn't load the packs` came from the deliberate
+    503 scenario.
+  - The "before" numbers were measured in the same run and match w14's
+    (y103 h331, heading y633).
+  - Turbopack warned that it inferred the workspace root from the parent
+    repo's lockfile. It did not matter.
+- quiz-cjk-length:
+  - Round 3 is incomplete: 3 of 8 cells were lost to the outage, and 7
+    budget calls were left unused.
+  - A future candidate needs at least 8–10 calls per arm, plus a mechanism
+    check like `declared.ts`.
+  - "Choose a count first" does not transfer to CJK characters. Try a
+    relative instruction the model can check by eye (write the three wrong
+    options first, then an answer no longer than the shortest), or handle
+    the tell after generation.
+  - If a candidate ever ships, `tests/quiz-order.test.ts` source-scans the
+    literal word-rule text and will need updating.
+
+**Owner items**
+
+1. **The Anthropic credit balance**, above.
+2. **The ad URL**, carried from Session 24: bare /auth → `/auth?mode=signup`,
+   keeping every `utm_*`, or `/try`. The owner's own notes from 2026-09-25
+   read both live ads (AD4/AD5) as already landing on `/auth?mode=signup`,
+   read from the ad's preview iframe. If that holds, the item is closed:
+   confirm it rather than change anything. Also check that no live ad still
+   sends a literal `{{campaign.name}}`.
+3. **The unrun Supabase paste**, including the funnel_events CHECK DDL.
+   demo_sample, signup_submitted, share_*, first_study, return_visit and
+   checkout_intent are still refused.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
+   the first sale would be collected and not paid out.
+5. **Subscription 2483027** on the owner's school account may still be
+   billing $7.99/mo.
+6. **Read-only checks on Session 24's 8 no-pack accounts**, as listed
+   there.
+
+**Carried from Session 24**
+
+- Everything under Session 24's "Still open", except the PLAN_AWARE note
+  (closed by a944f45) and the zero-pack BrowserHint position (moved by
+  e43ddea; its share of the screen is below).
+
+### Next candidates
+
+1. **Confirm the AI routes are up** once the credit is topped up: one live
+   /try, then the Vercel logs for `/api/generate` and `/api/try`.
+2. **Read the first trails** after Session 24's Ready time (2026-09-24
+   20:12:53 UTC). Check which of step 2, /upload and /dashboard each new
+   account reached, and whether any took the sample.
+3. **Shrink the zero-pack strip.** It is now under the CTA but still about
+   39% of the first screen. A compact return variant for an empty library is
+   the half of Session 24's candidate 1 that w15 did not do.
+4. **The CJK quiz tell, a different mechanism:** a relative length
+   instruction, or a post-generation fix. Budget about 80 calls per arm, or
+   accept the tell in zh/ja.
+5. **Session 23's list:** Sonnet 5 second try, and /try's Sinhala latency.
