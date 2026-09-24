@@ -605,6 +605,15 @@ function UploadForm() {
     email: userEmail ?? undefined,
     refusalCode: SURFACE,
   });
+  // The screen a new account is sent to for its first pack, and until a pack
+  // existed it wrote nothing: an account that arrived and left read the same
+  // as one that never came. Gated on the account id, which the session read
+  // below fills a round trip after mount, so the row is tied to the account.
+  useFunnelOnce("page_view", userId !== null, {
+    locale,
+    userId: userId ?? undefined,
+    refusalCode: "app_upload",
+  });
   /**
    * What the form will actually charge on the first payment, or null when no
    * discount is running. Same call and same fallback as

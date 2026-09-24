@@ -22,6 +22,7 @@ import {
 } from "@/lib/attribution";
 import { STORAGE_KEY, isLocale, type Locale } from "@/lib/i18n";
 import { track } from "@/lib/pixel-boot";
+import { useFunnelOnce } from "@/lib/use-funnel";
 import { markRegistered } from "@/lib/first-pack";
 import { authCheckResult } from "@/lib/auth-screen";
 import { hereNow, safeInternalPath, signInHref } from "@/lib/safe-path";
@@ -295,6 +296,17 @@ function Onboarding() {
   // packs is milder and still wrong: a brand-new library opening with the same pack
   // twice, on the screen whose whole job is the first good impression.
   const saveUsername = useSingleFlight(runSaveUsername);
+
+  // Step 2 is where a new account goes after `complete_registration`, and it
+  // used to be where its trail ended: nothing on this screen, /upload or
+  // /dashboard wrote a row until a pack existed. Gated on the account id so the
+  // row is tied to the account, and above the early return because a hook
+  // below it would be called on some renders and not others.
+  useFunnelOnce("page_view", step === 2 && userId !== null, {
+    locale,
+    userId: userId ?? undefined,
+    refusalCode: "app_onboarding_step2",
+  });
 
   if (step === 2) {
     return (

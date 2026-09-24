@@ -317,6 +317,64 @@ test("an invite link reports the classmate who arrived, and only once the invite
   assert.ok(early !== -1 && calls[0] < early, "the hook sits below an early return, so it is not called on every render");
 });
 
+test("the three screens after signup each report the account that reached them", () => {
+  // Eight of the thirteen accounts made in September made no API call at all,
+  // and after `complete_registration` their trail went dark: onboarding's
+  // second step, /upload and /dashboard wrote nothing until a pack existed. At
+  // a few registrations a week, one account's own trail is the only thing
+  // there is to read, so each of these writes one `page_view` per mount,
+  // labelled with the screen and tied to the account.
+  //
+  // `userId !== null` in every gate is the part that is easy to lose: each
+  // screen fills the id a round trip after mount, and a row fired before that
+  // is an anonymous one — a stranger's landing, as far as the table can tell.
+  const screens = [
+    { path: "app/onboarding/page.tsx", label: "app_onboarding_step2", gate: ["step === 2", "userId !== null"] },
+    { path: "app/upload/page.tsx", label: "app_upload", gate: ["userId !== null"] },
+    // "mock" is the dev preview's id, which is no account and not a uuid.
+    { path: "app/dashboard/page.tsx", label: "app_dashboard", gate: ["userId !== null", 'userId !== "mock"'] },
+  ];
+  const labels: string[] = [];
+  for (const { path, label, gate: expected } of screens) {
+    const code = withoutComments(src(path));
+    assert.equal(fired(code).filter((e) => e === "page_view").length, 1,
+      `${path} reports its view from no place, or from two`);
+
+    const at = code.search(/\buseFunnelOnce\(\s*"page_view"/);
+    assert.ok(at !== -1, `${path} reports its view with something other than the latch`);
+    const call = code.slice(at, closeParen(code, at + "useFunnelOnce".length));
+    const shape = call.match(/^useFunnelOnce\(\s*"(\w+)",\s*([^,]+?),\s*\{([\s\S]*)\}\s*\)$/);
+    assert.ok(shape, `${path}: the view call changed shape and this test is now reading nothing: ${call}`);
+    const [, , gate, extra] = shape;
+    assert.deepEqual(gate.split("&&").map((part) => part.trim()), expected,
+      `${path} reports a view on a render that is not the one it means, or before the account is known`);
+
+    assert.match(extra, /\blocale\b/, `${path}: the view lost its locale, which every other page_view carries`);
+    assert.match(extra, /\buserId\b/, `${path}: the view is not tied to the account that made it`);
+    const named = extra.match(/\brefusalCode: "(\w+)"/);
+    assert.ok(named, `${path}: the view does not say which screen it was`);
+    assert.equal(named[1], label, `${path}: the view is filed under another screen's name`);
+    labels.push(named[1]);
+
+    // Step 2 is an early return, and a hook below it is called on some renders
+    // and not others.
+    if (path === "app/onboarding/page.tsx") {
+      const early = code.indexOf("if (step === 2) {");
+      assert.ok(early !== -1 && at < early, "the step-2 view sits below the step-2 early return");
+    }
+  }
+  assert.equal(new Set(labels).size, labels.length, "two screens file their views under one name");
+  for (const label of labels) {
+    assert.ok(label.startsWith("app_"), `"${label}" does not read as a signed-in screen beside /invite's labels`);
+  }
+
+  // Left out on purpose. The signed-in home already reports every free account
+  // through `upgrade_shown` 'home', and a `page_view` on "/" is the stranger-
+  // landing count the landing page gates on `loggedIn === false`.
+  assert.doesNotMatch(withoutComments(src("app/signed-in-home.tsx")), /page_view/,
+    "the signed-in home now reports a view on the path the stranger-landing count reads");
+});
+
 // ── One id per event, all the way through ──────────────────────────────────
 
 test("nothing mints its own event id beside a track call", () => {

@@ -368,6 +368,11 @@ export type FunnelPayload = {
    * `invite_live`, `invite_dead` (expired, or never resolved) or
    * `invite_unreached` (the load failed on our side).
    *
+   * And on a `page_view` from a signed-in screen, which screen it was —
+   * `app_onboarding_step2`, `app_upload` or `app_dashboard` — on a row that
+   * also carries `user_id`, so a count of strangers landing has to leave
+   * these out, by `path` or with `user_id is null`.
+   *
    * The honest alternative was a `surface` column, which is a migration and
    * therefore an owner action; this column is unconstrained `text` on every
    * row and already accepted by the ingest route on any event, so the label

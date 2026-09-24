@@ -32,6 +32,7 @@ import { StudyHeatmap } from "@/components/StudyHeatmap";
 import LoadFailed from "@/components/LoadFailed";
 import UpgradeNudge from "@/components/UpgradeNudge";
 import { useI18n } from "@/app/language-provider";
+import { useFunnelOnce } from "@/lib/use-funnel";
 import { formatDate, formatNumber } from "@/lib/i18n";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { NOT_MISSPELLED } from "@/lib/field-keyboard";
@@ -150,6 +151,15 @@ export default function Dashboard() {
   // in tests/failed-read-study.test.ts.
   const [reloadKey, setReloadKey] = useState(0);
   const [userId, setUserId] = useState<string | null>(null);
+  // A new account's library, and until it held a pack this screen wrote
+  // nothing: the trail ended at `complete_registration`. Only once the real
+  // read has put an account id here — the `?mock` preview sets "mock", which
+  // is no account at all.
+  useFunnelOnce("page_view", userId !== null && userId !== "mock", {
+    locale,
+    userId: userId ?? undefined,
+    refusalCode: "app_dashboard",
+  });
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
   const [sharedPacks, setSharedPacks] = useState<SharedPack[]>([]);
   const [streak, setStreak] = useState<number | null>(0);
