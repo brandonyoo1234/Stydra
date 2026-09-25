@@ -1859,9 +1859,15 @@ const en = {
     // own material; this one is built from what any textbook would say, and
     // the class may have covered something else, in another order, to another
     // depth. One line, under the box, before the press.
-    topicCaveat: "This pack comes from general knowledge, not your class notes, so check it against what your class covered. A pack from your notes will match your class better.",
-    // Back to the notes box, which kept whatever was typed in it.
-    topicBack: "I have notes after all",
+    //
+    // Without the word "notes", here and in `topicBack`: both are read by a
+    // student who has just said they have none ("No notes on you?"), on /try
+    // and on /upload alike. The contrast is the class, not the notes — and
+    // tests/try-topic-copy holds every locale to its own word for them.
+    topicCaveat: "This pack comes from general knowledge, not from your class, so check it against what your class covered. A pack from your own class material will match it better.",
+    // Back to the notes box, which kept whatever was typed in it. Named by
+    // what the box takes, a paste, for the reason above.
+    topicBack: "I have something to paste after all",
     dropFile: "Drop a PDF, slides or photos here",
     browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
     selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },
@@ -2083,6 +2089,12 @@ const en = {
       fromStash: "Here’s the pack you built earlier — it’s still yours to save.",
       uploadNudge: "The demo reads text you type, paste or photograph. Notes in a PDF, slides or a lecture video? The full app reads those — {signup}.",
       uploadNudgeCta: "create a free account",
+      // `uploadNudge` while the box asks for a topic. That sentence says what
+      // the notes box reads and asks where the notes are; this reader has just
+      // said they have none, and the box on screen takes a topic, not a paste
+      // or a photo. What they may still have is the class's own files. The
+      // same {signup} hole, filled with `uploadNudgeCta`.
+      topicUploadNudge: "Class slides, a PDF or a lecture video? The full app builds a pack from those too — {signup}.",
       // The 6 was hard-coded, directly under the cards it was counting.
       footnote: {
         one: "This demo wrote {count} card with the same model that builds packs in the app. From the same notes, the app writes more cards, plus a study guide and key concepts.",

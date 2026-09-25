@@ -1432,8 +1432,8 @@ const de: Dictionary = {
     topicHint: "Keine Notizen dabei? Starte mit einem Thema",
     topicLabel: "Was lernst du gerade?",
     topicPlaceholder: "z. B. Biologie: Zellatmung",
-    topicCaveat: "Dieses Paket beruht auf Allgemeinwissen, nicht auf deinen Unterrichtsnotizen — gleiche es also mit dem ab, was im Unterricht dran war. Ein Paket aus deinen Notizen passt besser zu deinem Kurs.",
-    topicBack: "Ich habe doch Notizen",
+    topicCaveat: "Dieses Paket beruht auf Allgemeinwissen, nicht auf deinem Unterricht — gleiche es also mit dem ab, was im Unterricht dran war. Ein Paket aus deinem eigenen Kursmaterial passt besser zu deinem Kurs.",
+    topicBack: "Ich habe doch etwas zum Einfügen",
     dropFile: "PDF, Folien oder Fotos hier ablegen",
     browseHint: "PDF, PowerPoint, Word oder Fotos deiner Notizen — Handschrift funktioniert",
     selectedPhotos: { one: "{count} Foto ausgewählt", other: "{count} Fotos ausgewählt" },
@@ -1553,6 +1553,7 @@ const de: Dictionary = {
       fromStash: "Das ist das Paket, das du vorhin erstellt hast — du kannst es immer noch speichern.",
       uploadNudge: "Die Demo liest Text, den du tippst, einfügst oder fotografierst. Notizen als PDF, Folien oder Vorlesungsvideo? Die vollständige App liest auch die — {signup}.",
       uploadNudgeCta: "erstelle ein kostenloses Konto",
+      topicUploadNudge: "Folien, ein PDF oder ein Vorlesungsvideo? Die vollständige App macht auch daraus ein Paket — {signup}.",
       footnote: {
         one: "Diese Demo hat {count} Karte mit demselben Modell geschrieben, das in der App die Pakete erstellt. Aus denselben Notizen schreibt die App mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
         other: "Diese Demo hat {count} Karten mit demselben Modell geschrieben, das in der App die Pakete erstellt. Aus denselben Notizen schreibt die App mehr Karten, dazu Lernleitfaden und Kernkonzepte.",

@@ -292,28 +292,36 @@ function usableBottom(): number {
  * trust line below it — and this sentence is read by someone who has just
  * looked at the box and found they have nothing to put in it, which is a look
  * that ends on the controls, not above them.
+ *
+ * `topic` is `topicOpen`, as it is for the heading and the trust line: the
+ * notes sentence says what the notes box reads and asks where the notes are,
+ * and the topic box's reader has just said they have none. Each arm is split
+ * at its own `t()` call, the way the trust lines are, because the placeholder
+ * scan in tests/plan-quota reads a split only straight after the call it
+ * splits.
  */
-function UploadNudge({ className }: { className: string }) {
+function UploadNudge({ className, topic }: { className: string; topic: boolean }) {
   const carry = useCampaignCarry();
   const { t } = useI18n();
   return (
     <p className={className} style={{ color: S.muted }}>
-      {t("growth.try.uploadNudge")
-        .split(/(\{signup\})/)
-        .map((part, i) =>
-          part === "{signup}" ? (
-            <Link
-              key={i}
-              href={carry(UPLOAD_SIGNUP)}
-              className="underline transition hover:opacity-70"
-              style={{ color: S.accent }}
-            >
-              {t("growth.try.uploadNudgeCta")}
-            </Link>
-          ) : (
-            <span key={i}>{part}</span>
-          ),
-        )}
+      {(topic
+        ? t("growth.try.topicUploadNudge").split(/(\{signup\})/)
+        : t("growth.try.uploadNudge").split(/(\{signup\})/)
+      ).map((part, i) =>
+        part === "{signup}" ? (
+          <Link
+            key={i}
+            href={carry(UPLOAD_SIGNUP)}
+            className="underline transition hover:opacity-70"
+            style={{ color: S.accent }}
+          >
+            {t("growth.try.uploadNudgeCta")}
+          </Link>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
     </p>
   );
 }
@@ -2415,7 +2423,7 @@ export default function TryPage() {
                 there are cards on screen, where the copy under the pack says
                 the same thing to the same reader and two of it is noise. */}
             {!accountId && !hasResult && (
-              <UploadNudge className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" />
+              <UploadNudge topic={topicOpen} className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" />
             )}
           </div>
           {/* Said on this screen rather than in a footer nobody scrolls to.
@@ -2998,7 +3006,7 @@ export default function TryPage() {
             through `signupPath`, so /auth knows what it is for. Not for an
             account: the notice under the heading already sent them there. */}
         {hasPack && !accountId && (
-          <UploadNudge className="mt-3 text-center text-xs leading-relaxed" />
+          <UploadNudge topic={topicOpen} className="mt-3 text-center text-xs leading-relaxed" />
         )}
       </main>
       {/* One row, not the landing page's four columns: this page has one job,

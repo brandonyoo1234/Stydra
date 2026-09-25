@@ -1433,8 +1433,8 @@ const fr: Dictionary = {
     topicHint: "Pas de notes sur vous ? Partez d’un sujet",
     topicLabel: "Qu’étudiez-vous ?",
     topicPlaceholder: "ex. Respiration cellulaire (SVT)",
-    topicCaveat: "Ce pack s’appuie sur des connaissances générales, pas sur vos notes de cours : vérifiez-le par rapport à ce qui a été vu en classe. Un pack tiré de vos notes collera mieux à votre cours.",
-    topicBack: "J’ai des notes, finalement",
+    topicCaveat: "Ce pack s’appuie sur des connaissances générales, pas sur votre cours : vérifiez-le par rapport à ce qui a été vu en classe. Un pack tiré de vos propres supports de cours y collera mieux.",
+    topicBack: "J’ai de quoi coller, finalement",
     dropFile: "Déposez ici un PDF, des diapositives ou des photos",
     browseHint: "PDF, PowerPoint, Word ou photos de vos notes — l’écriture manuscrite fonctionne",
     selectedPhotos: { one: "{count} photo sélectionnée", other: "{count} photos sélectionnées" },
@@ -1554,6 +1554,7 @@ const fr: Dictionary = {
       fromStash: "Voici le pack que vous avez créé tout à l’heure — vous pouvez toujours l’enregistrer.",
       uploadNudge: "La démo lit le texte que vous saisissez, collez ou photographiez. Vos notes sont dans un PDF, des diapositives ou une vidéo de cours ? L’application complète les lit — {signup}.",
       uploadNudgeCta: "créez un compte gratuit",
+      topicUploadNudge: "Des diapositives, un PDF ou une vidéo de cours ? L’application complète en fait aussi un pack — {signup}.",
       footnote: {
         one: "Cette démo a écrit {count} carte avec le même modèle que celui qui crée les packs dans l’application. À partir des mêmes notes, l’application écrit plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
         other: "Cette démo a écrit {count} cartes avec le même modèle que celui qui crée les packs dans l’application. À partir des mêmes notes, l’application écrit plus de cartes, ainsi qu’un guide de révision et les concepts clés.",

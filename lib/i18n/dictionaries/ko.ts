@@ -1522,8 +1522,8 @@ const ko: Dictionary = {
     topicHint: "지금 필기가 없나요? 주제로 시작하기",
     topicLabel: "무엇을 공부하고 있나요?",
     topicPlaceholder: "예: 수능 생명과학 세포 호흡",
-    topicCaveat: "이 팩은 수업 필기가 아니라 일반 지식으로 만들어지므로, 수업에서 다룬 내용과 맞는지 확인하세요. 내 필기로 만든 팩이 수업에 더 잘 맞습니다.",
-    topicBack: "필기가 있어요",
+    topicCaveat: "이 팩은 수업 내용이 아니라 일반 지식으로 만들어지므로, 수업에서 다룬 내용과 맞는지 확인하세요. 내 수업 자료로 만든 팩이 수업에 더 잘 맞습니다.",
+    topicBack: "붙여 넣을 게 있어요",
     dropFile: "PDF나 슬라이드, 사진을 여기에 놓으세요",
     browseHint: "PDF, PowerPoint, Word, 또는 필기 사진 — 손글씨도 됩니다",
     selectedPhotos: { other: "사진 {count}장 선택됨" },
@@ -1643,6 +1643,7 @@ const ko: Dictionary = {
       fromStash: "아까 만든 팩이에요 — 지금도 저장할 수 있습니다.",
       uploadNudge: "데모는 입력하거나 붙여 넣거나 찍은 텍스트를 읽어요. 필기가 PDF나 슬라이드, 강의 영상에 있나요? 정식 앱은 그것도 읽습니다 — {signup}.",
       uploadNudgeCta: "무료 계정 만들기",
+      topicUploadNudge: "수업 슬라이드나 PDF, 강의 영상이 있나요? 정식 앱은 그것으로도 팩을 만듭니다 — {signup}.",
       footnote: { other: "이 데모는 앱에서 팩을 만드는 것과 같은 모델로 카드 {count}장을 썼습니다. 같은 노트로 앱에서는 더 많은 카드와 함께 학습 가이드와 핵심 개념까지 만듭니다." },
       // Under a pack built from a topic, in place of `footnote` (see en.ts).
       topicFootnote: "이 데모는 앱에서 팩을 만드는 것과 같은 모델로 이 카드들을 썼습니다. 같은 주제로 앱에서는 더 많은 카드와 함께 학습 가이드와 핵심 개념까지 만듭니다.",

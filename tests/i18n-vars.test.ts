@@ -352,20 +352,21 @@ test("nothing is sent that the sentence has nowhere to put", () => {
 });
 
 test("every hole a screen splits a sentence on is a hole that sentence has", () => {
-  // Eight places put a link or a bold word inside a translated sentence by
+  // Nine places put a link or a bold word inside a translated sentence by
   // splitting it on its own placeholder and swapping the piece for an element:
   // the signup form's Terms and Privacy links, /upgrade's payment trust line
   // and components/CheckoutTrust.tsx's copy of that same split (the same two
   // each), /try's trust line under the notes box and its twin under the topic
-  // box (the same {privacy} link each), /try's upload nudge, the settings
-  // page's confirmation word and the weak-spots page's bold {hard}.
+  // box (the same {privacy} link each), /try's upload nudge and its topic-box
+  // twin (the same {signup} link each), the settings page's confirmation word
+  // and the weak-spots page's bold {hard}.
   // That is the only way to do it without shipping markup through the
   // dictionaries, and it is held together by a string on both sides: the
   // regex here and the `{terms}` in en. Rename one and the signup form loses
   // the link to the Terms it says the visitor is agreeing to — quietly, since
   // the sentence still reads.
   const split = CALLS.filter((c) => c.split.length);
-  assert.equal(split.length, 8, "a screen started or stopped splitting a sentence");
+  assert.equal(split.length, 9, "a screen started or stopped splitting a sentence");
   const wrong = split.flatMap((c) =>
     c.keys.flatMap((key) =>
       c.split

@@ -1430,8 +1430,8 @@ const es: Dictionary = {
     topicHint: "¿No tienes apuntes a mano? Empieza por un tema",
     topicLabel: "¿Qué estás estudiando?",
     topicPlaceholder: "p. ej. Biología: respiración celular",
-    topicCaveat: "Este pack sale de conocimientos generales, no de tus apuntes de clase, así que compáralo con lo que se vio en clase. Un pack hecho con tus apuntes se ajustará mejor a tu clase.",
-    topicBack: "Al final sí tengo apuntes",
+    topicCaveat: "Este pack sale de conocimientos generales, no de tu clase, así que compáralo con lo que se vio en clase. Un pack hecho con tu propio material de clase se ajustará mejor a ella.",
+    topicBack: "Al final sí tengo algo que pegar",
     dropFile: "Arrastra aquí un PDF, diapositivas o fotos",
     browseHint: "PDF, PowerPoint, Word o fotos de tus apuntes — la letra a mano funciona",
     selectedPhotos: { one: "{count} foto seleccionada", other: "{count} fotos seleccionadas" },
@@ -1551,6 +1551,7 @@ const es: Dictionary = {
       fromStash: "Este es el pack que creaste antes — sigue siendo tuyo para guardarlo.",
       uploadNudge: "La demo lee texto que escribes, pegas o fotografías. ¿Tus apuntes están en un PDF, en diapositivas o en un vídeo de clase? La app completa los lee — {signup}.",
       uploadNudgeCta: "crea una cuenta gratis",
+      topicUploadNudge: "¿Tienes diapositivas, un PDF o un vídeo de la clase? La app completa también los convierte en un pack — {signup}.",
       footnote: {
         one: "Esta demo escribió {count} tarjeta con el mismo modelo que crea los packs en la app. Con las mismas notas, la app escribe más tarjetas, además de guía de estudio y conceptos clave.",
         other: "Esta demo escribió {count} tarjetas con el mismo modelo que crea los packs en la app. Con las mismas notas, la app escribe más tarjetas, además de guía de estudio y conceptos clave.",

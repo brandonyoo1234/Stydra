@@ -1379,8 +1379,8 @@ const ja: Dictionary = {
     topicHint: "ノートが手元にない？トピックから始める",
     topicLabel: "何を勉強していますか？",
     topicPlaceholder: "例：高校生物 細胞呼吸",
-    topicCaveat: "このパックは授業のノートではなく一般的な知識から作られます。授業で扱った内容と照らし合わせて確認してください。自分のノートから作ったパックのほうが授業に合います。",
-    topicBack: "やっぱりノートがある",
+    topicCaveat: "このパックは授業の内容ではなく一般的な知識から作られます。授業で扱った内容と照らし合わせて確認してください。自分の教材から作ったパックのほうが授業に合います。",
+    topicBack: "やっぱり貼り付けるものがある",
     dropFile: "PDF・スライド・写真をここにドロップ",
     browseHint: "PDF、PowerPoint、Word、またはノートの写真——手書きでも大丈夫です",
     selectedPhotos: { other: "写真を {count} 枚選択中" },
@@ -1494,6 +1494,7 @@ const ja: Dictionary = {
       fromStash: "さきほど作ったパックです——いまでも保存できます。",
       uploadNudge: "このデモが読むのは、入力・貼り付け・撮影したテキストです。ノートがPDFやスライド、講義動画？アプリ本体ならそれも読み取れます——{signup}。",
       uploadNudgeCta: "無料アカウントを作る",
+      topicUploadNudge: "スライドやPDF、講義動画がある？アプリ本体ならそこからもパックを作れます——{signup}。",
       footnote: { other: "このデモは、アプリでパックを作るのと同じモデルでカードを{count}枚書きました。同じノートから、アプリではもっと多くのカードに加えて、学習ガイドと重要概念も作ります。" },
       // Under a pack built from a topic, in place of `footnote` (see en.ts).
       topicFootnote: "このデモは、アプリでパックを作るのと同じモデルでこれらのカードを書きました。同じトピックから、アプリではもっと多くのカードに加えて、学習ガイドと重要概念も作ります。",

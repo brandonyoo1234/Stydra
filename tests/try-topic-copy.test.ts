@@ -91,11 +91,17 @@ const all = (source: string, needle: string) => {
  * with a topic's cards still on screen.
  *
  * `tail` is what follows each arm's `t()` call when there is something: the
- * trust lines are split on their `{privacy}` hole for the link, each at its
- * own call, because tests/i18n-vars and tests/plan-quota only see a split
- * written straight after the `t("…")` it splits.
+ * trust lines are split on their `{privacy}` hole for the link, and the upload
+ * lines on their `{signup}` one, each at its own call, because
+ * tests/i18n-vars and tests/plan-quota only see a split written straight after
+ * the `t("…")` it splits.
+ *
+ * `topic` is UploadNudge's prop, not a state of the page's own — the test
+ * after this one holds both places it is drawn to `topic={topicOpen}`.
  */
-const PRIVACY_SPLIT = String.raw`\.split\(/\(\\\{privacy\\\}\)/\)\.map\(trustPart\)`;
+const PRIVACY_SPLIT = String.raw`.split(/(\{privacy\})/).map(trustPart)`;
+const SIGNUP_SPLIT = String.raw`.split(/(\{signup\})/)`;
+const quote = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 /**
  * `flag ? t("…topic")<tail> :` ending right where the notes line starts. The
  * flag has to be the whole condition, straight after what opens the ternary
@@ -104,12 +110,13 @@ const PRIVACY_SPLIT = String.raw`\.split\(/\(\\\{privacy\\\}\)/\)\.map\(trustPar
  * topic's pack while every count here stays right.
  */
 const swapBefore = (flag: string, topic: string, tail: string) =>
-  new RegExp(String.raw`[{(?:]\s*${flag}\s*\?\s*t\("growth\.try\.${topic}"\)${tail}\s*:\s*$`);
+  new RegExp(String.raw`[{(?:]\s*${flag}\s*\?\s*t\("growth\.try\.${topic}"\)${quote(tail)}\s*:\s*$`);
 const SWAPS = [
   { notes: "heading", topic: "topicHeading", flag: "topicOpen", uses: 1, tail: "" },
   { notes: "trustLine", topic: "topicTrustLine", flag: "topicOpen", uses: 1, tail: PRIVACY_SPLIT },
   { notes: "stepReading", topic: "stepTopic", flag: "fromTopic", uses: 1, tail: "" },
   { notes: "footnote", topic: "topicFootnote", flag: "fromTopic", uses: 2, tail: "" },
+  { notes: "uploadNudge", topic: "topicUploadNudge", flag: "topic", uses: 1, tail: SIGNUP_SPLIT },
 ] as const;
 
 test("topic mode never renders a notes line: each sits behind the flag, opposite its topic line", () => {
@@ -117,7 +124,7 @@ test("topic mode never renders a notes line: each sits behind the flag, opposite
     // The pattern itself refuses a negated flag, so this test cannot go
     // vacuous on the one-character mutant that swaps both lines.
     const pattern = swapBefore(flag, topic, tail);
-    const arm = `t("growth.try.${topic}")${tail ? ".split(/(\\{privacy\\})/).map(trustPart)" : ""}\n : `;
+    const arm = `t("growth.try.${topic}")${tail}\n : `;
     assert.match(`{${flag} ? ${arm}`, pattern, `the ${flag} pattern does not match its own ternary`);
     for (const negated of [`{!${flag} ? `, `{! ${flag} ? `, `? !${flag}\n ? `, `{!!${flag} ? `]) {
       assert.doesNotMatch(negated + arm, pattern, `the ${flag} pattern accepts ${JSON.stringify(negated.trim())}`);
@@ -136,9 +143,21 @@ test("topic mode never renders a notes line: each sits behind the flag, opposite
       );
       // And both arms print the same way: a split trust line on one side and
       // a bare string on the other would lose the privacy link in one mode.
-      if (tail) assert.match(PAGE.slice(closeParen(PAGE, i + 1)), new RegExp(`^${tail}`), `growth.try.${notes} is not split the way its topic line is`);
+      if (tail) assert.match(PAGE.slice(closeParen(PAGE, i + 1)), new RegExp(`^${quote(tail)}`), `growth.try.${notes} is not split the way its topic line is`);
     }
   }
+});
+
+test("the upload line follows the box, at both places it is drawn", () => {
+  // Under the button before a press, and under a stranger's pack after one.
+  // The box is what the sentence describes, as the heading and the trust line
+  // do — so `topicOpen`, and not `fromTopic` or a constant.
+  const uses = [...PAGE.matchAll(/<UploadNudge\b[^>]*\/>/g)].map((m) => m[0]);
+  assert.equal(uses.length, 2, "UploadNudge is drawn somewhere this test does not know about");
+  for (const use of uses) {
+    assert.match(use, /\stopic=\{topicOpen\}[\s/]/, `${use} does not follow the box`);
+  }
+  assert.match(PAGE, /function UploadNudge\(\{ className, topic \}: \{ className: string; topic: boolean \}\)/);
 });
 
 test("notes mode still renders every notes line, in the order the other tests read them", () => {
@@ -203,6 +222,73 @@ test("the new lines say topic, not notes, and keep the notes lines' holes", () =
     assert.ok(!/\{\w+\}/.test(d.topicFootnote), `${locale}: the topic footnote has a hole the page does not fill`);
     assert.ok(!/\{\w+\}/.test(d.topicHeading + d.stepTopic), `${locale}: a topic line has a hole the page does not fill`);
   }
+});
+
+/**
+ * Each locale's own word for "notes", as its notes-mode heading says it.
+ * Written out rather than cut from the heading, because zh and ja have no
+ * spaces to cut on — and checked against the heading and the notes box's
+ * label below, so a translation that changes the word fails here by name
+ * rather than leaving this test checking for a word nobody uses. Lower case:
+ * de writes it inside compounds ("Unterrichtsnotizen").
+ */
+const NOTES_WORD: Record<Locale, string> = {
+  en: "notes",
+  es: "apuntes",
+  fr: "notes",
+  pt: "anotações",
+  de: "notizen",
+  hi: "नोट्स",
+  zh: "笔记",
+  ja: "ノート",
+  ko: "필기",
+  si: "සටහන්",
+};
+
+/**
+ * Every line topic mode draws of its own, on /try and on /upload (the
+ * `uploads.*` ones are both pages'). Not `uploads.topicHint`: that is the
+ * notes box's way into topic mode, gone once topic mode is open, and asking
+ * "No notes on you?" is its job.
+ */
+function topicModeLines(locale: Locale): Record<string, string | undefined> {
+  const d = DICTS[locale];
+  const g = d.growth?.try;
+  const u = d.uploads;
+  return {
+    "growth.try.topicHeading": g?.topicHeading,
+    "growth.try.topicTrustLine": g?.topicTrustLine,
+    "growth.try.stepTopic": g?.stepTopic,
+    "growth.try.topicFootnote": g?.topicFootnote,
+    "growth.try.topicUploadNudge": g?.topicUploadNudge,
+    "growth.try.uploadNudgeCta": g?.uploadNudgeCta,
+    "uploads.topicLabel": u?.topicLabel,
+    "uploads.topicPlaceholder": u?.topicPlaceholder,
+    "uploads.topicCaveat": u?.topicCaveat,
+    "uploads.topicBack": u?.topicBack,
+  };
+}
+
+test("no topic-mode line says its locale's own word for notes", () => {
+  // The reader of every one of these has just said they have no notes, and
+  // en's regex above was the only check: nine locales could say it freely.
+  for (const locale of LOCALES) {
+    const word = NOTES_WORD[locale];
+    const g = DICTS[locale].growth?.try;
+    assert.ok((g?.heading ?? "").toLowerCase().includes(word), `${locale}: the notes heading no longer says "${word}" — take NOTES_WORD from it again`);
+    assert.ok((g?.label ?? "").toLowerCase().includes(word), `${locale}: the notes box's label does not say "${word}"`);
+    for (const [key, value] of Object.entries(topicModeLines(locale))) {
+      assert.equal(typeof value, "string", `${locale} has no ${key}`);
+      assert.ok(!value!.toLowerCase().includes(word), `${locale}: ${key} says "${word}" in topic mode: ${value}`);
+    }
+  }
+  // And the list is every topic line the page draws, so a new one is held
+  // to the same rule without anyone remembering to add it.
+  const drawn = new Set(
+    [...PAGE.matchAll(/\bt\("((?:growth\.try|uploads)\.\w*[Tt]opic\w*)"/g)].map((m) => m[1]),
+  );
+  drawn.delete("uploads.topicHint");
+  assert.deepEqual([...drawn].filter((k) => !(k in topicModeLines("en"))), [], "a topic line /try draws is not checked for the notes word");
 });
 
 // ── One way in ──────────────────────────────────────────────────────────────
