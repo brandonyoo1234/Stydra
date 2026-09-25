@@ -210,7 +210,11 @@ test("the shell doesn't take the tutor away from a subscriber whose read failed"
   const s = src("app/loading-wrapper.tsx");
   // `plan` starts at "free" here on purpose — hiding a tab is the small wrong.
   // Writing a *failed read* in as free is the other claim, and it sticks.
-  assert.match(s, /const p = await readPlan\(supabase, user\.id\);\s*\n\s*if \(p\) setPlan\(p\);/);
+  // A read that throws is the same failed read, so it is handled here too
+  // rather than escaping to the session read, which it once took for a
+  // sign-out (tests/shell-session.test.ts).
+  assert.match(s, /readPlan\(client, user\.id\)\.then\(\s*\n\s*\(p\) => \{ if \(p && !gone\) setPlan\(p\); \},/);
+  assert.doesNotMatch(withoutComments(s), /readPlan\([^)]*\)[^;]*\?\? "free"/);
 });
 
 // ── the screen every signed-in visit starts on ─────────────────────────────

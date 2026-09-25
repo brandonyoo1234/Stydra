@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { addressCarriesSignIn, authHint, subscribeAuthHint } from "@/lib/auth-hint";
+import { readShellSession } from "@/lib/shell-session";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Icon, type IconName } from "@/components/Icon";
@@ -417,74 +418,6 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     // URL. The landing page's own stripping does the same. One string, captured
     // at the only moment it is still true.
     const arrivedWith = typeof window === "undefined" ? "" : window.location.search;
-    const readSession = () => {
-      // Both the hint watcher and the navigation effect below can call this,
-      // and more than once. A second client is a second onAuthStateChange
-      // listener that nothing would unsubscribe.
-      if (asked) return;
-      asked = true;
-      void loadSupabase().then(async (supabase) => {
-        const { data } = await supabase.auth.getSession();
-        const user = data.session?.user;
-        setVerified(true);
-        setAuth(user ? "in" : "out");
-        setUserId(user?.id ?? null);
-        if (user) {
-          // The one line every signed-in page passes, which is what makes it
-          // the place a return is counted. Synchronous, guarded per day per
-          // account, and it sends nothing on the day the account was made —
-          // see lib/return-visit.ts.
-          trackReturnVisit(user, arrivedWith);
-          // The one place a free default is the right one: this is chrome, and
-          // hiding a tab is a smaller wrong than showing a locked one. But it is
-          // the *initial* value that says so — writing a failed read in as free
-          // is a different claim, and it would take the tutor and the sidebar
-          // away from a subscriber until they reloaded. Leave it; usePlanRefresh
-          // above re-reads on the next tab switch.
-          const p = await readPlan(supabase, user.id);
-          if (p) setPlan(p);
-        }
-        // Signing out, or a refresh token that expired while a tab sat open, has
-        // to move the gate too — otherwise the shell keeps showing Pro chrome to
-        // someone the database stopped recognising an hour ago.
-        const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-          setAuth(session?.user ? "in" : "out");
-          setUserId(session?.user?.id ?? null);
-          if (!session?.user) {
-            setPlan("free");
-            setBuiltPack(null);
-            builtPackFor.current = null;
-          }
-        });
-        unsubscribe = () => sub.subscription.unsubscribe();
-        // Unmounted while the module was in flight: the cleanup below has already
-        // run and would otherwise leave this listener attached for good.
-        if (gone) unsubscribe();
-      })
-        // The chunk didn't arrive, or the session read threw. Nothing was waiting
-        // here, so `auth` stayed "unknown" — and "unknown" is not a third state
-        // this shell renders. It is read as "not signed in" by the chrome, so a
-        // subscriber lost the tutor, the sidebar and the bottom nav; and it is
-        // read as "don't decide yet" by the gate below, so a signed-out visitor
-        // sat on a protected route that was never going to load, with no redirect
-        // to the sign-in page they needed. Silently, and until they reloaded.
-        //
-        // Settled as "out", which is app/landing-page.tsx's answer to the same
-        // question and for the same reason: this flag says whether a session has
-        // been *verified*, and a check that failed has verified nothing. It is
-        // also the recoverable direction — /auth carries the student back to
-        // where they were going, and it sends anyone who does still hold a
-        // session straight on.
-        .catch((error) => {
-          console.error("[shell] couldn't check the session:", error);
-          if (gone) return;
-          setVerified(true);
-          setAuth("out");
-        });
-    };
-    // Handed to the navigation effect below, which has to be able to start this
-    // read without the mount effect re-running and restarting the splash.
-    readSessionRef.current = readSession;
     // The signed-out settle, written once: it is what the SDK's own answer for
     // a browser with no session sets, minus the round trip that fetches the SDK
     // to reach it.
@@ -495,6 +428,87 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       setBuiltPack(null);
       builtPackFor.current = null;
     };
+    // One onAuthStateChange listener for the life of this wrapper. The read
+    // below can run again after a read that got no answer, and a second
+    // listener would be one that nothing unsubscribes.
+    let listening = false;
+    const readSession = () => {
+      // Both the hint watcher and the navigation effect below can call this,
+      // and more than once. One read at a time, and another only after a read
+      // that got no answer.
+      if (asked) return;
+      asked = true;
+      // lib/shell-session.ts decides what the read proved, and it never
+      // rejects. This used to end in a `.catch` that settled "out" for any
+      // throw at all, including one from the plan read below, which says
+      // nothing about who is signed in. "out" is what the gate bounces on,
+      // /auth found the session and sent the student straight back, and the
+      // shell had latched, so the gate bounced again: 74 trips to /auth in 15
+      // seconds, for as long as the throw lasted.
+      void readShellSession(loadSupabase, authHint).then(({ verdict, user, client, error }) => {
+        // Unmounted while the read was in flight: the cleanup below has already
+        // run, and a listener attached now would stay attached for good.
+        if (gone) return;
+        if (verdict === null) {
+          // Don't know, so nothing is settled. The gate bounces only on a
+          // verified "out", and the page under this shell does its own reads
+          // and shows its own failure. The next navigation asks again.
+          console.error("[shell] couldn't check the session:", error);
+          asked = false;
+        } else if (verdict === "out") {
+          setVerified(true);
+          settleSignedOut();
+        } else {
+          setVerified(true);
+          setAuth("in");
+          setUserId(user?.id ?? null);
+        }
+        // Signing out, or a refresh token that expired while a tab sat open, has
+        // to move the gate too — otherwise the shell keeps showing Pro chrome to
+        // someone the database stopped recognising an hour ago. Attached after a
+        // read with no answer too: supabase-js goes on retrying the refresh, and
+        // its TOKEN_REFRESHED or SIGNED_OUT is the answer that read didn't get.
+        if (client && !listening) {
+          listening = true;
+          const { data: sub } = client.auth.onAuthStateChange((event, session) => {
+            // The read above already asked what INITIAL_SESSION answers. And
+            // when a read fails, supabase-js emits it with no session at all,
+            // which is the same don't-know dressed as "out".
+            if (event === "INITIAL_SESSION") return;
+            setAuth(session?.user ? "in" : "out");
+            setUserId(session?.user?.id ?? null);
+            if (!session?.user) {
+              setPlan("free");
+              setBuiltPack(null);
+              builtPackFor.current = null;
+            }
+          });
+          unsubscribe = () => sub.subscription.unsubscribe();
+        }
+        if (client && user) {
+          // The one line every signed-in page passes, which is what makes it
+          // the place a return is counted. Synchronous, guarded per day per
+          // account, and it sends nothing on the day the account was made —
+          // see lib/return-visit.ts.
+          trackReturnVisit(user, arrivedWith);
+          // The one place a free default is the right one: this is chrome, and
+          // hiding a tab is a smaller wrong than showing a locked one. But it is
+          // the *initial* value that says so — writing a failed read in as free
+          // is a different claim, and it would take the tutor and the sidebar
+          // away from a subscriber until they reloaded. Leave it; usePlanRefresh
+          // above re-reads on the next tab switch. A read that throws rather
+          // than answering null (readProfile's `reduce`, on a 200 whose body is
+          // not an array) is the same failed read, so it stops here too.
+          readPlan(client, user.id).then(
+            (p) => { if (p && !gone) setPlan(p); },
+            (planError) => console.error("[shell] couldn't read the plan:", planError),
+          );
+        }
+      });
+    };
+    // Handed to the navigation effect below, which has to be able to start this
+    // read without the mount effect re-running and restarting the splash.
+    readSessionRef.current = readSession;
     // This wrapper is in the root layout, so every visitor the ad sends to a
     // marketing page was downloading the 58 KB auth chunk to be told they have
     // no session. lib/auth-hint answers that from the keys supabase-js leaves in

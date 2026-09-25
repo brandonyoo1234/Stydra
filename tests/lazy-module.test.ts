@@ -112,19 +112,60 @@ test("there is one fetch of the module, not one per export", () => {
 
 // ── the shell, which had nowhere for that rejection to go ───────────────────
 
-test("the shell settles its own gate when the session check never lands", () => {
+test("the shell's session check has somewhere to land that is not a sign-out", () => {
   const code = withoutComments(src("app/loading-wrapper.tsx"));
-  // `auth` has three values and the shell renders two of them: "in" draws the
-  // signed-in chrome, "out" sends a visitor on a protected route to sign in.
-  // "unknown" is the state before the answer, and an unhandled rejection left
-  // it there — signed-out chrome for a subscriber, and no redirect for anyone.
-  const chain = /void loadSupabase\(\)\s*\.then\(/.exec(code);
+  // An unhandled rejection here once left `auth` at "unknown": signed-out
+  // chrome for a subscriber, and no redirect for anyone. The fix for that
+  // settled every rejection as "out", and "out" is what the gate bounces on.
+  // /auth found the session and sent the student straight back, the shell had
+  // latched, and the gate bounced again: 74 trips in 15 seconds, set off by a
+  // plan read that threw. So the rejection is gone. lib/shell-session never
+  // rejects, and it says what the read proved: "in", "out", or don't know.
+  const chain = /void readShellSession\(loadSupabase, authHint\)\.then\(/.exec(code);
   assert.ok(chain, "the shell's session check moved — this test is about that chain");
-  const after = code.slice(chain.index);
-  assert.match(after, /\.catch\(\(error\) => \{[\s\S]{0,200}?setAuth\("out"\)/,
-    "a session check that failed has verified nothing, and nothing is what `out` means here");
-  assert.match(after, /console\.error\("\[shell\] couldn't check the session:"/,
-    "the one place this failure is visible at all");
+  const end = code.indexOf("readSessionRef.current = readSession;", chain.index);
+  assert.ok(end > chain.index, "the read's end moved");
+  const read = code.slice(chain.index, end);
+  assert.doesNotMatch(read, /\.catch\(/,
+    "a .catch here is a failure with one thing it can say, and that thing is `out`");
+  // Don't know: say so, settle nothing, and let the next navigation ask.
+  assert.match(read,
+    /if \(verdict === null\) \{\s*console\.error\("\[shell\] couldn't check the session:", error\);\s*asked = false;\s*\}/,
+    "a read with no answer has to leave the gate unverified and the read re-armed");
+  // Only a verdict verifies.
+  assert.equal(read.match(/setVerified\(true\)/g)?.length, 2,
+    "`verified` is set by an answer, one per answer");
+  assert.match(read, /else if \(verdict === "out"\) \{\s*setVerified\(true\);\s*settleSignedOut\(\);/,
+    "the one path to a verified `out` is a verdict of `out`");
+  assert.doesNotMatch(code.slice(0, chain.index).slice(-4000), /setVerified\(true\)/,
+    "nothing on the way into the read may verify on its own");
+});
+
+test("the shell's listener doesn't take INITIAL_SESSION as a sign-out", () => {
+  const code = withoutComments(src("app/loading-wrapper.tsx"));
+  // supabase-js emits INITIAL_SESSION to every new subscriber, and after a
+  // session read that failed it emits it with no session at all. The listener
+  // is attached after a read with no answer too, so that it hears the refresh
+  // that does answer, and taking that event at its word would settle "out"
+  // from a failure again.
+  const listener = /client\.auth\.onAuthStateChange\(\(event, session\) => \{/.exec(code);
+  assert.ok(listener, "the shell's listener moved — this test is about it");
+  const body = code.slice(listener.index, listener.index + 400);
+  assert.match(body, /^[^]*?\{\s*if \(event === "INITIAL_SESSION"\) return;\s*setAuth\(/,
+    "the first thing the listener does has to be skipping the event the read already answered");
+  // One listener for the wrapper's life, however many times the read runs.
+  assert.match(code, /if \(client && !listening\) \{\s*listening = true;/,
+    "a read that runs again must not attach a second listener nothing unsubscribes");
+});
+
+test("a plan read that throws stops at the plan", () => {
+  const code = withoutComments(src("app/loading-wrapper.tsx"));
+  // readProfile reduces the rows it gets back, so a 200 whose body is not an
+  // array throws rather than answering null. That throw is what reached the
+  // shell's old `.catch` and started the loop.
+  assert.match(code,
+    /readPlan\(client, user\.id\)\.then\(\s*\(p\) => \{ if \(p && !gone\) setPlan\(p\); \},\s*\(planError\) => console\.error\("\[shell\] couldn't read the plan:", planError\),\s*\);/,
+    "a plan read's failure has to end at the plan, with its own rejection handler");
 });
 
 test("the shell asks the hint before it asks the network", () => {

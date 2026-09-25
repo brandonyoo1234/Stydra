@@ -205,7 +205,9 @@ test("the wrapper reads the query before it awaits the session", () => {
   // answer to what brought them back.
   const code = withoutComments(src("app/loading-wrapper.tsx"));
   const read = code.indexOf("window.location.search");
-  const session = code.indexOf("getSession");
+  // The session is asked for inside lib/shell-session, and this is the call
+  // that hands the wrapper's read to it.
+  const session = code.indexOf("readShellSession(loadSupabase");
   const call = code.indexOf("trackReturnVisit(");
   assert.ok(read !== -1 && session !== -1 && call !== -1, "the return-visit wiring moved");
   assert.ok(read < session, "the query is read after the session is asked for, so it may be gone");
