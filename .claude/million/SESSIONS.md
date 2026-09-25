@@ -4737,3 +4737,350 @@ only for a signed-in account.
    notes-body and CSS rule-order guards, topic quality on science/zh for
    `/api/generate`, the CJK quiz tell, Sonnet 5's second try, and /try's
    Sinhala latency.
+
+## Session 30 — w20, the paying topic prompt, /try's topic words, and a subject that stays put
+
+Gate at `981a5d7`: tsc 0 · eslint silent · **5762 pass / 0 fail** · build
+84/84 (✓ Compiled in 12.9 s). That is 39 more than Session 29's 5723: 3 from
+generate-topic-truth (5726), 13 from try-topic-copy (5736) and 23 from
+onboarding-hardening (5746), each counted on its branch after its fix pass.
+All seven cherry-picks applied cleanly. Only try-topic-copy added keys (4), so
+HANDOFF-CONVERSION.md reads **1,556/1,556**. /try's golden hashes did not move.
+
+**Deploy.** `7fbd859..981a5d7` was pushed at about 09:40 UTC on 2026-09-25.
+Vercel built `dpl_HKMjtSqZmmpxg9NJDvqsKPhHncMM` (stydra-l3mwmeo0j), created
+09:40:24 UTC; it was Ready within 2 min, with no next/font retry, and is aliased
+to stydra.xyz and www. Proof the live bundle is this wave: /try's
+`/_next/static/chunks/0q5n--999nvv2.js` contains "Choosing what to cover" and
+"Type a topic" once each. The first of those is not in en.ts at `7fbd859`.
+**Every before/after read of w20 starts from about 09:43 UTC on 2026-09-25.**
+
+One loop, w20 (`wf_94d23736-a1c`), ran from about 08:05 UTC. Three
+implementers worked in worktrees `.claude/worktrees/wf_94d23736-a1c-1`, `-2`
+and `-3`. Each had a reviewer, and all three reviewers blocked. Each then had a
+fix pass, followed by one integrator. Evidence is under `scratchpad/w20/` in
+session 702f05cf-0188-4dbd-a1ac-d85849340870:
+- the briefs;
+- `generate-topic-truth/` (`live-*.json`, `myth-scan.txt`) with `review-gtt/`
+  and `fix-gtt/`;
+- `try-topic-copy/` and `review-copy/`;
+- `onboarding-hardening/` and `ohard-fix/walk/`;
+- `integrate/`.
+
+### Why w20
+
+Session 29's next candidates 2–4, one item each:
+- **The paying topic path had never been told that a treaty does not act by
+  itself.**
+  - /try's demo carried `TOPIC_TRUE_AS_WORDED`. `/api/generate` did not, and
+    it builds the pack a student keeps, including onboarding's first pack from
+    a typed subject.
+  - Checked live, main put the WWI alliance myth on a card in 3 of 3 packs.
+- **/try's topic mode still said "notes" in four places:** the heading, the
+  trust line, the build status and the footnote. Two adjacent buttons both
+  opened "No notes on you?". "Paste my own notes" focused a textarea that topic
+  mode had unmounted.
+- **Onboarding's carried subject could end neither started nor held.** It was
+  lost when `getUser()` failed and left unfocused when the allowance read
+  threw. It could also start on a screen the student had left.
+
+### What shipped in w20
+
+1. **A paying topic pack is told that a treaty does not act by itself**
+   (8cbd71d; branch 7de296a).
+   - `TOPIC_TRUE_AS_WORDED` now follows `TOPIC_TEXTBOOK_FACTS` in
+     `/api/generate`'s `TOPIC_GROUNDING`.
+   - With that rule alone, the myth moved off the cards and into the study
+     steps. The one allowed wording pass added **`TOPIC_TRUE_IN_STEPS`** in
+     `lib/topic-grounding.ts`, which holds the study guide and key concepts to
+     the rule too. Only `/api/generate` reads it.
+2. **The notes-leak test reads the whole request** (00b5b39; 013ec1a).
+   - It used to read only `.system[0].text`, so a rule appended to the notes
+     user turn passed 24/24.
+   - It now parses the body, scans every string, and first proves the scan
+     reached the user turn.
+3. **"Who decided" applies only to the past** (b116eb4; 2a355b1).
+   - The unscoped line banned "a system" as the actor in any causal step, and
+     Le Chatelier's principle needs the system as the actor.
+   - It now opens "About the past, …", as `TOPIC_TRUE_AS_WORDED` already did,
+     and a test holds both rules to that opening.
+   - The docblocks give the real counts, not "nowhere".
+4. **/try's topic mode says topic** (2430430; f55b29c).
+   - Four keys in all ten locales: `topicHeading`, `topicTrustLine`,
+     `stepTopic` ("Choosing what to cover…") and `topicFootnote`. The sub is
+     hidden in topic mode.
+   - The status and the footnote follow where the pack came from, not which
+     box is open.
+   - `sampleCta` dropped "No notes on you?", so the topic hint is the one way
+     in.
+   - "Paste my own notes" closes the topic box under `flushSync`, then focuses
+     the textarea inside the tap, so iOS opens the keyboard.
+   - The 42.8px `btn-ghost` buttons get `min-h-11`.
+   - `forATopic()` no longer throws. It returns `{text, missing}` and logs a
+     miss at load, and a test fails on a miss.
+5. **The copy test rejects a negated flag** (793f4df; d67f60f).
+   - `\b` matched after `!`, so `!fromTopic` put "Reading your notes…" over a
+     topic pack and still passed. So did all ten negations at the five sites.
+   - The flag must now directly follow `{`, `(`, `?` or `:`, and the test
+     checks the pattern itself.
+6. **A carried subject stays on screen whatever the reads do** (c20d228;
+   68a89aa).
+   - If `getUser()` returns no user, the subject is taken for the browser's
+     session, shown and held, and never started.
+   - If the allowance read throws, `settleCarriedTopic` still settles start or
+     hold, in a `finally`.
+   - `carryOnFire` re-checks the screen when the automatic turn fires. After a
+     tab switch, a closed topic box or an edited subject, nothing starts and
+     focus is not moved.
+   - The ~7 s wait on 503 retries was kept, because a press starts the pack at
+     any point.
+7. **A student who moved before the take is left where they are** (981a5d7;
+   047c4cb).
+   - The page mirrors its form and snapshots it at mount. `carryFromArrival`
+     compares the two at the take.
+   - If the student moved, the subject goes behind "No notes?" and nothing
+     starts or takes focus. The stash is still consumed.
+   - The mount's catch is `.catch(carry.lookupFailed)`, behaviour-tested with a
+     `getUser()` that rejects.
+8. **Session 30**, this note.
+
+### Checked, and not checked
+
+- **The four checks at `981a5d7`**, above.
+- **Request bodies, merged tree against `7fbd859`** (1,904 cases):
+  - `/api/generate` notes: 520/520 byte-identical;
+  - `/api/generate` topic: 1,300/1,300 differ only by the two sentences after
+    `TOPIC_TEXTBOOK_FACTS`;
+  - /try notes 24/24 and topic 60/60 identical.
+- **One render of the merged tree.**
+  - Setup:
+    - dev on :3200, with the walks copied into `scratchpad/w20/integrate/`;
+    - their own profiles, CDP :9420 and :9421;
+    - Instagram UA;
+    - `/api/generate` and `/api/try` answered in the browser, with /try's
+      stream held 2.5 s;
+    - the server stopped afterwards, and the ports free.
+  - **/try at en390, en320, ko320 and si320:**
+    - Closed: exactly **1** "No notes on you?".
+    - Topic open: `topicHeading` and `topicTrustLine`, with no sub.
+    - Held stream: `stepTopic`.
+    - Topic pack: `topicFootnote` only, body `{language, topic}`.
+    - No en topic string contains "notes".
+    - Notes mode is unchanged: `stepReading` and `footnote`, body
+      `{language, notes}` with the 250 characters as typed.
+    - **"Paste my own notes" from topic mode lands `focusin` on
+      `#try-notes`**, with topic mode closed and the typed topic kept, in all
+      four runs.
+    - Every button in `<main>` is ≥44 (photo 59.6 at en320, sample 59.6 at
+      si320).
+    - scrollWidth = innerWidth, and only the sr-only skip link sits past an
+      edge.
+  - **Onboarding step 2 at 390:**
+    - en: primary y446 h44, topic input y558 h46, sample 698–742.
+    - si: input y600, sample 740–784.
+    - All inside 844, primary above the form, min tap 44.
+  - **/upload flow (en):**
+    - The happy path made **1 call** 327 ms after Enter, with
+      `[language, stream, topic]` and 3 cards.
+    - Reload and plain /upload made 0.
+    - **Count 500 held the subject prefilled, with focus on "Generate study
+      pack →", and made 0 calls.** A `getUser()` failure and an allowance throw
+      did the same.
+    - A tab switch or an edit after the take made 0. An untouched slowed read
+      started once, at 3.4 s.
+    - Moves before the take made 0 calls each and left the student where they
+      were: the File tab, typed notes, and the File tab with `getUser()`
+      failing.
+  - **Leak counters:** `nonLocalNotInterceptedByFetch` = 0 on every walk.
+    - /try: 5 `/api/try` requests intercepted, 0 Supabase.
+    - Flow: 165 Supabase requests faked, 2 generate calls intercepted, and the
+      topic in 0 of 577 URLs.
+  - Screenshots: `w20i_ig390_try_topic_open.png`,
+    `w20i_ig390_try_topic_building.png`, `upload_held-count500.png`.
+- **Live, after Ready:**
+  - `GET /api/health/ai` → **`{"ok":true}`**.
+  - `HEAD /try` and `/onboarding` → 200.
+  - **`/api/generate` and `/api/try` were not called.**
+  - IndexNow ran once and printed its URL list, which `scripts/indexnow.ts`
+    does only after `res.ok`. The status line (200 or 202) fell outside the
+    captured tail.
+- **Not rendered:**
+  - production;
+  - the /upload flow in si;
+  - onboarding at 320, where fr and pt put the sample at 856, as on main.
+
+### /api/generate topic live check
+
+- **Setup.**
+  - The `buildGenerateRequest` body was sent straight to Anthropic, never
+    through a route: a free first pack, streamed, 25 cards, claude-sonnet-4-6.
+  - Each batch opened with a 1-token haiku probe (200). Every run ended
+    `end_turn`.
+  - About 20 sonnet runs used the shared production key: 10 on pass 1, 3 on
+    pass 2 and 7 on the scoped wording.
+
+| WWI prompt | Alliance myth on a card | In a study step or concept |
+|---|---|---|
+| main | **3/3** | 3/3 |
+| pass 1: `TOPIC_TRUE_AS_WORDED` | 0/3 | **3/3** |
+| pass 2: + unscoped step line | 0/3 | 0/3, but a plan or timetable acts in 3/3 |
+| **shipped: "About the past"** | 0/3 | **1/3, hedged** |
+
+- **None of it is significant.**
+  - 3/3 against 0/3 is Fisher p = 0.1, and 3/3 against 1/3 is p = 0.4.
+  - 0/3 has an upper 95% bound of about 63%.
+  - **The timetable half survived every wording, main's included.** Each
+    shipped pack also has a card correcting the myth.
+- **Cost on WWI:**
+  - shipped: 3,726–3,876 output tokens, first card at 40–43 s;
+  - main: 3,241–3,610 tokens, 35–41 s;
+  - unscoped pass 2: 4,031–4,435 tokens, 44–46 s.
+- **The scoped wording outside history:**
+  - AP Chem: 25 cards, 37 s;
+  - Photosynthesis: 24 cards, 37 s;
+  - zh 化学: 22 cards, 42 s;
+  - ko 광합성: 25 cards, 55 s.
+  - None of the four asks who decided, and **AP Chem states Le Chatelier
+    correctly**.
+- **Factual flags.** Most predate w20.
+  - **AP Chem (pass 1): FAIL.**
+    - A catalyst "alters the position of equilibrium".
+    - Temperature changes K "via the entropy term" (it is ΔH°).
+    - "Increasing the total pressure" is said to shift the equilibrium, which
+      is false for an inert gas at constant volume.
+    - A temperature rise is listed as rate-only.
+  - **Photosynthesis:** green light is overstated ("reflected rather than
+    absorbed", the rate "drops sharply"), and scoped C4 lists O₂ among the
+    Calvin cycle's needs.
+  - **zh 化学: FAIL.**
+    - Ice is given only 范德华力.
+    - "同一族最外层电子数相同" holds only for 主族.
+    - pH 7 is called neutral without 常温.
+    - Neutralization is overgeneralised.
+  - **WWI:**
+    - Article 231 as "sole guilt" in 5 of 6 branch packs;
+    - "after Russia completed mobilisation" (it was not complete on 1 August);
+    - 1905 (Morocco) called a "Balkan crisis";
+    - the Schlieffen Plan "developed by the late 1800s" (the memorandum is
+      1905);
+    - "use it or lose it" credited to "what historians call";
+    - "a Austro-Serbian";
+    - scoped C14's Article 231 "ignored the roles of Austria-Hungary";
+    - a Russia–Serbia treaty invented in a main pack.
+    - Every pass-2 date checked is right.
+  - **Parser:** it silently dropped one malformed ko line
+    (`{"t":"t":"card",…}`), so 25 cards were emitted and 24 were shown.
+  - **Card counts:** **zh gave 22 of 25** on both prompts, and 3 of 6 branch
+    WWI packs gave 26.
+  - **Cards asking two things:** ko 6 of 24, zh 4, AP Chem 2.
+    `/api/generate` has only "Each card tests exactly ONE idea". /try's "One
+    question, one answer" is not there. Reported only, per the brief.
+
+### Review outcomes
+
+All three reviewers blocked. Every blocker was fixed and re-gated before
+landing.
+- **generate-topic-truth** (5725/0 as reviewed):
+  - (1) "Nowhere" was wrong: a plan or timetable acted in a step in 3/3.
+  - (2) The step line was never run outside WWI, and it banned "a system".
+  - (3) A leak into the notes user turn survived.
+  - All three were fixed (items 2–3), with a 7-pack re-run.
+  - The reviewer's own enumeration agrees: notes 3,648/3,648 identical, topic
+    4,256/4,256 differing only by the two sentences, /try 70/70.
+- **try-topic-copy** (5736/0):
+  - The negated-flag hole was fixed: 10/10 negation mutants and the 6 earlier
+    ones are killed.
+  - The reviewer rendered a production build at en390 and at en, ko, si, ja,
+    hi and de @320: topic wording in all four places, every button ≥44, no
+    overflow, one "No notes on you?".
+  - It found no notes word in any locale's new strings.
+- **onboarding-hardening** (5737/0 as reviewed):
+  - (1) File or notes during `getUser()` still auto-started, 1 call each; now
+    0.
+  - (2) Mutant R5, an early return in the catch, survived; it is now killed
+    among 22.
+  - The 10-locale fit at 390 reproduced exactly.
+  - Non-blocking:
+    - `settleCarriedTopic` settles before `setUsage`/`setPlan` land. That is
+      harmless, because `runGenerate` re-reads.
+    - An unknown plan string is unlimited in `quotaFor`. The server enforces
+      the quota.
+
+### Caveats
+
+- **The myth is not gone from paying topic packs.**
+  - The alliance half went from 3/3 to 0–1/3 at n = 3.
+  - The timetable half never moved.
+  - The added sentence costs a few seconds before the first card of a free
+    first pack.
+- **One idea per card:** `/api/generate` lacks /try's "one question, one
+  answer" wording, and about a quarter of ko topic cards ask two things.
+- **`forATopic`'s load scan stops at `.text`.** A `throw` on `missing` one
+  line below it would survive, and that is the crash item 4 exists to prevent.
+- **Locale check:** only en is regex-checked for "notes"; the other locales
+  get `notEqual`.
+- **`app/loading-wrapper.tsx` can loop.** Its `.catch` treats a `readPlan`
+  throw as signed out, so the page goes to /auth, which sends it straight
+  back. This lasts while the throw does, for example on a PostgREST 200 with a
+  non-array body. It predates w20.
+- **Also from before w20:**
+  - fr and pt at 320 put onboarding's sample below the fold;
+  - the nav chrome is under 44 (logo 38, language 30, "Log in" 34.8);
+  - topic mode says "notes" in contrasts (`uploadNudge`, `topicCaveat`,
+    `topicBack`).
+
+### Still open
+
+**Owner items** (carried forward, none done this session)
+
+1. **Anthropic auto-reload and a separate dev key with a spend cap.** w20's ~20
+   live sonnet runs used the shared production key.
+2. **Reminder deliverability.** Return now hinges on reminder mail landing.
+   - The Resend key is send-only, so `/api/health/email` cannot read bounces.
+     It needs a full-access key.
+   - It also needs Google Postmaster Tools for stydra.xyz and a dedicated
+     sending subdomain with a warm-up.
+3. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**.
+   Until it runs, every zero on demo_sample, signup_submitted, share_*,
+   first_study, return_visit and checkout_intent is an artifact.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
+   the first sale is collected and never paid out.
+5. **AD4 → `/try`.** /try now has a topic box that talks about the topic from
+   start to finish.
+6. **GitHub email for failed Actions runs** (Settings → Notifications →
+   Actions, "Only notify for failed workflows"). Without it, the AI alarm
+   fails silently.
+
+Closed, and not listed as open:
+- subscription 2483027, cancelled on 2026-08-30;
+- web push, whose keys derive from `CRON_SECRET`, so it is not an owner item.
+
+### Next candidates
+
+1. **Watch from about 09:43 UTC.**
+   - Do /try visitors use the topic box?
+   - Do onboarding's topic packs get studied (`card_progress.review_count >
+     0`)?
+   - Does anyone return?
+   - Read-only SQL, hashed ids.
+2. **Does `TOPIC_TRUE_IN_STEPS` earn its seconds?** Run a larger WWI n against
+   main, or try a cheaper wording aimed at the timetable half.
+3. **Topic-pack correctness on science and zh**, each with a live check:
+   - the catalyst, ΔG° and inert-gas errors;
+   - 主族 and 常温;
+   - "sole guilt";
+   - the one-idea rule in `/api/generate`.
+4. **The parser's silent drop** (`lib/jsonl-stream.ts`, `lib/pack-shape.ts`)
+   and zh's 22-of-25 shortfall.
+5. **Small hardening:**
+   - the `loading-wrapper` loop;
+   - `forATopic`'s scan span;
+   - a per-locale "notes" check;
+   - nav chrome at 44;
+   - onboarding's fr/pt fit at 320.
+6. **Carried forward:**
+   - the rest of the sample-only surfaces;
+   - the notes-body and CSS rule-order guards;
+   - the CJK quiz tell;
+   - Sonnet 5's second try;
+   - /try's Sinhala latency.
