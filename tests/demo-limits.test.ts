@@ -105,9 +105,16 @@ test("the demo's two length rules are written once", () => {
   // second source for the same value, which is a new way for the page to
   // measure one string and post another — a paste the route then answers 400
   // for, on the screen the advert paid for.
+  //
+  // PREMISE CHANGED (w19): the body is no longer always the notes. A visitor
+  // with no notes can ask for a topic instead, and the press then sends
+  // `{ topic }` — so `body:` now opens on the choice between the two, and the
+  // notes' side of it is what this still pins. The rule is the same rule: when
+  // the notes are sent, they are the text that was checked. The topic side has
+  // its own pins in tests/try-topic.test.ts.
   assert.match(
     page,
-    new RegExp(`body: JSON\\.stringify\\(\\{ notes: ${checked[1]},`),
+    new RegExp(String.raw`body: [^,\n]*?JSON\.stringify\(\{ notes: ${checked[1]},`),
     "the page checks one text and sends another",
   );
   for (const [name, code] of [["route", route], ["page", page]] as const) {

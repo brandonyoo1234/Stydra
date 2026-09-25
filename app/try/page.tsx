@@ -85,6 +85,10 @@ import {
   TRY_MAX_CHARS,
   type DemoNotice,
 } from "@/lib/demo-limits";
+// The browser's half of the topic rule, from the module the route's
+// `checkTopic` reads too: the box refuses what the route would, on one number.
+import { TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
+import { isSubmitEnter } from "@/lib/keyboard";
 import { prefersReducedMotion, scrollBehavior } from "@/lib/reduced-motion";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { downscalePhoto } from "@/lib/photo-downscale";
@@ -599,6 +603,28 @@ export default function TryPage() {
    */
   const [spent, setSpent] = useState<null | "mount" | "press">(null);
   /**
+   * The topic path: whether the box is asking for a topic instead of notes, and
+   * the topic.
+   *
+   * Most of the visitors an ad sends have no notes in their pocket. Until this,
+   * what they could do here was photograph a page they did not have or watch
+   * our sample, and neither is their subject. /upload has taken a topic for a
+   * signed-in student since w17; this is the same offer, made to the stranger
+   * the demo exists for.
+   *
+   * Its own state and never `notes`. The notes are what lib/pending-notes.ts
+   * carries through signup to /upload's paste box, and a topic written there
+   * would land a new account on /upload holding "Photosynthesis" as their
+   * lecture. The topic is kept for this visit only.
+   *
+   * `topicOpen` is a mode rather than a guess made from what is typed: which
+   * of the two the press sends is the visitor's choice, said by the control
+   * they pressed, and the notes they typed before switching stay where they
+   * were for the way back.
+   */
+  const [topicOpen, setTopicOpen] = useState(false);
+  const [topic, setTopic] = useState("");
+  /**
    * The photo path: whether a page is being read right now, and whether the
    * reading stopped at the model's ceiling.
    *
@@ -677,6 +703,19 @@ export default function TryPage() {
    */
   const askRef = useRef<HTMLDivElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
+  /**
+   * The demo's own button, for the topic box's Enter key.
+   *
+   * Enter runs `generate` only when the button could be pressed, so it does
+   * exactly what the button would and nothing the button wouldn't: a disabled
+   * button is no press, and when the slot holds MoreCta or SpentCta instead
+   * there is no button and the ref is empty. Every rule about when the demo
+   * may run — a refusal just landed, a photo being read, a pack already on
+   * screen for a stranger — is written once, on the button, and read from it.
+   * It reads `disabled` rather than forwarding a `click()`, which
+   * tests/file-picker.test.ts refuses from anything but a button.
+   */
+  const pressRef = useRef<HTMLButtonElement>(null);
   /**
    * The sample notes this visitor was actually shown — their locale's, once the
    * button has fetched them. Held rather than derived because the box is
@@ -1290,7 +1329,17 @@ export default function TryPage() {
     // Put back, so the box, the live hint under it and this run are all
     // talking about the same text. A no-op when they already were.
     if (typed !== notes) setNotes(typed);
-    if (demoTooShort(typed)) {
+    /**
+     * The topic this press is for, or null when it is for the notes.
+     *
+     * Neither of the two notes rules below applies to a topic. The length rule
+     * counts material, and a topic is two to two hundred characters by design
+     * — the button is disabled until `topicFits` says so. The sample check
+     * compares the box against our photosynthesis paragraph, and the box is not
+     * what is being sent.
+     */
+    const asked = topicOpen ? topic.trim() : null;
+    if (asked === null && demoTooShort(typed)) {
       // The number, not "a bit more". `growth.try.tooShort` still exists and is
       // still what /api/try's demo_too_short translates to — that path is for a
       // caller who didn't come through this page, and has no count to quote.
@@ -1310,7 +1359,7 @@ export default function TryPage() {
     // The sample never reaches the route — see `runSample`. Decided after the
     // length rule, which the sample passes, and before the clears below, which
     // are for a run about to replace what is on screen with a real pack.
-    if (isSampleNotes(typed, pastedSample.current)) {
+    if (asked === null && isSampleNotes(typed, pastedSample.current)) {
       await runSample();
       return;
     }
@@ -1393,7 +1442,11 @@ export default function TryPage() {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes: typed, language: locale }),
+        // One field or the other, never both: /api/try refuses a body that
+        // carries both, before any cap moves. The notes stay in the box while
+        // a topic is asked for, which is why this reads the mode and not
+        // what happens to be typed.
+        body: asked === null ? JSON.stringify({ notes: typed, language: locale }) : JSON.stringify({ topic: asked, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
 
       if (!res.ok) {
@@ -1962,6 +2015,54 @@ export default function TryPage() {
         </div>
 
         <div className="mt-5">
+          {/* The topic, in the notes' place. One line, because a topic is a
+              few words, and `text-base` because iOS zooms the page onto any
+              field under 16px the moment it takes focus. The caveat is the
+              one /upload shows under the same box: the cards come from
+              general knowledge, and a stranger should read that before
+              deciding what the product can do with their own class. */}
+          {topicOpen ? (
+            <>
+              <label
+                htmlFor="try-topic"
+                className="block mb-2 text-sm font-medium"
+                style={{ color: S.accent }}
+              >
+                {t("uploads.topicLabel")}
+              </label>
+              <input
+                id="try-topic"
+                type="text"
+                value={topic}
+                onChange={(e) => {
+                  setTopic(e.target.value);
+                  // The same rule as the notes box: a verdict on what was
+                  // typed goes with the typing, and a cap or an outage stays.
+                  setError(noticeSurvivingEdit);
+                }}
+                onKeyDown={(e) => {
+                  const press = pressRef.current;
+                  if (isSubmitEnter(e) && press && !press.disabled) void generate();
+                }}
+                maxLength={TOPIC_MAX_CHARS}
+                enterKeyHint="go"
+                autoComplete="off"
+                disabled={streaming}
+                placeholder={t("uploads.topicPlaceholder")}
+                aria-describedby="try-topic-caveat"
+                className="min-h-11 w-full rounded-lg px-4 py-2.5 text-base outline-none transition-colors disabled:opacity-60"
+                style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
+              />
+              <p
+                id="try-topic-caveat"
+                className="mt-2 max-w-[var(--measure)] text-xs leading-relaxed"
+                style={{ color: S.muted }}
+              >
+                {t("uploads.topicCaveat")}
+              </p>
+            </>
+          ) : (
+          <>
           <label
             htmlFor="try-notes"
             className="block mb-2 text-sm font-medium"
@@ -2047,6 +2148,8 @@ export default function TryPage() {
               of the page, photographed again. It survives until the next
               press, which is when it stops being true. */}
           {photoTruncated && <PartialAnswer />}
+          </>
+          )}
           {/* Both buttons before any prose. Measured in a 375-wide webview the
               trust line above them was 53px of the ~600 the visitor can see,
               and it spent that height pushing the one button the advert paid
@@ -2079,6 +2182,7 @@ export default function TryPage() {
             ) : (
             <button
               onClick={() => void generate()}
+              ref={pressRef}
               /* `mounted` is the whole of it — see the value above. The empty
                  box is still refused, by the same rule and the same read of
                  `notes`; it is refused from the moment React can read the box
@@ -2086,7 +2190,11 @@ export default function TryPage() {
                  nothing has run yet rather than because the box is. */
               /* `justRefused` is the live refusal, above; the mount case never
                  reaches this button at all, having replaced it. */
-              disabled={streaming || reading || justRefused || (mounted && notes.trim().length === 0)}
+              /* A topic is held to the route's own rule, `topicFits`, rather
+                 than to "not empty": one character is a press the route would
+                 answer with topic_length, and the button is where that is
+                 said without a round trip. */
+              disabled={streaming || reading || justRefused || (mounted && (topicOpen ? !topicFits(topic) : notes.trim().length === 0))}
               /* `min-h-11` because `py-3 text-sm` is not the 46px it adds up
                  to. `.btn-glow` sets `line-height: 1.2` outside any layer in
                  globals.css, which beats the 20px Tailwind pairs with
@@ -2099,6 +2207,48 @@ export default function TryPage() {
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
+            )}
+            {/* The way to the topic, and back. Straight under the primary
+                rather than between it and the box: a visitor with no notes is
+                looking at a greyed-out button, and the line under it is where
+                they look next — and the primary itself does not move down a
+                pixel on the screen the advert paid for. Link-styled, the way
+                /upload offers the same thing, in a real 44px box because this
+                is the paid path (tests/tap-target.test.ts).
+
+                The offer goes where the photo button goes, for the same
+                reasons: once a stranger's pack is on screen their one demo is
+                spent, and a spent demo has no press left to ask a topic for.
+                The way back is always there — it is how the notes they typed
+                before switching come back. */}
+            {topicOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTopicOpen(false);
+                  setError(noticeSurvivingEdit);
+                }}
+                disabled={streaming}
+                className="mt-1 flex min-h-11 items-center text-left text-sm underline underline-offset-4 disabled:opacity-60 disabled:cursor-not-allowed"
+                style={{ color: S.primary }}
+              >
+                {t("uploads.topicBack")}
+              </button>
+            ) : (
+              !realPackOnScreen && !spentSlot && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopicOpen(true);
+                    setError(noticeSurvivingEdit);
+                  }}
+                  disabled={streaming || reading}
+                  className="mt-1 flex min-h-11 items-center text-left text-sm underline underline-offset-4 disabled:opacity-60 disabled:cursor-not-allowed"
+                  style={{ color: S.primary }}
+                >
+                  {t("uploads.topicHint")}
+                </button>
+              )
             )}
             {/* A button under the one it stands in for, where the 12px link in
                 the label row used to be. Most of the visitors an ad sends have
@@ -2141,6 +2291,12 @@ export default function TryPage() {
                 established cannot happen. The sample below stays: it costs
                 nothing, touches no cap, and is the only thing on this page a
                 returning visitor can still watch work. */}
+            {/* Neither while a topic is being asked for. Both fill the notes
+                box, which is not on the screen then: a photo read into it
+                would vanish behind the topic, and the sample would run our
+                paragraph under a box still holding the visitor's subject. */}
+            {!topicOpen && (
+            <>
             {!realPackOnScreen && !spentSlot && (
               <>
                 <input
@@ -2195,6 +2351,8 @@ export default function TryPage() {
               >
                 {t("growth.try.sampleCta")}
               </button>
+            )}
+            </>
             )}
             {/* Before the press, not after it — see UploadNudge. Gone once
                 there are cards on screen, where the copy under the pack says
@@ -2273,7 +2431,13 @@ export default function TryPage() {
                    browser refused to hold them gets the plain signup it always
                    got: /upload with an empty form and a notice about notes
                    that aren't there is worse than no promise at all. */
-                href={accountId ? "/upload" : carry(draftStashed ? DRAFT_SIGNUP : signupPath())}
+                /* Not after a topic press. The draft is whatever sits in the
+                   notes box, and a visitor who just asked for a topic is not
+                   holding notes: DRAFT_SIGNUP would land them on /upload
+                   under a notice that their notes came with them, above text
+                   they had set aside or never typed. The plain signup
+                   promises nothing it cannot keep. */
+                href={accountId ? "/upload" : carry(!topicOpen && draftStashed ? DRAFT_SIGNUP : signupPath())}
                 /* The same target as the primary button above it. At px-5
                    py-2 this was 35px tall, under the 44px a thumb is aimed
                    at, and it is the only way forward on the screen a refused

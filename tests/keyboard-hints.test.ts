@@ -85,6 +85,8 @@ const FIELDS: Record<string, Kind> = {
   // The same question asked one screen earlier, on onboarding's second step,
   // for the same phrase; Enter sends it to /upload, which builds the pack.
   "onboarding-topic": "prose",
+  // The same question on /try, for a visitor with no notes and no account.
+  "try-topic": "prose",
   "notes-transcript": "prose",
   "pack.recallAnswerLabel": "prose",
   "common.packTitle": "prose",              // /upload and /pack

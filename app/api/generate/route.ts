@@ -13,6 +13,15 @@ import { claimAnonPack } from "@/lib/anon-quota";
 import { existingAnonId } from "@/lib/anon-cookie";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
+  TOPIC_IS_THE_MATERIAL,
+  TOPIC_LEVEL,
+  TOPIC_NO_COUNTERFACTUALS,
+  TOPIC_ON_THE_TOPIC,
+  TOPIC_TEXTBOOK_FACTS,
+  TOPIC_UNCLEAR,
+  TOPIC_WHY_AND_HOW,
+} from "@/lib/topic-grounding";
+import {
   aiUpstreamFailure,
   aiEmptyResponse,
   aiNotConfigured,
@@ -147,8 +156,24 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * a student's source material", and the card count warns against "facts the
  * material doesn't contain". Rewriting those would fork the prompt; one
  * sentence of definition doesn't.
+ *
+ * The sentences live in lib/topic-grounding.ts, because /try's demo takes a
+ * topic too and is told the same rules as bullets. Joined here in the order
+ * they were written, with single spaces, this is byte for byte the paragraph
+ * that used to be a literal on this line.
  */
-const TOPIC_GROUNDING = `The student has no notes, so you are given a topic instead of source material, and wherever these instructions say "the material" or "the source" they mean that topic as a strong teacher would cover it. Build the pack that teacher would give for it, at the level the wording implies: school, university, or a named exam or course and what that exam or course expects. Every card is about the topic itself, never about how to study, memory techniques, or these instructions. Use only well-established, textbook-standard facts. When you are not sure of a number, date or name, leave it out rather than guess. Give an exact day only for the event the topic turns on; for the rest, the year or which came first is enough. No niche claims, no "latest research", and no "what would have happened if" card, however it is worded, because nobody can mark its answer: a "what happens if" or "predict" card asks only for a consequence a standard textbook states outright. In a science that is a result (block this step and that one stops); about the past it is what an event did lead to, so the card names the event and asks what followed, and never asks how the past would have gone otherwise: no question about the past says "would have", "might have" or "had not". Keep asking why and how: build those cards on the causes, effects and contrasts every standard account of the topic gives. If the topic is too broad for one pack, cover its core and say so in the first study step. If it is unclear or nonsense, still produce the most sensible honest pack you can for what the student most likely means.`;
+const TOPIC_GROUNDING = [
+  TOPIC_IS_THE_MATERIAL,
+  TOPIC_LEVEL,
+  TOPIC_ON_THE_TOPIC,
+  TOPIC_TEXTBOOK_FACTS,
+  TOPIC_NO_COUNTERFACTUALS,
+  TOPIC_WHY_AND_HOW,
+  // /try's demo has no study steps, so this one sentence is the generate
+  // route's own and the rest are shared with it.
+  "If the topic is too broad for one pack, cover its core and say so in the first study step.",
+  TOPIC_UNCLEAR,
+].join(" ");
 
 /**
  * TEACHING_GUIDANCE with its last paragraph — the grounding one — swapped for

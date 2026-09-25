@@ -53,6 +53,16 @@ import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
 import { adminClient } from "@/lib/supabase-admin";
 import { TRY_MAX_CHARS, demoExcerpt, demoTooShort } from "@/lib/demo-limits";
+import { checkTopic } from "@/lib/input-limits";
+import {
+  TOPIC_IS_THE_MATERIAL,
+  TOPIC_LEVEL,
+  TOPIC_NO_COUNTERFACTUALS,
+  TOPIC_ON_THE_TOPIC,
+  TOPIC_TEXTBOOK_FACTS,
+  TOPIC_UNCLEAR,
+  TOPIC_WHY_AND_HOW,
+} from "@/lib/topic-grounding";
 import { relayTextDeltas } from "@/lib/sse-relay";
 import { logAnthropicUsage } from "@/lib/ai-usage";
 import { STOPPED_LINE, isKeptItem } from "@/lib/pack-stream";
@@ -78,6 +88,139 @@ Emit in EXACTLY this order:
 2. Then 6 of: {"t":"card","question":"A single specific retrieval question?","answer":"A tight correct answer."}
 
 Do not pretty-print. Start streaming immediately with the title line.`;
+
+/**
+ * The three lines of DEMO_SYSTEM that are about pasted notes, by how each one
+ * starts: the `[...]` excerpt line, the grounding line ("Add no outside
+ * facts"), and what to do with thin material.
+ *
+ * A visitor who typed a topic has no notes, and the grounding line would tell
+ * the model to build six cards out of the few words it was given. So a topic
+ * press swaps exactly these three for DEMO_TOPIC_RULES and keeps every other
+ * line of the prompt word for word. The card quality bar, the language pin and
+ * the stream contract are the same for both, because it is the same demo.
+ */
+const NOTES_ONLY_LINES = [
+  "- A long document arrives as an excerpt:",
+  "- Every answer, and any reason you add to it,",
+  "- If the material is short, thin or off-topic,",
+];
+
+/**
+ * What a topic press is told in their place: /api/generate's topic rules, read
+ * from lib/topic-grounding.ts so the two routes cannot drift apart on them.
+ * Every sentence but one is shared. /api/generate names a broad topic's core
+ * "in the first study step", and a demo has no study steps, so the last bullet
+ * says it for six cards.
+ *
+ * The first bullet also says what "the material" means from here on. That is
+ * what keeps the lines around this block true without rewriting them: "the
+ * student's source material", "the WHOLE material" and "the language the
+ * source material is written in" all now mean the topic.
+ */
+const DEMO_TOPIC_RULES = [
+  `- ${TOPIC_IS_THE_MATERIAL} ${TOPIC_LEVEL}`,
+  `- ${TOPIC_TEXTBOOK_FACTS}`,
+  `- ${TOPIC_ON_THE_TOPIC}`,
+  `- ${TOPIC_NO_COUNTERFACTUALS} ${TOPIC_WHY_AND_HOW}`,
+  `- If the topic is too broad for six cards, cover its core. ${TOPIC_UNCLEAR}`,
+];
+
+/**
+ * DEMO_SYSTEM with its three notes-only lines swapped for the topic rules.
+ *
+ * Built once at load, and it throws if the three lines are not where it
+ * expects them. An edit that rewords one of them would otherwise leave the
+ * grounding line in the topic prompt, asking for a pack with nothing in it, and
+ * nothing would say so. This way every test that imports the route fails
+ * instead.
+ */
+function forATopic(system: string): string {
+  const lines = system.split("\n");
+  const at = lines.findIndex((line) => line.startsWith(NOTES_ONLY_LINES[0]));
+  if (at < 0 || NOTES_ONLY_LINES.some((start, i) => !lines[at + i]?.startsWith(start))) {
+    throw new Error("DEMO_SYSTEM's notes-only lines moved, so the topic prompt can't be built from it");
+  }
+  return [
+    ...lines.slice(0, at),
+    ...DEMO_TOPIC_RULES,
+    ...lines.slice(at + NOTES_ONLY_LINES.length),
+  ].join("\n");
+}
+
+const DEMO_TOPIC_SYSTEM = forATopic(DEMO_SYSTEM);
+
+/**
+ * What a demo is built from. The notes are given as the route hands them to
+ * the model, which is after `demoExcerpt`; a topic is given trimmed. Never
+ * both: the route has refused that before it gets here.
+ */
+export type TryInput =
+  | { notes: string; topic?: undefined; language: unknown }
+  | { topic: string; notes?: undefined; language: unknown };
+
+/**
+ * The request body /api/try sends to the provider, as the exact string.
+ *
+ * It is a pure function for the same reason `buildGenerateRequest` is: the
+ * tests read the bytes production sends without standing up the route, and
+ * the live quality check sends this body rather than a copy of the prompt.
+ *
+ * A topic changes two things and nothing else. The three notes-only lines of
+ * the system prompt are swapped, and the user turn says the student has no
+ * notes, the way /api/generate's topic turn does. The model, the budget, the
+ * stream, the language instruction and the six-card contract are the same as
+ * a notes press. The topic reaches the model as typed, with no escaping the
+ * notes path doesn't have either.
+ */
+export function buildTryRequest(input: TryInput): string {
+  const { language } = input;
+  const langInstruction = languageInstruction(language);
+  return JSON.stringify({
+    model: AI_GENERATE_MODEL,
+    // Capped because `language` comes from an anonymous body: uncapped, 'si'
+    // allows 5,070 tokens (~$0.10 a demo with the heaviest input the excerpt
+    // lets through, ~$51/day at 500). A real six-card Sinhala demo measured
+    // 1,015 tokens on the sample notes and 1,456 on a 7,500-character
+    // English lecture (2026-09-25), so 3,000 is 2x headroom over the longer
+    // and bounds the ceiling at ~$0.07. Only si and hi are affected.
+    max_tokens: Math.min(outputTokens(1300, language), 3000),
+    stream: true,
+    system: [
+      {
+        type: "text",
+        // Written out twice rather than chosen into a variable first, so both
+        // forms show the order: the language requirement comes last in each.
+        text: input.topic === undefined
+          ? `${DEMO_SYSTEM}${langInstruction ? `\n\n${langInstruction}` : ""}`
+          : `${DEMO_TOPIC_SYSTEM}${langInstruction ? `\n\n${langInstruction}` : ""}`,
+        // Inert, and kept anyway. DEMO_SYSTEM is 2,091 characters, which
+        // the provider counts as 519 tokens, and 609 with a language
+        // instruction appended (measured 2026-09-24), against a
+        // 1,024-token minimum cacheable prefix, so there is no entry here
+        // to read. Unlike /api/generate's block, which a non-English pack
+        // now takes past the line, this one is not close to it. It is left
+        // in place because a marker on a prompt too short to cache costs
+        // nothing, and because the prompt is the thing likely to grow.
+        // What nobody should do is budget a saving from it: `cache_read`
+        // on this route's `[usage]` line is what would show one, and see
+        // lib/ai-usage.ts for why that field is on the line at all.
+        cache_control: { type: "ephemeral" },
+      },
+    ],
+    messages: [
+      input.topic === undefined
+        ? {
+            role: "user",
+            content: `Build the demo study pack from this source material.\n\nSOURCE MATERIAL:\n${input.notes}`,
+          }
+        : {
+            role: "user",
+            content: `Build the demo study pack for this topic.\n\nThe student has no notes; they are studying this topic.\n\nTOPIC:\n${input.topic}`,
+          },
+    ],
+  });
+}
 
 /**
  * The most bytes a demo request may declare before it is read at all.
@@ -212,30 +355,50 @@ export async function POST(request: Request) {
       { status: 413 },
     );
   }
-  let notes: string;
-  let language: unknown;
+  let input: TryInput;
   try {
     const body = await request.json();
     const raw = body?.notes;
-    if (typeof raw !== "string" || raw.trim().length === 0) {
+    const topic = body?.topic;
+    // Notes or a topic, under the rule /api/generate holds: a body carrying
+    // both is refused, not picked from, before a demo is spent on it. The page
+    // never sends both, so only a script meets this, and it is a 400 like
+    // every other body this route won't build from. A body with neither falls
+    // through to the notes check, which already says there was nothing to read.
+    if (raw !== undefined && topic !== undefined) {
       return Response.json(
-        { error: "Paste some notes first.", code: "demo_empty" },
+        { error: "Send notes or a topic, not both.", code: "bad_request" },
         { status: 400 },
       );
     }
-    if (demoTooShort(raw)) {
-      return Response.json(
-        { error: "Add a bit more material — a paragraph or two works best.", code: "demo_too_short" },
-        { status: 400 },
-      );
+    if (topic !== undefined) {
+      // The signed-in route's own check, so a topic /try takes is a topic
+      // /upload takes: 2 to 200 characters once trimmed, refused with
+      // `topic_length` and both bounds. There is no excerpt, because the
+      // ceiling is 200 characters.
+      const unfit = checkTopic(topic);
+      if (unfit) return unfit;
+      input = { topic: String(topic).trim(), language: body?.language };
+    } else {
+      if (typeof raw !== "string" || raw.trim().length === 0) {
+        return Response.json(
+          { error: "Paste some notes first.", code: "demo_empty" },
+          { status: 400 },
+        );
+      }
+      if (demoTooShort(raw)) {
+        return Response.json(
+          { error: "Add a bit more material — a paragraph or two works best.", code: "demo_too_short" },
+          { status: 400 },
+        );
+      }
+      // Not `raw.slice(0, TRY_MAX_CHARS)`: a head-only cut made the prompt's
+      // "spread the cards across the WHOLE material" a lie about the input, and
+      // the visitor read the result as the product ignoring their material. See
+      // demoExcerpt in lib/demo-limits.ts, and the [...] line in DEMO_SYSTEM
+      // above, which is what stops the model narrating across the gap.
+      input = { notes: demoExcerpt(raw), language: body?.language };
     }
-    // Not `raw.slice(0, TRY_MAX_CHARS)`: a head-only cut made the prompt's
-    // "spread the cards across the WHOLE material" a lie about the input, and
-    // the visitor read the result as the product ignoring their material. See
-    // demoExcerpt in lib/demo-limits.ts, and the [...] line in DEMO_SYSTEM
-    // above, which is what stops the model narrating across the gap.
-    notes = demoExcerpt(raw);
-    language = body?.language;
   } catch {
     return Response.json(
       { error: "Paste some notes first.", code: "demo_empty" },
@@ -261,8 +424,6 @@ export async function POST(request: Request) {
   }
 
   try {
-    const langInstruction = languageInstruction(language);
-
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
       await refundDemo(claim.attemptId);
@@ -280,41 +441,7 @@ export async function POST(request: Request) {
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({
-        model: AI_GENERATE_MODEL,
-        // Capped because `language` comes from an anonymous body: uncapped, 'si'
-        // allows 5,070 tokens (~$0.10 a demo with the heaviest input the excerpt
-        // lets through, ~$51/day at 500). A real six-card Sinhala demo measured
-        // 1,015 tokens on the sample notes and 1,456 on a 7,500-character
-        // English lecture (2026-09-25), so 3,000 is 2x headroom over the longer
-        // and bounds the ceiling at ~$0.07. Only si and hi are affected.
-        max_tokens: Math.min(outputTokens(1300, language), 3000),
-        stream: true,
-        system: [
-          {
-            type: "text",
-            text: `${DEMO_SYSTEM}${langInstruction ? `\n\n${langInstruction}` : ""}`,
-            // Inert, and kept anyway. DEMO_SYSTEM is 2,091 characters, which
-            // the provider counts as 519 tokens, and 609 with a language
-            // instruction appended (measured 2026-09-24), against a
-            // 1,024-token minimum cacheable prefix, so there is no entry here
-            // to read. Unlike /api/generate's block, which a non-English pack
-            // now takes past the line, this one is not close to it. It is left
-            // in place because a marker on a prompt too short to cache costs
-            // nothing, and because the prompt is the thing likely to grow.
-            // What nobody should do is budget a saving from it: `cache_read`
-            // on this route's `[usage]` line is what would show one, and see
-            // lib/ai-usage.ts for why that field is on the line at all.
-            cache_control: { type: "ephemeral" },
-          },
-        ],
-        messages: [
-          {
-            role: "user",
-            content: `Build the demo study pack from this source material.\n\nSOURCE MATERIAL:\n${notes}`,
-          },
-        ],
-      }),
+      body: buildTryRequest(input),
       // Always streams, so the deadline only has to cover reaching the model.
       // A visitor who has waited 45 seconds on a public demo without seeing a
       // single character has already left; the refund below is the point.
