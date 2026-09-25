@@ -162,10 +162,12 @@ export const FIRST_PACK_TERMS =
  * Packs a month. Counted from api_usage (generations), NOT from current pack
  * count — so deleting packs can't reset it. `Infinity` here does not mean no
  * ceiling: Pro and Max are bounded by the fair-use caps instead. For packs
- * those are set by hand in lib/rate-limit.ts (`LIMITS.generate.paidPerMonth`,
- * 70 and 150) rather than scaled by FAIR_USE_HEADROOM below, because the
- * scaled 30 was low enough that a real student could reach it while being told
- * "no pack limit". tests/fair-use-vs-plan.test.ts keeps Pro at two a day.
+ * those are set by hand in lib/rate-limit.ts (`LIMITS.generate.paidPerMonth`)
+ * rather than scaled by FAIR_USE_HEADROOM below, because the scaled 30 was low
+ * enough that a real student could reach it while being told "no pack limit".
+ * tests/fair-use-vs-plan.test.ts keeps Pro at two a day. The comment there says
+ * what a subscriber at that ceiling costs, which is under the first payment in
+ * English and over it in every other language.
  */
 export const PLAN_PACK_QUOTA: Record<string, number> = {
   free: 3,

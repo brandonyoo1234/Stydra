@@ -90,14 +90,19 @@ built a pack never came back, and only 12 accounts in this product's life have
 seen a price at all.
 
 **Max at $39.99 is not aesthetic.** If one account hit every route's fair-use
-cap in the same month, English content, Max's model spend would be about $84
-and Pro's about $30. Sinhala/Hindi packs or chat at its absolute ceiling would
-push that higher. After Lemon Squeezy's 5% + $0.50, Max nets $37.49 and Pro
-$18.49. So both plans are underwater only at a ceiling that no account has come
-within a fraction of, and the earlier $36.40 counted only the three routes that
-were cut (grade, chat, extract). Revisit when the first Max subscriber pays, or
-when any account passes 50% of two route caps in one month. The one-line lever
-then is `FAIR_USE_HEADROOM.max = 4` in `lib/plan.ts` (Max ceiling about $42).
+cap in the same month, English content, Max's model spend would be about $96
+and Pro's about $38. (It was $84 and $30 until w24 raised the pack ceilings to
+70 and 140 so that "no pack limit" holds for a student; see 8d.) Non-English
+packs or chat at its absolute ceiling would push that higher. After Lemon
+Squeezy's 5% + $0.50, Max nets $37.49 and Pro $18.49. So both plans are
+underwater only at a ceiling that no account has come within a fraction of,
+and the earlier $36.40 counted only the three routes that were cut (grade,
+chat, extract). Revisit when the first Max subscriber pays, or when any account
+passes 50% of two route caps in one month. The levers then are two, not one:
+`FAIR_USE_HEADROOM.max = 4` in `lib/plan.ts` halves every Max route except
+packs and YouTube, which set their own (Max ceiling about $61), and
+`LIMITS.generate.paidPerMonth` in `lib/rate-limit.ts` sets Max's packs — at 80,
+the lowest that stays above Pro's 70, the ceiling is about $50.
 
 **LAUNCH30 still applies**, so a first month is $13.99 for Pro and $27.99 for
 Max. Those are the figures the site prints and the figures the Meta pixel
@@ -357,14 +362,31 @@ cannot reply is worse than a personal one that can.
 button should point back to `https://stydra.xyz/?upgraded=1`. Dashboard-only; home already reads
 it.
 
-**8d. What a Sinhala subscriber costs.** Sinhala runs about 2.8 characters per
-token against English's 4, so the same pack costs 2.8× as much to generate. A
-Sinhala Pro subscriber at the 30-pack ceiling costs **$16.08** — which was
-*above* the old $7.09 of net revenue and is comfortably below the new $18.49.
-The price rise fixed this by accident; it is listed so that if you ever bring
-the price back down, you bring this back with it. The alternative, if you want
-it, is a shorter pack for non-Latin locales — cheaper output, not the same
-output cheaper, which is why I did not ship it blind.
+**8d. What a Sinhala subscriber costs — open, and yours to decide.** A pack
+written in Sinhala may run to 3.9× English's output before it is cut off, so
+the most expensive one costs about $0.54 against English's $0.19. w24 raised
+the pack ceiling from 30 a month to 70 on Pro and 140 on Max, so that "no pack
+limit" is true for a student who builds two packs a day. In English a
+subscriber at that ceiling still costs less than their first month pays. In
+other languages they can cost more:
+
+- A Sinhala Pro subscriber at the 70-pack ceiling costs **$37.76**, twice the
+  $18.49 a month nets. Max at 140 is $75.52 against $37.49.
+- German, Japanese, Korean and Hindi are over the net too. Spanish, French,
+  Portuguese and Chinese are over the $13.99 first payment and under the net.
+- At the old 30-pack ceiling Sinhala Pro was about $16, under the net. The
+  price rise had fixed this by accident; the higher ceiling undid it.
+
+Notes pasted in a dense script (Sinhala, Korean, Chinese) raise every one of
+those again on the input side, by about 15 cents a pack. No account has come
+near any ceiling, so this is tail risk, not spend. The choices: leave it and
+revisit when the first non-English subscriber pays; a shorter pack for dense
+scripts (capping output at 16,000 tokens takes Sinhala Pro to about $21.80,
+still over the net, and is a shorter pack rather than the same pack cheaper,
+which is why I have not shipped it blind); or a locale-aware price, which is a
+Lemon Squeezy variant and yours to make. Lowering the ceiling is not on the
+list: under 60 packs a month, "no pack limit" stops being true. The full table
+is the comment on `LIMITS.generate` in `lib/rate-limit.ts`.
 
 **8e. A classroom tier, when a teacher says yes.** $1M ARR is 926 classrooms at
 $90/month against 4,169 individuals, and the allowable CAC per classroom is

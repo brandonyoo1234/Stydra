@@ -125,16 +125,46 @@ export const LIMITS: Record<RouteName, Limit> = {
   // sentence on the pricing page true, and tests/fair-use-vs-plan.test.ts holds
   // Pro at 60 or more: two packs every day of the month, every month.
   //
-  // How high it can go is the cost test in the same file. A pack at its worst
-  // is MAX_NOTES_CHARS (80k characters, about 20k tokens) plus a 2k-token
-  // system prompt in at $3/M, and 8000 tokens out at $15/M:
-  //   ((20,000 + 2,000) × $3 + 8,000 × $15) / 1,000,000 = $0.186 a pack.
-  // Pro's first, discounted month pays $13.99: 70 × 0.186 = $13.02 passes and
-  // 80 would be $14.88. Max's pays $27.99: 150 × 0.186 = $27.90 passes and 160
-  // would be $29.76. These are the largest multiples of ten under each, so Pro
-  // is about 2.3 packs a day and Max 5. (75 would squeeze under Pro's by four
-  // cents, which is a rounding error, not a margin.)
-  generate: { perMinute: 4, perMonth: 10, paidPerMonth: { pro: 70, max: 150 } },
+  // How high it can go is the cost test in the same file, and that test is
+  // about English only. An English pack at its worst is MAX_NOTES_CHARS of
+  // English notes (80k characters at the measured 3.67 a token, 21.8k tokens)
+  // plus a 2k-token allowance for the prompt in at $3/M, and 8000 tokens out at
+  // $15/M:
+  //   ((21,798 + 2,000) × $3 + 8,000 × $15) / 1,000,000 = $0.191 a pack.
+  // Pro's first, discounted month pays $13.99: 70 packs is $13.40 and 80 would
+  // be $15.31. Max's pays $27.99: 140 is $26.80 and 150 would be $28.71. These
+  // are the largest multiples of ten under each, so Pro is about 2.3 packs a
+  // day and Max 4.7.
+  //
+  // In any other language a subscriber at the ceiling can cost more than their
+  // first month pays, and no ceiling of 60 or more fixes that. The route asks
+  // for up to outputTokens(8000, language), which lets a pack in a denser
+  // script run longer before it is cut off. With the notes still English:
+  //
+  //   pack written in   worst pack   Pro at 70   Max at 140
+  //   en                $0.191       $13.40      $26.80
+  //   es fr pt zh       $0.251       $17.60      $35.20
+  //   de ja             $0.287       $20.12      $40.24
+  //   ko                $0.335       $23.48      $46.96
+  //   hi                $0.419       $29.36      $58.72
+  //   si                $0.539       $37.76      $75.52
+  //
+  // Only English is under the first payments. Against a steady month net of
+  // Lemon Squeezy's 5% + 50¢ ($18.49 and $37.49), es, fr, pt and zh are under
+  // too; de, ja, ko, hi and si are not. Sinhala at the old ceiling of 30 was
+  // $16.18, under that net, and at 70 it is twice it. Notes pasted in a dense
+  // script make every row worse again, in any output language: 80k characters
+  // of Korean, Chinese or Sinhala is roughly 70k tokens rather than 22k, about
+  // 15 cents more a pack (estimated from lib/demo-packs, not measured on real
+  // notes).
+  //
+  // Whether that is acceptable is a pricing decision, not a number this file
+  // can pick: .claude/million/OWNER-DO-THIS.md item 8d. The options are a
+  // locale-aware price, a shorter pack for dense scripts (ECONOMICS #7 caps the
+  // output at 16,000 tokens, which still leaves Sinhala Pro at about $21.80),
+  // or tail risk no account has come near. tests/fair-use-vs-plan.test.ts
+  // recomputes the table from these numbers and fails when it drifts.
+  generate: { perMinute: 4, perMonth: 10, paidPerMonth: { pro: 70, max: 140 } },
   podcast: { perMinute: 3, perMonth: 30 }, // now free browser voice — only Haiku script cost
   solve: { perMinute: 4, perMonth: 40 }, // photo solver (Haiku vision)
   // Vision extraction: photos of notes and scanned PDFs. Only charged when the

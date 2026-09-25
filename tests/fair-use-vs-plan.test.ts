@@ -41,6 +41,8 @@ import {
 } from "../lib/plan";
 import { firstPaymentUsd } from "../lib/checkout";
 import { MAX_NOTES_CHARS } from "../lib/notes-limits";
+import { outputTokens } from "../lib/i18n/content-language";
+import { LOCALES, type Locale } from "../lib/i18n/config";
 import en from "../lib/i18n/dictionaries/en";
 
 /** The routes that also carry a per-plan quota, and which table it is. */
@@ -51,6 +53,8 @@ const QUOTAS: Partial<Record<RouteName, Record<string, number>>> = {
 };
 
 const routes = Object.keys(LIMITS) as RouteName[];
+
+const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 
 /** What the plan is advertised, or Infinity where no table names the route. */
 function sold(route: RouteName, plan: Plan): number {
@@ -179,8 +183,9 @@ test("only routes with a stated reason set their paid ceilings by hand", () => {
   //   somebody else's plan rather than our margin.
   // - generate is sold as "no pack limit" on Pro and Max, and the scaled 30 a
   //   month was a ceiling a real student could reach while being told so. Its
-  //   override raises the ceiling to keep that sentence true, and the two pack
-  //   tests further down hold it between two a day and the first month's price.
+  //   override raises the ceiling to keep that sentence true, and the pack
+  //   tests further down hold it between two a day and, in English, the first
+  //   month's price.
   //
   // `extract` used to have one too. Its override held subscribers at 90/240
   // when the free base was cut to 10; the economics audit cut those to 30/80,
@@ -224,18 +229,119 @@ test("a plan sold with no pack limit can build two packs a day, every day", () =
   }
 });
 
-test("a subscriber at their pack ceiling costs less than their first month pays", () => {
-  // Packs run on Sonnet 4.6 ($3 / $15 per million tokens): up to
-  // MAX_NOTES_CHARS of notes (~4 characters a token in English) plus the system
-  // prompt in, and 8000 tokens out. Voided attempts count toward this ceiling,
-  // so it is the most a subscriber can make us spend on packs in a month.
-  const worstPackUsd = ((MAX_NOTES_CHARS / 4 + 2000) * 3 + 8000 * 15) / 1_000_000;
+/**
+ * English notes, measured: .claude/million/w5/ECONOMICS.md §0.3 counted 3.67
+ * characters a token with the provider's own counter. `MAX_NOTES_CHARS`'s own
+ * "~20k tokens" is 4 a token, which is about 9% light.
+ */
+const NOTES_CHARS_PER_TOKEN = 3.67;
+
+/**
+ * Everything in the request but the notes: the system prompt, the language
+ * instruction and the user turn's wrapper. Measured at 787 tokens in English
+ * and 886 with the Sinhala instruction (ECONOMICS §0.4); 2,000 is the
+ * allowance, so this side errs high.
+ */
+const PROMPT_TOKENS = 2000;
+
+/**
+ * The most one pack can cost on Sonnet 4.6 ($3 / $15 per million tokens), for a
+ * pack written in `language`: a full paste of English notes in, and the
+ * route's own output ceiling for that language out. Voided attempts count
+ * toward the ceiling, so ceiling × this is the most a subscriber can make us
+ * spend on packs in a month — for English notes. Notes in a dense script cost
+ * more on the way in, which the comment in lib/rate-limit.ts says and this does
+ * not model.
+ */
+function worstPackUsd(language: Locale): number {
+  const input = MAX_NOTES_CHARS / NOTES_CHARS_PER_TOKEN + PROMPT_TOKENS;
+  return (input * 3 + outputTokens(8000, language) * 15) / 1_000_000;
+}
+
+test("the cost model below asks for what the route asks for", () => {
+  // Everything that follows prices the output side as outputTokens(8000,
+  // language). If the route's ceiling changes — a cap for dense scripts, a new
+  // English budget — every figure below and in the comment is wrong at once.
+  assert.match(
+    read("app/api/generate/route.ts"),
+    /max_tokens: outputTokens\(8000, language\),/,
+    "/api/generate's output ceiling is no longer outputTokens(8000, language); re-price the pack ceiling",
+  );
+});
+
+test("a subscriber at their pack ceiling costs less than their first month pays, in English", () => {
+  // English only, and the title says so because the claim is only true there:
+  // the next test is every other language. This one is what decides how high
+  // the ceiling may go.
   for (const plan of PLANS) {
     if (plan === "free") continue;
-    const spend = fairUseCap("generate", plan) * worstPackUsd;
+    const spend = fairUseCap("generate", plan) * worstPackUsd("en");
     assert.ok(
       spend < firstPaymentUsd(PRICE_USD[plan]),
-      `generate/${plan}: ${fairUseCap("generate", plan)} packs can cost $${spend.toFixed(2)}`,
+      `generate/${plan}: ${fairUseCap("generate", plan)} English packs can cost $${spend.toFixed(2)}, ` +
+        `and the first month pays $${firstPaymentUsd(PRICE_USD[plan]).toFixed(2)}`,
+    );
+  }
+});
+
+test("the generate comment says what the ceiling costs in every language a pack is written in", () => {
+  // The test above is English only, and it has to be: the route gives a
+  // Sinhala pack 3.9 times English's output before it is cut off, and at a
+  // ceiling that keeps "no pack limit" true (60 or more) no price we charge
+  // covers that. That is a pricing decision, not a test failure — but it has to
+  // be written down where the ceiling is set, in numbers that move when the
+  // ceiling does. So the table in lib/rate-limit.ts is recomputed here, row by
+  // row, from fairUseCap and outputTokens.
+  const src = read("lib/rate-limit.ts");
+  const comment = src.slice(src.indexOf("// Study packs"), src.indexOf("generate: {"));
+  const [pro, max] = [fairUseCap("generate", "pro"), fairUseCap("generate", "max")];
+  assert.match(
+    comment,
+    new RegExp(`^\\s*//\\s+pack written in\\s+worst pack\\s+Pro at ${pro}\\s+Max at ${max}\\s*$`, "m"),
+    `the table's header should name the ceilings, Pro at ${pro} and Max at ${max}`,
+  );
+
+  const byBudget = new Map<number, Locale[]>();
+  for (const language of LOCALES) {
+    const budget = outputTokens(8000, language);
+    byBudget.set(budget, [...(byBudget.get(budget) ?? []), language]);
+  }
+  const usd = (n: number, places = 2) => `$${n.toFixed(places)}`;
+  for (const [, languages] of [...byBudget].sort(([a], [b]) => a - b)) {
+    const pack = worstPackUsd(languages[0]);
+    const cells = [[...languages].sort().join(" "), usd(pack, 3), usd(pro * pack), usd(max * pack)];
+    const row = new RegExp(`^\\s*//\\s+${cells.map((c) => c.replace(/[$.]/g, "\\$&")).join("\\s+")}\\s*$`, "m");
+    assert.match(
+      comment,
+      row,
+      `lib/rate-limit.ts's generate comment has no row "${cells.join("  ")}". The table is out of date; ` +
+        `recompute it, then re-read the sentences under it and OWNER-DO-THIS item 8d`,
+    );
+  }
+});
+
+test("the owner's page prices a pack at today's ceiling", () => {
+  // .claude/million/OWNER-DO-THIS.md is where the price gets decided, so a
+  // stale figure there is a wrong decision waiting. Item 8d is what a Sinhala
+  // subscriber at the ceiling costs; when the ceiling moves, so does it.
+  const owner = read(".claude/million/OWNER-DO-THIS.md");
+  const item = owner.slice(owner.indexOf("**8d."), owner.indexOf("**8e."));
+  const pro = fairUseCap("generate", "pro");
+  const figure = `$${(pro * worstPackUsd("si")).toFixed(2)}`;
+  assert.match(item, new RegExp(`\\b${pro}-pack ceiling`), `item 8d should name Pro's ${pro}-pack ceiling`);
+  assert.ok(item.includes(figure), `item 8d should say a Sinhala Pro subscriber at it costs ${figure}`);
+
+  // And the lever it names for Max must still reach Max's packs. FAIR_USE_HEADROOM
+  // scales every route but the ones that set their own ceiling, so once packs
+  // set theirs, a paragraph that names only the headroom is naming a lever
+  // that no longer touches the biggest Anthropic line.
+  const pricing = owner.slice(owner.indexOf("**Max at $39.99 is not aesthetic.**"), owner.indexOf("**LAUNCH30"));
+  assert.ok(pricing.length > 0, "the owner's pricing paragraph has moved; point this test at it");
+  if (LIMITS.generate.paidPerMonth?.max !== undefined) {
+    assert.match(
+      pricing,
+      /LIMITS\.generate\.paidPerMonth/,
+      "Max's pack ceiling is set by hand, so FAIR_USE_HEADROOM no longer bounds it; the owner's lever has to say so",
     );
   }
 });
@@ -248,7 +354,6 @@ test("a subscriber at their pack ceiling costs less than their first month pays"
  * test underneath it. Left unchecked, the whole fix reverts to the bug by
  * deleting one argument, with every test above still green.
  */
-const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 
 test("the limiter asks who is paying", () => {
   const src = read("lib/rate-limit.ts");
