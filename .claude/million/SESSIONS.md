@@ -3370,3 +3370,225 @@ branch's walk and mutants) and `integrate/` (the merged render). There is no
    instruction, or a post-generation fix. Budget about 80 calls per arm, or
    accept the tell in zh/ja.
 5. **Session 23's list:** Sonnet 5 second try, and /try's Sinhala latency.
+
+## Session 26 — w16, the alarms and the compact strip
+
+Gate at `7375ea2`: tsc 0 · eslint silent · **5637 pass / 0 fail** · build
+84/84 (✓ Compiled in 12.8 s). That is 38 tests more than Session 25's 5599:
+health-ai 9, email-health 22 and return-hint-compact 7. Both new routes build
+as dynamic, `├ ƒ /api/health/ai` and `├ ƒ /api/health/email`, so the static
+page count did not move and AGENTS.md's 84/84 still stands.
+
+**Deploy.** `7375ea2` was pushed to main at about 02:40 UTC on 2026-09-25.
+Vercel built `dpl_7DVugS7Lo7dmbWuHt8bKXGqJh5qX` (stydra-mxhclnad2), created
+at 02:40:53 and **Ready at about 02:41:56 UTC** (start 02:40:55.370 + 60.327
+s). It is aliased to stydra.xyz. The second check found it Ready, with no
+next/font retry. IndexNow ran once and answered **200 for 23 URLs**; the full
+output is `scratchpad/w16/integrate/indexnow.log`. https://stydra.xyz/
+answered 200. **Every before/after read of the compact strip starts from
+2026-09-25 02:41:56 UTC.**
+
+One loop, w16, ran on 2026-09-25 (KST), about 10:30–11:50. It had three
+implementers in worktrees and an integrator. The briefs and reports are in
+the scratchpad of session 702f05cf-0188-4dbd-a1ac-d85849340870 under
+`scratchpad/w16/`: the three `brief-*.md`, `ai-health-alarm/`,
+`email-health/` (its mutation driver), `zero-pack-compact-strip/` (the
+branch's walk and mutants) and `integrate/` (the merged render and the live
+probes). There is no `.claude/million/w16/`.
+
+### What shipped in w16
+
+1. **An alarm for the AI going down.** `GET /api/health/ai`
+   (`app/api/health/ai/route.ts`, `lib/ai-health.ts`) makes a one-token call
+   to `AI_GENERATE_MODEL` and `AI_MODEL` in parallel. It answers 200
+   `{"ok":true}` when both answer, else 503 `{"ok":false}`: booleans only,
+   the provider's reason in the Vercel log (`[health] anthropic <model>
+   <status>:` plus 300 characters). One probe is shared per instance for 60 s
+   and the route reads nothing from the request. `.github/workflows/ai-health.yml`
+   curls it at minute 17 of every second hour, retries once after 90 s, and
+   fails with `::error title=Stydra AI is down::` naming billing first; a
+   second step checks the homepage the same way. /try's refusal line now logs
+   `detail.slice(0, 500)`, after the refund. 9 tests, 6/6 mutants killed.
+   (441ec14; branch commit 42162f3.)
+2. **A daily read of whether reminder mail bounces.** `GET /api/health/email`
+   (`app/api/health/email/route.ts`, `lib/email-health.ts`) pages Resend's
+   `GET /emails` newest first (100 a page, at most 5 pages, 600 ms apart),
+   keeps the last 7 days and counts per sender by `last_event`. The body is
+   `{ok}` only, always 200: `false` when a sender with 5 or more emails had
+   over 20% bounced, failed or suppressed; `true` otherwise; `null` when
+   Resend could not be read. Counts go to the log, one counts-only line per
+   sender. `.github/workflows/email-health.yml` runs at 15:37 UTC, after the
+   14:00 reminder cron, and fails only on `false`; `null` is a warning. 22
+   tests, 12/12 mutants killed. (34dcd58; branch commit 38f094b.)
+3. **The zero-pack strip is one sentence and a button.** `<BrowserHint
+   variant="return" compact>` under the hero on an empty library draws "Your
+   sign-in lives in this app. Copy the link to come back in Safari or
+   Chrome.", the Copy link button and the ×, inside the same region with the
+   same aria-label and the return strip's own dismissal. The address line
+   shows only after a failed copy. New key `growth.webview.returnShort` in
+   all 10 locales. 7 tests, 5/5 mutants killed. (ede6a61; branch commit
+   733cf36.)
+4. **route-auth's header counts the health checks**: thirty routes, eleven
+   without a JWT. Both health branches added a PUBLIC entry and each left the
+   prose for the second merge. (7375ea2.) The cherry-pick of email-health
+   conflicted on that PUBLIC table and was resolved by keeping both entries.
+5. **Session 26**, this note.
+
+### Checked, and not checked
+
+- The four checks at `7375ea2`, above.
+- **One render on the merged tree.** Dev ran on :3947 with Chrome CDP on
+  :9347, at 390×844 with an Instagram UA. A temporary
+  `.env.development.local` blanked the five keys and was deleted afterwards
+  (`git status --short` clean). Every Supabase call was answered by a fake
+  PostgREST, and `/api/*` and Facebook were aborted. The harness is
+  `scratchpad/w16/integrate/walk.mjs`, the branch's walk repointed at main.
+  - **Zero-pack account on '/':** the "Create your first pack" CTA is at
+    y428 h39, above the fold. The strip is directly under the hero at
+    **y511 h117** (was h331 in w15), bottom y628, 13.8% of the first screen
+    (was 39.2%). No heading, no how paragraph, no address line; sentence 2
+    lines; Copy link h44 at y571; aria-label "Keep your packs one tap away".
+    A stubbed copy turned the label to "Copied!" and handed
+    `<origin>/?lang=en`. No horizontal scroll (390 = 390).
+  - **One-pack account on '/':** the full strip is the first child of main
+    at y103 h331, as before, with heading, how paragraph and address line.
+    The crown banner "You're on the Free plan" is at y580.
+  - **Desktop Chrome 1280×900, zero packs:** no strip.
+  - **Leak counter `nonLocalNotInterceptedByFetch` = 0.** 87 non-local
+    requests, all 87 faked, 0 fake writes. 3 `/api/*` calls aborted, all
+    POST /api/events. 0 Facebook, 0 other hosts.
+  - 2 screenshots were viewed: `merged_ig390_zero.png` and
+    `merged_ig390_onePack.png`. The Next dev "N" badge is dev-only.
+- **On the branch only, not on the merge:** a refused copy (address line
+  appears, strip grows to 141px) and 320×844 zero-pack (y534 h136, sentence
+  3 lines, scrollWidth 320 = 320).
+- **Live, after Ready:**
+  - `GET https://stydra.xyz/api/health/ai` at 02:43:00 UTC: **200
+    `{"ok":true}`** in 2.06 s, `cache-control: public`, `x-vercel-cache:
+    MISS`, age 0. Again 5 s later: 200 `{"ok":true}` in 0.29 s, **`HIT`**,
+    age 4. Vercel hands the browser `public` only; the `s-maxage` is the
+    CDN's, as the implementer expected.
+  - `GET https://stydra.xyz/api/health/email` at 02:43:12 UTC: **200
+    `{"ok":null}`** in 0.90 s, `cache-control: public`, `x-vercel-cache:
+    MISS`. The one production log line: `[health/email] unknown: resend
+    answered 401 on page 1: {"statusCode":401,"message":"This API key is
+    restricted to only send emails","name":"restricted_api_key"}`. **The
+    production RESEND_API_KEY is a sending-only key, so there are no counts
+    yet**; the check says "unknown" every day until the owner acts (item 2
+    below). The line carried no address.
+  - `gh workflow run ai-health.yml`: **success**,
+    https://github.com/brandonyoo1234/Stydra/actions/runs/36087443974 (both
+    steps "Attempt 1: … answered 200").
+  - `gh workflow run email-health.yml`: **success, with the warning
+    "Email delivery unknown"** naming the sending-only key,
+    https://github.com/brandonyoo1234/Stydra/actions/runs/36087446392.
+  - `https://stydra.xyz/` 200.
+- **Not rendered:** anything in production, and no locale but English for
+  the compact strip.
+
+### What the alarms now do
+
+- **AI health** runs 12 times a day. If `/api/health/ai` answers anything
+  but 200 twice, 90 s apart, the run fails with "Stydra AI is down", and
+  GitHub emails the account that last changed the workflow's cron line (or
+  last re-enabled it) under default notification settings: that is the
+  pusher, **brandonyoo1234**. The reason is in `vercel logs --query health`,
+  which keeps about an hour.
+- **Email health** runs daily at 15:37 UTC and fails only on a real bounce
+  rate; today it can only warn, because of the key.
+- **To silence either:** Actions tab → pick "AI health" or "Email health" →
+  "…" → Disable workflow. The repo is private, so GitHub's 60-day inactivity
+  pause for public repos does not apply.
+
+### Still open
+
+**Owner items**
+
+1. **Anthropic auto-reload and a separate dev key with a spend cap.** The
+   AI alarm now tells you within about two hours; auto-reload stops it
+   happening, and a dev key in its own workspace with a limit keeps
+   experiments off the students' balance.
+2. **Reminder deliverability.** `/api/health/email` answers `null`: the
+   production key is sending-only and Resend refuses the list with 401
+   `restricted_api_key`. Either create a full-access Resend key and put it
+   in Vercel as `RESEND_API_KEY` (or a separate read key, if the route is
+   changed to read one), or read the bounce list in the Resend dashboard by
+   hand. Either way, check Google Postmaster Tools for stydra.xyz, and
+   consider a dedicated sending subdomain with a warm-up, given 5 of 7
+   bounced on 2026-09-13 with DKIM/SPF/DMARC all correct.
+3. **The unrun Supabase paste**, including the funnel_events CHECK DDL.
+   demo_sample, signup_submitted, share_*, first_study, return_visit and
+   checkout_intent are still refused.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
+   the first sale would be collected and not paid out.
+5. **Subscription 2483027** on the owner's school account may still be
+   billing $7.99/mo.
+6. **AD4 → `/try`** (the 09-13 decision) vs the signup page it lands on
+   now is still the owner's call.
+7. **Confirm GitHub emails you about failed Actions runs:**
+   github.com/settings/notifications → Actions, "Only notify for failed
+   workflows" with email on. Without it the AI alarm fails silently.
+
+**From w16's implementers**
+
+- ai-health-alarm:
+  - `timeout-minutes` is 8, not 5: two failing steps take 360 s, and a
+    timed-out run ends cancelled, which emails nobody.
+  - `dynamic = "force-dynamic"` changes nothing in Next 16 (GET is already
+    dynamic) and is removed if `cacheComponents` is ever turned on.
+  - New exemptions, each with a reason: route-auth (PUBLIC + the
+    spends-tokens list), ai-model (2 rows, strong-model list), ai-error
+    NO_CALLER, metering-order, output-budget (now "fourteen" ceilings).
+  - Vercel strips `s-maxage` for browsers (seen live); the per-instance
+    60 s memo is the bound that does not depend on the CDN.
+  - GitHub emails whoever last edited the cron line; schedules run only
+    from main.
+  - /try's body read after the refund has no timer of its own; the refund
+    comes first, so it cannot cost a demo.
+  - route-auth's prose counts were left for the merge (fixed in 7375ea2).
+  - The local check used `next dev`, not `next start`, to read the
+    temporary env file.
+  - The worktree's builds warned about the inferred workspace root
+    (multiple lockfiles); harmless.
+  - A failure is cached 60 s; the workflow's 90 s retry reaches a fresh
+    probe.
+- email-health:
+  - The production key may be sending-only: **confirmed live, 401
+    `restricted_api_key`**; see owner item 2.
+  - The workflow calls stydra.xyz; the CDN may serve an answer up to an
+    hour old, which a daily run does not mind.
+  - route-auth's prose count left for the merge (fixed in 7375ea2).
+  - PyYAML is absent, so the YAML was parsed with js-yaml; the sandbox
+    refuses commands containing ".github" literally.
+  - No local RESEND_API_KEY exists; the dev check used a fake key (400
+    validation_error → null). The 401 path is stub-tested, and is now also
+    seen live.
+  - Unverified: whether a production key returns `last_event` as
+    documented, and whether `created_at` always parses (if not, the check
+    answers null).
+  - `force-dynamic` is already the default for GET; declared anyway.
+  - Inferred workspace root warning; harmless.
+- zero-pack-compact-strip:
+  - HANDOFF-CONVERSION.md's key count moved to 1,545/1,545 for
+    tests/docs.test.ts; the next key-adding branch conflicts on it.
+  - The copy was stubbed, not a real clipboard write; Instagram's real
+    clipboard behaviour is unexercised.
+  - At 320 wide the strip is 136px (3 lines), over the 130px aimed at for
+    390.
+  - Only English was measured; de and si heights are unmeasured.
+  - The "about 100px at 320" in the code comment is arithmetic, not a
+    render.
+
+### Next candidates
+
+1. **Read the first trails** after Session 24's Ready time (2026-09-24
+   20:12:53 UTC), minus the outage window, and now after this session's
+   02:41:56 UTC: which of step 2, /upload and /dashboard each new account
+   reached, and whether any took the sample.
+2. **The CJK quiz tell, a different mechanism:** a relative length
+   instruction, or a post-generation fix. Budget about 80 calls per arm, or
+   accept the tell in zh/ja.
+3. **Session 23's list:** Sonnet 5 second try, and /try's Sinhala latency.
+
+(Session 25's candidate 3, shrinking the zero-pack strip, shipped as
+ede6a61.)
