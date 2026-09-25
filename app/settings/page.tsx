@@ -67,6 +67,8 @@ import { NOT_A_SENTENCE, SHOUTED } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { forgetAccount } from "@/lib/store-sweep";
 import { Icon } from "@/components/Icon";
+import { BrowserHint } from "@/components/BrowserHint";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 
 
@@ -165,6 +167,12 @@ export default function SettingsPage() {
   const browserPush = useSyncExternalStore<PushSupport | null>(pushNeverChanges, pushSupport, pushNotAskedYet);
   const [pressedPush, setPressedPush] = useState<PushSupport | null>(null);
   const pushState = pressedPush ?? browserPush;
+  // Instagram's and Facebook's browsers, where no answer about this browser is
+  // the useful one: the student is one tap from a browser that can. Resolved in
+  // an effect on mount, long before the loader below lets the row draw.
+  const inApp = useInAppBrowser();
+  // Every state but these two is a sentence rather than a control.
+  const pushAnswers = pushState !== "on" && pushState !== "ready";
   const [enablingPush, setEnablingPush] = useState(false);
   const [pushMsg, setPushMsg] = useState<KeyedMsg | null>(null);
   // Fetch the VAPID key while the student is still reading the panel. The
@@ -987,7 +995,13 @@ export default function SettingsPage() {
                 role="switch"
                 aria-checked={remindersEnabled}
                 aria-label={t("settings.studyReminders")}
-                className="relative shrink-0 rounded-full disabled:opacity-60"
+                /* `tap tap-tall`: the switch draws 28px high, and a thumb asks
+                   for 44. The region grows 12px above and below it and 8px
+                   either side, into room nothing else answers in — the row's
+                   own height beside a two-line label, the heading's margin
+                   above, the push row's 48px below — and the switch, the knob
+                   and the row stay where they were drawn. */
+                className="relative tap tap-tall shrink-0 rounded-full disabled:opacity-60"
                 style={{
                   width: 46,
                   height: 28,
@@ -1019,7 +1033,15 @@ export default function SettingsPage() {
               nothing about it. Drawn only once `pushSupport()` has answered;
               see `pushState`. */}
           {pushState !== null && (
-            <div className="mt-6 pt-6 flex items-center justify-between gap-4" style={{ borderTop: `1px solid ${S.border}` }}>
+            <>
+            {/* Stacked when the answer is a sentence. Beside the label, its
+                192px left "Notifications on this device" an 84px column (68 in
+                Sinhala at 320 wide), and the hint under it a 160px-tall
+                paragraph. A button or a tick is a control's width and still
+                sits beside it. */}
+            <div
+              className={`mt-6 pt-6 flex ${pushAnswers ? "flex-col gap-1.5" : "items-center justify-between gap-4"}`}
+              style={{ borderTop: `1px solid ${S.border}` }}>
               <div>
                 <p className="text-sm font-medium" style={{ color: S.text }}>{t("settings.pushReminders")}</p>
                 <p className="text-sm mt-0.5 max-w-[var(--measure)]" style={{ color: S.prose }}>
@@ -1050,18 +1072,35 @@ export default function SettingsPage() {
                    rather than offers, and two of them already have a sentence
                    elsewhere in the app that says exactly the right thing —
                    reusing those keeps one wording per fact across ten
-                   locales. */
-                <p className="text-sm shrink-0 text-right max-w-[12rem]" style={{ color: S.muted }}>
+                   locales.
+
+                   Inside an app's browser, one answer ahead of all three. An
+                   iPhone's Instagram reports what Safari does before the app
+                   is on the home screen, so this row told a student in
+                   Instagram to tap Share and Add to Home Screen — a menu
+                   Instagram does not have; Android's reports unsupported,
+                   which is true of the webview and says nothing of the Chrome
+                   one tap away. Either way the way to notifications is another
+                   browser, which is the Voice Tutor's own answer, word for
+                   word, and the return strip under the row is the way there. */
+                <p className="text-sm max-w-[var(--measure)]" style={{ color: S.muted }}>
                   {t(
-                    pushState === "denied"
-                      ? "pwa.remindBlocked"
-                      : pushState === "ios-install-first"
-                        ? "pwa.iosHint"
-                        : "settings.pushUnsupported",
+                    inApp
+                      ? "pack.tutorNeedsBrowser"
+                      : pushState === "denied"
+                        ? "pwa.remindBlocked"
+                        : pushState === "ios-install-first"
+                          ? "pwa.iosHint"
+                          : "settings.pushUnsupported",
                   )}
                 </p>
               )}
             </div>
+            {/* The way to that other browser, under the answer that sends the
+                student there. Unconditional: it draws nothing outside an app's
+                browser, and its × is the return strip's own. */}
+            <BrowserHint variant="return" compact embedded />
+            </>
           )}
         </div>
 
