@@ -1,0 +1,50 @@
+# Once a day, asks production whether the reminder emails are reaching inboxes.
+#
+# The alarm is GitHub's own email on a failed run: this job fails only when
+# /api/health/email answers {"ok": false}, meaning some sender with at least 5
+# emails in the last week had more than 20% bounce, fail or be suppressed.
+# "Unknown" and an unreachable site are warnings on the run, not failures.
+# To silence it, disable this workflow in the repository's Actions tab.
+#
+# 15:37 UTC is after the 14:00 UTC reminder cron (vercel.json), so the day's
+# sends are in the window. The route's counts are in the Vercel log, not here.
+name: Email health
+
+on:
+  schedule:
+    - cron: "37 15 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask production whether reminder mail is bouncing
+        run: |
+          status=$(curl -sS --max-time 60 -o body.json -w "%{http_code}" https://stydra.xyz/api/health/email) || status="no answer"
+          if [ "$status" != "200" ]; then
+            echo "::warning title=Email health not checked::GET https://stydra.xyz/api/health/email answered $status, so delivery was not checked today. The AI health workflow watches whether the site is up."
+            exit 0
+          fi
+          ok=$(jq -r '.ok' body.json 2>/dev/null) || ok="unreadable"
+          case "$ok" in
+            true)
+              echo "Reminder mail is reaching inboxes: no sender bounced more than 20% in the last 7 days."
+              exit 0
+              ;;
+            false)
+              echo "::error title=Stydra reminder emails are bouncing::More than 20% of the last 7 days' mail from one sender bounced, failed or was suppressed. The likely cause is the sending domain's reputation (stydra.xyz), not the code. Read the counts with: vercel logs --query \"health/email\" (or in the Resend dashboard), and consider Google Postmaster Tools for the domain."
+              exit 1
+              ;;
+            null)
+              echo "::warning title=Email delivery unknown::/api/health/email could not read Resend. The RESEND_API_KEY may be a sending-only key, which cannot list sent mail; the reason is in: vercel logs --query \"health/email\""
+              exit 0
+              ;;
+            *)
+              echo "::warning title=Email delivery unknown::/api/health/email answered 200 without a readable true, false or null in ok."
+              exit 0
+              ;;
+          esac

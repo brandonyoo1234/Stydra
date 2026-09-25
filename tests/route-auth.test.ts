@@ -127,6 +127,18 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     credential: "no credential — a fixed one-token probe that reads nothing from the request, shared for 60 s",
     proof: /^(?![\s\S]*\b(req|request|cookies|searchParams)\b)[\s\S]*export async function GET\(\)[\s\S]*MEMO_MS/,
   },
+  "app/api/health/email/route.ts": {
+    // Whether reminder mail is bouncing, curled once a day by
+    // .github/workflows/email-health.yml. Nothing to guard: the handler takes no
+    // request, so nothing a caller sends reaches it, and one boolean comes out —
+    // the counts behind it go to the server log, never the body. What a stranger
+    // can spend is a paged read of Resend's list, and the route memoises that for
+    // ten minutes behind an hour of CDN cache. The proof is that it stays that
+    // way: the moment the handler takes the request or reaches the database, this
+    // entry stops being true.
+    credential: "no credential — reads no request and answers one boolean",
+    proof: /^(?![\s\S]*(supabase|\breq(uest)?\b|searchParams|cookies\s*\())[\s\S]*export async function GET\(\)[\s\S]*checkEmailHealth\(/,
+  },
 };
 
 const VERBS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
