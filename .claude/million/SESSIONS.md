@@ -4029,3 +4029,389 @@ clears that bar. It does not clear "no factual errors".
      (`lib/owns-pack.ts`/`lib/fifth-tab`).
 5. **The CJK quiz tell** with a different mechanism (about 80 calls per
    arm), **Sonnet 5 second try**, and **/try's Sinhala latency**.
+
+## Session 28 — w18, a two-character topic, 44px hints, and a sample that isn't theirs
+
+Gate at `97f618a`: tsc 0 · eslint silent · **5688 pass / 0 fail** · build
+84/84 (✓ Compiled in 12.9 s). That is 18 more than Session 27's 5670: 3 from
+topic-polish (5673 on its branch) and 15 from sample-not-theirs (5685 on its
+branch). All four cherry-picks applied without a conflict. No page was added,
+so 84 stands, and no i18n key changed, so HANDOFF-CONVERSION.md stays at
+**1,551/1,551**.
+
+**Deploy.** `2aa8571..97f618a` was pushed to main at about 05:40 UTC on
+2026-09-25. Vercel built `dpl_BZyc5z2je21QSkkHWiQoLsDRcTyC`
+(stydra-bu4rs2ifa), created 05:40:27 UTC, build 1 min 11 s, and it was Ready
+by 05:43:09 UTC with no next/font retry. It is aliased to stydra.xyz and
+www.stydra.xyz. Proof the live bundle is this wave: `/_next/static/chunks/3fzn79tduvi2z.js`
+contains "tap-tall-under", which occurs 0 times at `2aa8571`, and the live
+`2xw0n7xpnxo4e.css` has `.tap`, `.tap-tall`, `.tap-tall-under` in that
+order. IndexNow: **"IndexNow 200: submitted 23 URLs for stydra.xyz"**.
+**Every before/after read of w18 starts from about 05:43 UTC on 2026-09-25.**
+
+One loop, w18, ran on 2026-09-25 (KST), about 13:33–14:50. It had two
+implementers in worktrees (`.claude/worktrees/wf_f2da3bc8-9c7-1` and `-2`), a
+reviewer for each, and an integrator. Everything is in the scratchpad of
+session 702f05cf-0188-4dbd-a1ac-d85849340870 under `scratchpad/w18/`: the
+two briefs, `topic-polish/` (walk, the 13 live runs as `live-*.jsonl`,
+`live.ts`, `notes-bodies-main.json`, mutants), `sample-not-theirs/` (walk,
+`report-after.json`, mutants), `review-topic/`, `review-snt/` and
+`integrate/` (merged walk, `report.json`, `indexnow.log`).
+
+### Why w18
+
+w18 took exactly what Session 27's own checks left open, and nothing else.
+
+- **Topic mode:** "化学" and "물리" were refused by the 3-character floor. 1
+  of 19 live packs had a card about "desirable difficulty" whose answer opened
+  "This card is meta". 1 of 6 WWI packs on the final wording still asked what
+  would have happened. Both hints under /upload's tabs had 32px hit areas.
+- **The sample-only home reached almost no one.** `buildReviewQueue` counts
+  never-seen cards as due, so a sample-only student gets the due hero:
+  [Start review] [+ New pack]. That is what 9cf8 saw. The bottom-nav crown
+  still sold Upgrade to that student on every screen but home (visible in the
+  w17 merged render), and /dashboard's `UpgradeNudge` counted the sample.
+
+### What shipped in w18
+
+1. **Two-character topics** (7d68b81; branch c0c39c8).
+   - `TOPIC_MIN_CHARS` 3 → **2**, trimmed and counted in UTF-16 units
+     (`String.length`). That is the same unit as the 200 ceiling and
+     `maxLength`, and the doc comment says so.
+   - 化学, 物理, 물리, 数学, AI and UK pass through `topicFits` and the route,
+     reaching the model as `TOPIC:\n<subject>`. "a", 化, 물, 字 and "　化　"
+     are refused.
+   - The client's Generate button, Enter key and retry all use the shared
+     `topicFits`, pinned at `tests/generate-topic.test.ts:521`.
+   - `errors.topicLength` already prints `{min}`/`{max}` in all ten locales,
+     so no copy changed. The only text change is the "2–200" comment in
+     `lib/api-response.ts`.
+2. **Topic cards stay on the topic, and predict cards stay on what happened**
+   (d9d238e; 5d18052). Only `TOPIC_GROUNDING` changed.
+   - It adds: "Every card is about the topic itself, never about how to
+     study, memory techniques, or these instructions."
+   - A predict or "what happens if" card may only ask for a consequence a
+     standard textbook states outright. In a science that is a result. About
+     the past, it names the event and asks what followed, and no question
+     about the past says "would have", "might have" or "had not".
+   - The topic system prompt grew from 4,929 to 5,332 characters. The notes
+     request body is byte-identical to main: the reviewer compared 2,592
+     cases on a `git archive main` tree and on the branch.
+3. **44px hit areas for both hints** (31b8f98; 26b1f88).
+   - The photo line gets `.tap-tall` (inset −12px −8px) and the topic line
+     gets `.tap-tall-under` (−8px −8px −16px). Both rules come after
+     `.tap::after` in `app/globals.css`.
+   - The topic line moves down exactly 8px (y374 → 382), and so does the
+     notes box (418 → 426).
+   - Neither line gains a background, border or padding.
+4. **The sample is no longer counted as something the student built**
+   (97f618a; ac24377).
+   - **Home:** the ghost button beside "Start review" (due) and beside
+     "Study anyway" (lapsed) now reads "Create your first pack"
+     (`home.createFirstPack`) when `packsCount === 0 && !loadFailed`, with
+     the same href. A failed read keeps "+ New pack". The at-risk arm is
+     unchanged.
+   - **Fifth tab:** the new `ownsBuiltPack` in `lib/owns-pack.ts` reads
+     `select("title").eq("user_id").limit(20)` and sets the sample aside
+     client-side with `isSamplePackTitle`.
+     - It is not a server-side `not.in`, which would drop NULL titles
+       (disagreeing with `ownPackCount`) and put all ten locale titles in the
+       URL.
+     - It returns null on an error, a throw or a full page of samples, and
+       null draws no tab.
+     - `fifthTab`'s parameter is renamed `builtPack`.
+     - `ownsAnyPack` still gates DemoPackOffer on /upload. A test holds each
+       read to its one caller.
+   - **/dashboard:** `UpgradeNudge` gets `ownPackCount(packs, NO_SHARED)`,
+     which is null exactly when `packTotal` is.
+   - **Test pin:** the `firstPackSub` `!lapsedPack` guard (w17's surviving
+     mutant) is now pinned.
+   - **Comments:** 9cf8's story is corrected (15 of 16 rated with 1 still
+     due; the crown banner, the 331px strip, "packs built 1", and "+ New
+     pack" under "Start review"). `own-pack-count.ts` now lists eight
+     things, and the `return-hint-slot` and belowHero comments cover a
+     sample-only library.
+5. **Session 28**, this note.
+
+### Checked, and not checked
+
+- **The four checks at `97f618a`**, above.
+- **One render on the merged tree** (its second run; see Caveats for why the
+  first was discarded).
+  - Setup: dev on :3180, CDP on :9380, Instagram UA, its own profile under
+    `scratchpad/w18/integrate/`.
+  - `walk.mjs` is the w17/integrate walk plus the w18 probes, with cards
+    stored as `{question, answer}`.
+  - Every Supabase call was faked, and `/api/*` and Facebook were aborted.
+  - The server was stopped afterwards, and 3180 and 9380 are free.
+  - **/upload, sample-only, 390×844, entry closed:**
+    - tabs end at y310;
+    - the photo line is y322–362, h40 because it wraps to two lines;
+    - **the topic line is y382–402**, above the fold with 442px to spare;
+    - the notes box starts at y426;
+    - the computed insets are photo −12px −8px and topic −8px −8px −16px.
+  - **The hit-area scan** (elementFromPoint at three x positions per line):
+    - **photo: 64 rows** (309–372), 374 wide;
+    - **topic: 45 rows** (373–417), 245 wide. That is 44px plus a
+      sub-pixel row.
+    - Both match the implementer's and the reviewer's numbers exactly.
+  - **Tapping and Generate:**
+    - a real tap 14px below the topic line opened the entry;
+    - Generate is disabled at "" and "化" and **enabled at "化学"**;
+    - with the entry open at 390, the photo region stops at y374, the
+      label is at y386 and the input at y412 h46, so nothing overlaps.
+  - **/upload at 320:** scrollWidth 320 = 320, both closed and open with
+    化学. The scan counts 64 and 45 rows. The only element past an edge is
+    the sr-only skip link at [−1, 31].
+  - **/upload bottom nav, sample-only:** 4 tabs (Home/Review/Create/Quiz),
+    no Upgrade. The ready-made offer is not shown.
+  - **Home, sample-only, 1 card due:**
+    - the heading reads "1 card ready for review";
+    - glow **"Start review" at y398 h39**, then ghost **"Create your first
+      pack" → /upload at y448 h39**;
+    - no crown banner, 0 upgrade links in main, packs built 0;
+    - no bottom nav on / (by design).
+  - **/dashboard:** sample-only has **4 tabs**. Sample plus one own pack has
+    **5 tabs, and the fifth is /upgrade**. That screenshot also shows
+    "Packs 2", "First Steps" and the header "+ New pack".
+  - **Leak counter `nonLocalNotInterceptedByFetch` = 0:**
+    - 105 Supabase requests faked, 0 fake writes;
+    - 5 `/api/*` calls aborted, all POST /api/events;
+    - 0 Facebook, 0 other hosts.
+  - Screenshots: `w18i_ig390_upload_closed.png`,
+    `w18i_ig390_home_sampleOnly_due1.png` and
+    `w18i_ig390_dashboard_samplePlusOwn.png`.
+- **On the branches only:**
+  - a real tap 10px above the photo line switched to the file tab;
+  - the painted hit-area screenshot;
+  - the control where /dashboard's packs read fails: 4 tabs, no crown;
+  - the home control with sample plus an own pack: "Start review", "+ New
+    pack" and the "You're on the Free plan" banner.
+- **A correction to Session 27's render** (from the sample-not-theirs
+  implementer). The w17 walks stored cards as `{front, back}`, but
+  `coerceStoredCards` reads only `{question, answer}`. Those cards were empty,
+  so the w17 due-state renders did not show the state they claimed.
+- **Live, after Ready** (05:43:16 UTC):
+  - `GET /api/health/ai` → **200 `{"ok":true}`** in 2.287 s;
+  - `HEAD /upload` → 200, `HEAD /` → 200.
+  - **`/api/generate` was not called in production.**
+- **Not rendered:**
+  - production, or any locale but English;
+  - a topic generate streaming in the browser;
+  - the photo line at a width where it fits on one line. It reaches 44px
+    there by the CSS arithmetic and the test, not by a render.
+
+### Topic-polish live quality check (implementer, 13 packs)
+
+- **Setup:**
+  - A 1-token claude-haiku-4-5 probe answered 200 before each of the three
+    rounds, on production's key from `.env.local` (never printed).
+  - Each pack was built with `buildGenerateRequest` directly, never through
+    `/api/generate`: claude-sonnet-4-6, plan free, `firstPack` true,
+    streamed.
+  - Every pack ended with `end_turn`.
+- **Cost:** 13 sonnet runs on the shared key, for a check the brief sized as
+  "costs cents".
+
+| Pack | Wording | Cards | First card | End |
+|---|---|---|---|---|
+| wwi-a | first | 20 | 33.9s | 72.6s |
+| wwi-b | first | 25 | 41.2s | 80.4s |
+| apbio | first | 25 | 37.4s | 65.7s |
+| zh-chem "化学" | first | 22 | 40s | 69s |
+| wwi-c | + history form | 25 | 42.8s | 82.9s |
+| wwi-d | + history form | 25 | 41.1s | 80.9s |
+| wwi-e | + history form | 25 | 38.7s | 73.7s |
+| wwi-f | + history form | 23 | 43.1s | 88.7s |
+| apbio-2 | + history form | 23 | 33.0s | 62.9s |
+| wwi-g | final | 26 | 34.8s | 73.3s |
+| wwi-h | final | 24 + 1 lost to a malformed line | 34.6s | 66.6s |
+| wwi-i | final | 25 | 35.9s | 72.4s |
+| wwi-j | final | 25 | 37.0s | 73.9s |
+
+**Alternative-history cards in WWI packs:**
+
+| Wording | Packs with one |
+|---|---|
+| w17 final | 1/6 |
+| w18 first (consequence rule only) | 2/2 |
+| + the history form | 1/4 |
+| **final** (+ the would/might/had-not list) | **0/4** |
+
+- **0/4 is not "gone": its upper 95% bound is about 60%.** The route
+  comment says four packs are too few.
+- On the final wording, two packs used the new form, e.g. "Predict what
+  followed Austria-Hungary's declaration of war…".
+- **The word list covers questions only.** Counterfactual claims still
+  appear inside study steps: wwi-b step 9 says "removing any one of the MAIN
+  factors might have prevented war", and wwi-j step 8 does the same.
+  Answers still use the standard trigger-versus-cause "would have".
+- **Meta, study-technique or instruction cards: 0 in all 13 packs**
+  (w17: 1 in 19).
+- **The committed wording was live-run on WWI only** (wwi-g…j). apbio,
+  apbio-2 and zh-chem ran on earlier wordings. No science or zh pack has
+  been built on the final prompt.
+- **Other generation issues:**
+  - wwi-a's 20 cards is the lowest count across w17 and w18.
+  - One card was lost to a malformed NDJSON line, `{"t":"t":"card",…}`.
+    The model emitted it; this change did not cause it. The reviewer wrote
+    wwi-g, but the line is in `live-wwi-h.jsonl`.
+
+**Factual flags**
+
+- **WWI:**
+  - Alliances are overclaimed as binding ("treaty obligation", "contractually
+    obliged", "automatically pulled in"). This recurs across packs.
+  - Russia "pledged" to Serbia, and the 1839 treaty is called a "legal
+    obligation".
+  - Article 231 is given as "sole responsibility".
+  - The blank cheque is placed after the ultimatum (wwi-g; wwi-i step 7).
+  - Fischer is said to support a Germany-alone view, and there is a "modern
+    consensus" card (wwi-h).
+  - An inevitability claim (wwi-e), and "Historically inaccurate to say…
+    caused" (wwi-f).
+  - A malformed cloze, "The ___ Entente", plus "Slavs, Czechs, Romanians"
+    and "Six weeks, six declarations".
+- **AP Bio:**
+  - "FAD⁺", and "Every living organism does glycolysis".
+  - Complex II is implied to pump H⁺, in both packs.
+  - The membrane is called "impermeable except ATP synthase".
+  - apbio-2's Complex I predict answer ignores FADH₂ and Complex II.
+  - A malformed "aside from making ATP" card.
+  - apbio's ATP-synthase-block predict card is now **correct**. It was
+    w17's headline science error.
+- **zh 化学:**
+  - The "哪两种" card asks which two reaction types are always redox and
+    answers with one (置换).
+  - The step 7 heading "化学的动力学视角" labels energetics as kinetics.
+  - A main-group simplification.
+
+**The on-screen caveat is still the backstop.** The fail bar is a wrong date
+or a made-up name, and no pack hit it. "No factual errors" is still not met.
+
+### Review outcomes
+
+- **topic-polish: shippable, no blocking defects.**
+  - The reviewer's gate was green: 5673/0, build 84/84.
+  - The 2,592-case notes byte compare matched.
+  - The floor mutants were killed: `+1`, `>` and counting UTF-8 bytes.
+    Counting code points survives, but that is a legitimate alternative.
+  - Non-blocking:
+    - **No committed test holds the notes body to main.** A mutant that
+      appends a sentence to the shared `TEACHING_GUIDANCE` passes the full
+      suite (5673/0). The fixture exists, captured from main before the
+      edit: `topic-polish/notes-bodies-main.json`.
+    - **A CSS rule-order mutant survives.** Moving `.tap-tall` and
+      `.tap-tall-under` above `.tap::after` puts both lines back to 32px, and
+      the tests still pass 27/0. The test sums inset values but never checks
+      which rule wins.
+    - **Some one-character topics clear the floor:** a single astral
+      character or emoji ("𠮷", "😀"), a zero-width space plus 化, a
+      combining pair ("é"), or a Hindi akshara ("की"). Each spends a free
+      pack.
+    - **The new prompt has side effects:**
+      - "never about how to study, memory techniques" conflicts with topics
+        that are exactly that, such as AP Psychology memory, mnemonics or
+        learning strategies;
+      - the "had not" ban also catches factual questions such as "Which
+        great power had not joined either alliance by 1914?".
+    - The zh errors above, and no live run of the final prompt on science or
+      zh.
+- **sample-not-theirs: shippable, no blocking defects.**
+  - The reviewer's gate was green: 5685/0, build 84/84 (13.2 s).
+  - Four mutants were killed:
+    - `ownsAnyPack` skipping samples, which would hand a sample owner a
+      second sample;
+    - `firstPackSub` losing `!lapsedPack`;
+    - the full-page null turned into false;
+    - the crown effect losing `pathname` from its deps.
+  - Non-blocking:
+    - **A stale comment** at `app/loading-wrapper.tsx:669` still reads
+      "once it owns a pack". It should say "a pack it built".
+    - **The crown read no longer latches for a sample-only free account.**
+      Every route change fires another 20-title read until the student
+      builds a pack.
+    - **Still counting the sample:**
+      - home Quick actions "New pack" (`home.qaNewPack`);
+      - the /dashboard header "+ New pack", `dashboard.newPack` and
+        `review.newPack`;
+      - /dashboard "Packs 1";
+      - the "First Steps" achievement;
+      - the home's "Your newest pack";
+      - `ownsPackBesides`' `notIn`, which drops NULL titles.
+    - **Two DemoPackOffers were never ownership-gated:** /onboarding (line
+      389) and the carry=lost notice on /upload (line 1503). Neither is a
+      regression.
+    - "Eight things" is really nine: `sellsPlan` also gates the desktop
+      header's Upgrade link (`signed-in-home.tsx:577`).
+    - The Pro-crown flash race while the profile loads is unchanged.
+    - The root-layout wrapper now pulls in `lib/demo-packs/titles.ts`, which
+      is under 1 KB.
+
+### Caveats
+
+- **The first merged render measured main's hit areas, and the dev cache was
+  to blame.**
+  - It read photo 53 and topic 33 rows, with both insets at −6px −8px.
+  - The Turbopack CSS chunk in the main checkout's `.next/dev` had
+    `.tap:after` but no tap-tall rules, while the JS was fresh (4 tabs, the
+    new 20-title crown read).
+  - `touch app/globals.css` did not help. Moving `.next/dev` aside (356 MB)
+    and restarting did.
+  - The production build and the live CSS were right throughout.
+  - **Start a merged-tree render in the shared checkout from an empty
+    `.next/dev`**, or it can show half the merge.
+- **The home change lives in the due branch, which is where sample-only
+  students actually land.** Watch their "Create your first pack" taps and
+  the topic line for w18's effect.
+- The topic line is 8px lower than in w17. It is still above the fold, with
+  442px to spare.
+- The build printed the known Next workspace-root / multiple-lockfile
+  warning; it is not from this change.
+
+### Still open
+
+**Owner items** (carried forward, none done this session)
+
+1. **Anthropic auto-reload and a separate dev key with a spend cap.** w18's
+   13 live runs used the shared production key, each round preceded by a
+   1-token probe.
+2. **Reminder deliverability.** Either a full-access Resend key (or a manual
+   read of the bounce list) for `/api/health/email`. Either way, Google
+   Postmaster Tools for stydra.xyz and a dedicated sending subdomain with a
+   warm-up.
+3. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**.
+   Until it runs, every zero on demo_sample, signup_submitted, share_*,
+   first_study, return_visit and checkout_intent is an artifact.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
+   the first sale is collected and never paid out.
+5. **Subscription 2483027** on the owner's school account may still bill
+   $7.99/mo.
+6. **AD4 → `/try`**, against the `/auth?mode=signup` it lands on now.
+7. **GitHub email for failed Actions runs** (Settings → Notifications →
+   Actions, "Only notify for failed workflows"). Without it, the AI alarm
+   fails silently.
+
+### Next candidates
+
+1. **Watch from about 05:43 UTC:** do sample-only signups now build a pack
+   of their own, from a topic or from notes? Use read-only SQL with hashed
+   ids, and include two-character topics. Studied-ness comes from
+   `card_progress.review_count > 0`, not funnel_events (owner item 3).
+2. **The rest of the sample-only surfaces** (the review list above):
+   - the "New pack" labels, "Packs 1", "First Steps" and "Your newest pack";
+   - the onboarding DemoPackOffer gate;
+   - NULL titles in `ownsPackBesides`;
+   - latching the crown read per session;
+   - the `loading-wrapper.tsx:669` comment.
+3. **Guards the suite lacks:**
+   - commit `notes-bodies-main.json` as a notes-body test;
+   - a rule-order test that `.tap-tall`/`.tap-tall-under` win over
+     `.tap::after`.
+4. **Topic quality** (each needs a live run):
+   - the final prompt on one science topic and one zh topic;
+   - the memory-topic conflict and the "had not" over-ban;
+   - counterfactuals inside study steps;
+   - a letter check on the floor, if emoji topics show up.
+5. **Carried forward:** a topic mode on `/try`, the CJK quiz tell,
+   Sonnet 5's second try, and `/try`'s Sinhala latency.
