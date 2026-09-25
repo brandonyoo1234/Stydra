@@ -67,6 +67,8 @@ import LastFreePack from "@/components/LastFreePack";
 import { wroteNothing } from "@/lib/wrote";
 import { stamp, type PendingWrite } from "@/lib/autosave";
 import { editWrite, type EditDraft } from "@/lib/upload-autosave";
+import { MOVED_BY_HAND, revealsCards } from "@/lib/reveal-cards";
+import { scrollBehavior } from "@/lib/reduced-motion";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon } from "@/components/Icon";
@@ -788,6 +790,32 @@ function UploadForm() {
    */
   const runSeq = useRef(0);
 
+  /**
+   * The first card of a run brings the cards on screen — on a phone they sit
+   * two screens below the button that started them. lib/reveal-cards.ts has
+   * when; `cardsAsked` is the once: set at the first card, whatever the answer,
+   * and cleared only by the next run. `movedByHand` is whether the student has
+   * taken the page themselves since this run began.
+   */
+  const cardsRef = useRef<HTMLElement>(null);
+  const cardsAsked = useRef(false);
+  const movedByHand = useRef(false);
+  useEffect(() => {
+    if (!streaming) return;
+    const moved = () => { movedByHand.current = true; };
+    for (const kind of MOVED_BY_HAND) window.addEventListener(kind, moved, { passive: true });
+    return () => { for (const kind of MOVED_BY_HAND) window.removeEventListener(kind, moved); };
+  }, [streaming]);
+  useEffect(() => {
+    if (!streaming || flashcards.length === 0 || cardsAsked.current) return;
+    cardsAsked.current = true;
+    const section = cardsRef.current;
+    if (!section) return;
+    const top = section.getBoundingClientRect().top;
+    if (!revealsCards({ movedByHand: movedByHand.current, top, viewport: window.innerHeight })) return;
+    section.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+  }, [streaming, flashcards.length]);
+
   useEffect(() => {
     // The form this arrival started on. Read when the subject is taken, which
     // waits on the auth read below: a student who changed it in the meantime
@@ -1174,6 +1202,8 @@ function UploadForm() {
     builtFromTopic.current = fromTopic;
     const run = ++runSeq.current;
     const abandoned = () => run !== runSeq.current;
+    cardsAsked.current = false;
+    movedByHand.current = false;
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
@@ -2463,7 +2493,7 @@ function UploadForm() {
               </div>
             </section>
 
-            <section>
+            <section ref={cardsRef} className="scroll-mt-4">
               <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.flashcardsHeading")}</h2>
               <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                 {flashcards.map((card, i) => (
