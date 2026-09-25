@@ -6,12 +6,15 @@
  * The strip is about getting back to something. A session made inside
  * Instagram's browser lives in that app's cookie jar, and the strip says so to
  * a student who has work there worth returning to. A library read whole and
- * found empty has nothing to return to yet, and the one thing its screen is for
- * is the hero's "Build your first study pack". In Instagram's browser at
- * 390×844 the strip sat at the top of that screen, from y103, and took 331px of
- * the 844 — about 39% of a new account's first view, above the one button it
- * came to press. So a known-empty library gets it under the hero instead, and
- * every other account keeps it where it was.
+ * found holding no pack the student made — empty, or holding only the
+ * ready-made sample (lib/own-pack-count.ts) — has nothing of theirs to return
+ * to yet, and the thing its screen is for is the hero and its button: "Build
+ * your first study pack", or "Start review" beside "Create your first pack"
+ * when the sample has cards due. In Instagram's browser at 390×844 the strip
+ * sat at the top of that screen, from y103, and took 331px of the 844 — about
+ * 39% of a new account's first view, above the button it came to press. So a
+ * library with nothing built in it gets it under the hero instead, and every
+ * other account keeps it where it was.
  *
  * `null` is a library nobody managed to read, and it stays at the top. The home
  * draws nothing until its first read settles, so there is no loading render for

@@ -1,7 +1,10 @@
 /**
- * The rule: a free account that owns no pack is not shown a price above the
- * fold — not the home's phone banner, not its header link, not the bottom
- * nav's crown. All three come back the moment it owns one.
+ * The rule: a free account that owns no pack it built is not shown a price
+ * above the fold — not the home's phone banner, not its header link, not the
+ * bottom nav's crown. All three come back the moment it builds one. The
+ * ready-made sample is not one: it is a row we wrote for them, and the crown
+ * waits for the pack the home's banner waits for (tests/sample-only-home.test.ts,
+ * and tests/owns-pack.test.ts for the crown's read).
  *
  * Eight of September's thirteen sign-ups never made a pack, and four of those
  * were on /upgrade inside a minute of signing up. For a brand-new account the
@@ -23,13 +26,13 @@ const WRAPPER = "app/loading-wrapper.tsx";
 
 // ── the bottom nav's fifth tab ─────────────────────────────────────────────
 
-test("a free account gets no fifth tab until it is seen to own a pack", () => {
-  // `null` is a read that has not answered, or failed. Reading it as "owns
+test("a free account gets no fifth tab until it is seen to own a pack it built", () => {
+  // `null` is a read that has not answered, or failed. Reading it as "built
   // one" paints the crown on every new account's first screen, which is the
   // thing this exists to stop.
   assert.equal(fifthTab("free", null), null, "an unread ownership shows the crown");
-  assert.equal(fifthTab("free", false), null, "an account with no pack is shown the crown");
-  assert.equal(fifthTab("free", true), "upgrade", "an account with a pack lost the crown");
+  assert.equal(fifthTab("free", false), null, "an account that has built no pack is shown the crown");
+  assert.equal(fifthTab("free", true), "upgrade", "an account with a pack it built lost the crown");
 });
 
 test("a paid plan gets the tutor whatever it owns", () => {
@@ -40,7 +43,9 @@ test("a paid plan gets the tutor whatever it owns", () => {
 
 test("the bar asks fifthTab, and the account's ownership is reset with its plan", () => {
   const s = withoutComments(src(WRAPPER));
-  assert.ok(s.includes("fifthTab(plan, ownsPack)"), "the bottom nav no longer asks fifthTab for its fifth tab");
+  assert.ok(s.includes("fifthTab(plan, builtPack)"), "the bottom nav no longer asks fifthTab for its fifth tab");
+  assert.ok(s.includes("<BottomNav loggedIn={loggedIn} plan={plan} builtPack={builtPack} />"),
+    "the bottom nav is handed something other than the crown's own read");
   assert.ok(
     !s.includes('plan !== "free" ? TUTOR_ITEM : UPGRADE_ITEM'),
     "the bar still picks the crown on the plan alone",
@@ -50,16 +55,18 @@ test("the bar asks fifthTab, and the account's ownership is reset with its plan"
   // next account to sign in on this tab inherits the crown.
   const resets = s.split('setPlan("free")').length - 1;
   assert.ok(resets >= 2, `expected the shell's signed-out resets, found ${resets}`);
-  assert.equal(
-    s.split("setOwnsPack(null)").length - 1, resets,
-    "a signed-out reset puts the plan back to free and leaves the last account's pack standing",
-  );
+  for (const reset of ["setBuiltPack(null)", "builtPackFor.current = null"]) {
+    assert.equal(
+      s.split(reset).length - 1, resets,
+      `a signed-out reset puts the plan back to free and leaves the last account's pack standing (${reset})`,
+    );
+  }
 });
 
 test("the crown's read runs again on navigation, so the first pack brings it back", () => {
   const s = withoutComments(src(WRAPPER));
-  const call = s.indexOf("ownsAnyPack(");
-  assert.notEqual(call, -1, "the shell no longer reads whether the account owns a pack");
+  const call = s.indexOf(".then((sb) => ownsBuiltPack(sb, userId))");
+  assert.notEqual(call, -1, "the shell no longer reads whether the account has built a pack");
   // The effect's dependency list is the first one after the read.
   const deps = /\}, \[([^\]]*)\]\);/.exec(s.slice(call));
   assert.notEqual(deps, null, "no dependency list follows the ownership read");
@@ -67,6 +74,19 @@ test("the crown's read runs again on navigation, so the first pack brings it bac
     deps![1].split(",").map((d) => d.trim()).includes("pathname"),
     `the ownership read only runs once, so a first pack needs a reload to earn the crown: [${deps![1]}]`,
   );
+});
+
+test("the crown's read is the one that leaves the sample out", () => {
+  // `ownsAnyPack` counts the sample on purpose — it gates the ready-made
+  // offer — and read here it put the crown on every screen of a student who
+  // had only studied our deck. The home already waited for a pack they built.
+  const s = withoutComments(src(WRAPPER));
+  assert.match(s, /import \{ ownsBuiltPack \} from "@\/lib\/owns-pack";/);
+  assert.doesNotMatch(s, /\bownsAnyPack\b/, "the shell reads a count with the sample in it again");
+  // What the read answers is what the bar is handed, and the latch keeps only
+  // a `true`.
+  assert.match(s, /\.then\(\(built\) => \{\s*if \(!alive\) return;\s*if \(built === true\) builtPackFor\.current = userId;\s*setBuiltPack\(built\);/,
+    "the crown's read no longer decides the tab, or a `false` or a failure latches it");
 });
 
 // ── the home's two price surfaces above the fold ───────────────────────────

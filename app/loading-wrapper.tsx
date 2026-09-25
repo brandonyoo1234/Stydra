@@ -22,7 +22,7 @@ import { railReserve, clearOfRail } from "@/lib/tutor-rail";
 import { ownsScreen } from "@/lib/owns-screen";
 import { showsBottomNav } from "@/lib/bottom-nav";
 import { fifthTab } from "@/lib/fifth-tab";
-import { ownsAnyPack } from "@/lib/owns-pack";
+import { ownsBuiltPack } from "@/lib/owns-pack";
 
 /**
  * The tutor chrome, loaded when somebody signs in and not before. It only ever
@@ -133,14 +133,15 @@ const TUTOR_ITEM: { href: string; icon: IconName; labelKey: string } =
  * tail of the home page and the walls a refusal raises. A paid plan has no
  * checkout to be pointed at, so there the same slot is the tutor's.
  *
- * And not before the account owns a pack: see lib/fifth-tab.ts.
+ * And not before the account owns a pack the student built — the ready-made
+ * sample is not one: see lib/fifth-tab.ts.
  */
 const UPGRADE_ITEM: { href: string; icon: IconName; labelKey: string } =
   { href: "/upgrade", icon: "crown", labelKey: "nav.upgrade" };
 
 function BottomNav({
-  loggedIn, plan, ownsPack,
-}: { loggedIn: boolean; plan: string; ownsPack: boolean | null }) {
+  loggedIn, plan, builtPack,
+}: { loggedIn: boolean; plan: string; builtPack: boolean | null }) {
   const pathname = usePathname();
   const { t } = useI18n();
   // Not signed in, and not on the landing page or the two flows that own the
@@ -149,11 +150,11 @@ function BottomNav({
   if (!showsBottomNav(loggedIn, pathname)) return null;
 
   // `plan` defaults to "free" while the profile read is in flight and
-  // `ownsPack` is null until its own read answers, so a paid account's first
+  // `builtPack` is null until its own read answers, so a paid account's first
   // paint is four tabs and then the mic — never the crown and then the mic —
-  // and a free account keeps four until it is seen to own a pack. The grid
-  // below sizes itself from `items.length`. See lib/fifth-tab.ts.
-  const fifth = fifthTab(plan, ownsPack);
+  // and a free account keeps four until it is seen to own a pack it built.
+  // The grid below sizes itself from `items.length`. See lib/fifth-tab.ts.
+  const fifth = fifthTab(plan, builtPack);
   const items = fifth === "tutor" ? [...NAV_ITEMS, TUTOR_ITEM]
     : fifth === "upgrade" ? [...NAV_ITEMS, UPGRADE_ITEM]
     : [...NAV_ITEMS];
@@ -324,12 +325,13 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const [userId, setUserId] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
   usePlanRefresh(userId, plan, setPlan);
-  // Whether a free account owns a pack yet, which is what puts the crown in the
-  // bottom nav: null until the read answers, and after a failed one. The ref is
-  // the account it was confirmed for — a pack owned is not un-owned by anything
-  // this shell sees, so once it is true the read stops being asked.
-  const [ownsPack, setOwnsPack] = useState<boolean | null>(null);
-  const ownsPackFor = useRef<string | null>(null);
+  // Whether a free account owns a pack it built yet — not the ready-made
+  // sample — which is what puts the crown in the bottom nav: null until the
+  // read answers, and after a failed one. The ref is the account it was
+  // confirmed for — a pack owned is not un-owned by anything this shell sees,
+  // so once it is true the read stops being asked.
+  const [builtPack, setBuiltPack] = useState<boolean | null>(null);
+  const builtPackFor = useRef<string | null>(null);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   // Stable: the sheet lists it as a dependency of its Escape handler, so a fresh
   // closure per render meant tearing down and re-adding that listener on every
@@ -450,8 +452,8 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
           setUserId(session?.user?.id ?? null);
           if (!session?.user) {
             setPlan("free");
-            setOwnsPack(null);
-            ownsPackFor.current = null;
+            setBuiltPack(null);
+            builtPackFor.current = null;
           }
         });
         unsubscribe = () => sub.subscription.unsubscribe();
@@ -490,8 +492,8 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       setAuth("out");
       setUserId(null);
       setPlan("free");
-      setOwnsPack(null);
-      ownsPackFor.current = null;
+      setBuiltPack(null);
+      builtPackFor.current = null;
     };
     // This wrapper is in the root layout, so every visitor the ad sends to a
     // marketing page was downloading the 58 KB auth chunk to be told they have
@@ -551,20 +553,24 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   }, [pathname]);
 
   // The crown's own read, asked again on each navigation until the account is
-  // seen to own a pack. The first pack is made on /upload, or claimed from the
-  // demo, without this wrapper remounting — and it is that pack that earns the
-  // tab, so the tab belongs on the very next screen rather than after a reload.
-  // Once it is true the ref latches and a navigation asks nothing. A paid plan
-  // never asks: its fifth tab is the tutor whatever it owns.
+  // seen to own a pack it built. The first pack is made on /upload, or claimed
+  // from the demo, without this wrapper remounting — and it is that pack that
+  // earns the tab, so the tab belongs on the very next screen rather than after
+  // a reload. Once it is true the ref latches and a navigation asks nothing. A
+  // paid plan never asks: its fifth tab is the tutor whatever it owns.
+  //
+  // `ownsBuiltPack`, not `ownsAnyPack`: that one counts the sample, on purpose,
+  // for the ready-made offer it gates — and read here it put the price on
+  // every screen of a student who had only studied our deck.
   useEffect(() => {
-    if (!userId || plan !== "free" || ownsPackFor.current === userId) return;
+    if (!userId || plan !== "free" || builtPackFor.current === userId) return;
     let alive = true;
     void loadSupabase()
-      .then((sb) => ownsAnyPack(sb, userId))
-      .then((owns) => {
+      .then((sb) => ownsBuiltPack(sb, userId))
+      .then((built) => {
         if (!alive) return;
-        if (owns === true) ownsPackFor.current = userId;
-        setOwnsPack(owns);
+        if (built === true) builtPackFor.current = userId;
+        setBuiltPack(built);
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -725,7 +731,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         />
       )}
       {/* Mobile bottom nav */}
-      {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} ownsPack={ownsPack} />}
+      {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} builtPack={builtPack} />}
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
       {splash === "done" && <InstallPrompt />}
       {/* Desktop: floating theme picker, top-right */}

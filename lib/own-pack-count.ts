@@ -5,17 +5,19 @@ import { isSamplePackTitle } from "@/lib/demo-packs/titles";
  * with them, and not the ready-made sample.
  *
  * The signed-in home asks "has this student made anything yet" of one number,
- * and six things on it hang off the answer: the first-pack heading and its
- * sub, the button under them, where the way-back strip goes
+ * and eight things on it hang off the answer: the first-pack heading and its
+ * sub, the button under them, the wording of the second button beside "Start
+ * review" and beside "Study anyway", where the way-back strip goes
  * (lib/return-hint-slot.ts), the Free-plan banner that waits for a pack, the
  * upgrade nudge's count, and "packs built" in the rail. It was answered with
  * every owned row, and components/DemoPackOffer writes the sample as an
  * ordinary `packs` row under the student's own id. So an account that had
- * only studied our deck got the home of somebody who had built one: the price
- * above the fold, the strip at full height over the hero, "+ New pack" where
- * "Create your first pack" should be. Account 9cf8 rated 15 of our 16 cards,
- * left /upload, and came home to that before wandering off through profile
- * and settings.
+ * only studied our deck got the home of somebody who had built one. Account
+ * 9cf8 rated 15 of our 16 cards, left /upload, and came home to the crown
+ * banner, the way-back strip taking 331px at the top, "packs built 1", and
+ * "+ New pack" as the second button under "Start review" — the one card it
+ * had not rated was due — before wandering off through profile and settings.
+ * /dashboard's upgrade nudge counts with this too.
  *
  * The sample is known by its title, exactly — lib/demo-packs/titles.ts says
  * why that is the only mark the row keeps, and why a sample the student has

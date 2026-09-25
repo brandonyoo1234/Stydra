@@ -92,7 +92,11 @@ test("the lapsed hero leads with the study link and keeps New pack beside it", (
   const arm = HOME.slice(at, HOME.indexOf(") : (", at));
   assert.match(arm, /btn-glow[\s\S]*home\.keepStreakCta/, "the study link is not the bright one");
   assert.match(arm, /\?study=1/, "the bright button does not deal a card");
-  assert.match(arm, /btn-ghost[\s\S]*home\.newPackPlus/, "'+ New pack' lost its place");
+  // "+ New pack", or "Create your first pack" when the pack under "Study
+  // anyway" is the sample and the student has built nothing —
+  // tests/sample-only-home.test.ts holds that half.
+  assert.match(arm, /btn-ghost[^>]*>\s*\{packsCount === 0 && !loadFailed \? t\("home\.createFirstPack"\) : t\("home\.newPackPlus"\)\}/,
+    "'+ New pack' lost its place");
 });
 
 // ── 3. what a calendar reminder opens ─────────────────────────────────────

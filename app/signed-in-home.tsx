@@ -128,11 +128,13 @@ export default function SignedInHome({
    * ordinary row under the student's id, so the library holds it, but it is
    * our deck and not something they built — and `packsCount` is what decides
    * whether this screen greets somebody who has started: the first-pack hero
-   * and its button, where the way-back strip sits, the Free-plan banner, the
-   * upgrade nudge, "packs built". Counted with the sample in, 9cf8 studied
-   * our photosynthesis cards, left /upload, and came home to the price and
-   * "+ New pack" instead of the one button that says what to do next. See
-   * lib/own-pack-count.ts.
+   * and its button, the first-pack wording of the button beside "Start
+   * review" and "Study anyway", where the way-back strip sits, the Free-plan
+   * banner, the upgrade nudge, "packs built". Counted with the sample in,
+   * 9cf8 rated 15 of our 16 photosynthesis cards, left /upload, and came home
+   * to the crown banner, the way-back strip taking 331px at the top, "packs
+   * built 1", and — under "Start review", for the one card still due —
+   * "+ New pack" as the second button. See lib/own-pack-count.ts.
    *
    * `libraryCount` is the other question — is there anything here to open —
    * and the sample is an answer to that, so it counts there. "Browse packs"
@@ -744,8 +746,15 @@ export default function SignedInHome({
                     <Link href="/review" className="btn-glow inline-flex items-center gap-2 px-5 py-2.5 text-sm">
                       {t("home.startReview")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
                     </Link>
+                    {/* Studying stays the bright button — cards are due. The
+                        second one says what building a pack is to this
+                        student: a sample-only library is almost always here,
+                        because the review queue counts cards never seen as
+                        due, and "+ New pack" beside our deck reads as another
+                        of something they have never made. Same href either
+                        way; no arrow, which is the glow button's. */}
                     <Link href="/upload" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
-                      {t("home.newPackPlus")}
+                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")}
                     </Link>
                   </>
                 ) : atRiskStreak !== null && newestPack ? (
@@ -773,7 +782,9 @@ export default function SignedInHome({
                      — study what you have, or make something new — and only
                      the order of them was wrong. So the same label the streak
                      CTA uses, "Study anyway", takes the glow, and "+ New pack"
-                     keeps its place as the ghost.
+                     keeps its place as the ghost — as "Create your first
+                     pack" when the pack to study is the sample and nothing
+                     here is theirs, the due branch's rule.
 
                      No "Browse packs" here. It went to a dashboard whose own
                      bright button under nothing-due is "+ New pack" again, so
@@ -784,7 +795,7 @@ export default function SignedInHome({
                       {t("home.keepStreakCta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={15} />
                     </Link>
                     <Link href="/upload" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
-                      {t("home.newPackPlus")}
+                      {packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")}
                     </Link>
                   </>
                 ) : (
@@ -863,9 +874,10 @@ export default function SignedInHome({
         </div>
 
         {/* The way-back strip again, for an account whose library came back
-            empty. At the top of this screen it took 331px of an 844px
-            Instagram view — about 39% — above "Build your first study pack",
-            and an account with nothing built has nothing to come back to yet.
+            holding no pack the student made — empty, or only the sample. At
+            the top of this screen it took 331px of an 844px Instagram view —
+            about 39% — above the hero and its button, and an account with
+            nothing built has nothing of its own to come back to yet.
             Moved down here it was still 331px, from y511: the whole panel,
             still most of what was left of the first screen. So here it is
             the compact strip — one sentence, the copy button and the × —

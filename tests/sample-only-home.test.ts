@@ -7,15 +7,16 @@
  * components/DemoPackOffer writes the sample as an ordinary `packs` row under
  * the student's own id, and the home counted every owned row. So an account
  * holding nothing but our photosynthesis deck got the home of somebody who had
- * built a pack: the Free-plan banner, the way-back strip at full height above
- * the hero, "All clear" where "Build your first study pack" should be, and
- * "+ New pack" where "Create your first pack" should be. Account 9cf8 — the
- * first paid signup to study — rated 15 of the sample's 16 cards, left /upload
- * without building anything, and came home to that.
+ * built a pack. Account 9cf8 — the first paid signup to study — rated 15 of
+ * the sample's 16 cards, left /upload without building anything, and came
+ * home to the one card it had not rated: "Start review" as the bright button,
+ * which was right, and around it the crown banner, the way-back strip taking
+ * 331px at the top, "packs built 1", and "+ New pack" as the second button.
  *
  * `ownPackCount` answers the first question; `libraryCount` is the second, and
  * nothing but "Browse packs" reads it. A read that failed answers `null` to
- * both, never 0.
+ * both, never 0. /dashboard's upgrade nudge asks the first question too, and
+ * the bottom nav's crown asks it with a read of its own — tests/owns-pack.test.ts.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -25,6 +26,7 @@ import { ownPackCount } from "../lib/own-pack-count";
 import { SAMPLE_PACK_TITLES } from "../lib/demo-packs/titles";
 
 const HOME = "app/signed-in-home.tsx";
+const DASH = "app/dashboard/page.tsx";
 const SAMPLE = SAMPLE_PACK_TITLES.en;
 const NONE = new Set<number>();
 
@@ -99,12 +101,71 @@ test("the way-back strip moves under the hero for a student holding only the sam
 
 test("the first-pack hero and its button are for a student who made nothing", () => {
   for (const key of ["home.firstPackHeading", "home.firstPackSub", "home.createFirstPack"]) {
-    const at = S.indexOf(`t("${key}")`);
-    assert.ok(at >= 0, `${key} is gone from the home`);
-    const guard = (guardsAt(S, at)[0] ?? "").trim();
-    assert.match(guard, /\bpacksCount === 0\b/, `${key} is not behind the student's own count: ${guard}`);
-    assert.doesNotMatch(guard, /\blibraryCount\b/, `${key} counts the sample again: ${guard}`);
+    const sites = [...S.matchAll(new RegExp(`t\\("${key.replace(".", "\\.")}"\\)`, "g"))].map((m) => m.index);
+    assert.ok(sites.length > 0, `${key} is gone from the home`);
+    for (const at of sites) {
+      const guard = (guardsAt(S, at)[0] ?? "").trim();
+      assert.match(guard, /\bpacksCount === 0\b/, `${key} is not behind the student's own count: ${guard}`);
+      assert.doesNotMatch(guard, /\blibraryCount\b/, `${key} counts the sample again: ${guard}`);
+    }
   }
+});
+
+/**
+ * The hero's row of buttons, one arm of it: from the start of `from` to the
+ * start of `to`, both of them searched for after the row opens.
+ */
+function buttonArm(from: string, to: string): string {
+  const row = S.indexOf('<div className="mt-6 flex flex-wrap gap-3">');
+  assert.ok(row >= 0, "the hero's row of buttons is gone");
+  const start = S.indexOf(from, row);
+  assert.ok(start >= 0, `the row no longer has ${from}`);
+  const end = S.indexOf(to, start + from.length);
+  assert.ok(end >= 0, `the row no longer has ${to} after ${from}`);
+  return S.slice(start, end);
+}
+
+/** The label of the ghost button to /upload in `arm`: what sits between its tag and `</Link>`. */
+function ghostUploadLabel(arm: string): string {
+  const tag = /<Link href="\/upload" className="btn-ghost[^"]*">/.exec(arm);
+  assert.ok(tag, `no second button to /upload in: ${arm.slice(0, 120)}`);
+  const from = tag.index + tag[0].length;
+  return arm.slice(from, arm.indexOf("</Link>", from)).trim();
+}
+
+const SECOND_BUTTON = '{packsCount === 0 && !loadFailed ? t("home.createFirstPack") : t("home.newPackPlus")}';
+
+test("beside \"Start review\", a student who has built nothing is offered their first pack", () => {
+  // The review queue counts cards never seen as due, so a sample-only library
+  // is almost always in this arm — 9cf8 was, with one card left. Studying
+  // stays the bright button; the second one is "+ New pack" only to somebody
+  // who has made one, and a failed read, which cannot tell, keeps it.
+  const arm = buttonArm("{dueCount > 0 ? (", ") : atRiskStreak !== null && newestPack ? (");
+  assert.match(arm, /<Link href="\/review" className="btn-glow[^"]*">\s*\{t\("home\.startReview"\)\}/,
+    "\"Start review\" is no longer the bright button");
+  assert.equal(ghostUploadLabel(arm), SECOND_BUTTON,
+    "the second button beside \"Start review\" says \"+ New pack\" to a student whose only pack is the sample");
+  assert.doesNotMatch(arm, /btn-glow[^"]*">\s*\{packsCount/, "the first-pack wording took the bright button from studying");
+});
+
+test("beside \"Study anyway\", the same rule, and the streak's own row has no second button", () => {
+  // A sample-only student whose streak broke yesterday is handed "Study anyway"
+  // on the sample; the button beside it is the same question as above.
+  const lapsed = buttonArm(") : lapsedPack ? (", ") : (");
+  assert.match(lapsed, /btn-glow[\s\S]*\{t\("home\.keepStreakCta"\)\}/);
+  assert.equal(ghostUploadLabel(lapsed), SECOND_BUTTON,
+    "the second button beside \"Study anyway\" says \"+ New pack\" to a student whose only pack is the sample");
+  // The at-risk streak's row is one button, so there is nothing there to say
+  // "+ New pack" to anybody.
+  const atRisk = buttonArm(") : atRiskStreak !== null && newestPack ? (", ") : lapsedPack ? (");
+  assert.doesNotMatch(atRisk, /home\.newPackPlus|href="\/upload"/, "the streak's row grew an upload button");
+  // Each "+ New pack" on the home has a "Create your first pack" in its place
+  // for the student who has built nothing: the two arms above, and the
+  // all-clear row's own pair.
+  const count = (key: string) => S.split(`t("${key}")`).length - 1;
+  assert.equal(count("home.newPackPlus"), 3, "a \"+ New pack\" was added to or taken from the home");
+  assert.equal(count("home.createFirstPack"), count("home.newPackPlus"),
+    "a \"+ New pack\" on the home is said without asking what the student built");
 });
 
 test("the heading and the button agree when the only pack is the sample", () => {
@@ -123,6 +184,12 @@ test("the heading and the button agree when the only pack is the sample", () => 
   }
   assert.match(S, /packsCount === 0 && !lapsedPack\s*\?\s*t\("home\.firstPackHeading"\)/,
     "a lapsed sample-only student is told to build a pack above a button saying to study one");
+  // The sentence under it, by the same guard: without `!lapsedPack` a lapsed
+  // sample-only student reads "All clear — you're ahead" over "Paste your
+  // notes…", and then a bright "Study anyway", in place of the sentence that
+  // asks for a study today.
+  assert.match(S, /packsCount === 0 && !lapsedPack\s*\?\s*t\("home\.firstPackSub"\)/,
+    "a lapsed sample-only student is told to build a pack below a heading, and above a button, that say to study one");
 });
 
 test("the upgrade nudge and the rail count packs the student made", () => {
@@ -149,4 +216,37 @@ test("\"Browse packs\" is the one thing that counts the sample", () => {
     .filter((i) => !/const \[\s*$/.test(S.slice(Math.max(0, i - 20), i)));
   assert.deepEqual(reads, [span + 1, span + "(libraryCount === null || ".length],
     "libraryCount is read somewhere other than the Browse packs link");
+});
+
+// ── /dashboard's nudge ─────────────────────────────────────────────────────
+
+const D = withoutComments(src(DASH));
+
+test("/dashboard's upgrade nudge counts the packs the student made, not the sample", () => {
+  // The same ask the home makes, on the screen a student with a library opens
+  // most; `packTotal` is every owned row and the sample is one of them.
+  const at = D.indexOf("<UpgradeNudge");
+  assert.ok(at >= 0, "the nudge is gone from /dashboard");
+  assert.equal(D.indexOf("<UpgradeNudge", at + 1), -1, "/dashboard draws the nudge twice");
+  const tag = D.slice(at, D.indexOf("/>", at));
+  assert.match(tag, /\bpacksCount=\{ownPackTotal\}/, `the nudge is told a count that includes the sample: ${tag}`);
+  assert.doesNotMatch(tag, /\bpackTotal\b/, "the nudge is told every owned row again");
+  assert.match((guardsAt(D, at)[0] ?? "").trim(), /^plan !== null && ownPackTotal !== null &&/,
+    "the nudge is drawn before the count it is given is known");
+
+  // The helper, over the owned half of a read that landed whole, and `null`
+  // exactly when the header's total is.
+  assert.match(D, /import \{ ownPackCount \} from "@\/lib\/own-pack-count";/);
+  assert.match(D, /const ownPackTotal = libraryWhole \? ownPackCount\(packs, NO_SHARED\) : null;/,
+    "the nudge's count is not the helper's answer, or a library not read whole reaches it as a number");
+  assert.match(D, /const NO_SHARED: ReadonlySet<number> = new Set\(\);/);
+  assert.match(D, /const libraryWhole = packTotal !== null;/);
+  assert.match(D, /const owned = packsRes\.rows\.filter\(\(r\) => !packsRes\.sharedIds\.has\(r\.id\)\);\s*setPacks\(coerceStoredPacks\(owned\)\);/,
+    "`packs` is no longer the owned half of the read, so passing it no shared ids counts somebody else's pack");
+});
+
+test("/dashboard's other totals still count every owned row", () => {
+  // The header pill is "how many packs are here", which the sample is one of.
+  assert.match(D, /setPackTotal\(packsRes\.complete && !packsRes\.error \? owned\.length : null\);/);
+  assert.match(D, /t\("dashboard\.totalPacks", \{ count: packTotal \}\)/);
 });

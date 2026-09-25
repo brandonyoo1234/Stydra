@@ -13,12 +13,20 @@
  * sample), a visit whose read is still out or failed, and a visit that already
  * shows a carry notice — `carry=lost` has the button in its notice, and two of
  * the same button is one too many.
+ *
+ * And the other question, asked by the bottom nav's crown: does this account
+ * own a pack it built — `ownsBuiltPack`, which leaves the sample out. The two
+ * reads answer different questions and each has exactly one reader; swapped
+ * either way, a sample owner gets a second sample or a price.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ownsAnyPack } from "../lib/owns-pack";
-import { block, blockEnd, src } from "./source-scan";
+import { BUILT_PACK_PAGE, ownsAnyPack, ownsBuiltPack } from "../lib/owns-pack";
+import { fifthTab } from "../lib/fifth-tab";
+import { ownPackCount } from "../lib/own-pack-count";
+import { SAMPLE_PACK_TITLES } from "../lib/demo-packs/titles";
+import { block, blockEnd, sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -26,11 +34,12 @@ const ME = "11111111-1111-4111-8111-111111111111";
 type Fail = "error" | "null" | "throw" | "reject";
 
 /**
- * `packs` as far as `ownsAnyPack` reaches into it: from → select → eq → limit,
- * with the limit resolving to what PostgREST would send back. Records what it
- * was asked, so the table and the column are checked rather than assumed.
+ * `packs` as far as `ownsAnyPack` and `ownsBuiltPack` reach into it: from →
+ * select → eq → limit, with the limit resolving to what PostgREST would send
+ * back. Records what it was asked, so the table and the column are checked
+ * rather than assumed.
  */
-function packsTable(rows: { id: number }[], fail?: Fail) {
+function packsTable(rows: readonly object[], fail?: Fail) {
   const asked: { table: string; columns: string; column: string; value: unknown; limit: number }[] = [];
   const client = {
     from(table: string) {
@@ -89,6 +98,101 @@ test("it asks packs, by owner, for one id", async () => {
   const { db, asked } = packsTable([{ id: 1 }, { id: 2 }]);
   await ownsAnyPack(db, ME);
   assert.deepEqual(asked, [{ table: "packs", columns: "id", column: "user_id", value: ME, limit: 1 }]);
+});
+
+// ── the crown's read: a pack the student built ────────────────────────────
+
+const SAMPLE = SAMPLE_PACK_TITLES.en;
+const titled = (...titles: (string | null)[]) => titles.map((title) => ({ title }));
+
+test("an account holding only the sample has built nothing", async () => {
+  const { db } = packsTable(titled(SAMPLE));
+  assert.equal(await ownsBuiltPack(db, ME), false, "the sample was read as a pack the student built");
+  // And `ownsAnyPack` still says it owns one, which is what keeps the offer
+  // from writing a second.
+  assert.equal(await ownsAnyPack(packsTable([{ id: 1, title: SAMPLE }]).db, ME), true);
+});
+
+test("an empty library has built nothing", async () => {
+  assert.equal(await ownsBuiltPack(packsTable([]).db, ME), false);
+});
+
+test("the sample beside a pack of their own is a pack built, in either order", async () => {
+  for (const rows of [titled(SAMPLE, "Cell biology — mitosis"), titled("Cell biology — mitosis", SAMPLE)]) {
+    assert.equal(await ownsBuiltPack(packsTable(rows).db, ME), true, "a pack the student made was missed beside the sample");
+  }
+});
+
+test("every locale's sample is the sample, and a renamed or untitled pack is theirs", async () => {
+  // A row keeps the title it was written under, so a student who has switched
+  // language still holds the sample in the old one.
+  assert.equal(await ownsBuiltPack(packsTable(titled(...Object.values(SAMPLE_PACK_TITLES))).db, ME), false,
+    "a sample in some locale was read as a pack the student built");
+  assert.equal(await ownsBuiltPack(packsTable(titled(`${SAMPLE} `)).db, ME), true, "the sample is matched loosely");
+  assert.equal(await ownsBuiltPack(packsTable(titled(null)).db, ME), true, "an untitled pack stopped counting");
+});
+
+test("the crown and the home's banner agree about who has built a pack", async () => {
+  // `ownPackCount` is what the home's Free-plan banner and the upgrade nudges
+  // count; the crown's read has to reach the same answer from the same rows.
+  for (const rows of [
+    [], titled(SAMPLE), titled(SAMPLE, SAMPLE_PACK_TITLES.ko), titled(null), titled("Mine"),
+    titled(SAMPLE, "Mine"), titled(...Object.values(SAMPLE_PACK_TITLES), "Mine"),
+  ]) {
+    const counted = ownPackCount(rows.map((r, i) => ({ id: i + 1, ...r })), new Set());
+    assert.equal(await ownsBuiltPack(packsTable(rows).db, ME), counted! > 0,
+      `the crown and the banner disagree over ${JSON.stringify(rows)}`);
+  }
+});
+
+test("a page that came back full of samples is \"don't know\", not \"none\"", async () => {
+  // It reads one page. A page with room left in it holding only samples is the
+  // whole library; a full one may have the student's pack on the next page.
+  const full = Array.from({ length: BUILT_PACK_PAGE + 5 }, () => ({ title: SAMPLE }));
+  assert.equal(await ownsBuiltPack(packsTable(full).db, ME), null, "a full page of samples was read as a library with nothing built");
+  assert.equal(await ownsBuiltPack(packsTable(full.slice(0, BUILT_PACK_PAGE - 1)).db, ME), false);
+  assert.equal(await ownsBuiltPack(packsTable([...full.slice(0, BUILT_PACK_PAGE - 1), { title: "Mine" }]).db, ME), true);
+});
+
+test("a crown read that did not answer is \"don't know\", never an answer", async () => {
+  for (const fail of ["error", "null", "throw", "reject"] as const) {
+    const { db } = packsTable(titled("Mine"), fail);
+    assert.equal(await ownsBuiltPack(db, ME), null, `a read that ended in ${fail} was given an answer`);
+  }
+});
+
+test("the crown's read asks packs, by owner, for one page of titles", async () => {
+  const { db, asked } = packsTable(titled(SAMPLE, "Mine"));
+  await ownsBuiltPack(db, ME);
+  assert.deepEqual(asked, [{ table: "packs", columns: "title", column: "user_id", value: ME, limit: BUILT_PACK_PAGE }]);
+  // Small enough to be one short read on every navigation until it is true.
+  assert.ok(BUILT_PACK_PAGE >= Object.keys(SAMPLE_PACK_TITLES).length && BUILT_PACK_PAGE <= 50, `page of ${BUILT_PACK_PAGE}`);
+});
+
+test("the fifth tab, from the read: sample only gets no crown, a built pack gets it", async () => {
+  // What the shell does with the two answers, end to end.
+  const tab = async (plan: string, rows: readonly object[], fail?: Fail) =>
+    fifthTab(plan, await ownsBuiltPack(packsTable(rows, fail).db, ME));
+  assert.equal(await tab("free", titled(SAMPLE)), null, "a free account holding only the sample is shown the crown");
+  assert.equal(await tab("free", titled(SAMPLE, "Mine")), "upgrade", "a free account with a pack it built lost the crown");
+  assert.equal(await tab("free", titled("Mine"), "error"), null, "a failed read shows the crown");
+  assert.equal(await tab("pro", titled(SAMPLE)), "tutor");
+  assert.equal(await tab("pro", titled("Mine"), "throw"), "tutor");
+});
+
+test("each ownership read has its one reader", () => {
+  // `ownsAnyPack` gates the ready-made offer and must count the sample, or a
+  // sample owner is handed a second; `ownsBuiltPack` gates the crown and must
+  // not, or a sample owner is handed a price. The only safe number of other
+  // callers of each is zero.
+  const callers = (name: string) => sources()
+    .filter(([, text]) => new RegExp(`(?<!function )\\b${name}\\(`).test(withoutComments(text)))
+    .map(([rel]) => rel)
+    .sort();
+  assert.deepEqual(callers("ownsAnyPack"), ["app/upload/page.tsx"],
+    "the sample-counting read is asked by something other than the ready-made offer");
+  assert.deepEqual(callers("ownsBuiltPack"), ["app/loading-wrapper.tsx"],
+    "the read that leaves the sample out is asked by something other than the crown");
 });
 
 // ── the offer on /upload ──────────────────────────────────────────────────
@@ -161,6 +265,7 @@ test("the read runs on mount, once the account is known, apart from the monthly 
 
   const body = block(UPLOAD, UPLOAD.indexOf("{", getUser + "supabase.auth.getUser().then(async ({ data }) =>".length));
   const guard = body.indexOf("if (!uid) return;");
+  // `ownsAnyPack`, the read that counts the sample: the offer inserts one.
   const read = body.indexOf("void ownsAnyPack(supabase, uid).then(setOwnsPack);");
   const monthly = body.indexOf("readAllowance(");
   assert.ok(guard >= 0, "the mount no longer waits for an account id");

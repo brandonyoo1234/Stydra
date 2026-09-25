@@ -14,6 +14,7 @@ import { coerceStoredPacks } from "@/lib/pack-shape";
 import { matchingPacks } from "@/lib/pack-search";
 import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
 import { cardCount } from "@/lib/pack-counts";
+import { ownPackCount } from "@/lib/own-pack-count";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import {
   NO_EDITOR, openEditor, closeEditor, typeDate, submitEditor, refuseSave, acceptSave,
@@ -83,6 +84,10 @@ function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }
     </div>
   );
 }
+
+// `packs` below is already the owned half of the library read, so the upgrade
+// nudge's count has no shared pack left to set aside.
+const NO_SHARED: ReadonlySet<number> = new Set();
 
 type Pack = {
   id: number;
@@ -692,6 +697,14 @@ export default function Dashboard() {
   // from the same rows is precisely the state this is about.
   const libraryWhole = packTotal !== null;
 
+  // What the upgrade nudge counts: the packs the student made, which leaves
+  // out the ready-made sample as well — lib/own-pack-count.ts, the count the
+  // home's nudge is given. `packTotal` is every owned row, the sample among
+  // them, and a student who has only studied our deck has built nothing to be
+  // asked to pay for more of. Derived rather than stored, so it is `null`
+  // exactly when `packTotal` is.
+  const ownPackTotal = libraryWhole ? ownPackCount(packs, NO_SHARED) : null;
+
   // Achievement stats (durable, derived)
   const achStats: AchievementStats = {
     packs: packs.length,
@@ -1119,12 +1132,14 @@ export default function Dashboard() {
             known first: the count is `null` while the library is in flight
             and after a read that came back short (see `packTotal`), and
             asking somebody to pay for a library the screen has not counted
-            is exactly the sentence that comment is about. The component
-            decides the rest — free plan, enough packs, not dismissed — from
-            what is true now, not from what was true at mount. */}
-        {plan !== null && packTotal !== null && (
+            is exactly the sentence that comment is about. The count is the
+            packs they made, not the sample — see `ownPackTotal`. The
+            component decides the rest — free plan, enough packs, not
+            dismissed — from what is true now, not from what was true at
+            mount. */}
+        {plan !== null && ownPackTotal !== null && (
           <div className="mb-6">
-            <UpgradeNudge plan={plan} packsCount={packTotal} userId={userId} email={userEmail} />
+            <UpgradeNudge plan={plan} packsCount={ownPackTotal} userId={userId} email={userEmail} />
           </div>
         )}
 

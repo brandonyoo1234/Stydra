@@ -164,12 +164,23 @@ test("a student with a full library is not told to create their first pack", () 
   // sat on one line. It is a `<Link>` of its own now — the branch it shares
   // with "+ New pack" needed one arrow and not the other, and a ternary
   // inside the button could not give it one — which put a tag between them.
-  // What is being asserted has not moved: `createFirstPack` appears once in
-  // the file, and the condition immediately above it is still this one. The
-  // 200-character window is the same bounded lookahead the retry assertions
-  // above use, and it is short enough that a second branch cannot hide in it.
+  // What is being asserted has not moved: the condition immediately above the
+  // key is still this one. The 200-character window is the same bounded
+  // lookahead the retry assertions above use, and it is short enough that a
+  // second branch cannot hide in it.
   assert.match(HOME, /packsCount === 0 && !loadFailed \? \([\s\S]{0,200}?t\("home\.createFirstPack"\)/);
-  assert.equal((HOME.match(/createFirstPack/g) ?? []).length, 1);
+  // It is three sites now, not one: the glow button of the all-clear hero,
+  // and the second button beside "Start review" and beside "Study anyway",
+  // which say it to a student whose only pack is the sample. Each of them
+  // sits directly behind the same guard, so a failed read — which is where a
+  // full library reads as none — says "+ New pack" at all three.
+  const sites = [...HOME.matchAll(/t\("home\.createFirstPack"\)/g)].map((m) => m.index);
+  assert.equal(sites.length, 3, `expected three first-pack labels, found ${sites.length}`);
+  assert.equal((HOME.match(/createFirstPack/g) ?? []).length, sites.length);
+  for (const at of sites) {
+    assert.match(HOME.slice(Math.max(0, at - 200), at), /packsCount === 0 && !loadFailed \?\s*(?:\(\s*<Link[^>]*>\s*\{)?$/,
+      `a first-pack label is not directly behind the failed-read guard: ${HOME.slice(Math.max(0, at - 80), at + 30)}`);
+  }
 });
 
 test("the way back to those packs is not hidden by the read that lost them", () => {
