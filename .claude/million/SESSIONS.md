@@ -6019,3 +6019,330 @@ The numbers in brackets are Session 32's audit numbers.
    - the one-idea rule in `/api/generate`;
    - the refresh 429;
    - the /quiz and SharePackView logos.
+
+## Session 34 — w24, a pack ceiling "no pack limit" can stand on (in English), a fair-use line, the last 44px pay targets, one portal name, push links in the push's language, a way home from checkout; accuracy and speed measured, nothing shipped from them
+
+Gate at `dbea6d5`: tsc 0 · eslint silent · **5960 pass / 0 fail** · build
+84/84 (✓ Compiled in 14.8 s). That is 25 more than Session 33's 5935. All
+7 commits from `million/w24-honesty` landed, cherry-picked in one pass with
+no conflicts. HANDOFF-CONVERSION.md reads **1,571/1,571**, which matches the
+1,571 leaves in en.ts. `tests/generate-notes-body.test.ts` passes unchanged.
+
+**Deploy.** `7aa68c2..dbea6d5` was pushed at about 21:32 UTC on 2026-09-25.
+Vercel built `dpl_6HEZP8bAfHsXmDR2ewkioN66Pq2g` (stydra-hckykxaxb), created
+21:32:50 UTC. It went Ready in about 2 minutes with no next/font retry. The
+live chunk `3l1h1ba6bdvdt.js` carries "every pack is yours to build" and
+"Unlimited plans are subject to fair use". Neither string exists in `app/`,
+`components/` or `lib/` at `7aa68c2`. The live /terms HTML carries
+`id="fair-use"`, and /upgrade's HTML links `terms#fair-use`.
+
+**Every before/after read of w24 starts from about 21:33 UTC on 2026-09-25.**
+
+One loop, `wf_c71a6a4c-89a`, ran three items, and only one of them wrote code:
+- **honesty**, an implementer in a worktree, followed by a reviewer and a fix;
+- **accuracy**, which only measured;
+- **speed**, which only measured.
+
+One integrator followed. Evidence is under
+`scratchpad/w24/{honesty,accuracy,speed,integrate}/` in session
+702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### (a) What shipped, before → after
+
+1. **Pro builds 70 packs a month and Max 140** (2b1bcc4, dbea6d5).
+   - Before: both had `fairUseCap` 3 × 10 = **30** generates a month, voided
+     attempts included, against four strings saying "no pack limit".
+   - After: `LIMITS.generate.paidPerMonth = { pro: 70, max: 140 }`.
+   - A test holds any plan sold unlimited packs at 60 or more. Pro 30, Pro 80,
+     Max 150 and a deleted override each fail it.
+   - In English only, a worst pack is $0.191 (3.67 chars/token). That makes
+     Pro $13.40 against $13.99 first month, and Max $26.80 against $27.99.
+     See the caveat on other languages.
+2. **A fair-use line under every set of plan cards** (a9f6a1f).
+   - Before: /upgrade and both landing pricing sections sold "Unlimited", and
+     nothing pointed at the fair-use paragraph, which had no id.
+   - After (integration render, en 390):
+     - /upgrade has one same-tab link to `/terms#fair-use`, drawn 217×44 with
+       a 218×44 hit.
+     - / at 390 and 320 has one link with a 218×44 hit.
+     - /si links `/terms?lang=si#fair-use` with a 233×44 hit.
+     - The /terms anchor resolves.
+3. **The pay path's last four small targets answer 44px** (7dccf9b).
+   - Before (branch, en/si, 390/320):
+     - the home banner's buy button, 36;
+     - "Maybe later", 32;
+     - the CheckoutTrust Terms and Privacy links, 16, and two pieces at si 320;
+     - /upload's not-saved panel buttons, 29.
+   - After (merged, en 390):
+     - banner buy button: drawn 280×35, hit **296×58**;
+     - nudge buy: hit 290×74;
+     - "Maybe later": drawn 78×20, hit **94×44**;
+     - Terms: hit **105×48**, Privacy: hit **96×48**, in both trust blocks;
+     - /upload panel: 49–52 on the branch, not re-rendered at integration.
+   - Home document height 2781, no horizontal overflow.
+4. **One name for the portal: the billing portal** (b9f9cdc).
+   - Before: six strings said "customer portal" and two said "billing portal",
+     in every locale. French also had "espace client" and Sinhala "customer
+     page".
+   - After: 6 keys × 10 locales = 60 strings. Each uses the word its own
+     Manage billing button already used.
+5. **Push reminder links carry `?lang=`** (c189556).
+   - This covers all three kinds, and English is left off, as the email links
+     already do.
+   - It was tested through `pushNotificationFor` only. No push was sent, and
+     the cron was not run.
+6. **A way home from checkout: `?upgraded=1`** (b848a9b).
+   - Home reads the parameter once, writes the post-checkout mark that
+     `usePlanRefresh` starts from, and removes only `upgraded` from the
+     address.
+   - Once a read says pro or max, one line sits under the greeting.
+   - OWNER-DO-THIS 8c now gives `https://stydra.xyz/?upgraded=1`.
+   - Merged render (en 390 unless noted):
+
+     | Case | What showed |
+     |---|---|
+     | Pro | "You’re on Pro — every pack is yours to build" at **3.18 s**, once, address left at `/?lang=en` |
+     | Max | the Max line at 2.39 s |
+     | si 320 | the line at 2.56 s |
+     | Reload | nothing |
+     | Plain Pro visit | nothing |
+     | Free for 34 s | nothing, across 7 reads |
+     | Webhook late, flips to Pro at 5 s | the line at **8.49 s**, and nothing before the flip |
+
+**Review.** The honesty reviewer said **NOT SHIPPABLE AS-IS**, with two
+blocking findings:
+1. The new rate-limit comment called the English $0.186 pack the universal
+   worst case. Generate scales output by language, so Sinhala Pro at 70 costs
+   about $37.5 against $13.99.
+2. OWNER-DO-THIS 8d still said Sinhala Pro at a 30 ceiling was "comfortably
+   below" net.
+
+The fix, d710df0 → **dbea6d5**, did the following:
+- scoped the proof to English and added the per-language table;
+- remeasured at 3.67 chars/token, which found English Max at 150 was also
+  over its first payment ($28.71 > $27.99), so Max went to 140;
+- rewrote 8d and the pricing paragraph;
+- added tests that recompute the table from `LOCALES` and `outputTokens`.
+
+All 7 of its mutants were killed. Both findings were fixed, so all 7 commits
+landed.
+
+**Checked at integration.**
+- The render used a harness copy in `scratchpad/w24/integrate/` with its own
+  Chrome profiles: dev on :3242 (webpack, because Turbopack 500s on next/font
+  here), an empty `.next/dev`, an Instagram UA at 390×844, and a kill-switch
+  `.env.development.local` with `NEXT_PUBLIC_UPGRADE_NUDGE_AT=2`.
+- Counters:
+  - `nonLocalNotInterceptedByFetch` 0;
+  - Supabase writes 0;
+  - generate calls intercepted 0;
+  - 7 POST /api/events aborted.
+- Screenshots: 2 (`g_en_390.png`, `hb_en_390.png`).
+- The server was stopped, the kill-switch deleted, and the tree left clean.
+- Live checks:
+  - `/api/health/ai` → `{"ok":true}`;
+  - HEAD /upgrade and /terms → 200 (`PRERENDER`, icn1);
+  - `npm run indexnow` exit 0, "IndexNow 200: submitted 23 URLs";
+  - `/api/generate` and `/api/try` were not called.
+
+**Caveats.**
+- **Only English is under its first payment at the new ceilings.** At
+  70 / 140 × the worst pack:
+
+  | Pack language | Worst pack | Pro at 70 | Max at 140 |
+  |---|---|---|---|
+  | en | $0.191 | $13.40 | $26.80 |
+  | es, fr, pt, zh | $0.251 | $17.60 | $35.20 |
+  | de, ja | $0.287 | $20.12 | $40.24 |
+  | ko | $0.335 | $23.48 | $46.96 |
+  | hi | $0.419 | $29.36 | $58.72 |
+  | si | $0.539 | $37.76 | $75.52 |
+
+  - es/fr/pt/zh are under the $18.49 and $37.49 net. de, ja, ko, hi and si
+    are over it.
+  - No ceiling of 60 or more (the floor "no pack limit" needs) fixes
+    Sinhala. It is owner item 8d, a pricing decision, not settled in code.
+- **"Every pack is yours to build"** sits against a 70-a-month ceiling. The
+  fair-use line links the clause, but the owner may want to review the
+  wording.
+- **The post-checkout mark can outlive an arrival** when home's own read
+  answers first. That costs extra reads for up to an hour, with no wrong
+  line.
+- **Home's `Promise.all` profile read can overwrite a hook-set "pro" with a
+  stale "free".** This predates w24.
+- **The hook still counts null → free as a move on other screens.** Only
+  home was fixed.
+- **A Pro → Max checkout can briefly show the Pro line.**
+- **French and German trust blocks are 24px taller** per wrapped pair (+68
+  on the fr home at 320). In Sinhala at 320, /upload's second button sits
+  8px lower after a stopped stream.
+- **Still under 44px:** /upgrade's own Terms/Privacy links and the support
+  email link, about 15px.
+- **Stale wording:** `lib/input-limits.ts:160` still says "30 packs' worth",
+  and a test title in `tests/one-cancel-label` still says "customer portal".
+- **The implementer once ran a machine-wide `pkill -f next-server`.**
+
+### (b) Topic accuracy: stronger generator vs a retrieved reference, unblinded
+
+The three arms:
+- **A:** the production body on sonnet-4-6.
+- **B:** the same body with only `model` set to opus-5-5.
+- **C:** sonnet-4-6 plus a Wikipedia extract of up to 20k characters, with
+  the prompt frozen before any call.
+
+There was one free first pack per topic per arm, 12 calls, all 200, sent
+straight to the API. Spend was **$1.1624** of $6. Two blind graders split the
+packs by topic, each with one w21 calibration pack.
+
+| | A sonnet-4-6 | B opus-5-5 | C sonnet + Wikipedia |
+|---|---|---|---|
+| exam-wrong, total | **2** (1 borderline) | **0** | **2** |
+| WWI / Recon / Chem / Photo | 1 / 0 / 0 / 1 | 0 / 0 / 0 / 0 | 0 / 0 / **2** / 0 |
+| accepted | 32 | 10 | 21 |
+| two-question cards | 20 | 15 | 28 |
+| cards (WWI/Rec/Chem/Photo) | 25/20/25/25 | **4**/**17**/25/25 (2 × max_tokens) | 25/26/26/25 |
+| steps | 8/8/9/7 | 8/9/8/8 | 9/8/9/8 |
+| concepts | 12/12/13/12 | 12/12/10/12 | 12/12/12/12 |
+| firstCardMs median / max | 42,392 / 48,924 | 57,608 / 72,977 | 42,621 / 48,500 |
+| endMs median / max | 76,855 / 90,393 | 71,014 / 74,973 | 76,366 / 86,928 |
+| $/pack (mean) | 0.054–0.072 (0.062) | 0.129–0.164 (0.154) | 0.070–0.079 (0.074) |
+
+The exam-wrong items:
+- **A:** VD96 C19, the Entente Cordiale "ensuring Britain would be drawn in";
+  and WE22 C12, Calvin turns, PLAUSIBLE.
+- **C:** MT05 S4 and C7, an unconditional "pressure shifts to fewer moles".
+  Its extract, 'Equilibrium chemistry', had no Le Chatelier section.
+
+Other facts:
+- Arm C's retrieval took 1.5–3.6 s and is outside the timings.
+- A's Reconstruction pack stopped at 20 cards on `end_turn`, an undershoot
+  that is not a truncation.
+- B's truncations come from adaptive thinking, which cannot be turned off on
+  opus-5-5 and counts toward `max_tokens` 8000.
+
+**Calibration.** The graders found **4 of 4** known items: FL88 S3/K2/C2 and
+YH91 C4, with 0 extra. All four are of a class already written down, so this
+bounds recall on known errors only.
+
+**Verdict.** The pre-declared bar had five parts: at most half of A's
+exam-wrong total, not ≥2 worse than A on any topic, every pack 25 cards and
+untruncated, median firstCard within +15 s of A, and at most $0.30 a pack.
+**No arm clears it.**
+- B fails the card rule (4 and 17 cards) and firstCard (+15.2 s). Its zero is
+  partly less content: 71 cards against A's 95, with the WWI pack cut
+  mid-card 5.
+- C fails the error rule (2 is not ≤ 1) and is 2 worse than A on Chem.
+
+**The evidence is very weak.** There are 4 packs per arm and 0–2 errors per
+arm. A's WE22 is borderline, and a strict grader could add QL43 C25 to C.
+One error either way reorders the arms. Nothing from this experiment ships.
+The table and every item are in `scratchpad/w24/accuracy/RESULT.md`.
+
+### (c) Cold-landing speed audit, ranked
+
+The harness was Chromium with an Instagram iOS UA, 390×844 at DPR 3 and 4×
+CPU, against a local production build. Slow 4G means 400 kbps / 400 ms. On
+that link, 10 KB of gzip is about 0.2 s. Production was touched only with
+curl.
+
+1. **P0 — /auth?mode=signup, where AD4/AD5 land, server-renders only
+   "Loading…".**
+   - Measured: the email field appears at **9.73–9.77 s** on Slow 4G (1.75 s
+     on Fast 4G), and LCP is 9.9 s. Production HTML has no `id="email"`.
+   - Where: `app/auth/page.tsx:139` (useSearchParams stops the prerender),
+     `:810–826` (the Suspense fallback is what ships), `:231` (state starts
+     "checking") and `:266–292`.
+   - Fix: put the form in static HTML, and start from the `data-auth`
+     attribute that `app/layout.tsx:273` already sets.
+   - Saving: about **7.4 s**.
+2. **P0 — Meta's fbevents.js is requested before first paint and evaluated
+   inside hydration.**
+   - Measured: 111 KB gzip, with a 574–669 ms long task.
+     - / CTA hydration: 9.7 → **12.6 s**.
+     - /auth email: 9.75 → **12.3 s**.
+     - /try Generate: 8.9 → 10.3 s.
+     - TBT about doubles.
+     - This is a lower bound, because the 90 KB signals config did not fire.
+   - Where: `lib/pixel-boot.ts:256–310` (eager at `:307`), injected at
+     `app/layout.tsx:293–295`.
+   - Fix: keep the stub and queue, and insert the script after load or idle,
+     or use the Conversions API. The trade-off is that visitors who leave
+     early are not seen by Meta.
+3. **P1 — /auth imports supabase-js statically.**
+   - Measured: 51.7 KB gzip, the last script to arrive (8.82 s).
+   - Where: `app/auth/page.tsx:6`. `lib/supabase-lazy.ts` already exists.
+   - Saving: about 1.0 s.
+4. **P1 — /try's Generate looks enabled but ignores taps until hydration.**
+   - Measured: a dead window of about 6.3 s on Slow 4G.
+   - Where: `app/try/page.tsx:2279`, where `disabled` is false before mount.
+5. **P1 — / bundles motion into its page chunk.**
+   - Measured: 54 KB gzip, the last script to arrive (8.95 s), and the page
+     is 46% busy after hydration.
+   - Where: `app/landing-page.tsx:7`, `:102–200`, `:741`, `:768`.
+   - Saving: about 0.9 s.
+6. **P2s:**
+   - en.ts ships on every page: 28.5 KB gzip, about 0.4 s
+     (`lib/i18n/index.ts:2`).
+   - Three font preloads (93.6 KB), with Geist Mono unused on /auth
+     (`app/layout.tsx:16–30`).
+   - RSC prefetch bursts: 41 KB on /auth (`app/auth/page.tsx:702`, `:706`).
+   - The service worker precaches 122 KB of images at hydration
+     (`app/loading-wrapper.tsx:345–349`, `public/sw.js:62–75`).
+   - Cold edge cache after a deploy: 25 of 28 assets MISS, with a median of
+     331 ms against 83 ms warm.
+   - First-frame layout on / is 1.6× the other pages.
+   - The first Intl formatter costs 94 ms (`lib/i18n/format.ts`).
+   - The buffer polyfill ships on every page: 22.6 KB raw, importer not
+     pinned.
+
+Together, #1 and #2 are most of what a paid Instagram visitor gets: about
+**12.3 s** from tap to a usable email field on Slow 4G, or 9.8 s without the
+pixel.
+
+### (d) Still open
+
+**Owner items** (none done this session)
+
+1. **The Lemon Squeezy prices and descriptions** still say $7.99/$24.99 and
+   "10 packs per month". The site now says $19.99/$39.99 and a 70/140
+   fair-use ceiling behind "no pack limit". This is OWNER-DO-THIS item 2.
+2. **Item 8c:** set the confirmation button's URL to
+   **`https://stydra.xyz/?upgraded=1`**. The code for it is live.
+3. **Anthropic auto-reload and a separate dev key with a spend cap.**
+4. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+5. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+6. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+7. **AD4 → `/try`.**
+8. **GitHub email for failed Actions runs.**
+9. **New: item 8d.** Non-English Pro and Max cost more than they pay at
+   70/140; Sinhala Pro costs $37.76 against $18.49 net. There are three
+   choices:
+   - leave it;
+   - a shorter pack (ECONOMICS #7's 16,000-token cap, about $21.80, not
+     shipped blind);
+   - a locale-aware price.
+
+**Next candidates**
+
+1. **/auth's form in the static HTML** (speed #1), then **supabase-js lazy
+   on /auth** (#3). They are in one file, save about 8 s together on Slow 4G,
+   and sit on the page both live ads land on.
+2. **Defer fbevents.js** (speed #2). The owner has to accept that visitors
+   who leave early are not seen by Meta, or the Conversions API has to be
+   built first.
+3. **/try's dead Generate tap** (#4) and **motion off `/`'s critical chunk**
+   (#5).
+4. **Watch from about 21:33 UTC.** Use read-only SQL with hashed ids. Look
+   for `?upgraded=1` arrivals once 8c is set, and for Pro generate counts
+   against 70.
+5. **Small ones:**
+   - /upgrade's own Terms, Privacy and support links at 44px;
+   - the hook's null → free move on screens other than home;
+   - `lib/input-limits.ts:160` and the one-cancel-label test title.
+6. **Topic accuracy.** Both pre-build ideas have now been tried, and neither
+   cleared the bar on 4 packs. Do not rerun at this size. A rerun needs tens
+   of packs per arm, and for C, retrieval that finds the exam topic's own
+   section. It is also carried from before: the one-idea rule, the refresh
+   429, and the /quiz and SharePackView logos.
