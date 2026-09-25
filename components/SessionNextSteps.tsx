@@ -80,7 +80,8 @@ export function SessionNextSteps({
   // is canOfferInstall's (lib/install-boot.ts), asked of the same detector:
   // the share sheet inside Instagram or TikTok has no "Add to Home Screen", so
   // the sentence was an instruction nobody could follow, read by three
-  // quarters of paid traffic. What is true there is at the bottom of this block.
+  // quarters of paid traffic. What is true there is the way-back strip, under
+  // the date — see `inApp` below.
   const [iosHint] = useState(
     () =>
       typeof navigator !== "undefined" &&
@@ -91,6 +92,14 @@ export function SessionNextSteps({
         (navigator as unknown as { standalone?: boolean }).standalone === true
       ),
   );
+  // Inside an app's browser the calendar links are not drawn, and the way back
+  // takes their place under the date. Google signs nobody in there, so "Add to
+  // calendar" was a link to a login page; and it sat between the date and the
+  // strip that is true there, which put Copy link at y901 of an 844px Instagram
+  // view at 390 and y1052 at 320 — below the fold on the last screen of the
+  // day. Asked of the same detector BrowserHint asks, in a lazy initializer for
+  // the reason `iosHint` gives.
+  const [inApp] = useState(() => typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent));
 
   // Where the calendar event sends them back to: the canonical origin rather
   // than `window.location.origin`, because the press happens days later and
@@ -132,6 +141,24 @@ export function SessionNextSteps({
         </p>
       )}
 
+      {/* The in-app browser's half of the iOS line below, and never drawn with
+          it: both ask lib/webview.ts, so wherever this one draws, that one has
+          already said no.
+          An account made inside Instagram has a session that lives in
+          Instagram's cookie jar, and nothing else on this screen reaches it —
+          PushAsk draws nothing without a Push API, and the calendar links,
+          which open Google where Google signs nobody in, are not drawn there.
+          A finished session's Done stays on the pack page, so for an advert's
+          student this is the last screen of the day, and the home screen that
+          says this is never reached.
+          Straight under the date, because it is how that date is kept: at the
+          bottom of the block it sat under an exam-date button and a calendar
+          link, past the fold at every width. Compact — one sentence and the
+          button — since the date above it is the reason. Unconditional because
+          it decides for itself; embedded because this block is already a box,
+          and a panel inside it would be a second one. */}
+      <BrowserHint variant="return" compact embedded />
+
       {/* No countdown pill here on purpose. The pack screen and the dashboard
           both draw one off this same date, and this block is two lines and a
           link — a third copy of the countdown would make it the wall of
@@ -170,12 +197,13 @@ export function SessionNextSteps({
       </div>
       )}
 
-      {!sample && (reviewUrl || examUrl) && (
+      {!sample && !inApp && (reviewUrl || examUrl) && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
           {/* NewTabLink, not a bare anchor: it is the only thing in this app
               allowed to open a tab, and it drops `_blank` inside the in-app
-              browsers most of this traffic arrives in — where a second webview
-              with no address bar is a dead end rather than a calendar. */}
+              browsers — where a second webview with no address bar is a dead
+              end rather than a calendar. This row is not drawn in the ones
+              lib/webview.ts knows (see `inApp`); that is for the rest. */}
           {reviewUrl && (
             <NewTabLink href={reviewUrl} className="relative tap flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
               <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
@@ -201,19 +229,6 @@ export function SessionNextSteps({
           {t("pwa.getTheApp")} — {t("pwa.iosHint")}
         </p>
       )}
-
-      {/* The in-app browser's half of the line above, and never drawn with it:
-          both ask lib/webview.ts, so wherever this one draws, that one has
-          already said no.
-          An account made inside Instagram has a session that lives in
-          Instagram's cookie jar, and nothing else on this screen reaches it —
-          PushAsk draws nothing without a Push API, and the calendar links open
-          Google where Google signs nobody in. A finished session's Done stays
-          on the pack page, so for an advert's student this is the last screen
-          of the day, and the home screen that says this is never reached.
-          Unconditional because it decides for itself; embedded because this
-          block is already a box, and a panel inside it would be a second one. */}
-      <BrowserHint variant="return" embedded />
     </div>
   );
 }

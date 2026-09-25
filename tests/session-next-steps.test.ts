@@ -302,22 +302,66 @@ test("the install line is never offered inside an app's browser", () => {
   assert.ok(block(CODE, gate).includes('t("pwa.iosHint")'), "the iOS line is printed outside its gate");
 });
 
-test("an app's browser is told the way back instead, inside the block", () => {
+test("an app's browser is told the way back instead, straight under the date", () => {
   assert.match(CODE, /import \{ BrowserHint \} from "@\/components\/BrowserHint";/);
   const at = CODE.indexOf("<BrowserHint");
   assert.ok(at >= 0, "the end of a session says nothing that works to a student inside Instagram");
+  assert.equal(CODE.split("<BrowserHint").length, 2, "the way back is drawn twice in one block");
   const hint = tag(CODE, at);
   assert.match(
     hint, /\bvariant="return"/,
     "the strip for somebody who has an account, with its own dismissal, is the one this screen needs",
   );
   assert.match(hint, /\bembedded\b/, "the strip draws a panel inside this block's box");
+  // One sentence and the button: the date above it is the reason, and the
+  // whole panel's heading and two paragraphs pushed Copy link to y901 of an
+  // 844px Instagram view at 390.
+  assert.match(hint, /\scompact(?:=\{true\})?(?=\s|\/?>)/, `the way back is the whole panel again: ${hint}`);
   // Unconditional. It returns null outside an app's browser on its own, and a
   // condition in front of it is a second opinion that can only disagree —
   // `iosHint &&` there would be false in exactly the browsers it is for.
   assert.doesNotMatch(CODE, /(&&|\?|\|\|)\s*\(?\s*<BrowserHint/, "the way back is drawn behind a condition");
-  // In the iOS line's place: after it, not inside it.
-  assert.ok(at > blockEnd(CODE, CODE.indexOf("{iosHint && (")), "the way back sits inside the iOS line's gate");
+  assert.deepEqual(guardsAt(CODE, at), [], "the way back is drawn inside somebody else's condition");
+  // Straight after the date line — nothing but a stripped comment between —
+  // and so above the exam row, the calendar links and the reminder offer,
+  // each of which pushed it past the fold at the bottom of the block.
+  const date = CODE.indexOf("{next && (");
+  assert.ok(date >= 0, "the block no longer draws the day it comes back");
+  assert.match(CODE.slice(blockEnd(CODE, date), at), /^(?:\s|\{\s*\})*$/,
+    "something is drawn between the date and the way back");
+  for (const later of ['t("pack.setExamPrompt")', "<NewTabLink", "<PushAsk", "{iosHint && ("]) {
+    assert.ok(at < CODE.indexOf(later), `the way back sits under ${later}`);
+  }
+});
+
+/**
+ * The calendar rows' question, lifted out and run the way `iosHintFor` runs
+ * the iOS line's: whether this browser is one lib/webview.ts knows.
+ */
+function inAppFor(userAgent: string): boolean {
+  const at = CODE.indexOf("const [inApp] = useState(");
+  assert.ok(at >= 0, "the calendar rows no longer ask about the browser in a lazy initializer");
+  const open = at + "const [inApp] = useState".length;
+  const init = CODE.slice(open + 1, closeParen(CODE, open) - 1).replace(/,\s*$/, "");
+  return new Function("navigator", "isInAppBrowser", `return (${init})();`)({ userAgent }, isInAppBrowser) as boolean;
+}
+
+test("inside an app's browser the calendar links give way; everywhere else they are as they were", () => {
+  // The control first: Safari keeps them.
+  assert.equal(inAppFor(SAFARI_IOS), false, "Safari lost the calendar links");
+  for (const [name, ua] of IN_APP_IOS) {
+    assert.equal(inAppFor(ua), true, `${name}'s browser is still sent to a Google sign-in it cannot finish`);
+  }
+  // Both links behind it, and behind nothing else new: outside an app's
+  // browser the row is drawn on exactly what it was drawn on before.
+  for (const link of ['t("pack.addReviewToCalendar")', 't("pack.addExamToCalendar")']) {
+    const heads = guardsAt(CODE, CODE.indexOf(link)).map((h) => h.replace(/\s+/g, " ").trim());
+    assert.ok(heads.some((h) => h.startsWith("!sample && !inApp && (reviewUrl || examUrl) && ( <div ")),
+      `${link} is not drawn on the calendar row's gate: ${heads.join(" | ")}`);
+  }
+  // And only the calendar row asks. The exam date feeds the study plan and the
+  // countdown in any browser; the date line is the reason for the way back.
+  assert.equal(CODE.split(/\binApp\b/).length - 1, 2, "something other than the calendar row now hides in an app's browser");
 });
 
 test("the sample's block is the day it comes back, and no exam or calendar", () => {
