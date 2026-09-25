@@ -131,11 +131,16 @@ test('"+ New pack" is not on screen while a pack is streaming', () => {
 test("a run the screen walked away from paints nothing and adopts nothing", () => {
   assert.match(PAGE, /const run = \+\+runSeq\.current;\s*const abandoned = \(\) => run !== runSeq\.current;/);
   assert.match(PAGE, /const handleItem = \(parsed: unknown\) => \{\s*if \(abandoned\(\)\) return;/);
-  // The abandoned run's save is answered before the branch that hands the id
-  // to the screen, so that branch never sees it.
-  const skip = PAGE.indexOf("} else if (savedData && abandoned()) {");
+  // The abandoned run's save still counts and keeps its lecture, and stops
+  // before the part that hands the id to the screen.
   const adopt = PAGE.indexOf("setPackId(savedData.id);");
-  assert.ok(skip !== -1 && skip < adopt, "an abandoned run can still hand its pack id to the screen");
+  const gate = PAGE.lastIndexOf("if (!abandoned()) {", adopt);
+  assert.ok(gate !== -1 && adopt !== -1, "an abandoned run can still hand its pack id to the screen");
+  assert.match(PAGE.slice(gate, adopt), /^if \(!abandoned\(\)\) \{\s*$/, "something sits between the gate and the id");
+  const saved = PAGE.lastIndexOf("} else if (savedData) {", gate);
+  const shared = PAGE.slice(saved, gate);
+  assert.match(shared, /trackFirstPack\(uid\);/, "a pack saved by an abandoned run isn't counted");
+  assert.match(shared, /saveSourceText\(supabase, savedData\.id, uid, notes\)/, "a pack saved by an abandoned run loses its lecture");
   // And "+ New pack" is what walks away.
   const newPack = PAGE.indexOf('t("dashboard.newPack")');
   const handler = PAGE.slice(PAGE.lastIndexOf("onClick={() => {", newPack), newPack);

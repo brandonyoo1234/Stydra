@@ -1360,33 +1360,36 @@ function UploadForm() {
           // The banner it sets offers a retry, which is the part they can use.
           console.error("[upload] pack save failed:", saveError);
           if (!abandoned()) setError(t("upload.errSaveFailed"));
-        } else if (savedData && abandoned()) {
-          // Saved, and in the library with the rest, but not this screen's to
-          // edit any more: its id stays off the screen, so nothing here can
-          // autosave over the row.
-          trackFirstPack(uid);
         } else if (savedData) {
-          setPackId(savedData.id);
-          // The account owns a pack now, so "New pack" brings the form back
-          // without the ready-made offer the mount's read left standing.
-          setOwnsPack(true);
-          setSaved(true);
           // On the insert coming back, not on the generation finishing: a pack
           // that streamed and then failed to save is not a pack this account
           // has. `trackFirstPack` is the once-per-account guard, so the two
           // save paths on this screen can both call it.
           trackFirstPack(uid);
-          if (draftCarried && !fromTopic) clearPendingNotes();
-          // The row and the screen agree, so nothing is owed yet. Without this
-          // the first render after a generation finds content that matches no
-          // stamp at all and writes the pack straight back over itself.
-          written.current = stamp(pack);
           // The lecture this pack was made from, kept so the quiz and the
           // tutor can answer out of it later. Not awaited and never reported:
           // the pack is saved, the screen says so, and on a database without
           // `packs.source_text` this does nothing at all. See lib/pack-source.ts.
-          // Not for a topic pack: see `builtFromTopic`.
+          // Not for a topic pack: see `builtFromTopic`. `notes` is this run's
+          // own, read when it started, so a run walked away from keeps its
+          // lecture too.
           if (!fromTopic) void saveSourceText(supabase, savedData.id, uid, notes);
+          // A run the screen walked away from stops here. Its pack is saved and
+          // in the library with the rest, but not this screen's to edit any
+          // more: its id stays off the screen, so nothing here can autosave
+          // over the row.
+          if (!abandoned()) {
+            setPackId(savedData.id);
+            // The account owns a pack now, so "New pack" brings the form back
+            // without the ready-made offer the mount's read left standing.
+            setOwnsPack(true);
+            setSaved(true);
+            if (draftCarried && !fromTopic) clearPendingNotes();
+            // The row and the screen agree, so nothing is owed yet. Without this
+            // the first render after a generation finds content that matches no
+            // stamp at all and writes the pack straight back over itself.
+            written.current = stamp(pack);
+          }
         }
       }
     } catch (err) {
