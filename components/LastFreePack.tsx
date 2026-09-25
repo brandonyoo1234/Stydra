@@ -64,13 +64,16 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
     <>
       <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
         {t("nudge.lastFreePack")}{" "}
-        {/* A link inside a sentence, so its box is the font's height and not
-            the line's: 17px at `text-sm`, and `.tap` made that 29. `.tap-tall`
-            grows it 12px each way, and `py-0.5` gives the box 2px more above
-            and below, which vertical padding on an inline element does without
-            moving the line — 45px, and the sentence sits exactly where it did. */}
+        {/* A link inside a sentence, so as a plain inline its box is the
+            font's height and not the line's: 17px at `text-sm`. Worse, at 320
+            it breaks across two lines, and the `::after` of a wrapped inline
+            has no usable box — w23 measured 21px per line there. `inline-block`
+            keeps it one box, which moves to the next line whole instead of
+            breaking, and makes that box the line's height (22.75px under the
+            sentence's `leading-relaxed`), so the lines stay where they were.
+            `.tap-tall` grows it 12px each way: 46px. */}
         <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
-          className="relative tap tap-tall py-0.5 font-medium underline underline-offset-4"
+          className="relative tap tap-tall inline-block font-medium underline underline-offset-4"
           style={{ color: S.primary }}>
           {first ? t("nudge.ctaFirst", { first }) : t("nudge.cta")}
         </CheckoutLink>

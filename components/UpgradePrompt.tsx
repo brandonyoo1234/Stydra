@@ -109,8 +109,12 @@ export function UpgradePrompt({
           tall, and this is the one control on the wall that does what the
           student came for. The region grows 12px each way, which reaches the
           sentence above and the trust block below (both `mt-3`) and no
-          further, so nothing moves and nothing is covered. */}
-      <div className="mt-3 flex items-center gap-3 flex-wrap">
+          further, so nothing moves and nothing is covered. When the link
+          wraps under it, the rows sit 16px apart (`gap-y-4`): the link's
+          region takes the lower 8px of that and this keeps the upper 8,
+          which leaves it 46 where a 12px gap left it 40. Side by side the
+          gap is still 12. */}
+      <div className="mt-3 flex items-center gap-x-3 gap-y-4 flex-wrap">
         <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE} className="btn-glow relative tap tap-tall px-3 py-1.5 text-xs">
           {/* The first payment, not the recurring one — the discount is on the
               URL this button opens, and a price that drops on the next screen
@@ -123,9 +127,15 @@ export function UpgradePrompt({
             somebody who wants the whole plan before paying for it needs a way
             to it that is not the buy button. Same tab because /upgrade is ours
             and the in-app browsers the adverts land in handle a second tab
-            badly. `text-sm` with `.tap-tall` makes it 44px for a thumb
-            (app/globals.css); the button beside it is the bigger target. */}
-        <Link href="/upgrade" className="relative tap tap-tall text-sm underline underline-offset-4"
+            badly. `.tap-tall-under` rather than `.tap-tall`: where the row
+            is too narrow for both (English at 390 and at 320) this wraps
+            under the buy button, and it is painted after it, so whatever
+            part of the gap both regions reach is this link's. Growing 8px
+            up and 16px down leaves the button its 44 and makes this 44; the
+            16px lands in the trust block's 12px margin and the top 4px of
+            its first sentence, which has nothing to press
+            (tests/pay-path-thumb). */}
+        <Link href="/upgrade" className="relative tap tap-tall-under text-sm underline underline-offset-4"
           style={{ color: S.accent }}>
           {t("common.whatProIncludes")}
         </Link>
