@@ -5356,3 +5356,411 @@ Closed, and not listed as open:
    - the CJK quiz tell;
    - Sonnet 5's second try;
    - /try's Sinhala latency.
+
+## Session 32 — w22, a shell that survives a 500, /claim that stops looping, a topic checker nobody earned, and the first-ten-minutes audit
+
+Gate at `fd315ca`: tsc 0 · eslint silent · **5842 pass / 0 fail** · build
+84/84 (✓ Compiled in 11.7 s). That is 36 more than Session 31's 5806, all
+from hardening-3. All seven cherry-picks applied cleanly. The four new keys
+leave HANDOFF-CONVERSION.md at **1,561/1,561**, which matches en.ts.
+`tests/generate-notes-body.test.ts` passes unchanged, so the notes-body golden
+did not move.
+
+**Deploy.** `192084c..fd315ca` was pushed at about 15:06 UTC on 2026-09-25.
+Vercel built `dpl_CnPUBRcHKJcc4G2AjbniToxqcptV` (stydra-e1rvirk1k), and it
+went Ready with no next/font retry. The live chunk `3vonup0um-omf.js` carries
+three strings that do not exist at `192084c`: "Try another topic", "the same
+topic makes a fuller pack" and "We couldn’t check your sign-in".
+
+**Every before/after read of w22 starts from about 15:08 UTC on 2026-09-25.**
+
+One loop, `wf_f7be9d15-2cf`, ran two implementers in worktrees `-1`
+(topic-accuracy) and `-2` (hardening-3), each with a reviewer, and neither
+blocked. Three audit lenses ran beside them: arrival-first-pack,
+study-and-return and money. One integrator followed. Evidence is under
+`scratchpad/w22/` in session 702f05cf-0188-4dbd-a1ac-d85849340870:
+- the briefs;
+- `topic-accuracy/` (`NOTE.md`, `grades-step3.json`, `spend.json`,
+  `rules-not-shipped.patch`);
+- `hardening-3/`;
+- `audit-arrival-first-pack/`, `audit-study-and-return/`, `audit-money/`;
+- `integrate/`.
+
+### What shipped in w22, and why
+
+1. **A line that ends inside a string is counted, and the relay logs the
+   count** (c14be02; branch 8241141).
+   - An unpaired quote used to swallow every brace behind it. The line was
+     dropped uncounted, and later cards waited for the stream to end.
+   - No JSON string holds a raw newline, so the line is now given up at its
+     newline and counted in `unreadable`.
+   - `lib/sse-relay.ts` scans the whole stream. It logs one line with the
+     count and the model id when the count is above 0, and nothing the model
+     wrote.
+2. **The four w21 survivors now die** (8a977d7; 78d3e78). The load scan reads
+   an imported `assert` and a throwing helper imported from another file.
+   `!important` on `.tap::after` fails the cascade check. Each locale's
+   notes-word list knows its synonyms (노트). Notes-mode /try copy is pinned
+   per locale by hash.
+3. **/upload's carry-lost notice offers the sample only to an account that
+   owns no pack** (b36f323; 42b3148). It uses `ownsPack === false`, so a
+   failed read hides it too. Offers for none / one pack / read failed went
+   from 1/1/1 to 1/0/0.
+4. **Every signed-in logo taps at 44px without moving** (a60fe9d; 8060eb2).
+   21 pages went from 32–40 to 46–57 in all ten locales at 390 and 320. The
+   header screenshots are byte-identical apart from antialiasing.
+5. **A refresh 500 no longer signs a student out, and the shell comes back**
+   (137febc; d02d5ba).
+   - auth-js retries only 502/503/504/520–524/530, and deletes the session
+     on anything else. `lib/refresh-fetch.ts` shows the SDK a 503 for a
+     refresh 5xx it would not retry. 400 and 401 still end the session.
+   - After a don't-know read, TOKEN_REFRESHED or a later "in" read now reruns
+     `readPlan` and `trackReturnVisit` once (`signedInSettle`).
+   - A 500 for 75 s used to cost 10 /auth trips and the session. It now costs
+     0, and the nav returns after the refresh.
+6. **/claim stops bouncing to /auth when the session can't be read**
+   (db3a926; 79b26f5).
+   - `lib/claim-gate.ts` reads through `sessionVerdict`. Only a missing or
+     deleted session is "out", and it goes to /auth once, after the 4 s
+     grace.
+   - A don't-know read shows "We couldn’t check your sign-in" with a retry,
+     in all ten locales.
+7. **Signed-in /try's topic mode gets its own notice and "again" button, and
+   the stranger's upload line follows the pack** (fd315ca; 4ec6612).
+   - `topicSignedInNotice` ("the same topic makes a fuller pack") and
+     `topicAgain` ("Try another topic") are new in all ten locales.
+   - The button empties the box it goes back to.
+   - The upload line under a stranger's pack follows `fromTopic`, as its
+     footnote does.
+8. **Topic accuracy: measured, and nothing shipped.** It has no commits; see
+   below.
+9. **Session 32**, this note.
+
+### Checked, and not checked
+
+- **One render of the merged tree.**
+  - Setup:
+    - dev on :3220 with an empty `.next/dev`;
+    - harness copies in `scratchpad/w22/integrate/` with their own Chrome
+      profiles;
+    - Instagram UA at 390×844;
+    - `/api/try` and `/api/generate` answered in the browser;
+    - the server stopped afterwards.
+  - **/claim, counted in /auth trips over 20 s:**
+    - getSession throws: 0, with 8 failed reads, the page still on /claim
+      and the "We couldn’t check your sign-in" alert up;
+    - signed out: exactly 1 (/claim → /auth?redirect=%2Fclaim).
+  - **Signed-in /try, ko:**
+    - notes box (the control): `signedInNotice`, with 5 lines carrying a
+      notes word;
+    - topic box: `lang=ko` and `topicSignedInNotice`, with 0 of 9 `<main>`
+      lines carrying a notes word;
+    - topic pack: 6 cards and the ghost button "다른 주제로 해 보기"
+      (`topicAgain`), with 0 of 33 lines carrying a notes word. One /api/try
+      call was answered in the browser, with the topic in its body.
+  - **Logos, box → hit at 390:** /dashboard 36 → 48×118 and /settings 40 →
+    52×125. Neither takes a neighbour's tap.
+  - **Leaks:** `nonLocalNotInterceptedByFetch` = 0 on every run, 0 generate
+    calls, and 56 Supabase requests faked (0 + 15 + 41).
+  - **Screenshots:** `loop_claim-getSession-throws.png` and
+    `w22i_ig390_try_topic_signedin_ko.png`. The logos mode also writes two
+    header crops of about 15 KB each, which makes 4, one over the cap of 3.
+- **Live:**
+  - `/api/health/ai` → `{"ok":true}`;
+  - HEAD /try, /claim and /upload → 200 (`PRERENDER`, icn1);
+  - `npm run indexnow` exit 0, "IndexNow 200: submitted 23 URLs";
+  - `/api/generate` and `/api/try` were not called.
+- **Not rendered at integration:**
+  - the refresh-500 and 503 paths (the implementer rendered them on the
+    branch);
+  - /upload's carry-lost gate;
+  - production.
+
+### Topic accuracy, measured
+
+Every call went straight to Anthropic behind a 1-token probe. The total was
+**$5.4615 of about $8**: $4.6430 for step 2 including probes, and $0.8185 for
+step 3.
+
+**Step 1, tiers.** `w21/topic-fact-check/truth-tiered.json` was written
+before any w22 call.
+
+| | exam-wrong | accepted |
+|---|---|---|
+| known (32) | 15 | 17 |
+| mine (22) | 12 | 10 |
+| total (54) | 27 | 27 |
+
+**Step 2, checkers.** The w21 `check.mts` prompt ran over the same 20 packs:
+60 calls, every fix graded by hand. The bar: recall ≥ 60%, 0 introduced
+errors, 0 question rewrites, p95 ≤ 45 s.
+
+| | opus-5-5 | fable-5-1 | sonnet-5 |
+|---|---|---|---|
+| Recall, 15 known exam-wrong | **6/15 (40%)**; answer-only 5/15 | 3/15 | 3/15 |
+| Introduced errors / rewrites | 0 / 1 | – | 3 noise fixes |
+| p95 latency | 13.2 s (p50 9.1 s) | 24.9 s | 123.8 s (~7k output tokens) |
+| Cost per pack | $0.037 | $0.113 | $0.082 |
+
+- All three together reach 7/15 (47%). No model meets the bar.
+- All three "fixed" scoped-4 C4 by rewriting its question.
+- On the reviewer's most generous re-tier (11 known exam-wrong), opus is 5/11
+  (45%) and the union 6/11 (55%). Both are still under the bar.
+- The after-save patch is designed in `NOTE.md`:
+  - a 202 response with the work in `after()`, and a `packs.origin` column;
+  - an answer-only, same-index compare-and-swap through an md5 RPC, guarded by
+    `fact_checked_at IS NULL`, with a `fact_check` jsonb audit;
+  - it handles /upload's 700 ms autosave race (`app/upload/page.tsx:136`);
+  - studied cards keep their progress and get `next_review=now()`;
+  - any failure writes nothing.
+
+**Step 3, named-misconception rules** (`TOPIC_EXAM_TRAPS`,
+`TOPIC_CONSISTENT`, `TOPIC_ONE_QUESTION`). They were measured, then reverted.
+The patch is kept as `rules-not-shipped.patch`. 14 sonnet-4-6 bodies ran
+through the real `buildGenerateRequest`. The baseline is w20's live-scoped
+prompt, byte-identical to HEAD's.
+
+| Exam-wrong on the same topics | before (6 packs) | after, as graded | after, review-corrected |
+|---|---|---|---|
+| Lenient | 5 (0.83/pack) | 3 in 8 (0.375, p = 0.22) | 4 in 8 (0.50, p = 0.33) |
+| Strict | 0.83/pack | 5 in 8 (0.625, p = 0.44) | 6 in 8 (0.75, p = 0.55) |
+| AP Chem, per pack | 0 | 0.5 | 1.0 |
+
+- The review correction is new-chem-0 C16, "Adding reactant increases Q
+  relative to K". It is a new error, written by the rule text.
+- **Unseen topics fail.** new-recon-0 S5 says the Civil Rights Act of 1875
+  gave federal power to prosecute Klan violence. The old-prompt pack did not
+  say that.
+- Named classes fall somewhat (0.83 → 0.25/pack, p = 0.13). But the
+  inert-gas and 主族 errors recurred with the rules in the prompt.
+- Timings pooled within 10%: cards +1.7%, first card +2.3%, end +4.9%. AP Chem
+  end was +12.5%, likely noise.
+- Two-question cards went 4.67 → 4.50 on seen topics. Unseen topics had more
+  with the rule: 4.75 against 2.0.
+- Input tokens rose from 1,495 to 1,838 per call.
+
+**Decision: NOTHING SHIPS.** No checker clears the bar, and the rules add
+errors on the one chemistry topic and on unseen topics. A retest needs n ≥ 3
+per topic on held-out packs, and should drop `TOPIC_ONE_QUESTION`.
+
+### Review outcomes
+
+- **topic-accuracy: not blocked.**
+  - The reviewer's gate was tsc 0, eslint silent, 5806/0 and build 84/84,
+    after one next/font retry.
+  - Its notes:
+    - C16 was missed in grading (the corrected column above);
+    - new-recon-0 C12 contradicts its own C8 (borderline, and the class
+      `TOPIC_CONSISTENT` names);
+    - old-cell-0 C20's "92 chromosomes" is borderline;
+    - the tier disputes above;
+    - the two-question regex is approximate;
+    - `agg.mts` has a side effect on import.
+  - The rules patch still applies cleanly, and the notes and /try tests pass
+    with it.
+- **hardening-3: shippable.**
+  - The reviewer's gate was 5842/0. All four w21 survivors die, and so do 13
+    new mutants.
+  - Its notes are all under Caveats. The three rewritten source-scan tests
+    each check what they checked before; none got weaker.
+
+### Caveats
+
+- **Topic packs still say wrong things.** w22 changes nothing a topic pack
+  says.
+- **The session:**
+  - a refresh 429 still deletes the session, while `isTokenRejected`'s
+    docblock says a 429 means nothing about the token;
+  - SIGNED_OUT after a don't-know read does not mark the verdict verified;
+  - the dashboard's "couldn't load" alert stays after TOKEN_REFRESHED;
+  - `signedInSettle` fires `return_visit` on an in-app SIGNED_IN;
+  - one nav-hidden reading at 150 s was not repeated;
+  - the shell-session docblock is imprecise.
+- **/claim:**
+  - a signed-out visitor whose storage throws (Safari private mode, blocked
+    site data) gets a Retry-only card with no sign-in link;
+  - a stalled `getSession` keeps the spinner up, where main redirected after
+    4 s.
+- **The parser:**
+  - after a raw-newline break, a later complete object on the same line is
+    now emitted;
+  - a zh card with an unpaired quote is counted but still lost;
+  - the relay now scans every chunk, a small CPU cost.
+- **Coverage:**
+  - the /quiz/[id] and SharePackView logos were not measured;
+  - the `NOTES_WORDS` synonym lists are not exhaustive;
+  - signed-in topic "again" empties only the topic box;
+  - mutant 7a briefly edited `app/api/try/route.ts`; it was restored and its
+    sha checked.
+
+### First-ten-minutes audit (w22)
+
+Three lenses walked the first ten minutes with Instagram's UA at 390 and 320,
+faked PostgREST and canned streams, and a leak count of 0: arrival-first-pack
+(A), study-and-return (S) and money (M). Everything below was checked against
+Sessions 27–31 and this wave; nothing listed is already fixed. There is no P0.
+
+**P1**
+
+1. **"+ New pack" mid-stream destroys the pack it bills** (A). The button is
+   live for the whole ~70 s stream. Confirming "Start over?" does not abort
+   `runGenerate`, so the pack is billed and inserted, then autosave PATCHes
+   the emptied screen over it: the stored row went steps 5 → 0 with 8
+   concepts and 25 cards, and the topic was lost.
+   `app/upload/page.tsx:2345` (no abort), :1384 (autosave), :1577. Fix: hide
+   or disable it while streaming (or abort and skip insert and quota), and
+   never autosave while streaming.
+2. **After paying, /upload still shows the wall with a live $13.99 button**
+   (M). The plan was re-read twice as pro and the crown left the nav, but
+   the amber box and "Free packs 3/3" stayed. That invites a second
+   purchase, and a fresh-mount return loses the pasted notes.
+   `app/upload/page.tsx:2020` (also 617, 626, 1617, 370). Fix: on free →
+   paid, clear `error`/`quota`, re-read usage and say "You're on Pro — press
+   Generate". Stash notes with `lib/pending-notes` on the checkout click.
+3. **The first topic pack hides its cards for ~72 s** (A). The first card
+   lands at about t+41 s, with the Flashcards heading at y2108 and scrollY 0.
+   The celebration and "Start studying" come only at about t+72 s. /try
+   scrolls to its first card at 3.4 s. `app/upload/page.tsx:2088` (gated on
+   `!streaming`), 2061–2085, ~2357/~2424. Fix: jump or auto-scroll on the
+   first card event, or put Flashcards first while streaming; later, insert
+   the pack at the first cards.
+4. **The sample student's "Create my first study pack" is below the fold, and
+   gone on Paused** (S). At en390 it sits at y994 (si320 y1165), under exam
+   and calendar rows for a pack that is not theirs. Exit with one card left,
+   the 15-of-16 state the first real studier left in, draws none.
+   `app/pack/[id]/page.tsx:760` (gate), :750. Fix: gate on
+   `offer && deck.done > 0`, render it first, and give a sample pack no exam
+   or calendar rows.
+5. **The session-1 summary in Instagram hides the only way back** (S). Copy
+   link sits at y901–945 at en390 (y1032+ at 320), under "Add reviews to
+   Google Calendar", which sends the IG tab to a Google sign-in that is
+   refused there. PushAsk draws nothing, and nothing shows the strip again.
+   `components/SessionNextSteps.tsx:172-179`, :208. Fix: in-app, drop the
+   calendar links and render `<BrowserHint variant="return" compact embedded />`
+   under the next-review line (Copy link ≈ y650).
+6. **On day 2 in Instagram, "Start review" is below the fold** (S). It sits
+   at y820–859 at en390 (en320 y1041, si320 y1016; only ko390 fits), under
+   the 331px return strip and the 88px Free banner.
+   `lib/return-hint-slot.ts`; `app/signed-in-home.tsx:522/632/888`. Fix:
+   `belowHero` whenever `dueCount > 0`, or no crown banner on a due day.
+7. **Nothing says plainly that Pro removes the pack limit** (M). The wall
+   leads with cards and hides the point in "doesn't count packs". The nudge
+   leaves packs out, LastFreePack is bare, and nothing links to /upgrade.
+   `lib/i18n/dictionaries/en.ts:522`, `lib/rate-limit.ts:831/836`. Fix: lead
+   with "Pro has no pack limit" in all ten locales, and add a "What Pro
+   includes" link.
+8. **The home crown banner reads as Free's features** (M). "You're on the
+   Free plan" sits over "Unlimited AI tutor replies, deep dives and
+   unlimited study packs" (en/ko/si). `en.ts:665` (`planBannerSub`). Fix: name
+   Pro in all ten locales.
+9. **Lemon Squeezy may still charge $7.99/$24.99 and call Pro "10 packs per
+   month"** (M, owner, unverified). OWNER-DO-THIS item 2 is not marked done
+   (SESSIONS.md:1754, 2509–2511), and it fell off the Session 27–31 owner
+   lists. Fix: the owner sets $19.99/$39.99 and item 2's descriptions,
+   keeping the variant names; then one read of checkout confirms.
+
+**P2**
+
+10. **At 3/3 the wall appears only after the press** (M). A student can
+    paste, extract a photo or PDF, or pull a YouTube transcript first, and the
+    extraction is spent. `app/upload/page.tsx:1144` (974/1955, 1014/1977).
+    Fix: show UpgradePrompt on arrival and disable extraction.
+11. **Skip with Next, then rate the rest: no summary** (S). Card 1 is never
+    offered again, the session sticks at 9/10, and Exit is the only way out.
+    `app/pack/[id]/page.tsx:515-531` (`handleRate`). Fix: advance to the next
+    unrated card, wrapping round, and open the summary when none remain.
+12. **Reminder links carry no `lang=`** (S), so a si or ko email lands on an
+    English /auth. `lib/reminders.ts:264-285`. Fix: set `lang` from
+    `ctx.locale` in the due, activation and push callers.
+13. **"Retry save" when nothing was saved** (A). The stopped panel's primary
+    button sits over a generic body. `app/upload/page.tsx:2266–2277`. Fix:
+    when `genFailed`, "Keep these {n} cards" with a specific body.
+14. **The /review completion screen has no way back in Instagram** (S). It has
+    no BrowserHint and no calendar link, and /dashboard has no strip.
+    `components/ReviewSession.tsx:451-454`. Fix:
+    `<BrowserHint variant="return" compact />`.
+15. **No after-purchase screen and no return URL** (M). `lib/checkout.ts:363-382`
+    sets none, and owner item 8c is in an unknown state. Fix: the confirmation
+    button → `https://stydra.xyz/?upgraded=1`, plus a one-time "You're on Pro"
+    line with "Build a pack" (a shared hook for home and /upload).
+16. **Topic packs open on "Reading your material…"** (A).
+    `app/upload/page.tsx:2074`, `en.ts:516`. Fix: `upload.streamTopic` in ten
+    locales, or reuse /try's "Choosing what to cover…".
+17. **The timeout says "Try a smaller file" to topic, paste and /try
+    students** (A). `en.ts:904` (`errors.timeout`; ko ~722). Fix: word it for
+    any input, or use a file-only variant.
+18. **Settings tells an IG student to "Add to Home Screen" for push** (S), and
+    the hint crushes the label to 84px (68 at si320). The email switch is
+    46×28. `app/settings/page.tsx:1049-1062`. Fix: in-app, a BrowserHint
+    line; stack with flex-col; a 44px hit area on the switch.
+19. **Study controls are sized for a mouse** (S). Rate buttons are 42px (62
+    wrapped at 320), Prev/Next and the summary buttons 39px, BrowserHint's ×
+    32×32, and the footer prints key hints on touch.
+    `app/pack/[id]/page.tsx:797-806`, :823; `components/BrowserHint.tsx:225,
+    277`. Fix: `min-h-11`; key hints only under `(hover:hover) and
+    (pointer:fine)`; × to `h-11 w-11`.
+20. **Pay-path controls under 44px** (M). The wall CTA is 242×28, LastFreePack
+    241×17, the locked rows 28px, "Maybe later" 78×20 (ko 36×20), dismiss
+    27×36, and "Manage subscription" and CheckoutTrust about 15–17px.
+    `components/UpgradePrompt.tsx:108`. Fix: `px-4 py-3` or `min-h-[44px]`,
+    and `.tap-tall` on the links.
+21. **The free home prices one Pro checkout two ways** (M): $13.99 first
+    month and $19.99/mo, all with LAUNCH30. `app/signed-in-home.tsx:1169`.
+    Fix: use `upgradeProFirst` and the Max first-month label, or link to
+    /upgrade.
+22. **The place to cancel has four names** (M): `trustShort`, `riskBody`,
+    `faq.a4`, and "Manage billing" against "Manage subscription". `en.ts:372`.
+    Fix: one label across all ten locales.
+23. **Sinhala uses two upgrade verbs, two pack words and two tutor words**
+    (M). උසස් කරන්න against උත්ශ්‍රේණි කරන්න (si.ts:13 vs 54/1004), පැක්
+    against පැකේජ, and ගුරුවරයා against උපදේශක. Fix: pick one of each.
+
+**Checked and fine:**
+- A: /try's first card at 3.4 s with auto-scroll; /try's error alerts;
+  auth in the IG webview; onboarding fit; the carry autostart; /upload's
+  errors and tabs.
+- S: flip and progress; next-review dates; /review's 44px buttons; the
+  sample student's next-day home; 0 console errors.
+- M: prices agree everywhere ($19.99/$13.99, $39.99/$27.99); checkout links
+  open same-tab with LAUNCH30; the refused press made 0 generate calls; no
+  sideways overflow.
+
+### Still open
+
+**Owner items** (carried forward, none done this session)
+
+1. **Anthropic auto-reload and a separate dev key with a spend cap.** w22's
+   $5.46 of checker and rules calls drew on the balance production spends.
+2. **Reminder deliverability** needs three things:
+   - a full-access Resend key, so `/api/health/email` can read bounces;
+   - Google Postmaster Tools;
+   - a dedicated sending subdomain with a warm-up.
+3. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+5. **AD4 → `/try`.**
+6. **GitHub email for failed Actions runs.**
+7. **Re-listed from the audit (#9): the Lemon Squeezy variant prices and
+   descriptions** (OWNER-DO-THIS item 2), plus item 8c's confirmation URL
+   (#15).
+
+### Next candidates
+
+1. **Audit #1: "+ New pack" mid-stream.** Disable it while streaming and
+   guard autosave. Test: insert-then-PATCH never shrinks a section.
+2. **Audit #2: the wall after paying.** Watch `plan` on /upload and stash
+   the notes on the checkout click.
+3. **Audit #3: first cards in view** on /upload while streaming.
+4. **Audit #4–#6: the IG return path** (the sample bridge first and on
+   Paused, the compact strip on the summary, `belowHero` on due days).
+5. **Audit #7–#8: pack-limit copy and the crown banner**, in ten locales.
+6. **The /claim sign-in link** for a signed-out visitor whose storage throws.
+7. **Watch from about 15:08 UTC.** Read-only SQL, hashed ids.
+8. **Carried forward:**
+   - topic accuracy: a held-out retest at n ≥ 3 without
+     `TOPIC_ONE_QUESTION`, or the opus after-save patch if a later model
+     clears the bar;
+   - the one-idea rule in `/api/generate`;
+   - small hardening: the refresh 429, the dashboard alert after
+     TOKEN_REFRESHED, the /quiz and SharePackView logos;
+   - the rest of the sample-only surfaces, `TOPIC_TRUE_IN_STEPS` at a larger
+     n, the CJK quiz tell, Sonnet 5's second try, and /try's Sinhala latency.
