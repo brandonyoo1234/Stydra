@@ -4415,3 +4415,305 @@ or a made-up name, and no pack hit it. "No factual errors" is still not met.
    - a letter check on the floor, if emoji topics show up.
 5. **Carried forward:** a topic mode on `/try`, the CJK quiz tell,
    Sonnet 5's second try, and `/try`'s Sinhala latency.
+
+## Session 29 — w19, a first pack from a typed subject, on onboarding and on /try
+
+Gate at `f2fb96c`: tsc 0 · eslint silent · **5723 pass / 0 fail** · build
+84/84 (✓ Compiled in 12.6 s). That is 35 more than Session 28's 5688: 15 from
+onboarding-topic (5703 on its branch) and 20 from try-topic (5708 on its
+branch after the review fixes). One cherry-pick conflicted, in the `FIELDS`
+table of `tests/keyboard-hints.test.ts`, where each branch added one row
+(`onboarding-topic`, `try-topic`); both rows were kept. No page was added, so 84
+stands. One i18n key was added (`onboarding.buildFromTopic`), so
+HANDOFF-CONVERSION.md reads **1,552/1,552** and `tests/docs.test.ts` passes.
+
+**Deploy.** `a3555a9..f2fb96c` was pushed to main at about 07:48 UTC on
+2026-09-25. Vercel built `dpl_GX5JN4iF1gprjKsvAGpMPZZsCGYr`
+(stydra-cupy9qbsu), created 07:48:38 UTC, build 59 s, "Deployment completed"
+07:49:50 UTC, with no next/font retry. It is aliased to stydra.xyz and
+www.stydra.xyz. Proof the live bundle is this wave: /try's
+`/_next/static/chunks/0e2rfq5fyvik4.js` contains "try-topic-caveat" twice, and
+/onboarding's `16-6nlurro29h.js` contains "stydra-pending-topic" once. Neither
+string exists anywhere in app/, lib/ or components/ at `a3555a9`. IndexNow:
+**"IndexNow 200: submitted 23 URLs for stydra.xyz"**. **Every before/after
+read of w19 starts from about 07:50 UTC on 2026-09-25.**
+
+One loop, w19, ran on 2026-09-25 (KST), about 14:58–16:55: two implementers
+in worktrees (`.claude/worktrees/wf_5f0a5b78-12d-1` and `-2`), a reviewer for
+each, a fix pass on try-topic, and an integrator. Everything is under
+`scratchpad/w19/` in session 702f05cf-0188-4dbd-a1ac-d85849340870: the two
+briefs, `onboarding-topic/`, `try-topic/` (walks, `live-result.json`,
+golden hashes, mutants), `review-try/`, `review-fix/` (`live2-result.json`,
+`live3-v*-*.json`, `mutant.sh`) and `integrate/` (both merged walks, reports,
+`indexnow.log`, the live chunks).
+
+### Why w19
+
+- **Last 7 days (read-only SQL):** 25 paid visitors reached `/auth` and 4
+  signed up. **None of the 4 has built a pack of their own.** 9cf8, the one
+  who studied, took the sample and left `/upload` without trying anything.
+- **Organic is smaller than it looked:** about 14 real visitors. 22 of the 36
+  organic `/` views were one bot burst on 09-20. **1 visitor reached /try.**
+- **Both entry points need material in hand.** Onboarding step 2 offered notes
+  or somebody else's sample. /try needed pasted notes. The people arriving
+  from a Reel have a subject in their head and nothing to paste. w17's topic
+  mode was one screen too late and did not exist signed out.
+- Owner item "AD4 → /try" needs a /try that works without notes.
+
+### What shipped in w19
+
+1. **Onboarding step 2 asks what the student is studying** (01a50c0; branch
+   c2c08be).
+   - A labelled input (`uploads.topicLabel`, `uploads.topicPlaceholder`),
+     maxLength 200, `enterKeyHint="go"`, and "Build my first pack on this"
+     (`onboarding.buildFromTopic`, all ten locales). It is disabled until
+     `topicFits`, and Enter submits.
+   - The primary notes button and DemoPackOffer are unchanged and the primary
+     stays above the form. The header, exam panel and dividers were tightened
+     to fit (primary y569 → 464).
+   - `buildFromTopic` saves the exam intent if one is set, then
+     `savePendingTopic`, then pushes the literal `/upload?draft=topic`. If the
+     write-back does not verify, it pushes plain `/upload`.
+   - **`lib/pending-topic.ts`** keys the stash `stydra-pending-topic::<uid>`
+     with a 10-minute life. `takePendingTopic` removes the stash before it
+     validates anything, so a reload or back finds nothing.
+   - **/upload** takes the stash only on `draft=topic`, opens topic mode
+     prefilled, and starts one generation once `readAllowance` answers
+     cleanly. On a count error or a null plan it holds, prefilled, with focus
+     on Generate. The URL is not scrubbed, which matches `draft=try`.
+2. **The student's own press is the start** (f502d05; 25264af). The subject is
+   on screen before the plan and count reads answer. If a student pressed
+   Generate and the count read outlasted the whole generation, the auto-start
+   would have built a second pack. `runGenerate` now sets the same latch
+   before its first await.
+3. **/try builds from a typed topic** (ae8ed67; a511cd4).
+   - "No notes on you? Start from a topic" under Generate opens a labelled
+     input with a caveat (`try-topic-caveat`) and "I have notes after all".
+   - `/api/try` takes exactly one of `{notes}` or `{topic}`. Both, neither or
+     a bad topic is refused (`bad_request` / `topic_length`) **before**
+     `anonIdentity`/`claimDemo`, so no cap moves and nothing goes upstream.
+     A topic press is otherwise a demo press: same caps, model, max_tokens,
+     stream, language line, and title + 6 cards.
+   - The prompt swaps exactly the material-only bullets of `DEMO_SYSTEM` for
+     topic bullets. The shared sentences moved to **`lib/topic-grounding.ts`**;
+     `TOPIC_GROUNDING` rebuilds the old paragraph byte for byte.
+   - The topic never reaches the pending-notes draft, a URL or a funnel event.
+     A refused topic press links to `/auth?mode=signup` with no draft.
+4. **Every write of /try's notes box is pinned to its source** (163296f;
+   c068435). This is a test-only commit: an allowlist of the 8 `setNotes`
+   calls by argument and origin. It kills the reviewer's
+   `if (asked !== null) setNotes(asked)` mutant, which had passed the full
+   suite, and 6 more.
+5. **The demo is told a treaty does not act by itself** (f2fb96c; 14d3466).
+   `TOPIC_TRUE_AS_WORDED` joins the textbook-facts bullet. It is **/try
+   only**; `TOPIC_GROUNDING` is deliberately untouched.
+6. **Session 29**, this note.
+
+### Checked, and not checked
+
+- **The four checks at `f2fb96c`**, above.
+- **One render of the merged tree.** Dev ran on :3190 from an empty
+  `.next/dev` (the stale one was moved to `scratchpad/w19/integrate/`, per
+  Session 28's caveat). The two walks were copies of the implementers', with
+  their own profiles (CDP :9390 and :9394), an Instagram UA, and 390×844.
+  `/api/generate` and `/api/try` were answered in the browser with canned
+  streams. The dev log shows **0** `/api/` requests. The server was stopped,
+  and 3190, 9390 and 9394 are free.
+  - **Onboarding step 2 at 390 (scrollY 0):**
+    - primary y464 h44;
+    - topic label y550, **input y576 h46**, button y630 h44;
+    - **sample y716–760**, so all of it is inside 844, and the primary is
+      above the topic form.
+  - **Onboarding at 320:** scrollWidth 320. Primary y511, input y623, button
+    y677, sample y763–807. The only element past an edge is the sr-only skip
+    link [−1, 31].
+  - **Submitting the topic:** exam date 2026-12-10 was set, then "AP Biology:
+    cell respiration" and Enter. The build button was disabled at "" and "A".
+    The result:
+    - /upload opened in topic mode with the value prefilled;
+    - **exactly 1 generate call**, body keys `[language, stream, topic]` with
+      no notes;
+    - 3/3 canned cards rendered;
+    - the final URL is `/upload?draft=topic` with no topic text;
+    - 0 stash keys were left;
+    - the exam date went PATCH then POST onto pack 900190, and the intent was
+      cleared.
+  - **Reload:** 0 new calls, notes box. **Plain /upload:** notes box, 0
+    calls. **Held arrival** (count 500): prefilled, focus on "Generate study
+    pack →", 0 calls.
+  - **/try at 390, closed:** notes box y218–400, Generate y422 h44 (disabled
+    while empty). **Topic hint y470–514 h44**, above the fold, clear of any
+    bar, and hit at its centre.
+  - **/try, topic press:** a real tap opened it. Label y190, input y218 h46
+    (16px font, maxLength 200, described by the caveat), Generate y347, back
+    y395. Generate was disabled at "" and "P" and enabled at "Photosynthesis".
+    One press sent **{language, topic}** with no notes and rendered **6 cards
+    and "Save my 6 cards — free."**. The href stayed `/try`, no notes draft
+    was written, and the topic is in 0 storage values.
+  - **/try, 250-character notes press:** the body was **{language, notes}**
+    with the notes exactly as typed, and 6 cards rendered.
+  - **Refused presses:** a refused topic press after typed notes links to
+    `/auth?mode=signup`. The control, a refused notes press, links to
+    `…&redirect=%2Fupload%3Fdraft%3Dtry`.
+  - **/try at 320:** scrollWidth 320, both closed and open. Input h46,
+    Generate h44, back h44, hint h44.
+  - **Leak counters:** `nonLocalNotInterceptedByFetch` = 0 on both walks.
+    - Onboarding: 92 Supabase requests faked, 4 of them writes; 7 aborted
+      /api calls, all POST /api/events. The topic appears in 0 of 197 URLs
+      and 0 aborted bodies.
+    - /try: 0 Supabase requests, 4 /api/try intercepted, 14 aborted
+      /api/events, and `topicInAnyUrl` = `topicInOtherBody` = 0.
+  - Screenshots: `w19i_ig390_onboarding_step2.png`,
+    `w19i_ig390_try_closed.png`, `w19i_ig390_try_topic_pack.png`.
+- **Live, after Ready** (07:51:25 UTC):
+  - `GET /api/health/ai` → **200 `{"ok":true}`** in 2.364 s;
+  - `HEAD /try`, `/onboarding` and `/upload` → 200.
+  - **`/api/generate` and `/api/try` were not called in production.**
+- **Not rendered:** production; any locale but English (si, hi and de copy
+  is longer and could push onboarding's sample past 844); a quota refusal on
+  the auto-start; back navigation; a real Enter on /try in this merged run
+  (the branch walk F covered it, including IME keyCode 229).
+
+### /try topic live quality check
+
+- **Setup.** Every run sent the `buildTryRequest` body straight to Anthropic
+  (claude-sonnet-4-6), never through `/api/try`. Each batch opened with a
+  1-token haiku probe, which answered 200. Every run ended `end_turn`.
+- **Cost:** about 37 sonnet runs on the shared production key. That is 5 in
+  the implementer's check, 24 WWI runs across four prompt versions in the fix
+  pass, and 8 other topics on the final prompt.
+- **Implementer, old prompt:** 6 cards on all 5 topics. First card 2.5–3.5 s,
+  done 10.1–17.8 s (광합성 was slowest).
+  - **The implementer graded this "all passed", and the reviewer blocked
+    that.** WWI card 1 said the alliances "automatically pulled in the others
+    through treaty obligations", which is the classroom myth and false.
+    Italy stayed neutral in 1914, and the Entente bound Britain to nothing.
+
+| WWI prompt | Packs whose card 1 carries the myth |
+|---|---|
+| Before the fix (HEAD) | 6/6 |
+| v1: ban "automatically"/"always" | 6/6, reworded |
+| v2: test every member | 6/6 |
+| **v3 (shipped):** say who decided each step | **0/6** |
+
+- **0/6 is not "gone": its upper 95% bound is about 46%.**
+- **v3 costs:** WWI answers run about 10% longer (median done 13.8 s vs 11.9
+  s, first card 3.6 s vs 3.2 s). Most WWI packs now carry a prompted "not an
+  automatic mechanism" card, which is accurate.
+- **v3 on other topics**, 6 cards each with no clear error: Photosynthesis,
+  AP Chem equilibrium, 광합성, 化学, French Revolution ×2, American Civil War
+  ×2.
+- **Factual flags:**
+  - v3-4 card 4 calls the 1907 Anglo-Russian Convention a "naval agreement".
+    Its card 2 ("interlocking commitments meant … Russia began mobilising")
+    is borderline.
+  - An old-prompt run dates the blank cheque "late July"; it was 5–6 July.
+  - Photosynthesis: "water plays no direct role in the Calvin cycle" is a
+    simplification.
+  - French Revolution run 1 card 6 credits the National Assembly with
+    "uniform national law", which was mostly the 1804 Civil Code.
+  - ko: 4 of 6 cards ask two things, and "약 680 nm" is borderline precision.
+- **zh JSONL.** One 化学 line had an unescaped ASCII `"` inside the Chinese.
+  The fix report says the card was "dropped", but that is only under strict
+  `JSON.parse`. **Re-run on main's `createJsonObjectStream`, the page keeps
+  6 of 6** (`integrate/salvage-main.ts`).
+
+### Review outcomes
+
+- **onboarding-topic: shippable, no blocking defects.**
+  - The reviewer's gate was green: 5703/0, build 84/84.
+  - Mutants killed: take-no-longer-clears (3 fail) and account-key-dropped (5
+    fail). Scans cover the topic in the query, the `draft=topic` check, the
+    exam-intent save and the latch.
+  - Non-blocking:
+    - **Hold→start survives** (670/670): the "cannot start safely" branches
+      are untested.
+    - The auto-start does not re-check `topicOpen && mode === "text"`, so a
+      tab switch during the allowance read can start the wrong path. Every
+      server gate still applies.
+    - The subject is lost if `getUser()` fails. If `readAllowance` throws, it
+      sits prefilled with no focus.
+    - An inverted exam-intent guard (`if (!examInput)`) would survive.
+    - The fit is measured in English only.
+- **try-topic: not shippable as reviewed. Both blockers were fixed and
+  re-gated (5708/0, build 84/84).**
+  - (1) **A vacuous test.** The topic could reach the pending-notes draft
+    through `setNotes(asked)` and still pass the suite. It is now pinned by
+    the allowlist in item 4 of What shipped; page.tsx is unchanged.
+  - (2) **The WWI live result was graded pass despite a factual error.** It
+    was regraded as a fail and fixed by v3.
+  - Verified by the reviewer: the notes /try body and cap trace are
+    byte-identical to main (45 cases). `buildGenerateRequest` is
+    byte-identical across 720 combinations, both before and after the fix. A
+    topic press has the same two-cap trace as a notes press, and /claim works
+    after a topic demo.
+  - Non-blocking:
+    - Topic mode still says notes in four places: the build status "Reading
+      your notes…", the footnote "From the same notes…", the heading, and the
+      trust line.
+    - Two adjacent buttons open "No notes on you?".
+    - "Paste my own notes" under the sample focuses an unmounted textarea in
+      topic mode.
+    - `forATopic()` throws at module load if DEMO_SYSTEM's notes lines move,
+      which would take down the notes path too.
+    - `topic: null` alongside notes is now `bad_request`.
+    - The `demo-limits` body regex is looser than it was.
+
+### Caveats
+
+- **The topic prompt rules differ by route now.** /try carries
+  `TOPIC_TRUE_AS_WORDED`; `/api/generate`'s topic path, the paying one, does
+  not, and very likely makes the same WWI alliance claim. Adding it there
+  changes every paid topic prompt and needs its own live check.
+- The golden hashes pin the notes demo request, so any intended change to
+  `DEMO_SYSTEM` has to regenerate them.
+- **Held for 7 s in production:** postgrest-js retries a 503 on GET/HEAD
+  (1/2/4 s), so a transient 503 leaves the subject prefilled that long before
+  it starts or holds.
+- **Pre-existing, not from this wave:** /try's photo and sample buttons are
+  42.8px at 390 (the merged render agrees). The inline links "create a free
+  account" and "Privacy" are under 44. /upload's h2 truncates next to "+ New
+  pack" at 390.
+
+### Still open
+
+**Owner items** (carried forward, none done this session)
+
+1. **Anthropic auto-reload and a separate dev key with a spend cap.** w19's
+   ~37 live runs used the shared production key, each batch behind a 1-token
+   probe.
+2. **Reminder deliverability.** Production logs show the current Resend key
+   is send-only (`restricted_api_key`), so `/api/health/email` cannot read
+   the bounce list. It needs a full-access key, plus Google Postmaster Tools
+   for stydra.xyz and a dedicated sending subdomain with a warm-up.
+3. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**.
+   Until it runs, every zero on demo_sample, signup_submitted, share_*,
+   first_study, return_visit and checkout_intent is an artifact.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
+   the first sale is collected and never paid out.
+5. **Subscription 2483027** on the owner's school account may still bill
+   $7.99/mo.
+6. **AD4 → `/try`**, which now has a topic box. A Reel viewer with nothing to
+   paste can get 6 cards on their subject before signing up.
+7. **GitHub email for failed Actions runs** (Settings → Notifications →
+   Actions, "Only notify for failed workflows"). Without it, the AI alarm
+   fails silently.
+
+### Next candidates
+
+1. **Watch from about 07:50 UTC.** Do new accounts use step 2's topic form,
+   and does it end in an own pack that gets studied? Does anyone on /try
+   open the topic box? Use read-only SQL with hashed ids; studied-ness comes
+   from `card_progress.review_count > 0` (owner item 3).
+2. **/try's topic mode copy:** the status line, the footnote, the heading
+   and trust line, the repeated "No notes on you?", and "Paste my own notes"
+   in topic mode.
+3. **`TOPIC_TRUE_AS_WORDED` for `/api/generate`**, with a live WWI check, and
+   the Anglo-Russian and blank-cheque flags.
+4. **Onboarding hardening:** a test for the hold branches, the mode re-check
+   at auto-start, the `getUser()`/`readAllowance`-throws paths, and the
+   onboarding fit in si/hi/de.
+5. **Carried forward:** the rest of the sample-only surfaces, the
+   notes-body and CSS rule-order guards, topic quality on science/zh for
+   `/api/generate`, the CJK quiz tell, Sonnet 5's second try, and /try's
+   Sinhala latency.
