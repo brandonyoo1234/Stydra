@@ -199,7 +199,7 @@ export default function UpgradeNudge({
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
-              className="btn-glow inline-flex items-center gap-2 px-4 py-2 text-sm">
+              className="btn-glow relative tap tap-tall inline-flex items-center gap-2 px-4 py-2 text-sm">
               {/* What the checkout this opens will actually charge. The
                   recurring price is in the trust block below, which is
                   already on this card. */}

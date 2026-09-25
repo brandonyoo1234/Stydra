@@ -3,13 +3,16 @@
  *
  * tests/tap-target.test.ts holds the landing, /try and /upgrade's primaries to
  * 44 with `min-h-11`, which makes the button itself taller. The pay path inside
- * the app was never on that list. It has four controls, and w23 measured all
+ * the app was never on that list. It has five controls, and w23 measured all
  * of them short:
  *
  *  - the wall's buy button, under the refusal on /upload, drawn 28px tall;
  *  - the "last free pack" link in the sentence under the packs meter, 17px;
  *  - the locked-feature rows' buy button on the home screen, 28px;
- *  - the same rows' "switch to Max" button for somebody already paying, 28px.
+ *  - the same rows' "switch to Max" button for somebody already paying, 28px;
+ *  - the home nudge's buy button, 35px wherever its label fits on one line
+ *    (Korean at 390, English on a wider screen). English at 390 wraps it to
+ *    two lines and 52px, which is why the first pass missed it.
  *
  * These sit between a sentence and the block under it, so a taller box would
  * move both. The fix grows the region that answers a tap instead, with
@@ -79,7 +82,7 @@ function site(rel: string, tagName: string, marker: string): Site {
 const classOf = (open: string) => /className="([^"]*)"/.exec(open)?.[1] ?? "";
 
 /**
- * The four controls, found by the label each one draws. A function rather
+ * The five controls, found by the label each one draws. A function rather
  * than a constant, so a control that goes missing fails the test below by
  * name instead of taking the whole file down at import.
  */
@@ -98,6 +101,10 @@ const payPath = (): { site: Site; box: (cls: string) => number }[] => [
   },
   {
     site: site("app/signed-in-home.tsx", "NewTabLink", 't("home.switchToMaxProrated")'),
+    box: (cls) => glowBox(cls),
+  },
+  {
+    site: site("components/UpgradeNudge.tsx", "CheckoutLink", 't("nudge.ctaFirst"'),
     box: (cls) => glowBox(cls),
   },
 ];
