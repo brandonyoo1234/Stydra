@@ -3284,7 +3284,16 @@ branch's walk and mutants) and `integrate/` (the merged render). There is no
 
 **Owner, urgent**
 
-- **The Anthropic credit balance: production is DOWN.** Confirmed by a live
+- **RESTORED 2026-09-25 01:49 UTC.** The owner topped up. A 1-token
+  haiku call on the local key answered 200, and a live
+  `POST https://stydra.xyz/api/try` answered 200 in 14.06 s with the title
+  "Photosynthesis Essentials" and cards. The Vercel log line is
+  `[usage] route=try model=claude-sonnet-4-6 in=673 out=342`. The outage
+  ran from at most 20:27 UTC 2026-09-24 (the local key's last success) to
+  the top-up, about 5 hours or more. Any signup inside that window could not
+  make a pack. What follows is kept as the record, plus the two asks that
+  still stand: auto-reload and a separate dev key.
+- **The Anthropic credit balance: production WAS DOWN.** Confirmed by a live
   /try at 20:54 UTC; see "Checked" above.
   - Top up at console.anthropic.com → Billing. Turn on auto-reload so an
     empty balance cannot take the product down silently again.
@@ -3325,7 +3334,8 @@ branch's walk and mutants) and `integrate/` (the merged render). There is no
 
 **Owner items**
 
-1. **The Anthropic credit balance**, above.
+1. **The Anthropic credit balance**, above. Topped up; auto-reload and a
+   separate dev key are still open.
 2. ~~**The ad URL**~~ — CLOSED. Both live ads already land on
    `/auth?mode=signup` with substituted tags; see "Checked" above. The only
    open question is AD4 → `/try` (the 09-13 decision) vs signup, and that
@@ -3348,8 +3358,8 @@ branch's walk and mutants) and `integrate/` (the merged render). There is no
 
 ### Next candidates
 
-1. **Confirm the AI routes are up** once the credit is topped up: one live
-   /try, then the Vercel logs for `/api/generate` and `/api/try`.
+1. ~~**Confirm the AI routes are up**~~ — done 01:49 UTC 2026-09-25, a
+   live /try answered 200 in 14.06 s.
 2. **Read the first trails** after Session 24's Ready time (2026-09-24
    20:12:53 UTC). Check which of step 2, /upload and /dashboard each new
    account reached, and whether any took the sample.
