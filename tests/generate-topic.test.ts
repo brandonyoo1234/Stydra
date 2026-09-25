@@ -33,8 +33,8 @@ import type { AddressInfo } from "node:net";
 
 import { POST, buildGenerateRequest } from "../app/api/generate/route";
 import { TOPIC_MAX_CHARS, TOPIC_MIN_CHARS, topicFits } from "../lib/notes-limits";
-import { closeParen, guardsAt, src, tag } from "./source-scan";
-import { withoutComments } from "./strip-comments";
+import { blockEnd, closeParen, guardsAt, src, tag } from "./source-scan";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 
 /** The sentence that keeps a notes pack to the student's own notes. */
 const GROUNDING = "Add no outside facts";
@@ -441,6 +441,62 @@ test("the topic line sits under the photo hint, dressed the same, for every acco
   for (const g of guardsAt(UPLOAD, UPLOAD.indexOf('id="upload-topic"'))) {
     assert.ok(!/ownsPack/.test(g), `the topic entry is shown only to some accounts: ${g.trim()}`);
   }
+});
+
+/**
+ * The two lines as a thumb meets them.
+ *
+ * `.tap` grew each to a 32px strip, and these two are the way past the notes
+ * box for a student with nothing to paste. The fix grows the region, not the
+ * box, so no class list says how tall either is; this adds it up from the
+ * insets in the sheet and the margins on the page. Overlap would not count as
+ * height: where the regions cross, the later line's is on top and takes the
+ * tap. And the topic line has to stay where the fold can't hide it in
+ * Instagram's browser, so it may sit at most 8px lower than w17 left it.
+ */
+test("both lines under the tabs answer a thumb, and neither takes the other's taps", () => {
+  const css = withoutCssComments(src("app/globals.css"));
+  const inset = (cls: string) => {
+    const at = css.indexOf(`.${cls}::after`);
+    assert.ok(at >= 0, `.${cls}::after is gone from app/globals.css`);
+    const body = css.slice(at, blockEnd(css, css.indexOf("{", at)));
+    const values = /inset:\s*([^;}]+)/.exec(body)?.[1].trim().split(/\s+/).map((v) => -parseFloat(v));
+    assert.ok(values && values.every((v) => Number.isFinite(v)), `.${cls}::after sets no inset in px`);
+    // The shorthand: top, then right, then bottom — which the one- and two-value forms take from top.
+    return { top: values[0], bottom: values.length >= 3 ? values[2] : values[0] };
+  };
+  const classOf = (at: number) => /className="([^"]*)"/.exec(tag(UPLOAD, at))?.[1] ?? "";
+  const tabs = classOf(UPLOAD.lastIndexOf("<div", UPLOAD.indexOf('t("upload.tabNotes")')));
+  const photo = classOf(UPLOAD.lastIndexOf("<button", UPLOAD.indexOf('{t("uploads.photoHint")}')));
+  const topic = classOf(UPLOAD.lastIndexOf("<button", UPLOAD.indexOf('{t("uploads.topicHint")}')));
+  assert.match(tabs, /\bflex-wrap\b/, "the element read as the tabs row is not the tabs row");
+
+  const margin = (cls: string, side: "t" | "b") => {
+    const m = new RegExp(`(?<![\\w:-])(-?)m${side}-(\\d+)(?![\\w-])`).exec(cls);
+    return m ? (m[1] ? -1 : 1) * Number(m[2]) * 4 : 0;
+  };
+  // Adjoining margins of opposite sign add up, whether they collapse or not.
+  const gap = (above: string, below: string) => margin(above, "b") + margin(below, "t");
+  const region = (cls: string) => {
+    const tall = cls.split(/\s+/).find((c) => c.startsWith("tap-tall"));
+    assert.ok(tall, `a line under the tabs lost its tall hit area: ${cls}`);
+    assert.match(cls, /\btext-sm\b/);
+    assert.doesNotMatch(cls, /\bleading-/, "the line height is no longer text-sm's 20px, so the sums below are wrong");
+    return inset(tall);
+  };
+  const LINE = 20;
+  const upper = region(photo);
+  const lower = region(topic);
+
+  assert.ok(LINE + upper.top + upper.bottom >= 44, `the photo line answers ${LINE + upper.top + upper.bottom}px, not 44`);
+  assert.ok(LINE + lower.top + lower.bottom >= 44, `the topic line answers ${LINE + lower.top + lower.bottom}px, not 44`);
+  assert.ok(upper.top <= gap(tabs, photo), "the photo line's region reaches up into the tabs");
+  assert.ok(upper.bottom + lower.top <= gap(photo, topic), "the two regions overlap, so the topic line takes some of the photo line's taps");
+  assert.ok(lower.bottom <= margin(topic, "b"), "the topic line's region reaches into what follows it");
+
+  // Where w17 left them: 12px under the tabs, and 12px between the two.
+  assert.equal(gap(tabs, photo), 12, "the photo line moved");
+  assert.ok(gap(photo, topic) - 12 <= 8, `the topic line sits ${gap(photo, topic) - 12}px lower than it did, more than 8`);
 });
 
 test("the topic is never where /upload starts", () => {

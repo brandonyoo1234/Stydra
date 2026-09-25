@@ -534,6 +534,30 @@ h1, h2, h3 {
   inset: -6px -8px;
 }
 
+/* Taller, for a line that is the way on rather than a detail beside a field.
+
+   The two lines under /upload's tabs — "use a photo instead" and "start from a
+   topic" — are how a student with nothing to paste gets past the notes box,
+   and `.tap` made each a 32px strip for a thumb. 44 is what both phone
+   platforms ask for. Padding would get there by pushing the notes box and the
+   topic line down the screen, and the topic line has to stay above the fold
+   in Instagram's browser; these grow the region instead, with the same
+   no-reflow trick as `.tap` and paired with it.
+
+   Stacked, so not symmetric. The upper line grows 12px each way, which reaches
+   the tabs exactly and no further. The lower grows 8px up, where it meets the
+   upper line's region with no overlap, and 16px down into its own 24px
+   margin. On a line of `text-sm` that is 44px each. Overlap would not add
+   height: the later line's region is painted on top and takes those taps.
+   tests/generate-topic.test.ts adds these up against the margins that hold
+   the two lines apart. */
+.tap-tall::after {
+  inset: -12px -8px;
+}
+.tap-tall-under::after {
+  inset: -8px -8px -16px;
+}
+
 /* Keyboard focus — visible, theme-aware.
  *
  * Written as an exclusion, for the reason the field rule below it is: the list

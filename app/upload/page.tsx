@@ -1550,7 +1550,7 @@ function UploadForm() {
                 a line of advice: it switches the tab itself. */}
             {mode === "text" && (
               <button type="button" onClick={() => { setMode("pdf"); setError(null); }}
-                className="relative tap -mt-3 mb-6 block text-left text-sm underline underline-offset-4"
+                className="relative tap tap-tall -mt-3 mb-6 block text-left text-sm underline underline-offset-4"
                 style={{ color: S.primary }}>
                 {t("uploads.photoHint")}
               </button>
@@ -1565,10 +1565,19 @@ function UploadForm() {
                 doesn't. Hidden while open: the entry below carries its own
                 way back. Both lines are `text-left` because a button centres
                 its text: at 390 wide the photo line wraps, and its second line
-                came out centred above a topic line flush to the left. */}
+                came out centred above a topic line flush to the left.
+
+                Each answers a 44px region without looking any bigger — see
+                `.tap-tall` in globals.css. Two lines of 20px need 48px of gap
+                between the tabs and whatever follows, and the 12 + 12 + 24
+                these sat in is exactly 48: enough only if the topic line grew
+                all 24px downward and none up, so that a tap a pixel above it
+                went to the photo line. It sits 8px lower instead (`-mt-1`,
+                not `-mt-3`) and grows 8 up and 16 down; the page below it
+                moves the same 8px. */}
             {mode === "text" && !topicOpen && (
               <button type="button" onClick={() => { setTopicOpen(true); setError(null); }}
-                className="relative tap -mt-3 mb-6 block text-left text-sm underline underline-offset-4"
+                className="relative tap tap-tall-under -mt-1 mb-6 block text-left text-sm underline underline-offset-4"
                 style={{ color: S.primary }}>
                 {t("uploads.topicHint")}
               </button>
