@@ -448,6 +448,62 @@ test("a topic is never written to the notes draft that rides through signup", ()
   assert.ok(!/savePending|Storage/.test(input), "the topic box writes to storage as it is typed in");
 });
 
+test("the notes box is written only from the notes box, the draft, a photo and our sample", () => {
+  // The draft above saves `notes`, so it is only as clean as what writes
+  // `notes`. In review, `if (asked !== null) setNotes(asked);` passed every
+  // test: savePendingNotes still read `notes`, and the topic went through the
+  // box into the draft that /upload pastes back. So every write of the box is
+  // listed here with where its value comes from, and a write the list does
+  // not know fails, whatever it is called with.
+  const declared = /const \[notes, setNotes\] = useState\(""\);/g;
+  assert.equal([...PAGE.matchAll(declared)].length, 1, "the notes state is not one useState that starts empty");
+  const writes = calls("setNotes");
+  assert.equal(
+    [...PAGE.matchAll(/\bsetNotes\b/g)].length,
+    writes.length + 1,
+    "setNotes is handed on as a value (a prop, a callback, an alias), so its calls are not all here",
+  );
+  // What each write may be passed. The two "" are the clears that go with a
+  // pack; the three words are the local reads checked below.
+  const KNOWN = ['""', '""', "(current) => current || draft", "(current) => current || early", "e.target.value", "pastedSample.current", "text", "typed"];
+  assert.deepEqual(writes.map((a) => a.trim()).sort(), [...KNOWN].sort(), "a write of the notes box that this list does not know about");
+  for (const args of writes) {
+    assert.ok(!/\btopic\b|\basked\b/.test(args), `the notes box is written from the topic: setNotes(${args.trim()})`);
+  }
+
+  // Where the named reads come from: the nearest `const` of that name before
+  // the write, which is the one the write sees.
+  const SOURCES: Record<string, string> = {
+    draft: "readPendingNotes()",
+    early: "notesRef.current?.value",
+    text: 'typeof answer.data.text === "string" ? answer.data.text : ""',
+    typed: 'notes || notesRef.current?.value || ""',
+  };
+  for (const m of PAGE.matchAll(/(?<![\w.])setNotes\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const name = /(\w+)\s*$/.exec(PAGE.slice(open + 1, closeParen(PAGE, open) - 1))?.[1] ?? "";
+    if (!(name in SOURCES)) continue;
+    const decls = [...PAGE.slice(0, m.index).matchAll(new RegExp(String.raw`\bconst ${name} = ([^;]+);`, "g"))];
+    assert.ok(decls.length > 0, `setNotes reads \`${name}\`, and nothing declares it above`);
+    assert.equal(decls[decls.length - 1][1], SOURCES[name], `\`${name}\`, which setNotes writes into the box, is no longer read from ${SOURCES[name]}`);
+  }
+
+  // notesRef is the notes box and nothing else, so `.value` on it is notes.
+  const refs = [...PAGE.matchAll(/ref=\{notesRef\}/g)];
+  assert.equal(refs.length, 1, `notesRef is attached to ${refs.length} elements`);
+  const textarea = tag(PAGE, PAGE.lastIndexOf("<textarea", refs[0].index));
+  assert.ok(textarea.includes('id="try-notes"') && textarea.includes("ref={notesRef}"), "notesRef is on something other than the notes box");
+  assert.ok(!/notesRef\.current\s*=(?!=)/.test(PAGE), "notesRef is pointed at an element by hand");
+  assert.ok(textarea.includes("setNotes(e.target.value)"), "the notes box's own typing is not what writes e.target.value");
+  const topicBox = tag(PAGE, PAGE.lastIndexOf("<input", PAGE.indexOf('id="try-topic"')));
+  assert.ok(!/setNotes|notesRef/.test(topicBox), "the topic box writes to, or is read as, the notes box");
+
+  // And the sample is ours: the locale's paragraph or the English one.
+  assert.equal([...PAGE.matchAll(/const pastedSample = useRef\(SAMPLE\);/g)].length, 1, "the sample ref no longer starts as our paragraph");
+  const samples = [...PAGE.matchAll(/pastedSample\.current\s*=(?!=)\s*([^;]+);/g)].map((x) => x[1]);
+  assert.deepEqual(samples, ["(await sampleNotes(locale)) ?? SAMPLE"], "pastedSample, which setNotes writes into the box, is set from something other than our sample");
+});
+
 test("nothing typed in the topic box reaches a URL or an event", () => {
   for (const fn of ["track", "useFunnelOnce", "logFunnel", "funnelEvent", "router\\.push", "router\\.replace", "carry"]) {
     for (const args of calls(fn)) {
