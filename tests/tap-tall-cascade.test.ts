@@ -21,6 +21,11 @@
  * context, no lower specificity, and later in the sheet. And it asks for one
  * `.tap::after` inset, because a second one further down, in any context,
  * would win over both.
+ *
+ * Importance comes before all three. w21's review put `!important` on
+ * `.tap::after`'s inset and every check here still passed, while both lines
+ * went back to 32px; so `.tap`'s inset may be important only if the tall ones
+ * are too.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -107,6 +112,13 @@ function insetsFor(cls: string): { rule: Rule; selector: string }[] {
 
 const lineOf = (at: number) => CSS.slice(0, at).split("\n").length;
 
+/** Whether the rule's `inset` declaration is marked `!important`. */
+function insetImportant(rule: Rule): boolean {
+  return rule.body
+    .split(";")
+    .some((d) => /^\s*inset\s*:/i.test(d) && /!\s*important\s*$/i.test(d));
+}
+
 test("one rule sets .tap's inset, and it is the one the tall rules are ordered against", () => {
   const found = insetsFor("tap");
   assert.equal(
@@ -138,8 +150,26 @@ for (const cls of ["tap-tall", "tap-tall-under"]) {
       rule.at > base.rule.at,
       `.${cls}::after (line ${lineOf(rule.at)}) comes before .tap::after (line ${lineOf(base.rule.at)}), so .tap's inset wins and the line is a 32px strip`,
     );
+    // Importance is weighed before specificity and order. An `!important` on
+    // .tap's inset alone beats every normal declaration after it, and the
+    // three checks above would all still hold.
+    assert.ok(
+      !insetImportant(base.rule) || insetImportant(rule),
+      `.tap::after's inset is !important and .${cls}::after's is not, so .tap wins wherever the rules sit`,
+    );
   });
 }
+
+test("the importance reading sees an !important inset, spacing aside", () => {
+  // Proof of life for the check above: if this read nothing, `!important`
+  // on .tap would pass it.
+  const rule = (body: string): Rule => ({ selectors: [".tap::after"], at: 0, context: "", body });
+  assert.equal(insetImportant(rule("content:\"\";position:absolute;inset:-6px -8px")), false);
+  assert.equal(insetImportant(rule("inset: -6px -8px !important;")), true);
+  assert.equal(insetImportant(rule("inset:-6px -8px!IMPORTANT")), true);
+  assert.equal(insetImportant(rule("inset: -6px -8px ! important")), true);
+  assert.equal(insetImportant(rule("inset:-6px -8px;color:red !important")), false);
+});
 
 test("the specificity reading counts what it says it does", () => {
   // Proof of life for the helper the order check leans on: if these tied,

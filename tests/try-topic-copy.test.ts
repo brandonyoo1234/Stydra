@@ -20,6 +20,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { posix } from "node:path";
 import ts from "typescript";
 
 import { buildTryRequest, forATopic } from "../app/api/try/route";
@@ -231,18 +233,25 @@ test("the new lines say topic, not notes, and keep the notes lines' holes", () =
  * label below, so a translation that changes the word fails here by name
  * rather than leaving this test checking for a word nobody uses. Lower case:
  * de writes it inside compounds ("Unterrichtsnotizen").
+ *
+ * After it, the other words a translator reaches for. w21's review wrote 노트
+ * into a Korean topic line and this passed, because it asked only for 필기,
+ * the word the heading happens to use. Where the language inflects the entry
+ * is a stem, so "aufzeichnung" also catches "Aufzeichnungen" and "සටහන" also
+ * catches "සටහන්". Every one was absent from every topic line when it went
+ * in.
  */
-const NOTES_WORD: Record<Locale, string> = {
-  en: "notes",
-  es: "apuntes",
-  fr: "notes",
-  pt: "anotações",
-  de: "notizen",
-  hi: "नोट्स",
-  zh: "笔记",
-  ja: "ノート",
-  ko: "필기",
-  si: "සටහන්",
+const NOTES_WORDS: Record<Locale, readonly [string, ...string[]]> = {
+  en: ["notes"],
+  es: ["apuntes", "notas"],
+  fr: ["notes"],
+  pt: ["anotações", "notas", "apontamentos"],
+  de: ["notizen", "mitschrift", "aufzeichnung"],
+  hi: ["नोट्स", "नोट", "टिप्पणि"],
+  zh: ["笔记", "讲义"],
+  ja: ["ノート", "メモ", "板書"],
+  ko: ["필기", "노트", "메모"],
+  si: ["සටහන්", "සටහන", "නෝට්"],
 };
 
 /**
@@ -273,13 +282,15 @@ test("no topic-mode line says its locale's own word for notes", () => {
   // The reader of every one of these has just said they have no notes, and
   // en's regex above was the only check: nine locales could say it freely.
   for (const locale of LOCALES) {
-    const word = NOTES_WORD[locale];
+    const [word] = NOTES_WORDS[locale];
     const g = DICTS[locale].growth?.try;
-    assert.ok((g?.heading ?? "").toLowerCase().includes(word), `${locale}: the notes heading no longer says "${word}" — take NOTES_WORD from it again`);
+    assert.ok((g?.heading ?? "").toLowerCase().includes(word), `${locale}: the notes heading no longer says "${word}" — take NOTES_WORDS from it again`);
     assert.ok((g?.label ?? "").toLowerCase().includes(word), `${locale}: the notes box's label does not say "${word}"`);
     for (const [key, value] of Object.entries(topicModeLines(locale))) {
       assert.equal(typeof value, "string", `${locale} has no ${key}`);
-      assert.ok(!value!.toLowerCase().includes(word), `${locale}: ${key} says "${word}" in topic mode: ${value}`);
+      for (const said of NOTES_WORDS[locale]) {
+        assert.ok(!value!.toLowerCase().includes(said), `${locale}: ${key} says "${said}" in topic mode: ${value}`);
+      }
     }
   }
   // And the list is every topic line the page draws, so a new one is held
@@ -289,6 +300,61 @@ test("no topic-mode line says its locale's own word for notes", () => {
   );
   drawn.delete("uploads.topicHint");
   assert.deepEqual([...drawn].filter((k) => !(k in topicModeLines("en"))), [], "a topic line /try draws is not checked for the notes word");
+});
+
+/**
+ * Every `growth.try` line /try draws that is not a topic line, in the order
+ * of its key: what a visitor in notes mode reads, whichever mode it was
+ * written for.
+ */
+const NOTES_MODE_KEYS = [...new Set([...PAGE.matchAll(/\bt\("growth\.try\.(\w+)"/g)].map((m) => m[1]))]
+  .filter((k) => !/topic/i.test(k))
+  .sort();
+
+function notesModeHash(locale: Locale): string {
+  const g = (DICTS[locale].growth?.try ?? {}) as Record<string, unknown>;
+  const pairs = NOTES_MODE_KEYS.map((k) => [k, g[k] ?? null]);
+  return createHash("sha256").update(JSON.stringify(pairs)).digest("hex").slice(0, 16);
+}
+
+/**
+ * What notes mode said when w22 gave topic mode its own "again" and signed-in
+ * lines, one hash per locale over NOTES_MODE_KEYS.
+ *
+ * Topic mode's lines are written by swapping a notes line for a topic one,
+ * and the easy slip is to edit the notes line instead — which every other
+ * test here passes, since they check that topic lines avoid a word, not that
+ * notes lines keep theirs. w21's review changed a notes-mode line and nothing
+ * failed. /try is the page every advert pays for, and its notes copy is the
+ * part the conversion numbers were measured on, so a change to it should be
+ * one somebody meant: if you did, run this file, check the diff of the
+ * dictionaries is the change you intended, and paste the new hash in.
+ */
+const NOTES_MODE_SHA: Record<Locale, string> = {
+  en: "afc0dfeebf344540",
+  es: "40b06ddc50740524",
+  fr: "e6d21fa85720105e",
+  pt: "a7e27918788ed685",
+  de: "c62669801683ba72",
+  hi: "ee32d9f5f3ea6f0b",
+  zh: "963015f6a88e42b9",
+  ja: "cff43e3468e1494f",
+  ko: "a1994cb96d456b92",
+  si: "364ca3189ba12ed8",
+};
+
+test("notes mode's copy is byte-for-byte what it was", () => {
+  // Proof the key list is the page's: the lines every other test here reads
+  // are in it, and no topic line is.
+  for (const k of ["heading", "sub", "label", "trustLine", "stepReading", "footnote", "uploadNudge", "again", "signedInNotice"]) {
+    assert.ok(NOTES_MODE_KEYS.includes(k), `growth.try.${k} is not among the lines the pin reads`);
+  }
+  const changed = LOCALES.filter((l) => notesModeHash(l) !== NOTES_MODE_SHA[l]);
+  assert.deepEqual(
+    changed.map((l) => `${l}: ${notesModeHash(l)}`),
+    [],
+    "a notes-mode line on /try changed; if that was meant, see NOTES_MODE_SHA",
+  );
 });
 
 // ── One way in ──────────────────────────────────────────────────────────────
@@ -442,8 +508,8 @@ test("a notes-only line that moves degrades the topic prompt, and nothing throws
 
 /**
  * What a module runs as it loads, read off its syntax tree: every `throw` in
- * it, the top-level statements it runs, and the functions of its own those
- * statements call.
+ * it, the top-level statements it runs, and the functions those statements
+ * call.
  *
  * The scan this replaced read the text from `const DEMO_TOPIC =
  * forATopic(DEMO_SYSTEM);` to the line that takes `.text`. So `if
@@ -457,38 +523,202 @@ test("a notes-only line that moves degrades the topic prompt, and nothing throws
  * on through what those call. A function body nobody calls at load, POST's
  * among them, is not read. An arrow function inside a load statement is read
  * even though it may not run then, which can only fail this in the safe
- * direction. Imported modules are not followed.
+ * direction.
+ *
+ * Imports are where w21's review found the gap: `import assert from
+ * "node:assert"` and `assert(DEMO_TOPIC.missing.length === 0)` at load is a
+ * throw with no `throw` in the file, and the scan passed it. So a call to
+ * anything imported from an assertion module counts as a throw, and a call to
+ * a function imported from this app's own source (`@/…`, `./…`) is followed
+ * into the file that declares it and read the same way. Packages from
+ * node_modules are not followed. A throw inside a `try` that has a `catch` is
+ * caught there and does not count; its `catch` block is read as usual, so a
+ * rethrow does, and so does a throw in a callback written inside the `try`,
+ * which runs after it.
  *
  * @param from read the body of this function instead of the module's load, so
  *   a test can show the scan finds a throw where there is one.
+ * @param path where `source` sits, for resolving its relative imports.
  */
-function atLoad(source: string, from?: string): { throws: string[]; called: string[]; statements: string[] } {
-  const file = ts.createSourceFile("route.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const declared = new Map<string, ts.FunctionDeclaration>();
-  for (const s of file.statements) {
-    if (ts.isFunctionDeclaration(s) && s.name) declared.set(s.name.text, s);
-  }
+function atLoad(
+  source: string,
+  from?: string,
+  path = "app/api/try/route.ts",
+): { throws: string[]; called: string[]; statements: string[] } {
   const throws: string[] = [];
   const called: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isThrowStatement(node)) throws.push(node.getText(file).slice(0, 80));
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-      const fn = declared.get(node.expression.text);
-      if (fn?.body && !called.includes(node.expression.text)) {
-        called.push(node.expression.text);
-        visit(fn.body);
+  const seen = new Set<string>();
+  const parsed = new Map<string, Module | null>();
+  const moduleAt = (rel: string): Module | null => {
+    if (!parsed.has(rel)) {
+      let text: string | null;
+      try {
+        text = src(rel);
+      } catch {
+        text = null;
+      }
+      parsed.set(rel, text === null ? null : readModule(text, rel));
+    }
+    return parsed.get(rel) ?? null;
+  };
+  const home = readModule(source, path);
+  let caught = 0;
+  const follow = (name: string, fn: ts.Node, mod: Module, label: string) => {
+    const key = `${mod.path}#${name}#${caught > 0}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (!called.includes(label)) called.push(label);
+    visit(fn, mod);
+  };
+  const visit = (node: ts.Node, mod: Module): void => {
+    if (ts.isTryStatement(node) && node.catchClause) {
+      caught++;
+      visit(node.tryBlock, mod);
+      caught--;
+      visit(node.catchClause, mod);
+      if (node.finallyBlock) visit(node.finallyBlock, mod);
+      return;
+    }
+    if (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isMethodDeclaration(node) || ts.isAccessor(node)) {
+      // A function written inside a `try` runs whenever it is called, and
+      // the `try` has usually finished by then.
+      const outer = caught;
+      caught = 0;
+      ts.forEachChild(node, (child) => visit(child, mod));
+      caught = outer;
+      return;
+    }
+    if (ts.isThrowStatement(node) && caught === 0) throws.push(node.getText(mod.file).slice(0, 80));
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const own = ts.isIdentifier(callee) ? mod.declared.get(callee.text) : undefined;
+      if (own && ts.isIdentifier(callee)) follow(callee.text, own, mod, mod === home ? callee.text : `${mod.path}:${callee.text}`);
+      const root = rootName(callee);
+      const imported = root === undefined ? undefined : mod.imports.get(root);
+      if (imported && ASSERT_MODULES.has(imported.module)) {
+        if (caught === 0) throws.push(node.getText(mod.file).slice(0, 80));
+      } else if (imported) {
+        const name = imported.name === "*" && ts.isPropertyAccessExpression(callee) ? callee.name.text : imported.name;
+        const target = resolveLocal(imported.module, mod.path, moduleAt);
+        const fn = target?.exported.get(name);
+        if (target && fn) follow(name, fn, target, `${target.path}:${name}`);
       }
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, mod));
   };
   const roots = from === undefined
-    ? file.statements.filter(
+    ? home.file.statements.filter(
         (s) => !ts.isFunctionDeclaration(s) && !ts.isImportDeclaration(s) && !ts.isTypeAliasDeclaration(s) && !ts.isInterfaceDeclaration(s),
       )
-    : [declared.get(from)?.body].filter((b): b is ts.Block => b !== undefined);
-  for (const s of roots) visit(s);
-  return { throws, called, statements: roots.map((s) => s.getText(file)) };
+    : [home.declared.get(from)].filter((b): b is ts.Node => b !== undefined);
+  for (const s of roots) visit(s, home);
+  return { throws, called, statements: roots.map((s) => s.getText(home.file)) };
 }
+
+/** The modules whose every export is there to throw. */
+const ASSERT_MODULES = new Set(["assert", "assert/strict", "node:assert", "node:assert/strict"]);
+
+type Module = {
+  path: string;
+  file: ts.SourceFile;
+  /** Function bodies by name: declarations, and `const f = () => …`. */
+  declared: Map<string, ts.Node>;
+  /** The part of `declared` another module can import. */
+  exported: Map<string, ts.Node>;
+  /** Each local name an import binds, with where it comes from. */
+  imports: Map<string, { module: string; name: string }>;
+};
+
+function readModule(text: string, path: string): Module {
+  const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+  const declared = new Map<string, ts.Node>();
+  const exported = new Map<string, ts.Node>();
+  const imports = new Map<string, { module: string; name: string }>();
+  const isExported = (s: ts.Statement) =>
+    ts.canHaveModifiers(s) && (ts.getModifiers(s) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  for (const s of file.statements) {
+    if (ts.isFunctionDeclaration(s) && s.name && s.body) {
+      declared.set(s.name.text, s.body);
+      if (isExported(s)) exported.set(s.name.text, s.body);
+    } else if (ts.isVariableStatement(s)) {
+      for (const d of s.declarationList.declarations) {
+        const init = d.initializer;
+        if (ts.isIdentifier(d.name) && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+          declared.set(d.name.text, init.body);
+          if (isExported(s)) exported.set(d.name.text, init.body);
+        }
+      }
+    } else if (ts.isImportDeclaration(s) && ts.isStringLiteral(s.moduleSpecifier) && s.importClause && !s.importClause.isTypeOnly) {
+      const from = s.moduleSpecifier.text;
+      const clause = s.importClause;
+      if (clause.name) imports.set(clause.name.text, { module: from, name: "default" });
+      const bindings = clause.namedBindings;
+      if (bindings && ts.isNamespaceImport(bindings)) imports.set(bindings.name.text, { module: from, name: "*" });
+      if (bindings && ts.isNamedImports(bindings)) {
+        for (const el of bindings.elements) {
+          if (!el.isTypeOnly) imports.set(el.name.text, { module: from, name: (el.propertyName ?? el.name).text });
+        }
+      }
+    }
+  }
+  return { path, file, declared, exported, imports };
+}
+
+/** `assert` in `assert(…)`, `assert.ok(…)` and `assert.strict.equal(…)`. */
+function rootName(callee: ts.Expression): string | undefined {
+  let e = callee;
+  while (
+    ts.isPropertyAccessExpression(e) ||
+    ts.isElementAccessExpression(e) ||
+    ts.isNonNullExpression(e) ||
+    ts.isParenthesizedExpression(e)
+  ) {
+    e = e.expression;
+  }
+  return ts.isIdentifier(e) ? e.text : undefined;
+}
+
+/** The app's own module an import names, or null for a package. */
+function resolveLocal(spec: string, fromPath: string, moduleAt: (rel: string) => Module | null): Module | null {
+  let base: string;
+  if (spec.startsWith("@/")) base = spec.slice(2);
+  else if (spec.startsWith("./") || spec.startsWith("../")) base = posix.join(posix.dirname(fromPath), spec);
+  else return null;
+  for (const candidate of [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, base]) {
+    const mod = moduleAt(candidate);
+    if (mod) return mod;
+  }
+  return null;
+}
+
+test("the load scan counts an imported assertion and a throwing helper from another file", () => {
+  // The scan's own proof of life, on sources written to be caught. The first
+  // is w21's surviving mutant: no `throw` anywhere in the file.
+  const asserted = atLoad(
+    'import assert from "node:assert";\nconst X = build();\nassert(X.missing.length === 0);\nfunction build() { return { missing: [] }; }\n',
+  );
+  assert.deepEqual(asserted.throws, ["assert(X.missing.length === 0)"]);
+  const renamed = atLoad('import { strict as a } from "assert";\nconst X = 1;\na.equal(X, 1);\n');
+  assert.equal(renamed.throws.length, 1, "a renamed import from an assertion module reads as safe");
+  const ns = atLoad('import * as nodeAssert from "node:assert/strict";\nnodeAssert.ok(true);\n');
+  assert.equal(ns.throws.length, 1, "a namespace import from an assertion module reads as safe");
+  // Followed into the app's own files. lib/model-json's parseModelJson
+  // throws what JSON.parse threw; displayText never throws.
+  const helper = atLoad('import { parseModelJson } from "@/lib/model-json";\nconst X = parseModelJson("{}");\n');
+  assert.ok(helper.throws.length > 0, "a throw in an imported helper called at load is not seen");
+  assert.ok(helper.called.includes("lib/model-json.ts:parseModelJson"), "the scan did not follow the import into lib/model-json.ts");
+  const relative = atLoad('import { parseModelJson } from "../../../lib/model-json";\nparseModelJson("{}");\n');
+  assert.ok(relative.throws.length > 0, "a relative import is not followed");
+  const safe = atLoad('import { displayText } from "@/lib/model-json";\nconst X = displayText("a");\n');
+  assert.deepEqual(safe.throws, [], "an imported helper with no throw in it reads as one");
+  // Caught where it is thrown, it is not a throw at load; rethrown, it is.
+  assert.deepEqual(atLoad('import assert from "node:assert";\ntry { assert(false); } catch { console.error("x"); }\n').throws, []);
+  assert.equal(atLoad('try { JSON.parse(""); } catch (e) { throw e; }\n').throws.length, 1, "a rethrow from a catch at load is not seen");
+  assert.equal(atLoad('try { setTimeout(() => { throw new Error("x"); }); } catch {}\n').throws.length, 1, "a try is taken to catch a callback's throw");
+  // A package that is not an assertion module is neither followed nor counted.
+  assert.deepEqual(atLoad('import ts from "typescript";\nts.createSourceFile("a", "", 99);\n').throws, []);
+});
 
 test("nothing in the topic prompt's construction can throw at load, and the notes request never reads it", () => {
   const fn = ROUTE.indexOf("export function forATopic(");
