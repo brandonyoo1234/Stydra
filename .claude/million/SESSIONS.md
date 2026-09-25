@@ -3624,3 +3624,408 @@ ede6a61.)
   in their head and nothing to paste, and no input takes a topic.
   → **w17: build a pack from a topic** (brief:
   `scratchpad/w17/brief-topic-mode.md`).
+
+## Session 27 — w17, a pack from a topic, and a home that doesn't count the sample
+
+Gate at `6d6472f`: tsc 0 · eslint silent · **5670 pass / 0 fail** · build
+84/84 (✓ Compiled in 12.7 s). That is 33 more tests than Session 26's 5637:
+20 from topic-mode (mostly `tests/generate-topic.test.ts`) and 13 from
+sample-only-home (`tests/sample-only-home.test.ts`). No new route or page was
+added, so the static page count stayed at 84 and AGENTS.md is still right.
+
+**Deploy.** `e3fe085..6d6472f` was pushed to main at about 04:23 UTC on
+2026-09-25. Vercel built `dpl_9biPARCksh8xrkLkrZZusL12HNH4`
+(stydra-379f8poa9), created at 04:24:07 UTC, with a build time of about
+1 min. It was already Ready at the first poll, with no next/font retry. It is
+aliased to stydra.xyz and www.stydra.xyz. The live bundle proves the new
+code is deployed: `/upload` loads `/_next/static/chunks/3i8k3ve5svopx.js`,
+which contains "Start from a topic". IndexNow ran once and submitted
+**23 URLs**. My `tail -12` cut off its status line, but
+`scripts/indexnow.ts` prints the URL list only after its `!res.ok` throw, so
+the answer was 200 or 202. What was kept is in
+`scratchpad/w17/integrate/indexnow.log`. **Every before/after read of topic
+mode and of the sample-only home starts from about 2026-09-25 04:25 UTC.**
+
+One loop, w17, ran on 2026-09-25 (KST), about 11:45–13:30. It had two
+implementers in worktrees, a reviewer for each, and an integrator. The
+briefs and reports are in the scratchpad of session
+702f05cf-0188-4dbd-a1ac-d85849340870 under `scratchpad/w17/`:
+`brief-topic-mode.md`, `brief-sample-only-home.md`, `topic-mode/` (walk,
+three live runs as `live*.jsonl`, `facts.py`, mutants), `sample-only-home/`
+(walk, before/after/streak reports, mutants) and `integrate/` (the merged
+render and `indexnow.log`). There is no `.claude/million/w17/`.
+
+### Why w17
+
+The trail of account 9cf8 (Session 26): the first paid signup since w14 to
+study anything.
+
+1. They studied the sample: 15 of 16 cards rated in 3.5 min.
+2. "Create your first pack" took them to `/upload?draft=try`. It had
+   nothing for someone with no notes. Once an account owns the sample,
+   `DemoPackOffer` is hidden, which leaves only a 200-character paste floor,
+   a file picker and YouTube. They left after about 10 s.
+3. Home then treated the sample as their own pack: the "You're on the Free
+   plan" crown banner, "+ New pack", "packs built 1", and the full-size strip
+   at the top.
+
+The sample offer worked. The wall is now the first pack of their own, and
+both screens they reached next were built for someone who already had one.
+
+### What shipped in w17
+
+1. **A pack from a topic.** (872e349 and 073a327; branch commits f8f8ae8 and
+   f36b961.)
+   - **On /upload:** "No notes on you? Start from a topic" sits directly
+     under the photo hint, in the same colour, size and underline, with the
+     same 32px tap area. Tapping it swaps the notes box for:
+     - an input labelled "What are you studying?", which trims to 3–200
+       characters (`TOPIC_MIN_CHARS` and `TOPIC_MAX_CHARS` in
+       `lib/notes-limits.ts`, `maxLength` 200). The placeholder is one
+       example per locale; in English it is "e.g. AP Biology: cell
+       respiration".
+     - the caveat "This pack comes from general knowledge, not your class
+       notes…", wired to the input through `aria-describedby`.
+     - "I have notes after all" to go back, and the same Generate button,
+       which stays disabled until the topic fits.
+   - **In `/api/generate`:** the route takes `topic` in place of `notes`,
+     and a body carrying both is refused (`bad_request`). A topic outside
+     3–200 characters answers the new code `topic_length`, added to
+     `CODE_KEYS` and `SENT_VARS`. A topic request passes the same auth →
+     claim → first-pack → quota → rate-limit sequence as notes.
+   - **The prompt:** the system block is `TEACHING_GUIDANCE` minus its last
+     paragraph, plus `TOPIC_GROUNDING`. That block is 1,078 tokens and cached;
+     cache reads of 1,078 were seen from the third pack onward.
+     `TOPIC_GROUNDING` asks for textbook-standard facts only, an exact day
+     only for the event the topic turns on, and no "what would have happened
+     if" card however it is worded. The user turn is "Build the study pack
+     for this topic." followed by `TOPIC:`.
+   - **Six new keys** in all ten locales: `errors.topicLength`, plus
+     `topicHint`, `topicLabel`, `topicPlaceholder`, `topicCaveat` and
+     `topicBack`. The key count is now **1,551/1,551**
+     (HANDOFF-CONVERSION.md; the cherry-pick applied cleanly, with no
+     conflict).
+   - **A topic pack saves no `source_text`, on purpose.** /api/quiz and
+     /api/chat read that field as the student's own notes ("Do not ask about
+     anything the notes do not support"), so storing a 40-character topic
+     there would starve both. The topic lives on only through the generated
+     title. No migration.
+   - A topic pack does not use up a /try draft carried over from signup.
+   - The photo hint also gained `text-left`, so its wrapped second line
+     stops centring above a flush-left topic line. Test-pinned.
+2. **The home no longer counts the sample as a pack you built.** (6d6472f;
+   branch commit 7c2bdf8.)
+   - New helper `lib/own-pack-count.ts`: `ownPackCount(rows, sharedIds)`
+     drops shared packs and the sample (an exact `isSamplePackTitle` match).
+     A failed read stays `null`, never 0.
+   - `app/signed-in-home.tsx` uses that own count for `sellsPlan`, the
+     return-hint slot, the hero heading and sub, the first-pack CTA,
+     `UpgradeNudge` and "packs built".
+   - A separate `libraryCount` (every owned pack) guards only "Browse
+     packs". A source-scan test checks it has no other reader.
+   - Due, streak and lapsed logic still read the whole library.
+   - The hero order changed: an at-risk streak and the lapsed state now come
+     before first-pack. Without that, a sample-only student who studied
+     yesterday would read "Build your first study pack" above a "Study
+     anyway" button.
+3. **Session 27**, this note.
+
+### Checked, and not checked
+
+- The four checks at `6d6472f`, above. The three commits applied without a
+  conflict. `tests/docs.test.ts` passed 15/15, key count included.
+- **One render on the merged tree.** Dev ran on :3170 with Chrome CDP on
+  :9370, using an Instagram UA and its own profile under
+  `scratchpad/w17/integrate/`. The harness `walk.mjs` combines
+  w16/integrate → w17/sample-only-home (the `card_progress` and
+  `study_sessions` fakes) with the /upload probes from w17/topic-mode. Every
+  Supabase call was answered by the fake PostgREST, and `/api/*` and
+  Facebook were aborted. The dev server was stopped afterwards; nothing was
+  listening on 3170 or 9370.
+  - **Home, sample-only account** ("Photosynthesis (sample pack)", 4 cards
+    rated and due in 5 days, studied today), 390×844:
+    - hero "Build your first study pack" at **y286 h60**, above the fold;
+    - sub "Paste your notes and watch Stydra turn them into flashcards…";
+    - glow CTA "Create your first pack" at **y428 h39**;
+    - **"Browse packs" at y478 h39**, linking to /dashboard;
+    - compact strip under the hero at **y562 h117**, 13.8% of the first
+      screen, sentence on 2 lines, Copy link h44;
+    - **no crown banner**, 0 visible /upgrade links in main;
+    - the rail says packs built **0**, cards created **4**;
+    - scrollWidth 390 = 390.
+  - **Home, sample plus one own pack:** the pack-owner layout.
+    - full strip first in main at **y103 h331**, 39.2%;
+    - crown "You're on the Free plan" at y580 h88;
+    - hero "All clear — you're ahead" at y745;
+    - "+ New pack" and Browse both at y856;
+    - packs built **1**, cards created **7**.
+  - **Home, zero packs:** unchanged from w16.
+    - compact strip at **y511 h117**, 13.8%;
+    - hero y286, CTA y428;
+    - no Browse, no crown, packs built 0.
+  - **/upload, sample-only account, 390×844, entry closed:**
+    - photo hint at y322–362;
+    - **"No notes on you? Start from a topic" at y374 h20**, fully in the
+      viewport without scrolling, directly after the photo hint; 14px, tap
+      inset −6px −8px;
+    - notes box at y418;
+    - the ready-made offer is not shown;
+    - scrollWidth 390.
+    - The usage meter is absent, correctly: it hides at 0 packs used.
+  - **/upload, entry open at 390:**
+    - label y386;
+    - **input y412 h46**, full width, placeholder 224px of text in 324px;
+    - caveat 3 lines;
+    - "I have notes after all" at y536;
+    - **Generate y568 h44**, above the fold.
+    - Generate is disabled at "" and "ab", and enabled at "abc" and "The
+      causes of World War I".
+  - **/upload, entry open at 320:**
+    - **input h46**, placeholder 224px in 254px;
+    - caveat 4 lines;
+    - **Generate y588 h44**;
+    - **scrollWidth 320 = 320**. The only element measured past an edge was
+      the sr-only "Skip to content" link at [−1, 31].
+  - **Leak counter `nonLocalNotInterceptedByFetch` = 0.** 102 non-local
+    requests, all faked, 0 fake writes. 4 `/api/*` calls aborted, all POST
+    /api/events. 0 Facebook, 0 other hosts.
+  - 3 screenshots were viewed: `merged_ig390_home_sampleOnly.png`,
+    `merged_ig390_upload_closed.png` and `merged_ig320_upload_open.png`. The
+    Next dev "N" badge is dev-only.
+- **On the branches only, not on the merge:**
+  - sample-only with the streak at risk: "Keep your 1-day streak going",
+    with "Study anyway";
+  - sample-only and lapsed: "All clear — you're ahead", with "Study anyway"
+    and "+ New pack";
+  - the before-control, which reproduced the defect (strip y103 h331, crown
+    y580, packs built 1);
+  - /upload: going back restores the hint at 320, and typing 250 characters
+    leaves 200.
+- **Live, after Ready:**
+  - `GET https://stydra.xyz/api/health/ai`: **200 `{"ok":true}`**, then
+    200 again in 0.09 s at 04:26:51 UTC.
+  - `HEAD https://stydra.xyz/upload`: 200. `HEAD https://stydra.xyz/`: 200.
+  - **`/api/generate` was not called in production.** No topic pack has
+    been built on stydra.xyz by us.
+- **Not rendered:** anything in production, any locale but English, and a
+  topic generate streaming in the browser. The live quality check below
+  called `buildGenerateRequest` directly against Anthropic.
+
+### Topic-mode live quality check (implementer, three runs)
+
+- **Setup:** every run used claude-sonnet-4-6, plan free, `firstPack` true,
+  streamed. Each run started with a 1-token haiku probe, which answered 200
+  before runs 2 and 3. Nothing was written to Supabase and /api/generate
+  was not used.
+- **Outcome:** every pack stopped with `end_turn` and had 0 unparsed lines.
+  Run 3 produced 36,362 output tokens in total.
+
+**Run 1 (original prompt)**
+
+| Pack | Cards | First card | End | Result |
+|---|---|---|---|---|
+| wwi | 25 | 32.4s | 71.2s | **FAIL**: A-H declared war on Serbia "31 July" (it was 28 July), plus a counterfactual card |
+| apbio | 23 | 37.6s | 70.7s | minor imprecisions only |
+| photo | 25 | 38.8s | 70.2s | minor imprecisions only |
+| ko | 25 | 54.8s | 95.1s | minor imprecisions only |
+
+**Run 2 (the date rule and the first ban)**
+
+| Pack | Cards | First card | End | Result |
+|---|---|---|---|---|
+| wwi | 25 | 38.4s | 78.3s | dates correct, clean |
+| apbio | 25 | 39.8s | 67.1s | not fact-checked in depth |
+| photo | 24 | 36.1s | 70.5s | not fact-checked in depth |
+| ko | 25 | 44.3s | 84.8s | not fact-checked in depth |
+| wwi-b | 25 | 43.3s | 90.1s | dates correct; 1 counterfactual "Predict: if the alliance system had not existed…" |
+| wwi-c | 24 | 38.3s | 74.8s | dates correct, clean |
+
+**Run 3 (the final prompt, as shipped)**
+
+| Pack | Cards | First card | End | Result |
+|---|---|---|---|---|
+| wwi | 25 | 36s | 73.3s | dates correct, clean |
+| wwi-b | 25 | 35.5s | 71s | dates correct, clean |
+| wwi-c | 25 | 35.4s | 70.4s | dates correct, clean |
+| wwi-d | 25 | 41s | 77.6s | dates correct, clean |
+| wwi-e | 25 | 34.2s | 78.7s | dates correct; 1 counterfactual "If Russia had not mobilised…" |
+| wwi-f | 26 | 39.5s | 73s | dates correct (28 June, 28 July, 1882, 1907, 1908, 1905/1911, 1919, 2012); 1 prompt-leak card on "desirable difficulty" |
+| apbio | 24 | 35.7s | 69.1s | **ERROR**: 4 ATP (glycolysis 2 + Krebs 2) with ATP synthase blocked; the Krebs cycle stops |
+| photo | 26 | 40.1s | 82.8s | no errors found by the implementer (the reviewer found some, below) |
+| ko | 25 | 70.3s | 106s | no fails; minor imprecisions |
+
+Three cards from run 3, verbatim:
+
+- wwi-f. Q: "What was the immediate trigger of the July Crisis, and on what date
+  did it occur?" A: "The assassination of Archduke Franz Ferdinand by
+  Gavrilo Princip in Sarajevo on 28 June 1914."
+- photo. Q: "A student claims that O₂ released during photosynthesis comes
+  from CO₂ being broken down. Why is this wrong?" A: "O₂ comes entirely from
+  the oxidation (splitting) of water at the oxygen-evolving complex of PSII,
+  not from CO₂. Isotope-labelling experiments using ¹⁸O confirm that all
+  evolved O₂ is derived from H₂O."
+- ko. Q: "'암반응은 빛이 전혀 없어도 계속 진행된다'는 주장이 왜 틀린가?" A: "캘빈
+  회로는 명반응이 공급하는 ATP와 NADPH를 소비하므로, 빛이 없어 명반응이 멈추면
+  캘빈 회로도 곧 멈춘다."
+
+**Factual errors flagged**
+
+- **Dates:** the run-1 WWI "31 July" is fixed. **9 of 9 WWI packs in runs
+  2–3 had every date right.** No pack had a made-up name. Fischer and
+  Clark are real historians.
+- **Science, which the date-only `facts.py` scan cannot see:**
+  - run-3 apbio, ATP-synthase poison → "4 ATP". Wrong: the ETC backs up,
+    NAD⁺ stops being regenerated and the Krebs cycle stops; only glycolysis
+    continues, with fermentation.
+  - run-3 apbio (reviewer): glycolysis is "the only ATP-producing pathway
+    available to anaerobic organisms", which ignores anaerobic respiration.
+  - run-3 apbio (reviewer): cytosolic NADH shuttles "deliver them at Complex
+    II". The glycerol-phosphate shuttle goes via FAD to ubiquinone.
+  - run-3 apbio (reviewer): step 5 implies that Complexes I–IV all pump H⁺.
+    Complex II does not.
+  - run-3 photo (reviewer): step 4 says "Every step is downhill in free
+    energy until the electrons reach NADPH", which contradicts the
+    Z-scheme's two light-driven uphill steps.
+  - run-3 photo (reviewer): step 3 blames green leaves on the P680/P700
+    peak difference.
+  - run-3 ko: chlorophyll a's red peak is given as "약 680 nm" (about
+    662 nm in solution; 680 is P680).
+  - run-3 ko: limiting factors are credited to "리비히의 최소율" (the
+    textbook name is Blackman).
+  - run-3 ko: one card ties the double envelope to the thylakoid.
+  - wwi-f: Article 231 gave "sole guilt", and Britain was "obligated" by
+    1839. Both are popular simplifications.
+- **The counterfactual ban lowers the rate but does not end it:** 1 of 3
+  WWI packs in run 2, 1 of 6 on the final wording. It comes from the shared
+  `TEACHING_GUIDANCE` ("what happens if", "predict the result of…"), which
+  the brief did not allow forking. The route comment says so.
+- **Prompt leak:** in 1 of 19 topic packs (wwi-f), a card asks how
+  "desirable difficulty" applies to WWI historiography and answers "This
+  card is meta; …". Not fixed: a fix needs another live run to verify.
+- **The exact-day rule held only in part:** live3-wwi still has two
+  exact-day cloze cards (28 June, 28 July). Both are correct.
+- **Card counts** drift from the target of 25, between 23 and 26.
+- **Speed:** first card in 34–43 s in English, and 44–70 s in Korean (run-3
+  ko: 70.3 s to first card, 106 s to the end, 6,508 output tokens against
+  about 3,500 in English). Cards stream after the title, steps and
+  concepts.
+
+**The on-screen caveat is the backstop for the science errors.** The brief
+set its fail bar at a wrong date or a made-up name, and the shipped wording
+clears that bar. It does not clear "no factual errors".
+
+### Review outcomes
+
+- **topic-mode: shippable, no blocking defects.**
+  - The reviewer re-ran the gate green: 5657 pass, build 84/84.
+  - The notes-path upstream body is byte-identical to main in 40 cases
+    (en/ko/si/undefined/42, stream on and off, used 0 and 1, free and pro).
+  - Two mutants were killed: skipping `enforceRateLimit` and skipping
+    `isFirstFreePack` for topics.
+  - Accepted deliberately: **no `source_text` for a topic pack**
+    (above).
+  - Non-blocking:
+    - the science errors the implementer missed (listed above);
+    - `topicOpen` persists across tab switches;
+    - cutShort/thinExtract notices can sit above the topic entry;
+    - Enter on a topic under 3 characters does nothing, with no message;
+    - `{notes: null, topic}` refused as "both" is untested;
+    - the input-limits guard regex's `[,)]` loosens that scan slightly;
+    - only en.ts comments the new keys;
+    - the caveat sits under the input, not under Generate (arguably
+      better);
+    - one placeholder example instead of two, justified by measurement:
+      English needed 418px for two examples in a 254px field.
+- **sample-only-home: shippable, no blocking defects.**
+  - The reviewer ran the gate green: 5650 pass, build 84/84.
+  - All five mutants from the brief were killed.
+  - Non-blocking:
+    - **A surviving mutant:** dropping `!lapsedPack` from the hero *sub*
+      guard passes the whole suite. Only the heading's guard is pinned. The
+      fix is the same regex for `firstPackSub`.
+    - **Few real students reach the new hero.** `buildReviewQueue` counts
+      never-seen cards as due, so the due branch wins. 9cf8 (15 of 16 rated)
+      came home to "1 card ready for review" with [Start review] [+ New
+      pack] before and after this change, as do the 7 of 10 sample-takers
+      who never studied. What this branch changed for 9cf8 is the banner
+      (gone), the strip slot (under the hero) and "packs built" (0).
+      **Three new comments tell 9cf8's story wrongly**: the state comment in
+      `signed-in-home.tsx`, `lib/own-pack-count.ts` and the test header.
+    - **The bottom-nav crown still sells the plan to a sample-only student
+      on every screen but home.** `lib/owns-pack.ts` counts the sample, and
+      `fifthTab('free', true)` → upgrade. The branch's "bottomNavCrownTab 0"
+      proves nothing, because '/' is in `NO_BOTTOM_NAV`. **Seen in this
+      session's /upload render: the Upgrade tab is there for the sample-only
+      account.**
+    - The rail reads "0 packs built" beside "4 cards created"; XP, level and
+      the leaderboard still count the sample's cards.
+    - `/dashboard` still passes `packTotal`, sample included, to
+      `UpgradeNudge`.
+    - A lapsed sample-only student still reads "All clear — you're ahead"
+      (reorder accepted deliberately).
+    - Stale comments: `lib/return-hint-slot.ts`, the `belowHero` site
+      comment, and "six things" in a doc that lists seven.
+
+### Caveats
+
+- **The topic hint's tap target is 32px**, not 44: 20px of text plus the
+  −6px inset, the same as the photo hint it copies. The input (46) and
+  Generate (44) clear 44.
+- **2-character CJK topics are refused** by the 3-character floor ("化学",
+  "물리"). "광합성" passes.
+- The JSON contracts in the prompt still say "source material"; the topic
+  paragraph redefines the term.
+- The build printed the known Next workspace-root / multiple-lockfile
+  warning; it is not from this change.
+- The hero change shows only when nothing is due (see review), so **watch
+  the /upload topic line, not the home hero**, for w17's effect.
+
+### Still open
+
+**Owner items** (carried forward, none done this session)
+
+1. **Anthropic auto-reload and a separate dev key with a spend cap.** The
+   w17 live runs used the shared key; each was preceded by a 1-token probe.
+2. **Reminder deliverability.** Two options for the account behind
+   `/api/health/email` (it answers `null` on a sending-only key):
+   - a full-access Resend key as `RESEND_API_KEY`, or reading the bounce
+     list by hand;
+   - either way, Google Postmaster Tools for stydra.xyz, and a dedicated
+     sending subdomain with a warm-up.
+3. **The unrun Supabase paste**, including the **funnel_events CHECK
+   DDL**. Until it runs, demo_sample, signup_submitted, share_*,
+   first_study, return_visit and checkout_intent are refused, so every zero
+   on them is an artifact.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
+   the first sale would be collected and not paid out.
+5. **Subscription 2483027** on the owner's school account may still be
+   billing $7.99/mo.
+6. **AD4 → `/try`** (the 09-13 decision), against the `/auth?mode=signup`
+   it lands on now, is still the owner's call.
+7. **Turn on GitHub email for failed Actions runs**
+   (github.com/settings/notifications → Actions, "Only notify for failed
+   workflows"). Without it the AI alarm fails silently.
+
+### Next candidates
+
+1. **Watch whether sample-only signups now build a topic pack.** Read-only
+   SQL on `packs` and `funnel_events` with hashed ids, from about 04:25 UTC
+   today. A topic pack has no `source_text`; tell it apart by
+   `api_usage`/Vercel log timing, or by a non-sample pack from an account
+   with no extract call. Studied-ness comes from `card_progress.review_count
+   > 0`, not from funnel_events (owner item 3).
+2. **A topic mode on /try.** The paid ads land on signup, but `/try`
+   has the same 200-character floor for a visitor with nothing to paste.
+3. **Topic-mode quality follow-ups**, each needing a live run to verify:
+   the "desirable difficulty" prompt leak, the residual counterfactual (1 in
+   6), and a science-error check (a conceptual pass, not `facts.py`'s date
+   regex).
+4. **Home follow-ups from the review:**
+   - pin the `firstPackSub` `!lapsedPack` guard;
+   - correct the three 9cf8 comments;
+   - label the due branch's ghost button `home.createFirstPack` when
+     `packsCount === 0` (the key exists);
+   - stop the bottom-nav crown counting the sample
+     (`lib/owns-pack.ts`/`lib/fifth-tab`).
+5. **The CJK quiz tell** with a different mechanism (about 80 calls per
+   arm), **Sonnet 5 second try**, and **/try's Sinhala latency**.
