@@ -1208,6 +1208,7 @@ const ko: Dictionary = {
     examWhy: "선택 사항입니다. 날짜가 있으면 Stydra가 그날까지 카운트다운하고 그에 맞춰 학습 계획을 세웁니다.",
     createFirst: "첫 학습 팩 만들기 →",
     or: "또는",
+    buildFromTopic: "이 주제로 첫 팩 만들기",
     openingSample: "샘플 팩을 여는 중…",
     studyReadyMade: "✨ 완성된 팩으로 바로 공부하기",
     noNotesHint: "지금 쓸 필기가 없나요? 완성된 팩으로 바로 시작하세요 — 진짜 플래시카드와 퀴즈, 학습 가이드가 준비돼 있습니다.",

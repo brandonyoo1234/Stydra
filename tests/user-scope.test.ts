@@ -118,6 +118,17 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // school computer this is the one carried value that would silently rewrite
   // the next student's countdown and study plan with somebody else's deadline.
   "stydra-exam-intent": "PER_USER",
+  // The subject typed into onboarding's second step, carried to /upload, which
+  // builds a pack from it without a second press. Written behind the sign-in
+  // gate like the date above, so there is always a name to scope it with, and
+  // the reason it must be is the sharpest one in this table: what it sets off
+  // spends a pack from the month's quota. Unscoped, a stash one student left
+  // behind — the tab closed before /upload loaded — is picked up by the next
+  // arrival at `?draft=topic` on that computer, the address bar's own
+  // suggestion included, and a generation starts on a subject somebody else
+  // typed, against the wrong account's quota. Ten minutes in
+  // lib/pending-topic.ts, and taken out of storage by the read that acts on it.
+  "stydra-pending-topic": "PER_USER",
   // The VAPID public key this browser's push subscription was created against.
   // One student's own state and scoped for the sharpest form of the
   // shared-computer reason: a subscription belongs to the browser, but the

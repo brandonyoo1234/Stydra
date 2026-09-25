@@ -1435,6 +1435,12 @@ const en = {
     examWhy: "Optional. With a date, Stydra counts down to it and builds your study plan around it.",
     createFirst: "Create my first study pack →",
     or: "or",
+    // Under step 2's subject box, which borrows /upload's own label and
+    // example (uploads.topicLabel, uploads.topicPlaceholder) so the question
+    // reads the same on both screens. "On this" points at what they just
+    // typed, and "first pack" is the promise the button above makes too — this
+    // is the same pack, from a subject instead of notes.
+    buildFromTopic: "Build my first pack on this",
     openingSample: "Opening sample pack…",
     studyReadyMade: "✨ Study a ready-made pack now",
     noNotesHint: "No notes handy? Jump straight into a finished pack — real flashcards, quiz and study guide, ready to go.",

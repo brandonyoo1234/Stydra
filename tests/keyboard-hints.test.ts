@@ -82,6 +82,9 @@ const FIELDS: Record<string, Kind> = {
   // A title-like phrase in their own words, so the keyboard's capital and its
   // spelling help are both right; Enter builds the pack.
   "upload-topic": "prose",
+  // The same question asked one screen earlier, on onboarding's second step,
+  // for the same phrase; Enter sends it to /upload, which builds the pack.
+  "onboarding-topic": "prose",
   "notes-transcript": "prose",
   "pack.recallAnswerLabel": "prose",
   "common.packTitle": "prose",              // /upload and /pack

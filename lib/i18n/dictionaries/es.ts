@@ -1119,6 +1119,7 @@ const es: Dictionary = {
     examWhy: "Opcional. Con una fecha, Stydra hace la cuenta atrás y arma tu plan de estudio en torno a ella.",
     createFirst: "Crear mi primer pack de estudio →",
     or: "o",
+    buildFromTopic: "Crear mi primer pack sobre esto",
     openingSample: "Abriendo pack de muestra…",
     studyReadyMade: "✨ Estudia un pack ya hecho ahora",
     noNotesHint: "¿No tienes apuntes a mano? Métete directo en un pack terminado — tarjetas, cuestionario y guía de estudio reales, listos.",

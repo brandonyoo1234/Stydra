@@ -1118,6 +1118,7 @@ const de: Dictionary = {
     examWhy: "Optional. Mit einem Datum zählt Stydra darauf herunter und baut deinen Lernplan darum herum.",
     createFirst: "Mein erstes Lernpaket erstellen →",
     or: "oder",
+    buildFromTopic: "Mein erstes Paket dazu erstellen",
     openingSample: "Beispielpaket wird geöffnet…",
     studyReadyMade: "✨ Jetzt ein fertiges Paket lernen",
     noNotesHint: "Keine Notizen zur Hand? Spring direkt in ein fertiges Paket — echte Karteikarten, Quiz und Lernleitfaden, startklar.",

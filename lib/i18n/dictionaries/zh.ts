@@ -1085,6 +1085,7 @@ const zh: Dictionary = {
     examWhy: "可选。有了日期，Stydra 会为你倒计时，并围绕它安排学习计划。",
     createFirst: "创建我的首个学习包 →",
     or: "或",
+    buildFromTopic: "用这个主题创建我的首个学习包",
     openingSample: "正在打开示例学习包…",
     studyReadyMade: "✨ 立即学习一个现成学习包",
     noNotesHint: "手头没有笔记？直接进入一个成品学习包——真实的抽认卡、测验和学习指南，即用即得。",

@@ -1119,6 +1119,7 @@ const pt: Dictionary = {
     examWhy: "Opcional. Com uma data, o Stydra faz a contagem regressiva e monta o seu plano de estudo em torno dela.",
     createFirst: "Criar meu primeiro pacote de estudo →",
     or: "ou",
+    buildFromTopic: "Criar meu primeiro pacote sobre isso",
     openingSample: "Abrindo pacote de exemplo…",
     studyReadyMade: "✨ Estude um pacote pronto agora",
     noNotesHint: "Sem anotações à mão? Vá direto para um pacote pronto — flashcards, quiz e guia de estudo reais, prontos para usar.",

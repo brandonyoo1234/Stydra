@@ -35,6 +35,8 @@ import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon } from "@/components/Icon";
 import { saveExamIntent } from "@/lib/exam-intent";
 import { localDateKey } from "@/lib/dates";
+import { TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
+import { savePendingTopic } from "@/lib/pending-topic";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -63,6 +65,9 @@ function Onboarding() {
   const [step, setStep] = useState(1);
   // Step 2's one question. Empty is a complete answer.
   const [examInput, setExamInput] = useState("");
+  // Step 2's subject box, for the student with no notes in hand. Empty is not
+  // an answer here: its button stays disabled until the route would take it.
+  const [topic, setTopic] = useState("");
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data, error: userError }) => {
@@ -297,6 +302,32 @@ function Onboarding() {
   // twice, on the screen whose whole job is the first good impression.
   const saveUsername = useSingleFlight(runSaveUsername);
 
+  /**
+   * Step 2's subject box, sent to the screen that can build from it.
+   *
+   * /upload does the building — topic mode, the same route, the same quota —
+   * and `?draft=topic` tells it the subject is waiting and to start. The
+   * subject itself goes through lib/pending-topic.ts and never the address:
+   * `funnel_events.path` keeps the query string of every page view, and what a
+   * student typed into this box is theirs.
+   *
+   * The date goes first and the same way the "Create" button sends it. This
+   * path is the one most likely to be a student's first pack, and the first
+   * pack is the one lib/exam-intent.ts is holding the date for.
+   *
+   * A stash the browser would not keep sends them to plain /upload rather than
+   * to a mark with nothing behind it — the notes form, which is where the
+   * button above goes and so is somewhere they already chose not to go, but it
+   * still has "Start from a topic" on it, and it is not a screen that says
+   * "starting" and then does nothing.
+   */
+  function buildFromTopic() {
+    if (!topicFits(topic)) return;
+    if (examInput) saveExamIntent(userId, examInput);
+    const waiting = savePendingTopic(userId, topic);
+    router.push(waiting ? "/upload?draft=topic" : "/upload");
+  }
+
   // Step 2 is where a new account goes after `complete_registration`, and it
   // used to be where its trail ended: nothing on this screen, /upload or
   // /dashboard wrote a row until a pack existed. Gated on the account id so the
@@ -310,19 +341,27 @@ function Onboarding() {
 
   if (step === 2) {
     return (
-      <main id="main" tabIndex={-1} className="min-h-screen font-sans flex items-center justify-center px-6"
+      <main id="main" tabIndex={-1} className="min-h-screen font-sans flex items-center justify-center px-6 py-6"
         style={{ background: S.bg, color: S.text }}>
+        {/* Tighter than step 1 on purpose. Three ways to a first pack now
+            share this column, and the phone it has to fit is the one the paid
+            traffic arrives on — 390×844, inside Instagram's browser — with the
+            subject box and the sample both on screen before any scroll. So
+            the air came out of the header and the exam panel, and no path was
+            cut to make the room. The `py-6` is for the locales where the
+            column still runs taller than the phone: it starts below the edge
+            instead of on it. */}
         <div className="max-w-md w-full text-center">
           {/* Progress */}
-          <div className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex items-center justify-center gap-2 mb-5">
             <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
             <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
           </div>
-          <div className="flex justify-center mb-8">
+          <div className="flex justify-center mb-5">
             <Icon name="cap" size={28} weight={2} style={{ color: S.primary }} />
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-4 text-xs font-medium"
+          <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 mb-3 text-xs font-medium"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
             <Icon name="check" size={16} weight={2.25} /> {t("onboarding.accountCreated")}
           </div>
@@ -332,7 +371,7 @@ function Onboarding() {
               .split("@@USERNAME@@")
               .map((part, i) => (i === 0 ? <span key={i}>{part}</span> : <span key={i}><span style={{ color: S.primary }}>@{username}</span>{part}</span>))}
           </h1>
-          <p className="mx-auto mb-8 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
+          <p className="mx-auto mb-5 max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>
             {t("onboarding.youreInSub")}
           </p>
 
@@ -349,8 +388,8 @@ function Onboarding() {
 
               It cannot be written yet: exam_dates is keyed by pack and there
               is no pack. lib/exam-intent.ts holds it until /upload has one. */}
-          <div className="panel mb-6 p-5 text-left">
-            <label htmlFor="onboarding-exam" className="label mb-3 block">
+          <div className="panel mb-4 p-4 text-left">
+            <label htmlFor="onboarding-exam" className="label mb-2 block">
               {t("onboarding.examQuestion")}
             </label>
             <input
@@ -380,7 +419,52 @@ function Onboarding() {
             {t("onboarding.createFirst")}
           </button>
 
-          <div className="my-4 flex items-center gap-3">
+          <div className="my-3 flex items-center gap-3">
+            <div className="h-px flex-1" style={{ background: S.border }} />
+            <span className="label">{t("onboarding.or")}</span>
+            <div className="h-px flex-1" style={{ background: S.border }} />
+          </div>
+
+          {/* The student with nothing in hand. The button above wants notes,
+              a file, a photo or a link, and the only other thing this screen
+              used to offer was somebody else's sample — so that is what a new
+              account with no notes took, and a sample is not a subject they
+              are studying. /upload has built from a subject alone since topic
+              mode landed, but it was one screen past the moment somebody
+              decides whether to stay, under an underlined line. The question
+              is asked here instead, in /upload's own words, and the answer is
+              carried there rather than asked for again.
+
+              Below the notes button, not above it: a pack from their own
+              notes is still the better pack, and topic mode says so on the
+              screen it opens. Enter submits only when the button would, with
+              an input method's Enter left to the input method. */}
+          <div className="text-left">
+            <label htmlFor="onboarding-topic" className="label mb-2 block">
+              {t("uploads.topicLabel")}
+            </label>
+            <input
+              id="onboarding-topic"
+              type="text"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              maxLength={TOPIC_MAX_CHARS}
+              enterKeyHint="go"
+              onKeyDown={(e) => { if (isSubmitEnter(e) && topicFits(topic)) buildFromTopic(); }}
+              placeholder={t("uploads.topicPlaceholder")}
+              className="min-h-11 w-full rounded-lg px-4 py-2.5 text-base outline-none"
+              style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
+            />
+            <button
+              type="button"
+              onClick={buildFromTopic}
+              disabled={!topicFits(topic)}
+              className="btn-ghost mt-2 w-full min-h-11 px-4 py-2 text-sm disabled:opacity-50">
+              {t("onboarding.buildFromTopic")}
+            </button>
+          </div>
+
+          <div className="my-3 flex items-center gap-3">
             <div className="h-px flex-1" style={{ background: S.border }} />
             <span className="label">{t("onboarding.or")}</span>
             <div className="h-px flex-1" style={{ background: S.border }} />

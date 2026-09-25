@@ -1119,6 +1119,7 @@ const fr: Dictionary = {
     examWhy: "Facultatif. Avec une date, Stydra fait le compte à rebours et construit votre plan de révision autour d’elle.",
     createFirst: "Créer mon premier pack de révision →",
     or: "ou",
+    buildFromTopic: "Créer mon premier pack sur ce sujet",
     openingSample: "Ouverture du pack d’exemple…",
     studyReadyMade: "✨ Réviser un pack prêt à l’emploi",
     noNotesHint: "Pas de notes sous la main ? Plongez directement dans un pack terminé — cartes, quiz et guide de révision réels, prêts à l’emploi.",

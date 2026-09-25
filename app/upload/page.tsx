@@ -6,6 +6,7 @@ import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readStashedPack } from "@/lib/pending-pack";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
+import { takePendingTopic } from "@/lib/pending-topic";
 import { useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
@@ -388,6 +389,47 @@ function UploadForm() {
    * they are still in the box for the next pack.
    */
   const builtFromTopic = useRef(false);
+  /**
+   * Whether this arrival is onboarding's "Build my first pack on this".
+   *
+   * A student who answered "What are you studying?" on the screen after
+   * signup has already pressed Build, so this page opens topic mode with
+   * their subject in it and starts the pack itself rather than asking a
+   * second time. The subject is not in the address — `funnel_events.path`
+   * records query strings, and it is their own words — so the mark says
+   * only that one is waiting, and lib/pending-topic.ts holds it for the
+   * account.
+   *
+   * Read at first render, as `draftCarried` is, and kept in a ref because the
+   * mount effect below is where it is used and that effect runs once: the
+   * mark is a fact about how they got here, not something to follow. Without
+   * it nothing on this page reads the stash, whatever the stash holds.
+   */
+  const topicArrival = useRef(searchParams.get("draft") === "topic");
+  /**
+   * What to do with a subject carried in from onboarding, once the mount's
+   * reads have answered: nothing, start the pack, or hold it on screen.
+   *
+   * "hold" is every case where starting on the student's behalf would be a
+   * guess — the month's count didn't come back, or the plan read failed and
+   * the page cannot say what they have left. Their subject is in the box,
+   * topic mode is open and Generate has focus, so one press does what the
+   * automatic start would have done, with the server deciding.
+   */
+  const [topicCarry, setTopicCarry] = useState<"none" | "start" | "hold">("none");
+  /**
+   * The latch on the automatic start, on top of the stash being taken as it
+   * is read.
+   *
+   * Either one alone is nearly enough. The stash is gone the moment it is
+   * read, so a reload or the back button finds nothing to start from; but the
+   * effect that starts it runs again whenever its inputs change, and one
+   * generation on the free plan is a third of the student's month. So the
+   * start is also a one-way switch, thrown before the call is made.
+   */
+  const topicStarted = useRef(false);
+  /** Where focus goes when a carried subject is held rather than started. */
+  const topicGenerateButton = useRef<HTMLButtonElement>(null);
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
   // two go to different extraction routes.
   const [docFiles, setDocFiles] = useState<File[]>([]);
@@ -709,6 +751,18 @@ function UploadForm() {
       setUserEmail(data.user?.email ?? null);
       setAccountCreated(data.user?.created_at ?? null);
       if (!uid) return;
+      // The subject typed at onboarding, taken only on the arrival that says
+      // it is there and only for the account signed in. Taken before the
+      // allowance read, so the student sees their subject in the box while
+      // the page works out whether it can start — and taken as it is read, so
+      // the second run StrictMode gives this effect in development, a reload
+      // and the back button all find nothing.
+      const carriedTopic = topicArrival.current ? takePendingTopic(uid) : null;
+      if (carriedTopic) {
+        setMode("text");
+        setTopic(carriedTopic);
+        setTopicOpen(true);
+      }
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
       void ownsAnyPack(supabase, uid).then(setOwnsPack);
@@ -722,10 +776,15 @@ function UploadForm() {
       const { allowance, plan: userPlan, error } = await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
       if (error) {
         console.error("[upload] couldn't read this month's usage:", error);
+        if (carriedTopic) setTopicCarry("hold");
         return;
       }
       setUsage(allowance);
       setPlan(userPlan);
+      // The readiness a carried subject waits for: the account, its plan and
+      // this month's count, all answered. A null plan is a plan read that
+      // failed (lib/usage-month.ts), not a plan with no limit, so it holds.
+      if (carriedTopic) setTopicCarry(userPlan === null ? "hold" : "start");
     }).catch((e) => {
       // Only a cache: the generate path re-resolves the session for itself
       // before it writes anything (see the note further down about getSession
@@ -925,6 +984,24 @@ function UploadForm() {
    * lib/single-flight.ts.
    */
   const handleGenerate = useSingleFlight(runGenerate);
+
+  // The subject carried in from onboarding, started once — or held, with
+  // Generate focused, when starting it would be a guess (see `topicCarry`).
+  // Also held when a refusal is already on the screen: whatever that says,
+  // the student should read it before anything spends their month.
+  //
+  // Through `handleGenerate` and nothing else, so it is the same run a press
+  // makes: the same session read, the same quota check against this month's
+  // count, the same refusal UI when the route says no. Declared after
+  // `useSingleFlight` above on purpose — effects run in the order they are
+  // declared, and that one is what points `handleGenerate` at the render
+  // where topic mode is open with the subject in it.
+  useEffect(() => {
+    if (topicCarry === "none" || topicStarted.current) return;
+    topicStarted.current = true;
+    if (topicCarry === "start" && !error) void handleGenerate();
+    else topicGenerateButton.current?.focus();
+  }, [topicCarry, error, handleGenerate]);
 
   async function runGenerate() {
     // Which of the two this run sends, read once: the form can change under a
@@ -1633,7 +1710,7 @@ function UploadForm() {
                     style={{ color: S.primary }}>
                     {t("uploads.topicBack")}
                   </button>
-                  <button onClick={handleGenerate} disabled={streaming || !topicFits(topic)}
+                  <button ref={topicGenerateButton} onClick={handleGenerate} disabled={streaming || !topicFits(topic)}
                     className="btn-glow min-h-11 px-5 py-2.5 w-full sm:w-auto text-sm disabled:opacity-60">
                     {t("upload.generateBtn")}
                   </button>

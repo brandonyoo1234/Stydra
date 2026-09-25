@@ -1087,6 +1087,7 @@ const ja: Dictionary = {
     examWhy: "任意です。日付があれば Stydra がカウントダウンし、それに合わせて学習プランを組みます。",
     createFirst: "最初の学習パックを作成 →",
     or: "または",
+    buildFromTopic: "このテーマで最初のパックを作成",
     openingSample: "サンプルパックを開いています…",
     studyReadyMade: "✨ 今すぐ既成のパックを学ぶ",
     noNotesHint: "手元にノートがない？完成済みのパックに直行——本物のフラッシュカード、クイズ、学習ガイドがすぐ使えます。",
