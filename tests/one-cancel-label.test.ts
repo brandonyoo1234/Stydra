@@ -102,3 +102,69 @@ test("the screen the sentences name has the button they name", () => {
   assert.ok(withoutComments(src("app/profile/page.tsx")).includes('t("profile.manageSub")'), "/profile's portal link has another label source");
   assert.ok(withoutComments(src("components/UpgradeWall.tsx")).includes('t("upgradeWall.paidPortal")'), "the wall's portal link has another label source");
 });
+
+// ── the page those buttons open ─────────────────────────────────────────────
+//
+// It has one name too. Until w24 the sentences around those buttons called
+// it the "customer portal" in six places and the "billing portal" in two, in
+// every locale. French also had an "espace client", and Sinhala had a
+// "customer page". A student told to find their customer portal is looking at
+// a button about billing. Each locale already had a billing portal built on
+// its own button's word (settings.onPro and settings.onMax), so that is the
+// name kept, and no locale got a word it did not already use.
+
+/** Per locale: the button's word, every way of naming the portal, and the one name kept. */
+const PORTAL: Record<Locale, { word: string; names: RegExp; name: string }> = {
+  en: { word: "billing", names: /portal/gi, name: "billing portal" },
+  si: { word: "බිල්පත්", names: /ද්වාර|පාරිභෝගික පිටු/g, name: "බිල්පත් ද්වාර" },
+  es: { word: "facturación", names: /portal/gi, name: "portal de facturación" },
+  fr: { word: "facturation", names: /portail|espace client/gi, name: "portail de facturation" },
+  pt: { word: "cobrança", names: /portal/gi, name: "portal de cobrança" },
+  de: { word: "Abrechnung", names: /portal/gi, name: "Abrechnungsportal" },
+  hi: { word: "बिलिंग", names: /पोर्टल/g, name: "बिलिंग पोर्टल" },
+  zh: { word: "账单", names: /门户/g, name: "账单门户" },
+  ja: { word: "請求", names: /ポータル/g, name: "請求ポータル" },
+  ko: { word: "결제", names: /포털/g, name: "결제 포털" },
+};
+
+type Leaf = string | { [k: string]: Leaf };
+function leaves(node: Leaf, prefix = "", out = new Map<string, string>()): Map<string, string> {
+  if (typeof node === "string") return out.set(prefix, nfc(node));
+  for (const [k, v] of Object.entries(node)) leaves(v, prefix ? `${prefix}.${k}` : k, out);
+  return out;
+}
+const count = (s: string, re: RegExp) => s.match(new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`))?.length ?? 0;
+const occurrences = (s: string, sub: string) => s.split(sub).length - 1;
+
+test("the portal's one name is built on the word its button already uses", () => {
+  assert.deepEqual(Object.keys(PORTAL).sort(), [...LOCALES].sort(), "PORTAL has a row for every locale and no other");
+  for (const locale of LOCALES) {
+    const { word, name } = PORTAL[locale];
+    const button = nfc(DICTS[locale].settings.manageBilling).toLowerCase();
+    assert.ok(button.includes(nfc(word).toLowerCase()), `${locale}: "${word}" is not the button's word ("${button}")`);
+    assert.ok(nfc(name).includes(nfc(word)), `${locale}: "${name}" is not built on "${word}"`);
+  }
+});
+
+test("every sentence that mentions the portal calls it by that one name", () => {
+  const enMentions = [...leaves(en as unknown as Leaf)].filter(([, v]) => count(v, PORTAL.en.names) > 0).map(([k]) => k);
+  // The English copy names it in eight places; a row for a sentence that stops
+  // naming it would read as passing below.
+  assert.ok(enMentions.length >= 8, `English names the portal in only ${enMentions.length} places`);
+  for (const locale of LOCALES) {
+    const { names, name } = PORTAL[locale];
+    const all = leaves(DICTS[locale] as unknown as Leaf);
+    for (const [key, said] of all) {
+      const mentions = count(said, names);
+      if (mentions === 0) continue;
+      assert.equal(
+        occurrences(said, nfc(name)), mentions,
+        `${locale} ${key} names the portal something other than "${name}": ${said}`,
+      );
+    }
+    // And a translation doesn't drop the name where English gives it.
+    for (const key of enMentions) {
+      assert.ok(occurrences(all.get(key) ?? "", nfc(name)) > 0, `${locale} ${key} no longer says "${name}": ${all.get(key)}`);
+    }
+  }
+});
