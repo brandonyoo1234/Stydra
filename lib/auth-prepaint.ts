@@ -74,11 +74,12 @@ export const PREPAINT_CSS = [
  *
  * 1. A capture-phase `submit` listener on the document, registered first so
  *    nothing below can stop it. Until React claims the form it cancels the
- *    native submission (a GET to this URL, which would reload the page as a
- *    login and lose both fields — the form's `method="post"` and nameless
- *    inputs keep the credentials out of any URL even so) and remembers that
- *    somebody pressed it. `stopPropagation` keeps React's own handler, which
- *    listens on the document in the bubble phase, from sending it early.
+ *    native submission (a POST back to this page, which would reload it and
+ *    lose both fields; the form's `method="post"` and nameless inputs are what
+ *    keep the credentials out of the URL and the body if this listener never
+ *    ran) and remembers that somebody pressed it. `stopPropagation` keeps
+ *    React's own handler, which listens on the document in the bubble phase,
+ *    from sending it early.
  * 2. `data-auth-webview` from the user agent — the same tokens as
  *    lib/webview.ts, which is where they come from.
  * 3. `data-auth-early="signup"` when the address asks for sign-up and does

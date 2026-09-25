@@ -866,16 +866,22 @@ function AuthForm() {
             )}
           </div>
 
+          {/* Not prefetched. Both links are in view the moment the form is,
+              so by default each fetched its whole route in the second after
+              the page came alive — nine requests, about 35 KB, on the same
+              slow connection the Supabase client and the sign-up request
+              were about to need, for two pages almost nobody opens from
+              here. A tap still opens them; it fetches them then. */}
           <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
             {t("auth.agree")
               .split(/(\{terms\}|\{privacy\})/)
               .map((part, i) =>
                 part === "{terms}" ? (
-                  <Link key={i} href="/terms" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
+                  <Link key={i} href="/terms" prefetch={false} className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
                     {t("auth.termsOfService")}
                   </Link>
                 ) : part === "{privacy}" ? (
-                  <Link key={i} href="/privacy" className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
+                  <Link key={i} href="/privacy" prefetch={false} className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
                     {t("auth.privacyPolicy")}
                   </Link>
                 ) : (
