@@ -183,13 +183,14 @@ test("the fifth tab, from the read: sample only gets no crown, a built pack gets
 test("each ownership read has its one reader", () => {
   // `ownsAnyPack` gates the ready-made offer and must count the sample, or a
   // sample owner is handed a second; `ownsBuiltPack` gates the crown and must
-  // not, or a sample owner is handed a price. The only safe number of other
-  // callers of each is zero.
+  // not, or a sample owner is handed a price. The offer is drawn on /upload
+  // and on onboarding's second step, and each asks for itself. The only safe
+  // number of other callers of each is zero.
   const callers = (name: string) => sources()
     .filter(([, text]) => new RegExp(`(?<!function )\\b${name}\\(`).test(withoutComments(text)))
     .map(([rel]) => rel)
     .sort();
-  assert.deepEqual(callers("ownsAnyPack"), ["app/upload/page.tsx"],
+  assert.deepEqual(callers("ownsAnyPack"), ["app/onboarding/page.tsx", "app/upload/page.tsx"],
     "the sample-counting read is asked by something other than the ready-made offer");
   assert.deepEqual(callers("ownsBuiltPack"), ["app/loading-wrapper.tsx"],
     "the read that leaves the sample out is asked by something other than the crown");
@@ -294,4 +295,45 @@ test("only the read can say \"none\"; a saved pack says \"owns one\"", () => {
     assert.match(UPLOAD.slice(Math.max(0, at - 80), at), /setOwnsPack\(true\);\s*$/,
       "a save that landed a pack leaves the offer up for the next one");
   }
+});
+
+// ── the offer on onboarding's second step ─────────────────────────────────
+
+const ONBOARDING = withoutComments(src("app/onboarding/page.tsx"));
+
+test("onboarding offers the sample only to an account the read says owns none", () => {
+  // Step 2 drew the offer for every account that reached it, and the button
+  // inserts a pack. An account that fails its username read, or built on
+  // /upload before it named itself, owns one already: it was handed a second
+  // copy of the sample or a pack it had not asked for. /upload's rule, here.
+  const offers = all(ONBOARDING, OFFER);
+  assert.equal(offers.length, 1, `${offers.length} offers on onboarding`);
+  // `false` exactly. `!== true` or `!ownsPack` would draw it while the read
+  // is out and after one that failed, which is the account nobody asked about.
+  assert.equal(gateAround(ONBOARDING, offers[0]), "ownsPack === false",
+    "the sample is offered without the ownership read's answer");
+  const gate = ONBOARDING.indexOf("{ownsPack === false && (");
+  assert.equal(all(ONBOARDING, "{ownsPack === false && (").length, 1);
+  // The divider and the line under the button are the offer's, and a divider
+  // over nothing reads as a missing option.
+  const drawn = block(ONBOARDING, gate);
+  assert.match(drawn, /t\("onboarding\.or"\)/, "the divider stays up when the offer is gone");
+  assert.match(drawn, /t\("onboarding\.noNotesHint"\)/, "the offer's explanation stays up without it");
+  // Two dividers on the step: the one between the primary button and the
+  // subject box stands whatever the read says, and the offer's goes with it.
+  const dividers = all(ONBOARDING, 't("onboarding.or")');
+  assert.equal(dividers.length, 2, `${dividers.length} dividers on onboarding`);
+  assert.equal(gateAround(ONBOARDING, dividers[0]), null, "the subject box's divider went behind the offer's gate");
+  assert.equal(gateAround(ONBOARDING, dividers[1]), "ownsPack === false");
+});
+
+test("onboarding asks the ownership read once it knows the account, and only it answers", () => {
+  assert.match(ONBOARDING, /const \[ownsPack, setOwnsPack\] = useState<boolean \| null>\(null\);/,
+    "the answer starts as something other than unknown");
+  const setters = (ONBOARDING.match(/\bsetOwnsPack\b[^;]*/g) ?? [])
+    .filter((s) => !s.startsWith("setOwnsPack] ="));
+  assert.deepEqual(setters, ["setOwnsPack(owns)"], "something other than the read decides whether the offer shows");
+  const read = /useEffect\(\(\) => \{\s*if \(!userId\) return;\s*let alive = true;\s*void ownsAnyPack\(supabase, userId\)\.then\(\(owns\) => \{ if \(alive\) setOwnsPack\(owns\); \}\);\s*return \(\) => \{ alive = false; \};\s*\}, \[userId\]\);/;
+  assert.match(ONBOARDING, read,
+    "the read runs without an account, answers after the page moved on, or is not asked again for a new one");
 });

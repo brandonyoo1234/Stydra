@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { DemoPackOffer } from "@/components/DemoPackOffer";
+import { ownsAnyPack } from "@/lib/owns-pack";
 import { useI18n } from "@/app/language-provider";
 import {
   isUsernameTaken,
@@ -68,6 +69,17 @@ function Onboarding() {
   // Step 2's subject box, for the student with no notes in hand. Empty is not
   // an answer here: its button stays disabled until the route would take it.
   const [topic, setTopic] = useState("");
+  // Whether the account owns any pack yet, the sample included, which is what
+  // decides whether step 2 offers the sample. Null until the read answers, and
+  // after one that failed. Asked as soon as the account is known rather than
+  // when step 2 opens, so the answer is usually there before the screen is.
+  const [ownsPack, setOwnsPack] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void ownsAnyPack(supabase, userId).then((owns) => { if (alive) setOwnsPack(owns); });
+    return () => { alive = false; };
+  }, [userId]);
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data, error: userError }) => {
@@ -357,7 +369,13 @@ function Onboarding() {
             <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
             <div className="h-1.5 w-8 rounded-full" style={{ background: S.primary }} />
           </div>
-          <div className="flex justify-center mb-5">
+          {/* Decoration, and the one piece of this column that can go without
+              taking a word or a way in with it. Below 360px it does: at 320
+              wide the headline, the sentence under it and both buttons wrap
+              a line longer, and in French and Portuguese that put the sample
+              button's bottom edge at 856 on an 844 screen. The progress bar
+              and the "Account created" pill still open the screen. */}
+          <div className="mb-5 hidden justify-center min-[360px]:flex">
             <Icon name="cap" size={28} weight={2} style={{ color: S.primary }} />
           </div>
 
@@ -464,16 +482,29 @@ function Onboarding() {
             </button>
           </div>
 
-          <div className="my-3 flex items-center gap-3">
-            <div className="h-px flex-1" style={{ background: S.border }} />
-            <span className="label">{t("onboarding.or")}</span>
-            <div className="h-px flex-1" style={{ background: S.border }} />
-          </div>
+          {/* Only to an account that owns no pack, the sample included, which
+              is how /upload has offered it for as long as it has: the button
+              inserts a pack, and an account that already holds one has either
+              made its own or taken this one. This screen is not only reached
+              by brand-new accounts: a failed username read leaves the form up
+              for an account that already has a name, and an account can
+              build on /upload before it ever names itself. Not while the read
+              is out and not after it failed: `false`, not "not true". The
+              divider and the line under the button go with it. */}
+          {ownsPack === false && (
+            <>
+              <div className="my-3 flex items-center gap-3">
+                <div className="h-px flex-1" style={{ background: S.border }} />
+                <span className="label">{t("onboarding.or")}</span>
+                <div className="h-px flex-1" style={{ background: S.border }} />
+              </div>
 
-          <DemoPackOffer userId={userId} />
-          <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
-            {t("onboarding.noNotesHint")}
-          </p>
+              <DemoPackOffer userId={userId} />
+              <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+                {t("onboarding.noNotesHint")}
+              </p>
+            </>
+          )}
         </div>
       </main>
     );
