@@ -124,3 +124,118 @@ export function clearPendingTopic(userId: string | null | undefined): void {
     localStorage.removeItem(key);
   } catch {}
 }
+
+// ── What /upload does with a subject once it has taken one ──────────────────
+//
+// Taking the stash is the easy half. It is gone as it is read, so from then on
+// the page that took it is the only holder of the student's subject, and every
+// way out of the mount's reads has to end with that subject on screen: started,
+// or held with Generate focused. A way out that ends in neither loses the
+// subject without a word, and w19 had two of them — `getUser()` failing before
+// the take, and the allowance read throwing after it. The functions below are
+// that rule, split out so the tests can run it rather than only read it.
+
+/**
+ * What a carried subject does once the page's reads have answered: start the
+ * pack, or hold it on screen for one press.
+ *
+ * "start" needs every answer a start would otherwise be guessing at: the read
+ * came back (`null` is a read that threw), this month's count came back, and
+ * the plan came back. A null plan is a plan read that failed
+ * (lib/usage-month.ts), not a plan with no limit. Everything else holds,
+ * because a start spends a third of a free student's month and a held subject
+ * costs them one tap.
+ */
+export function carryAfterRead(read: { error: unknown; plan: string | null } | null): "start" | "hold" {
+  if (read === null) return "hold";
+  if (read.error) return "hold";
+  if (read.plan === null) return "hold";
+  return "start";
+}
+
+/**
+ * Runs /upload's mount-time allowance read and, when a subject was carried in,
+ * settles it on every way out of that read — the one where it throws
+ * included.
+ *
+ * A `finally` rather than a branch after the `await`, because a branch after
+ * the `await` is exactly what a throw skips: the subject was already in the
+ * box, the effect that focuses Generate never heard, and the student was left
+ * with a filled field and nothing to say it was theirs to press. The read's
+ * own answer or throw passes through untouched, so without a carried subject
+ * this is the read plain /upload has always made.
+ */
+export async function settleCarriedTopic<R extends { error: unknown; plan: string | null }>(
+  read: Promise<R>,
+  carried: string | null,
+  settle: (carry: "start" | "hold") => void,
+): Promise<R> {
+  let answer: R | null = null;
+  try {
+    answer = await read;
+    return answer;
+  } finally {
+    if (carried) settle(carryAfterRead(answer));
+  }
+}
+
+/**
+ * The subject waiting for the account this browser is signed in as, for an
+ * arrival whose `getUser()` came back without one.
+ *
+ * `getUser()` is a network round trip: a 5xx, a dropped connection or a slow
+ * webview answers it with no user while the session is still in storage.
+ * /upload used to stop there, before the take, so a student who had just typed
+ * their subject and pressed Build landed on an empty notes box. The session is
+ * the local read the generate path already trusts over `getUser()` — it is
+ * what signs the request when they press — and the stash is keyed to that
+ * account, so this is still only ever their own subject.
+ *
+ * Taken here and not put back. The caller shows it at once and holds, so there
+ * is nothing to re-stash, and a subject left in the store would start by itself
+ * on the next reload. With no session there is no take: the stash stays where
+ * it is, for the ten minutes it was always going to last.
+ */
+export async function takePendingTopicForSession(
+  getSession: () => Promise<{ data: { session: { user: { id: string } } | null } }>,
+): Promise<string | null> {
+  let userId: string | null = null;
+  try {
+    userId = (await getSession()).data.session?.user.id ?? null;
+  } catch {
+    return null;
+  }
+  return userId ? takePendingTopic(userId) : null;
+}
+
+/** What /upload's one automatic turn does with a carried subject. */
+export type CarryTurn = "start" | "focus" | "leave";
+
+/**
+ * Decided when the turn fires, not when the reads were sent.
+ *
+ * The reads can take seconds — postgrest-js retries a 503 after 1, 2 and 4 s —
+ * and the subject is on screen and editable the whole time. A student who used
+ * that time has said something newer than the arrival did: a switch to the
+ * File or YouTube tab, "I have notes after all", or an edit to the subject
+ * itself. Starting then builds the wrong pack, or the right pack from words
+ * they were still changing, and focusing Generate pulls the caret out from
+ * under somebody typing. So a student who has moved is left alone — no start,
+ * no focus — with their subject still in topic mode for when they come back.
+ *
+ * Otherwise "start" when the reads said start and no refusal is on screen, and
+ * "focus" (held, with Generate focused) for everything else.
+ */
+export function carryOnFire(at: {
+  carry: "start" | "hold";
+  refused: boolean;
+  mode: string;
+  topicOpen: boolean;
+  topic: string;
+  carried: string | null;
+}): CarryTurn {
+  const stillThere = at.mode === "text" && at.topicOpen && at.carried !== null && at.topic === at.carried;
+  if (!stillThere) return "leave";
+  if (at.carry === "start" && !at.refused) return "start";
+  return "focus";
+}

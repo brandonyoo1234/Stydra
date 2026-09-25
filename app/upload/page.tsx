@@ -6,7 +6,12 @@ import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readStashedPack } from "@/lib/pending-pack";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
-import { takePendingTopic } from "@/lib/pending-topic";
+import {
+  carryOnFire,
+  settleCarriedTopic,
+  takePendingTopic,
+  takePendingTopicForSession,
+} from "@/lib/pending-topic";
 import { useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
@@ -411,10 +416,15 @@ function UploadForm() {
    * reads have answered: nothing, start the pack, or hold it on screen.
    *
    * "hold" is every case where starting on the student's behalf would be a
-   * guess — the month's count didn't come back, or the plan read failed and
-   * the page cannot say what they have left. Their subject is in the box,
-   * topic mode is open and Generate has focus, so one press does what the
+   * guess — the month's count didn't come back, the plan read failed and the
+   * page cannot say what they have left, the allowance read threw, or
+   * `getUser()` never named an account to read for. Their subject is in the
+   * box, topic mode is open and Generate has focus, so one press does what the
    * automatic start would have done, with the server deciding.
+   *
+   * Set in exactly two places, both in the mount effect: `settleCarriedTopic`,
+   * which answers on every way out of the allowance read, and the no-user
+   * path, which can only hold. See lib/pending-topic.ts.
    */
   const [topicCarry, setTopicCarry] = useState<"none" | "start" | "hold">("none");
   /**
@@ -428,6 +438,15 @@ function UploadForm() {
    * start is also a one-way switch, thrown before the call is made.
    */
   const topicStarted = useRef(false);
+  /**
+   * The subject exactly as it was carried in, and null until one is.
+   *
+   * What the automatic turn compares the box against when it fires: a subject
+   * the student has since edited is theirs now, not the arrival's, and neither
+   * gets started nor has the caret pulled away from it (`carryOnFire`). Also
+   * how the no-user path knows the mount already took one.
+   */
+  const topicCarried = useRef<string | null>(null);
   /** Where focus goes when a carried subject is held rather than started. */
   const topicGenerateButton = useRef<HTMLButtonElement>(null);
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
@@ -745,11 +764,34 @@ function UploadForm() {
   });
 
   useEffect(() => {
+    // A subject carried in from onboarding goes on screen the moment it is
+    // taken — topic mode open, the subject in the box — and is remembered as
+    // it arrived, for the automatic turn below to check the screen against.
+    const showCarried = (carried: string) => {
+      topicCarried.current = carried;
+      setMode("text");
+      setTopic(carried);
+      setTopicOpen(true);
+    };
+    // For an arrival whose `getUser()` came back with no user, or not at all.
+    // The stash is only ever taken for an account, so stopping there left the
+    // student who had just typed their subject and pressed Build on an empty
+    // notes box, with the subject still sitting in the store. The session this
+    // browser holds is the account runGenerate would send as; its subject is
+    // shown and held — never started, because nothing here has read the
+    // month's count or the plan. See takePendingTopicForSession.
+    const carryWithoutUser = () =>
+      takePendingTopicForSession(() => supabase.auth.getSession()).then((carried) => {
+        if (!carried) return;
+        showCarried(carried);
+        setTopicCarry("hold");
+      });
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data.user?.id ?? null;
       setUserId(uid);
       setUserEmail(data.user?.email ?? null);
       setAccountCreated(data.user?.created_at ?? null);
+      if (!uid && topicArrival.current) void carryWithoutUser();
       if (!uid) return;
       // The subject typed at onboarding, taken only on the arrival that says
       // it is there and only for the account signed in. Taken before the
@@ -758,11 +800,7 @@ function UploadForm() {
       // the second run StrictMode gives this effect in development, a reload
       // and the back button all find nothing.
       const carriedTopic = topicArrival.current ? takePendingTopic(uid) : null;
-      if (carriedTopic) {
-        setMode("text");
-        setTopic(carriedTopic);
-        setTopicOpen(true);
-      }
+      if (carriedTopic) showCarried(carriedTopic);
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
       void ownsAnyPack(supabase, uid).then(setOwnsPack);
@@ -773,23 +811,30 @@ function UploadForm() {
       // No meter rather than a wrong one: an unknown plan, an unlimited one and
       // a count that didn't come back all arrive as a null allowance, and all
       // three mean draw nothing. See lib/usage-month.ts.
-      const { allowance, plan: userPlan, error } = await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
+      //
+      // Through `settleCarriedTopic`, which is the readiness a carried subject
+      // waits for — the account, its plan and this month's count, all
+      // answered — decided on every way out of this read, the throw included.
+      // Without a carried subject it is the read and nothing else.
+      const { allowance, plan: userPlan, error } = await settleCarriedTopic(
+        readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA),
+        carriedTopic,
+        setTopicCarry,
+      );
       if (error) {
         console.error("[upload] couldn't read this month's usage:", error);
-        if (carriedTopic) setTopicCarry("hold");
         return;
       }
       setUsage(allowance);
       setPlan(userPlan);
-      // The readiness a carried subject waits for: the account, its plan and
-      // this month's count, all answered. A null plan is a plan read that
-      // failed (lib/usage-month.ts), not a plan with no limit, so it holds.
-      if (carriedTopic) setTopicCarry(userPlan === null ? "hold" : "start");
     }).catch((e) => {
       // Only a cache: the generate path re-resolves the session for itself
       // before it writes anything (see the note further down about getSession
-      // over getUser), so losing this costs nothing but a line in the log.
+      // over getUser), so losing this costs nothing but a line in the log —
+      // except to a student arriving with a subject the mount never got as far
+      // as taking, who gets it held on screen rather than left in the store.
       console.error("[upload] session lookup failed:", e);
+      if (topicArrival.current && topicCarried.current === null) void carryWithoutUser();
     });
     // Pre-fill sample notes when arriving from onboarding's "try a sample" path.
     try {
@@ -990,6 +1035,12 @@ function UploadForm() {
   // Also held when a refusal is already on the screen: whatever that says,
   // the student should read it before anything spends their month.
   //
+  // And neither when the student has moved while the reads were out. Those can
+  // take seconds, with the subject on screen and editable the whole time; a
+  // switch to another tab, "I have notes after all" or an edit to the subject
+  // is a newer answer than the arrival, so the turn is spent doing nothing and
+  // what they are doing is left alone (`carryOnFire`, lib/pending-topic.ts).
+  //
   // Through `handleGenerate` and nothing else, so it is the same run a press
   // makes: the same session read, the same quota check against this month's
   // count, the same refusal UI when the route says no. Declared after
@@ -999,9 +1050,17 @@ function UploadForm() {
   useEffect(() => {
     if (topicCarry === "none" || topicStarted.current) return;
     topicStarted.current = true;
-    if (topicCarry === "start" && !error) void handleGenerate();
-    else topicGenerateButton.current?.focus();
-  }, [topicCarry, error, handleGenerate]);
+    const turn = carryOnFire({
+      carry: topicCarry,
+      refused: !!error,
+      mode,
+      topicOpen,
+      topic,
+      carried: topicCarried.current,
+    });
+    if (turn === "start") void handleGenerate();
+    else if (turn === "focus") topicGenerateButton.current?.focus();
+  }, [topicCarry, error, handleGenerate, mode, topicOpen, topic]);
 
   async function runGenerate() {
     // Any run is the start a carried subject was waiting for. The subject is
