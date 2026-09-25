@@ -20,7 +20,8 @@
  *    didn't come back, a read that threw, a `getUser()` that named nobody —
  *    ends with it on screen, started or held with Generate focused;
  *  - the reads can take seconds, and a student who moved in that time (another
- *    tab, an edit to the subject) is left alone rather than started over.
+ *    tab, notes typed, an edit to the subject) is left alone rather than
+ *    started over, both before the subject is taken and after.
  *
  * The first half runs lib/pending-topic.ts against a fake store, and its carry
  * rules against the real `readAllowance` over a stub PostgREST. The second
@@ -34,12 +35,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   PENDING_TOPIC_MAX_AGE_MS,
   carryAfterRead,
+  carryFromArrival,
   carryOnFire,
   clearPendingTopic,
   savePendingTopic,
   settleCarriedTopic,
   takePendingTopic,
   takePendingTopicForSession,
+  type Carrier,
+  type CarryScreen,
 } from "../lib/pending-topic";
 import { readAllowance } from "../lib/usage-month";
 import { PLAN_PACK_QUOTA } from "../lib/plan";
@@ -315,6 +319,188 @@ test("with no session to key it to, nothing is taken and the stash is left to ex
   assert.equal(takePendingTopic(USER), SUBJECT);
 });
 
+// ── The take itself, on every way out of the auth read ──────────────────────
+//
+// /upload's mount is `getUser().then(…).catch(carry.lookupFailed)`, with
+// `carry.forUser(uid)` before the account guard (pinned against the page
+// below). `mount` is that chain, run against the real carrier, so a way out
+// that drops the subject fails here by what it does, not by how it reads.
+
+/** The form a `?draft=topic` arrival first draws: the notes tab, empty. */
+const ARRIVED: CarryScreen = { mode: "text", topicOpen: false, topic: "", notes: "", files: 0, youtube: "" };
+
+/** A carrier wired as /upload wires it, recording what it did to the page. */
+function carrierFor(opts: { arrival?: CarryScreen | null; session?: string | null | Error } = {}) {
+  const did: string[] = [];
+  const failures: unknown[] = [];
+  let now: CarryScreen = { ...ARRIVED };
+  let sessionReads = 0;
+  const session = sessionAs(opts.session === undefined ? USER : opts.session);
+  const carry = carryFromArrival({
+    arrival: opts.arrival === undefined ? { ...ARRIVED } : opts.arrival,
+    getSession: () => (sessionReads++, session()),
+    screen: () => now,
+    show: (subject) => void did.push(`show:${subject}`),
+    keep: (subject) => void did.push(`keep:${subject}`),
+    hold: () => void did.push("hold"),
+    failed: (e) => void failures.push(e),
+  });
+  return {
+    carry,
+    did,
+    failures,
+    sessionReads: () => sessionReads,
+    move: (to: Partial<CarryScreen>) => void (now = { ...now, ...to }),
+  };
+}
+
+type Lookup = { data: { user: { id: string } | null } };
+const answersAs = (id: string | null) => async (): Promise<Lookup> => ({ data: { user: id ? { id } : null } });
+const throwsWith = (e: unknown) => async (): Promise<Lookup> => {
+  throw e;
+};
+const ticks = () => new Promise((r) => setTimeout(r, 5));
+
+/** /upload's mount chain; `after` is the page's work past the account guard. */
+async function mount(carry: Carrier, getUser: () => Promise<Lookup>, after?: () => Promise<void>) {
+  const settles: (string | null)[] = [];
+  await getUser()
+    .then(async ({ data }) => {
+      const uid = data.user?.id ?? null;
+      settles.push(carry.forUser(uid));
+      if (!uid) return;
+      await after?.();
+    })
+    .catch(carry.lookupFailed);
+  // The user-less take is not awaited by the page either.
+  await ticks();
+  return settles;
+}
+
+test("a subject taken for the account goes on screen and waits on the allowance read", async () => {
+  savePendingTopic(USER, SUBJECT);
+  const c = carrierFor();
+  assert.deepEqual(await mount(c.carry, answersAs(USER)), [SUBJECT], "the settle is not given the subject");
+  assert.deepEqual(c.did, [`show:${SUBJECT}`]);
+  assert.equal(storage.store.has(MINE), false);
+  assert.deepEqual(c.failures, []);
+});
+
+test("getUser() without a user: the subject for this session is shown and held, never started", async () => {
+  savePendingTopic(USER, SUBJECT);
+  const c = carrierFor();
+  assert.deepEqual(await mount(c.carry, answersAs(null)), [null], "a user-less arrival armed a start");
+  assert.deepEqual(c.did, [`show:${SUBJECT}`, "hold"]);
+  assert.equal(storage.store.has(MINE), false);
+});
+
+test("getUser() that throws: the lookup is logged, and the subject is still shown and held", async () => {
+  for (const thrown of [new Error("fetch failed"), new TypeError("Load failed"), "a string", undefined]) {
+    storage = installStorage();
+    savePendingTopic(USER, SUBJECT);
+    const c = carrierFor();
+    assert.deepEqual(await mount(c.carry, throwsWith(thrown)), [], "the chain reached the take it never got to");
+    assert.deepEqual(c.failures, [thrown], `${String(thrown)}: the failure went unlogged`);
+    assert.deepEqual(c.did, [`show:${SUBJECT}`, "hold"], `${String(thrown)}: the subject was dropped`);
+    assert.equal(storage.store.has(MINE), false);
+  }
+});
+
+test("with no session either, nothing is taken, and the subject waits in the store to expire", async () => {
+  for (const session of [null, new Error("storage denied")]) {
+    storage = installStorage();
+    savePendingTopic(USER, SUBJECT);
+    for (const getUser of [answersAs(null), throwsWith(new Error("fetch failed"))]) {
+      const c = carrierFor({ session });
+      await mount(c.carry, getUser);
+      assert.deepEqual(c.did, []);
+      assert.equal(storage.store.has(MINE), true);
+    }
+  }
+});
+
+test("a throw after the take takes nothing twice and holds nothing", async () => {
+  savePendingTopic(USER, SUBJECT);
+  const c = carrierFor();
+  const late = new Error("allowance read threw");
+  await mount(c.carry, answersAs(USER), async () => {
+    throw late;
+  });
+  assert.deepEqual(c.failures, [late]);
+  // Held by the allowance read's own settle, which the page runs; not here.
+  assert.deepEqual(c.did, [`show:${SUBJECT}`]);
+  assert.equal(c.sessionReads(), 0, "a second take after the first");
+});
+
+test("a student who moved before the take keeps their screen, and nothing starts", async () => {
+  const moves: [string, Partial<CarryScreen>][] = [
+    ["tapped the File tab", { mode: "pdf" }],
+    ["tapped the YouTube tab", { mode: "youtube" }],
+    ["started typing notes", { notes: "Glycolysis happens in the cytoplasm" }],
+    ["picked a file and came back", { files: 1 }],
+    ["pasted a link and came back", { youtube: "https://youtu.be/abc" }],
+    ["opened topic mode", { topicOpen: true }],
+    ["opened topic mode and typed", { topicOpen: true, topic: "Krebs" }],
+    ["typed a subject of their own and closed it again", { topic: "Krebs" }],
+  ];
+  for (const [what, to] of moves) {
+    for (const [how, getUser] of [
+      ["with an account", answersAs(USER)],
+      ["without one", answersAs(null)],
+      ["with getUser() throwing", throwsWith(new Error("fetch failed"))],
+    ] as const) {
+      storage = installStorage();
+      savePendingTopic(USER, SUBJECT);
+      const c = carrierFor();
+      c.move(to);
+      const settles = await mount(c.carry, getUser);
+      assert.ok(settles.every((x) => x === null), `${what}, ${how}: the allowance read was told to start it`);
+      assert.deepEqual(c.did, [`keep:${SUBJECT}`], `${what}, ${how}: pulled into topic mode, or the subject dropped`);
+      assert.equal(storage.store.has(MINE), false, `${what}, ${how}: left in the store to start on a reload`);
+    }
+  }
+});
+
+test("the form is compared when the subject is taken, not when the page mounted", async () => {
+  savePendingTopic(USER, SUBJECT);
+  const c = carrierFor();
+  let answer!: (v: Lookup) => void;
+  const pending = new Promise<Lookup>((resolve) => (answer = resolve));
+  const ran = mount(c.carry, () => pending);
+  await ticks();
+  c.move({ mode: "pdf" });
+  answer({ data: { user: { id: USER } } });
+  assert.deepEqual(await ran, [null]);
+  assert.deepEqual(c.did, [`keep:${SUBJECT}`]);
+
+  // And the form they arrived on is the one given, not the one on screen now.
+  storage = installStorage();
+  savePendingTopic(USER, SUBJECT);
+  const back = carrierFor();
+  back.move({ mode: "pdf" });
+  back.move({ mode: "text" });
+  assert.deepEqual(await mount(back.carry, answersAs(USER)), [SUBJECT], "a tab tapped and tapped back is where they arrived");
+  assert.deepEqual(back.did, [`show:${SUBJECT}`]);
+});
+
+test("without ?draft=topic nothing is taken, however the lookup ends", async () => {
+  for (const getUser of [answersAs(USER), answersAs(null), throwsWith(new Error("fetch failed"))]) {
+    storage = installStorage();
+    savePendingTopic(USER, SUBJECT);
+    const c = carrierFor({ arrival: null });
+    const settles = await mount(c.carry, getUser);
+    assert.ok(settles.every((x) => x === null));
+    assert.deepEqual(c.did, []);
+    assert.equal(c.sessionReads(), 0);
+    assert.equal(storage.store.has(MINE), true, "plain /upload read the stash");
+  }
+  // The log line plain /upload has always written is still written.
+  const c = carrierFor({ arrival: null });
+  const e = new Error("fetch failed");
+  await mount(c.carry, throwsWith(e));
+  assert.deepEqual(c.failures, [e]);
+});
+
 const AT_ARRIVAL = { carry: "start", refused: false, mode: "text", topicOpen: true, topic: SUBJECT, carried: SUBJECT } as const;
 
 test("the automatic turn starts only a subject still standing where it arrived", () => {
@@ -441,25 +627,30 @@ test("only onboarding stashes a subject and only /upload takes one", () => {
   const callers = (name: string) =>
     sources().filter(([file, text]) => file !== "lib/pending-topic.ts" && withoutComments(text).includes(`${name}(`)).map(([file]) => file);
   assert.deepEqual(callers("savePendingTopic"), ["app/onboarding/page.tsx"]);
-  assert.deepEqual(callers("takePendingTopic"), ["app/upload/page.tsx"]);
-  assert.deepEqual(callers("takePendingTopicForSession"), ["app/upload/page.tsx"]);
+  // Taken only through the carrier, which checks the form before it shows
+  // anything; a bare take on a page would skip that check.
+  assert.deepEqual(callers("takePendingTopic"), []);
+  assert.deepEqual(callers("takePendingTopicForSession"), []);
+  assert.deepEqual(callers("carryFromArrival"), ["app/upload/page.tsx"]);
   assert.deepEqual(callers("settleCarriedTopic"), ["app/upload/page.tsx"]);
   assert.deepEqual(callers("carryOnFire"), ["app/upload/page.tsx"]);
 });
 
-/** The body of the mount's `getUser().then(…)`, and of the `.catch` after it. */
-function mountEffect(): { then: string; catchBody: string; effect: string } {
+/** The body of the mount's `getUser().then(…)`, and the effect around it. */
+function mountEffect(): { then: string; effect: string } {
   const head = "supabase.auth.getUser().then(async ({ data }) =>";
   const at = UPLOAD.indexOf(head);
   assert.ok(at >= 0, "the mount's auth read moved");
   const open = UPLOAD.indexOf("{", at + head.length);
   const then = block(UPLOAD, open);
   const rest = UPLOAD.slice(open + then.length);
-  assert.match(rest, /^\)\.catch\(\(e\) => \{/, "the mount's read lost its catch");
-  const catchBody = block(rest, rest.indexOf("{"));
+  // The carrier's own handler, and nothing between: the tests above run it
+  // against a getUser() that throws, and a page-side catch would be a way out
+  // they never see.
+  assert.match(rest, /^\)\.catch\(carry\.lookupFailed\);/, "the mount's read lost its catch, or wrapped it");
   const effectAt = UPLOAD.lastIndexOf("useEffect(() => {", at);
   const effect = block(UPLOAD, UPLOAD.indexOf("{", effectAt));
-  return { then, catchBody, effect };
+  return { then, effect };
 }
 
 test("every way out of the mount's allowance read settles the carried subject", () => {
@@ -478,31 +669,55 @@ test("every way out of the mount's allowance read settles the carried subject", 
     "the declaration, the settle and the no-user hold — and nothing else");
 });
 
-test("a subject is never left behind because getUser() came back without a user", () => {
-  const { then, catchBody, effect } = mountEffect();
+test("/upload runs the carrier the tests above run: taken before the account guard, caught by it", () => {
+  const { then, effect } = mountEffect();
+  const take = then.indexOf("const carriedTopic = carry.forUser(uid);");
   const guard = then.indexOf("if (!uid) return;");
-  const carry = then.indexOf("if (!uid && topicArrival.current) void carryWithoutUser();");
   assert.ok(guard >= 0, "the mount no longer waits for an account id");
-  assert.ok(carry >= 0 && carry < guard, "a user-less arrival returns before its subject is taken");
-  // And when getUser() rejects outright, or the read after the take throws —
-  // only then, and only if nothing was taken yet.
-  assert.match(catchBody, /if \(topicArrival\.current && topicCarried\.current === null\) void carryWithoutUser\(\);/);
+  assert.ok(take >= 0 && take < guard, "a user-less arrival returns before its subject is taken");
+  assert.equal((then.match(/carry\.forUser\(/g) ?? []).length, 1);
+  assert.equal((UPLOAD.match(/\bcarry\.\w+/g) ?? []).length, 2, "the carrier is driven from somewhere the tests do not model");
 
-  // Taken for the session this browser holds, shown, and held — never started.
-  assert.match(effect,
-    /const carryWithoutUser = \(\) =>\s*takePendingTopicForSession\(\(\) => supabase\.auth\.getSession\(\)\)\.then\(\(carried\) => \{\s*if \(!carried\) return;\s*showCarried\(carried\);\s*setTopicCarry\("hold"\);\s*\}\);/);
-  // Both paths put it on screen the same way, and remember it as it arrived.
-  assert.match(effect,
-    /const showCarried = \(carried: string\) => \{\s*topicCarried\.current = carried;\s*setMode\("text"\);\s*setTopic\(carried\);\s*setTopicOpen\(true\);\s*\};/);
-  assert.match(then, /const carriedTopic = topicArrival\.current \? takePendingTopic\(uid\) : null;\s*if \(carriedTopic\) showCarried\(carriedTopic\);/);
+  // Wired as `carrierFor` wires it: the arrival only on ?draft=topic, the live
+  // form to compare, and each outcome doing exactly one thing to the page.
+  assert.match(effect, new RegExp([
+    /const carry = carryFromArrival\(\{/,
+    /arrival: topicArrival\.current \? arrival : null,/,
+    /getSession: \(\) => supabase\.auth\.getSession\(\),/,
+    /screen: \(\) => carryScreen\.current,/,
+    /show: \(subject\) => \{\s*topicCarried\.current = subject;\s*setMode\("text"\);\s*setTopic\(subject\);\s*setTopicOpen\(true\);\s*\},/,
+    /keep: \(subject\) => setTopic\(\(typed\) => typed \|\| subject\),/,
+    /hold: \(\) => setTopicCarry\("hold"\),/,
+    /failed: \(e\) => console\.error\("\[upload\] session lookup failed:", e\),/,
+    /\}\);/,
+  ].map((r) => r.source).join("\\s*")));
   assert.equal((UPLOAD.match(/topicCarried\.current\s*=[^=]/g) ?? []).length, 1, "the carried subject is rewritten after it arrived");
+});
+
+test("the form a subject is compared against is the one the student arrived on, kept live", () => {
+  const { effect } = mountEffect();
+  // Copied as the mount runs — the first render — so a later move is a move.
+  assert.ok(effect.slice(1).trimStart().startsWith("const arrival: CarryScreen = { ...carryScreen.current };"),
+    "the arrival is read after something else has run");
+  // The only writes to it are the sample prefill's, which is the arrival too.
+  const writes = [...effect.matchAll(/\barrival\.(\w+)\s*=[^=]/g)].map((m) => m[1]);
+  assert.deepEqual(writes, ["notes", "mode"]);
+
+  // Every field `movedSince` compares, from state, on every change to it.
+  const fields = "mode, topicOpen, topic, notes, files: docFiles.length, youtube: youtubeUrl";
+  const screen = UPLOAD.indexOf("const carryScreen = useRef<CarryScreen>({");
+  assert.ok(screen >= 0);
+  const tail = UPLOAD.slice(screen);
+  const mirrored = `useEffect(() => {\n    carryScreen.current = { ${fields} };\n  }, [mode, topicOpen, topic, notes, docFiles, youtubeUrl]);`;
+  assert.ok(tail.includes(mirrored), "the form the carrier sees is missing a field, or goes stale");
+  assert.match(tail, new RegExp(`^const carryScreen = useRef<CarryScreen>\\(\\{\\s*${fields.replace(/\./g, "\\.")},\\s*\\}\\);`));
+  assert.equal((UPLOAD.match(/carryScreen\.current\s*=[^=]/g) ?? []).length, 1);
 });
 
 test("/upload reads the stash only on an arrival marked ?draft=topic", () => {
   assert.match(UPLOAD, /const topicArrival = useRef\(searchParams\.get\("draft"\) === "topic"\);/);
-  const takes = UPLOAD.match(/takePendingTopic\(/g) ?? [];
-  assert.equal(takes.length, 1, "one read of the stash, and it is the guarded one");
-  assert.match(UPLOAD, /=\s*topicArrival\.current \? takePendingTopic\(uid\) : null;/);
+  assert.equal((UPLOAD.match(/takePendingTopic/g) ?? []).length, 0, "a read of the stash the carrier does not guard");
+  assert.equal((UPLOAD.match(/topicArrival\.current/g) ?? []).length, 1, "read somewhere other than the carrier's arrival");
   // Nothing else sets the arrival: it is a fact about how they got here.
   assert.equal((UPLOAD.match(/topicArrival\.current\s*=[^=]/g) ?? []).length, 0);
 });

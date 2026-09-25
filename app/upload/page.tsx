@@ -7,10 +7,10 @@ import { readStashedPack } from "@/lib/pending-pack";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import {
+  carryFromArrival,
   carryOnFire,
   settleCarriedTopic,
-  takePendingTopic,
-  takePendingTopicForSession,
+  type CarryScreen,
 } from "@/lib/pending-topic";
 import { useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
@@ -439,12 +439,13 @@ function UploadForm() {
    */
   const topicStarted = useRef(false);
   /**
-   * The subject exactly as it was carried in, and null until one is.
+   * The subject exactly as it was put on screen, and null until one is.
    *
    * What the automatic turn compares the box against when it fires: a subject
    * the student has since edited is theirs now, not the arrival's, and neither
-   * gets started nor has the caret pulled away from it (`carryOnFire`). Also
-   * how the no-user path knows the mount already took one.
+   * gets started nor has the caret pulled away from it (`carryOnFire`). Stays
+   * null for a subject kept behind "No notes?" because the student had moved
+   * before it was taken. There is no automatic turn for that one.
    */
   const topicCarried = useRef<string | null>(null);
   /** Where focus goes when a carried subject is held rather than started. */
@@ -452,6 +453,19 @@ function UploadForm() {
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
   // two go to different extraction routes.
   const [docFiles, setDocFiles] = useState<File[]>([]);
+  /**
+   * The form as it stands, for a subject carried in from onboarding to be
+   * checked against at the moment it is taken. The take waits on a network
+   * read, and a student who tapped another tab or started typing notes in the
+   * meantime has answered for themselves (`carryFromArrival`). Starts as the
+   * first render, which is the form they arrived on.
+   */
+  const carryScreen = useRef<CarryScreen>({
+    mode, topicOpen, topic, notes, files: docFiles.length, youtube: youtubeUrl,
+  });
+  useEffect(() => {
+    carryScreen.current = { mode, topicOpen, topic, notes, files: docFiles.length, youtube: youtubeUrl };
+  }, [mode, topicOpen, topic, notes, docFiles, youtubeUrl]);
   const [streaming, setStreaming] = useState(false);
   const [extracting, setExtracting] = useState(false);
   /**
@@ -764,43 +778,54 @@ function UploadForm() {
   });
 
   useEffect(() => {
-    // A subject carried in from onboarding goes on screen the moment it is
-    // taken — topic mode open, the subject in the box — and is remembered as
-    // it arrived, for the automatic turn below to check the screen against.
-    const showCarried = (carried: string) => {
-      topicCarried.current = carried;
-      setMode("text");
-      setTopic(carried);
-      setTopicOpen(true);
-    };
-    // For an arrival whose `getUser()` came back with no user, or not at all.
-    // The stash is only ever taken for an account, so stopping there left the
-    // student who had just typed their subject and pressed Build on an empty
-    // notes box, with the subject still sitting in the store. The session this
-    // browser holds is the account runGenerate would send as; its subject is
-    // shown and held — never started, because nothing here has read the
-    // month's count or the plan. See takePendingTopicForSession.
-    const carryWithoutUser = () =>
-      takePendingTopicForSession(() => supabase.auth.getSession()).then((carried) => {
-        if (!carried) return;
-        showCarried(carried);
-        setTopicCarry("hold");
-      });
+    // The form this arrival started on. Read when the subject is taken, which
+    // waits on the auth read below: a student who changed it in the meantime
+    // (another tab, notes typed in) is not pulled into topic mode, and nothing
+    // starts on their behalf. The sample prefill further down is part of the
+    // arrival, not a move, so it writes here too.
+    const arrival: CarryScreen = { ...carryScreen.current };
+    // The subject typed at onboarding, taken only on the arrival that says it
+    // is there. Taken before the allowance read, so the student sees their
+    // subject in the box while the page works out whether it can start, and
+    // taken as it is read, so the second run StrictMode gives this effect in
+    // development, a reload and the back button all find nothing.
+    //
+    // On screen the moment it is taken: topic mode open, the subject in the
+    // box, and remembered as it arrived for the automatic turn below to check
+    // the screen against. A student who moved first keeps their screen, and
+    // the subject waits in the topic box behind "No notes?" unless they have
+    // typed something there. Without an account (`getUser()` named nobody or
+    // threw) it is taken for the session this browser holds, which is the
+    // account runGenerate would send as, and held, never started, because
+    // nothing here has read the month's count or the plan.
+    // See lib/pending-topic.ts.
+    const carry = carryFromArrival({
+      arrival: topicArrival.current ? arrival : null,
+      getSession: () => supabase.auth.getSession(),
+      screen: () => carryScreen.current,
+      show: (subject) => {
+        topicCarried.current = subject;
+        setMode("text");
+        setTopic(subject);
+        setTopicOpen(true);
+      },
+      keep: (subject) => setTopic((typed) => typed || subject),
+      hold: () => setTopicCarry("hold"),
+      // Only a cache: the generate path re-resolves the session for itself
+      // before it writes anything (see the note further down about getSession
+      // over getUser), so losing this costs nothing but a line in the log,
+      // except to a student arriving with a subject the mount never got as far
+      // as taking. `lookupFailed` holds that one on screen rather than leaving
+      // it in the store.
+      failed: (e) => console.error("[upload] session lookup failed:", e),
+    });
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data.user?.id ?? null;
       setUserId(uid);
       setUserEmail(data.user?.email ?? null);
       setAccountCreated(data.user?.created_at ?? null);
-      if (!uid && topicArrival.current) void carryWithoutUser();
+      const carriedTopic = carry.forUser(uid);
       if (!uid) return;
-      // The subject typed at onboarding, taken only on the arrival that says
-      // it is there and only for the account signed in. Taken before the
-      // allowance read, so the student sees their subject in the box while
-      // the page works out whether it can start — and taken as it is read, so
-      // the second run StrictMode gives this effect in development, a reload
-      // and the back button all find nothing.
-      const carriedTopic = topicArrival.current ? takePendingTopic(uid) : null;
-      if (carriedTopic) showCarried(carriedTopic);
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
       void ownsAnyPack(supabase, uid).then(setOwnsPack);
@@ -827,15 +852,7 @@ function UploadForm() {
       }
       setUsage(allowance);
       setPlan(userPlan);
-    }).catch((e) => {
-      // Only a cache: the generate path re-resolves the session for itself
-      // before it writes anything (see the note further down about getSession
-      // over getUser), so losing this costs nothing but a line in the log —
-      // except to a student arriving with a subject the mount never got as far
-      // as taking, who gets it held on screen rather than left in the store.
-      console.error("[upload] session lookup failed:", e);
-      if (topicArrival.current && topicCarried.current === null) void carryWithoutUser();
-    });
+    }).catch(carry.lookupFailed);
     // Pre-fill sample notes when arriving from onboarding's "try a sample" path.
     try {
       const sample = sessionStorage.getItem("stydra-sample-notes");
@@ -843,6 +860,8 @@ function UploadForm() {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot sessionStorage handoff from onboarding
         setNotes(sample);
         setMode("text");
+        arrival.notes = sample;
+        arrival.mode = "text";
         sessionStorage.removeItem("stydra-sample-notes");
       }
     } catch {}

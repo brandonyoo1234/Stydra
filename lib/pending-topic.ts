@@ -130,10 +130,13 @@ export function clearPendingTopic(userId: string | null | undefined): void {
 // Taking the stash is the easy half. It is gone as it is read, so from then on
 // the page that took it is the only holder of the student's subject, and every
 // way out of the mount's reads has to end with that subject on screen: started,
-// or held with Generate focused. A way out that ends in neither loses the
-// subject without a word, and w19 had two of them — `getUser()` failing before
-// the take, and the allowance read throwing after it. The functions below are
-// that rule, split out so the tests can run it rather than only read it.
+// or held with Generate focused. The one exception is a student who changed the
+// form before the take. Their subject is kept in the topic box behind
+// "No notes?", and nothing else on their screen changes. A way out that ends in
+// none of these loses the subject without a word, and w19 had two of them:
+// `getUser()` failing before the take, and the allowance read throwing after
+// it. The functions below are that rule, split out so the tests can run it
+// rather than only read it.
 
 /**
  * What a carried subject does once the page's reads have answered: start the
@@ -191,10 +194,11 @@ export async function settleCarriedTopic<R extends { error: unknown; plan: strin
  * what signs the request when they press — and the stash is keyed to that
  * account, so this is still only ever their own subject.
  *
- * Taken here and not put back. The caller shows it at once and holds, so there
- * is nothing to re-stash, and a subject left in the store would start by itself
- * on the next reload. With no session there is no take: the stash stays where
- * it is, for the ten minutes it was always going to last.
+ * Taken here and not put back. The caller shows it at once and holds, or keeps
+ * it in the topic box for a student who has moved (`carryFromArrival`), so
+ * there is nothing to re-stash, and a subject left in the store would start by
+ * itself on the next reload. With no session there is no take: the stash stays
+ * where it is, for the ten minutes it was always going to last.
  */
 export async function takePendingTopicForSession(
   getSession: () => Promise<{ data: { session: { user: { id: string } } | null } }>,
@@ -206,6 +210,118 @@ export async function takePendingTopicForSession(
     return null;
   }
   return userId ? takePendingTopic(userId) : null;
+}
+
+/**
+ * The parts of /upload's form a student can change: the tab, whether topic
+ * mode is open, and what is in each box.
+ */
+export type CarryScreen = {
+  mode: string;
+  topicOpen: boolean;
+  topic: string;
+  notes: string;
+  files: number;
+  youtube: string;
+};
+
+/** Whether the student has changed the form since `arrival`. */
+export function movedSince(arrival: CarryScreen, now: CarryScreen): boolean {
+  return (
+    now.mode !== arrival.mode ||
+    now.topicOpen !== arrival.topicOpen ||
+    now.topic !== arrival.topic ||
+    now.notes !== arrival.notes ||
+    now.files !== arrival.files ||
+    now.youtube !== arrival.youtube
+  );
+}
+
+/** What /upload's mount hands its auth read's two ways out. */
+export type Carrier = {
+  /**
+   * `getUser()` answered, with an account or without one. Returns the subject
+   * the allowance read should settle: null when nothing was taken, when there
+   * is no account to read an allowance for, or when the student had moved.
+   */
+  forUser: (uid: string | null) => string | null;
+  /** The auth read, or anything after it in the same chain, threw. */
+  lookupFailed: (e: unknown) => Promise<void>;
+};
+
+/**
+ * Takes the subject carried in from onboarding and puts it on screen, on
+ * every way out of /upload's auth read.
+ *
+ * The page starts on the plain notes form, because nothing can be taken until
+ * a read names the account. That read is a network round trip, and a student
+ * can tap a tab or start typing notes before it answers. The screen is
+ * compared with the one they arrived on at the moment of the take, not later:
+ * once topic mode has been opened over their tab, the automatic turn's own
+ * check (`carryOnFire`) finds its subject still standing where it was put.
+ * A student who has moved gets no topic mode, no start and no focus. Their
+ * subject goes into the topic box behind "No notes?" if that box is empty,
+ * so it is still theirs when they open it.
+ *
+ * Otherwise the subject is shown. With an account it waits on the allowance
+ * read (`settleCarriedTopic`). Without one, because `getUser()` named nobody or
+ * threw, it is taken for the session this browser holds and held, because
+ * nothing has read the plan or the count.
+ *
+ * `lookupFailed` is the chain's whole `.catch`, so a thrown `getUser()` cannot
+ * skip the take. It takes nothing when the chain already tried, as when the
+ * allowance read throws after the subject is on screen. With `arrival` null
+ * (no `?draft=topic`) neither half reads the store, and `lookupFailed` only
+ * logs.
+ */
+export function carryFromArrival(at: {
+  /** The form as the student found it, or null when this is not a topic arrival. Read at the take. */
+  arrival: CarryScreen | null;
+  getSession: () => Promise<{ data: { session: { user: { id: string } } | null } }>;
+  /** The form as it is now. */
+  screen: () => CarryScreen;
+  /** Topic mode open with the subject in the box. */
+  show: (subject: string) => void;
+  /** The student moved first: the subject kept without touching what they are doing. */
+  keep: (subject: string) => void;
+  /** Held with Generate focused: shown, and never started without a press. */
+  hold: () => void;
+  /** The page's log line for a failed lookup. */
+  failed: (e: unknown) => void;
+}): Carrier {
+  let tried = false;
+  // True only when the subject went on screen where it can be started.
+  const land = (subject: string | null): boolean => {
+    if (!subject || !at.arrival) return false;
+    if (movedSince(at.arrival, at.screen())) {
+      at.keep(subject);
+      return false;
+    }
+    at.show(subject);
+    return true;
+  };
+  const withoutUser = async () => {
+    if (!at.arrival || tried) return;
+    tried = true;
+    if (land(await takePendingTopicForSession(at.getSession))) at.hold();
+  };
+  return {
+    forUser(uid) {
+      if (!at.arrival) return null;
+      if (!uid) {
+        void withoutUser();
+        return null;
+      }
+      if (tried) return null;
+      tried = true;
+      const subject = takePendingTopic(uid);
+      return land(subject) ? subject : null;
+    },
+    lookupFailed: async (e) => {
+      at.failed(e);
+      await withoutUser();
+    },
+  };
 }
 
 /** What /upload's one automatic turn does with a carried subject. */
