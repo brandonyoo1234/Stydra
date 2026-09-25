@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useRef, useState, Suspense } from "react";
-import { supabase } from "@/lib/supabase";
+import { loadSupabase } from "@/lib/supabase-lazy";
 import { attributionFields, firstTouch } from "@/lib/attribution";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
@@ -57,14 +57,34 @@ const GOOGLE_AUTH_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "tru
  * a browser with no token is one `getUser` would refuse without asking anybody,
  * so the form is the right screen a network hop sooner. Storage that cannot be
  * read is not a no. It keeps the gate, which is the slow way to be right.
+ *
+ * The client is loaded here rather than imported at the top, and a load that
+ * fails is a read that failed: it keeps the gate too.
  */
 async function holdsLocalSession(): Promise<boolean> {
   try {
+    const supabase = await loadSupabase();
     const { data } = await supabase.auth.getSession();
     return data.session !== null;
   } catch {
     return true;
   }
+}
+
+/**
+ * Start fetching the Supabase client without waiting for it.
+ *
+ * supabase-js is the largest thing /auth ran and the form needs none of it
+ * until a button is pressed: about 44 KB of Brotli that a phone on mobile data
+ * had to download and parse before the page answered a tap, for a visitor
+ * whose storage already said nobody was signed in. It is imported on demand
+ * now (lib/supabase-lazy.ts), and this is what makes the first press not pay
+ * for that: the fetch starts when a field is focused, which is seconds before
+ * anybody finishes typing an address and a password. A failed fetch is not
+ * cached, so the press that needs the client tries again.
+ */
+function warmSupabase() {
+  void loadSupabase().catch(() => {});
 }
 
 /**
@@ -271,8 +291,8 @@ function AuthForm() {
         setSessionState("signedOut");
         return;
       }
-      supabase.auth
-        .getUser()
+      loadSupabase()
+        .then((supabase) => supabase.auth.getUser())
         .then(({ data, error: sessionError }) => {
           if (cancelled) return;
           const result = authCheckResult(Boolean(data.user), sessionError);
@@ -320,6 +340,7 @@ function AuthForm() {
       // sends anyone who already has a username straight on, so routing
       // everybody through it costs a returning user nothing and is the only way
       // a new Google account gets asked for one at all.
+      const supabase = await loadSupabase();
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${window.location.origin}${signupDestination(redirect)}` },
@@ -356,6 +377,7 @@ function AuthForm() {
     setError(null);
     setMessage(null);
     try {
+      const supabase = await loadSupabase();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
         redirectTo: `${window.location.origin}/reset-password`,
       });
@@ -401,6 +423,7 @@ function AuthForm() {
     setError(null);
     setMessage(null);
     try {
+      const supabase = await loadSupabase();
       if (action === "login") {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email: address, password });
         if (signInError) throw signInError;
@@ -589,6 +612,7 @@ function AuthForm() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onFocus={warmSupabase}
               {...groupFieldError(error, "email", "auth-error")}
               required
               autoComplete="email"
@@ -614,6 +638,7 @@ function AuthForm() {
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onFocus={warmSupabase}
               {...groupFieldError(error, "password", "auth-error")}
               required
               autoComplete={passwordPurpose(intent)}
