@@ -117,12 +117,17 @@ export const PIXEL_PAGE_VIEW_PATHS: readonly string[] = [
  * page whose one job is the checkout button, and `initiate_checkout` fires
  * there in the instant before the tab navigates to Lemon Squeezy — a library
  * requested at that moment is a library that has not arrived when the page
- * is torn down. Loaded up front, the browser's copy has a chance; the server's
- * copy in lib/capi.ts carries the same event id either way.
+ * is torn down. So /upgrade requests it the moment the head script runs; the
+ * browser's copy has a chance, and the server's copy in lib/capi.ts carries
+ * the same event id either way.
+ *
+ * The PageView pages install the stub and queue the view at once too, but
+ * request the file itself only once the page has finished loading — see the
+ * header of `preHydrationPixelScript` for when, and for what requesting it
+ * during the load cost the page an advert lands on.
  *
  * Everywhere else gets the loader parked and not called, and `track` calls it
- * the first time that page has something to report. See the header of
- * `preHydrationPixelScript` for what loading it anyway used to cost.
+ * the first time that page has something to report.
  */
 export const PIXEL_EAGER_PATHS: readonly string[] = [...PIXEL_PAGE_VIEW_PATHS, "/upgrade"];
 
@@ -218,17 +223,45 @@ export function pixelEventName(event: string): string | null {
  *   3. `track PageView`, and only on the routes in PIXEL_PAGE_VIEW_PATHS.
  *
  * Only a page in `PIXEL_EAGER_PATHS` — that list, and /upgrade — gets the
- * library at load. Anywhere else the loader is parked and not called, and
- * `track` calls it the first time that page has an event Meta is allowed to
- * hear. Every page used to get it, initialised and quiet, on the argument that
- * a quiet pixel costs nothing and an absent one would make `track` a no-op for
- * the rest of the visit. The second half was true. The first was not:
- * fbevents.js is ~110 KB gzip, and evaluating it is one ~400 ms long task on a
- * mid-range phone (CPU ×4, measured) — the largest single block of main-thread
- * work on the comparison and use-case pages, where a tap in that window waits
- * for it, spent on a library that sent nothing from them. A parked loader
- * keeps the half that was true: Meta's stub queues synchronously, so the call
- * that asked for the library is replayed the moment it arrives.
+ * pixel installed by this script. Anywhere else the loader is parked and not
+ * called, and `track` calls it the first time that page has an event Meta is
+ * allowed to hear. Every page used to get it, initialised and quiet, on the
+ * argument that a quiet pixel costs nothing and an absent one would make
+ * `track` a no-op for the rest of the visit. The second half was true. The
+ * first was not: fbevents.js is ~110 KB gzip, and evaluating it is one
+ * ~400–650 ms long task on a mid-range phone (CPU ×4, measured) — the largest
+ * single block of main-thread work on the comparison and use-case pages, where
+ * a tap in that window waits for it, spent on a library that sent nothing from
+ * them. A parked loader keeps the half that was true: Meta's stub queues
+ * synchronously, so the call that asked for the library is replayed the
+ * moment it arrives.
+ *
+ * **Installed is not requested.** On the PageView pages the stub, the `set`,
+ * the `init` and the PageView are all queued here, before the first paint,
+ * exactly as before — but the `<script src=fbevents.js>` is inserted only
+ * after the window's `load` event and then the first idle moment
+ * (`requestIdleCallback`, with a 2 s deadline so a page that never idles still
+ * reports), or 2 s after `load` where there is no `requestIdleCallback`, which
+ * is WebKit and so every iPhone in Instagram's browser. A tap, a key or a
+ * scroll after `load` brings it forward to that instant; one before `load`
+ * brings it forward to `load` itself and no further. Requested during the load
+ * it was ~110 KB competing with the page's own chunks for a slow connection,
+ * then a ~600 ms task landing on hydration: on Slow 4G at CPU ×4 the landing
+ * page's button went from working at ~9.7 s to ~12.6 s, and /auth's email
+ * field from ~9.8 s to ~12.3 s (w24, measured with Meta's own file). Those are
+ * the pages a paid click arrives on, and a visitor who scrolls before `load`
+ * is the one who would have waited on it most. /upgrade still requests it at
+ * once, for the reason `PIXEL_EAGER_PATHS` gives.
+ *
+ * What the wait costs, said plainly: a visitor who leaves before the library
+ * arrives sends no browser PageView, and there is no server one to stand in —
+ * `page_view` is never relayed (see `PIXEL_EVENTS`). Before this, that visitor
+ * sent none either unless they stayed until the library had arrived and run,
+ * which on the same profile was ~12.5 s. What it never costs is a conversion:
+ * `track` inserts the library the moment it has an event for Meta, and the
+ * stub replays everything queued before it in order — the PageView first.
+ * Inserting is guarded so it happens once whichever of these gets there
+ * first.
  *
  * A robot gets none of it. The user agent is read against
  * `PIXEL_CRAWLER_TOKENS` before the snippet runs, and a match skips the whole
@@ -264,32 +297,56 @@ export function preHydrationPixelScript(): string {
     `var T=${JSON.stringify(PIXEL_CRAWLER_TOKENS)},u=(window.navigator&&window.navigator.userAgent||'').toLowerCase(),C=false;`,
     "for(var j=0;j<T.length;j++){if(u.indexOf(T[j])!==-1){C=true;break;}}",
     "if(!C){",
-    `var P=${JSON.stringify(pixelId())};`,
-    `window[${boot}]=function(){`,
-    // Idempotent, because two things call it: this script when consent is
-    // already granted, and `bootPixel()` when it is granted later.
-    "if(window.fbq)return;",
-    // Meta's own base snippet, kept in the shape their docs publish it: a
-    // queueing stub named fbq that collects calls until fbevents.js loads and
-    // replays them. `async` is what keeps the network fetch off the critical
-    // path of a landing page that has one job.
-    "(function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){",
+    `var P=${JSON.stringify(pixelId())},A=${JSON.stringify(PIXEL_PAGE_VIEW_PATHS)};`,
+    // The loader, built in a closure so the once-only flag below is nobody
+    // else's variable: this script's top-level `var`s are globals.
+    `window[${boot}]=(function(){`,
+    // The one place the library is requested, and only once — whichever of
+    // `load`, idle, a tap, a conversion or Accept gets here first. `async`
+    // is what keeps the fetch off the critical path of a page with one job.
+    "var L=false,I=function(){if(L)return;L=true;",
+    `var t=document.createElement('script');t.async=!0;t.src=${JSON.stringify(FBEVENTS_SRC)};`,
+    "var s=document.getElementsByTagName('script')[0];s.parentNode.insertBefore(t,s);};",
+    // The wait, on a landing page: after `load`, then idle (a 2 s deadline,
+    // and a plain 2 s timer where there is no requestIdleCallback), or the
+    // first tap, key or scroll after `load`. One before `load` means "as soon
+    // as the page is done" — not now, while it is still downloading itself.
+    "var H=function(){",
+    "var N=false,X=false,E=['pointerdown','keydown','scroll'],o={capture:true,passive:true};",
+    "var R=function(){for(var i=0;i<E.length;i++)window.removeEventListener(E[i],go,o);};",
+    "var F=function(){R();I();};",
+    "var go=function(){if(N)F();else{X=true;R();}};",
+    "for(var i=0;i<E.length;i++)window.addEventListener(E[i],go,o);",
+    "var w=function(){N=true;if(X)F();else if(window.requestIdleCallback)window.requestIdleCallback(F,{timeout:2000});else setTimeout(F,2000);};",
+    "if(document.readyState==='complete')w();else window.addEventListener('load',w);",
+    "};",
+    // `d` is "defer": only this script passes it, and only on a PageView
+    // page. `bootPixel` and `track` call with nothing and get the file now.
+    "return function(d){",
+    // Idempotent, because three things call it: this script when consent is
+    // already granted, `bootPixel()` when it is granted later, and `track`.
+    "if(!window.fbq){",
+    // Meta's queueing stub, as their base snippet builds it: fbq collects
+    // calls until fbevents.js loads and replays them. The same object, with
+    // the script insert moved out into `I` above so it can wait.
+    "(function(f){var n=f.fbq=function(){",
     "n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};",
     "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];",
-    "t=b.createElement(e);t.async=!0;t.src=v;",
-    "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s);",
-    `})(window,document,'script',${JSON.stringify(FBEVENTS_SRC)});`,
+    "})(window);",
     // Off first. Everything this app knows about which pages Meta may see is
     // enforced at our call sites, and automatic events are calls we do not
     // make from pages we did not choose.
     "fbq('set','autoConfig',false,P);",
     "fbq('init',P);",
-    `var A=${JSON.stringify(PIXEL_PAGE_VIEW_PATHS)},p=location.pathname;`,
+    "var p=location.pathname;",
     // One trailing slash is the same route to Next and a different string to
     // an array search, and "/" itself must not be trimmed to "".
     "if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,p.length-1);",
     "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('track','PageView');break;}}",
+    "}",
+    "if(d)H();else I();",
     "};",
+    "})();",
     // `consentFrom` in lib/funnel.ts, transcribed. A document that refuses to
     // hand over its cookies reads as no stored answer, which outside the EEA
     // is "granted" and inside it is "pending" — the same as a fresh visitor.
@@ -305,7 +362,10 @@ export function preHydrationPixelScript(): string {
     // parked for `track` to call when this page has something to send.
     "var q=location.pathname;if(q.length>1&&q.charAt(q.length-1)==='/')q=q.slice(0,q.length-1);",
     `var W=false,Z=${JSON.stringify(PIXEL_EAGER_PATHS)};for(var k=0;k<Z.length;k++){if(Z[k]===q){W=true;break;}}`,
-    `if(OK&&W)window[${boot}]();`,
+    // A PageView page waits for `load`; /upgrade, the one eager page off that
+    // list, does not.
+    "var V=false;for(var m=0;m<A.length;m++){if(A[m]===q){V=true;break;}}",
+    `if(OK&&W)window[${boot}](V);`,
     "}",
     "}catch(e){}",
   ].join("");
@@ -322,6 +382,10 @@ export function preHydrationPixelScript(): string {
  * on a comparison page is not a reason to spend the ~400 ms the head script
  * declined to spend there — it is a reason for the next event from that page
  * to reach Meta, which `track` sees to.
+ *
+ * On a landing page it requests the file now rather than after `load`, the way
+ * the head script would have: pressing Accept is a tap, and the page it was
+ * pressed on has hydrated to draw the button.
  */
 export function bootPixel(): void {
   const path = pixelPath();
@@ -336,8 +400,10 @@ export function bootPixel(): void {
  * reimplementing Meta's snippet, so there is one loader in this app and it is
  * the one that has been read. Nothing happens when the head script never ran —
  * no pixel configured, or a crawler — because then the global is not there.
- * Two callers: `bootPixel` above, and `track` on a page the head script left
- * parked, which is the one caller that may load it off the list.
+ * Two callers: `bootPixel` above, and `track`, which is the one caller that
+ * may load it off the list. Called with no argument, so the file is requested
+ * now: the head script's wait for `load` is for a PageView, and neither of
+ * these is one.
  */
 function loadPixel(): void {
   if (typeof window === "undefined") return;
@@ -518,12 +584,16 @@ export function track(
   if (path === undefined || !pixelMaySee(path)) return eventId;
 
   // Only now, with every gate above passed, is there a reason for the library
-  // to be on this page: the head script left it parked here if this is not one
-  // of `PIXEL_EAGER_PATHS`. Any earlier and `page_view`, `return_visit` and
-  // `upgrade_shown` — events Meta never hears — would load it on every
-  // signed-in screen and on /pack/<id>, which is the cost the parking saves.
-  // The stub queues synchronously, so the call below is not lost to the fetch.
-  if (!fbq()) loadPixel();
+  // to be on this page — and a reason for it now. The head script left it
+  // parked here if this is not one of `PIXEL_EAGER_PATHS`, and on a landing
+  // page it may still be waiting for `load`; a conversion waits for neither.
+  // Called whether or not there is a stub already, because a stub is no longer
+  // proof the file was requested; the loader inserts it at most once. Any
+  // earlier and `page_view`, `return_visit` and `upgrade_shown` — events Meta
+  // never hears — would load it on every signed-in screen and on /pack/<id>,
+  // which is the cost the parking saves. The stub queues synchronously, so the
+  // call below is not lost to the fetch.
+  loadPixel();
   const send = fbq();
   if (!send) return eventId;
 

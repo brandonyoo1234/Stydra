@@ -90,7 +90,75 @@ type Run = {
   queued: () => Call[];
   /** The page's global object, which is also its `window`. */
   sandbox: Record<string, unknown>;
+} & Clock;
+
+/**
+ * The parts of a page's life the head script now waits on, driven by hand.
+ *
+ * On a landing page the script installs the stub and queues the PageView at
+ * once, but inserts fbevents.js only after `load` and then idle — or at the
+ * first tap, key or scroll after `load`. Nothing here happens by itself: the
+ * test says when the page finishes loading, when the browser goes idle and
+ * when the visitor touches it, and reads `loaded` in between.
+ */
+type Clock = {
+  /** `document.readyState` becomes "complete" and `load` fires. */
+  load: () => void;
+  /** Run every idle callback and timer the page has asked for, and say which. */
+  idle: () => { via: "idle" | "timer"; ms: number | undefined }[];
+  /** A visitor event at `window`: "pointerdown", "keydown" or "scroll". */
+  fire: (type: string) => void;
+  /** How many listeners the page has on `window` right now, for one event type. */
+  listening: (type: string) => number;
+  /** `load`, then idle: everything a page does if nobody touches it. */
+  settle: () => void;
 };
+
+/**
+ * A `window` and `document` with an event target, a ready state and a queue
+ * of timers, installed onto `sandbox`. `requestIdleCallback` is there unless
+ * `idle` is false, which is WebKit — every iPhone in Instagram's browser.
+ */
+function clock(sandbox: Record<string, unknown>, document: Record<string, unknown>, idle = true): Clock {
+  const listeners = new Map<string, ((e: unknown) => void)[]>();
+  const pending: { run: () => void; via: "idle" | "timer"; ms: number | undefined }[] = [];
+  document.readyState = "loading";
+  sandbox.addEventListener = (type: string, fn: (e: unknown) => void) => {
+    const list = listeners.get(type) ?? [];
+    if (!list.includes(fn)) list.push(fn);
+    listeners.set(type, list);
+  };
+  sandbox.removeEventListener = (type: string, fn: (e: unknown) => void) => {
+    listeners.set(type, (listeners.get(type) ?? []).filter((f) => f !== fn));
+  };
+  sandbox.setTimeout = (run: () => void, ms?: number) => pending.push({ run, via: "timer", ms });
+  if (idle) {
+    sandbox.requestIdleCallback = (run: () => void, opts?: { timeout?: number }) =>
+      pending.push({ run, via: "idle", ms: opts?.timeout });
+  }
+  const fire = (type: string) => {
+    for (const fn of [...(listeners.get(type) ?? [])]) fn({ type });
+  };
+  const load = () => {
+    document.readyState = "complete";
+    fire("load");
+  };
+  const runIdle = () => {
+    const due = pending.splice(0);
+    for (const t of due) t.run();
+    return due.map(({ via, ms }) => ({ via, ms }));
+  };
+  return {
+    load,
+    idle: runIdle,
+    fire,
+    listening: (type) => (listeners.get(type) ?? []).length,
+    settle: () => {
+      load();
+      runIdle();
+    },
+  };
+}
 
 /**
  * Execute the head script in a context that looks enough like a browser.
@@ -109,8 +177,15 @@ type Run = {
  * `jar` is `document.cookie`, and it appends the way a browser's does: a plain
  * string property is replaced whole by the first write, and `track` writes the
  * anon cookie before it reads consent a second time.
+ *
+ * The page starts mid-parse, the way a head script finds it: not loaded, not
+ * idle, untouched. `settle()` and the rest of `Clock` move it on.
  */
-function runScript(pathname: string, jar = ""): Run {
+function runScript(
+  pathname: string,
+  jar = "",
+  opts: { gpc?: unknown; userAgent?: string; idle?: boolean } = {},
+): Run {
   const loaded: string[] = [];
   const first = { parentNode: { insertBefore: (t: { src?: string }) => { loaded.push(t.src ?? ""); } } };
   const cookies = new Map<string, string>();
@@ -119,7 +194,7 @@ function runScript(pathname: string, jar = ""): Run {
     if (eq > 0) cookies.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
   };
   jar.split(";").forEach(keep);
-  const document = {
+  const document: Record<string, unknown> = {
     get cookie() {
       return Array.from(cookies, ([k, v]) => `${k}=${v}`).join("; ");
     },
@@ -130,7 +205,11 @@ function runScript(pathname: string, jar = ""): Run {
     getElementsByTagName: () => [first],
   };
   const sandbox: Record<string, unknown> = { document, location: { pathname } };
+  if (opts.gpc !== undefined || opts.userAgent !== undefined) {
+    sandbox.navigator = { userAgent: opts.userAgent ?? "Mozilla/5.0 (iPhone)", globalPrivacyControl: opts.gpc };
+  }
   sandbox.window = sandbox;
+  const time = clock(sandbox, document, opts.idle ?? true);
   createContext(sandbox);
   runInContext(configured(() => preHydrationPixelScript()), sandbox);
 
@@ -149,6 +228,7 @@ function runScript(pathname: string, jar = ""): Run {
     boot: typeof boot === "function" ? (boot as () => void) : undefined,
     queued,
     sandbox,
+    ...time,
   };
 }
 
@@ -170,8 +250,73 @@ test("autoConfig is turned off before init, not after", () => {
 test("the loader is fetched async, off the critical path", () => {
   const script = configured(() => preHydrationPixelScript());
   assert.match(script, /t\.async=!0/, "a synchronous fbevents.js blocks the landing page's paint");
-  assert.equal(runScript("/").loaded[0], FBEVENTS_SRC);
+  const home = runScript("/");
+  home.settle();
+  assert.equal(home.loaded[0], FBEVENTS_SRC);
 });
+
+// ── A landing page asks for the library once it has loaded, not while ─────
+//
+// On Slow 4G at CPU×4 the request made during the load put ~110 KB in front of
+// the page's own chunks and a ~600 ms task on top of hydration: the landing
+// page's button went from working at ~9.7 s to ~12.5 s. So the PageView pages
+// queue everything at once and request the file after `load` and idle, or at
+// the first tap, key or scroll after `load`. The three tests below and the two
+// under "Loading late" are the contract for that — and every one of the five
+// has a mutant it was seen to kill.
+
+test("a landing page queues the PageView at once and requests nothing until it has loaded and gone idle", () => {
+  for (const path of ["/", "/try", "/auth"]) {
+    const page = runScript(path);
+    assert.equal(typeof page.sandbox.fbq, "function", `${path} has no fbq stub before hydration`);
+    assert.deepEqual(page.calls, [
+      ["set", "autoConfig", false, TEST_PIXEL],
+      ["init", TEST_PIXEL],
+      ["track", "PageView"],
+    ], `${path} did not queue its view the moment the head script ran`);
+    assert.deepEqual(page.loaded, [], `${path} requested fbevents.js while the page was still loading`);
+
+    page.load();
+    assert.deepEqual(page.loaded, [], `${path} requested fbevents.js on load itself rather than when the page went idle`);
+    const ran = page.idle();
+    assert.deepEqual(ran.map((r) => r.via), ["idle"], `${path} did not wait for an idle moment`);
+    // A deadline, so a page that never goes idle still reports its view.
+    assert.ok(ran[0].ms !== undefined && ran[0].ms <= 3000, `${path} can wait for idle forever`);
+    assert.deepEqual(page.loaded, [FBEVENTS_SRC], `${path} never requested the library at all`);
+    assert.deepEqual(page.queued(), page.calls, "waiting lost or added a call");
+  }
+});
+
+test("without requestIdleCallback, which is WebKit, it is a short timer after load", () => {
+  const page = runScript("/try", "", { idle: false });
+  page.load();
+  assert.deepEqual(page.loaded, []);
+  const ran = page.idle();
+  assert.deepEqual(ran.map((r) => r.via), ["timer"], "an iPhone would never request the library");
+  assert.ok(ran[0].ms !== undefined && ran[0].ms <= 3000, "the fallback waits longer than ~2 s");
+  assert.deepEqual(page.loaded, [FBEVENTS_SRC]);
+});
+
+test("a tap, a key or a scroll after load requests it at once; one before load waits for load", () => {
+  for (const type of ["pointerdown", "keydown", "scroll"]) {
+    const after = runScript("/");
+    after.load();
+    after.fire(type);
+    assert.deepEqual(after.loaded, [FBEVENTS_SRC], `a ${type} after load still waited for idle`);
+
+    // Before `load` the page is still downloading its own chunks, and a scroll
+    // is the first thing a visitor on a slow connection does. It moves the
+    // request up to `load`, and no further.
+    const before = runScript("/");
+    before.fire(type);
+    assert.deepEqual(before.loaded, [], `a ${type} during the load put the library back in front of the page`);
+    before.load();
+    assert.deepEqual(before.loaded, [FBEVENTS_SRC], `a ${type} before load was forgotten, so it waited for idle anyway`);
+  }
+});
+
+// A conversion never waits, and the library is requested exactly once: both
+// need `track`, so both are under "Loading late" below.
 
 test("PageView fires on the funnel pages and nowhere else", () => {
   const pageViews = (path: string) =>
@@ -198,6 +343,9 @@ test("a page outside the list loads nothing, and parks a loader that queues set 
   // `track` still has a loader to call when one of these pages has an event.
   for (const path of ["/pack/9d1e", "/vs/quizlet", "/handwritten-notes-to-flashcards", "/dashboard", "/privacy"]) {
     const run = runScript(path);
+    // Loaded, idle and touched: none of it is a reason to load it here.
+    run.settle();
+    run.fire("pointerdown");
     assert.deepEqual(run.loaded, [], `${path} requested fbevents.js with nothing to send`);
     assert.deepEqual(run.calls, [], `${path} queued pixel calls before anything asked for them`);
     assert.equal(typeof run.boot, "function", `${path} parked no loader, so track can never reach Meta from it`);
@@ -213,23 +361,30 @@ test("a page outside the list loads nothing, and parks a loader that queues set 
 test("/upgrade loads the library up front and reports no view", () => {
   // The checkout button's page: `initiate_checkout` fires in the instant
   // before the tab leaves for Lemon Squeezy, and a library requested then has
-  // not arrived when the page is torn down.
+  // not arrived when the page is torn down. So it does not wait for `load`:
+  // read before the page has loaded, gone idle or been touched.
   for (const path of ["/upgrade", "/upgrade/"]) {
     const run = runScript(path);
-    assert.deepEqual(run.loaded, [FBEVENTS_SRC], `${path} left the checkout page's pixel parked`);
+    assert.deepEqual(run.loaded, [FBEVENTS_SRC], `${path} made the checkout page's pixel wait for load`);
     assert.deepEqual(run.calls.map((c) => c[0]), ["set", "init"], `${path} reported a view it is not on the list for`);
+    run.settle();
+    run.fire("pointerdown");
+    assert.equal(run.loaded.length, 1, `${path} requested the library twice`);
   }
 });
 
 test("the head script and pixelLoadsOn agree on every page", () => {
   // The script is an ES5 transcription of `pixelLoadsOn`, and `bootPixel`
   // decides with the TypeScript. Two readings of one list that disagree are a
-  // page where Accept and a fresh load do different things.
+  // page where Accept and a fresh load do different things. Read once the page
+  // has settled, because a landing page asks for the library only then.
   assert.deepEqual(PIXEL_EAGER_PATHS, [...PIXEL_PAGE_VIEW_PATHS, "/upgrade"]);
   const paths = [...PIXEL_EAGER_PATHS, ...PIXEL_EAGER_PATHS.map((p) => `${p}/`),
     "/pack/9d1e", "/vs/quizlet", "/dashboard", "/upgrades", "/try/x", ""];
   for (const path of paths) {
-    assert.equal(runScript(path).loaded.length === 1, pixelLoadsOn(path), `the two readings disagree on "${path}"`);
+    const run = runScript(path);
+    run.settle();
+    assert.equal(run.loaded.length === 1, pixelLoadsOn(path), `the two readings disagree on "${path}"`);
   }
 });
 
@@ -379,25 +534,15 @@ function runConsent(
   jar: string,
   gpc?: unknown,
 ): { installed: boolean; parked: boolean; loaded: string[]; calls: Call[] } {
-  const loaded: string[] = [];
-  const first = { parentNode: { insertBefore: (t: { src?: string }) => { loaded.push(t.src ?? ""); } } };
-  const document = {
-    cookie: jar,
-    createElement: () => ({}) as Record<string, unknown>,
-    getElementsByTagName: () => [first],
-  };
-  const sandbox: Record<string, unknown> = { document, location: { pathname } };
-  if (gpc !== undefined) sandbox.navigator = { userAgent: "Mozilla/5.0 (iPhone)", globalPrivacyControl: gpc };
-  sandbox.window = sandbox;
-  createContext(sandbox);
-  runInContext(configured(() => preHydrationPixelScript()), sandbox);
-  const fbq = sandbox.fbq as { queue?: Call[] } | undefined;
-  const queued = Array.from(fbq?.queue ?? []);
+  const run = runScript(pathname, jar, { gpc });
+  // `loaded` is read with the page done — loaded, idle — because a landing
+  // page asks for the library only then, and "nothing yet" is not "nothing".
+  run.settle();
   return {
-    installed: fbq !== undefined,
-    parked: typeof sandbox[PIXEL_BOOT_GLOBAL] === "function",
-    loaded,
-    calls: queued.map((args) => Array.from(args as ArrayLike<unknown>)),
+    installed: run.sandbox.fbq !== undefined,
+    parked: run.boot !== undefined,
+    loaded: run.loaded,
+    calls: run.calls,
   };
 }
 
@@ -457,6 +602,31 @@ test("a cookie whose name merely ends in the consent cookie's is not it", () => 
   // would let any cookie named `x_stydra_consent` switch the pixel on or off.
   assert.equal(runConsent("/try", `not_${CONSENT_COOKIE}=denied`).installed, true);
   assert.equal(runConsent("/try", `not_${REGION_COOKIE}=eu`).installed, true);
+});
+
+test("denied, pending, GPC and a crawler get no fbq and no request, however long they stay", () => {
+  // The wait for `load` adds listeners and timers; none of them may be a way
+  // around the consent and robot checks. Each visitor here loads the page,
+  // lets it go idle, taps, types and scrolls — and is handed nothing.
+  const refused: [string, string, { gpc?: unknown; userAgent?: string }][] = [
+    ["a stored opt-out", `${CONSENT_COOKIE}=denied`, {}],
+    ["an EEA visitor who has not answered", `${REGION_COOKIE}=eu`, {}],
+    ["Global Privacy Control", "", { gpc: true }],
+    ["Meta's link fetcher", "", { userAgent: "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)" }],
+  ];
+  for (const [who, jar, opts] of refused) {
+    for (const path of ["/", "/try", "/auth", "/upgrade"]) {
+      for (const idle of [true, false]) {
+        const page = runScript(path, jar, { ...opts, idle });
+        page.fire("scroll");
+        page.settle();
+        for (const type of ["pointerdown", "keydown", "scroll"]) page.fire(type);
+        page.idle();
+        assert.equal(page.sandbox.fbq, undefined, `${who} on ${path} was handed the fbq stub`);
+        assert.deepEqual(page.loaded, [], `${who} on ${path} caused a request for fbevents.js`);
+      }
+    }
+  }
 });
 
 test("the consent read is in the dialect every phone in the audience runs", () => {
@@ -533,6 +703,68 @@ test("track loads the parked library for an event Meta hears, on a page it may s
     assert.equal(page.loaded.length, 1, "a second event requested the library a second time");
   } finally {
     page.restore();
+  }
+});
+
+test("a conversion on a landing page requests the library at once, whatever the wait", () => {
+  // /try fires view_content at hydration and the demo's lead after it, and
+  // the PageView page has only queued the stub by then — `load` may be seconds
+  // away on a slow connection. The event must not wait for it: a conversion is
+  // what an ad set optimises on, and a visitor who converts and leaves before
+  // `load` would otherwise take it with them.
+  for (const [event, name] of [["view_content", "ViewContent"], ["lead", "Lead"]] as const) {
+    const page = hydrated("/try");
+    try {
+      assert.deepEqual(page.loaded, [], "the landing page requested the library before anything asked");
+      const id = configured(() => track(event));
+      assert.deepEqual(page.loaded, [FBEVENTS_SRC], `${event} waited for the page to load`);
+      assert.deepEqual(page.queued(), [
+        ["set", "autoConfig", false, TEST_PIXEL],
+        ["init", TEST_PIXEL],
+        ["track", "PageView"],
+        ["track", name, {}, { eventID: id }],
+      ], `the ${name} was lost, or overtook the view queued ahead of it`);
+    } finally {
+      page.restore();
+    }
+  }
+});
+
+test("the library is requested once, whatever asks for it and in whatever order", () => {
+  const page = hydrated("/try");
+  try {
+    page.fire("scroll");
+    configured(() => track("view_content"));
+    page.load();
+    page.fire("pointerdown");
+    page.fire("keydown");
+    page.idle();
+    page.boot?.();
+    configured(() => {
+      track("lead");
+      bootPixel();
+    });
+    page.settle();
+    assert.deepEqual(page.loaded, [FBEVENTS_SRC], "fbevents.js was requested more than once");
+  } finally {
+    page.restore();
+  }
+  // And with nobody converting: the scheduled request and the visitor's own
+  // interactions race, and still one request, with the listeners gone after.
+  for (const order of [["pointerdown", "idle"], ["idle", "pointerdown"]]) {
+    const page = runScript("/");
+    page.load();
+    for (const step of order) {
+      if (step === "idle") page.idle();
+      else page.fire(step);
+    }
+    page.fire("scroll");
+    page.fire("keydown");
+    page.boot?.();
+    assert.deepEqual(page.loaded, [FBEVENTS_SRC], `requested more than once when ${order.join(" then ")}`);
+    for (const type of ["pointerdown", "keydown", "scroll"]) {
+      assert.equal(page.listening(type), 0, `a ${type} listener outlived the request it was for`);
+    }
   }
 });
 

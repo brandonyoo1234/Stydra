@@ -85,6 +85,11 @@ type Run = { installed: boolean; calls: Call[]; loaded: string[] };
  * with no `navigator` at all when it is undefined. `installed` is whether the
  * fbq stub was created — the first thing Meta's snippet does, so its absence
  * means the snippet never ran.
+ *
+ * `loaded` is read after the page has finished: `load` fired, every idle
+ * callback and timer run, a tap. A landing page requests the library only
+ * after its own load, so an empty list read any earlier would prove nothing
+ * about a crawler.
  */
 function runScriptAs(pathname: string, userAgent: string | undefined): Run {
   const loaded: string[] = [];
@@ -95,15 +100,36 @@ function runScriptAs(pathname: string, userAgent: string | undefined): Run {
       },
     },
   };
-  const document = {
+  const document: Record<string, unknown> = {
+    readyState: "loading",
     createElement: () => ({}) as Record<string, unknown>,
     getElementsByTagName: () => [first],
   };
-  const sandbox: Record<string, unknown> = { document, location: { pathname } };
+  const listeners = new Map<string, ((e: unknown) => void)[]>();
+  const later: (() => void)[] = [];
+  const fire = (type: string) => {
+    for (const fn of [...(listeners.get(type) ?? [])]) fn({ type });
+  };
+  const sandbox: Record<string, unknown> = {
+    document,
+    location: { pathname },
+    addEventListener: (type: string, fn: (e: unknown) => void) => {
+      listeners.set(type, [...(listeners.get(type) ?? []), fn]);
+    },
+    removeEventListener: (type: string, fn: (e: unknown) => void) => {
+      listeners.set(type, (listeners.get(type) ?? []).filter((f) => f !== fn));
+    },
+    setTimeout: (run: () => void) => later.push(run),
+    requestIdleCallback: (run: () => void) => later.push(run),
+  };
   if (userAgent !== undefined) sandbox.navigator = { userAgent };
   sandbox.window = sandbox;
   createContext(sandbox);
   runInContext(unguarded(configured(() => preHydrationPixelScript())), sandbox);
+  document.readyState = "complete";
+  fire("load");
+  for (const run of later.splice(0)) run();
+  fire("pointerdown");
   const fbq = sandbox.fbq as { queue?: Call[] } | undefined;
   // Array.from twice: the queue and each argument list were built in the vm
   // realm, and assert.deepEqual compares prototypes.
