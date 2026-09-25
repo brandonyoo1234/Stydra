@@ -20,6 +20,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import ts from "typescript";
 
 import { buildTryRequest, forATopic } from "../app/api/try/route";
 import {
@@ -353,6 +354,56 @@ test("a notes-only line that moves degrades the topic prompt, and nothing throws
   for (const phrase of NOTES_ONLY) assert.ok(!moved.text.includes(phrase), `a moved line "${phrase}" survived the swap`);
 });
 
+/**
+ * What a module runs as it loads, read off its syntax tree: every `throw` in
+ * it, the top-level statements it runs, and the functions of its own those
+ * statements call.
+ *
+ * The scan this replaced read the text from `const DEMO_TOPIC =
+ * forATopic(DEMO_SYSTEM);` to the line that takes `.text`. So `if
+ * (DEMO_TOPIC.missing.length) throw …` one line below that, or at the bottom
+ * of the file, or inside a helper the `.text` line calls, passed, and each one
+ * is the crash forATopic stopped being: a throw at load takes down every
+ * press, notes included.
+ *
+ * At load means every top-level statement but a function or type declaration,
+ * plus the body of each function declared here that one of them calls, and so
+ * on through what those call. A function body nobody calls at load, POST's
+ * among them, is not read. An arrow function inside a load statement is read
+ * even though it may not run then, which can only fail this in the safe
+ * direction. Imported modules are not followed.
+ *
+ * @param from read the body of this function instead of the module's load, so
+ *   a test can show the scan finds a throw where there is one.
+ */
+function atLoad(source: string, from?: string): { throws: string[]; called: string[]; statements: string[] } {
+  const file = ts.createSourceFile("route.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const declared = new Map<string, ts.FunctionDeclaration>();
+  for (const s of file.statements) {
+    if (ts.isFunctionDeclaration(s) && s.name) declared.set(s.name.text, s);
+  }
+  const throws: string[] = [];
+  const called: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isThrowStatement(node)) throws.push(node.getText(file).slice(0, 80));
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const fn = declared.get(node.expression.text);
+      if (fn?.body && !called.includes(node.expression.text)) {
+        called.push(node.expression.text);
+        visit(fn.body);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  const roots = from === undefined
+    ? file.statements.filter(
+        (s) => !ts.isFunctionDeclaration(s) && !ts.isImportDeclaration(s) && !ts.isTypeAliasDeclaration(s) && !ts.isInterfaceDeclaration(s),
+      )
+    : [declared.get(from)?.body].filter((b): b is ts.Block => b !== undefined);
+  for (const s of roots) visit(s);
+  return { throws, called, statements: roots.map((s) => s.getText(file)) };
+}
+
 test("nothing in the topic prompt's construction can throw at load, and the notes request never reads it", () => {
   const fn = ROUTE.indexOf("export function forATopic(");
   assert.ok(fn >= 0, "forATopic is no longer an exported function");
@@ -363,9 +414,21 @@ test("nothing in the topic prompt's construction can throw at load, and the note
   const body = ROUTE.slice(open, blockEnd(ROUTE, open));
   assert.match(body, /\breturn \{ text: /, "the scan is not reading forATopic's body");
   assert.doesNotMatch(body, /\bthrow\b/, "forATopic throws again");
-  const load = ROUTE.slice(ROUTE.indexOf("const DEMO_TOPIC = forATopic(DEMO_SYSTEM);"), ROUTE.indexOf("const DEMO_TOPIC_SYSTEM = DEMO_TOPIC.text;"));
-  assert.ok(load.length > 0, "the topic prompt is no longer built from forATopic(DEMO_SYSTEM) at load");
-  assert.doesNotMatch(load, /\bthrow\b/, "the route throws at load when the swap is incomplete");
+  // Everything the module runs as it loads, and not only the lines between
+  // the swap and its `.text`: see `atLoad`.
+  const load = atLoad(src("app/api/try/route.ts"));
+  assert.ok(load.called.includes("forATopic"), "the topic prompt is no longer built from forATopic at load");
+  assert.ok(
+    load.statements.some((s) => s.includes("DEMO_TOPIC.missing")) && load.statements.some((s) => s.startsWith("const DEMO_TOPIC_SYSTEM")),
+    "the scan is not reading the statements that use the swap",
+  );
+  // It reads to the end of the module, past `.text`: the last top-level
+  // constant is after every handler but one.
+  assert.ok(load.statements.some((s) => s.startsWith("const REFUSAL_CODE")), "the scan stopped before the end of the module");
+  assert.deepEqual(load.throws, [], "the route throws at load, which takes the notes demo down with the topic one");
+  // And it does find a throw when there is one to find: POST has one, and
+  // POST is read only when a request calls it.
+  assert.ok(atLoad(src("app/api/try/route.ts"), "POST").throws.length > 0, "the scan finds no throw in POST, so it finds none anywhere");
   // The notes branch is DEMO_SYSTEM as written, whatever the swap did.
   assert.match(ROUTE, new RegExp(String.raw`input\.topic === undefined\s*\?\s*\`\$\{DEMO_SYSTEM\}`));
   assert.equal(all(ROUTE, "DEMO_TOPIC_SYSTEM").length, 2, "the topic prompt is read somewhere other than the topic branch");
