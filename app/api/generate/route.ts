@@ -18,6 +18,8 @@ import {
   TOPIC_NO_COUNTERFACTUALS,
   TOPIC_ON_THE_TOPIC,
   TOPIC_TEXTBOOK_FACTS,
+  TOPIC_TRUE_AS_WORDED,
+  TOPIC_TRUE_IN_STEPS,
   TOPIC_UNCLEAR,
   TOPIC_WHY_AND_HOW,
 } from "@/lib/topic-grounding";
@@ -157,20 +159,34 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * material doesn't contain". Rewriting those would fork the prompt; one
  * sentence of definition doesn't.
  *
+ * A fifth run (2026-09-25) met the alliance myth that /try had met first. On
+ * this paragraph as it stood, 3 of 3 WWI packs had a card on which the
+ * alliances brought the powers in by themselves ("mobilisation by one power
+ * automatically triggered declarations of war by others").
+ * TOPIC_TRUE_AS_WORDED, which had cleared /try's cards, cleared these cards
+ * too (0 of 3), and the myth moved into the study guide instead ("the
+ * alliance system and pre-existing military timetables then drew in the other
+ * great powers"). So TOPIC_TRUE_IN_STEPS holds the steps and concepts to the
+ * same rule, and three packs on both had the myth nowhere. Three is a small
+ * sample, and the two sentences' docblocks have the runs and what they cost.
+ *
  * The sentences live in lib/topic-grounding.ts, because /try's demo takes a
  * topic too and is told the same rules as bullets. Joined here in the order
- * they were written, with single spaces, this is byte for byte the paragraph
- * that used to be a literal on this line.
+ * they were written, with single spaces, this was byte for byte the paragraph
+ * that used to be a literal on this line. The two it has gained since, on
+ * being true as worded, sit straight after the textbook line.
  */
 const TOPIC_GROUNDING = [
   TOPIC_IS_THE_MATERIAL,
   TOPIC_LEVEL,
   TOPIC_ON_THE_TOPIC,
   TOPIC_TEXTBOOK_FACTS,
+  TOPIC_TRUE_AS_WORDED,
+  TOPIC_TRUE_IN_STEPS,
   TOPIC_NO_COUNTERFACTUALS,
   TOPIC_WHY_AND_HOW,
-  // /try's demo has no study steps, so this one sentence is the generate
-  // route's own and the rest are shared with it.
+  // /try's demo has no study steps, so this sentence and TOPIC_TRUE_IN_STEPS
+  // are the generate route's own and the rest are shared with it.
   "If the topic is too broad for one pack, cover its core and say so in the first study step.",
   TOPIC_UNCLEAR,
 ].join(" ");

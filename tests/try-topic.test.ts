@@ -40,6 +40,7 @@ import {
   TOPIC_ON_THE_TOPIC,
   TOPIC_TEXTBOOK_FACTS,
   TOPIC_TRUE_AS_WORDED,
+  TOPIC_TRUE_IN_STEPS,
   TOPIC_UNCLEAR,
   TOPIC_WHY_AND_HOW,
 } from "../lib/topic-grounding";
@@ -138,6 +139,15 @@ test("a topic demo is told a treaty does not act by itself", () => {
   const system = build({ topic: "The causes of World War I", language: "en" }).system[0].text;
   const bullet = system.split("\n").find((line) => line.includes(TOPIC_TEXTBOOK_FACTS));
   assert.ok(bullet?.includes(TOPIC_TRUE_AS_WORDED), "the rule no longer follows the textbook-facts line it tightens");
+  // /api/generate follows it with a line holding its study guide to the rule.
+  // A demo is six cards and no study guide, and its request is still the one
+  // its own live check ran on.
+  for (const language of ["en", "ko", "zh", "si", undefined]) {
+    for (const input of [{ topic: "The causes of World War I", language }, { notes: LECTURE, language }]) {
+      const text = build(input).system[0].text;
+      assert.ok(!text.includes(TOPIC_TRUE_IN_STEPS), `a ${language} demo is told about study steps it does not have`);
+    }
+  }
 });
 
 test("the topic reaches the model in the user turn, labelled, and never in the system block", () => {

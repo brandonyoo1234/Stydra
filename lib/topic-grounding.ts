@@ -14,10 +14,14 @@
  * of them. /api/generate's pack has study steps and /try's has none, so the
  * line about saying so "in the first study step" stays in the generate route.
  *
- * /api/generate's request has to stay byte-identical to what it was when this
- * text lived inside it: a changed byte there is a changed prompt for every
- * paying student. `TOPIC_GROUNDING` joins these in the order they were written
- * with single spaces, which rebuilds the old paragraph exactly.
+ * A changed byte in /api/generate's request is a changed prompt for every
+ * paying student, so a sentence reaches it only with a live check of its own.
+ * `TOPIC_GROUNDING` joins these in the order they were written with single
+ * spaces. When this text moved here that rebuilt the old paragraph exactly.
+ * The two sentences it has gained since sit straight after the textbook line:
+ * TOPIC_TRUE_AS_WORDED, as it does in /try's bullets, and then
+ * TOPIC_TRUE_IN_STEPS, which only the generate route reads. That one is about
+ * study steps too, but it lives here beside the rule it extends.
  */
 
 /**
@@ -58,11 +62,47 @@ export const TOPIC_TEXTBOOK_FACTS = `Use only well-established, textbook-standar
  * what happened rather than for a hedge, because the card quality bar forbids
  * hedging.
  *
- * /try only, for now. /api/generate's topic paragraph is a paying student's
- * prompt and moves only with a live check of its own, so TOPIC_GROUNDING does
- * not read this yet.
+ * /api/generate took it the same day, after a live check of its own: a free
+ * first pack for that topic, sent to the model exactly as the route builds it.
+ * On the old paragraph, 3 of 3 packs had the myth on a card ("mobilisation by
+ * one power automatically triggered declarations of war by others"), and one
+ * made Russia's mobilisation for Serbia a treaty obligation that never
+ * existed. With this sentence 0 of 3 did, and each had a card saying the
+ * alliances were not automatic. It did not leave the pack, though. It moved
+ * into the study guide, which /try does not have (see TOPIC_TRUE_IN_STEPS).
  */
 export const TOPIC_TRUE_AS_WORDED = `Every answer has to be true exactly as worded, to a teacher who knows the exceptions: a claim about a group or a chain of events holds for every member and every step, or it names only the ones it holds for. About the past, say who decided each step and why, because a treaty, an alliance or a system never acts by itself: no answer says one "pulled in", "drew in" or "bound" a country unless that country's own treaty required what it did. Never repeat a popular simplification that good textbooks correct, and write "always", "never", "all" or "automatically" only where no standard account names an exception.`;
+
+/**
+ * TOPIC_TRUE_AS_WORDED's reach, on the route whose pack is more than cards.
+ *
+ * That rule talks about answers, because /try's pack is nothing but cards. An
+ * /api/generate pack also has a study guide and key concepts, and on the rule
+ * alone the myth left the cards and moved into them. All three live WWI packs
+ * had a card saying the alliances were not automatic, and all three still told
+ * the story in a study step or a key concept with the system as the actor
+ * ("the alliance system and pre-existing military timetables then drew in the
+ * other great powers").
+ *
+ * Three more packs on both sentences had the myth nowhere. Their steps named
+ * each decision (the Tsar chose to mobilise, the British cabinet chose to act
+ * over Belgium), and one titled its alliance step "Commitments, Not Automatic
+ * Tripwires". Three is too few to call it gone: 3 of 3 against 0 of 3 is
+ * p = 0.1 (Fisher, two-sided). And each of the three still had a card or a
+ * concept where a timetable, a plan or a declaration did the acting ("military
+ * timetables took over and Belgium had to be invaded").
+ *
+ * The sentence also cost length. Those packs wrote about a fifth more (4,031
+ * to 4,435 output tokens, against 3,241 to 3,610 on the old paragraph) at the
+ * same ~49 tokens a second, so the first card came about seven seconds later:
+ * 44 to 46 s, where the old paragraph gave 35 to 41 s.
+ *
+ * Only /api/generate reads this. /try has no study guide to hold to it, and its
+ * request stays byte for byte what its own live check ran on. It sits here,
+ * beside the rule it extends, rather than in the route with the other
+ * study-step line, so the two are read and changed together.
+ */
+export const TOPIC_TRUE_IN_STEPS = `The study guide and the key concepts are held to that as strictly as the cards: where a study step tells how one event led to the next, it names who decided, and never makes an alliance, a system or a timetable the one that acted.`;
 
 /** No alternative history, however the card is worded. */
 export const TOPIC_NO_COUNTERFACTUALS = `No niche claims, no "latest research", and no "what would have happened if" card, however it is worded, because nobody can mark its answer: a "what happens if" or "predict" card asks only for a consequence a standard textbook states outright. In a science that is a result (block this step and that one stops); about the past it is what an event did lead to, so the card names the event and asks what followed, and never asks how the past would have gone otherwise: no question about the past says "would have", "might have" or "had not".`;

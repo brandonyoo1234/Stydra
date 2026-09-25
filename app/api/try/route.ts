@@ -110,13 +110,16 @@ const NOTES_ONLY_LINES = [
 /**
  * What a topic press is told in their place: /api/generate's topic rules, read
  * from lib/topic-grounding.ts so the two routes cannot drift apart on them.
- * Every sentence but one is shared. /api/generate names a broad topic's core
- * "in the first study step", and a demo has no study steps, so the last bullet
- * says it for six cards.
+ * Every sentence but two is shared, and both of those are about study steps,
+ * which a demo does not have. /api/generate names a broad topic's core "in the
+ * first study step", so the last bullet here says it for six cards.
  *
- * One rule is here and not in /api/generate yet: TOPIC_TRUE_AS_WORDED, after
- * the demo's first live World War I pack opened on the alliance myth. Its
- * docblock says why the paying route has not taken it.
+ * TOPIC_TRUE_AS_WORDED rides the textbook-facts bullet. It came here first,
+ * after the demo's first live World War I pack opened on the alliance myth,
+ * and /api/generate took it after a live check of its own. That pack has a
+ * study guide as well, and the myth moved into it, so the paying route also
+ * reads TOPIC_TRUE_IN_STEPS. A demo is cards only and does not. Their
+ * docblocks have the runs on both routes.
  *
  * The first bullet also says what "the material" means from here on. That is
  * what keeps the lines around this block true without rewriting them: "the

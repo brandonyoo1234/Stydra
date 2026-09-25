@@ -33,6 +33,7 @@ import type { AddressInfo } from "node:net";
 
 import { POST, buildGenerateRequest } from "../app/api/generate/route";
 import { TOPIC_MAX_CHARS, TOPIC_MIN_CHARS, topicFits } from "../lib/notes-limits";
+import { TOPIC_TEXTBOOK_FACTS, TOPIC_TRUE_AS_WORDED, TOPIC_TRUE_IN_STEPS } from "../lib/topic-grounding";
 import { blockEnd, closeParen, guardsAt, src, tag } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
 
@@ -137,6 +138,77 @@ test("exactly one paragraph of the guidance differs between the two", () => {
   const [i] = differing;
   assert.ok(fromNotes[i].includes(GROUNDING), "the paragraph swapped out is not the grounding one");
   assert.ok(fromTopic[i].includes("The student has no notes"), "the paragraph swapped in is not the topic one");
+});
+
+/**
+ * The alliance myth, on the route students pay for.
+ *
+ * /try's first live World War I demo opened on the classroom myth — the blocs
+ * meant a war between two members "automatically pulled in the others through
+ * treaty obligations" — and the sentence that stopped it there is
+ * TOPIC_TRUE_AS_WORDED. A topic pack from /upload or onboarding is built from
+ * the same few words under the same textbook line, so it is told the same
+ * thing in the same place: straight after that line, which it tightens. Its
+ * pack also has a study guide, and on the rule alone the myth moved there, so
+ * TOPIC_TRUE_IN_STEPS follows it and holds the steps to it. The docblocks
+ * above the two sentences have the live runs on both routes.
+ *
+ * A notes pack is held to the student's own notes, which are its source of
+ * truth; telling it to correct them against "standard accounts" would be a
+ * second rule fighting the first.
+ */
+test("a topic pack is told a treaty does not act by itself, and a notes pack is not", () => {
+  assert.ok(TOPIC_TRUE_AS_WORDED.includes("say who decided each step"), "the rule lost the sentence that stopped the alliance myth");
+  for (const plan of ["free", "pro", "max", null] as const) {
+    for (const language of ["en", "zh", "ko", "si", undefined]) {
+      for (const firstPack of [true, false]) {
+        for (const stream of [true, false]) {
+          const input = { plan, language, firstPack, stream };
+          const topic = build({ ...input, topic: "The causes of World War I" }).system[0].text;
+          assert.ok(
+            topic.includes(`${TOPIC_TEXTBOOK_FACTS} ${TOPIC_TRUE_AS_WORDED}`),
+            `a ${plan}/${language}/${firstPack}/${stream} topic pack no longer hears the rule straight after the textbook line it tightens`,
+          );
+          assert.ok(
+            topic.includes(`${TOPIC_TRUE_AS_WORDED} ${TOPIC_TRUE_IN_STEPS}`),
+            `a ${plan}/${language}/${firstPack}/${stream} topic pack's study guide is no longer held to the rule, straight after it`,
+          );
+          assert.equal(topic.split(TOPIC_TRUE_AS_WORDED).length, 2, `a ${plan}/${language} topic pack hears the rule more than once`);
+          assert.equal(topic.split(TOPIC_TRUE_IN_STEPS).length, 2, `a ${plan}/${language} topic pack hears the study-step line more than once`);
+
+          const notes = build({ ...input, notes: NOTES }).system[0].text;
+          assert.ok(!notes.includes(TOPIC_TRUE_AS_WORDED), `the topic pack's treaty rule reached a ${plan}/${language}/${firstPack}/${stream} notes pack`);
+          assert.ok(!notes.includes("say who decided each step"), `part of the treaty rule reached a ${plan}/${language} notes pack`);
+          assert.ok(!notes.includes(TOPIC_TRUE_IN_STEPS), `the topic pack's study-step line reached a ${plan}/${language}/${firstPack}/${stream} notes pack`);
+          assert.ok(!notes.includes("names who decided"), `part of the study-step line reached a ${plan}/${language} notes pack`);
+        }
+      }
+    }
+  }
+});
+
+test("the treaty rule is inside the one paragraph a topic pack swaps in, and nowhere else", () => {
+  // The route's cut drops TEACHING_GUIDANCE's last paragraph and puts
+  // TOPIC_GROUNDING in its place. The rule has to ride inside that paragraph:
+  // a paragraph of its own would be a second difference the grounding swap
+  // says nothing about, and a rule anywhere above the cut is in the notes
+  // prompt too.
+  for (const language of ["en", "ko"]) {
+    for (const stream of [true, false]) {
+      const fromNotes = build({ ...COMMON, notes: NOTES, language, stream }).system[0].text.split("\n\n");
+      const fromTopic = build({ ...COMMON, topic: TOPIC, language, stream }).system[0].text.split("\n\n");
+      assert.equal(fromTopic.length, fromNotes.length, `${language}/${stream}: the topic prompt gained or lost a paragraph instead of swapping one`);
+      const differing = fromNotes.map((p, i) => i).filter((i) => fromNotes[i] !== fromTopic[i]);
+      assert.equal(differing.length, 1, `${language}/${stream}: paragraphs ${differing.join(", ")} differ — expected only the grounding one`);
+      const [i] = differing;
+      assert.ok(fromNotes[i].includes(GROUNDING), `${language}/${stream}: the paragraph swapped out is not the grounding one`);
+      for (const [name, rule] of [["treaty rule", TOPIC_TRUE_AS_WORDED], ["study-step line", TOPIC_TRUE_IN_STEPS]] as const) {
+        assert.ok(fromTopic[i].includes(rule), `${language}/${stream}: the ${name} is not in the paragraph swapped in`);
+        const holding = fromTopic.filter((p) => p.includes(rule));
+        assert.equal(holding.length, 1, `${language}/${stream}: the ${name} is in ${holding.length} paragraphs`);
+      }
+    }
+  }
 });
 
 test("the system block is one cache entry per kind of pack, not one per topic", () => {
