@@ -982,6 +982,7 @@ const ja: Dictionary = {
     anchor: "Pro なら学習パックが無制限、1パック{cards}枚のカードに、月間上限のない AI チューター——テキストはどこでも、リアルタイム音声は Safari か Chrome で。月 {price}。家庭教師1時間分より安く済みます。",
     trustShort: "初回のお支払いは7日以内なら返金。解約はいつでも「設定 → 請求を管理」から、または Lemon Squeezy 経由で。",
     paymentTrust: "支払いは Lemon Squeezy が安全に処理します——カード番号が当社に見えることはありません。税額は決済時に計算されます。{terms} · {privacy}",
+    fairUseNote: "無制限のプランには公正利用の上限があります。",
     firstMonth: "初月 {first}——{percent}% オフ、お支払い時に自動で適用されます。",
     discountLine: "初月は {percent}% オフ——お支払い時に自動で適用されます。",
     discountThen: "初月は {percent}% オフ——お支払い時に自動で適用されます。以降は月 {price}。",

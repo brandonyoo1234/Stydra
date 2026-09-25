@@ -980,6 +980,7 @@ const zh: Dictionary = {
     anchor: "Pro 提供无限学习包，每包 {cards} 张卡片，以及不限次数的 AI 导师——文字随处可用，实时语音需 Safari 或 Chrome。每月 {price}，比请家教一小时还便宜。",
     trustShort: "首次付款 7 天内可退款。随时可在「设置 → 管理账单」里或通过 Lemon Squeezy 取消。",
     paymentTrust: "付款由 Lemon Squeezy 安全处理——我们永远看不到你的卡号。税费在结账时计算。{terms} · {privacy}",
+    fairUseNote: "无限方案受合理使用额度约束。",
     firstMonth: "首月 {first}——立减 {percent}%，结账时自动应用。",
     discountLine: "首月立减 {percent}%——结账时自动应用。",
     discountThen: "首月立减 {percent}%——结账时自动应用。之后每月 {price}。",

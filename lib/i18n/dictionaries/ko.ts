@@ -1103,6 +1103,7 @@ const ko: Dictionary = {
     anchor: "Pro는 학습 팩 무제한, 팩당 플래시카드 {cards}장, 그리고 월 한도 없는 AI 튜터 — 텍스트는 어디서나, 실시간 음성은 Safari 또는 Chrome에서. 월 {price}, 과외 한 시간보다 저렴합니다.",
     trustShort: "첫 결제는 7일 이내 환불. 해지는 언제든 “설정 → 결제 관리”에서 또는 Lemon Squeezy를 통해.",
     paymentTrust: "결제는 Lemon Squeezy가 안전하게 처리하며, 저희는 카드 번호를 전혀 볼 수 없습니다. 세금은 결제 시 계산됩니다. {terms} · {privacy}",
+    fairUseNote: "무제한 플랜에는 공정 사용 한도가 적용됩니다.",
     firstMonth: "첫 달 {first} — {percent}% 할인, 결제 시 자동으로 적용됩니다.",
     discountLine: "첫 달 {percent}% 할인 — 결제 시 자동으로 적용됩니다.",
     discountThen: "첫 달 {percent}% 할인 — 결제 시 자동으로 적용됩니다. 이후 월 {price}.",

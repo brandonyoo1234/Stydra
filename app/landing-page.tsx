@@ -1066,6 +1066,19 @@ export default function Home() {
               </div>
             ))}
           </div>
+          {/* The cards sell "Unlimited"; this is the line that says what bounds
+              it, linked to the paragraph in /terms that does. Same line, same
+              key, same 44px row as /upgrade's —
+              tests/unlimited-discloses-fair-use.test.ts. */}
+          <p className="mt-4">
+            <Link
+              href="/terms#fair-use"
+              className="inline-flex min-h-11 items-center text-xs underline underline-offset-4"
+              style={{ color: S.muted }}
+            >
+              {t("upgrade.fairUseNote")}
+            </Link>
+          </p>
           <p className="mt-10 flex max-w-[var(--measure)] items-start gap-2.5 text-sm leading-relaxed" style={{ color: S.muted }}>
             <Icon name="shield" aria-hidden size={16} className="mt-0.5 shrink-0" color="var(--primary)" />
             <span>

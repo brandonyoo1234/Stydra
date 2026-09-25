@@ -1014,6 +1014,7 @@ const fr: Dictionary = {
     anchor: "Pro, c’est des packs d’étude illimités, {cards} cartes chacun, plus un tuteur IA sans limite mensuelle — par écrit partout, en voix en direct sur Safari ou Chrome. {price} par mois, moins qu’une heure avec un professeur particulier.",
     trustShort: "Remboursement du premier paiement sous 7 jours. Annulez quand vous voulez dans « Paramètres → Gérer la facturation » ou via Lemon Squeezy.",
     paymentTrust: "Les paiements sont traités en toute sécurité par Lemon Squeezy — nous ne voyons jamais votre numéro de carte. Les taxes sont calculées au moment du paiement. {terms} · {privacy}",
+    fairUseNote: "Les plans illimités sont soumis à un usage raisonnable.",
     firstMonth: "Premier mois à {first} — -{percent} %, appliqué automatiquement au paiement.",
     discountLine: "Premier mois : -{percent} % — appliqué automatiquement au paiement.",
     discountThen: "Premier mois : -{percent} % — appliqué automatiquement au paiement. Ensuite {price} par mois.",

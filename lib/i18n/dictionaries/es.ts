@@ -1014,6 +1014,7 @@ const es: Dictionary = {
     anchor: "Pro son packs de estudio ilimitados, {cards} tarjetas cada uno, más un tutor con IA sin límite mensual — por texto en cualquier navegador, por voz en directo en Safari o Chrome. {price} al mes, menos que una hora con un profesor particular.",
     trustShort: "Devolución del primer pago dentro de los 7 días. Cancela cuando quieras en «Ajustes → Gestionar facturación» o a través de Lemon Squeezy.",
     paymentTrust: "Los pagos los gestiona de forma segura Lemon Squeezy — nunca vemos el número de tu tarjeta. Los impuestos se calculan al finalizar la compra. {terms} · {privacy}",
+    fairUseNote: "Los planes ilimitados están sujetos a un uso razonable.",
     firstMonth: "Primer mes {first} — un {percent}% de descuento, aplicado automáticamente al pagar.",
     discountLine: "Primer mes con un {percent}% de descuento — se aplica automáticamente al pagar.",
     discountThen: "Primer mes con un {percent}% de descuento — se aplica automáticamente al pagar. Después, {price} al mes.",

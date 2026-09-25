@@ -676,6 +676,20 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               locale={locale}
             />
           </div>
+          {/* The cards sell "Unlimited"; this line says what bounds it, and
+              links the terms paragraph that does. Same key and 44px row as
+              /upgrade and the English landing —
+              tests/unlimited-discloses-fair-use.test.ts. */}
+          <p className="mt-4">
+            <LangLink
+              href="/terms#fair-use"
+              locale={locale}
+              className="inline-flex min-h-11 items-center text-xs underline underline-offset-4"
+              style={{ color: S.muted }}
+            >
+              {translate(locale, "upgrade.fairUseNote")}
+            </LangLink>
+          </p>
         </Band>
 
         <Band eyebrow={L.faq.eyebrow} title={L.faq.title}>

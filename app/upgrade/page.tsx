@@ -678,6 +678,22 @@ export default function UpgradePage() {
           )}
         </div>
 
+        {/* The cards above sell packs, tutoring and more as "Unlimited", and
+            nothing on this page said what bounds it: the fair-use paragraph
+            was in /terms with no link to it. One line, the whole sentence as the link, same tab —
+            it is our own page, not a checkout. `min-h-11` makes the row the
+            44px target; the text stays text-xs and centred in it.
+            tests/unlimited-discloses-fair-use.test.ts. */}
+        <p className="mt-4 text-center sm:mt-6">
+          <Link
+            href="/terms#fair-use"
+            className="inline-flex min-h-11 items-center text-xs underline underline-offset-4"
+            style={{ color: S.muted }}
+          >
+            {t("upgrade.fairUseNote")}
+          </Link>
+        </p>
+
         {/* The two questions a payment screen is actually holding, in the words
             the landing page already answers them with. This page carried none:
             three cards, an anchor line and two objection lines per button, and

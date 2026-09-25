@@ -1329,6 +1329,13 @@ const en = {
     anchor: "Pro is unlimited study packs, {cards} flashcards each, plus an AI tutor with no monthly cap — text anywhere, live voice in Safari or Chrome. {price} a month, less than one hour with a tutor.",
     trustShort: "7-day refund on your first payment. Cancel any time in Settings → Manage billing, or through Lemon Squeezy.",
     paymentTrust: "Payments are handled securely by Lemon Squeezy — we never see your card number. Taxes are calculated at checkout. {terms} · {privacy}",
+    // One line under the plan cards on /upgrade and on both landing pricing
+    // sections, linking to /terms#fair-use. Every card there says "Unlimited",
+    // and the terms paragraph that bounds it was a page away with nothing
+    // pointing at it. Each locale reuses its own words for "unlimited" (the
+    // Pro card's) and "fair use" (errors.rateMonth, the refusal a student
+    // would actually meet), so the note and the limit share one name.
+    fairUseNote: "Unlimited plans are subject to fair use.",
     // Two sentences about one discount, because two surfaces know different
     // amounts. `discountLine` names only the percentage: components/CheckoutTrust.tsx
     // sits under every wall, nudge and prompt, where the plan being sold is not

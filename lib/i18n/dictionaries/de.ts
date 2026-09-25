@@ -1013,6 +1013,7 @@ const de: Dictionary = {
     anchor: "Pro heißt unbegrenzte Lernpakete, je {cards} Karteikarten, dazu ein KI-Tutor ohne Monatslimit — per Text überall, per Live-Stimme in Safari oder Chrome. {price} im Monat, weniger als eine Stunde Nachhilfe.",
     trustShort: "Erstattung der ersten Zahlung innerhalb von 7 Tagen. Kündigen kannst du jederzeit unter „Einstellungen → Abrechnung verwalten“ oder über Lemon Squeezy.",
     paymentTrust: "Zahlungen wickelt Lemon Squeezy sicher ab — wir sehen deine Kartennummer nie. Steuern werden beim Bezahlen berechnet. {terms} · {privacy}",
+    fairUseNote: "Unbegrenzte Pläne unterliegen einem Fair-Use-Limit.",
     firstMonth: "Erster Monat {first} — {percent} % Rabatt, wird beim Bezahlen automatisch angewendet.",
     discountLine: "Erster Monat {percent} % Rabatt — wird beim Bezahlen automatisch angewendet.",
     discountThen: "Erster Monat {percent} % Rabatt — wird beim Bezahlen automatisch angewendet. Danach {price} im Monat.",
