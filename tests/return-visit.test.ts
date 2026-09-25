@@ -211,5 +211,19 @@ test("the wrapper reads the query before it awaits the session", () => {
   const call = code.indexOf("trackReturnVisit(");
   assert.ok(read !== -1 && session !== -1 && call !== -1, "the return-visit wiring moved");
   assert.ok(read < session, "the query is read after the session is asked for, so it may be gone");
-  assert.ok(session < call, "the return is reported before there is a user to report it for");
+  // PREMISE CHANGED (w22): the report sits in lib/shell-session's
+  // signedInSettle now, in the half that runs once per account, so that the
+  // listener's TOKEN_REFRESHED reports a return too. It is written above the
+  // read but runs only from `settle.in`, which is handed a user. So what is
+  // checked is that the report is in that half, after the query is read, and
+  // that nothing enters the settle before the session is asked for.
+  const settle = code.indexOf("signedInSettle<");
+  const once = code.indexOf("(user, client) => {", settle);
+  const signedOut = code.indexOf("const settleSignedOut");
+  assert.ok(settle !== -1 && once !== -1 && signedOut !== -1, "the signed-in settle moved");
+  assert.ok(read < settle, "the settle that reports the return is made before the query is read");
+  assert.ok(once < call && call < signedOut,
+    "the return is reported from somewhere other than the settle's once-per-account half");
+  const entered = code.indexOf("settle.in(");
+  assert.ok(entered > session, "the return is reported before there is a user to report it for");
 });

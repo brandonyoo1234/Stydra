@@ -101,12 +101,16 @@ type NamedError = { name?: string } | null | undefined;
  * "We couldn't tell whether you're signed in" — a dropped connection or a
  * timeout, not an answer.
  *
- * The gate asks `getSession()`, which reads storage and never fails this way,
- * so a screen whose own `getUser()` failed is a screen the gate is perfectly
- * happy to leave mounted. Returning from the loader there with `loading` still
- * true leaves it on its spinner for good, with nothing to press: the failure
- * this app has now shipped four times. See app/dashboard/page.tsx, which was
- * the first screen to tell the two apart.
+ * The gate asks `getSession()`, which reads storage, and fails this way too
+ * when the stored token has expired: it refreshes the token, and a refresh the
+ * connection or the platform failed comes back as an `AuthRetryableFetchError`
+ * with the session still stored (lib/refresh-fetch.ts makes a 500 one of
+ * those). The shell reads that as "don't know", not "out"
+ * (lib/shell-session.ts), so a screen whose own `getUser()` failed is a screen
+ * the gate leaves mounted either way. Returning from the loader there with
+ * `loading` still true leaves it on its spinner for good, with nothing to
+ * press: the failure this app has now shipped four times. See
+ * app/dashboard/page.tsx, which was the first screen to tell the two apart.
  */
 export function isSessionOutage(error: NamedError): boolean {
   return Boolean(error) && error?.name !== NO_SESSION;

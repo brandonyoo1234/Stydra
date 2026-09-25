@@ -29,6 +29,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { cachedWhileItWorks } from "../lib/supabase-lazy";
+import { authEventVerdict } from "../lib/shell-session";
 import { withoutComments } from "./strip-comments";
 import { block, src } from "./source-scan";
 
@@ -133,12 +134,27 @@ test("the shell's session check has somewhere to land that is not a sign-out", (
     /if \(verdict === null\) \{\s*console\.error\("\[shell\] couldn't check the session:", error\);\s*asked = false;\s*\}/,
     "a read with no answer has to leave the gate unverified and the read re-armed");
   // Only a verdict verifies.
-  assert.equal(read.match(/setVerified\(true\)/g)?.length, 2,
+  //
+  // PREMISE CHANGED (w22): a verdict of "in" used to verify here, beside its
+  // own setAuth("in"). It goes through lib/shell-session's signedInSettle now,
+  // which the listener's TOKEN_REFRESHED reaches too, and that settle's
+  // every-time half is where it verifies. So one here for "out", one in the
+  // settle for "in", and none anywhere else.
+  assert.equal(read.match(/setVerified\(true\)/g)?.length, 1,
     "`verified` is set by an answer, one per answer");
   assert.match(read, /else if \(verdict === "out"\) \{\s*setVerified\(true\);\s*settleSignedOut\(\);/,
     "the one path to a verified `out` is a verdict of `out`");
-  assert.doesNotMatch(code.slice(0, chain.index).slice(-4000), /setVerified\(true\)/,
-    "nothing on the way into the read may verify on its own");
+  assert.match(read, /else if \(client && user\) \{\s*settle\.in\(user, client\);\s*\}/,
+    "a verdict of `in` has to settle through the signed-in settle, which is what verifies it");
+  const settleDef = /signedInSettle<[^(]*>\(\s*\(user\) => \{\s*setVerified\(true\);/.exec(code);
+  assert.ok(settleDef, "the signed-in settle's every-time half has to verify, first thing");
+  assert.equal(code.match(/setVerified\(true\)/g)?.length, 2,
+    "`verified` is set somewhere other than the two answers");
+  assert.doesNotMatch(
+    code.slice(0, chain.index).slice(-4000).replace(settleDef[0], ""),
+    /setVerified\(true\)/,
+    "nothing on the way into the read may verify on its own",
+  );
 });
 
 test("the shell's listener doesn't take INITIAL_SESSION as a sign-out", () => {
@@ -151,8 +167,17 @@ test("the shell's listener doesn't take INITIAL_SESSION as a sign-out", () => {
   const listener = /client\.auth\.onAuthStateChange\(\(event, session\) => \{/.exec(code);
   assert.ok(listener, "the shell's listener moved — this test is about it");
   const body = code.slice(listener.index, listener.index + 400);
-  assert.match(body, /^[^]*?\{\s*if \(event === "INITIAL_SESSION"\) return;\s*setAuth\(/,
+  // PREMISE CHANGED (w22): the listener used to test the event's name itself.
+  // It asks lib/shell-session's authEventVerdict now, and returns on a null,
+  // so the skip is checked in two halves: that is still the listener's first
+  // move, and INITIAL_SESSION is what answers null, with a session or without.
+  assert.match(body,
+    /^[^]*?\{\s*const verdict = authEventVerdict\(event, Boolean\(session\?\.user\)\);\s*if \(verdict === null\) return;/,
     "the first thing the listener does has to be skipping the event the read already answered");
+  assert.equal(authEventVerdict("INITIAL_SESSION", false), null,
+    "INITIAL_SESSION with no session reads as a sign-out");
+  assert.equal(authEventVerdict("INITIAL_SESSION", true), null,
+    "INITIAL_SESSION settles what the read already settled");
   // One listener for the wrapper's life, however many times the read runs.
   assert.match(code, /if \(client && !listening\) \{\s*listening = true;/,
     "a read that runs again must not attach a second listener nothing unsubscribes");

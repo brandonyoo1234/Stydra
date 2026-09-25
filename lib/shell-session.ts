@@ -23,14 +23,20 @@ import type { AuthHint } from "@/lib/auth-hint";
  *  - a chunk that never arrived, or an SDK that threw.
  *
  * One of those failures does still carry an answer. When the auth server
- * refuses a refresh with a status supabase-js won't retry (a 500 included),
- * the SDK deletes the stored session itself before it reports the error. A
- * token that was stored when the read began and is gone when it ends is a
- * session that ended, and the student has nothing left to be signed in with.
+ * refuses a refresh with a status supabase-js won't retry, which is a 4xx, the
+ * SDK deletes the stored session itself before it reports the error. A token
+ * that was stored when the read began and is gone when it ends is a session
+ * that ended, and the student has nothing left to be signed in with.
  * So the stored token is read on both sides of the read. A token that was
  * never there proves nothing: when localStorage won't take a write, supabase-js
  * keeps a live session in memory, and the hint says "out" for as long as that
  * tab is open.
+ *
+ * A 500 used to be one of those refusals, though it is the server failing, not
+ * refusing: supabase-js deleted the session on it and the shell sent the
+ * student to /auth. The browser client's fetch (lib/refresh-fetch.ts) now shows
+ * the SDK a 5xx from a refresh as a 503, which it retries with the session
+ * kept, so a 500 is a don't-know like the 502 above.
  */
 export type SessionVerdict = "in" | "out" | null;
 
@@ -95,4 +101,55 @@ export async function readShellSession<Client extends SessionReader>(
   } catch (error) {
     return { verdict: sessionVerdict(null, before, stored()), user: null, client, error };
   }
+}
+
+/**
+ * What an event from supabase-js's `onAuthStateChange` tells the shell, which
+ * has already asked for itself.
+ *
+ * INITIAL_SESSION answers the question the shell's own read asked, and when
+ * that read failed supabase-js emits it with no session at all, which is the
+ * same don't-know dressed as "out". Every other event is an answer: a session
+ * (SIGNED_IN, TOKEN_REFRESHED, USER_UPDATED) is "in", and none (SIGNED_OUT) is
+ * "out".
+ */
+export function authEventVerdict(event: string, hasUser: boolean): SessionVerdict {
+  if (event === "INITIAL_SESSION") return null;
+  return hasUser ? "in" : "out";
+}
+
+/**
+ * The shell's signed-in settle, which it reaches two ways and has to reach the
+ * same way both times.
+ *
+ * The first is its own session read. The second is supabase-js answering later
+ * what that read couldn't: after a refresh the platform failed, the SDK keeps
+ * retrying, and TOKEN_REFRESHED is the answer. That second way used to set the
+ * student as signed in and stop there: the nav came back, but the shell never
+ * read the plan, which is what gives a subscriber their chrome, and never
+ * counted the return visit, on exactly the day a student came back through a
+ * bad connection. Measured on /dashboard with a refresh that answered 503 for
+ * 75 seconds and then 200: the nav at 79 s, and no return mark at all.
+ *
+ * `every` runs on each answer that says "in": it is the state that says so.
+ * `once` runs the first time an account is settled, and again only for a
+ * different account or after `out`: the plan read and the return visit, which
+ * an hourly TOKEN_REFRESHED must not repeat.
+ */
+export function signedInSettle<Extra>(
+  every: (user: ShellUser) => void,
+  once: (user: ShellUser, extra: Extra) => void,
+) {
+  let settledFor: string | null = null;
+  return {
+    in(user: ShellUser, extra: Extra): void {
+      every(user);
+      if (settledFor === user.id) return;
+      settledFor = user.id;
+      once(user, extra);
+    },
+    out(): void {
+      settledFor = null;
+    },
+  };
 }

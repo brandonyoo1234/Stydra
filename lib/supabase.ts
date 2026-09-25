@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
+import { keepSessionThroughServerErrors } from "@/lib/refresh-fetch";
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabasePublishableKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
@@ -19,8 +21,15 @@ const supabasePublishableKey =
  *
  * Server routes are a different matter: they use the service-role key and must
  * keep constructing their own client per request.
+ *
+ * Its fetch is lib/refresh-fetch.ts's, which shows the SDK a token refresh the
+ * auth server failed with a 500 as a 503. supabase-js deletes the stored
+ * session on a failed refresh unless the status is one it retries, so without
+ * it one 500 from the auth server signed the student out.
  */
-export const supabase = createClient(supabaseUrl, supabasePublishableKey);
+export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
+  global: { fetch: keepSessionThroughServerErrors() },
+});
 
 /**
  * Returns Authorization headers for authenticated API route calls.

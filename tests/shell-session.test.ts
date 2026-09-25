@@ -23,7 +23,8 @@
  *    server refusing the token;
  *  - the one failure that is an answer is the SDK deleting the stored session
  *    during the read, which it does when a refresh fails in a way it won't
- *    retry;
+ *    retry. A 4xx is that. A 5xx is not any more: lib/refresh-fetch.ts shows
+ *    the SDK a 503 for one, which it retries;
  *  - everything else is null, and null moves nobody.
  *
  * The refusals and deletions below come from a real supabase-js client talking
@@ -39,6 +40,7 @@ import type { AddressInfo } from "node:net";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { authHintFromKeys, type AuthHint } from "../lib/auth-hint";
+import { keepSessionThroughServerErrors } from "../lib/refresh-fetch";
 import { readShellSession, sessionVerdict, type SessionReader } from "../lib/shell-session";
 
 /* ------------------------------------------------------------ the verdict */
@@ -77,6 +79,8 @@ type Refresh =
   | { status: number; body: "gotrue" | "html" };
 
 let refresh: Refresh = { status: 200 };
+/** Answers used, in order, before `refresh`: a failure that then clears. */
+let refreshFirst: Refresh[] = [];
 let tokenCalls = 0;
 let server: Server;
 let origin = "";
@@ -96,7 +100,7 @@ before(async () => {
       return void res.end();
     }
     tokenCalls++;
-    const r = refresh;
+    const r = refreshFirst.shift() ?? refresh;
     if (r.status === 200) {
       res.writeHead(200, { "Content-Type": "application/json" });
       return void res.end(JSON.stringify({
@@ -134,11 +138,17 @@ function session(expired: boolean) {
   };
 }
 
-/** A browser client and the storage it writes, which the hint reads. */
-function browser(stored: "none" | "valid" | "expired") {
+/**
+ * A browser client and the storage it writes, which the hint reads.
+ *
+ * Built the way lib/supabase.ts builds the app's, with its fetch, unless
+ * `sdkAlone` asks for supabase-js as it ships.
+ */
+function browser(stored: "none" | "valid" | "expired", { sdkAlone = false } = {}) {
   const store = new Map<string, string>();
   if (stored !== "none") store.set(KEY, JSON.stringify(session(stored === "expired")));
   const client: SupabaseClient = createClient(origin, "anon-key", {
+    ...(sdkAlone ? {} : { global: { fetch: keepSessionThroughServerErrors() } }),
     auth: {
       storageKey: KEY,
       storage: {
@@ -180,8 +190,6 @@ test("an expired session that refreshes reads as in", async () => {
 for (const [label, answer, status] of [
   ["refuses the refresh token (400)", { status: 400, body: "gotrue" }, 400],
   ["refuses it with a 401", { status: 401, body: "gotrue" }, 401],
-  ["fails the refresh with a 500", { status: 500, body: "gotrue" }, 500],
-  ["answers the refresh with a proxy's HTML page", { status: 500, body: "html" }, undefined],
   ["rate-limits the refresh (429)", { status: 429, body: "gotrue" }, 429],
 ] as const) {
   test(`an expired session whose auth server ${label} reads as out`, async (t) => {
@@ -198,12 +206,52 @@ for (const [label, answer, status] of [
     assert.equal(r.verdict, "out",
       "the session this browser held is gone, and there is nothing left to be signed in with");
     assert.equal(r.user, null);
-    if (status !== undefined) {
-      const { error } = await browser("expired").client.auth.getSession();
-      assert.equal(error?.status, status, "the stand-in answered with something else");
-    }
+    const { error } = await browser("expired").client.auth.getSession();
+    assert.equal(error?.status, status, "the stand-in answered with something else");
+    refresh = { status: 200 };
   });
 }
+
+/*
+ * PREMISE CHANGED (w22). These two rows used to sit in the table above: a 500
+ * on a refresh read as "out", because supabase-js deletes the session on any
+ * refresh failure it won't retry and a 500 is one of those. But a 500 is the
+ * server failing, not the server refusing the token, and in a browser it sent a
+ * signed-in student to /auth with their session deleted. lib/refresh-fetch.ts
+ * now shows the SDK a 503 for it, which it retries, so the student stays signed
+ * in and the retry that works lets them back in.
+ */
+for (const [label, answer] of [
+  ["fails the refresh with a 500", { status: 500, body: "gotrue" }],
+  ["answers the refresh with a proxy's HTML 500", { status: 500, body: "html" }],
+  ["answers the refresh with a 501", { status: 501, body: "gotrue" }],
+] as const) {
+  test(`an expired session whose auth server ${label} is retried, and reads as in when the retry works`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    refresh = { status: 200 };
+    refreshFirst = [answer];
+    tokenCalls = 0;
+    const b = browser("expired");
+    const r = await readShellSession(async () => b.client, b.hint);
+    assert.equal(tokenCalls, 2, "the SDK asked again after the 5xx");
+    assert.equal(b.store.has(KEY), true, "the session is still stored");
+    assert.equal(r.verdict, "in");
+    assert.equal(r.user?.id, USER.id);
+  });
+}
+
+test("the SDK on its own still deletes the session on a 500, which is why the app's fetch exists", async (t) => {
+  t.mock.method(console, "error", () => {});
+  refresh = { status: 200 };
+  refreshFirst = [{ status: 500, body: "gotrue" }];
+  tokenCalls = 0;
+  const b = browser("expired", { sdkAlone: true });
+  const r = await readShellSession(async () => b.client, b.hint);
+  assert.equal(tokenCalls, 1, "supabase-js as it ships does not retry a 500");
+  assert.equal(b.store.has(KEY), false, "and deletes the session before it reports");
+  assert.equal(r.verdict, "out");
+  refreshFirst = [];
+});
 
 /* ------------------------------------------- the failures the SDK retries */
 

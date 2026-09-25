@@ -53,14 +53,25 @@ test("the bar asks fifthTab, and the account's ownership is reset with its plan"
   // Every place the shell settles on signed-out puts the plan back to free,
   // and each has to forget the last account's pack as well — otherwise the
   // next account to sign in on this tab inherits the crown.
-  const resets = s.split('setPlan("free")').length - 1;
-  assert.ok(resets >= 2, `expected the shell's signed-out resets, found ${resets}`);
-  for (const reset of ["setBuiltPack(null)", "builtPackFor.current = null"]) {
+  //
+  // PREMISE CHANGED (w22): this counted two resets, because the auth listener
+  // wrote its own beside settleSignedOut. The listener calls settleSignedOut
+  // now, so there is one, and the check is that every way to "out" goes
+  // through it: the one settle holds all four writes, none of them is written
+  // anywhere else, and nothing sets auth from an expression that could be
+  // "out" without them.
+  const at = s.indexOf("const settleSignedOut = () => {");
+  assert.notEqual(at, -1, "the shell's signed-out settle moved");
+  const settle = s.slice(at, s.indexOf("};", at));
+  for (const reset of ['setAuth("out")', 'setPlan("free")', "setBuiltPack(null)", "builtPackFor.current = null"]) {
+    assert.ok(settle.includes(reset), `the signed-out settle no longer does ${reset}`);
     assert.equal(
-      s.split(reset).length - 1, resets,
-      `a signed-out reset puts the plan back to free and leaves the last account's pack standing (${reset})`,
+      s.split(reset).length - 1, 1,
+      `${reset} is written outside the one signed-out settle, and a second reset is one that can forget the pack`,
     );
   }
+  assert.doesNotMatch(s, /setAuth\([^"]/,
+    "the shell sets auth from an expression, which can be \"out\" without the reset");
 });
 
 test("the crown's read runs again on navigation, so the first pack brings it back", () => {

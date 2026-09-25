@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { addressCarriesSignIn, authHint, subscribeAuthHint } from "@/lib/auth-hint";
-import { readShellSession } from "@/lib/shell-session";
+import { authEventVerdict, readShellSession, signedInSettle } from "@/lib/shell-session";
 import { S } from "@/lib/theme-tokens";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Icon, type IconName } from "@/components/Icon";
@@ -418,10 +418,41 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     // URL. The landing page's own stripping does the same. One string, captured
     // at the only moment it is still true.
     const arrivedWith = typeof window === "undefined" ? "" : window.location.search;
+    // The signed-in settle, reached from the read below and from the listener
+    // it attaches, and the same from both: lib/shell-session.ts has why. The
+    // listener used to set "in" and stop, so a student whose read got no answer
+    // and whose refresh then worked had their nav back and neither of these.
+    const settle = signedInSettle<Awaited<ReturnType<typeof loadSupabase>>>(
+      (user) => {
+        setVerified(true);
+        setAuth("in");
+        setUserId(user.id);
+      },
+      (user, client) => {
+        // The one line every signed-in page passes, which is what makes it
+        // the place a return is counted. Synchronous, guarded per day per
+        // account, and it sends nothing on the day the account was made —
+        // see lib/return-visit.ts.
+        trackReturnVisit(user, arrivedWith);
+        // The one place a free default is the right one: this is chrome, and
+        // hiding a tab is a smaller wrong than showing a locked one. But it is
+        // the *initial* value that says so — writing a failed read in as free
+        // is a different claim, and it would take the tutor and the sidebar
+        // away from a subscriber until they reloaded. Leave it; usePlanRefresh
+        // above re-reads on the next tab switch. A read that throws rather
+        // than answering null (readProfile's `reduce`, on a 200 whose body is
+        // not an array) is the same failed read, so it stops here too.
+        readPlan(client, user.id).then(
+          (p) => { if (p && !gone) setPlan(p); },
+          (planError) => console.error("[shell] couldn't read the plan:", planError),
+        );
+      },
+    );
     // The signed-out settle, written once: it is what the SDK's own answer for
     // a browser with no session sets, minus the round trip that fetches the SDK
     // to reach it.
     const settleSignedOut = () => {
+      settle.out();
       setAuth("out");
       setUserId(null);
       setPlan("free");
@@ -458,10 +489,8 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         } else if (verdict === "out") {
           setVerified(true);
           settleSignedOut();
-        } else {
-          setVerified(true);
-          setAuth("in");
-          setUserId(user?.id ?? null);
+        } else if (client && user) {
+          settle.in(user, client);
         }
         // Signing out, or a refresh token that expired while a tab sat open, has
         // to move the gate too — otherwise the shell keeps showing Pro chrome to
@@ -471,38 +500,17 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
         if (client && !listening) {
           listening = true;
           const { data: sub } = client.auth.onAuthStateChange((event, session) => {
-            // The read above already asked what INITIAL_SESSION answers. And
-            // when a read fails, supabase-js emits it with no session at all,
-            // which is the same don't-know dressed as "out".
-            if (event === "INITIAL_SESSION") return;
-            setAuth(session?.user ? "in" : "out");
-            setUserId(session?.user?.id ?? null);
-            if (!session?.user) {
-              setPlan("free");
-              setBuiltPack(null);
-              builtPackFor.current = null;
-            }
+            // The read above already asked what INITIAL_SESSION answers, and
+            // when a read fails supabase-js emits it with no session at all:
+            // the same don't-know dressed as "out". A TOKEN_REFRESHED after
+            // that read is its answer, and settles the whole way, plan and
+            // return visit included, once per account.
+            const verdict = authEventVerdict(event, Boolean(session?.user));
+            if (verdict === null) return;
+            if (verdict === "in" && session?.user) settle.in(session.user, client);
+            else settleSignedOut();
           });
           unsubscribe = () => sub.subscription.unsubscribe();
-        }
-        if (client && user) {
-          // The one line every signed-in page passes, which is what makes it
-          // the place a return is counted. Synchronous, guarded per day per
-          // account, and it sends nothing on the day the account was made —
-          // see lib/return-visit.ts.
-          trackReturnVisit(user, arrivedWith);
-          // The one place a free default is the right one: this is chrome, and
-          // hiding a tab is a smaller wrong than showing a locked one. But it is
-          // the *initial* value that says so — writing a failed read in as free
-          // is a different claim, and it would take the tutor and the sidebar
-          // away from a subscriber until they reloaded. Leave it; usePlanRefresh
-          // above re-reads on the next tab switch. A read that throws rather
-          // than answering null (readProfile's `reduce`, on a 200 whose body is
-          // not an array) is the same failed read, so it stops here too.
-          readPlan(client, user.id).then(
-            (p) => { if (p && !gone) setPlan(p); },
-            (planError) => console.error("[shell] couldn't read the plan:", planError),
-          );
         }
       });
     };
