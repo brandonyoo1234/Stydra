@@ -29,12 +29,22 @@
  *    across two lines, where its `::after` has no usable box: w23's
  *    after-render measured 21px per line while this file added up to 45. As
  *    an inline-block it is one box, the height of the sentence's line.
+ *
+ * w24 measured the last four short targets between a free account and a card
+ * form, at 390 and 320 in English and Sinhala: the home banner's buy button
+ * (hit 36 wherever its label fits one line), the nudge's "Maybe later" (32),
+ * the Terms and Privacy links under every checkout button (16, in two pieces
+ * where the sentence broke inside one), and the two buttons of /upload's "not
+ * saved" panel (29). All four now grow the region the same way, and each sum
+ * is below, including the wrapped rows where a later sibling takes the gap.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { src, tagEnd, blockEnd } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
+import { LOCALES } from "../lib/i18n/config";
+import { loadDictionary, translate } from "../lib/i18n";
 
 const THUMB = 44;
 const SP = 4;
@@ -76,6 +86,7 @@ function site(rel: string, tagName: string, marker: string): Site {
   const code = withoutComments(src(rel));
   const at = code.indexOf(marker);
   assert.ok(at >= 0, `${rel}: ${marker} is gone — this test has lost the control it measures`);
+  assert.equal(code.indexOf(marker, at + 1), -1, `${rel}: ${marker} is in more than one place, so which control this measures is a guess`);
   const start = code.lastIndexOf(`<${tagName}`, at);
   assert.ok(start >= 0, `${rel}: no <${tagName} before ${marker}`);
   return { where: `${rel} <${tagName}> before ${marker}`, open: code.slice(start, tagEnd(code, start)) };
@@ -83,8 +94,18 @@ function site(rel: string, tagName: string, marker: string): Site {
 
 const classOf = (open: string) => /className="([^"]*)"/.exec(open)?.[1] ?? "";
 
+/** Tailwind's own line for each text size, which a bare flex item's box is. */
+const TW_LINE: Record<string, number> = { xs: 16, sm: 20, base: 24 };
+
+/** A control with no border or glow class: its text size's line plus its padding. */
+function lineBox(cls: string): number {
+  const size = /(?<![\w:-])text-(xs|sm|base)(?![\w-])/.exec(cls)?.[1];
+  assert.ok(size, `no text size this can read in ${cls}`);
+  return TW_LINE[size] + padY(cls);
+}
+
 /**
- * The five controls, found by the label each one draws. A function rather
+ * The controls, found by the label each one draws. A function rather
  * than a constant, so a control that goes missing fails the test below by
  * name instead of taking the whole file down at import.
  */
@@ -109,6 +130,25 @@ const payPath = (): { site: Site; box: (cls: string) => number }[] => [
     site: site("components/UpgradeNudge.tsx", "CheckoutLink", 't("nudge.ctaFirst"'),
     box: (cls) => glowBox(cls),
   },
+  // w24's. The banner's buy button shares its label with the locked rows'
+  // (the `(proFirst ? …` one above), so it is found by the brace that opens
+  // its own.
+  {
+    site: site("app/signed-in-home.tsx", "CheckoutLink", '{proFirst ? t("common.upgradeProFirst"'),
+    box: (cls) => glowBox(cls),
+  },
+  {
+    site: site("components/UpgradeNudge.tsx", "button", 't("nudge.later")'),
+    box: (cls) => lineBox(cls),
+  },
+  {
+    site: site("app/upload/page.tsx", "button", 't("upload.keepCards"'),
+    box: (cls) => glowBox(cls),
+  },
+  {
+    site: site("app/upload/page.tsx", "button", '{confirmRegen ? t("upload.newPackConfirm")'),
+    box: (cls) => glowBox(cls),
+  },
 ];
 
 /** A `.btn-glow`'s padding box: its line plus its vertical padding, no border. */
@@ -130,6 +170,27 @@ function inSentence(cls: string, sentence: string): number {
   return FONT[size] * LEADING[leading] + padY(cls);
 }
 
+/** Top and bottom growth of one tap class's region, read off its inset. */
+function sides(cls: "tap" | "tap-tall" | "tap-tall-under"): [number, number] {
+  const inset = /inset:\s*([^;]+);/.exec(ruleBody(new RegExp(`\\.${cls}::after\\s*\\{`)))?.[1];
+  assert.ok(inset, `.${cls}::after has no inset`);
+  const p = inset.trim().split(/\s+/).map((v) => Math.abs(parseFloat(v)));
+  return p.length <= 2 ? [p[0], p[0]] : [p[0], p[2]];
+}
+
+/** The region an element's classes give it: the tall variants sit after `.tap`. */
+const grows = (cls: string) =>
+  sides(has(cls, "tap-tall-under") ? "tap-tall-under" : has(cls, "tap-tall") ? "tap-tall" : "tap");
+
+/**
+ * What the upper of two wrapped controls keeps below its own box: its growth
+ * down, less whatever of the gap the lower one's region reaches up into. The
+ * lower one is painted later and wins where they overlap, so a region that
+ * reaches past the gap takes part of the upper one's box too, and this goes
+ * negative rather than stopping at zero.
+ */
+const keepsBelow = (down: number, gap: number, laterUp: number) => Math.min(down, gap - laterUp);
+
 test("the sheet still has the numbers this adds up", () => {
   assert.ok(GLOW_LEADING > 0, "`.btn-glow` no longer sets a line-height in app/globals.css");
   assert.ok(growth("tap") > 0, "`.tap::after` has no inset");
@@ -145,27 +206,15 @@ test("every control on the pay path answers a 44px thumb without being drawn tal
     assert.ok(has(cls, "tap"), `${where}: no \`.tap\`, so there is no region to grow: ${cls}`);
     assert.ok(!/(?<![\w:-])(min-h|h)-/.test(cls), `${where}: sets its own height, which moves the layout: ${cls}`);
     assert.ok(!/\b(truncate|overflow-hidden)\b/.test(cls), `${where}: clips the region it grows: ${cls}`);
-    const grown = has(cls, "tap-tall") ? growth("tap-tall") : growth("tap");
-    const region = Math.round((box(cls) + grown) * 10) / 10;
+    const [up, down] = grows(cls);
+    const region = Math.round((box(cls) + up + down) * 10) / 10;
     if (region < THUMB) short.push(`${where}  ${region}px  ${cls}`);
   }
   assert.deepEqual(short, [], "These answer less than 44px on a phone. Add `tap-tall` beside `tap`.");
 });
 
-/** Top and bottom growth of one tap class's region, read off its inset. */
-function sides(cls: "tap" | "tap-tall" | "tap-tall-under"): [number, number] {
-  const inset = /inset:\s*([^;]+);/.exec(ruleBody(new RegExp(`\\.${cls}::after\\s*\\{`)))?.[1];
-  assert.ok(inset, `.${cls}::after has no inset`);
-  const p = inset.trim().split(/\s+/).map((v) => Math.abs(parseFloat(v)));
-  return p.length <= 2 ? [p[0], p[0]] : [p[0], p[2]];
-}
-
-/** The region an element's classes give it: the tall variants sit after `.tap`. */
-const grows = (cls: string) =>
-  sides(has(cls, "tap-tall-under") ? "tap-tall-under" : has(cls, "tap-tall") ? "tap-tall" : "tap");
-
 /** `text-sm`'s line in Tailwind (1.25rem), which a flex item's box is. */
-const LINE_TEXT_SM = 20;
+const LINE_TEXT_SM = TW_LINE.sm;
 
 test("the wall's buy button keeps 44px when the link beside it wraps under it", () => {
   // At 390 in English, and at 320 in any language, the row is too narrow for
@@ -182,10 +231,112 @@ test("the wall's buy button keeps 44px when the link beside it wraps under it", 
 
   const [buyUp, buyDown] = grows(buy);
   const [linkUp, linkDown] = grows(link);
-  const buyKeeps = Math.max(0, Math.min(buyDown, gap - linkUp));
+  const buyKeeps = keepsBelow(buyDown, gap, linkUp);
   const buyRegion = buyUp + glowBox(buy) + buyKeeps;
   const linkRegion = Math.min(linkUp, gap) + LINE_TEXT_SM + linkDown;
 
   assert.ok(buyRegion >= THUMB, `the buy button answers ${buyRegion}px once the link wraps under it (${gap}px gap, the link grows ${linkUp}px up): ${link}`);
   assert.ok(linkRegion >= THUMB, `"What Pro includes" answers ${linkRegion}px: ${link}`);
+});
+
+test("the nudge's buy button keeps 44px when \"Maybe later\" wraps under it", () => {
+  // The same shape as the wall's row, with no link in it: at 320 in Sinhala,
+  // or wherever the buy label runs long, "Maybe later" drops under the button
+  // and, painted later, takes whatever of the row's gap both regions reach.
+  const rel = "components/UpgradeNudge.tsx";
+  const row = classOf(site(rel, "div", 't("nudge.ctaFirst"').open);
+  assert.ok(has(row, "flex-wrap"), `${rel}: the nudge's row no longer wraps, so this case is gone: ${row}`);
+  const gap = SP * parseFloat(/(?<![\w:-])gap-(?:y-)?([\d.]+)(?![\w-])/.exec(row)?.[1] ?? "0");
+  const buy = classOf(site(rel, "CheckoutLink", 't("nudge.ctaFirst"').open);
+  const later = classOf(site(rel, "button", 't("nudge.later")').open);
+
+  const [buyUp, buyDown] = grows(buy);
+  const [laterUp, laterDown] = grows(later);
+  const buyRegion = buyUp + glowBox(buy) + keepsBelow(buyDown, gap, laterUp);
+  const laterRegion = Math.min(laterUp, gap) + lineBox(later) + laterDown;
+
+  assert.ok(buyRegion >= THUMB, `the buy button answers ${buyRegion}px once "Maybe later" wraps under it (${gap}px gap): ${later}`);
+  assert.ok(laterRegion >= THUMB, `"Maybe later" answers ${laterRegion}px: ${later}`);
+});
+
+test("/upload's not-saved panel keeps both buttons 44px when the second wraps under the first", () => {
+  // Sinhala at 320 after a stopped stream: "Keep these 3 cards" and "Try
+  // again" do not fit one line of the panel. The second is painted later.
+  const rel = "app/upload/page.tsx";
+  const row = classOf(site(rel, "div", 't("upload.keepCards"').open);
+  assert.ok(has(row, "flex-wrap"), `${rel}: the panel's row no longer wraps, so this case is gone: ${row}`);
+  const rowGap = /(?<![\w:-])gap-y-([\d.]+)(?![\w-])/.exec(row)?.[1] ?? /(?<![\w:-])gap-([\d.]+)(?![\w-])/.exec(row)?.[1] ?? "0";
+  const gapY = SP * parseFloat(rowGap);
+  const save = classOf(site(rel, "button", 't("upload.keepCards"').open);
+  const second = classOf(site(rel, "button", '{confirmRegen ? t("upload.newPackConfirm")').open);
+
+  const [saveUp, saveDown] = grows(save);
+  const [secondUp, secondDown] = grows(second);
+  const saveRegion = saveUp + glowBox(save) + keepsBelow(saveDown, gapY, secondUp);
+  const secondRegion = Math.min(secondUp, gapY) + glowBox(second) + secondDown;
+
+  assert.ok(saveRegion >= THUMB, `the save button answers ${saveRegion}px once the second button wraps under it (${gapY}px between rows): ${row}`);
+  assert.ok(secondRegion >= THUMB, `the second button answers ${secondRegion}px: ${second}`);
+});
+
+test("the Terms and Privacy links under every checkout button answer 44px, side by side or wrapped", async () => {
+  const rel = "components/CheckoutTrust.tsx";
+  const code = withoutComments(src(rel));
+  const sentence = classOf(site(rel, "p", "{trustLine}").open);
+  const size = /(?<![\w:-])text-(xs|sm|base)(?![\w-])/.exec(sentence)?.[1];
+  const leading = /(?<![\w:-])leading-(\w+)(?![\w-])/.exec(sentence)?.[1];
+  assert.ok(size && leading && LEADING[leading], `${rel}: the sentence's line cannot be read from ${sentence}`);
+  const line = FONT[size] * LEADING[leading];
+
+  const terms = classOf(site(rel, "Link", 't("auth.termsOfService")').open);
+  const privacy = classOf(site(rel, "Link", 't("auth.privacyPolicy")').open);
+  const box = (cls: string, name: string) => {
+    assert.ok(has(cls, "relative") && has(cls, "tap"), `${rel}: ${name} has no region to grow: ${cls}`);
+    // The padding is what the region grows from, and the equal negative
+    // margin takes it back out of the line, so the sentence is as tall as it
+    // was. Unequal, the line under every checkout button moves.
+    const py = /(?<![\w:-])py-([\d.]+)(?![\w-])/.exec(cls)?.[1];
+    const my = /(?<![\w:])-my-([\d.]+)(?![\w-])/.exec(cls)?.[1];
+    assert.equal(my, py, `${rel}: ${name}'s padding and negative margin differ, so the sentence's line changes height: ${cls}`);
+    return line + padY(cls);
+  };
+  const termsBox = box(terms, "Terms");
+  const privacyBox = box(privacy, "Privacy");
+  const [termsUp, termsDown] = grows(terms);
+  const [privUp, privDown] = grows(privacy);
+
+  // Side by side, on one line of the sentence.
+  assert.ok(termsUp + termsBox + termsDown >= THUMB, `Terms answers ${termsUp + termsBox + termsDown}px: ${terms}`);
+  assert.ok(privUp + privacyBox + privDown >= THUMB, `Privacy answers ${privUp + privacyBox + privDown}px: ${privacy}`);
+
+  // The two are one flex row, from the first hole to the last, so neither can
+  // break inside itself and the pair moves to the next line whole. As loose
+  // inlines, Privacy could start the line under Terms and take half of it.
+  assert.match(code, /const from = parts\.findIndex\(isHole\);/, `${rel}: the pair row no longer starts at the first link`);
+  assert.match(code, /const to = parts\.findLastIndex\(isHole\);/, `${rel}: the pair row no longer ends at the last link`);
+  const rowAt = code.indexOf("{parts.slice(from, to + 1)");
+  assert.ok(rowAt > 0, `${rel}: the two links are no longer drawn in one row`);
+  const row = classOf(code.slice(code.lastIndexOf("<span", rowAt), rowAt));
+  assert.ok(has(row, "inline-flex") && has(row, "flex-wrap"), `${rel}: the links' row must be an inline-flex that wraps: ${row}`);
+  // Its middle is a flex item, whose edge spaces collapse unless preserved.
+  assert.match(code, /i > from && i < to \? "whitespace-pre"/, `${rel}: the " · " between the links lost whitespace-pre, and reads "Terms·Privacy"`);
+
+  // Wrapped (French or German on a narrow card): Privacy is painted later,
+  // under Terms, with the row's gap between the lines. Each padding box sits
+  // its padding outside its line, so the boxes are that much closer.
+  const gapY = SP * parseFloat(/(?<![\w:-])gap-y-([\d.]+)(?![\w-])/.exec(row)?.[1] ?? "0");
+  const between = gapY - padY(terms) / 2 - padY(privacy) / 2;
+  const termsWrapped = termsUp + termsBox + keepsBelow(termsDown, between, privUp);
+  const privWrapped = Math.min(privUp, Math.max(0, between)) + privacyBox + privDown;
+  assert.ok(termsWrapped >= THUMB, `Terms answers ${termsWrapped}px when Privacy wraps under it (${gapY}px between the rows): ${row}`);
+  assert.ok(privWrapped >= THUMB, `Privacy answers ${privWrapped}px when it wraps under Terms: ${privacy}`);
+
+  // Which link is second is the sentence's word order. Every locale has to
+  // put Terms first, or the link that grows downward would be the upper one.
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    const s = translate(locale, "upgrade.paymentTrust");
+    const at = { terms: s.indexOf("{terms}"), privacy: s.indexOf("{privacy}") };
+    assert.ok(at.terms >= 0 && at.privacy > at.terms, `${locale}: upgrade.paymentTrust must put {terms} before {privacy}: ${s}`);
+  }
 });

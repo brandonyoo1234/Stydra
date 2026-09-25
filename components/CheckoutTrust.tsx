@@ -59,14 +59,48 @@ export function CheckoutTrust({ className = "mt-4", plan }: {
   // app/auth/page.tsx, deliberately: three copies of a split is worse than
   // three copies of a paragraph, and this is the file that removes two of them
   // from the surfaces below.
-  const trustLine = t("upgrade.paymentTrust").split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+  //
+  // The two links sit under every checkout button in the app. As plain inlines
+  // each was the font's 15px, and broke across two lines wherever the sentence
+  // ran out of room, which left its `::after` no box to grow. Each is now a
+  // box the height of the sentence's line (19.5px under `leading-relaxed`):
+  // `py-0.5` adds 2px each way to the box the region grows from, `-my-0.5`
+  // takes it back out of the line so the line is as tall as it was, and
+  // `.tap-tall` grows it 12px each way: 47.5px. Up is the refund sentence and
+  // down the discount line, neither of which has anything to press.
+  //
+  // The two go in one `inline-flex` row with the " · " between them, and that
+  // is what keeps them apart. Loose, "Privacy Policy" could start the line
+  // under "Terms of Service", and being painted later its region took the
+  // lower half of Terms' (Sinhala at 320, in the home nudge). As one row the
+  // pair moves to the next line whole, as a long word would, and sits side by
+  // side. Only where the pair is wider than the whole sentence (French or
+  // German on a narrow card) does the row wrap, and then its rows sit 24px
+  // apart (`gap-y-6`), with the second link growing 8px up and 16px down
+  // (`.tap-tall-under`): 47.5 each. That is the one case where this moves
+  // anything: the block is 24px taller there, because two stacked 19.5px
+  // lines cannot both answer 44 without room between them. Every locale puts
+  // {terms} first, which tests/pay-path-thumb holds, along with these sums.
+  const parts = t("upgrade.paymentTrust").split(/(\{terms\}|\{privacy\})/);
+  const isHole = (part: string) => part === "{terms}" || part === "{privacy}";
+  const from = parts.findIndex(isHole);
+  const to = parts.findLastIndex(isHole);
+  const piece = (part: string, i: number) =>
     part === "{terms}" ? (
-      <Link key={i} href="/terms" className="underline underline-offset-4" style={{ color: S.accent }}>{t("auth.termsOfService")}</Link>
+      <Link key={i} href="/terms" className="relative tap tap-tall py-0.5 -my-0.5 underline underline-offset-4" style={{ color: S.accent }}>{t("auth.termsOfService")}</Link>
     ) : part === "{privacy}" ? (
-      <Link key={i} href="/privacy" className="underline underline-offset-4" style={{ color: S.accent }}>{t("auth.privacyPolicy")}</Link>
+      <Link key={i} href="/privacy" className="relative tap tap-tall-under py-0.5 -my-0.5 underline underline-offset-4" style={{ color: S.accent }}>{t("auth.privacyPolicy")}</Link>
     ) : (
-      <span key={i}>{part}</span>
-    ),
+      // Between the links it is a flex item, whose edge spaces would
+      // otherwise collapse to nothing and glue "Terms·Privacy" together.
+      <span key={i} className={i > from && i < to ? "whitespace-pre" : undefined}>{part}</span>
+    );
+  const trustLine = from < 0 ? parts.map(piece) : (
+    <>
+      {parts.slice(0, from).map(piece)}
+      <span className="inline-flex flex-wrap gap-y-6">{parts.slice(from, to + 1).map((part, k) => piece(part, from + k))}</span>
+      {parts.slice(to + 1).map((part, k) => piece(part, to + 1 + k))}
+    </>
   );
 
   return (

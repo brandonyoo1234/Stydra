@@ -1226,7 +1226,13 @@ export default function SignedInHome({
                 top of the phone layout links there. */}
             <div className="flex gap-3 flex-wrap">
               <CheckoutLink plan="pro" userId={userId} email={userEmail} surface={SURFACE}
-                className="btn-glow px-4 py-2 text-sm">
+                className="btn-glow relative tap tap-tall px-4 py-2 text-sm">
+                {/* `.tap-tall`: where this label fits one line (English and
+                    Sinhala at 390) the button is drawn 35px tall, and it is
+                    the banner's one control. The region grows 12px each way,
+                    into the banner's 16px row gap above and the 20px down to
+                    the trust block, so it answers 57px and nothing moves
+                    (tests/pay-path-thumb). */}
                 {/* The first payment, because that is the number the form this
                     opens will charge. The recurring one moves to the line
                     below, where a second number reads as an answer rather than

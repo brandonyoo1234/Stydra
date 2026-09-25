@@ -2513,7 +2513,23 @@ function UploadForm() {
                     <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
                       {error ?? t("upload.notSavedBody")}
                     </p>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    {/* Both buttons are drawn 28px tall (`text-xs`, `py-1.5`)
+                        and grow the region a tap lands on instead, so the
+                        panel keeps its shape: the save button `.tap-tall`, 12px
+                        each way, which reaches the sentence above (`mt-3`) and
+                        stays inside the panel's 14px padding below. The
+                        second is painted later, so where the row is too narrow
+                        for both (Sinhala at 320) it would take the whole of an
+                        8px gap and some of the save button's own box: 36.
+                        So the rows sit 16px apart (`gap-y-4`, the wall's fix
+                        in components/UpgradePrompt.tsx), and the second button
+                        grows 8px up and 16px down (`.tap-tall-under`): the
+                        save button keeps 46 and the second answers 50 (49 and
+                        52 measured, the borders adding a little). That is the
+                        one case where anything moves: the second button sits
+                        8px lower. Side by side the gap is still 8.
+                        tests/pay-path-thumb adds these up. */}
+                    <div className="mt-3 flex flex-wrap gap-x-2 gap-y-4">
                       {/* Save first, in reading order and in tab order: the
                           cards below cost a month's generation and the other
                           button replaces them.
@@ -2522,7 +2538,7 @@ function UploadForm() {
                           was saved to retry, and "Retry save" over half a pack
                           read as the fix for the wrong failure. */}
                       <button onClick={retrySave} disabled={retrying}
-                        className="btn-glow px-3 py-1.5 text-xs disabled:opacity-60">
+                        className="btn-glow relative tap tap-tall px-3 py-1.5 text-xs disabled:opacity-60">
                         {retrying
                           ? t("common.saving")
                           : genFailed
@@ -2542,7 +2558,7 @@ function UploadForm() {
                             void handleGenerate();
                           }}
                           disabled={retrying || !(topicOpen ? topicFits(topic) : canGenerate(notes))}
-                          className="btn-ghost px-3 py-1.5 text-xs disabled:opacity-60">
+                          className="btn-ghost relative tap tap-tall-under px-3 py-1.5 text-xs disabled:opacity-60">
                           {confirmRegen ? t("upload.newPackConfirm") : t("common.retry")}
                         </button>
                       )}

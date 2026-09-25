@@ -205,7 +205,12 @@ export default function UpgradeNudge({
                   already on this card. */}
               {first ? t("nudge.ctaFirst", { first }) : t("nudge.cta")} <Icon name="arrowRight" weight={2.25} aria-hidden size={14} />
             </CheckoutLink>
-            <button onClick={dismiss} className="relative tap text-sm font-medium transition hover:underline"
+            {/* `.tap-tall`, not `.tap`: the button is its line, 20px at
+                `text-sm`, and `.tap` made that a 32px strip. 12px each way is
+                44. Wrapped under the buy button, it is painted later and takes
+                the row's 12px gap, which leaves the buy button its 12px above
+                and its own box: still 44 (tests/pay-path-thumb). */}
+            <button onClick={dismiss} className="relative tap tap-tall text-sm font-medium transition hover:underline"
               style={{ color: S.muted }}>
               {t("nudge.later")}
             </button>
