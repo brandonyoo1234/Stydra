@@ -23,7 +23,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockEnd, src, tag } from "./source-scan";
+import { blockEnd, sources, src, tag } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
 
 const CSS = withoutCssComments(src("app/globals.css"));
@@ -157,6 +157,98 @@ test("/try's logo and log-in button answer a 44px tap", () => {
   assert.match(CSS, /\.btn-ghost\s*\{[^}]*border:\s*1px\b/, ".btn-ghost's border changed, so the padding box did");
   const loginH = answers(loginCls, 2 * 8 + 14 * 1.2);
   assert.ok(loginH >= 44, `/try's "Log in" answers ${loginH}px`);
+});
+
+/**
+ * Phone padding in px from a class list's unprefixed `py-N`/`p-N`, or from an
+ * inline `padding: "Npx"`; 0 when the tag sets none.
+ */
+function phonePadY(openTag: string): number {
+  const cls = /className="([^"]*)"/.exec(openTag)?.[1] ?? "";
+  for (const c of cls.split(/\s+/)) {
+    const m = /^(?:py|p)-(\d+(?:\.\d+)?)$/.exec(c);
+    if (m) return Number(m[1]) * 4;
+  }
+  const inline = /padding:\s*"(\d+)px"/.exec(openTag);
+  return inline ? Number(inline[1]) : 0;
+}
+
+/**
+ * Every logo drawn inside a link, anywhere in the app, as `[file, size, the
+ * link's opening tag, the tag that holds the link]`. A logo outside any link
+ * (onboarding's, /claim's, the signed-in home's) is not a control.
+ */
+function linkedLogos(): [string, number, string, string][] {
+  const out: [string, number, string, string][] = [];
+  for (const [file, raw] of sources()) {
+    if (!file.endsWith(".tsx")) continue;
+    const code = withoutComments(raw);
+    for (const m of code.matchAll(/<NavLogo size=\{(\d+)\}/g)) {
+      const at = m.index;
+      const open = Math.max(code.lastIndexOf("<Link", at), code.lastIndexOf("<LangLink", at), code.lastIndexOf("<a ", at));
+      if (open < 0) continue;
+      const between = code.slice(open, at);
+      if (/<\/(Link|LangLink|a)>/.test(between)) continue;
+      const parent = Math.max(code.lastIndexOf("<nav", open), code.lastIndexOf("<div", open));
+      out.push([file, Number(m[1]), tag(code, open), parent >= 0 ? tag(code, parent) : ""]);
+    }
+  }
+  return out;
+}
+
+test("every logo that is a link answers a 44px tap, from inside its bar", () => {
+  // Measured with Instagram's user agent at 390 and 320, signed in, before
+  // w22: the logo link on 21 signed-in pages answered 32 to 40px tall, its
+  // own box, which is the mark's size: 32 on /voice-tutor, /feedback and
+  // /invite; 36 on /dashboard, /pack, /upgrade, /review, /quiz, /weak-spots,
+  // /privacy and /terms; 40 on the rest, less where a full row squeezes it.
+  // After, 46 to 57 on every one of them, in all ten locales at 320 (46 is
+  // /profile in Portuguese, whose row squeezes the mark to 32.5), and no page
+  // scrolls sideways. /share and /quiz/[id] took the same class unrendered.
+  const logos = linkedLogos();
+  // The sweep finds the pages, so a new one can't miss the rule by being new;
+  // this floor is what stops it from quietly finding none.
+  assert.ok(logos.length >= 26, `only ${logos.length} linked logos found; the sweep stopped seeing them`);
+  for (const [file, size, link, parent] of logos) {
+    const cls = /className="([^"]*)"/.exec(link)?.[1] ?? "";
+    const own = phonePadY(link);
+    const list = cls.split(/\s+/);
+    let h = size + 2 * own;
+    let reach = 0;
+    if (list.includes("tap")) {
+      h = answers(cls, size + 2 * own);
+      reach = (h - size - 2 * own) / 2;
+    }
+    assert.ok(h >= 44, `${file}'s ${size}px logo answers ${h}px: ${cls}`);
+    // The region grows into the bar's padding and no further, or it would
+    // take taps from whatever sits under the bar.
+    if (reach > 0) {
+      // A bar with a fixed phone height (the homepage's `h-14`) centres the
+      // row, so the room is what the height leaves over the link's box.
+      const height = /className="[^"]*?(?<![\w:-])h-(\d+)\b/.exec(parent)?.[1];
+      const room = height ? (Number(height) * 4 - size - 2 * own) / 2 : phonePadY(parent);
+      assert.ok(reach <= room, `${file}'s logo region reaches ${reach}px past its box into ${room}px of padding`);
+    }
+  }
+});
+
+test("where a full row puts the logo against a button, the buttons are painted over its region", () => {
+  // At 320 the logo's box met the first button with no gap on /friends in
+  // English and on /profile in German: the region's 8px to the right took the
+  // first 8px of "Leaderboard" and "Settings" (100 and 96 of their 2px sample
+  // points answered as the logo). `relative` on the row puts the buttons in
+  // the same positioned layer as the logo's `::after`, later in the tree, so
+  // they paint over it and keep their own taps. /knowledge has the same row.
+  for (const file of ["app/friends/page.tsx", "app/profile/page.tsx", "app/knowledge/page.tsx"]) {
+    const page = withoutComments(src(file));
+    const logo = page.indexOf("<NavLogo size={40} />");
+    const end = page.indexOf("</Link>", logo);
+    const row = page.indexOf("<div", end);
+    // A JSX comment between them strips to an empty `{ }`.
+    assert.equal(page.slice(end, row).replace(/\{\s*\}/g, "").trim(), "</Link>", `${file}: the logo's next sibling is not the button row`);
+    const cls = classAt(page, row);
+    assert.ok(cls.split(/\s+/).includes("relative"), `${file}: the button row is not positioned, so the logo's region covers its first button: ${cls}`);
+  }
 });
 
 test("the globe and /try's log-in button split the gap between them", () => {

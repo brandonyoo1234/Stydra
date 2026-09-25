@@ -2937,7 +2937,7 @@ function PackScreen({ id }: { id: string }) {
       )}
 
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
+        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
           <span className="truncate text-lg sm:text-xl font-semibold">Stydra</span>
         </Link>

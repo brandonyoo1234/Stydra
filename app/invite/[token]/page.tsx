@@ -289,7 +289,7 @@ function InviteScreen({ token }: { token: string }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-lg items-center justify-between px-6 py-5">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
+        <Link href="/" className="relative tap tap-tall flex min-w-0 items-center gap-2">
           <NavLogo size={32} />
           <span className="truncate text-lg font-semibold tracking-tight">Stydra</span>
         </Link>

@@ -26,7 +26,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-lg items-center justify-between px-6 py-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
+        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
           <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
         </Link>

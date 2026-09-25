@@ -1231,7 +1231,7 @@ Cover these, in order: ${topics.join(", ")}`;
 
       {/* Nav */}
       <nav className="relative z-10 flex items-center justify-between px-6 py-4">
-        <Link href="/dashboard" className="flex items-center gap-2" aria-label={t("nav.home")}>
+        <Link href="/dashboard" className="relative tap tap-tall flex items-center gap-2" aria-label={t("nav.home")}>
           <NavLogo size={32} />
         </Link>
         <h1 className="text-sm font-semibold font-display" style={{ color: S.muted }}>

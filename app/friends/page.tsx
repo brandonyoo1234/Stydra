@@ -454,7 +454,7 @@ export default function FriendsPage() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
+        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           {/* Gone below `sm`, the way app/signed-in-home.tsx's is and for the
               same reason: this nav carries two buttons on the right, and at
@@ -464,7 +464,11 @@ export default function FriendsPage() {
               — and on a phone the picture beside it already says Stydra. */}
           <span className="hidden truncate text-xl font-semibold sm:inline">Stydra</span>
         </Link>
-        <div className="flex items-center gap-3">
+        {/* `relative` so these two paint over the logo's tap region: at 320
+            the row is full, the logo's box meets "Leaderboard" with no gap,
+            and the region's 8px to the right would take that button's first
+            8px. Positioned and later in the tree, they keep their own taps. */}
+        <div className="relative flex items-center gap-3">
           <Link href="/leaderboard" className="btn-ghost px-4 py-2 text-sm">
             {t("friends.leaderboard")}
           </Link>

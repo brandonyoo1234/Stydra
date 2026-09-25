@@ -434,7 +434,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
             Tagged like the closing panel too — the same destination reached by
             the same reader for the same reason, and an untagged copy of it
             would quietly split the one number this loop is judged on in two. */}
-        <Link href={signedIn === false ? SIGNED_OUT_CTA : "/"} className="flex min-w-0 items-center gap-2">
+        <Link href={signedIn === false ? SIGNED_OUT_CTA : "/"} className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
