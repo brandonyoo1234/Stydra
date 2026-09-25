@@ -33,6 +33,7 @@ import {
   rateInDeck,
   deckTally,
   deckProgress,
+  nextUnrated,
   type RatedCards,
 } from "../lib/study-deck";
 import { EASES, type Ease } from "../lib/spaced-repetition";
@@ -208,9 +209,102 @@ test("no screen keeps its own tally of how a student rated", () => {
 });
 
 test("a rating is recorded by replacing what the card had, not by adding to a set", () => {
-  assert.match(PACK, /setRated\(\(prev\) => rateInDeck\(prev, current, ease\)\)/);
+  assert.match(PACK, /const after = rateInDeck\(rated, current, ease\);\s*setRated\(after\);/);
   assert.doesNotMatch(PACK, /new Set\(prev\)/);
   // And the summary's three numbers are counted off the same record.
   assert.match(PACK, /const tally = deckTally\(rated\);/);
   assert.doesNotMatch(PACK, /setTally\(\(t\) => \(\{ \.\.\.t, \[ease\]/);
+});
+
+// ── where a rating sends the student ──────────────────────────────────
+
+/**
+ * A study session driven the way the screen drives it: "rate" is a press of
+ * Hard/Medium/Easy on the card in front of them, "next" is the Next button,
+ * which moves on without rating. Returns where it stands afterwards.
+ */
+function drive(total: number, presses: ("rate" | "next")[]): { current: number; rated: RatedCards } {
+  let current = 0;
+  let rated: RatedCards = NOTHING_RATED;
+  for (const press of presses) {
+    if (press === "next") {
+      if (current < total - 1) current += 1;
+      continue;
+    }
+    rated = rateInDeck(rated, current, "medium");
+    current = nextUnrated(rated, current, total);
+  }
+  return { current, rated };
+}
+
+test("a card skipped with Next comes back, and rating it ends the session", () => {
+  // The report: skip one card, rate the rest, and the session stuck at 9 / 10
+  // on its last card with no summary.
+  const presses: ("rate" | "next")[] = ["rate", "rate", "rate", "rate", "next", "rate", "rate", "rate", "rate", "rate"];
+  const nine = drive(10, presses);
+  assert.equal(deckProgress(nine.rated, 10).done, 9);
+  assert.equal(nine.current, 4, "the last rating left the student on a card they had already rated");
+  assert.equal(nine.rated.has(nine.current), false, "the card on screen is one already answered");
+  const ten = drive(10, [...presses, "rate"]);
+  assert.equal(deckProgress(ten.rated, 10).left, 0, "the skipped card was rated and the session still did not end");
+});
+
+test("a student who never skips walks the deck in order, as before", () => {
+  for (let n = 1; n <= 10; n++) {
+    let rated: RatedCards = NOTHING_RATED;
+    for (let i = 0; i < n - 1; i++) {
+      rated = rateInDeck(rated, i, "easy");
+      assert.equal(nextUnrated(rated, i, n), i + 1, `card ${i} of ${n} did not lead to card ${i + 1}`);
+    }
+  }
+});
+
+test("changing a rating moves on to the next card still to do, not to one already answered", () => {
+  // Cards 0-5 rated, the student goes back to 2 and changes their mind.
+  let rated: RatedCards = NOTHING_RATED;
+  for (let i = 0; i <= 5; i++) rated = rateInDeck(rated, i, "easy");
+  rated = rateInDeck(rated, 2, "hard");
+  assert.equal(nextUnrated(rated, 2, 10), 6);
+});
+
+test("the search wraps round past the end of the deck", () => {
+  // Cards 0-2 skipped, 3-9 rated: the last rating goes back to the first gap.
+  let rated: RatedCards = NOTHING_RATED;
+  for (let i = 3; i <= 9; i++) rated = rateInDeck(rated, i, "easy");
+  assert.equal(nextUnrated(rated, 9, 10), 0);
+  assert.equal(nextUnrated(rated, 5, 10), 0);
+});
+
+test("with every card rated the student stays where they are and the summary takes over", () => {
+  let rated: RatedCards = NOTHING_RATED;
+  for (let i = 0; i < 7; i++) rated = rateInDeck(rated, i, "easy");
+  for (let from = 0; from < 7; from++) assert.equal(nextUnrated(rated, from, 7), from);
+  // And the degenerate decks answer without looping or dividing by nothing.
+  assert.equal(nextUnrated(NOTHING_RATED, 0, 0), 0);
+  assert.equal(nextUnrated(rateInDeck(NOTHING_RATED, 0, "easy"), 0, 1), 0);
+});
+
+test("a rating never lands on a rated card while an unrated one remains", () => {
+  // Every subset of an 8-card deck, from every starting card.
+  const total = 8;
+  for (let mask = 0; mask < 1 << total; mask++) {
+    let rated: RatedCards = NOTHING_RATED;
+    for (let i = 0; i < total; i++) if (mask & (1 << i)) rated = rateInDeck(rated, i, "easy");
+    for (let from = 0; from < total; from++) {
+      const to = nextUnrated(rated, from, total);
+      assert.ok(to >= 0 && to < total, `left the deck: ${to}`);
+      if (rated.size < total) {
+        assert.equal(rated.has(to), false, `mask ${mask.toString(2)} from ${from} landed on rated card ${to}`);
+        // The nearest one going forward, not merely some unrated card.
+        for (let step = 1; (from + step) % total !== to; step++) {
+          assert.ok(rated.has((from + step) % total), `mask ${mask.toString(2)} from ${from} jumped a gap to ${to}`);
+        }
+      }
+    }
+  }
+});
+
+test("the pack screen moves on by that rule, and not by position", () => {
+  assert.match(PACK, /setCurrent\(nextUnrated\(after, current, total\)\);/);
+  assert.doesNotMatch(PACK, /if \(current < total - 1\) setCurrent\(\(c\) => c \+ 1\);/);
 });

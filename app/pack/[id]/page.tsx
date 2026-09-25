@@ -39,7 +39,7 @@ import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/li
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersBadge, membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
-import { NOTHING_RATED, deckProgress, deckTally, rateInDeck, type RatedCards } from "@/lib/study-deck";
+import { NOTHING_RATED, deckProgress, deckTally, nextUnrated, rateInDeck, type RatedCards } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
@@ -533,10 +533,14 @@ function StudyMode({
       const filtered = prev.filter((p) => p.card_index !== current);
       return [...filtered, { card_index: current, ease, review_count: 1 }];
     });
-    setRated((prev) => rateInDeck(prev, current, ease));
+    const after = rateInDeck(rated, current, ease);
+    setRated(after);
     setFlipped(false);
-    if (current < total - 1) setCurrent((c) => c + 1);
-  }, [current, total, onRate, deck.done, backGuard]);
+    // On to the next card still to rate, wrapping round, so a card skipped with
+    // Next comes back instead of leaving the session at 9 / 10 on its last
+    // card. With nothing left it stays put and the summary takes over.
+    setCurrent(nextUnrated(after, current, total));
+  }, [current, total, onRate, deck.done, backGuard, rated]);
 
   // Nothing left to rate, so the summary is what's on screen — there is no
   // card under it and no question the student has just answered.

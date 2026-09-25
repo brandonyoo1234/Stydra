@@ -82,3 +82,28 @@ export function deckProgress(rated: RatedCards, total: number): {
   const done = Math.min(rated.size, total);
   return { done, left: total - done, percent: total > 0 ? (done / total) * 100 : 0 };
 }
+
+/**
+ * Where a rating sends the student: the next card along that has no rating
+ * yet, wrapping round to the start of the deck — or `from` itself when every
+ * card carries one, and then the session is over and the summary is drawn.
+ *
+ * It used to be `current + 1`, and nothing at the end. Next is a skip: it walks
+ * past a card without rating it. So a student who skipped one card and rated
+ * the rest reached the last card, rated it, and was left on it — "rated 9 / 10"
+ * in the header, the card face down again, no summary, and nothing to say the
+ * missing one was behind them. The session only ended for somebody who thought
+ * to walk back and find it; everyone else pressed Exit on a deck they had
+ * finished, as far as they could tell.
+ *
+ * A student who never skips goes 0, 1, 2 … exactly as before. One who goes back
+ * and changes a rating is taken on to the next card still to do, not to a card
+ * they have already answered.
+ */
+export function nextUnrated(rated: RatedCards, from: number, total: number): number {
+  for (let step = 1; step <= total; step++) {
+    const at = (from + step) % total;
+    if (!rated.has(at)) return at;
+  }
+  return from;
+}
