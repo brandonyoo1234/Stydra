@@ -18,7 +18,17 @@
  */
 const CACHE_VERSION = "stydra-sw-v3";
 const OFFLINE_URL = "/offline";
-const PRECACHE = [OFFLINE_URL, "/icon-192.png", "/logo.png"];
+/*
+ * What an install fetches before anything else happens: the offline page and
+ * nothing it does not draw. It used to carry /icon-192.png and /logo.png as
+ * well, 122 KB fetched on every first visit, and /offline draws neither — its
+ * HTML names /logo.png only as the apple-touch-icon, which a browser reads
+ * when someone adds the site to a home screen, not to paint the page. Both are
+ * still cached, by the icon rule below, the first time a page asks for them.
+ * Not a CACHE_VERSION change: nothing already cached is wrong, and an install
+ * on the old list keeps two icons it will revalidate anyway.
+ */
+const PRECACHE = [OFFLINE_URL];
 
 /*
  * A ceiling on stored assets.
@@ -64,10 +74,10 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE_VERSION);
       // The offline page is the one thing that has to be there; without it
-      // this worker offers nothing the network doesn't. The icons are a
-      // nicety, and `addAll` rejects as a unit — one 404 among them failed the
-      // whole install, and a failed install leaves the previous worker in
-      // charge with nothing anywhere to say so.
+      // this worker offers nothing the network doesn't. Anything else put on
+      // PRECACHE is a nicety, and `addAll` rejects as a unit — one 404 among
+      // the icons it once held failed the whole install, and a failed install
+      // leaves the previous worker in charge with nothing anywhere to say so.
       await cache.add(OFFLINE_URL);
       await Promise.allSettled(
         PRECACHE.filter((path) => path !== OFFLINE_URL).map((path) => cache.add(path)),

@@ -342,10 +342,35 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
 
   // PWA: register the service worker (offline fallback + immutable-asset cache).
   // Production only — a SW in dev serves stale HMR chunks.
+  //
+  // After the window's load event and the first idle moment, not at
+  // hydration. Registering fetches /sw.js and its install fetches the offline
+  // page, and on a first visit — every visitor an advert sends — that ran
+  // beside the page's own downloads for a cache that page has no use for: it
+  // fetched everything it needed before the worker existed. The idle wait
+  // has a deadline, so a page that never goes quiet still registers; a browser
+  // without requestIdleCallback (WebKit) gets a short timer instead. A page
+  // already loaded when this mounts — hydration after `load` is the Slow 4G
+  // case — goes straight to the idle wait.
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") return;
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => { /* unsupported/blocked — app works without it */ });
+    let idle = 0;
+    let timer = 0;
+    const register = () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => { /* unsupported/blocked — app works without it */ });
+    };
+    const whenIdle = () => {
+      if (typeof window.requestIdleCallback === "function") idle = window.requestIdleCallback(register, { timeout: 5000 });
+      else timer = window.setTimeout(register, 2000);
+    };
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+    return () => {
+      window.removeEventListener("load", whenIdle);
+      if (idle) window.cancelIdleCallback(idle);
+      if (timer) window.clearTimeout(timer);
+    };
   }, []);
 
   // Push: put the server back in step with whatever endpoint this browser

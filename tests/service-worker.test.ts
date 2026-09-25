@@ -281,13 +281,27 @@ test("installing precaches the offline page and takes over", async () => {
   assert.equal(sw.flags.skipped, true, "without skipWaiting the fix ships a version late");
 });
 
-test("a missing icon does not fail the install", async () => {
-  // `addAll` rejects as a unit. One 404 among the three used to fail the whole
-  // install, which leaves the *previous* worker in charge and says so nowhere.
-  const sw = bootWorker({ ...BASE, "/logo.png": "fail" });
+test("an install fetches the offline page and nothing that page does not draw", async () => {
+  // It ran on every first visit, beside the page's own downloads, and used to
+  // fetch /icon-192.png and /logo.png too — 122 KB that /offline never paints.
+  // The icons are still cached by the icon rule the first time a page asks.
+  // Routed to fail as well: if one came back, it could not fail the install
+  // either — `addAll` rejects as a unit, which once left the *previous* worker
+  // in charge and said so nowhere.
+  const sw = bootWorker({ ...BASE, "/logo.png": "fail", "/icon-192.png": "fail" });
   await sw.install();
+  assert.deepEqual(sw.requested, ["/offline"], "the install fetched more than the offline page");
   assert.ok(await sw.cache().match(`${ORIGIN}/offline`), "the page that matters is still there");
   assert.equal(await sw.cache().match(`${ORIGIN}/logo.png`), undefined);
+});
+
+test("the offline page draws nothing from the precache but itself", () => {
+  // What keeps the list short honestly: if /offline ever puts an image on
+  // screen, it has to be cached before the network goes, and this names it.
+  const page = readFileSync(join(import.meta.dirname, "..", "app", "offline", "page.tsx"), "utf8");
+  assert.doesNotMatch(page, /<img\b|<Image\b|\.png|\.svg|\.jpe?g|\.webp/, "the offline page draws an image the install does not fetch");
+  const list = /const PRECACHE = \[([^\]]*)\]/.exec(SOURCE)?.[1] ?? "";
+  assert.equal(list.trim(), "OFFLINE_URL");
 });
 
 test("a missing offline page fails the install rather than pretending", async () => {
@@ -371,6 +385,9 @@ test("a changed logo reaches someone who already has the old one", async () => {
   const routes = { ...BASE };
   const sw = bootWorker(routes);
   await sw.install();
+  // A page asked for it once. The install no longer does.
+  await sw.fire(`${ORIGIN}/logo.png`);
+  await settle();
 
   routes["/logo.png"] = res("new logo bytes");
   const served = await sw.fire(`${ORIGIN}/logo.png`);
@@ -407,7 +424,9 @@ test("eviction never takes the offline page", async () => {
   await sw.install();
   for (let i = 0; i < 200; i++) await sw.fire(`${ORIGIN}/_next/static/chunks/c${i}.js`);
 
-  for (const pinned of ["/offline", "/icon-192.png", "/logo.png"]) {
+  // Only the offline page is pinned now. An icon is cached when a page asks
+  // for it and revalidated every time, so evicting one costs a fetch.
+  for (const pinned of ["/offline"]) {
     assert.ok(await sw.cache().match(ORIGIN + pinned), `${pinned} was evicted`);
   }
 });
