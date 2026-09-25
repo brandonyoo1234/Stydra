@@ -50,6 +50,21 @@ type Sent = {
 
 const build = (input: Parameters<typeof buildGenerateRequest>[0]) => JSON.parse(buildGenerateRequest(input)) as Sent;
 
+/**
+ * Every string in a request, whichever field it sits in: the system block, the
+ * user turn, and anything a later change adds. Read from the parsed body, not
+ * the JSON text, because a sentence with a quote in it is escaped there and a
+ * search of the raw string would never find it.
+ */
+const everyString = (v: unknown): string[] =>
+  typeof v === "string"
+    ? [v]
+    : Array.isArray(v)
+      ? v.flatMap(everyString)
+      : v !== null && typeof v === "object"
+        ? Object.values(v).flatMap(everyString)
+        : [];
+
 const COMMON = { plan: "free", firstPack: true, language: "en", stream: true } as const;
 const NOTES = "Photosynthesis turns light into sugar in the chloroplast.";
 const TOPIC = "Photosynthesis light reactions";
@@ -176,11 +191,21 @@ test("a topic pack is told a treaty does not act by itself, and a notes pack is 
           assert.equal(topic.split(TOPIC_TRUE_AS_WORDED).length, 2, `a ${plan}/${language} topic pack hears the rule more than once`);
           assert.equal(topic.split(TOPIC_TRUE_IN_STEPS).length, 2, `a ${plan}/${language} topic pack hears the study-step line more than once`);
 
-          const notes = build({ ...input, notes: NOTES }).system[0].text;
-          assert.ok(!notes.includes(TOPIC_TRUE_AS_WORDED), `the topic pack's treaty rule reached a ${plan}/${language}/${firstPack}/${stream} notes pack`);
-          assert.ok(!notes.includes("say who decided each step"), `part of the treaty rule reached a ${plan}/${language} notes pack`);
-          assert.ok(!notes.includes(TOPIC_TRUE_IN_STEPS), `the topic pack's study-step line reached a ${plan}/${language}/${firstPack}/${stream} notes pack`);
-          assert.ok(!notes.includes("names who decided"), `part of the study-step line reached a ${plan}/${language} notes pack`);
+          // The whole notes request, not only its system block: the user turn
+          // reaches the same model, so a rule leaked there is a rule told.
+          const notes = everyString(build({ ...input, notes: NOTES }));
+          assert.ok(notes.some((s) => s.endsWith(`SOURCE MATERIAL:\n${NOTES}`)), "the scan never reached the notes user turn");
+          for (const [name, piece] of [
+            ["treaty rule", TOPIC_TRUE_AS_WORDED],
+            ["treaty rule's causal sentence", "say who decided each step"],
+            ["study-step line", TOPIC_TRUE_IN_STEPS],
+            ["study-step line's causal clause", "names who decided"],
+          ] as const) {
+            assert.ok(
+              !notes.some((s) => s.includes(piece)),
+              `the topic pack's ${name} reached a ${plan}/${language}/${firstPack}/${stream} notes request`,
+            );
+          }
         }
       }
     }
