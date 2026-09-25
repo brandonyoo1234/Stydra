@@ -513,6 +513,15 @@ const en = {
     genStoppedTitle: "That pack stopped partway",
     notSavedBody: "It generated fine but didn’t save to My Packs. Your pack is still here — tap retry to save it.",
     retrySave: "Retry save",
+    // The not-saved panel when the stream stopped partway (`genStoppedTitle`).
+    // Its first button saves the part that arrived, and says so: "Retry save"
+    // is for a pack that generated whole and whose insert failed, and read over
+    // half a pack it sent students to a save for a problem saving didn't cause.
+    // `keepPartial` is the same button when steps or concepts arrived and no
+    // card did.
+    keepCards: { one: "Keep this card", other: "Keep these {count} cards" },
+    keepPartial: "Keep what’s here",
+    genStoppedBody: "The connection dropped or the AI stopped before the pack was finished. You can keep what arrived, or try the whole pack again.",
     streamReading: "Reading your material…",
     streamGuide: "Building your study guide…",
     streamConcepts: "Pulling out the key concepts…",

@@ -1458,7 +1458,14 @@ function UploadForm() {
     } catch (err) {
       console.error("[upload] generation failed:", err);
       if (abandoned()) return;
-      setError(userMessage(err, t("common.error")));
+      // With part of a pack on screen, a failure with no sentence of its own is
+      // the stream breaking partway — a dropped connection, or the provider's
+      // stop above — and it says that under "That pack stopped partway", not
+      // "Something went wrong". With nothing on screen it is still the input
+      // view's generic line, because "before the pack was finished" would
+      // describe a pack that never started.
+      const partway = acc.steps.length > 0 || acc.concepts.length > 0 || acc.cards.length > 0;
+      setError(userMessage(err, partway ? t("upload.genStoppedBody") : t("common.error")));
       // Set even when nothing arrived. With no cards the panel this drives is
       // not rendered at all — the input view comes back on its own and
       // Generate is right there — so this only ever shows itself on the case
@@ -2413,10 +2420,20 @@ function UploadForm() {
                     <div className="mt-3 flex flex-wrap gap-2">
                       {/* Save first, in reading order and in tab order: the
                           cards below cost a month's generation and the other
-                          button replaces them. */}
+                          button replaces them.
+
+                          After a stopped stream it says what it keeps. Nothing
+                          was saved to retry, and "Retry save" over half a pack
+                          read as the fix for the wrong failure. */}
                       <button onClick={retrySave} disabled={retrying}
                         className="btn-glow px-3 py-1.5 text-xs disabled:opacity-60">
-                        {retrying ? t("common.saving") : t("upload.retrySave")}
+                        {retrying
+                          ? t("common.saving")
+                          : genFailed
+                            ? flashcards.length > 0
+                              ? t("upload.keepCards", { count: flashcards.length })
+                              : t("upload.keepPartial")
+                            : t("upload.retrySave")}
                       </button>
                       {genFailed && (
                         <button

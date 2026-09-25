@@ -116,3 +116,72 @@ test("the flag is cleared by the attempt, not left to be cleared by hand", () =>
   const set = GENERATE.indexOf("setGenFailed(false)");
   assert.ok(set < GENERATE.indexOf("setStreaming(true)"), "the reset runs after the stream opens");
 });
+
+// ── What the first button says it does ────────────────────────────────────
+//
+// Over a stream the provider stopped partway, the panel read "That pack
+// stopped partway", then "Something went wrong. Please try again." (the stop
+// throws a plain Error, so userMessage fell back to common.error), then a
+// button reading "Retry save" — over a pack nothing had ever tried to save.
+// The button saves what arrived, so it now says that, with the number; "Retry
+// save" is left to the insert that failed, which is the one thing it describes.
+
+/** The first button's label, run for a given state of the panel. */
+const firstLabel = (() => {
+  // `{retrying\s*?`, not `{retrying`: that is the button's `disabled={retrying}`.
+  const at = PANEL.search(/\{retrying\s*\?/);
+  assert.ok(at > 0, "the save button's label moved");
+  const expr = block(PANEL, at).slice(1, -1);
+  return new Function("retrying", "genFailed", "flashcards", "t", `return ${expr};`) as (
+    retrying: boolean,
+    genFailed: boolean,
+    flashcards: unknown[],
+    t: (key: string, vars?: Record<string, number>) => string,
+  ) => string;
+})();
+const echo = (key: string, vars?: Record<string, number>) => (vars ? `${key}:${JSON.stringify(vars)}` : key);
+
+test("after a stopped stream the first button keeps the cards that arrived, and counts them", () => {
+  assert.equal(firstLabel(false, true, new Array(9).fill({}), echo), 'upload.keepCards:{"count":9}');
+  assert.equal(firstLabel(false, true, [{}], echo), 'upload.keepCards:{"count":1}');
+  // Steps or concepts and no card yet: there is nothing to count, and "Keep
+  // these 0 cards" over a study guide would be false.
+  assert.equal(firstLabel(false, true, [], echo), "upload.keepPartial");
+  assert.equal(firstLabel(true, true, [{}, {}], echo), "common.saving");
+});
+
+test("Retry save is still what a pack that generated whole and didn't insert is offered", () => {
+  assert.equal(firstLabel(false, false, new Array(12).fill({}), echo), "upload.retrySave");
+  assert.equal(firstLabel(true, false, [], echo), "common.saving");
+});
+
+test("the stopped stream says what stopped, and only when part of a pack is on screen", () => {
+  const catchAt = GENERATE.indexOf("} catch (err) {");
+  assert.ok(catchAt > 0, "runGenerate's catch moved");
+  const handler = block(GENERATE, GENERATE.indexOf("{", catchAt + 2));
+  assert.match(
+    handler,
+    /const partway = acc\.steps\.length > 0 \|\| acc\.concepts\.length > 0 \|\| acc\.cards\.length > 0;/,
+    "the catch no longer asks whether anything arrived"
+  );
+  assert.match(
+    handler,
+    /setError\(userMessage\(err, partway \? t\("upload\.genStoppedBody"\) : t\("common\.error"\)\)\);/,
+    "a stream that stopped partway is back to 'Something went wrong'"
+  );
+  // The panel reads `error` for its body, so this is the sentence under the
+  // headline — and a failure that has a sentence of its own (the deadline,
+  // a refusal) still says that one, through userMessage.
+  assert.match(PANEL, /\{error \?\? t\("upload\.notSavedBody"\)\}/);
+});
+
+test("the three new sentences exist in every locale, and none is the save failure's", () => {
+  for (const [loc, d] of Object.entries(DICT)) {
+    const other = (d.upload.keepCards as { other: string }).other;
+    assert.match(other, /\{count\}/, `${loc}'s keep button doesn't say how many`);
+    assert.notEqual(other, d.upload.retrySave, `${loc} keeps "Retry save" under a new name`);
+    assert.ok(d.upload.keepPartial, `${loc} has no keepPartial`);
+    assert.notEqual(d.upload.genStoppedBody, d.upload.notSavedBody, `${loc} says the stream stopped the way it says a save failed`);
+  }
+  assert.doesNotMatch(en.upload.genStoppedBody, /generated fine|sav/i, "the source body still blames the save");
+});
