@@ -57,7 +57,9 @@ function inset(cls: string) {
   return { top, right, bottom, left };
 }
 
-const VARIANTS = ["tap-tall", "tap-tall-under"];
+// `.tap-y` is the pack page's rating buttons', not the header's; it is listed
+// because it rides on `.tap` the same way and is held to the same order.
+const VARIANTS = ["tap-tall", "tap-tall-under", "tap-y"];
 
 test("the tall hit areas come after .tap's, where they win", () => {
   const base = rulesFor(CSS, ".tap::after");

@@ -807,32 +807,37 @@ function StudyMode({
               // value attached, on the one control a card is answered with.
               // aria-keyshortcuts is where a shortcut belongs, and it says the
               // same thing to the student who can't see the glyph.
+              //
+              // `key-hint` draws them only where there is a keyboard to press
+              // them on, and `tap-y` grows each button's tap to 52px up and
+              // down without reaching into the 8px between them, where the
+              // neighbour painted later would take it (globals.css says both).
               <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
                 <button onClick={() => handleRate("hard")} aria-keyshortcuts="1"
-                  className="rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
-                  style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="text-xs" aria-hidden>1</span></button>
+                  className="relative tap tap-y rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
+                  style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="key-hint text-xs" aria-hidden>1</span></button>
                 <button onClick={() => handleRate("medium")} aria-keyshortcuts="2"
-                  className="rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
-                  style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")} <span className="text-xs" aria-hidden>2</span></button>
+                  className="relative tap tap-y rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
+                  style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")} <span className="key-hint text-xs" aria-hidden>2</span></button>
                 <button onClick={() => handleRate("easy")} aria-keyshortcuts="3"
-                  className="rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
-                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="text-xs" aria-hidden>3</span></button>
+                  className="relative tap tap-y rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
+                  style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="key-hint text-xs" aria-hidden>3</span></button>
               </div>
             ) : (
               <div className="flex items-center gap-6 w-full max-w-xl justify-between">
                 <button onClick={goPrev} disabled={current === 0}
-                  className="btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.prev")}</button>
+                  className="relative tap btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.prev")}</button>
                 {lastRated && (
                   <span className="text-xs" style={{ color: S.muted }}>
                     {t("pack.last")} <span style={{ color: lastRated.color }}>{t(lastRated.key)}</span>
                   </span>
                 )}
                 <button onClick={goNext} disabled={current === total - 1}
-                  className="btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.nextArrow")}</button>
+                  className="relative tap btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.nextArrow")}</button>
               </div>
             )}
 
-            <p className="text-xs text-center" style={{ color: S.muted }}>
+            <p className="key-hint text-xs text-center" style={{ color: S.muted }}>
               {flipped ? t("pack.rateKeys") : t("pack.navKeys")}
             </p>
           </>

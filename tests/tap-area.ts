@@ -16,14 +16,18 @@ import { withoutCssComments } from "./strip-comments";
 const CSS = withoutCssComments(src("app/globals.css"));
 
 /** The variants that ride on `.tap` and replace its inset. */
-export const TALL = ["tap-tall", "tap-tall-under"];
+export const VARIANTS = ["tap-tall", "tap-tall-under", "tap-y"];
 
-/** The px each side `.<cls>::after` reaches past the box, as its `inset` says. */
+/**
+ * The px each side `.<cls>::after` reaches past the box, as its `inset` says.
+ * `0 - x` rather than `-x`, so an inset of 0 reads as 0 and not -0, which
+ * strict equality tells apart.
+ */
 export function insetOf(cls: string): { top: number; right: number; bottom: number; left: number } {
   const at = CSS.indexOf(`.${cls}::after`);
   assert.ok(at >= 0, `.${cls}::after is gone from globals.css`);
   const body = CSS.slice(at, blockEnd(CSS, CSS.indexOf("{", at)));
-  const values = /inset:\s*([^;}]+)/.exec(body)?.[1].trim().split(/\s+/).map((v) => -parseFloat(v));
+  const values = /inset:\s*([^;}]+)/.exec(body)?.[1].trim().split(/\s+/).map((v) => 0 - parseFloat(v));
   assert.ok(values && values.every((v) => Number.isFinite(v)), `.${cls}::after sets no inset in px`);
   const [top, right = top, bottom = top, left = right] = values;
   return { top, right, bottom, left };
@@ -40,8 +44,8 @@ export function tapRegion(cls: string, h: number, w: number): { h: number; w: nu
   const list = cls.split(/\s+/);
   assert.ok(list.includes("relative"), `no \`relative\`, so the region is placed against some ancestor: ${cls}`);
   assert.ok(list.includes("tap"), `no \`tap\`, so the region has no content or position: ${cls}`);
-  const tall = list.filter((c) => TALL.includes(c));
-  assert.ok(tall.length <= 1, `two tall variants on one control, and the sheet's order picks one: ${cls}`);
-  const { top, right, bottom, left } = insetOf(tall[0] ?? "tap");
+  const variant = list.filter((c) => VARIANTS.includes(c));
+  assert.ok(variant.length <= 1, `two variants on one control, and the sheet's order picks one: ${cls}`);
+  const { top, right, bottom, left } = insetOf(variant[0] ?? "tap");
   return { h: h + top + bottom, w: w + left + right };
 }

@@ -130,7 +130,10 @@ test("one rule sets .tap's inset, and it is the one the tall rules are ordered a
   assert.match(found[0].rule.body, /position:\s*absolute/, "the rule read as .tap's is not the one that makes the region");
 });
 
-for (const cls of ["tap-tall", "tap-tall-under"]) {
+// `.tap-y`, the pack page's rating buttons' up-and-down-only region, is built
+// the same way and loses the same way: moved above `.tap::after`, it gets
+// `.tap`'s 8px each side back and the buttons reach across the gap between them.
+for (const cls of ["tap-tall", "tap-tall-under", "tap-y"]) {
   test(`.${cls} wins over .tap on the element that carries both`, () => {
     const [base] = insetsFor("tap");
     const found = insetsFor(cls);

@@ -215,6 +215,12 @@ export function BrowserHint({
               than beside it: at 320 wide the sentence has 194px with only the
               × beside it, and the 81px button there as well would leave it
               about 100 — two words a line. */}
+          {/* The × draws 32px and answers 54 × 46: `.tap-tall` grows its
+              30px padding box 12 up and down, since `.tap`'s 6 would leave 42.
+              Down, that reaches 11px past its edge, and the copy button sits
+              8px under the row when the sentence is one line; `relative` puts
+              the button over the region there, so the way out keeps its own
+              taps. */}
           <div className="flex items-start gap-3">
             <p className="min-w-0 flex-1 text-sm leading-snug" style={{ color: S.prose }}>
               {body}
@@ -222,12 +228,12 @@ export function BrowserHint({
             <button
               onClick={dismiss}
               aria-label={t("common.dismiss")}
-              className="btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
+              className="relative tap tap-tall btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
             >
               <Icon name="x" size={16} weight={2} />
             </button>
           </div>
-          <button onClick={() => void copyLink()} className="btn-glow mt-2 min-h-11 px-3 py-1.5 text-xs">
+          <button onClick={() => void copyLink()} className="relative btn-glow mt-2 min-h-11 px-3 py-1.5 text-xs">
             {copyLabel}
           </button>
           {/* The fallback's fallback, kept: a refused clipboard would
@@ -274,7 +280,7 @@ export function BrowserHint({
             <button
               onClick={dismiss}
               aria-label={t("common.dismiss")}
-              className="btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
+              className="relative tap tap-tall btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
             >
               <Icon name="x" size={16} weight={2} />
             </button>

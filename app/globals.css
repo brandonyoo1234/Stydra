@@ -567,6 +567,40 @@ h1, h2, h3 {
   inset: -8px -8px -16px;
 }
 
+/* Up and down only, for controls that stand in a row with a narrow gap
+   between them: the pack page's Hard, Medium and Easy, 8px apart. `.tap`'s
+   8px each side would have both neighbours reach across that gap, and the
+   one painted later takes the overlap: a thumb landing just right of Hard
+   would rate the card Medium. The gap answers nothing today, which is the
+   right thing for it to do between three answers to the same question. This
+   grows a 40px padding box to 52 and leaves the sides where the border draws
+   them. It rides on `.tap` like the tall ones, so it is ordered like them:
+   after `.tap::after`, at the top level. */
+.tap-y::after {
+  inset: -6px 0;
+}
+
+/* ── Keyboard hints ───────────────────────────────────────────
+   "Press 1 · 2 · 3 to rate", "← → to navigate · Space to flip" and the numeral
+   inside each rating button are instructions for a keyboard. On a phone they
+   are type nobody can act on, and at 320 wide the numeral is what wrapped
+   "Hard 1" onto a second line and drew the pack page's rating buttons 62px
+   tall. No query asks "is there a keyboard"; a pointer that can hover and is
+   fine is the nearest one, true of a trackpad or a mouse and false of a thumb.
+
+   Hidden unless the query says so, not shown unless it says otherwise, so a
+   browser that cannot answer it gets the phone's reading. `revert` hands the
+   element back the display its tag has, inline for the numerals and block for
+   the line under the card, so one class serves both. */
+.key-hint {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .key-hint {
+    display: revert;
+  }
+}
+
 /* Keyboard focus — visible, theme-aware.
  *
  * Written as an exclusion, for the reason the field rule below it is: the list

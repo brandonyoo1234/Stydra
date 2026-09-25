@@ -532,18 +532,19 @@ export function ReviewSession({
           Hidden from the label rather than removed: read out, they turned each
           button into "Hard 1", and the shortcut they document belongs in
           aria-keyshortcuts, which announces it without spelling it into the
-          name. Same as the pack screen's ratings. */}
+          name. Drawn only where there is a keyboard, by `key-hint`. Same as
+          the pack screen's ratings. */}
       <div className="mt-6">
         {flipped ? (
           <div className="flex gap-3">
             <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">
-              {t("review.hard")} <span className="text-xs" aria-hidden>1</span>
+              {t("review.hard")} <span className="key-hint text-xs" aria-hidden>1</span>
             </button>
             <button onClick={() => rate("medium")} aria-keyshortcuts="2" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">
-              {t("review.medium")} <span className="text-xs" aria-hidden>2</span>
+              {t("review.medium")} <span className="key-hint text-xs" aria-hidden>2</span>
             </button>
             <button onClick={() => rate("easy")} aria-keyshortcuts="3" className="btn-glow min-h-11 flex-1 px-4 py-2.5 text-sm">
-              {t("review.easy")} <span className="text-xs" aria-hidden>3</span>
+              {t("review.easy")} <span className="key-hint text-xs" aria-hidden>3</span>
             </button>
           </div>
         ) : (
