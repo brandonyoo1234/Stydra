@@ -50,6 +50,11 @@ const en = {
     // typed — and when DISCOUNT_PERCENT is 0 the caller falls back to the line
     // above, so this key simply stops being rendered rather than lying.
     upgradeProFirst: "Upgrade to Pro — {first} first month",
+    // A same-tab line under the quota refusal's button (components/UpgradePrompt),
+    // for the reader who wants the whole of Pro before paying for it — the
+    // refusal names only the limit it lifts. It opens /upgrade, which is where
+    // Max and the free row's numbers live.
+    whatProIncludes: "What Pro includes",
     upgradeMax: "Upgrade to Max — $39.99/mo",
     send: "Send",
     examDate: "Exam date",
@@ -98,11 +103,11 @@ const en = {
       one: "You’ve built {count} pack — you’re in a groove",
       other: "You’ve built {count} packs — you’re in a groove",
     },
-    body: "Pro builds {cards} flashcards from the same notes, takes the monthly cap off the AI tutor and adds deep-dive articles — everything to study faster.",
+    body: "Pro builds {cards} flashcards from the same notes, has no pack limit, takes the monthly cap off the AI tutor and adds deep-dive articles — everything to study faster.",
     cta: "Upgrade to Pro — $19.99/mo",
     ctaFirst: "Upgrade to Pro — {first} first month",
     later: "Maybe later",
-    lastFreePack: "This is your last free pack this month.",
+    lastFreePack: "This is your last free pack this month. Pro has no pack limit.",
   },
   // Add-to-home-screen banner (components/InstallPrompt).
   pwa: {
@@ -528,7 +533,7 @@ const en = {
     streamCards: "Writing your flashcards…",
     streamCounts: "{steps} steps · {concepts} concepts · {cards} cards so far",
     errNoContent: "Please add your content first.",
-    errQuotaFree: "You’ve used all {quota} free packs this month. Resets on the 1st. Pro builds more flashcards from the same notes, and doesn’t count packs — your existing packs are safe.",
+    errQuotaFree: "You’ve used this month’s {quota} free packs (resets on the 1st). Pro has no pack limit — build this one now. Your existing packs are safe.",
     // Where the quota box was, once the plan read says the student has paid
     // from it (lib/paid-return.ts). Names the button, because the pack they
     // paid for is one press away and nothing else on the screen says so.

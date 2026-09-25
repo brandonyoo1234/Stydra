@@ -826,14 +826,22 @@ export async function enforceGenerateQuota(
       // that expires. The podcast quota above has said so all along; this one
       // was the only monthly cap in the app that didn't.
       //
-      // And the offer leads with cards, not volume. Three accounts in the
-      // product's life have ever reached this sentence, and twenty-five of the
-      // thirty-six who made a pack never wanted a second one — so "unlimited
-      // packs" sold the one thing the reader has just demonstrated they do not
-      // need more of. PLAN_CARDS is the limit that bites, on pack two, for
-      // everybody. Kept wordless: the number lives in lib/plan.ts and this
-      // sentence would be an eleventh copy of it.
-      error: `You've used all ${quota} free packs this month. Resets on the 1st. Pro builds more flashcards from the same notes, and doesn't count packs — your existing packs are safe.`,
+      // And the offer leads with the pack limit, because that is what the
+      // reader just asked for: this sentence is only ever the answer to "build
+      // me another pack", so the first thing it says about Pro is that Pro has
+      // no such limit. It used to lead with cards, on the reasoning that most
+      // people who make one pack never want a second — true of the people who
+      // never get here, and backwards for the one who has just asked for a
+      // fourth. "Doesn't count packs" was the old way of saying it, and it read
+      // as a detail of billing rather than the answer.
+      //
+      // Cards still lead in the ask that comes before the limit is reached:
+      // `nudge.body` on the home screen, after pack two, where PLAN_CARDS is the
+      // limit that bites. It names the pack limit second. Both sentences stay
+      // wordless about the numbers they do not receive — the allowance arrives
+      // as `quota`, the card count lives in lib/plan.ts, and neither is typed
+      // into the prose (tests/plan-quota.test.ts, tests/plan-cards.test.ts).
+      error: `You've used this month's ${quota} free packs (resets on the 1st). Pro has no pack limit — build this one now. Your existing packs are safe.`,
       code: "quota_packs_free",
     }),
     knownPlan

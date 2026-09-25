@@ -11,6 +11,7 @@ const ko: Dictionary = {
     skipToContent: "본문으로 건너뛰기",
     upgradePro: "Pro로 업그레이드 — 월 $19.99",
     upgradeProFirst: "Pro로 업그레이드 — 첫 달 {first}",
+    whatProIncludes: "Pro에 포함된 기능",
     upgradeMax: "Max로 업그레이드 — 월 $39.99",
     send: "보내기",
     examDate: "시험 날짜",
@@ -51,11 +52,11 @@ const ko: Dictionary = {
     heading: {
       other: "벌써 팩을 {count}개 만들었어요 — 흐름을 제대로 탔네요",
     },
-    body: "같은 필기로 Pro는 플래시카드 {cards}장을 만들고, AI 튜터의 월 한도가 없어지며, 심층 해설 글까지 — 더 빠르게 공부하는 데 필요한 모든 것이 열립니다.",
+    body: "같은 필기로 Pro는 플래시카드 {cards}장을 만들고, 팩 개수 제한이 없으며, AI 튜터의 월 한도도 없어지고, 심층 해설 글까지 — 더 빠르게 공부하는 데 필요한 모든 것이 열립니다.",
     cta: "Pro로 업그레이드 — 월 $19.99",
     ctaFirst: "Pro로 업그레이드 — 첫 달 {first}",
     later: "나중에",
-    lastFreePack: "이번 달 무료 팩은 이게 마지막이에요.",
+    lastFreePack: "이번 달 무료 팩은 이게 마지막이에요. Pro는 팩 개수 제한이 없어요.",
   },
   // Add-to-home-screen banner (components/InstallPrompt).
   pwa: {
@@ -420,7 +421,7 @@ const ko: Dictionary = {
     streamCards: "플래시카드를 쓰는 중…",
     streamCounts: "지금까지 단계 {steps}개 · 개념 {concepts}개 · 카드 {cards}장",
     errNoContent: "먼저 내용을 입력해 주세요.",
-    errQuotaFree: "이번 달 무료 팩 {quota}개를 모두 사용했습니다. 매월 1일에 초기화됩니다. Pro는 같은 노트로 카드를 더 많이 만들고 팩 수를 세지 않으며, 기존 팩은 그대로 남아 있습니다.",
+    errQuotaFree: "이번 달 무료 팩 {quota}개를 모두 사용했습니다(매월 1일 초기화). Pro는 팩 개수 제한이 없습니다 — 지금 바로 이 팩을 만드세요. 기존 팩은 그대로 남아 있습니다.",
     nowPaidGenerate: "이제 {plan} 플랜입니다. ‘학습 팩 생성’을 눌러 이 팩을 만드세요.",
     errSignedOutSave: "로그아웃 상태로 보여 이 팩을 저장하지 못했습니다. 로그인한 뒤 다시 시도해 주세요.",
     errSignedOutRetry: "로그아웃되었습니다. 다시 로그인한 뒤 시도해 주세요.",

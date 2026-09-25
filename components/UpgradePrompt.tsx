@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
@@ -112,6 +113,17 @@ export function UpgradePrompt({
               underneath, which is where a second number belongs. */}
           {first ? t("common.upgradeProFirst", { first }) : t("common.upgradePro")}
         </CheckoutLink>
+        {/* The rest of Pro, one tap away and in this tab. The sentence above
+            names only the limit Pro lifts — the one the reader just hit — so
+            somebody who wants the whole plan before paying for it needs a way
+            to it that is not the buy button. Same tab because /upgrade is ours
+            and the in-app browsers the adverts land in handle a second tab
+            badly. `text-sm` with `.tap-tall` makes it 44px for a thumb
+            (app/globals.css); the button beside it is the bigger target. */}
+        <Link href="/upgrade" className="relative tap tap-tall text-sm underline underline-offset-4"
+          style={{ color: S.accent }}>
+          {t("common.whatProIncludes")}
+        </Link>
       </div>
       {/* Under the buttons rather than beside them. These two appear the
           instant a quota refuses the work somebody is in the middle of, which
