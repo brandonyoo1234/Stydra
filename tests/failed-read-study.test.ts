@@ -173,9 +173,13 @@ test("a student with a full library is not told to create their first pack", () 
 });
 
 test("the way back to those packs is not hidden by the read that lost them", () => {
-  // `packsCount === null` is the same failure said in the count's own terms:
+  // `libraryCount === null` is the same failure said in the count's own terms:
   // it is what an unread library holds now, so the link has to survive it too.
-  assert.match(HOME, /\{\(packsCount === null \|\| packsCount > 0 \|\| loadFailed\) && \(/);
+  // `libraryCount` and not `packsCount` since the sample stopped counting as a
+  // pack the student made — it is still a pack they can open, and this link
+  // is the question "is there anything to open". tests/sample-only-home.test.ts
+  // holds the two counts apart.
+  assert.match(HOME, /\{\(libraryCount === null \|\| libraryCount > 0 \|\| loadFailed\) && \(/);
 });
 
 test("a day that reviewed four cards and then failed is not shown as finished", () => {

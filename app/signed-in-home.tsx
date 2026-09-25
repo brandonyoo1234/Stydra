@@ -42,6 +42,7 @@ import { readProfile } from "@/lib/profile";
 import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
 import { readStudyPacks } from "@/lib/study-packs";
+import { ownPackCount } from "@/lib/own-pack-count";
 import { nearestExam, type ExamRow, type NextExam } from "@/lib/exam-countdown";
 import { ExamPill } from "@/components/ExamPill";
 import { storedCardCount } from "@/lib/pack-shape";
@@ -114,15 +115,31 @@ export default function SignedInHome({
   const [scheduledCount, setScheduledCount] = useState(0);
   const [reviewedToday, setReviewedToday] = useState(0);
   /**
-   * The library, or `null` for a library nobody managed to read.
+   * The packs this student made, or `null` for a library nobody managed to
+   * read.
    *
    * Same distinction as the streak below and the calendar beside it, and for
-   * the same reason: these two are counted over `packsRes.rows`, which arrives
+   * the same reason: these are counted over `packsRes.rows`, which arrives
    * empty when the read failed and short when it was capped. Zero packs and
    * zero cards is a sentence about a student who has not started, and it was
    * being said to students with a hundred decks whose wifi dropped.
+   *
+   * "Made" leaves out the sample. components/DemoPackOffer writes it as an
+   * ordinary row under the student's id, so the library holds it, but it is
+   * our deck and not something they built — and `packsCount` is what decides
+   * whether this screen greets somebody who has started: the first-pack hero
+   * and its button, where the way-back strip sits, the Free-plan banner, the
+   * upgrade nudge, "packs built". Counted with the sample in, 9cf8 studied
+   * our photosynthesis cards, left /upload, and came home to the price and
+   * "+ New pack" instead of the one button that says what to do next. See
+   * lib/own-pack-count.ts.
+   *
+   * `libraryCount` is the other question — is there anything here to open —
+   * and the sample is an answer to that, so it counts there. "Browse packs"
+   * is the one thing that asks it.
    */
   const [packsCount, setPacksCount] = useState<number | null>(null);
+  const [libraryCount, setLibraryCount] = useState<number | null>(null);
   const [totalCards, setTotalCards] = useState<number | null>(null);
   /**
    * The pack at the top of the library, which is the one made most recently —
@@ -186,7 +203,7 @@ export default function SignedInHome({
       // ?mockhome=free previews the upgrade surfaces; any other value is pro.
       setUsername("Brandon");
       setPlan(new URLSearchParams(window.location.search).get("mockhome") === "free" ? "free" : "pro");
-      setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setTotalCards(214);
+      setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setLibraryCount(8); setTotalCards(214);
       setNewestPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
       const ds = new Set<string>();
       for (let i = 0; i < 84; i++) {
@@ -262,9 +279,15 @@ export default function SignedInHome({
         // as "0 packs built, 0 cards created, 0 XP, 🌱 Curious" beside a streak
         // already honest enough to say "—", which is the same read, on the same
         // panel, answering the same question two different ways.
+        //
+        // The sample is a row here like any other, so "packs built" also
+        // leaves it out — `ownPackCount` knows it by title. The whole owned
+        // library, sample and all, is `libraryCount`, for the one link that
+        // asks whether there is anything to open. See the state declaration.
         const libraryWhole = !packsRes.error && packsRes.complete;
         const packs = packsRes.rows.filter((p) => !packsRes.sharedIds.has(p.id));
-        setPacksCount(libraryWhole ? packs.length : null);
+        setPacksCount(ownPackCount(libraryWhole ? packsRes.rows : null, packsRes.sharedIds));
+        setLibraryCount(libraryWhole ? packs.length : null);
         setTotalCards(libraryWhole ? packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0) : null);
         // `rows` is newest-first by `created_at`, so this is the newest pack
         // the student made — not the one they last had open, which nothing
@@ -480,16 +503,19 @@ export default function SignedInHome({
   // banner — wait for a pack. Eight of September's thirteen sign-ups never
   // made one, and four of those were on /upgrade inside a minute of signing
   // up: these two and the bottom nav's crown were the first things on their
-  // screen, ahead of anything the app does. Owned packs only, the same count
-  // as the rail, so a shared pack earns nothing here; and `null`, a library
-  // nobody managed to read, holds them back too, which is the smaller wrong.
-  // The event above is untouched: it is still the home's only record that a
-  // free student arrived.
+  // screen, ahead of anything the app does. Packs they made only, the same
+  // count as the rail, so a shared pack earns nothing here and neither does
+  // the sample: it is a row we wrote for them, and a student who has only
+  // studied our deck has not yet done the thing this banner waits for. And
+  // `null`, a library nobody managed to read, holds them back too, which is
+  // the smaller wrong. The event above is untouched: it is still the home's
+  // only record that a free student arrived.
   const sellsPlan = plan === "free" && packsCount !== null && packsCount > 0;
 
   // Which of the two sites below draws the way-back strip: under the hero for
-  // a library read whole and found empty, at the top otherwise. See
-  // lib/return-hint-slot.ts.
+  // a library read whole and found holding no pack the student made — the
+  // sample alone is empty here, as it is to the hero and the banner — and at
+  // the top otherwise. See lib/return-hint-slot.ts.
   // `null` stays at the top: nothing renders before the first read, so it can't jump, and it may be a pack owner's.
   const hintSlot = returnHintSlot(packsCount, loadFailed);
 
@@ -678,13 +704,23 @@ export default function SignedInHome({
                 <LoadFailed onRetry={offersRetry(load) ? retry : undefined} />
               ) : (
                 <>
+                  {/* The streak comes before the first pack, in the same order
+                      as the buttons under it. Until the sample, the two never
+                      met: a student with no pack had no `newestPack`, so no
+                      streak to keep. The sample is a pack they can study and
+                      not one they made, so a student who studied only it
+                      yesterday is both — and the row below hands them
+                      "Study anyway" on it. Heading, sentence and button say
+                      one thing. `lapsedPack` holds the first-pack words back
+                      for the same reason: its button is "Study anyway" too,
+                      and `aheadNoStreakSub` is the sentence that asks for it. */}
                   <h2 className="font-display text-2xl sm:text-[2.1rem] font-bold leading-tight" style={{ color: S.text }}>
                     {dueCount > 0
                       ? t("home.dueHeading", { count: dueCount })
-                      : packsCount === 0
-                        ? t("home.firstPackHeading")
-                        : atRiskStreak !== null
-                          ? t("home.keepStreakHeading", { streak: atRiskStreak })
+                      : atRiskStreak !== null
+                        ? t("home.keepStreakHeading", { streak: atRiskStreak })
+                        : packsCount === 0 && !lapsedPack
+                          ? t("home.firstPackHeading")
                           : t("home.allClearHeading")}
                   </h2>
                   <p className="mt-3 max-w-[var(--measure)] text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
@@ -692,10 +728,10 @@ export default function SignedInHome({
                       ? streak !== null && streak > 0
                         ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
                         : t("home.dueNoStreakSub")
-                      : packsCount === 0
-                        ? t("home.firstPackSub")
-                        : atRiskStreak !== null
-                          ? t("home.keepStreakSub")
+                      : atRiskStreak !== null
+                        ? t("home.keepStreakSub")
+                        : packsCount === 0 && !lapsedPack
+                          ? t("home.firstPackSub")
                           : streak === null || streak > 0
                             ? t("home.aheadStreakSub")
                             : t("home.aheadNoStreakSub")}
@@ -769,11 +805,18 @@ export default function SignedInHome({
                         {t("home.newPackPlus")}
                       </Link>
                     )}
-                    {/* `packsCount === null` is the failed read, which is the
-                        case `loadFailed` already covers — the link stays,
+                    {/* The whole library, not `packsCount`: this link asks
+                        whether there is anything to open, and the sample is
+                        something to open even though it is not something the
+                        student made. A sample-only student gets the first-pack
+                        button and this one beside it — the way back to the
+                        deck they were just studying.
+
+                        `libraryCount === null` is the failed read, which is
+                        the case `loadFailed` already covers — the link stays,
                         because a library we could not count is not a library
                         with nothing in it to browse. */}
-                    {(packsCount === null || packsCount > 0 || loadFailed) && (
+                    {(libraryCount === null || libraryCount > 0 || loadFailed) && (
                       <Link href="/dashboard" className="btn-ghost inline-flex items-center px-5 py-2.5 text-sm">
                         {t("home.browsePacks")}
                       </Link>
@@ -875,7 +918,10 @@ export default function SignedInHome({
             The nudge is for a student who has built enough to be near the free
             limit, so an uncounted library is not evidence for it either way:
             below the threshold it would be silent about a real limit, above it
-            it would sell a plan on a number nobody read. */}
+            it would sell a plan on a number nobody read. Packs they made, not
+            the library: the sample was never a request against the monthly
+            limit — lib/usage-month.ts counts requests, and we wrote that row —
+            so counting it brought the nudge one pack early. */}
         {plan && packsCount !== null && (
           <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} email={userEmail} reported={offersUpgrade} />
         )}
