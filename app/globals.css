@@ -550,7 +550,16 @@ h1, h2, h3 {
    margin. On a line of `text-sm` that is 44px each. Overlap would not add
    height: the later line's region is painted on top and takes those taps.
    tests/generate-topic.test.ts adds these up against the margins that hold
-   the two lines apart. */
+   the two lines apart.
+
+   `.tap-tall` is also the nav's, for the 30px controls `.tap` leaves short
+   of 44: the language globe (40 with `.tap`, since its region grows from
+   inside the border) and the homepage's logo (42).
+
+   These rules only set `inset`, and they have the same specificity as
+   `.tap::after`, so they win by coming after it. Moved above it, every one of
+   them silently goes back to `.tap`'s 12px. tests/nav-hit-area.test.ts holds
+   the order. */
 .tap-tall::after {
   inset: -12px -8px;
 }

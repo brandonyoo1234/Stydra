@@ -614,7 +614,9 @@ export default function Home() {
         }}
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:h-16 sm:gap-3 sm:px-6">
-          <Link href="/" className="flex shrink-0 items-center gap-2">
+          {/* 30px tall: the mark and the wordmark's line. The tall hit area
+              makes that 54 inside the 56px bar, and the box doesn't move. */}
+          <Link href="/" className="relative tap tap-tall flex shrink-0 items-center gap-2">
             <NavLogo size={30} eager />
             <span className="font-display text-lg font-bold" style={{ color: S.text }}>
               Stydra

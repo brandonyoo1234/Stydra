@@ -170,7 +170,8 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-6">
-        <Link href="/" className="flex min-w-0 items-center gap-2">
+        {/* The mark is 40px, so the link is too. `.tap` makes it 52. */}
+        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>

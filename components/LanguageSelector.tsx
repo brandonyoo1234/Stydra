@@ -58,7 +58,12 @@ export default function LanguageSelector({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors"
+        // A globe and a caret with no text, so the box is 30px tall: the 16px
+        // globe, `py-1.5` and the border. The region grows from inside the
+        // border, so `.tap` would make that 40; the tall variant makes it 52
+        // without moving the box, which sits in every nav that draws it with
+        // at least 12px clear above and below.
+        className="relative tap tap-tall flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors"
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
