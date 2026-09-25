@@ -39,14 +39,36 @@
  * its braces have closed, so a card the ceiling cut in half is still never one
  * of them — it is stepped over exactly as before, and TRUNCATED_LINE behind it
  * still says so.
+ *
+ * A slice that neither reading accepts gets one more chance, and only for two
+ * slips whose meaning is not in doubt — see `repairSlips`. A live Korean pack
+ * wrote `{"t":"t":"card","question":…,"answer":…}`: a whole card behind a
+ * doubled key, dropped without a sign, so the student got 24 of the 25 cards
+ * they were promised. What a repair produces is kept only if it is a whole
+ * pack item, so a card still needs a question and an answer to get through.
  */
 import { parseModelJson } from "./model-json";
+import { coerceCard, coerceConcept, coerceStep, coerceTitle } from "./pack-shape";
 
 export type JsonObjectStream = {
   /** Feed the next decoded chunk of the response body. */
   push(chunk: string): void;
   /** Call once the stream ends, to emit a final object with no trailing newline. */
   flush(): void;
+  /**
+   * How many objects closed their braces and still could not be read: not
+   * JSON under either of `parseModelJson`'s readings, and not a whole pack item
+   * after `repairSlips` either. Each one is something the model wrote that the
+   * student does not get.
+   *
+   * A candidate that never closes is not counted. That is the tail a ceiling
+   * cuts off, and TRUNCATED_LINE is what reports it.
+   *
+   * Nothing reads this yet. No screen or route logs pack-shape problems today
+   * (a card `coerceCard` refuses is dropped just as quietly), and a new log
+   * for this alone was out of scope when it was added.
+   */
+  readonly unreadable: number;
 };
 
 /**
@@ -98,8 +120,141 @@ function objectStart(buf: string, at: number): "yes" | "no" | "unknown" {
   return "unknown";
 }
 
+/**
+ * Where each string in `json` starts and ends (both quotes included), found
+ * the way `parseModelJson`'s second reading finds them: a `"` inside a string
+ * ends it only when `,` `:` `]` or `}` comes next. In JSON that is always true
+ * of a closing quote, so on a line with no bare Chinese quote in it this is
+ * ordinary JSON tokenising; on one with a bare quote it does not lose its
+ * place at the first `"选择"`.
+ */
+function stringSpans(json: string): [number, number][] {
+  const spans: [number, number][] = [];
+  let open = -1;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (open === -1) {
+      if (c === '"') open = i;
+      continue;
+    }
+    if (c === "\\") {
+      i++;
+      continue;
+    }
+    if (c !== '"') continue;
+    let j = i + 1;
+    while (j < json.length && /\s/.test(json[j])) j++;
+    if (/[,:\]}]/.test(json[j] ?? "")) {
+      spans.push([open, i + 1]);
+      open = -1;
+    }
+  }
+  return spans;
+}
+
+/**
+ * `json` with the two slips a model makes whose meaning is not in doubt
+ * undone, or `json` unchanged if it has neither.
+ *
+ * - **A doubled key**: `"t":"t":"card"`. The same key twice, each followed by
+ *   a colon, can only mean the key once. Two different strings in a row
+ *   (`"t":"x":"card"`) could mean either, so they are left alone.
+ * - **A trailing comma**: `"answer":"…",}`. One comma straight before a `}` or
+ *   a `]` closes nothing off and can only be dropped. `,,}` keeps one of its
+ *   commas and stays unreadable, because two commas were not a slip of one.
+ *
+ * Nothing inside a string is ever touched.
+ */
+function repairSlips(json: string): string {
+  // Every token outside a string, in order: a string as its span, anything
+  // else as the one character it is.
+  type Token = { at: number; end: number; text: string };
+  const tokens: Token[] = [];
+  const spans = stringSpans(json);
+  let s = 0;
+  for (let i = 0; i < json.length; i++) {
+    if (s < spans.length && spans[s][0] === i) {
+      const [at, end] = spans[s++];
+      tokens.push({ at, end, text: json.slice(at, end) });
+      i = end - 1;
+    } else if (!/\s/.test(json[i])) {
+      tokens.push({ at: i, end: i + 1, text: json[i] });
+    }
+  }
+  const isString = (t: Token | undefined) => t !== undefined && t.text.length > 1 && t.text.startsWith('"');
+  const cuts: [number, number][] = [];
+  for (let k = 0; k < tokens.length; k++) {
+    const [before, key, colon, again, colon2] = [tokens[k - 1], tokens[k], tokens[k + 1], tokens[k + 2], tokens[k + 3]];
+    if (
+      (before?.text === "{" || before?.text === ",") &&
+      isString(key) &&
+      colon?.text === ":" &&
+      isString(again) &&
+      again.text === key.text &&
+      colon2?.text === ":"
+    ) {
+      cuts.push([again.at, colon2.end]);
+      k += 3;
+    } else if (key.text === "," && (colon?.text === "}" || colon?.text === "]")) {
+      cuts.push([key.at, key.end]);
+    }
+  }
+  let out = json;
+  for (const [at, end] of cuts.reverse()) out = out.slice(0, at) + out.slice(end);
+  return out;
+}
+
+/**
+ * Is a repaired object something a pack screen would keep whole?
+ *
+ * The same readers every screen puts a line through, so a repair can never
+ * produce a card the screen then drops — or one it keeps with half a card in
+ * it. Anything that is not a title, step, concept or card is refused: the
+ * route's own lines are never malformed, and nothing else is a pack item.
+ */
+function wholeItem(value: unknown): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const o = value as Record<string, unknown>;
+  switch (o.t) {
+    case "card":
+      return coerceCard(o) !== null;
+    case "concept":
+      return coerceConcept(o) !== null;
+    case "step":
+      return coerceStep(o, 0) !== null;
+    case "title":
+      return coerceTitle(o.title, "") !== "";
+    default:
+      return false;
+  }
+}
+
+/**
+ * The object in a balanced slice, or `undefined` if there isn't one to keep.
+ *
+ * `parseModelJson` first, and a slice either of its readings accepts is
+ * returned as it was before any of this: whatever it holds, the caller's
+ * coercers decide. Only a slice both refuse is repaired, and only a whole pack
+ * item comes back out of the repair.
+ */
+function readSlice(slice: string): unknown {
+  try {
+    return parseModelJson(slice);
+  } catch {
+    const repaired = repairSlips(slice);
+    if (repaired === slice) return undefined;
+    try {
+      const value = parseModelJson(repaired);
+      return wholeItem(value) ? value : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+}
+
 export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonObjectStream {
   let buf = "";
+  let unreadable = 0;
 
   /** @param final No more input is coming, so waiting for more is not an option. */
   function drain(final: boolean) {
@@ -181,12 +336,11 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
 
       const slice = buf.slice(start, end + 1);
       buf = buf.slice(end + 1);
-      try {
-        onObject(parseModelJson(slice));
-      } catch {
-        // Balanced braces but not JSON under either reading — skip it and keep
-        // going.
-      }
+      const value = readSlice(slice);
+      // Balanced braces and nothing to keep in them: counted, stepped over,
+      // and the scan goes on.
+      if (value === undefined) unreadable++;
+      else onObject(value);
     }
   }
 
@@ -197,6 +351,9 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
     },
     flush() {
       drain(true);
+    },
+    get unreadable() {
+      return unreadable;
     },
   };
 }
