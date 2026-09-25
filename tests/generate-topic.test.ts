@@ -616,7 +616,18 @@ test("both lines under the tabs answer a thumb, and neither takes the other's ta
 });
 
 test("the topic is never where /upload starts", () => {
-  assert.match(UPLOAD, /const \[topicOpen, setTopicOpen\] = useState\(false\)/, "the topic entry opens by default");
+  // PREMISE CHANGED (w23): this was `useState(false)` outright. It now opens on
+  // one arrival only — back from a checkout pressed on this page with a topic
+  // typed, where the student left it (lib/paid-return.ts). Every other arrival,
+  // /try's hand-over included, still starts on the notes.
+  assert.match(UPLOAD, /const \[topicOpen, setTopicOpen\] = useState\(draftIsTopic\)/, "the topic entry opens by default");
+  assert.match(UPLOAD, /const draftIsTopic = carried\?\.box === "topic";/, "the topic entry opens on something other than the carried draft's box");
+  assert.match(
+    UPLOAD,
+    /box: fromDemo \? \("notes" as const\) : checkoutDraftBox\(text\)/,
+    "a draft /try hands over can open the topic entry"
+  );
+  assert.match(UPLOAD, /if \(!fromDemo && upgradeStartedAt\(\) === null\) return null;/, "a draft is restored on a visit that isn't back from a checkout");
 });
 
 test("the topic entry is a labelled one-line field with the same limits as the route", () => {

@@ -395,6 +395,7 @@ const pt: Dictionary = {
     streamCounts: "{steps} passos · {concepts} conceitos · {cards} cartões até agora",
     errNoContent: "Adicione seu conteúdo primeiro.",
     errQuotaFree: "Você usou os {quota} pacotes grátis deste mês. O limite volta no dia 1. O Pro cria mais flashcards com as mesmas anotações e não conta pacotes — seus pacotes atuais continuam salvos.",
+    nowPaidGenerate: "Você está no {plan} — toque em “Gerar pacote de estudo” para criar este pacote.",
     errSignedOutSave: "Parece que você saiu da sua conta, então este pacote não foi salvo. Entre e tente de novo.",
     errSignedOutRetry: "Você saiu da sua conta — entre de novo e tente outra vez.",
     editSaveFailed: "Essa edição não foi salva. Toque em tentar de novo — e verifique sua conexão se continuar falhando.",

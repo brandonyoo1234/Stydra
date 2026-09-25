@@ -388,6 +388,7 @@ const ja: Dictionary = {
     streamCounts: "ここまで {steps} ステップ · {concepts} 概念 · {cards} 枚のカード",
     errNoContent: "まず内容を追加してください。",
     errQuotaFree: "今月の無料パック {quota} 個をすべて使いました。1日にリセットされます。Pro は同じノートからより多くのカードを作り、パック数も数えません — 既存のパックはそのまま残ります。",
+    nowPaidGenerate: "{plan} になりました。「学習パックを生成」を押すと、このパックを作成できます。",
     errSignedOutSave: "サインアウトしているようで、パックを保存できませんでした。サインインしてもう一度お試しください。",
     errSignedOutRetry: "サインアウトしています — もう一度サインインしてから再試行してください。",
     editSaveFailed: "この編集は保存されませんでした。再試行を押してください。何度も失敗する場合は接続を確認してください。",

@@ -395,6 +395,7 @@ const de: Dictionary = {
     streamCounts: "{steps} Schritte · {concepts} Konzepte · {cards} Karten bisher",
     errNoContent: "Füge zuerst deinen Inhalt hinzu.",
     errQuotaFree: "Du hast alle {quota} kostenlosen Pakete dieses Monats genutzt. Zurücksetzung am 1. Pro erstellt aus denselben Notizen mehr Karten und zählt keine Pakete — deine bestehenden Pakete bleiben erhalten.",
+    nowPaidGenerate: "Du hast jetzt {plan} – tippe auf „Lernpaket generieren“, um dieses Paket zu erstellen.",
     errSignedOutSave: "Du scheinst abgemeldet zu sein, deshalb konnte das Paket nicht gespeichert werden. Melde dich an und versuche es erneut.",
     errSignedOutRetry: "Du bist abgemeldet — melde dich erneut an und versuche es noch einmal.",
     editSaveFailed: "Diese Änderung wurde nicht gespeichert. Tippe auf Wiederholen — und prüfe deine Verbindung, wenn es weiter fehlschlägt.",

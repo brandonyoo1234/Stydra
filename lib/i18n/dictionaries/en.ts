@@ -520,6 +520,10 @@ const en = {
     streamCounts: "{steps} steps · {concepts} concepts · {cards} cards so far",
     errNoContent: "Please add your content first.",
     errQuotaFree: "You’ve used all {quota} free packs this month. Resets on the 1st. Pro builds more flashcards from the same notes, and doesn’t count packs — your existing packs are safe.",
+    // Where the quota box was, once the plan read says the student has paid
+    // from it (lib/paid-return.ts). Names the button, because the pack they
+    // paid for is one press away and nothing else on the screen says so.
+    nowPaidGenerate: "You’re on {plan} — press “Generate study pack” to build this pack.",
     errSignedOutSave: "You appear to be signed out, so this pack couldn’t be saved. Please sign in and try again.",
     errSignedOutRetry: "You’re signed out — please sign in again, then retry.",
     editSaveFailed: "That edit didn’t save. Tap retry — and check your connection if it keeps failing.",

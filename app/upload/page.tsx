@@ -5,7 +5,9 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readStashedPack } from "@/lib/pending-pack";
 import PendingPackBanner from "@/components/PendingPackBanner";
-import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
+import { readPendingNotes, clearPendingNotes, savePendingNotes } from "@/lib/pending-notes";
+import { upgradeStartedAt } from "@/lib/plan-refresh";
+import { checkoutDraftBox, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
 import {
   carryFromArrival,
   carryOnFire,
@@ -366,11 +368,26 @@ function UploadForm() {
    * here because this subtree is client-rendered — `useSearchParams` above
    * means the prerender emits the Suspense fallback, not this form — so
    * there is no server HTML for the value to disagree with.
+   *
+   * The same store also brings back what a student had typed when they pressed
+   * a checkout link on this page (see `stashAtCheckout` below). In Instagram's
+   * browser the checkout opens in this tab, and the page it comes back to is
+   * not always the one it left — so without this, the student who paid to
+   * build a pack from their notes came back to an empty box. That draft is
+   * read only on a tab holding the upgrade mark (lib/plan-refresh.ts), and goes
+   * back into the box it came out of (`checkoutDraftBox`).
    */
-  const [draftCarried] = useState(() =>
-    searchParams.get("draft") === "try" ? readPendingNotes() : null,
-  );
-  const [notes, setNotes] = useState(draftCarried ?? "");
+  const [carried] = useState(() => {
+    const fromDemo = searchParams.get("draft") === "try";
+    if (!fromDemo && upgradeStartedAt() === null) return null;
+    const text = readPendingNotes();
+    if (text === null) return null;
+    return { text, box: fromDemo ? ("notes" as const) : checkoutDraftBox(text), viaCheckout: !fromDemo };
+  });
+  const draftCarried = carried?.text ?? null;
+  /** Which box the carried draft went into, so the pack built from that box is the one that spends it. */
+  const draftIsTopic = carried?.box === "topic";
+  const [notes, setNotes] = useState(carried?.box === "notes" ? carried.text : "");
   // Spent once a pack built from it has saved — not on being shown. A reload,
   // a failed generation, or a back-and-forth to the pack page would otherwise
   // find the box empty again. Leaving it after the save would refill this box
@@ -386,8 +403,8 @@ function UploadForm() {
    * already typed stay in `notes` while it is open, for "I have notes after
    * all" to give back.
    */
-  const [topicOpen, setTopicOpen] = useState(false);
-  const [topic, setTopic] = useState("");
+  const [topicOpen, setTopicOpen] = useState(draftIsTopic);
+  const [topic, setTopic] = useState(draftIsTopic ? draftCarried ?? "" : "");
   /**
    * Whether the pack on screen was built from a topic. Fixed when a generation
    * starts, because the retry-save below runs later against whatever the form
@@ -643,9 +660,46 @@ function UploadForm() {
    * null draws nothing.
    */
   const [ownsPack, setOwnsPack] = useState<boolean | null>(null);
+  /**
+   * The plan the student has just paid for from this screen, for the one line
+   * that stands where the wall was. Null when there is nothing to say — or no
+   * name this app can print for the plan (`paidPlanName`).
+   */
+  const [nowPaid, setNowPaid] = useState<"pro" | "max" | null>(null);
+  /** The fresh page after a checkout, which has no "before" plan to compare. */
+  const backFromCheckout = useRef(carried?.viaCheckout === true);
+  /**
+   * The plan read changed. When it went from free to paid, the refusal that
+   * sold it comes down with it: the amber box, the buy button under it, and a
+   * meter counting free packs the account no longer has. See
+   * lib/paid-return.ts for what that screen looked like before.
+   */
+  function onPlanChange(next: string) {
+    if (justPaid(plan, next)) {
+      if (quota === "free") setError(null);
+      setUsage(null);
+      setNowPaid(paidPlanName(next));
+    }
+    setPlan(next);
+  }
   // Someone who paid in the tab this screen's own upgrade line opened comes
   // back to this one, mid-paste, with the line still under the meter.
-  usePlanRefresh(userId, plan, setPlan);
+  usePlanRefresh(userId, plan, onPlanChange);
+  /**
+   * A checkout link pressed on this screen keeps what the student typed, for
+   * the fresh page that may be what comes back (see `carried` above). Capture,
+   * so it is written before the link's own handler sends the tab away.
+   */
+  useEffect(() => {
+    function stashAtCheckout(e: MouseEvent) {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      const text = checkoutStash(target.closest("a")?.getAttribute("href"), carryScreen.current);
+      if (text !== null) savePendingNotes(text);
+    }
+    document.addEventListener("click", stashAtCheckout, true);
+    return () => document.removeEventListener("click", stashAtCheckout, true);
+  }, []);
   // For the checkout URL under a quota refusal — see components/UpgradePrompt.
   const [userEmail, setUserEmail] = useState<string | null>(null);
   /**
@@ -891,6 +945,7 @@ function UploadForm() {
       }
       setUsage(allowance);
       setPlan(userPlan);
+      if (backFromCheckout.current && isPaid(userPlan)) setNowPaid(paidPlanName(userPlan));
     }).catch(carry.lookupFailed);
     // Pre-fill sample notes when arriving from onboarding's "try a sample" path.
     try {
@@ -1137,6 +1192,7 @@ function UploadForm() {
       }
     } else if (!notes.trim()) { setError(t("upload.errNoContent")); return; }
     setError(null);
+    setNowPaid(null);
 
     // Resolve the user from the session (reads local storage — the same
     // reliable source the API calls use). getUser() makes a network round-trip
@@ -1384,7 +1440,7 @@ function UploadForm() {
             // without the ready-made offer the mount's read left standing.
             setOwnsPack(true);
             setSaved(true);
-            if (draftCarried && !fromTopic) clearPendingNotes();
+            if (draftCarried && fromTopic === draftIsTopic) clearPendingNotes();
             // The row and the screen agree, so nothing is owed yet. Without this
             // the first render after a generation finds content that matches no
             // stamp at all and writes the pack straight back over itself.
@@ -1584,7 +1640,7 @@ function UploadForm() {
         setOwnsPack(true);
         setSaved(true);
         trackFirstPack(uid);
-        if (draftCarried && !builtFromTopic.current) clearPendingNotes();
+        if (draftCarried && builtFromTopic.current === draftIsTopic) clearPendingNotes();
         written.current = stamp(row);
         // Same as the first save path: the notes are still in the box, and
         // this is the row they belong to — unless the pack came from a topic,
@@ -2085,6 +2141,16 @@ function UploadForm() {
                 `setError` above is what keeps the two apart: `quota` is only ever
                 set by the same call that wrote the words, so the amber box
                 cannot outlive the sentence that earned it. */}
+            {/* Where the wall was, once the plan read says it was paid for
+                from here — lib/paid-return.ts. Only the plans this app can
+                name; any other paid plan still loses the wall, silently. */}
+            {nowPaid && !error && (
+              <p role="status" className="mt-4 text-sm font-medium" style={{ color: S.primary }}>
+                {t("upload.nowPaidGenerate", {
+                  plan: { pro: t("landing.pricing.proName"), max: t("landing.pricing.maxName") }[nowPaid],
+                })}
+              </p>
+            )}
             {error && quota && (
               <div className="mt-4 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
@@ -2418,6 +2484,7 @@ function UploadForm() {
                   if (asking && !confirmNew) { setConfirmNew(true); return; }
                   setConfirmNew(false);
                   runSeq.current++;
+                  setNowPaid(null);
                   setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
                   // Back to the notes box, which is where every pack starts.
                   setTopic(""); setTopicOpen(false);

@@ -387,6 +387,7 @@ const zh: Dictionary = {
     streamCounts: "已完成 {steps} 个步骤 · {concepts} 个概念 · {cards} 张卡片",
     errNoContent: "请先添加你的内容。",
     errQuotaFree: "本月 {quota} 个免费学习包已用完，将于 1 号重置。Pro 用同样的笔记生成更多卡片，而且不计学习包数量 — 现有的学习包不会受影响。",
+    nowPaidGenerate: "你已升级到 {plan}——点击“生成学习包”来生成这个学习包。",
     errSignedOutSave: "你似乎已退出登录，所以这个学习包没能保存。请登录后重试。",
     errSignedOutRetry: "你已退出登录 — 请重新登录后再试。",
     editSaveFailed: "这次编辑没有保存。请点重试 — 如果一直失败，请检查网络。",

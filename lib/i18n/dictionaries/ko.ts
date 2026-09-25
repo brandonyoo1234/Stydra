@@ -418,6 +418,7 @@ const ko: Dictionary = {
     streamCounts: "지금까지 단계 {steps}개 · 개념 {concepts}개 · 카드 {cards}장",
     errNoContent: "먼저 내용을 입력해 주세요.",
     errQuotaFree: "이번 달 무료 팩 {quota}개를 모두 사용했습니다. 매월 1일에 초기화됩니다. Pro는 같은 노트로 카드를 더 많이 만들고 팩 수를 세지 않으며, 기존 팩은 그대로 남아 있습니다.",
+    nowPaidGenerate: "이제 {plan} 플랜입니다. ‘학습 팩 생성’을 눌러 이 팩을 만드세요.",
     errSignedOutSave: "로그아웃 상태로 보여 이 팩을 저장하지 못했습니다. 로그인한 뒤 다시 시도해 주세요.",
     errSignedOutRetry: "로그아웃되었습니다. 다시 로그인한 뒤 시도해 주세요.",
     editSaveFailed: "수정 내용이 저장되지 않았습니다. 다시 시도를 눌러 주세요. 계속 실패하면 연결 상태를 확인해 주세요.",
