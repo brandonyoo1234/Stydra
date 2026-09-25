@@ -1977,7 +1977,9 @@ export default function TryPage() {
           logo — the landing page's bundle is the last thing worth fetching
           ahead of the demo's own response. */}
       <nav className="relative mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-3 sm:py-5">
-        <Link href="/" prefetch={false} className="flex min-w-0 items-center gap-2">
+        {/* The mark is 38px, so the link is too. `.tap` makes it 50 without
+            moving it, inside the nav's 12px padding. */}
+        <Link href="/" prefetch={false} className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={38} />
           <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
@@ -1987,10 +1989,13 @@ export default function TryPage() {
             visitor lands on is the last thing that should. */}
         <div className="flex items-center gap-2 sm:gap-3">
           <LanguageSelector />
-          {/* "Log in" is the wrong thing to offer somebody who already is. */}
+          {/* "Log in" is the wrong thing to offer somebody who already is.
+              34.8px, a 32.8 padding box inside the border; `.tap` grows that
+              to 44.8. Its region reaches 8px left, the row's gap, so it meets
+              the globe's box and covers none of it. */}
           <Link
             href={accountId ? "/dashboard" : carry(loginPath())}
-            className="btn-ghost px-3 py-2 text-sm sm:px-4"
+            className="relative tap btn-ghost px-3 py-2 text-sm sm:px-4"
           >
             {accountId ? t("growth.try.signedInNav") : t("growth.try.login")}
           </Link>

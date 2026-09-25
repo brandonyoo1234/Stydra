@@ -4,14 +4,16 @@
  * Measured in Chrome with Instagram's user agent at 390 and 320 wide, as the
  * height a tap lands on (elementFromPoint in 1px steps through the centre):
  * the language globe was 30px on /, /try, /auth and /reset-password, the
- * homepage's logo 30, and the /auth and /reset-password logos 40. Both phone
- * platforms ask for 44.
+ * homepage's logo 30, the /auth and /reset-password logos 40, and on /try,
+ * where the ads land, the logo 38 and "Log in" 34.8. Both phone platforms ask
+ * for 44.
  *
  * Padding would grow the boxes and move the header, so the region grows
  * instead, with globals.css's `.tap` and `.tap-tall`: a 30px box gets `.tap-tall`
- * and a 40px one `.tap`. Measured again after: the globe 52 (53 on /try), the
- * homepage logo 54, the /auth and /reset-password logos 52. The controls beside
- * them kept what they had, and no page grew a sideways scroll.
+ * and a 34.8px or taller one `.tap`. Measured again after: the globe 52 (53 on
+ * /try), the homepage logo 54, the /auth and /reset-password logos 52, /try's
+ * logo 50 and its "Log in" 45. The controls beside them kept what they had, and
+ * no page grew a sideways scroll.
  *
  * The same sums as tests/generate-topic.test.ts, done for the header, plus the
  * thing that test never checked: that the tall variants still win the cascade.
@@ -128,14 +130,46 @@ test("the /auth and /reset-password logos answer a 44px tap", () => {
   }
 });
 
-test("the globe's region stops where /try's log-in button starts", () => {
-  // /try's "Log in" is not positioned, so a positioned region reaching over it
-  // would be painted on top and take its taps. The row's `gap-2` is 8px; the
-  // region may reach that far and no further.
-  const TRY = withoutComments(src("app/try/page.tsx"));
+const TRY = withoutComments(src("app/try/page.tsx"));
+
+test("/try's logo and log-in button answer a 44px tap", () => {
+  // The page every paid visitor lands on, and the one the 38 and the 34.8 were
+  // measured on.
+  const logo = TRY.indexOf("<NavLogo size={38} />");
+  const logoCls = classAt(TRY, TRY.lastIndexOf("<Link", logo));
+  const logoH = answers(logoCls, 38);
+  assert.ok(logoH >= 44, `/try's logo answers ${logoH}px`);
+  // The nav is `py-3` on a phone, 12px above and below the 38px row: the
+  // region reaches into that padding and stays inside the nav.
+  const nav = classAt(TRY, TRY.lastIndexOf("<nav", logo));
+  assert.match(nav, /(?<![\w:-])py-3\b/, "/try's nav changed its phone padding");
+  assert.ok((logoH - 38) / 2 <= 12, `/try's logo region reaches ${(logoH - 38) / 2}px past a 12px padding`);
+
+  const login = TRY.lastIndexOf("<Link", TRY.indexOf('t("growth.try.login")'));
+  const loginCls = classAt(TRY, login);
+  // 34.8 = `py-2` twice, a `text-sm` line at .btn-ghost's 1.2 and its 1px
+  // border. The region is placed against the padding box, inside the border,
+  // so it grows from 32.8: 45 measured, not 47.
+  for (const c of ["btn-ghost", "py-2", "text-sm"]) {
+    assert.ok(loginCls.split(/\s+/).includes(c), `"Log in" lost \`${c}\`, so its box changed: ${loginCls}`);
+  }
+  assert.match(CSS, /\.btn-ghost\s*\{[^}]*line-height:\s*1\.2\s*;/, ".btn-ghost's line-height changed, so the box did");
+  assert.match(CSS, /\.btn-ghost\s*\{[^}]*border:\s*1px\b/, ".btn-ghost's border changed, so the padding box did");
+  const loginH = answers(loginCls, 2 * 8 + 14 * 1.2);
+  assert.ok(loginH >= 44, `/try's "Log in" answers ${loginH}px`);
+});
+
+test("the globe and /try's log-in button split the gap between them", () => {
+  // Both are positioned, and "Log in" comes later in the tree, so its region
+  // is painted over the globe's: reaching past the row's `gap-2` it would take
+  // the globe's own taps. The globe's region is painted under "Log in" and
+  // takes nothing from it today; it is held to the gap too, so that stays true
+  // if "Log in" ever loses `relative` and drops below it.
   const row = classAt(TRY, TRY.lastIndexOf("<div", TRY.indexOf("<LanguageSelector />")));
   assert.match(row, /(?<![\w:-])gap-2\b/, "/try's header row changed its gap");
-  const cls = classAt(SELECTOR, SELECTOR.lastIndexOf("<button", SELECTOR.indexOf("ref={triggerRef}")));
-  const tall = cls.split(/\s+/).find((c) => VARIANTS.includes(c)) ?? "tap";
-  assert.ok(inset(tall).right <= 8, `the globe's region reaches ${inset(tall).right}px right, over /try's log-in button`);
+  const reach = (cls: string) => inset(cls.split(/\s+/).find((c) => VARIANTS.includes(c)) ?? "tap");
+  const globe = classAt(SELECTOR, SELECTOR.lastIndexOf("<button", SELECTOR.indexOf("ref={triggerRef}")));
+  assert.ok(reach(globe).right <= 8, `the globe's region reaches ${reach(globe).right}px right, over /try's log-in button`);
+  const login = classAt(TRY, TRY.lastIndexOf("<Link", TRY.indexOf('t("growth.try.login")')));
+  assert.ok(reach(login).left <= 8, `/try's log-in region reaches ${reach(login).left}px left, over the globe`);
 });
