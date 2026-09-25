@@ -905,7 +905,7 @@ const en = {
     // Failures the server never got to describe — the request died in transit,
     // at the platform edge, or before a route ran. See lib/api-response.ts.
     tooLarge: "That’s too big to send in one go. Split it into smaller files — a chapter or a lecture each.",
-    timeout: "That took too long and timed out. Try a smaller file, or try again in a moment.",
+    timeout: "That took too long and timed out. Try again in a moment — if it was a lot at once, splitting it in two helps.",
     busy: "Too many requests at once. Wait a minute and try again.",
     serverDown: "Stydra couldn’t be reached just then. Try again in a moment.",
     offline: "You look offline. Check your connection and try again.",

@@ -720,7 +720,7 @@ const ko: Dictionary = {
     // Failures the server never got to describe — the request died in transit,
     // at the platform edge, or before a route ran. See lib/api-response.ts.
     tooLarge: "한 번에 보내기에는 너무 큽니다. 장(章)이나 강의 단위로 나눠서 올려 주세요.",
-    timeout: "시간이 너무 오래 걸려 중단되었습니다. 더 작은 파일로 시도하거나 잠시 후 다시 시도해 주세요.",
+    timeout: "시간이 너무 오래 걸려 중단되었습니다. 잠시 후 다시 시도해 주세요. 한 번에 많은 내용을 보냈다면 두 번에 나누어 보내는 것이 도움이 됩니다.",
     busy: "한꺼번에 요청이 너무 많습니다. 1분 뒤에 다시 시도해 주세요.",
     serverDown: "방금 Stydra에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     offline: "오프라인 상태로 보입니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.",

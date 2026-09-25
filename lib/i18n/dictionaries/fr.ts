@@ -663,7 +663,7 @@ const fr: Dictionary = {
     myPacks: "Mes paquets",
     reference: "Référence",
     tooLarge: "C’est trop volumineux pour être envoyé en une fois. Découpe-le en fichiers plus petits — un chapitre ou un cours chacun.",
-    timeout: "Cela a pris trop de temps et le délai a expiré. Essayez un fichier plus petit, ou réessayez dans un instant.",
+    timeout: "Cela a pris trop de temps et le délai a expiré. Réessayez dans un instant — si c’était beaucoup d’un coup, le diviser en deux aide.",
     busy: "Trop de requêtes à la fois. Attendez une minute et réessayez.",
     serverDown: "Stydra était injoignable à cet instant. Réessayez dans un moment.",
     offline: "Vous semblez hors ligne. Vérifiez votre connexion et réessayez.",

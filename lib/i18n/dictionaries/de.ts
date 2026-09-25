@@ -659,7 +659,7 @@ const de: Dictionary = {
     myPacks: "Meine Pakete",
     reference: "Referenz",
     tooLarge: "Das ist zu groß, um es auf einmal zu senden. Teile es in kleinere Dateien auf — je ein Kapitel oder eine Vorlesung.",
-    timeout: "Das hat zu lange gedauert und ist abgelaufen. Versuch eine kleinere Datei oder probier es gleich noch einmal.",
+    timeout: "Das hat zu lange gedauert und ist abgelaufen. Probier es gleich noch einmal — wenn es viel auf einmal war, hilft es, es in zwei Teile aufzuteilen.",
     busy: "Zu viele Anfragen auf einmal. Warte eine Minute und versuch es noch einmal.",
     serverDown: "Stydra war gerade nicht erreichbar. Versuch es gleich noch einmal.",
     offline: "Du scheinst offline zu sein. Prüfe deine Verbindung und versuch es noch einmal.",
