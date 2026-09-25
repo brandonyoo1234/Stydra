@@ -65,7 +65,8 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import LastFreePack from "@/components/LastFreePack";
 import { wroteNothing } from "@/lib/wrote";
-import { pendingWrite, stamp, type Draft, type PendingWrite } from "@/lib/autosave";
+import { stamp, type PendingWrite } from "@/lib/autosave";
+import { editWrite, type EditDraft } from "@/lib/upload-autosave";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon } from "@/components/Icon";
@@ -772,11 +773,20 @@ function UploadForm() {
    * what was on screen when it was registered.
    */
   const written = useRef<string | null>(null);
-  const draft = useRef<Draft<PackUpdate>>({
+  const draft = useRef<EditDraft<PackUpdate>>({
     target: null,
     owner: null,
     payload: packUpdate("", [], [], []),
+    streaming: false,
   });
+  /**
+   * Which generation this screen is showing. Bumped by each run as it starts
+   * and by "+ New pack", so a run that is no longer the newest can tell it has
+   * been walked away from: it stops painting, and the pack it saves goes to the
+   * library without its id being handed to a screen that has moved on. See
+   * lib/upload-autosave.ts for what an abandoned run used to do to its row.
+   */
+  const runSeq = useRef(0);
 
   useEffect(() => {
     // The form this arrival started on. Read when the subject is taken, which
@@ -1162,6 +1172,8 @@ function UploadForm() {
     setGenFailed(false);
     setConfirmRegen(false);
     builtFromTopic.current = fromTopic;
+    const run = ++runSeq.current;
+    const abandoned = () => run !== runSeq.current;
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
@@ -1173,6 +1185,8 @@ function UploadForm() {
     // seconds and one monthly pack in. A line that can't be salvaged is
     // dropped and the other twenty-three cards still land.
     const handleItem = (parsed: unknown) => {
+      // Walked away from: nothing more of this pack goes on the screen.
+      if (abandoned()) return;
       const obj = parsed as GenItem;
       if (!obj || typeof obj !== "object") return;
       if (obj.t === "title") {
@@ -1294,7 +1308,7 @@ function UploadForm() {
       // so a stop before the first card is still refunded and said as that.
       if (acc.stopped) throw new Error("the provider stopped before the pack was finished");
 
-      setTitle(pack.title);
+      if (!abandoned()) setTitle(pack.title);
 
       // Persist using the session-derived uid, so the save never silently skips
       // because auth state hadn't resolved yet.
@@ -1315,7 +1329,12 @@ function UploadForm() {
           // spent one of three monthly packs — none of that is theirs to debug.
           // The banner it sets offers a retry, which is the part they can use.
           console.error("[upload] pack save failed:", saveError);
-          setError(t("upload.errSaveFailed"));
+          if (!abandoned()) setError(t("upload.errSaveFailed"));
+        } else if (savedData && abandoned()) {
+          // Saved, and in the library with the rest, but not this screen's to
+          // edit any more: its id stays off the screen, so nothing here can
+          // autosave over the row.
+          trackFirstPack(uid);
         } else if (savedData) {
           setPackId(savedData.id);
           // The account owns a pack now, so "New pack" brings the form back
@@ -1342,6 +1361,7 @@ function UploadForm() {
       }
     } catch (err) {
       console.error("[upload] generation failed:", err);
+      if (abandoned()) return;
       setError(userMessage(err, t("common.error")));
       // Set even when nothing arrived. With no cards the panel this drives is
       // not rendered at all — the input view comes back on its own and
@@ -1367,7 +1387,7 @@ function UploadForm() {
    * says nothing is a rewritten card that is simply gone.
    */
   async function saveEdits() {
-    const w = pendingWrite(draft.current, written.current);
+    const w = editWrite(draft.current, written.current);
     if (!w) return;
     const ok = await sendEdits(w);
     if (ok) written.current = w.stamp;
@@ -1386,8 +1406,12 @@ function UploadForm() {
       target: packId,
       owner: userId,
       payload: packUpdate(title, studyGuide, keyConcepts, flashcards),
+      streaming,
     };
-    const w = pendingWrite(draft.current, written.current);
+    // Nothing while a pack is still arriving, and nothing that would leave the
+    // row with fewer steps, concepts or cards than it has — see
+    // lib/upload-autosave.ts.
+    const w = editWrite(draft.current, written.current);
     if (!w) return;
     /**
      * Only the newest run gets to speak. Two writes can be in the air at once —
@@ -1408,7 +1432,7 @@ function UploadForm() {
       });
     }, AUTOSAVE_MS);
     return () => { alive = false; clearTimeout(timer); };
-  }, [packId, userId, title, studyGuide, keyConcepts, flashcards]);
+  }, [streaming, packId, userId, title, studyGuide, keyConcepts, flashcards]);
 
   /**
    * The debounce leaves a hole exactly where it matters: type, then leave
@@ -1423,7 +1447,7 @@ function UploadForm() {
    */
   useEffect(() => {
     const flush = () => {
-      const w = pendingWrite(draft.current, written.current);
+      const w = editWrite(draft.current, written.current);
       if (!w) return;
       // No banner on this path — the screen is already gone or going. The stamp
       // still only moves on success, so a write that fails while the tab was
@@ -2344,6 +2368,12 @@ function UploadForm() {
                   className="field-display font-display text-3xl sm:text-4xl font-bold bg-transparent border-none outline-none w-full"
                   style={{ color: S.text }} />
               </div>
+              {/* Not while a pack is still streaming in. Pressed then, it
+                  cleared a screen the run went on painting into, and the run's
+                  save handed that half-cleared screen a row to autosave over —
+                  see lib/upload-autosave.ts. There is nothing to start over
+                  from until the pack has landed. */}
+              {!streaming && (
               <button
                 onClick={() => {
                   // Everything on this screen is also in the library, except
@@ -2354,6 +2384,7 @@ function UploadForm() {
                   // the app does. A saved pack has nothing to warn about.
                   if (asking && !confirmNew) { setConfirmNew(true); return; }
                   setConfirmNew(false);
+                  runSeq.current++;
                   setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
                   // Back to the notes box, which is where every pack starts.
                   setTopic(""); setTopicOpen(false);
@@ -2361,6 +2392,7 @@ function UploadForm() {
                 className="btn-ghost px-4 py-2 text-sm shrink-0">
                 {asking && confirmNew ? t("upload.newPackConfirm") : t("dashboard.newPack")}
               </button>
+              )}
             </div>
 
             <section className="mb-10">
