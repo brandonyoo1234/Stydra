@@ -109,9 +109,11 @@ test("the form submits", () => {
   const submitters = form.match(/type="submit"/g) ?? [];
   assert.equal(submitters.length, 1, "the form needs exactly one submit button — the one Enter fires");
 
+  // One guard between the two, since the form is prerendered: before the page
+  // has read the query it is the sign-up form, and the visit may be a login.
   assert.match(
     code,
-    /function handleSubmit\(event: FormEvent<HTMLFormElement>\) \{\s*event\.preventDefault\(\);\s*void auth\(intent\);/,
+    /function handleSubmit\(event: FormEvent<HTMLFormElement>\) \{\s*event\.preventDefault\(\);(?:\s*\/\/[^\n]*)*\s*if \(!showsAuthForm\(sessionState\)\) return;\s*void auth\(intent\);/,
     "submitting the form doesn't sign anyone in",
   );
 });

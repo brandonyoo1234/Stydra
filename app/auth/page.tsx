@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useEffect, useRef, useState, Suspense } from "react";
+import { FormEvent, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { attributionFields, firstTouch } from "@/lib/attribution";
 import { NavLogo } from "@/components/NavLogo";
@@ -15,7 +15,25 @@ import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { useSingleFlight } from "@/lib/single-flight";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { MIN_PASSWORD } from "@/lib/password";
-import { authCheckResult, showsAuthForm, type AuthScreenState } from "@/lib/auth-screen";
+import {
+  asksServer,
+  authCheckResult,
+  authScreen,
+  formPresence,
+  sessionHint,
+  showsAuthForm,
+  type AuthScreenState,
+} from "@/lib/auth-screen";
+import { subscribeAuthHint } from "@/lib/auth-hint";
+import {
+  FORM_ID,
+  PREPAINT_CSS,
+  PREPAINT_QUERY,
+  adoptEarly,
+  claimEarlySubmit,
+  markWebview,
+  prepaintScript,
+} from "@/lib/auth-prepaint";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
@@ -127,6 +145,28 @@ function AuthChrome({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * The query string, handed up once React is running in a browser.
+ *
+ * `useSearchParams` cannot be answered by a static prerender: it makes the
+ * prerender stop at the nearest Suspense boundary and ship the fallback. That
+ * boundary used to be around the whole form, so /auth's HTML was "Loading…"
+ * and nothing else. Here it is around this component, which renders nothing,
+ * so the page above it — the form included — is in the HTML.
+ *
+ * A layout effect, so the query is in the page's state before the first
+ * paint of a client-side navigation and in the same task as hydration. Not
+ * `window.location`: during a client-side navigation the address still holds
+ * the previous URL while the new page renders.
+ */
+function AuthQuery({ onRead }: { onRead: (query: string) => void }) {
+  const query = useSearchParams().toString();
+  useLayoutEffect(() => {
+    onRead(query);
+  }, [onRead, query]);
+  return null;
+}
+
 function AuthForm() {
   const { locale, t } = useI18n();
   /**
@@ -156,7 +196,14 @@ function AuthForm() {
   const showGoogle = GOOGLE_AUTH_ENABLED && !inAppBrowser;
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
-  const searchParams = useSearchParams();
+  /**
+   * The query, once AuthQuery has read it; null in the static HTML and the
+   * hydration pass. Until then the page renders as the sign-up visit it is
+   * prerendered for (lib/auth-prepaint.ts), and nothing that depends on the
+   * real query — the session check, the tab title, a queued submit — runs.
+   */
+  const [query, setQuery] = useState<string | null>(null);
+  const searchParams = useMemo(() => new URLSearchParams(query ?? PREPAINT_QUERY), [query]);
   // Vetted once, here. Every navigation below uses this and never the raw
   // param — an absolute URL in ?redirect= makes our own sign-in page hand the
   // visitor to somebody else the instant their credentials go through.
@@ -187,8 +234,11 @@ function AuthForm() {
    * renders, so nothing puts it through the template on its way there.
    */
   useEffect(() => {
+    // Not from the prerendered query: a login visit would be titled
+    // "Create your account" for the one task between hydration and the read.
+    if (query === null) return;
     document.title = `${t(intent === "signup" ? "auth.createAccount" : "common.signIn")} · ${SITE_NAME}`;
-  }, [intent, t]);
+  }, [intent, query, t]);
   /**
    * Whether there is a pack behind this visit.
    *
@@ -248,9 +298,50 @@ function AuthForm() {
   const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);
   const [error, setError] = useState<FieldMsg | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [sessionState, setSessionState] = useState<AuthScreenState>("checking");
+  /**
+   * What this browser's storage and address say, read in the browser only.
+   *
+   * null on the server and through hydration, which must match the HTML; the
+   * browser's answer from the first render after it. A `storage` event — a
+   * sign-in or sign-out in another tab — reads it again.
+   */
+  const hint = useSyncExternalStore(subscribeAuthHint, () => sessionHint(), () => null);
+  // What the server check has said. Only consulted when the hint asks it.
+  const [checked, setSessionState] = useState<AuthScreenState>("checking");
+  const sessionState = authScreen(hint, query !== null, checked);
+  const asks = query !== null && asksServer(hint);
   const [sessionAttempt, setSessionAttempt] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * Keep what was typed before React arrived.
+   *
+   * The form is in the static HTML, so an advert's visitor can be halfway
+   * through their address when hydration finishes. React keeps the DOM value
+   * through hydration, but the first re-render after it — the one that reads
+   * the query string — writes the controlled value back, and that value is
+   * the empty state it started with. So this runs first: a layout effect,
+   * before that re-render, reading both fields and adopting what is there.
+   * Both fields, because a password manager fills them together and a
+   * visitor who has typed the password has typed the address too.
+   *
+   * It also marks a webview for a page React drew itself (see markWebview),
+   * and starts fetching Supabase if the visitor is already in a field — the
+   * focus that would have started it happened before React was listening.
+   */
+  useLayoutEffect(() => {
+    markWebview(navigator.userAgent);
+    const earlyEmail = emailRef.current?.value ?? "";
+    const earlyPassword = passwordRef.current?.value ?? "";
+    if (earlyEmail) setEmail((current) => adoptEarly(current, earlyEmail));
+    if (earlyPassword) setPassword((current) => adoptEarly(current, earlyPassword));
+    const active = document.activeElement;
+    if (earlyEmail || earlyPassword || (active && (active === emailRef.current || active === passwordRef.current))) {
+      warmSupabase();
+    }
+  }, []);
 
   /**
    * Someone who is already signed in has no business being shown a sign-in
@@ -282,8 +373,14 @@ function AuthForm() {
    *
    * One read, not `onAuthStateChange`: the sign-in and sign-up handlers below
    * navigate themselves, and a listener would race them.
+   *
+   * And only when the storage hint leaves the question open (`asks`). A hint
+   * of "none" — storage read, no token, no sign-in in the address — is the
+   * signed-out answer `holdsLocalSession` would have given, without
+   * downloading Supabase to hear it.
    */
   useEffect(() => {
+    if (!asks) return;
     let cancelled = false;
     void holdsLocalSession().then((held) => {
       if (cancelled) return;
@@ -311,7 +408,7 @@ function AuthForm() {
         });
     });
     return () => { cancelled = true; };
-  }, [router, redirect, sessionAttempt]);
+  }, [asks, router, redirect, sessionAttempt]);
 
   /**
    * A failed auth call, and which of the two boxes it is a verdict on.
@@ -505,6 +602,32 @@ function AuthForm() {
   const forgot = useSingleFlight(handleForgot);
 
   /**
+   * The button pressed before React was here.
+   *
+   * The static form can be filled and submitted while the page's JavaScript
+   * is still downloading — the moment an advert's visitor is most likely to
+   * give up if nothing happens. The pre-paint script held that submit
+   * (lib/auth-prepaint.ts); this sends it, once the page itself has agreed
+   * the reader is signed out, with the values the layout effect above adopted.
+   *
+   * Passive and after `useSingleFlight`, not in a layout effect: the wrapper
+   * reads its action through a ref that its own passive effect refreshes, and
+   * effects run in the order they are declared, so here `auth` is this
+   * render's `handleAuth`, holding this render's email and password.
+   *
+   * Only as sign-up. The static form is the sign-up form and is only ever
+   * shown to a visit that asked for sign-up, so a queued press is a sign-up
+   * press — and a visit that turns out to be a login visit must never send
+   * one. `reportValidity` is the browser's own check the native submit would
+   * have run, which the early listener cancelled along with it.
+   */
+  useEffect(() => {
+    if (!showsAuthForm(sessionState)) return;
+    const queued = claimEarlySubmit();
+    if (queued && intent === "signup" && formRef.current?.reportValidity()) void auth(intent);
+  }, [auth, intent, sessionState]);
+
+  /**
    * Enter, from either field.
    *
    * This form had no submit button — both buttons were `type="button"` and
@@ -523,6 +646,9 @@ function AuthForm() {
    */
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Not before the page knows the query: the form it would send is the
+    // prerendered sign-up form, and the visit may be a login.
+    if (!showsAuthForm(sessionState)) return;
     void auth(intent);
   }
 
@@ -540,10 +666,26 @@ function AuthForm() {
     return t(action === "signup" ? "auth.signup" : "auth.login");
   }
 
+  const loadingLine = (
+    <p className="mt-12 text-sm" style={{ color: "var(--muted)" }} role="status">
+      {t("common.loading")}
+    </p>
+  );
+
   return (
     <AuthChrome>
-        {showsAuthForm(sessionState) ? (
-          <>
+        {/* The stylesheet and script that show the static form, and only to a
+            reader the storage and address say is a signed-out sign-up visit.
+            See lib/auth-prepaint.ts. The script is rendered while `hint` is
+            null — the HTML and the hydration pass — because a script React
+            inserts later never runs, and it has done its work by then. */}
+        <style dangerouslySetInnerHTML={{ __html: PREPAINT_CSS }} />
+        {hint === null && <script dangerouslySetInnerHTML={{ __html: prepaintScript() }} />}
+        <Suspense fallback={null}>
+          <AuthQuery onRead={setQuery} />
+        </Suspense>
+        {formPresence(sessionState) !== "absent" ? (
+          <div data-auth-prepaint={sessionState === "unasked" ? "form" : undefined}>
         <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
           {/* The first sentence this product ever says to a new student. It
               said "Welcome back" to all of them: the nav's Get started, the
@@ -574,7 +716,7 @@ function AuthForm() {
         </p>
 
         {showGoogle && (
-          <>
+          <div data-auth-google="">
             <button
               type="button"
               disabled={loading !== null}
@@ -599,15 +741,19 @@ function AuthForm() {
               </span>
               <div className="h-px flex-1" style={{ background: "var(--border)" }} />
             </div>
-          </>
+          </div>
         )}
 
-        <form ref={formRef} className={showGoogle ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
+        {/* `method="post"` and nameless fields: if a native submission ever
+            got past the pre-paint listener, nothing typed here could end up
+            in an address bar, a history entry or a server log. */}
+        <form ref={formRef} id={FORM_ID} method="post" className={showGoogle ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
               {t("auth.email")}
             </label>
             <input
+              ref={emailRef}
               id="email"
               type="email"
               value={email}
@@ -634,6 +780,7 @@ function AuthForm() {
           </label>
           <div className="relative">
             <input
+              ref={passwordRef}
               id="password"
               type={showPassword ? "text" : "password"}
               value={password}
@@ -785,7 +932,7 @@ function AuthForm() {
             wrong for anyone whose pack is in this browser's storage, however
             they got here, because leaving now would leave the pack behind. */}
         {!midClaim && !holdsStash && <BrowserHint variant="line" />}
-          </>
+          </div>
         ) : sessionState === "failed" ? (
           <div className="panel mt-12 p-6 sm:p-8">
             <p role="alert" className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>
@@ -803,10 +950,12 @@ function AuthForm() {
             </button>
           </div>
         ) : (
-          <p className="mt-12 text-sm" style={{ color: "var(--muted)" }} role="status">
-            {t("common.loading")}
-          </p>
+          loadingLine
         )}
+        {/* What the static page says to everybody the stylesheet does not show
+            the form to: a token holder, a login visit, a returning sign-in, a
+            browser whose storage would not be read. The same line as before. */}
+        {sessionState === "unasked" && <div data-auth-prepaint="wait">{loadingLine}</div>}
     </AuthChrome>
   );
 }
@@ -831,6 +980,13 @@ function AuthForm() {
  * pre-hydration HTML. That argument is exactly why it does not apply here:
  * /auth *is* the gate, and a stranger is the only person who ever sees it
  * cold.
+ *
+ * And then "Loading…" was the whole of the HTML, which on Slow 4G meant the
+ * email field arrived with the JavaScript, about ten seconds after the tap.
+ * `AuthForm` no longer suspends: the query is read by `AuthQuery` under a
+ * boundary of its own, so the prerender renders the form and this fallback is
+ * not in the HTML. The boundary stays as the guard it was — if anything in
+ * the form suspends again, a stranger gets the page's frame, not a blank.
  */
 function AuthLoading() {
   const { t } = useI18n();

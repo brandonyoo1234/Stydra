@@ -35,7 +35,9 @@ import { withoutComments } from "./strip-comments";
 const AUTH = withoutComments(src("app/auth/page.tsx"));
 
 test("the account form is drawn only from a known signed-out state", () => {
-  const states: AuthScreenState[] = ["checking", "failed", "signedOut"];
+  // "unasked" joined the list when the form moved into the static HTML: it is
+  // the page before React has read anything, and it is not a no either.
+  const states: AuthScreenState[] = ["unasked", "checking", "failed", "signedOut"];
   for (const state of states) {
     assert.equal(
       showsAuthForm(state),
@@ -51,9 +53,14 @@ test("the first paint has not invented an answer", () => {
     /useState<AuthScreenState>\("checking"\)/,
     "the auth screen starts by claiming the reader is signed out",
   );
+  // The form is in the prerendered HTML now, so the gate is three-way: shown
+  // once signed out is known, in the markup but hidden while "unasked" (the
+  // stylesheet keyed on data-auth="out" decides — tests/auth-prepaint.test.ts),
+  // and absent otherwise. What this still pins is that the heading is behind
+  // that gate, and that the unasked form carries the attribute that hides it.
   assert.match(
     AUTH,
-    /showsAuthForm\(sessionState\)\s*\?[\s\S]{0,400}?<h1/,
+    /formPresence\(sessionState\) !== "absent"\s*\?\s*\(\s*<div data-auth-prepaint=\{sessionState === "unasked" \? "form" : undefined\}>[\s\S]{0,400}?<h1/,
     "the visible identity claim is no longer gated by the state that knows",
   );
 });
