@@ -1,13 +1,13 @@
 /**
  * Every API handler names the credential it runs on.
  *
- * Nineteen of this app's twenty-eight routes are `requireAuth` and nothing
- * else: a verified Supabase JWT, or a 401. The other nine are reachable
- * without one on purpose — a cron secret, a webhook signature, a signed
- * unsubscribe link, two opaque URL tokens, the free demo's two routes, the
- * funnel log and the quiz result card — and each of those is a different,
- * hand-rolled credential, or in the log's and the card's case an argument for
- * why it needs none.
+ * Nineteen of this app's thirty routes are `requireAuth` and nothing else: a
+ * verified Supabase JWT, or a 401. The other eleven are reachable without one
+ * on purpose — a cron secret, a webhook signature, a signed unsubscribe link,
+ * two opaque URL tokens, the free demo's two routes, the funnel log, the quiz
+ * result card and the two health checks — and each of those is a different,
+ * hand-rolled credential, or in the log's, the card's and the health checks'
+ * case an argument for why it needs none.
  *
  * That asymmetry is the risk. The authenticated routes look identical to each
  * other, so a new one written by copying a neighbour inherits the check for
