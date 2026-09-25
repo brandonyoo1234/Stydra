@@ -505,6 +505,8 @@ const es: Dictionary = {
     onProPrefix: "En Pro · ¿quieres resúmenes en audio y tarjetas sin límite?",
     onProLink: "Cambia a Max desde tu portal de facturación",
     onProSuffix: "— la parte no usada de tu mes se abona automáticamente.",
+    upgradedToPro: "Estás en Pro — ya puedes crear todos tus packs",
+    upgradedToMax: "Estás en Max — ya puedes crear todos tus packs, con todas las funciones desbloqueadas",
     tkPacksTitle: "Mis packs", tkPacksDesc: "Todos los packs que has creado, listos para repasar.",
     tkKnowledgeTitle: "Mapa de conocimiento", tkKnowledgeDesc: "Todo lo que has aprendido, en una vista.",
     tkNotesTitle: "Apuntes en vivo", tkNotesDesc: "Graba una clase y recibe tarjetas.",

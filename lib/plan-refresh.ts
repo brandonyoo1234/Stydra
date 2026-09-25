@@ -239,3 +239,40 @@ export function scheduleReads(read: () => Promise<boolean>, opts: ScheduleOption
     if (handle !== undefined) clearTimer(handle);
   };
 }
+
+/**
+ * The query Lemon Squeezy's confirmation button brings a buyer home on:
+ * `https://stydra.xyz/?upgraded=1` (item 8c of .claude/million/OWNER-DO-THIS.md
+ * is where that address is set).
+ *
+ * It is the one arrival that says a checkout finished, but not that the plan
+ * changed: the page it opens is a new tab with no mark in it, and the webhook
+ * may land after the page does. So app/signed-in-home.tsx writes the mark
+ * itself and lets `usePlanRefresh` wait exactly as it does after any other
+ * checkout, and says nothing about the plan until a read answers with one.
+ */
+export const UPGRADED_PARAM = "upgraded";
+
+/** Did this load come from a finished checkout? Only `?upgraded=1` says so. */
+export function arrivedFromCheckout(search: string): boolean {
+  return new URLSearchParams(search).get(UPGRADED_PARAM) === "1";
+}
+
+/**
+ * `href` without `?upgraded=`, as a path to hand `history.replaceState`, or
+ * null when there is nothing to take out.
+ *
+ * Taken out once read, so a reload is an ordinary visit rather than a second
+ * "you're on Pro". Everything else in the address stays where it was — a
+ * `?lang=` beside it is the reader's language, and the hash is theirs too.
+ */
+export function urlWithoutUpgradedParam(href: string): string | null {
+  try {
+    const url = new URL(href);
+    if (!url.searchParams.has(UPGRADED_PARAM)) return null;
+    url.searchParams.delete(UPGRADED_PARAM);
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
+}

@@ -488,6 +488,8 @@ const zh: Dictionary = {
     onProPrefix: "Pro 用户 · 想要音频回顾和不限量卡片？",
     onProLink: "在你的账单门户切换到 Max",
     onProSuffix: "——你本月未使用的部分会自动抵扣。",
+    upgradedToPro: "你正在 Pro——现在你可以创建所有学习包",
+    upgradedToMax: "你正在 Max——现在你可以创建所有学习包，全部功能已解锁",
     tkPacksTitle: "我的学习包", tkPacksDesc: "你创建的所有学习包，随时可复习。",
     tkKnowledgeTitle: "知识地图", tkKnowledgeDesc: "你学过的一切，一览无余。",
     tkNotesTitle: "实时笔记", tkNotesDesc: "录一节课，拿回抽认卡。",

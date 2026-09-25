@@ -489,6 +489,8 @@ const ja: Dictionary = {
     onProPrefix: "Pro 利用中 · 音声まとめとカード無制限が欲しい？",
     onProLink: "請求ポータルから Max に切り替え",
     onProSuffix: "——今月の未使用分は自動的に充当されます。",
+    upgradedToPro: "あなたは Pro です——すべてのパックを作成できます",
+    upgradedToMax: "あなたは Max です——すべてのパックを作成でき、全機能がアンロックされています",
     tkPacksTitle: "マイパック", tkPacksDesc: "作成したすべてのパック、いつでも復習可能。",
     tkKnowledgeTitle: "知識マップ", tkKnowledgeDesc: "学んだすべてを一望。",
     tkNotesTitle: "ライブノート", tkNotesDesc: "講義を録音して、フラッシュカードを取得。",

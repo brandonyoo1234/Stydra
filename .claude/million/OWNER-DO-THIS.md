@@ -354,7 +354,7 @@ seven bounced `550-5.7.1` with DKIM/SPF/DMARC all correct. A refund address that
 cannot reply is worse than a personal one that can.
 
 **8c. Lemon Squeezy checkout copy.** The confirmation modal's title, message and
-button should point back to stydra.xyz. Dashboard-only; no code is waiting on
+button should point back to `https://stydra.xyz/?upgraded=1`. Dashboard-only; home already reads
 it.
 
 **8d. What a Sinhala subscriber costs.** Sinhala runs about 2.8 characters per

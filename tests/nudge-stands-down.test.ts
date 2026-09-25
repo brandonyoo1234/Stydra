@@ -126,9 +126,12 @@ test("the screen that changes the plan under it keeps it mounted", () => {
   // a plan change, the latch would be invisible and this file would be testing
   // nothing — so the arrangement it is written against is asserted, not assumed.
   const home = withoutComments(src("app/signed-in-home.tsx"));
+  // w24: on an arrival from checkout home hands the hook Free until its own
+  // read answers (tests/checkout-arrival.test.ts says why); it is still home's
+  // plan, and still home's setPlan the answer lands in.
   assert.match(
     home,
-    /usePlanRefresh\(userId, plan, setPlan\)/,
+    /usePlanRefresh\(userId, plan(?: \?\? \(fromCheckout \? "free" : null\))?, setPlan\)/,
     "the home screen no longer re-reads the plan after a checkout",
   );
   assert.match(

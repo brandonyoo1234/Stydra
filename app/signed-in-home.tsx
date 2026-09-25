@@ -28,6 +28,7 @@ import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { arrivedFromCheckout, markUpgradeStarted, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
 /**
@@ -103,8 +104,35 @@ export default function SignedInHome({
   // pay for — /settings and /podcast already draw this line, with comments
   // saying so, and this is the screen every signed-in visit starts on.
   const [plan, setPlan] = useState<string | null>(null);
+  /**
+   * Sent here by Lemon Squeezy's confirmation button, `/?upgraded=1`, which
+   * says a checkout finished and nothing about whether the webhook has landed.
+   *
+   * Read once, in the initializer: this component never renders on the server
+   * (app/landing-page.tsx loads it with `ssr: false`), and the effect below
+   * takes the parameter out of the address, so a later render would not see it.
+   */
+  const [fromCheckout] = useState(() => arrivedFromCheckout(window.location.search));
+  // Declared before `usePlanRefresh` on purpose: effects run in the order they
+  // are declared, so the mark is in storage by the time the hook's own mount
+  // check looks for one, and it starts the same post-checkout schedule a click
+  // on a buy button would have. That is the whole wait; there is no loop here.
+  useEffect(() => {
+    if (!fromCheckout) return;
+    markUpgradeStarted();
+    try {
+      const once = urlWithoutUpgradedParam(window.location.href);
+      if (once) window.history.replaceState(window.history.state, "", once);
+    } catch {}
+  }, [fromCheckout]);
   // Someone who just paid in the checkout tab comes back to this one.
-  usePlanRefresh(userId, plan, setPlan);
+  //
+  // Arriving from checkout, the plan this screen is waiting to leave is Free,
+  // and it says so before its own read has answered. The hook counts any
+  // answer that differs from the plan it is handed as the purchase landing and
+  // stops there, so handed `null` it would stop at its first read, which is
+  // Free whenever the webhook is slower than the page.
+  usePlanRefresh(userId, plan ?? (fromCheckout ? "free" : null), setPlan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState<number | null>(0);
@@ -644,6 +672,19 @@ export default function SignedInHome({
             {greeting}{username ? `, ${username}` : ""}
           </h1>
         </div>
+
+        {/* Back from a finished checkout, and only once a read says the plan
+            is paid: on Free, on a failed read, or on a webhook that never
+            lands inside the wait, this says nothing rather than claim a plan
+            no read has confirmed. Paid is the rank question the billing hint
+            below asks too, and it sits behind isPlan because the line names
+            the plan: a tier this build has not heard of is not told Pro. */}
+        {fromCheckout && isPlan(plan) && planRank(plan) > planRank("free") && (
+          <p role="status" className="mb-6 rounded-xl px-4 py-3 text-sm font-semibold"
+            style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.text }}>
+            {plan === "max" ? t("home.upgradedToMax") : t("home.upgradedToPro")}
+          </p>
+        )}
 
         {/* The phone counterpart of the nav's Upgrade button: the plan banner
             proper sits below the whole toolkit, which on a phone is a lot of

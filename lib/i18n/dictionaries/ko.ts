@@ -523,6 +523,8 @@ const ko: Dictionary = {
     onProPrefix: "Pro 이용 중 · 오디오 요약과 무제한 카드가 필요하신가요?",
     onProLink: "결제 포털에서 Max로 변경하기",
     onProSuffix: "— 이번 달의 남은 기간은 자동으로 적립됩니다.",
+    upgradedToPro: "Pro를 이용 중입니다 — 이제 모든 팩을 만들 수 있습니다",
+    upgradedToMax: "Max를 이용 중입니다 — 이제 모든 팩을 만들 수 있고, 모든 기능이 열려 있습니다",
     tkPacksTitle: "내 팩", tkPacksDesc: "지금까지 만든 모든 팩, 바로 복습할 수 있습니다.",
     tkKnowledgeTitle: "지식 지도", tkKnowledgeDesc: "배운 모든 것을 한 화면에서.",
     tkNotesTitle: "실시간 필기", tkNotesDesc: "강의를 녹음하면 플래시카드가 돌아옵니다.",

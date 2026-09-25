@@ -692,6 +692,12 @@ const en = {
     onProPrefix: "On Pro · want audio recaps and unlimited cards?",
     onProLink: "Switch to Max from your billing portal",
     onProSuffix: "— the unused part of your month is credited automatically.",
+    // One line under the greeting on the visit Lemon Squeezy's confirmation
+    // button sends a buyer back on (`/?upgraded=1`), and only once the plan
+    // read says Pro or Max: never on a guess, never to a free account. Max's
+    // second half is settings.onMax's "every feature unlocked".
+    upgradedToPro: "You’re on Pro — every pack is yours to build",
+    upgradedToMax: "You’re on Max — every pack is yours to build, every feature unlocked",
     tkPacksTitle: "My packs", tkPacksDesc: "Every pack you’ve built, ready to review.",
     tkKnowledgeTitle: "Knowledge map", tkKnowledgeDesc: "Everything you’ve learned, in one view.",
     tkNotesTitle: "Live notes", tkNotesDesc: "Record a lecture, get flashcards back.",
