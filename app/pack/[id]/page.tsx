@@ -455,6 +455,7 @@ function StudyMode({
   onExit,
   modeLabel,
   offer,
+  bridge,
   nextSteps,
 }: {
   flashcards: Flashcard[];
@@ -477,10 +478,16 @@ function StudyMode({
    * Study is the session most students finish, and it was the one that ended
    * with two buttons and no statement that Stydra is a paid product.
    *
-   * On the ready-made sample the slot carries the way to the student's own
-   * first pack instead of a price — see `summaryOffer` on the page.
+   * Never on the ready-made sample, which carries `bridge` instead.
    */
   offer?: ReactNode;
+  /**
+   * On the ready-made sample, the way to the student's own first pack — see
+   * `summaryBridge` on the page. First under the buttons, and on the paused
+   * panel as well as the finished one, which the price is not: it asks for
+   * nothing but the next step.
+   */
+  bridge?: ReactNode;
 }) {
   const { t } = useI18n();
   // Snapshot the deck at mount — prevents cards disappearing mid-session
@@ -741,6 +748,8 @@ function StudyMode({
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.doneSeeToday")}</Link>
               )}
             </div>
+            {/* The sample's way to their own pack, first — see `bridge`. */}
+            {bridge && deck.done > 0 && <div className="mt-8">{bridge}</div>}
             {/* Between the buttons and the price: the student has just rated
                 cards, so this is the moment the schedule they made is real and
                 the moment to hand them a way of hearing about it. Only after a
@@ -847,6 +856,7 @@ function RecallMode({
   onRate,
   onExit,
   offer,
+  bridge,
   nextSteps,
 }: {
   flashcards: Flashcard[];
@@ -869,10 +879,11 @@ function RecallMode({
    * typed from memory, which is the thing this product does that a flashcard
    * app does not.
    *
-   * On the ready-made sample it is the way to their own first pack instead —
-   * see `summaryOffer` on the page.
+   * Never on the ready-made sample, which carries `bridge` instead.
    */
   offer?: ReactNode;
+  /** The sample's way to their own first pack — the study summary's `bridge`. */
+  bridge?: ReactNode;
 }) {
   const { locale, t } = useI18n();
   // Snapshot the deck at mount so index ↔ card_index stays stable for onRate.
@@ -1122,6 +1133,8 @@ function RecallMode({
                   would leave behind as a dead Back on this same pack. */}
               <button onClick={leave} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
+            {/* The sample's way to their own pack, first — see `bridge`. */}
+            {bridge && answered > 0 && <div className="mt-8">{bridge}</div>}
             {/* The same block the study summary ends with, in the same place.
                 Only after a session something was marked in: a run the grader
                 sat out end to end rated no cards, so it scheduled none. */}
@@ -2811,6 +2824,10 @@ function PackScreen({ id }: { id: string }) {
    * Signed out, there is nothing to say: no schedule, no date to store, and
    * `saveExam` would refuse the write. A pack somebody shared still gets it —
    * a classmate studying it has their own ratings and their own exam.
+   *
+   * The sample gets the date and nothing to do about it: no exam is sat on our
+   * deck, and a calendar event would book the student back into ours. See
+   * `summaryBridge` for what it gets instead.
    */
   const nextSteps = userId && pack ? (
     <SessionNextSteps
@@ -2820,13 +2837,13 @@ function PackScreen({ id }: { id: string }) {
       next={nextReview(cardProgress, today)}
       examDate={examDate}
       onSaveExam={saveExamDateHere}
+      sample={isSample}
     />
   ) : null;
 
   /**
-   * What every session summary ends on, under the buttons and the next steps:
-   * the Pro offer, or — on the ready-made sample — the way to a pack of their
-   * own.
+   * On the ready-made sample, the way to a pack of the student's own — the
+   * first thing under a session summary's buttons.
    *
    * The sample is the flow built for an account with no notes to hand, and
    * sixteen cards later its summary offered "Study again" on our deck, "Done"
@@ -2835,6 +2852,17 @@ function PackScreen({ id }: { id: string }) {
    * one the product is for: the sample is kept out of `first_pack` on purpose,
    * so a student who stops here is an account that never started. Making their
    * own pack is the next step, not paying for more of ours.
+   *
+   * First, and on the paused panel too. It used to ride in the price's slot,
+   * so it inherited the price's place and the price's gate: under the whole
+   * return block — the date, an exam-date button, a calendar link and, inside
+   * Instagram, the way-back strip — at y994 of an 844px Instagram view at 390
+   * wide and y1165 in Sinhala at 320; and behind `allDone`, so the sampler who
+   * pressed Exit five cards in, the one most likely to be looking for the way
+   * out of our deck, was shown no way at all. The price keeps both, for the
+   * reasons on the overlays; this asks for nothing. And the return block under
+   * it is cut to the date on the sample — see `sample` in
+   * components/SessionNextSteps.
    *
    * All four overlays, not the first: `?sample=1` stays in the address bar for
    * the visit, and a student who presses Done can go on to Recall, Weak spots
@@ -2846,24 +2874,29 @@ function PackScreen({ id }: { id: string }) {
    *
    * "My first study pack" only once `ownsOtherPack` has said no. The sample
    * stays in the library beside the packs the student goes on to make, and
-   * the calendar link its summary hands out brings it back weeks later — and
-   * this told everybody on it to make their first, the student with a library
-   * of their own included. Anyone else, and anyone the read has not
-   * answered for, gets "Create new pack": true of every sampler, first or not.
-   * The same link either way.
+   * the home screen's "Study anyway" brings it back weeks later — and this
+   * told everybody on it to make their first, the student with a library of
+   * their own included. Anyone else, and anyone the read has not answered
+   * for, gets "Create new pack": true of every sampler, first or not. The same
+   * link either way.
    *
-   * Centred by its own row, the way the summary's buttons are. Both summaries
-   * draw the offer in a `text-left` box, which is right for the price — a
-   * panel of prose — and left this one button flush left under two centred
-   * ones.
+   * Centred by its own row, the way the summary's buttons are.
    */
-  const summaryOffer = isSample && isOwner ? (
+  const summaryBridge = isSample && isOwner ? (
     <div className="flex justify-center">
       <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
         {ownsOtherPack === false ? t("onboarding.createFirst") : t("pack.createNewPack")}
       </Link>
     </div>
-  ) : offersUpgrade ? (
+  ) : null;
+
+  /**
+   * What every other session summary ends on, under the buttons and the next
+   * steps: the Pro offer. Never on the sample, whose summary carries
+   * `summaryBridge` instead — decided first, because every sampler is a free
+   * owner and would otherwise take this branch.
+   */
+  const summaryOffer = isSample && isOwner ? null : offersUpgrade ? (
     <ProOffer userId={userId} email={userEmail} cards={flashcards.length}
       firstPackAhead={firstPackAhead === true} onSeen={markOfferSeen} />
   ) : null;
@@ -2902,6 +2935,7 @@ function PackScreen({ id }: { id: string }) {
               : t("pack.allCards")}
           nextSteps={nextSteps}
           offer={summaryOffer}
+          bridge={summaryBridge}
         />
       )}
       {recallMode && studyPairs.length > 0 && (
@@ -2911,6 +2945,7 @@ function PackScreen({ id }: { id: string }) {
           onExit={() => setRecallMode(false)}
           nextSteps={nextSteps}
           offer={summaryOffer}
+          bridge={summaryBridge}
         />
       )}
       {weakSpotsMode && weakSpotsPairs.length > 0 && (
@@ -2922,6 +2957,7 @@ function PackScreen({ id }: { id: string }) {
           modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
           nextSteps={nextSteps}
           offer={summaryOffer}
+          bridge={summaryBridge}
         />
       )}
       {dueMode && duePairs.length > 0 && (
@@ -2933,6 +2969,7 @@ function PackScreen({ id }: { id: string }) {
           modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
           nextSteps={nextSteps}
           offer={summaryOffer}
+          bridge={summaryBridge}
         />
       )}
 

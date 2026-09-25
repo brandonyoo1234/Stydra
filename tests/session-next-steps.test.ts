@@ -21,7 +21,7 @@ import { googleCalendarUrl } from "../lib/calendar-link";
 import { dayAfterKey } from "../lib/dates";
 import { isIOSAgent } from "../lib/install-boot";
 import { isInAppBrowser } from "../lib/webview";
-import { block, blockEnd, closeParen, src, tag } from "./source-scan";
+import { block, blockEnd, closeParen, guardsAt, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const PAGE = readFileSync(join(import.meta.dirname, "../app/pack/[id]/page.tsx"), "utf8");
@@ -161,12 +161,15 @@ test("a title in a non-Latin script survives the query string", () => {
 // ── the screens ───────────────────────────────────────────────────────
 
 test("both session summaries end with the block", () => {
-  const study = PAGE.indexOf('t("pack.studyAgain")');
-  const recall = PAGE.indexOf('t("pack.recallAgain")');
+  // Measured without comments: the window is how far the block may sit from
+  // the buttons, and a paragraph explaining a line is not distance.
+  const code = withoutComments(PAGE);
+  const study = code.indexOf('t("pack.studyAgain")');
+  const recall = code.indexOf('t("pack.recallAgain")');
   assert.ok(study > 0 && recall > 0, "the two summaries no longer offer another round");
   for (const [name, at] of [["study", study], ["recall", recall]] as const) {
     assert.match(
-      PAGE.slice(at, at + 1200),
+      code.slice(at, at + 1200),
       /\{nextSteps && [^}]+\n?[^}]*&& \(?\s*<div className="mt-8">\{nextSteps\}<\/div>/,
       `the ${name} summary closes without saying when the deck comes back`,
     );
@@ -315,6 +318,24 @@ test("an app's browser is told the way back instead, inside the block", () => {
   assert.doesNotMatch(CODE, /(&&|\?|\|\|)\s*\(?\s*<BrowserHint/, "the way back is drawn behind a condition");
   // In the iOS line's place: after it, not inside it.
   assert.ok(at > blockEnd(CODE, CODE.indexOf("{iosHint && (")), "the way back sits inside the iOS line's gate");
+});
+
+test("the sample's block is the day it comes back, and no exam or calendar", () => {
+  // Nobody sits an exam on our deck, and an event in their diary books them
+  // back into ours. Every control that asks for either sits behind `!sample`;
+  // the date line and the reminder offer do not.
+  const gated = (needle: string) => {
+    const at = CODE.indexOf(needle);
+    assert.ok(at >= 0, `${needle} is no longer in the block`);
+    return guardsAt(CODE, at).some((head) => /(?:^|&&)\s*!sample\s*&&/.test(head));
+  };
+  assert.ok(gated('t("pack.setExamPrompt")'), "the sample's summary still asks for an exam date");
+  assert.ok(gated('type="date"'), "the sample's summary can still open the exam-date field");
+  for (const link of ['t("pack.addReviewToCalendar")', 't("pack.addExamToCalendar")']) {
+    assert.ok(gated(link), `the sample's summary still offers ${link}`);
+  }
+  assert.ok(!gated('t("pack.nextReviewCards"'), "the sample's summary lost the day it comes back");
+  assert.ok(!gated("<PushAsk"), "the sample's summary lost the reminder offer");
 });
 
 test("embedded, the strip is a section of the box, and every other page keeps its frame", () => {

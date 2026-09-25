@@ -29,7 +29,7 @@ import { type Locale } from "../lib/i18n/config";
 import type { StudyPack } from "../lib/pack-shape";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SAMPLE_PACK_TITLES, isSamplePackTitle, ownsPackBesides } from "../lib/demo-packs/titles";
-import { block, blockEnd, src, tag } from "./source-scan";
+import { block, blockEnd, guardsAt, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 import en from "../lib/demo-packs/en";
@@ -111,13 +111,10 @@ test("the page answers \"is this the sample\" from the link or the row's title",
 });
 
 test("every session summary on the sample ends on the way to their own pack", () => {
-  const offer = constant("summaryOffer");
-  // The sample is decided first. With it second, a free owner — every sampler
-  // — would take the price branch, and the sample's branch would only ever be
-  // reached by a paid account.
-  const head = /^const summaryOffer = isSample && isOwner \? \(([\s\S]*?)\) : offersUpgrade \? \(([\s\S]*?)\) : null;$/.exec(offer);
-  assert.ok(head, `summaryOffer no longer puts the sample before the price: ${offer}`);
-  const [, onSample, otherwise] = head;
+  const bridge = constant("summaryBridge");
+  const head = /^const summaryBridge = isSample && isOwner \? \(([\s\S]*?)\) : null;$/.exec(bridge);
+  assert.ok(head, `summaryBridge is no longer the sample's, and its owner's, alone: ${bridge}`);
+  const [, onSample] = head;
 
   // The paste box, through the same link the page's demo bridge uses, under
   // the copy onboarding already asks the same question with — to a sampler
@@ -128,7 +125,13 @@ test("every session summary on the sample ends on the way to their own pack", ()
   assert.match(onSample, /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{ownsOtherPack === false \? t\("onboarding\.createFirst"\) : t\("pack\.createNewPack"\)\}\s*<\/Link>\s*<\/div>\s*$/,
     "the sample's summary no longer leads to /upload, or calls it their first pack without knowing");
   assert.doesNotMatch(onSample, /ProOffer|CheckoutLink/, "the sample's summary still sells");
-  assert.match(otherwise, /^\s*<ProOffer [^>]*onSeen=\{markOfferSeen\}[^>]*\/>\s*$/,
+
+  // The sample is decided first. With it second, a free owner — every sampler
+  // — would take the price branch and be sold to under the way to their pack.
+  const offer = constant("summaryOffer");
+  const price = /^const summaryOffer = isSample && isOwner \? null : offersUpgrade \? \(([\s\S]*?)\) : null;$/.exec(offer);
+  assert.ok(price, `summaryOffer no longer keeps the price off the sample: ${offer}`);
+  assert.match(price[1], /^\s*<ProOffer [^>]*onSeen=\{markOfferSeen\}[^>]*\/>\s*$/,
     "every other pack's summary lost its price");
 
   // All four overlays, not the first. `?sample=1` stays in the address bar,
@@ -137,31 +140,71 @@ test("every session summary on the sample ends on the way to their own pack", ()
   assert.ok(mounts.length >= 4, `only ${mounts.length} session overlays are mounted`);
   for (const mount of mounts) {
     assert.match(mount, /\boffer=\{summaryOffer\}/, `a session summary decides its own offer: ${mount}`);
+    assert.match(mount, /\bbridge=\{summaryBridge\}/, `a session summary on the sample leads nowhere: ${mount}`);
   }
-  // And nothing else is handed to one. A second `offer=` built inline is the
-  // copy that drifts back to a price on the sample.
-  const offers = [...PAGE.matchAll(/\boffer=\{/g)].map((m) => block(PAGE, m.index + "offer=".length));
-  assert.deepEqual(new Set(offers), new Set(["{summaryOffer}"]));
+  // And nothing else is handed to one. A second `offer=` or `bridge=` built
+  // inline is the copy that drifts back to a price on the sample.
+  const handed = (prop: string) =>
+    new Set([...PAGE.matchAll(new RegExp(`\\b${prop}=\\{`, "g"))].map((m) => block(PAGE, m.index + `${prop}=`.length)));
+  assert.deepEqual(handed("offer"), new Set(["{summaryOffer}"]));
+  assert.deepEqual(handed("bridge"), new Set(["{summaryBridge}"]));
+});
+
+test("the sample's way to their own pack is the first thing under the buttons, paused or finished", () => {
+  // It rode in the price's slot, so it had the price's place — under the
+  // whole return block, y994 of an 844px Instagram view at 390 and y1165 in
+  // Sinhala at 320 — and the price's gate, so Exit five cards in drew no way
+  // to a pack of their own at all. Each summary: after the buttons' row, before
+  // the return block, and gated on something having been rated — not on the
+  // deck being finished.
+  for (const [name, rated, finished] of [
+    ["StudyMode", "deck.done > 0", "allDone"],
+    ["RecallMode", "answered > 0", "done"],
+  ] as const) {
+    const body = fn(name);
+    const at = body.indexOf("{bridge}");
+    assert.notEqual(at, -1, `${name}'s summary no longer draws the sample's way to a pack`);
+    const gate = guardsAt(body, at)[0];
+    assert.equal(gate.replace(/\s+/g, " ").trim(), `bridge && ${rated} && <div className="mt-8">`,
+      `${name} draws the sample's way to a pack behind the wrong gate: ${gate}`);
+    assert.doesNotMatch(gate, new RegExp(`\\b${finished}\\b`),
+      `${name} hides the sample's way to a pack from the paused panel`);
+
+    const row = body.lastIndexOf('<div className="mt-7 flex gap-3 justify-center">', at);
+    assert.notEqual(row, -1, `${name}'s summary lost its row of buttons`);
+    // Straight after the row closes: its Done is behind it, and nothing but
+    // the row's own `</div>` (and a stripped comment) in between.
+    const between = body.slice(row, body.lastIndexOf("{", at - 1));
+    assert.match(between, /t\("pack\.done/, `${name} draws the way to a pack inside or above its buttons`);
+    assert.match(between, /<\/div>(?:\s|\{\s*\})*$/, `${name} draws something between its buttons and the way to a pack`);
+    assert.ok(at < body.indexOf("{nextSteps}", row), `${name} draws the return block before the way to a pack`);
+
+    // And the price keeps its own gate: never on a panel somebody paused.
+    const priced = guardsAt(body, body.indexOf("{offer}"))[0];
+    assert.match(priced, new RegExp(`^\\s*offer && ${finished} && `), `${name}'s price is drawn on a paused panel: ${priced}`);
+  }
+  // The return block under it is the date and the way back, on the sample.
+  const steps = tag(PAGE, PAGE.indexOf("<SessionNextSteps"));
+  assert.match(steps, /\bsample=\{isSample\}/, "the sample's summary still asks for an exam date and a calendar event");
 });
 
 test("the sample's way to their own pack sits centred under the summary's buttons", () => {
-  // Both summaries draw the offer in a `text-left` box, which suits the price
-  // — a panel of prose — and put the sample's one inline button flush left
-  // under two centred ones. So the link brings its own row, centred the way
-  // the buttons' row is, and the price's box is left as it is.
+  // Both summaries draw the price in a `text-left` box, which suits a panel of
+  // prose. The sample's one inline button brings its own row instead, centred
+  // the way the buttons' row is.
   const summaries = ["StudyMode", "RecallMode"].map((name) => [name, fn(name)] as const);
   const rows = summaries.map(([name, body]) => {
-    const at = body.indexOf("{offer && ");
-    assert.notEqual(at, -1, `${name}'s summary no longer draws the offer`);
+    const at = body.indexOf("{bridge && ");
+    assert.notEqual(at, -1, `${name}'s summary no longer draws the sample's way to a pack`);
     // A whole class, so the overlay's own `justify-center-safe` is not a row.
     const row = [...body.slice(0, at).matchAll(/<div className="((?:[^"]*\s)?justify-center(?:\s[^"]*)?)">/g)].at(-1);
-    assert.ok(row, `${name}'s summary has no centred row of buttons above the offer`);
+    assert.ok(row, `${name}'s summary has no centred row of buttons above the sample's link`);
     return row[1].split(/\s+/);
   });
 
-  const [, onSample] = /^const summaryOffer = isSample && isOwner \? \(([\s\S]*?)\) : /.exec(constant("summaryOffer"))!;
+  const [, onSample] = /^const summaryBridge = isSample && isOwner \? \(([\s\S]*?)\) : /.exec(constant("summaryBridge"))!;
   const wrap = /^\s*<div className="([^"]*)">\s*<Link /.exec(onSample);
-  assert.ok(wrap, "the sample's link sits straight in the summary's left-aligned box");
+  assert.ok(wrap, "the sample's link no longer brings its own row");
   const mine = wrap[1].split(/\s+/);
   for (const cls of ["flex", "justify-center"]) {
     assert.ok(mine.includes(cls), `the sample's link is not centred: no \`${cls}\` on its row`);

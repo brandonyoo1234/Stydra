@@ -41,6 +41,7 @@ export function SessionNextSteps({
   next,
   examDate,
   onSaveExam,
+  sample = false,
   className,
 }: {
   /** Whose reminders these would be — see components/PushAsk. */
@@ -58,6 +59,13 @@ export function SessionNextSteps({
    * its own banner over this overlay and the student's next move is a retry.
    */
   onSaveExam: (date: string) => Promise<boolean>;
+  /**
+   * The ready-made sample: the day it comes back and the way back, and neither
+   * the exam date nor the calendar. Nobody sits an exam on our deck, and an
+   * event in their diary would book them back into ours — while the thing the
+   * sample's summary is for, the way to a pack of their own, sat under both.
+   */
+  sample?: boolean;
   className?: string;
 }) {
   const { locale, t } = useI18n();
@@ -130,7 +138,7 @@ export function SessionNextSteps({
           widgets it exists instead of. What an exam date buys on this screen
           is the calendar link below, so once there is one this row is done and
           stops taking up a margin. */}
-      {(!examDate || setting) && (
+      {!sample && (!examDate || setting) && (
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!examDate && !setting && (
           <button onClick={() => setSetting(true)} className="btn-ghost px-4 py-2 flex items-center gap-2 text-sm">
@@ -162,7 +170,7 @@ export function SessionNextSteps({
       </div>
       )}
 
-      {(reviewUrl || examUrl) && (
+      {!sample && (reviewUrl || examUrl) && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
           {/* NewTabLink, not a bare anchor: it is the only thing in this app
               allowed to open a tab, and it drops `_blank` inside the in-app
