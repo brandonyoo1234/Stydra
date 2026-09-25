@@ -1567,6 +1567,7 @@ const ko: Dictionary = {
       short: "앱 내장 브라우저에서 가입하고 있나요? {host}를 Safari나 Chrome에서도 열어 두세요. 그러지 않으면 그쪽에서는 로그아웃 상태입니다.",
       returnHeading: "내 팩을 한 번에 열 수 있게",
       returnBody: "지금은 앱 내장 브라우저이고, 이 세션은 앱과 함께 사라집니다. {host}를 Safari나 Chrome에서 열고 거기서 한 번만 로그인해 두세요 — 다시 올 때 내 팩이 그대로 기다리고 있습니다.",
+      returnShort: "로그인은 이 앱 안에서만 유지됩니다. 링크를 복사해 Safari나 Chrome에서 다시 들어오세요.",
     },
     try: {
       eyebrow: "무료 팩 한 개 — 가입도 카드도 없이",

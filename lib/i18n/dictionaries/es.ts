@@ -1471,6 +1471,7 @@ const es: Dictionary = {
       short: "¿Te registras en el navegador de una app? Abre {host} también en Safari o Chrome, o allí aparecerás sin sesión.",
       returnHeading: "Ten tus packs siempre a mano",
       returnBody: "Estás en el navegador integrado de una app, y esta sesión desaparece con él. Abre {host} en Safari o Chrome e inicia sesión ahí una vez — tus packs te estarán esperando cuando vuelvas.",
+      returnShort: "Solo tienes la sesión iniciada en esta app. Copia el enlace para volver desde Safari o Chrome.",
     },
     try: {
       eyebrow: "Un pack gratis — sin registro, sin tarjeta",

@@ -1420,6 +1420,7 @@ const ja: Dictionary = {
       short: "アプリ内ブラウザで登録していますか？{host} を Safari か Chrome でも開いておかないと、そちらではログアウト状態になります。",
       returnHeading: "マイパックをすぐ開けるように",
       returnBody: "いまはアプリ内ブラウザで、このセッションはアプリを閉じると消えます。{host} を Safari か Chrome で開いて一度ログインしておけば、次に来たときもマイパックはそのまま待っています。",
+      returnShort: "ログインはこのアプリの中だけで有効です。リンクをコピーすれば、Safari か Chrome から戻れます。",
     },
     try: {
       eyebrow: "無料パック一つ——登録もカードも不要",

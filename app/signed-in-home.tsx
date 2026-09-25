@@ -823,10 +823,14 @@ export default function SignedInHome({
             empty. At the top of this screen it took 331px of an 844px
             Instagram view — about 39% — above "Build your first study pack",
             and an account with nothing built has nothing to come back to yet.
-            Straight into this column rather than in a wrapper: in a real
-            browser it renders nothing, and an empty box here would still take
-            the column's gap. */}
-        {hintSlot === "belowHero" && <BrowserHint variant="return" />}
+            Moved down here it was still 331px, from y511: the whole panel,
+            still most of what was left of the first screen. So here it is
+            the compact strip — one sentence, the copy button and the × —
+            which draws 117px from the same y511, 14% of the screen, and ends
+            at y628. Straight into this column rather than in a wrapper: in a
+            real browser it renders nothing, and an empty box here would still
+            take the column's gap. */}
+        {hintSlot === "belowHero" && <BrowserHint variant="return" compact />}
 
         {/* The newest pack in the library — see `newestPack` above for why the
             label names creation order rather than promising a resumed session. */}

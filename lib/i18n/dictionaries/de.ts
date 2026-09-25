@@ -1473,6 +1473,7 @@ const de: Dictionary = {
       short: "Du meldest dich im Browser einer App an? Öffne {host} auch in Safari oder Chrome, sonst bist du dort abgemeldet.",
       returnHeading: "Deine Pakete immer griffbereit",
       returnBody: "Du bist im integrierten Browser einer App, und diese Sitzung verschwindet mit ihr. Öffne {host} in Safari oder Chrome und melde dich dort einmal an — deine Pakete warten dann, wann immer du zurückkommst.",
+      returnShort: "Deine Anmeldung gilt nur in dieser App. Kopiere den Link, um über Safari oder Chrome zurückzukommen.",
     },
     try: {
       eyebrow: "Ein kostenloses Paket — keine Anmeldung, keine Karte",

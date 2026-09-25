@@ -1904,6 +1904,9 @@ const en = {
       // not staying signed in — that decision is behind them.
       returnHeading: "Keep your packs one tap away",
       returnBody: "You’re in an app’s built-in browser, and this session disappears with it. Open {host} in Safari or Chrome and sign in there once — your packs will be waiting whenever you come back.",
+      // The same, in one sentence over the copy button, for an account with
+      // no pack yet: the way back without the reasons for it.
+      returnShort: "Your sign-in lives in this app. Copy the link to come back in Safari or Chrome.",
     },
     try: {
       eyebrow: "One free pack — no signup, no card",

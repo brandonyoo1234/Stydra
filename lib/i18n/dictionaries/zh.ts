@@ -1418,6 +1418,7 @@ const zh: Dictionary = {
       short: "在应用内置浏览器里注册？也请在 Safari 或 Chrome 中打开 {host}，否则在那里你会处于未登录状态。",
       returnHeading: "让你的学习包随时点开",
       returnBody: "你现在用的是应用内置浏览器，这个登录状态会随它一起消失。在 Safari 或 Chrome 中打开 {host} 并登录一次——以后随时回来，你的学习包都在。",
+      returnShort: "你的登录状态只保存在这个应用里。复制链接，就能在 Safari 或 Chrome 中回来。",
     },
     try: {
       eyebrow: "免费一个学习包——不用注册，不用绑卡",

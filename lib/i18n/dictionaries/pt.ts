@@ -1471,6 +1471,7 @@ const pt: Dictionary = {
       short: "Criando conta no navegador de um app? Abra {host} também no Safari ou Chrome, senão lá você estará desconectado.",
       returnHeading: "Deixe seus pacotes a um toque",
       returnBody: "Você está no navegador integrado de um app, e esta sessão some junto com ele. Abra {host} no Safari ou Chrome e entre lá uma vez — seus pacotes vão estar esperando sempre que você voltar.",
+      returnShort: "Você só está conectado neste app. Copie o link para voltar pelo Safari ou Chrome.",
     },
     try: {
       eyebrow: "Um pack grátis — sem cadastro, sem cartão",

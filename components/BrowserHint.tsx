@@ -97,6 +97,7 @@ export type BrowserHintVariant = "full" | "line" | "return";
 export function BrowserHint({
   variant = "full",
   embedded = false,
+  compact = false,
 }: {
   variant?: BrowserHintVariant;
   /**
@@ -108,6 +109,21 @@ export function BrowserHint({
    * words are the same either way; only the frame changes.
    */
   embedded?: boolean;
+  /**
+   * The `return` strip cut to one sentence, the copy button and the ×, for an
+   * account with nothing built yet. The signed-in home draws it under the
+   * hero there (lib/return-hint-slot.ts), and whole it was still a panel:
+   * heading, two paragraphs, the address and a full-width button, 331px from
+   * y511 of an 844px Instagram view — about 39% of a new account's first
+   * screen, beside the one thing that screen is for. That student has no packs
+   * to come back to yet, so the reasons can wait for the day they do; what
+   * stays is the way back itself, in 117px from the same y511 — 14%. The
+   * heading is still the region's name, the dismissal is still the return
+   * strip's own, and a copy that fails still puts the address on screen. Only
+   * the `return` strip has a compact form; with any other variant this is
+   * ignored.
+   */
+  compact?: boolean;
 } = {}) {
   const { t, locale } = useI18n();
   const inApp = useInAppBrowser();
@@ -153,10 +169,21 @@ export function BrowserHint({
   // same parentheses reads to it as a third sentence being printed.
   const detailed = variant !== "line";
   const returning = variant === "return";
+  const brief = returning && compact;
   const heading = t(returning ? "growth.webview.returnHeading" : "growth.webview.heading");
-  const body = t(returning ? "growth.webview.returnBody"
-    : detailed ? "growth.webview.body"
-    : "growth.webview.short", { host: SITE_HOST });
+  // Its own call, not a fourth arm of the one below: the short sentence has no
+  // `{host}` in it, and tests/i18n-vars holds every key a call can name to
+  // the values that call sends.
+  const body = brief
+    ? t("growth.webview.returnShort")
+    : t(returning ? "growth.webview.returnBody"
+      : detailed ? "growth.webview.body"
+      : "growth.webview.short", { host: SITE_HOST });
+  const copyLabel = copied === "ok"
+    ? t("pack.copied")
+    : copied === "failed"
+      ? t("pack.copyFailed")
+      : t("growth.webview.copyLink");
 
   async function copyLink() {
     reportCopy(copyTimer, setCopied, (await copyText(href)) ? "ok" : "failed");
@@ -180,56 +207,89 @@ export function BrowserHint({
       className={embedded ? "mt-3 pt-3" : `panel mx-auto ${detailed ? "mb-4" : "mt-8"} max-w-3xl px-4 py-3`}
       style={embedded ? { borderTop: `1px solid ${S.border}` } : undefined}
     >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          {detailed && (
-            <p className="text-sm font-semibold" style={{ color: S.text }}>
-              {heading}
+      {brief ? (
+        <>
+          {/* The sentence, the way back, and the way out of it — no heading
+              on screen, no paragraph about the menu, no address until the
+              clipboard refuses. The button sits under the sentence rather
+              than beside it: at 320 wide the sentence has 194px with only the
+              × beside it, and the 81px button there as well would leave it
+              about 100 — two words a line. */}
+          <div className="flex items-start gap-3">
+            <p className="min-w-0 flex-1 text-sm leading-snug" style={{ color: S.prose }}>
+              {body}
             </p>
-          )}
-          <p className={`${detailed ? "mt-1" : ""} text-sm leading-snug`} style={{ color: S.prose }}>
-            {body}
-          </p>
-          {/* The easy route first — each of these webviews has a menu item
-              that opens the page in the real browser — and the copy as the
-              fallback for anyone who cannot find it. */}
-          {detailed && (
-            <p className="mt-2 text-sm leading-snug" style={{ color: S.prose }}>
-              {t("growth.webview.how")}
-            </p>
-          )}
-          {/* The fallback's fallback, and the reason the copy button is
-              allowed to fail honestly: whatever the clipboard does, the page
-              being offered is named on screen. Shortened for reading, whole
-              in `title` for anything that can show it — `shownLink` above
-              says why. */}
-          {detailed && (
+            <button
+              onClick={dismiss}
+              aria-label={t("common.dismiss")}
+              className="btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
+            >
+              <Icon name="x" size={16} weight={2} />
+            </button>
+          </div>
+          <button onClick={() => void copyLink()} className="btn-glow mt-2 min-h-11 px-3 py-1.5 text-xs">
+            {copyLabel}
+          </button>
+          {/* The fallback's fallback, kept: a refused clipboard would
+              otherwise leave a button that said "Copy failed" and nothing
+              to copy by hand. Under the button, so the one just pressed
+              does not move. */}
+          {copied === "failed" && (
             <p className="mono mt-2 break-all text-xs" title={href} style={{ color: S.accent }}>
               {shownLink(href)}
             </p>
           )}
-        </div>
-        <button
-          onClick={dismiss}
-          aria-label={t("common.dismiss")}
-          className="btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
-        >
-          <Icon name="x" size={16} weight={2} />
-        </button>
-      </div>
-      {/* A thumb's height, not the text's: this is the way out of the
-          webview, and at `py-1.5 text-xs` it drew 28px under a panel
-          of prose. The padding stays; the floor is stated. */}
-      <button
-        onClick={() => void copyLink()}
-        className="btn-glow mt-3 min-h-11 w-full sm:w-auto px-3 py-1.5 text-xs"
-      >
-        {copied === "ok"
-          ? t("pack.copied")
-          : copied === "failed"
-            ? t("pack.copyFailed")
-            : t("growth.webview.copyLink")}
-      </button>
+        </>
+      ) : (
+        <>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              {detailed && (
+                <p className="text-sm font-semibold" style={{ color: S.text }}>
+                  {heading}
+                </p>
+              )}
+              <p className={`${detailed ? "mt-1" : ""} text-sm leading-snug`} style={{ color: S.prose }}>
+                {body}
+              </p>
+              {/* The easy route first — each of these webviews has a menu item
+                  that opens the page in the real browser — and the copy as the
+                  fallback for anyone who cannot find it. */}
+              {detailed && (
+                <p className="mt-2 text-sm leading-snug" style={{ color: S.prose }}>
+                  {t("growth.webview.how")}
+                </p>
+              )}
+              {/* The fallback's fallback, and the reason the copy button is
+                  allowed to fail honestly: whatever the clipboard does, the page
+                  being offered is named on screen. Shortened for reading, whole
+                  in `title` for anything that can show it — `shownLink` above
+                  says why. */}
+              {detailed && (
+                <p className="mono mt-2 break-all text-xs" title={href} style={{ color: S.accent }}>
+                  {shownLink(href)}
+                </p>
+              )}
+            </div>
+            <button
+              onClick={dismiss}
+              aria-label={t("common.dismiss")}
+              className="btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
+            >
+              <Icon name="x" size={16} weight={2} />
+            </button>
+          </div>
+          {/* A thumb's height, not the text's: this is the way out of the
+              webview, and at `py-1.5 text-xs` it drew 28px under a panel
+              of prose. The padding stays; the floor is stated. */}
+          <button
+            onClick={() => void copyLink()}
+            className="btn-glow mt-3 min-h-11 w-full sm:w-auto px-3 py-1.5 text-xs"
+          >
+            {copyLabel}
+          </button>
+        </>
+      )}
     </div>
   );
 }

@@ -1474,6 +1474,7 @@ const fr: Dictionary = {
       short: "Vous créez un compte dans le navigateur d’une app ? Ouvrez aussi {host} dans Safari ou Chrome, sinon vous y serez déconnecté.",
       returnHeading: "Gardez vos packs à portée de main",
       returnBody: "Vous êtes dans le navigateur intégré d’une app, et cette session disparaît avec lui. Ouvrez {host} dans Safari ou Chrome et connectez-vous-y une fois — vos packs vous attendront à chaque retour.",
+      returnShort: "Vous n’êtes connecté que dans cette app. Copiez le lien pour revenir depuis Safari ou Chrome.",
     },
     try: {
       eyebrow: "Un pack gratuit — sans inscription, sans carte",
