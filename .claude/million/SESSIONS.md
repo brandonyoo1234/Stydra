@@ -3592,3 +3592,35 @@ probes). There is no `.claude/million/w16/`.
 
 (Session 25's candidate 3, shrinking the zero-pack strip, shipped as
 ede6a61.)
+
+### Read while w16 ran (read-only SQL in the owner's Chrome, ids hashed)
+
+- **The first paid signup since w14 that studied.** Account `9cf8`, from
+  facebook/paid_social, in 2026-09-25 UTC:
+  - 01:57:19 opened `/auth`; 01:57:59 registered.
+  - Onboarding, then the sample pack at 01:58:31.
+  - **Rated 15 of 16 sample cards** between 01:59:02 and 02:02:41, per
+    `card_progress.review_count > 0`.
+  - The summary's "Create your first pack" took them to `/upload?draft=try`
+    at 02:02:41. They left it about 10 s later.
+  - Home at 02:02:52, then profile, weak-spots, settings, solve and
+    privacy. Gone by about 02:03:37.
+  - **No generate and no extract call** (Vercel logs).
+
+  **w14's sample offer worked, and the wall moved to the first pack of
+  their own.** Read studied-ness from `card_progress.review_count > 0`,
+  never from funnel_events: the client's `first_study` for this very
+  session was refused by the CHECK (`[events] row dropped: 23514 …
+  funnel_events_event_check`), which is owner item 3 costing data live.
+- **Sample-pack accounts, lifetime** (titles from
+  `lib/demo-packs/titles.ts`):
+  - 10 accounts ever took it; 3 studied it.
+  - **2 of the 10 ever made a pack of their own**: 1 of the 3 studiers and
+    1 of the 7 non-studiers, and both after the sample.
+- **Why /upload strands them.** Once an account owns the sample,
+  `ownsPack === false` hides the no-notes `DemoPackOffer` on /upload (~line
+  1521). What is left is a 200-character paste floor, a file picker and
+  YouTube. A student on a phone at night, away from their desk, has a topic
+  in their head and nothing to paste, and no input takes a topic.
+  → **w17: build a pack from a topic** (brief:
+  `scratchpad/w17/brief-topic-mode.md`).
