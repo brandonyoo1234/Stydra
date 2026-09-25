@@ -86,7 +86,7 @@ const PER_PACK: Record<Locale, string> = {
   hi: "हर पैक में",
   ja: "1パックあたり",
   ko: "팩당",
-  si: "පැක් එකකට",
+  si: "පැකේජයකට",
   zh: "每包",
 };
 

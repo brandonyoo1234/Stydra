@@ -368,7 +368,9 @@ const NOTES_MODE_SHA: Record<Locale, string> = {
   zh: "963015f6a88e42b9",
   ja: "cff43e3468e1494f",
   ko: "a1994cb96d456b92",
-  si: "364ca3189ba12ed8",
+  // w23: planNote's pack word moved to the one the rest of si.ts uses
+  // (පැක් එක → පැකේජය); nothing else in si's notes lines changed.
+  si: "03ae1cb1b71a2b03",
 };
 
 test("notes mode's copy is byte-for-byte what it was", () => {
