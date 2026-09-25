@@ -14,7 +14,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freeCapReached } from "../lib/free-cap";
+import { arrivalWall, freeCapReached } from "../lib/free-cap";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -42,12 +42,24 @@ test("nothing the screen can't vouch for reads as the cap", () => {
   assert.equal(freeCapReached("free", { used: 3, quota: Number.POSITIVE_INFINITY }), null);
 });
 
+test("the page back from a checkout doesn't put the wall up, whatever its plan read said", () => {
+  // Its read may land before the webhook does, and say free at 3 of 3 to a
+  // student who has just paid: the wall it raised carried a live buy button
+  // and "Free packs 3/3", and nothing took it down once the plan turned Pro.
+  // The press still re-reads the plan and still refuses at the cap.
+  const capped = { used: 3, quota: 3 };
+  assert.equal(arrivalWall("free", capped, true), null, "the free wall meets a student back from paying");
+  assert.equal(arrivalWall("free", capped, false), 3, "an ordinary arrival at the cap lost its wall");
+  assert.equal(arrivalWall("free", { used: 2, quota: 3 }, false), null);
+  assert.equal(arrivalWall("pro", capped, false), null);
+});
+
 test("the mount puts the wall up from the same read that draws the meter", () => {
   const at = UPLOAD.indexOf("supabase.auth.getUser().then(");
   assert.ok(at > 0, "the mount's account read moved");
   const mount = block(UPLOAD, UPLOAD.indexOf("{", UPLOAD.indexOf("=>", at)));
-  const meter = mount.indexOf("setUsage(allowance);");
-  const check = mount.indexOf("const capped = freeCapReached(userPlan, allowance);");
+  const meter = mount.indexOf("setUsage(now.allowance);");
+  const check = mount.indexOf("const capped = arrivalWall(now.plan, now.allowance, backFromCheckout.current);");
   assert.ok(meter > 0, "the meter no longer comes from the mount's read");
   assert.ok(check > meter, "the arrival check is gone, or runs before the read it answers from");
   // The same sentence in the same amber box the Generate press raises, and in

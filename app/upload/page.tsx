@@ -5,10 +5,10 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readStashedPack } from "@/lib/pending-pack";
 import PendingPackBanner from "@/components/PendingPackBanner";
-import { readPendingNotes, clearPendingNotes, savePendingNotes } from "@/lib/pending-notes";
-import { upgradeStartedAt } from "@/lib/plan-refresh";
-import { checkoutDraftBox, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
-import { freeCapReached } from "@/lib/free-cap";
+import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
+import { clearCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft } from "@/lib/checkout-draft";
+import { afterMountRead, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
+import { arrivalWall, freeCapReached } from "@/lib/free-cap";
 import {
   carryFromArrival,
   carryOnFire,
@@ -370,25 +370,15 @@ function UploadForm() {
    * means the prerender emits the Suspense fallback, not this form — so
    * there is no server HTML for the value to disagree with.
    *
-   * The same store also brings back what a student had typed when they pressed
-   * a checkout link on this page (see `stashAtCheckout` below). In Instagram's
-   * browser the checkout opens in this tab, and the page it comes back to is
-   * not always the one it left — so without this, the student who paid to
-   * build a pack from their notes came back to an empty box. That draft is
-   * read only on a tab holding the upgrade mark (lib/plan-refresh.ts), and goes
-   * back into the box it came out of (`checkoutDraftBox`).
+   * Only for the demo. What a signed-in student typed before a checkout comes
+   * back through lib/checkout-draft.ts, under their own account (see
+   * `stashAtCheckout` below). This store is the device's: /try hands it to
+   * whoever opens the page signed out.
    */
-  const [carried] = useState(() => {
-    const fromDemo = searchParams.get("draft") === "try";
-    if (!fromDemo && upgradeStartedAt() === null) return null;
-    const text = readPendingNotes();
-    if (text === null) return null;
-    return { text, box: fromDemo ? ("notes" as const) : checkoutDraftBox(text), viaCheckout: !fromDemo };
-  });
-  const draftCarried = carried?.text ?? null;
-  /** Which box the carried draft went into, so the pack built from that box is the one that spends it. */
-  const draftIsTopic = carried?.box === "topic";
-  const [notes, setNotes] = useState(carried?.box === "notes" ? carried.text : "");
+  const [draftCarried] = useState(() =>
+    searchParams.get("draft") === "try" ? readPendingNotes() : null,
+  );
+  const [notes, setNotes] = useState(draftCarried ?? "");
   // Spent once a pack built from it has saved — not on being shown. A reload,
   // a failed generation, or a back-and-forth to the pack page would otherwise
   // find the box empty again. Leaving it after the save would refill this box
@@ -404,8 +394,8 @@ function UploadForm() {
    * already typed stay in `notes` while it is open, for "I have notes after
    * all" to give back.
    */
-  const [topicOpen, setTopicOpen] = useState(draftIsTopic);
-  const [topic, setTopic] = useState(draftIsTopic ? draftCarried ?? "" : "");
+  const [topicOpen, setTopicOpen] = useState(false);
+  const [topic, setTopic] = useState("");
   /**
    * Whether the pack on screen was built from a topic. Fixed when a generation
    * starts, because the retry-save below runs later against whatever the form
@@ -684,8 +674,17 @@ function UploadForm() {
    * name this app can print for the plan (`paidPlanName`).
    */
   const [nowPaid, setNowPaid] = useState<"pro" | "max" | null>(null);
-  /** The fresh page after a checkout, which has no "before" plan to compare. */
-  const backFromCheckout = useRef(carried?.viaCheckout === true);
+  /**
+   * The fresh page after a checkout opened on this screen, which has no
+   * "before" plan to compare. Set by the mount when it takes this student's
+   * checkout draft (lib/checkout-draft.ts), a blank one included.
+   */
+  const backFromCheckout = useRef(false);
+  /**
+   * The last plan the refresh reported, for the mount's read to defer to when
+   * it answers later (`afterMountRead`).
+   */
+  const planHeard = useRef<string | null>(null);
   /**
    * The plan read changed. When it went from free to paid, the refusal that
    * sold it comes down with it: the amber box, the buy button under it, and a
@@ -693,6 +692,7 @@ function UploadForm() {
    * lib/paid-return.ts for what that screen looked like before.
    */
   function onPlanChange(next: string) {
+    planHeard.current = next;
     if (justPaid(plan, next)) {
       if (quota === "free") setError(null);
       setUsage(null);
@@ -702,22 +702,34 @@ function UploadForm() {
   }
   // Someone who paid in the tab this screen's own upgrade line opened comes
   // back to this one, mid-paste, with the line still under the meter.
-  usePlanRefresh(userId, plan, onPlanChange);
+  //
+  // Measured against "free" until the mount's read answers, as the shell's
+  // own refresh is (app/loading-wrapper.tsx). The hook counts any answer that
+  // differs from the plan it was given as the plan moving. Given null, the
+  // first answer on a tab back from the checkout, a "free" read before the
+  // webhook landed, counted as moved. That cleared the upgrade mark and
+  // stopped this screen's reads, and this screen never saw the "pro" that
+  // came a few seconds later.
+  usePlanRefresh(userId, plan ?? "free", onPlanChange);
   /**
    * A checkout link pressed on this screen keeps what the student typed, for
-   * the fresh page that may be what comes back (see `carried` above). Capture,
-   * so it is written before the link's own handler sends the tab away.
+   * the fresh page that may be what comes back. Under their account and in
+   * this tab (lib/checkout-draft.ts), never in the device's pending-notes
+   * store that /try reads. Capture, so it is written before the link's own
+   * handler sends the tab away.
    */
   useEffect(() => {
+    if (!userId) return;
+    const id = userId;
     function stashAtCheckout(e: MouseEvent) {
       const target = e.target;
       if (!(target instanceof Element)) return;
-      const text = checkoutStash(target.closest("a")?.getAttribute("href"), carryScreen.current);
-      if (text !== null) savePendingNotes(text);
+      const draft = checkoutStash(target.closest("a")?.getAttribute("href"), carryScreen.current);
+      if (draft !== null) saveCheckoutDraft(id, draft);
     }
     document.addEventListener("click", stashAtCheckout, true);
     return () => document.removeEventListener("click", stashAtCheckout, true);
-  }, []);
+  }, [userId]);
   // For the checkout URL under a quota refusal — see components/UpgradePrompt.
   const [userEmail, setUserEmail] = useState<string | null>(null);
   /**
@@ -942,6 +954,19 @@ function UploadForm() {
       setAccountCreated(data.user?.created_at ?? null);
       const carriedTopic = carry.forUser(uid);
       if (!uid) return;
+      // What this student had typed when they left for a checkout from this
+      // screen, back in the box it came out of. Only into a box that is still
+      // empty: the student may have started typing while the account was read.
+      const draft = takeCheckoutDraft(uid);
+      if (draft !== null) {
+        backFromCheckout.current = true;
+        if (draft.box === "topic" && draft.text) {
+          setTopic((typed) => typed || draft.text);
+          setTopicOpen(true);
+        } else if (draft.text) {
+          setNotes((typed) => typed || draft.text);
+        }
+      }
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
       void ownsAnyPack(supabase, uid).then(setOwnsPack);
@@ -966,14 +991,18 @@ function UploadForm() {
         console.error("[upload] couldn't read this month's usage:", error);
         return;
       }
-      setUsage(allowance);
-      setPlan(userPlan);
-      if (backFromCheckout.current && isPaid(userPlan)) setNowPaid(paidPlanName(userPlan));
+      // Unless the plan refresh has answered since this read went out: its
+      // answer is the later one, and it won't be given twice.
+      const now = afterMountRead({ plan: userPlan, allowance }, planHeard.current);
+      setUsage(now.allowance);
+      setPlan(now.plan);
+      if (backFromCheckout.current && isPaid(now.plan)) setNowPaid(paidPlanName(now.plan));
       // Already at the cap: the wall is the first thing on the screen, not the
       // answer to a Generate press after a lecture was pasted or a photo read
       // for a pack the server was always going to refuse. The same sentence in
       // the same box the press raises — and the press still checks for itself.
-      const capped = freeCapReached(userPlan, allowance);
+      // Not on the page back from a checkout, which may have been paid.
+      const capped = arrivalWall(now.plan, now.allowance, backFromCheckout.current);
       if (capped !== null) {
         setError(tRef.current("upload.errQuotaFree", { quota: capped }), "free");
         setWallAtTop(true);
@@ -1504,7 +1533,8 @@ function UploadForm() {
             // without the ready-made offer the mount's read left standing.
             setOwnsPack(true);
             setSaved(true);
-            if (draftCarried && fromTopic === draftIsTopic) clearPendingNotes();
+            if (draftCarried && !fromTopic) clearPendingNotes();
+            clearCheckoutDraft(uid);
             // The row and the screen agree, so nothing is owed yet. Without this
             // the first render after a generation finds content that matches no
             // stamp at all and writes the pack straight back over itself.
@@ -1711,7 +1741,8 @@ function UploadForm() {
         setOwnsPack(true);
         setSaved(true);
         trackFirstPack(uid);
-        if (draftCarried && builtFromTopic.current === draftIsTopic) clearPendingNotes();
+        if (draftCarried && !builtFromTopic.current) clearPendingNotes();
+        clearCheckoutDraft(uid);
         written.current = stamp(row);
         // Same as the first save path: the notes are still in the box, and
         // this is the row they belong to — unless the pack came from a topic,

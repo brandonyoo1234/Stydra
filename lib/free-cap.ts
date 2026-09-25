@@ -24,3 +24,24 @@ export function freeCapReached(plan: string | null, allowance: Allowance | null)
   if (!Number.isFinite(allowance.used) || !Number.isFinite(allowance.quota)) return null;
   return allowance.used >= allowance.quota ? allowance.quota : null;
 }
+
+/**
+ * The wall the mount raises before any press: `freeCapReached`, except on the
+ * page a student comes back to from a checkout they opened on this screen.
+ *
+ * That student has just been asked for money and may well have paid it, and
+ * the mount's plan read cannot tell. The webhook that writes the plan can land
+ * after it. A wall raised from that read put a live buy button and "Free packs
+ * 3/3" in front of someone who had paid, and invited a second payment. The
+ * plan refresh reads again on that tab for the next half-minute. Until it says
+ * paid, the only wall is the one a Generate press raises, and a press re-reads
+ * the plan for itself.
+ */
+export function arrivalWall(
+  plan: string | null,
+  allowance: Allowance | null,
+  backFromCheckout: boolean,
+): number | null {
+  if (backFromCheckout) return null;
+  return freeCapReached(plan, allowance);
+}

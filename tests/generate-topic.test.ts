@@ -616,18 +616,17 @@ test("both lines under the tabs answer a thumb, and neither takes the other's ta
 });
 
 test("the topic is never where /upload starts", () => {
-  // PREMISE CHANGED (w23): this was `useState(false)` outright. It now opens on
-  // one arrival only — back from a checkout pressed on this page with a topic
-  // typed, where the student left it (lib/paid-return.ts). Every other arrival,
-  // /try's hand-over included, still starts on the notes.
-  assert.match(UPLOAD, /const \[topicOpen, setTopicOpen\] = useState\(draftIsTopic\)/, "the topic entry opens by default");
-  assert.match(UPLOAD, /const draftIsTopic = carried\?\.box === "topic";/, "the topic entry opens on something other than the carried draft's box");
+  assert.match(UPLOAD, /const \[topicOpen, setTopicOpen\] = useState\(false\)/, "the topic entry opens by default");
+  // One arrival opens it afterwards (w23): back from a checkout pressed on this
+  // page with the topic box open, where the student left it. That is the
+  // draft's own record of its box, read under the account that wrote it —
+  // never a guess from the text, and never /try's hand-over, which is notes.
   assert.match(
     UPLOAD,
-    /box: fromDemo \? \("notes" as const\) : checkoutDraftBox\(text\)/,
-    "a draft /try hands over can open the topic entry"
+    /if \(draft\.box === "topic" && draft\.text\) \{\s*setTopic\(\(typed\) => typed \|\| draft\.text\);\s*setTopicOpen\(true\);/,
+    "a checkout draft opens the topic entry on something other than its own box",
   );
-  assert.match(UPLOAD, /if \(!fromDemo && upgradeStartedAt\(\) === null\) return null;/, "a draft is restored on a visit that isn't back from a checkout");
+  assert.doesNotMatch(UPLOAD, /draftIsTopic|checkoutDraftBox/, "the box is guessed again");
 });
 
 test("the topic entry is a labelled one-line field with the same limits as the route", () => {

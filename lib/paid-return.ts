@@ -15,12 +15,12 @@
  *
  * So the wall comes down the moment the plan read says paid, with one line
  * saying what to do now; and a checkout link pressed on this screen puts what
- * the student typed where a fresh page can find it again (lib/pending-notes.ts,
- * the store /try already carries a draft to this page through).
+ * the student typed where a fresh page can find it again, under their own
+ * account and in this tab only (lib/checkout-draft.ts).
  */
 import { isPlan, planRank, type Plan } from "@/lib/plan";
 import { isBillingHref } from "@/lib/plan-refresh";
-import { topicFits, tooLittleMaterial } from "@/lib/notes-limits";
+import type { CheckoutDraft } from "@/lib/checkout-draft";
 
 /** Anything a plan read can answer that is above the free plan. */
 export function isPaid(plan: string | null | undefined): boolean {
@@ -54,25 +54,35 @@ export type DraftForm = { topicOpen: boolean; topic: string; notes: string };
 
 /**
  * What to keep when a link is pressed on /upload: the box the student is
- * typing in, if the link goes to the checkout, and null for every other link.
- * Blank is still an answer — `savePendingNotes` clears on it, so an old draft
- * isn't restored over a box the student had emptied.
+ * typing in and what is in it, if the link goes to the checkout, and null for
+ * every other link. A blank box is kept too. It still says the student left
+ * for the checkout from here (see lib/checkout-draft.ts).
  */
-export function checkoutStash(href: string | null | undefined, form: DraftForm): string | null {
+export function checkoutStash(href: string | null | undefined, form: DraftForm): CheckoutDraft | null {
   if (!isBillingHref(href)) return null;
-  return form.topicOpen ? form.topic : form.notes;
+  return form.topicOpen ? { box: "topic", text: form.topic } : { box: "notes", text: form.notes };
 }
 
 /**
- * Which box a draft kept at the checkout goes back into.
+ * What the mount's own plan read may still put on screen when it answers.
  *
- * The store holds text and nothing else, because it is shared with /try. So
- * the box is read off the text by the two rules that decide what either box
- * will build from: something that would be refused as notes for being too
- * short, and that the route would take as a topic, was a topic. Notes long
- * enough to generate from go back to the notes box, which is where every
- * draft /try hands over goes too.
+ * The mount reads the plan and this month's count together, and the count can
+ * take seconds (postgrest-js retries a 503 after 1, 2 and 4 s). The plan
+ * refresh can answer in that time. On a tab back from the checkout it will,
+ * once the webhook lands. Its answer is the later one, and it is only given
+ * once: the refresh reports a plan when it changes, not again. Before this,
+ * the mount's older "free" was written over the refresh's "pro". The free meter
+ * came back, and so did the wall with its buy button. Nothing re-read the plan
+ * until the tab went stale.
+ *
+ * So when the refresh has spoken (`heard`), its plan stands. The count stands
+ * only if it was read against that same plan. A count read under the free plan
+ * says nothing about Pro's allowance.
  */
-export function checkoutDraftBox(text: string): "topic" | "notes" {
-  return topicFits(text) && tooLittleMaterial(text) ? "topic" : "notes";
+export function afterMountRead<A>(
+  read: { plan: string | null; allowance: A | null },
+  heard: string | null,
+): { plan: string | null; allowance: A | null } {
+  if (heard === null || heard === read.plan) return read;
+  return { plan: heard, allowance: null };
 }

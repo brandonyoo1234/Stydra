@@ -129,6 +129,14 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // typed, against the wrong account's quota. Ten minutes in
   // lib/pending-topic.ts, and taken out of storage by the read that acts on it.
   "stydra-pending-topic": "PER_USER",
+  // What a signed-in student had typed on /upload when they pressed a checkout
+  // link, for the fresh page the checkout may send them back to. It was the
+  // device key `stydra-pending-notes` below for a while, and that key's reason
+  // for being unscoped — written by somebody with no account — was then false:
+  // /try handed the student's notes to the next visitor to open it signed out,
+  // and /upload to a second account on the same tab. Written behind the sign-in
+  // gate, per tab, taken as it is read (lib/checkout-draft.ts).
+  "stydra-checkout-draft": "PER_USER",
   // The VAPID public key this browser's push subscription was created against.
   // One student's own state and scoped for the sharpest form of the
   // shared-computer reason: a subscription belongs to the browser, but the
