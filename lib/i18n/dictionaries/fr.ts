@@ -1487,18 +1487,24 @@ const fr: Dictionary = {
       eyebrow: "Un pack gratuit — sans inscription, sans carte",
       heading: "Collez vos notes — 6 vraies cartes en quelques secondes.",
       sub: "Créées à partir de votre propre matière, sous vos yeux.",
+      // The heading while the box asks for a topic (see en.ts).
+      topicHeading: "Tapez un sujet — 6 vraies cartes en quelques secondes.",
       label: "Vos notes",
       placeholder: "Collez quelques paragraphes — notes de cours, un chapitre, un article…",
       cta: "Créer mes 6 cartes",
       building: "Création…",
       moreCta: "Créez d’autres packs gratuitement — ouvrez un compte",
       trustLine: "Nous ne conservons pas ce que vous collez ici — cela va uniquement à l’IA qui crée vos cartes. {privacy}",
-      sampleCta: "Pas de notes sous la main ? Voyez-le fonctionner sur des notes d’exemple",
+      // `trustLine` under the topic box, where nothing is pasted (see en.ts).
+      topicTrustLine: "Nous ne conservons pas ce que vous tapez ici — cela va uniquement à l’IA qui crée vos cartes. {privacy}",
+      sampleCta: "Voyez-le fonctionner sur des notes d’exemple",
       photoCta: "Des notes sur papier ? Utilisez une photo",
       photoReading: "Lecture de votre photo…",
       tapToReveal: "Touchez pour voir la réponse",
       buildingTitle: "Création de votre pack…",
       stepReading: "Lecture de vos notes…",
+      // `stepReading` for a topic, which has no notes to read (see en.ts).
+      stepTopic: "Choix des points à couvrir…",
       stepFacts: "Repérage des points clés…",
       stepWriting: "Rédaction de vos cartes…",
       tooShort: "Ajoutez un peu plus de matière — un ou deux paragraphes suffisent.",
@@ -1552,6 +1558,8 @@ const fr: Dictionary = {
         one: "Cette démo a écrit {count} carte avec le même modèle que celui qui crée les packs dans l’application. À partir des mêmes notes, l’application écrit plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
         other: "Cette démo a écrit {count} cartes avec le même modèle que celui qui crée les packs dans l’application. À partir des mêmes notes, l’application écrit plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
       },
+      // Under a pack built from a topic, in place of `footnote` (see en.ts).
+      topicFootnote: "Cette démo a écrit ces cartes avec le même modèle que celui qui crée les packs dans l’application. Sur le même sujet, l’application écrit plus de cartes, ainsi qu’un guide de révision et les concepts clés.",
       login: "Se connecter",
     },
     claim: {

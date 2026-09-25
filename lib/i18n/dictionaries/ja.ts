@@ -1433,18 +1433,24 @@ const ja: Dictionary = {
       eyebrow: "無料パック一つ——登録もカードも不要",
       heading: "ノートを貼り付けるだけ——数秒で本物のフラッシュカード6枚。",
       sub: "あなた自身の教材から、目の前で作られます。",
+      // The heading while the box asks for a topic (see en.ts).
+      topicHeading: "トピックを入力するだけ——数秒で本物のフラッシュカード6枚。",
       label: "あなたのノート",
       placeholder: "数段落を貼り付けてください——授業のノート、教科書の一節、記事など…",
       cta: "6枚のフラッシュカードを作る",
       building: "作成中…",
       moreCta: "無料でもっとパックを作る——アカウントを作成",
       trustLine: "ここに貼り付けた内容を保管することはありません——カードを作るAIに渡るだけです。{privacy}",
-      sampleCta: "手元にノートがない？サンプルのノートで動きを見てみる",
+      // `trustLine` under the topic box, where nothing is pasted (see en.ts).
+      topicTrustLine: "ここに入力した内容を保管することはありません——カードを作るAIに渡るだけです。{privacy}",
+      sampleCta: "サンプルのノートで動きを見てみる",
       photoCta: "ノートは紙ですか？写真を使う",
       photoReading: "写真を読み取っています…",
       tapToReveal: "タップして答えを表示",
       buildingTitle: "学習パックを作成中…",
       stepReading: "ノートを読んでいます…",
+      // `stepReading` for a topic, which has no notes to read (see en.ts).
+      stepTopic: "扱う内容を決めています…",
       stepFacts: "重要なポイントを探しています…",
       stepWriting: "カードを書いています…",
       tooShort: "もう少し内容を足してください——1〜2段落がちょうどいいです。",
@@ -1489,6 +1495,8 @@ const ja: Dictionary = {
       uploadNudge: "このデモが読むのは、入力・貼り付け・撮影したテキストです。ノートがPDFやスライド、講義動画？アプリ本体ならそれも読み取れます——{signup}。",
       uploadNudgeCta: "無料アカウントを作る",
       footnote: { other: "このデモは、アプリでパックを作るのと同じモデルでカードを{count}枚書きました。同じノートから、アプリではもっと多くのカードに加えて、学習ガイドと重要概念も作ります。" },
+      // Under a pack built from a topic, in place of `footnote` (see en.ts).
+      topicFootnote: "このデモは、アプリでパックを作るのと同じモデルでこれらのカードを書きました。同じトピックから、アプリではもっと多くのカードに加えて、学習ガイドと重要概念も作ります。",
       login: "ログイン",
     },
     claim: {

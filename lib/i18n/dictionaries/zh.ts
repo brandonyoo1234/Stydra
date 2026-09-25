@@ -1431,18 +1431,24 @@ const zh: Dictionary = {
       eyebrow: "免费一个学习包——不用注册，不用绑卡",
       heading: "粘贴你的笔记——几秒钟得到 6 张真正的抽认卡。",
       sub: "用你自己的材料生成，全程看得见。",
+      // The heading while the box asks for a topic (see en.ts).
+      topicHeading: "输入一个主题——几秒钟得到 6 张真正的抽认卡。",
       label: "你的笔记",
       placeholder: "粘贴几段内容——课堂笔记、课本的一节、一篇文章…",
       cta: "生成我的 6 张抽认卡",
       building: "生成中…",
       moreCta: "免费生成更多学习包——创建账户",
       trustLine: "你粘贴在这里的内容我们不会留存——它只会发给生成你卡片的 AI。{privacy}",
-      sampleCta: "手头没有笔记？先用示例笔记看看效果",
+      // `trustLine` under the topic box, where nothing is pasted (see en.ts).
+      topicTrustLine: "你在这里输入的内容我们不会留存——它只会发给生成你卡片的 AI。{privacy}",
+      sampleCta: "先用示例笔记看看效果",
       photoCta: "笔记在纸上？改用照片",
       photoReading: "正在读取你的照片…",
       tapToReveal: "点一下看答案",
       buildingTitle: "正在生成你的学习包…",
       stepReading: "正在读取你的笔记…",
+      // `stepReading` for a topic, which has no notes to read (see en.ts).
+      stepTopic: "正在确定要涵盖的内容…",
       stepFacts: "正在找出关键知识点…",
       stepWriting: "正在写你的卡片…",
       tooShort: "再多加一点内容——一两段效果最好。",
@@ -1487,6 +1493,8 @@ const zh: Dictionary = {
       uploadNudge: "这个演示读取你输入、粘贴或拍摄的文本。笔记在 PDF、幻灯片或课程视频里？完整版应用能读——{signup}。",
       uploadNudgeCta: "创建免费账号",
       footnote: { other: "这个演示用的是应用里生成学习包的同一个模型，写了 {count} 张卡。用同样的笔记，应用会写出更多卡片，还有学习指南和核心概念。" },
+      // Under a pack built from a topic, in place of `footnote` (see en.ts).
+      topicFootnote: "这个演示用的是应用里生成学习包的同一个模型，写了这些卡片。就同一个主题，应用会写出更多卡片，还有学习指南和核心概念。",
       login: "登录",
     },
     claim: {

@@ -1943,6 +1943,12 @@ const en = {
       eyebrow: "One free pack — no signup, no card",
       heading: "Paste your notes — 6 real flashcards in seconds.",
       sub: "Built from your own material, while you watch.",
+      // The heading while the box asks for a topic (uploads.topicHint, under
+      // the button). The same promise without the paste: a visitor who has
+      // just said they have no notes is not told to paste them. The sub under
+      // `heading` is not shown then — "your own material" is not what a topic
+      // pack is built from, and the caveat under the box says what is.
+      topicHeading: "Type a topic — 6 real flashcards in seconds.",
       label: "Your notes",
       placeholder: "Paste a few paragraphs — lecture notes, a textbook section, an article…",
       cta: "Get my 6 flashcards",
@@ -1951,7 +1957,13 @@ const en = {
       // press could only be refused (demo_ip_used), so it offers the way on.
       moreCta: "Make more packs free — create an account",
       trustLine: "We don’t keep what you paste here — it only goes to the AI that builds your cards. {privacy}",
-      sampleCta: "No notes on you? See it work on sample notes",
+      // `trustLine` under the topic box, where nothing is pasted. The same
+      // promise, and as true: /api/try keeps no topic either.
+      topicTrustLine: "We don’t keep what you type here — it only goes to the AI that builds your cards. {privacy}",
+      // No "No notes on you?" in front of it any more. That question is the
+      // topic line's (uploads.topicHint), two lines above this button, and
+      // asking it twice put two answers to one question side by side.
+      sampleCta: "See it work on sample notes",
       photoCta: "Notes on paper? Use a photo instead",
       photoReading: "Reading your photo…",
       tapToReveal: "Tap to reveal the answer",
@@ -1959,6 +1971,11 @@ const en = {
       // The building screen's step line, in the order the work happens; the
       // clock moves it on until the first card, which jumps to the last one.
       stepReading: "Reading your notes…",
+      // `stepReading` for a pack built from a topic, which has no notes to
+      // read: the first thing the model does with a subject is decide what
+      // six cards on it should cover. No topic in the sentence — it would sit
+      // in ten grammars as typed, in whatever case the visitor typed it.
+      stepTopic: "Choosing what to cover…",
       stepFacts: "Finding the key facts…",
       stepWriting: "Writing your cards…",
       tooShort: "Add a bit more material — a paragraph or two works best.",
@@ -2071,6 +2088,11 @@ const en = {
         one: "This demo wrote {count} card with the same model that builds packs in the app. From the same notes, the app writes more cards, plus a study guide and key concepts.",
         other: "This demo wrote {count} cards with the same model that builds packs in the app. From the same notes, the app writes more cards, plus a study guide and key concepts.",
       },
+      // `footnote` under a pack built from a topic: there were no notes, so
+      // "the same notes" named nothing. Not counted — "these cards" is under
+      // the cards it points at, and a sentence with no number has no plural
+      // to get wrong in ten languages.
+      topicFootnote: "This demo wrote these cards with the same model that builds packs in the app. On the same topic, the app writes more cards, plus a study guide and key concepts.",
       login: "Log in",
     },
     claim: {

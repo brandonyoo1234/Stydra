@@ -1580,18 +1580,24 @@ const ko: Dictionary = {
       eyebrow: "무료 팩 한 개 — 가입도 카드도 없이",
       heading: "필기를 붙여 넣으면 — 몇 초 만에 진짜 플래시카드 6장.",
       sub: "내 자료로, 눈앞에서 만들어집니다.",
+      // The heading while the box asks for a topic (see en.ts).
+      topicHeading: "주제를 입력하면 — 몇 초 만에 진짜 플래시카드 6장.",
       label: "내 필기",
       placeholder: "몇 문단을 붙여 넣어 보세요 — 강의 필기, 교재 한 절, 기사 등…",
       cta: "내 플래시카드 6장 받기",
       building: "만드는 중…",
       moreCta: "무료로 팩 더 만들기 — 계정 만들기",
       trustLine: "여기에 붙여 넣은 내용은 보관하지 않습니다 — 카드를 만드는 AI에만 전달됩니다. {privacy}",
-      sampleCta: "지금 필기가 없나요? 예시 필기로 어떻게 되는지 보기",
+      // `trustLine` under the topic box, where nothing is pasted (see en.ts).
+      topicTrustLine: "여기에 입력한 내용은 보관하지 않습니다 — 카드를 만드는 AI에만 전달됩니다. {privacy}",
+      sampleCta: "예시 필기로 어떻게 되는지 보기",
       photoCta: "필기가 종이에 있나요? 사진으로 넣기",
       photoReading: "사진을 읽는 중…",
       tapToReveal: "눌러서 답 보기",
       buildingTitle: "팩을 만드는 중…",
       stepReading: "필기를 읽는 중…",
+      // `stepReading` for a topic, which has no notes to read (see en.ts).
+      stepTopic: "다룰 내용을 정하는 중…",
       stepFacts: "핵심 내용을 찾는 중…",
       stepWriting: "카드를 쓰는 중…",
       tooShort: "자료를 조금만 더 넣어 주세요 — 한두 문단이면 충분합니다.",
@@ -1638,6 +1644,8 @@ const ko: Dictionary = {
       uploadNudge: "데모는 입력하거나 붙여 넣거나 찍은 텍스트를 읽어요. 필기가 PDF나 슬라이드, 강의 영상에 있나요? 정식 앱은 그것도 읽습니다 — {signup}.",
       uploadNudgeCta: "무료 계정 만들기",
       footnote: { other: "이 데모는 앱에서 팩을 만드는 것과 같은 모델로 카드 {count}장을 썼습니다. 같은 노트로 앱에서는 더 많은 카드와 함께 학습 가이드와 핵심 개념까지 만듭니다." },
+      // Under a pack built from a topic, in place of `footnote` (see en.ts).
+      topicFootnote: "이 데모는 앱에서 팩을 만드는 것과 같은 모델로 이 카드들을 썼습니다. 같은 주제로 앱에서는 더 많은 카드와 함께 학습 가이드와 핵심 개념까지 만듭니다.",
       login: "로그인",
     },
     claim: {

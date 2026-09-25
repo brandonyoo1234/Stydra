@@ -135,28 +135,47 @@ const DEMO_TOPIC_RULES = [
 ];
 
 /**
- * DEMO_SYSTEM with its three notes-only lines swapped for the topic rules.
+ * A system prompt with its notes-only lines swapped for the topic rules, and
+ * the notes-only lines it could not find.
  *
- * Built once at load, and it throws if the three lines are not where it
- * expects them. An edit that rewords one of them would otherwise leave the
- * grounding line in the topic prompt, asking for a pack with nothing in it, and
- * nothing would say so. This way every test that imports the route fails
- * instead.
+ * It never throws. It used to, at load, when the three lines were not where it
+ * expected them, so that a rewording would fail every test that imports this
+ * file. But this file is the notes demo too: a throw at load took down every
+ * press, notes included, on the page every advert pays for, over a prompt the
+ * notes press never reads. So:
+ *
+ *   - every line that starts like a notes-only line is dropped, wherever it
+ *     sits, and the topic rules go where the first of them was. With the
+ *     three together, as they are, that is the swap in place and nothing else;
+ *   - with none of them found, the rules go under the last bullet, so a topic
+ *     press still hears them;
+ *   - `missing` names each line it did not find. The route says so in the log
+ *     at load, and tests/try-topic-copy.test.ts fails on it, which is where a
+ *     rewording is caught now: in a test, not in front of a visitor.
+ *
+ * A reworded line it cannot recognise stays in the topic prompt — that is the
+ * degraded case, and the test above is what keeps it from shipping.
  */
-function forATopic(system: string): string {
+export function forATopic(system: string): { text: string; missing: string[] } {
   const lines = system.split("\n");
-  const at = lines.findIndex((line) => line.startsWith(NOTES_ONLY_LINES[0]));
-  if (at < 0 || NOTES_ONLY_LINES.some((start, i) => !lines[at + i]?.startsWith(start))) {
-    throw new Error("DEMO_SYSTEM's notes-only lines moved, so the topic prompt can't be built from it");
-  }
-  return [
-    ...lines.slice(0, at),
-    ...DEMO_TOPIC_RULES,
-    ...lines.slice(at + NOTES_ONLY_LINES.length),
-  ].join("\n");
+  const notesOnly = (line: string) => NOTES_ONLY_LINES.some((start) => line.startsWith(start));
+  const missing = NOTES_ONLY_LINES.filter((start) => !lines.some((line) => line.startsWith(start)));
+  // Every line before the first notes-only one is kept, so its index is the
+  // same in `kept`.
+  const first = lines.findIndex(notesOnly);
+  const kept = lines.filter((line) => !notesOnly(line));
+  const lastBullet = kept.findLastIndex((line) => line.startsWith("- "));
+  const at = first >= 0 ? first : lastBullet >= 0 ? lastBullet + 1 : kept.length;
+  return { text: [...kept.slice(0, at), ...DEMO_TOPIC_RULES, ...kept.slice(at)].join("\n"), missing };
 }
 
-const DEMO_TOPIC_SYSTEM = forATopic(DEMO_SYSTEM);
+const DEMO_TOPIC = forATopic(DEMO_SYSTEM);
+if (DEMO_TOPIC.missing.length > 0) {
+  console.error(
+    `[api/try] the topic prompt was built without finding ${DEMO_TOPIC.missing.length} of DEMO_SYSTEM's notes-only lines; notes presses are unaffected`,
+  );
+}
+const DEMO_TOPIC_SYSTEM = DEMO_TOPIC.text;
 
 /**
  * What a demo is built from. The notes are given as the route hands them to

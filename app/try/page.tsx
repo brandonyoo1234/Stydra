@@ -36,6 +36,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { addressCarriesSignIn, authHint } from "@/lib/auth-hint";
 import { useConsentReplay, useFunnelOnce } from "@/lib/use-funnel";
@@ -682,6 +683,19 @@ export default function TryPage() {
    * two screens down; "refusal" has a red alert doing that job already.
    */
   const [fromStash, setFromStash] = useState<"load" | "refusal" | null>(null);
+  /**
+   * What the press that put these cards up sent: notes, or a topic.
+   *
+   * Not `topicOpen`, which is where the box is now: a visitor who built a pack
+   * from "Photosynthesis" and then pressed "I have notes after all" still has
+   * the topic's cards on screen, and the line under them must not start
+   * talking about "the same notes". Set by each press, before the stream goes
+   * up, so the build status line agrees with it from the first frame. `null`
+   * for cards no press here made — a stash read back on load or after a
+   * refusal, which does not record which box it came from — and those fall
+   * back to the box's own mode (`fromTopic`).
+   */
+  const [packSource, setPackSource] = useState<"notes" | "topic" | null>(null);
   // See lib/clipboard.ts: the report is withdrawn by the press that raised it.
   const copyTimer = useRef<number | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
@@ -1390,6 +1404,7 @@ export default function TryPage() {
     // had — there is no handoff for them, nothing on this page will read the
     // stash back for them, and nothing here writes one.
     if (accountId) clearPendingPack();
+    setPackSource(asked === null ? "notes" : "topic");
     setBuildStep(0);
     setStreaming(true);
     revealed.current = false;
@@ -1604,6 +1619,8 @@ export default function TryPage() {
           // nothing read as this press's, half-arrived. They are the earlier
           // visit's, and the line above them says so.
           setFromStash("refusal");
+          // Not this press's cards, so not this press's source either.
+          setPackSource(null);
         }
       }
       // Only a message we wrote reaches the screen. A dropped stream rejects
@@ -1823,6 +1840,8 @@ export default function TryPage() {
     // Same rule as the real run: the sample's first card arrives face up only
     // when the sample has finished arriving.
     setAnswerShown(false);
+    // Sample notes, and the button that runs them only exists in notes mode.
+    setPackSource("notes");
     setBuildStep(0);
     setStreaming(true);
     // Declared here and assigned inside, which is not a style choice: the catch
@@ -1891,6 +1910,38 @@ export default function TryPage() {
    */
   const buildStepShown = cards.length > 0 ? BUILD_STEP_MS.length : buildStep;
   /**
+   * Whether the cards being built, or on screen, came from a topic — so the
+   * lines about them say "topic" rather than "your notes". The press's own
+   * answer when there was one (`packSource`), and the box's mode for a pack
+   * read back from the stash.
+   */
+  const fromTopic = packSource === null ? topicOpen : packSource === "topic";
+  /**
+   * One piece of the trust line under the box, split on its `{privacy}` hole:
+   * the hole becomes the link, the rest stays text. Shared by the notes line
+   * and the topic line, which are split each at its own `t()` call so the
+   * scans in tests/i18n-vars and tests/plan-quota see both sentences filled.
+   */
+  const trustPart = (part: string, i: number) =>
+    part === "{privacy}" ? (
+      // A new tab, unlike every other link on this page. The
+      // sentence sits under the box a stranger has just pasted a
+      // lecture into, and this browser is usually Instagram's:
+      // navigating away and coming back empties the box, so the
+      // one link that answers "what happens to my notes" would
+      // cost them the notes to read it.
+      <NewTabLink
+        key={i}
+        href="/privacy"
+        className="underline transition hover:opacity-70"
+        style={{ color: S.muted }}
+      >
+        {t("landing.footer.privacy")}
+      </NewTabLink>
+    ) : (
+      <span key={i}>{part}</span>
+    );
+  /**
    * Grey placeholders for the cards still to come, so the six the button
    * promised are on screen from the press and fill in one at a time. One at
    * least, for a model that sends more than it was asked for.
@@ -1945,17 +1996,23 @@ export default function TryPage() {
               ad click pays before it can reach the button, and text-3xl put
               36px of it on screen three times over. A laptop still gets the
               big one. */}
+          {/* The box's mode, not the pack's: this line says what the box
+              under it wants, and a visitor who opened the topic box has said
+              they have no notes to paste. */}
           <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
-            {t("growth.try.heading")}
+            {topicOpen ? t("growth.try.topicHeading") : t("growth.try.heading")}
           </h1>
           {/* Kept for the screens with room for it, hidden on the one the ad
               buys. It restates the heading — "your own material, while you
               watch" is the same promise as "paste your notes, 6 real
               flashcards" — and a restatement is not worth 35px of a 600px
-              webview. */}
-          <p className="mt-3 hidden max-w-[var(--measure)] sm:block text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
-            {t("growth.try.sub")}
-          </p>
+              webview. Not in topic mode: a topic is not the visitor's own
+              material, and the caveat under the topic box says what it is. */}
+          {!topicOpen && (
+            <p className="mt-3 hidden max-w-[var(--measure)] sm:block text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
+              {t("growth.try.sub")}
+            </p>
+          )}
           {/* Said before the demo runs, not after. This one costs a slot of the
               daily allowance /api/try gives each IP — a shared school or halls
               connection has one allowance between everyone on it — and it builds six
@@ -2322,7 +2379,7 @@ export default function TryPage() {
                   type="button"
                   onClick={() => photoRef.current?.click()}
                   disabled={streaming || reading}
-                  className="btn-ghost mt-2 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="btn-ghost mt-2 min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {reading ? t("growth.try.photoReading") : t("growth.try.photoCta")}
                 </button>
@@ -2347,7 +2404,7 @@ export default function TryPage() {
                   })();
                 }}
                 disabled={streaming || reading}
-                className="btn-ghost mt-2 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                className="btn-ghost mt-2 min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {t("growth.try.sampleCta")}
               </button>
@@ -2367,30 +2424,13 @@ export default function TryPage() {
               and a stranger from an ad should hear that before they press.
               Under the buttons, not over them: it is the answer to a question
               they ask while deciding, not the thing that makes them decide.
-              Split on the hole the way /auth does its terms line. */}
+              Split on the hole the way /auth does its terms line. Under the
+              topic box it says "type", not "paste": the same promise about
+              what the box holds, and /api/try keeps no topic either. */}
           <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
-            {t("growth.try.trustLine")
-              .split(/(\{privacy\})/)
-              .map((part, i) =>
-                part === "{privacy}" ? (
-                  // A new tab, unlike every other link on this page. The
-                  // sentence sits under the box a stranger has just pasted a
-                  // lecture into, and this browser is usually Instagram's:
-                  // navigating away and coming back empties the box, so the
-                  // one link that answers "what happens to my notes" would
-                  // cost them the notes to read it.
-                  <NewTabLink
-                    key={i}
-                    href="/privacy"
-                    className="underline transition hover:opacity-70"
-                    style={{ color: S.muted }}
-                  >
-                    {t("landing.footer.privacy")}
-                  </NewTabLink>
-                ) : (
-                  <span key={i}>{part}</span>
-                ),
-              )}
+            {topicOpen
+              ? t("growth.try.topicTrustLine").split(/(\{privacy\})/).map(trustPart)
+              : t("growth.try.trustLine").split(/(\{privacy\})/).map(trustPart)}
           </p>
         </div>
 
@@ -2502,8 +2542,12 @@ export default function TryPage() {
                   className="max-w-[45%] shrink-0 text-right text-xs"
                   style={{ color: S.primary }}
                 >
+                  {/* A topic has no notes to read, so its first step is the
+                      model deciding what six cards on it should cover. */}
                   {buildStepShown === 0
-                    ? t("growth.try.stepReading")
+                    ? fromTopic
+                      ? t("growth.try.stepTopic")
+                      : t("growth.try.stepReading")
                     : buildStepShown === 1
                       ? t("growth.try.stepFacts")
                       : t("growth.try.stepWriting")}
@@ -2650,10 +2694,19 @@ export default function TryPage() {
                           // draft must never do.
                           clearPendingNotes();
                           setDraftStashed(false);
+                          // The topic box can be open over the sample: its
+                          // line is still on screen above this panel. There is
+                          // no textarea to focus then, so the box goes back to
+                          // notes first — synchronously, so the textarea is
+                          // mounted by the next line and the focus stays inside
+                          // this tap, which is the only place iOS opens the
+                          // keyboard for one. The topic they typed stays
+                          // where it was, the way the notes do the other way.
+                          if (topicOpen) flushSync(() => setTopicOpen(false));
                           window.scrollTo({ top: 0, behavior: scrollBehavior() });
                           notesRef.current?.focus({ preventScroll: true });
                         }}
-                        className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
+                        className="btn-ghost min-h-11 w-full sm:w-auto px-5 py-3 text-sm"
                       >
                         {t("growth.try.sampleUseMine")}
                       </button>
@@ -2683,7 +2736,7 @@ export default function TryPage() {
                       </button>
                       <Link
                         href={carry(CARRY_LOST_SIGNUP)}
-                        className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
+                        className="btn-ghost inline-flex min-h-11 w-full items-center justify-center sm:w-auto px-5 py-3 text-sm"
                       >
                         {t("growth.try.createAccount")}
                       </Link>
@@ -2706,7 +2759,7 @@ export default function TryPage() {
                       {canSend && (
                         <button
                           onClick={() => void sendCards()}
-                          className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
+                          className="btn-ghost min-h-11 w-full sm:w-auto px-5 py-3 text-sm"
                         >
                           {sendFailed ? t("growth.try.shareFailed") : t("growth.try.shareCards")}
                         </button>
@@ -2730,7 +2783,7 @@ export default function TryPage() {
                           `sampleBody` exists to prevent. */}
                       <button
                         onClick={() => void shareCards()}
-                        className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
+                        className="btn-ghost min-h-11 w-full sm:w-auto px-5 py-3 text-sm"
                       >
                         {copied === "ok"
                           ? t("pack.copied")
@@ -2787,7 +2840,7 @@ export default function TryPage() {
                       clearPendingPack();
                       window.scrollTo({ top: 0, behavior: scrollBehavior() });
                     }}
-                    className="btn-ghost w-full sm:w-auto px-5 py-3 text-sm"
+                    className="btn-ghost min-h-11 w-full sm:w-auto px-5 py-3 text-sm"
                   >
                     {t("growth.try.again")}
                   </button>
@@ -2907,8 +2960,16 @@ export default function TryPage() {
                       {/* Not under the sample: the sentence is about the cards
                           the demo just wrote with the pack generator's model,
                           and no model wrote those. The same count the heading
-                          uses, for the same reason. */}
-                      {!sampleShown && <p>{t("growth.try.footnote", { count: cards.length })}</p>}
+                          uses, for the same reason. A topic's pack gets the
+                          same sentence without "the same notes", which named
+                          nothing there. */}
+                      {!sampleShown && (
+                        <p>
+                          {fromTopic
+                            ? t("growth.try.topicFootnote")
+                            : t("growth.try.footnote", { count: cards.length })}
+                        </p>
+                      )}
                     </div>
                   </details>
                 )}
@@ -2923,8 +2984,11 @@ export default function TryPage() {
         {hasPack && !sampleShown && accountId && (
           <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: S.muted }}>
             {/* The same count the panel above uses, for the same reason: this
-                sentence sits directly under the cards it is counting. */}
-            {t("growth.try.footnote", { count: cards.length })}
+                sentence sits directly under the cards it is counting. And the
+                same topic variant, for the same reason. */}
+            {fromTopic
+              ? t("growth.try.topicFootnote")
+              : t("growth.try.footnote", { count: cards.length })}
           </p>
         )}
         {/* The demo takes a paste and nothing else, and a student whose notes

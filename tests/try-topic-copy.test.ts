@@ -1,0 +1,355 @@
+/**
+ * /try's topic mode says "topic", and the topic prompt cannot take the notes
+ * demo down with it.
+ *
+ * w19 gave /try a topic box for the Reel viewer with nothing to paste, and the
+ * page around it kept talking about notes: the heading said "Paste your
+ * notes", the build status said "Reading your notes…" over a pack built from
+ * three words, and the footnote under the cards promised more "from the same
+ * notes". Two stacked buttons both opened on "No notes on you?". "Paste my own
+ * notes" under the sample focused a textarea that topic mode had unmounted, so
+ * the press scrolled to the top and did nothing else. The photo and sample
+ * buttons were 42.8px tall. And `forATopic`, which builds the topic prompt
+ * from the notes one, threw at module load if a notes-only line moved — which
+ * would have taken every press down, notes included, on the page every advert
+ * pays for.
+ *
+ * None of that is a type error, so it is held here: by reading the page, the
+ * dictionaries and the route as text, and by calling `forATopic` on prompts
+ * it cannot fully recognise.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { buildTryRequest, forATopic } from "../app/api/try/route";
+import {
+  TOPIC_IS_THE_MATERIAL,
+  TOPIC_LEVEL,
+  TOPIC_NO_COUNTERFACTUALS,
+  TOPIC_ON_THE_TOPIC,
+  TOPIC_TEXTBOOK_FACTS,
+  TOPIC_TRUE_AS_WORDED,
+  TOPIC_UNCLEAR,
+  TOPIC_WHY_AND_HOW,
+} from "../lib/topic-grounding";
+import { LOCALES, type Locale } from "../lib/i18n/config";
+import type { Dictionary } from "../lib/i18n";
+import en from "../lib/i18n/dictionaries/en";
+import es from "../lib/i18n/dictionaries/es";
+import fr from "../lib/i18n/dictionaries/fr";
+import pt from "../lib/i18n/dictionaries/pt";
+import de from "../lib/i18n/dictionaries/de";
+import hi from "../lib/i18n/dictionaries/hi";
+import zh from "../lib/i18n/dictionaries/zh";
+import ja from "../lib/i18n/dictionaries/ja";
+import ko from "../lib/i18n/dictionaries/ko";
+import si from "../lib/i18n/dictionaries/si";
+import { blockEnd, closeParen, src, tag } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+const PAGE = withoutComments(src("app/try/page.tsx"));
+const ROUTE = withoutComments(src("app/api/try/route.ts"));
+const DICTS: Record<Locale, Dictionary> = { en, es, fr, pt, de, hi, zh, ja, ko, si };
+
+/**
+ * The lines this file reads, for one locale. `growth` and `uploads` are
+ * optional in the Dictionary type (a locale may lag English there); these are
+ * not allowed to, so a missing one fails here by name.
+ */
+function lines(locale: Locale) {
+  const d = DICTS[locale];
+  const g = d.growth?.try;
+  const pick = {
+    heading: g?.heading,
+    topicHeading: g?.topicHeading,
+    trustLine: g?.trustLine,
+    topicTrustLine: g?.topicTrustLine,
+    stepReading: g?.stepReading,
+    stepTopic: g?.stepTopic,
+    topicFootnote: g?.topicFootnote,
+    sampleCta: g?.sampleCta,
+    topicHint: d.uploads?.topicHint,
+  };
+  for (const [key, value] of Object.entries(pick)) assert.equal(typeof value, "string", `${locale} has no ${key}`);
+  return pick as { [K in keyof typeof pick]: string };
+}
+
+const all = (source: string, needle: string) => {
+  const out: number[] = [];
+  for (let at = source.indexOf(needle); at >= 0; at = source.indexOf(needle, at + 1)) out.push(at);
+  return out;
+};
+
+// ── The words ───────────────────────────────────────────────────────────────
+
+/**
+ * Each notes line and the topic line that stands in for it, with the flag that
+ * picks between them. `topicOpen` is the box: the heading and the trust line
+ * describe what the box wants. `fromTopic` is the pack: the build status and
+ * the footnote describe cards, and a visitor can switch the box back to notes
+ * with a topic's cards still on screen.
+ *
+ * `tail` is what follows each arm's `t()` call when there is something: the
+ * trust lines are split on their `{privacy}` hole for the link, each at its
+ * own call, because tests/i18n-vars and tests/plan-quota only see a split
+ * written straight after the `t("…")` it splits.
+ */
+const PRIVACY_SPLIT = String.raw`\.split\(/\(\\\{privacy\\\}\)/\)\.map\(trustPart\)`;
+const SWAPS = [
+  { notes: "heading", topic: "topicHeading", flag: "topicOpen", uses: 1, tail: "" },
+  { notes: "trustLine", topic: "topicTrustLine", flag: "topicOpen", uses: 1, tail: PRIVACY_SPLIT },
+  { notes: "stepReading", topic: "stepTopic", flag: "fromTopic", uses: 1, tail: "" },
+  { notes: "footnote", topic: "topicFootnote", flag: "fromTopic", uses: 2, tail: "" },
+] as const;
+
+test("topic mode never renders a notes line: each sits behind the flag, opposite its topic line", () => {
+  for (const { notes, topic, flag, uses, tail } of SWAPS) {
+    const at = all(PAGE, `t("growth.try.${notes}"`);
+    assert.equal(at.length, uses, `growth.try.${notes} is rendered ${at.length} times, not ${uses}`);
+    assert.equal(all(PAGE, `t("growth.try.${topic}")`).length, uses, `growth.try.${topic} does not stand in for every ${notes}`);
+    for (const i of at) {
+      // The notes line is the false arm, and the true arm is its topic line:
+      // `flag ? t("…topic") : t("…notes"`.
+      const before = PAGE.slice(Math.max(0, i - 200), i);
+      assert.match(
+        before,
+        new RegExp(String.raw`\b${flag}\s*\?\s*t\("growth\.try\.${topic}"\)${tail}\s*:\s*$`),
+        `growth.try.${notes} is rendered without \`${flag} ? t("growth.try.${topic}") :\` in front of it`,
+      );
+      // And both arms print the same way: a split trust line on one side and
+      // a bare string on the other would lose the privacy link in one mode.
+      if (tail) assert.match(PAGE.slice(closeParen(PAGE, i + 1)), new RegExp(`^${tail}`), `growth.try.${notes} is not split the way its topic line is`);
+    }
+  }
+});
+
+test("notes mode still renders every notes line, in the order the other tests read them", () => {
+  // tests/try-message-match and tests/building-screen read these by position:
+  // heading before sub before the box, and the three steps in order.
+  const heading = PAGE.indexOf('t("growth.try.heading")');
+  const sub = PAGE.indexOf('t("growth.try.sub")');
+  const box = PAGE.indexOf('id="try-notes"');
+  assert.ok(heading > 0 && heading < sub && sub < box, "the heading, sub and box are out of order");
+  const reading = PAGE.indexOf('t("growth.try.stepReading")');
+  const facts = PAGE.indexOf('t("growth.try.stepFacts")');
+  assert.ok(reading > 0 && reading < facts, "the reading step no longer comes first");
+  // The count stays in the notes footnote — only the topic one drops it.
+  for (const i of all(PAGE, 't("growth.try.footnote"')) {
+    assert.equal(PAGE.slice(i, closeParen(PAGE, i + 1)), 't("growth.try.footnote", { count: cards.length })');
+  }
+});
+
+test("the sub under the heading is a notes sentence, and topic mode hides it", () => {
+  // "Built from your own material" is not what a topic pack is built from.
+  const sub = PAGE.indexOf('t("growth.try.sub")');
+  const guard = PAGE.lastIndexOf("{!topicOpen && (", sub);
+  assert.ok(guard > 0, "the sub is not behind !topicOpen");
+  const open = guard + "{!topicOpen && ".length;
+  assert.ok(closeParen(PAGE, open) > sub, "the !topicOpen guard closes before the sub");
+  assert.ok(!PAGE.slice(open, sub).includes("<h1"), "the guard in front of the sub also hides the heading");
+});
+
+test("a pack remembers what its press sent, so the lines under it do not follow the box", () => {
+  assert.match(PAGE, /const \[packSource, setPackSource\] = useState<"notes" \| "topic" \| null>\(null\);/);
+  assert.match(PAGE, /const fromTopic = packSource === null \? topicOpen : packSource === "topic";/);
+  // Both presses set it before the stream goes up, so the build status agrees
+  // with the press from its first frame.
+  const starts = all(PAGE, "setStreaming(true)");
+  assert.equal(starts.length, 2);
+  const [run, sample] = starts.map((at) => PAGE.slice(at - 120, at));
+  assert.match(run, /setPackSource\(asked === null \? "notes" : "topic"\);\s*setBuildStep\(0\);\s*$/, "a real press does not record what it sent");
+  assert.match(sample, /setPackSource\("notes"\);\s*setBuildStep\(0\);\s*$/, "the sample does not record that it is notes");
+  // `asked` is the topic when the box is a topic box, and null for notes.
+  assert.match(PAGE, /const asked = topicOpen \? topic\.trim\(\) : null;/);
+  // A pack the stash put back after a refusal is not this press's.
+  assert.match(PAGE, /setFromStash\("refusal"\);\s*setPackSource\(null\);/);
+  const writes = [...PAGE.matchAll(/setPackSource\(/g)].map((m) => {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    return PAGE.slice(open + 1, closeParen(PAGE, open) - 1);
+  });
+  assert.deepEqual(writes.sort(), ['"notes"', 'asked === null ? "notes" : "topic"', "null"], "a write of packSource this test does not know about");
+});
+
+test("the new lines say topic, not notes, and keep the notes lines' holes", () => {
+  const tr = en.growth.try;
+  assert.doesNotMatch(tr.topicHeading, /\bnotes?\b|\bpaste/i);
+  assert.doesNotMatch(tr.topicTrustLine, /\bpaste/i);
+  assert.doesNotMatch(tr.stepTopic, /\bnotes?\b/i);
+  assert.doesNotMatch(tr.topicFootnote, /\bnotes?\b/i);
+  for (const locale of LOCALES) {
+    const d = lines(locale);
+    assert.notEqual(d.topicHeading, d.heading, `${locale}: the topic heading is the notes heading`);
+    assert.notEqual(d.topicTrustLine, d.trustLine, `${locale}: the topic trust line is the notes one`);
+    assert.notEqual(d.stepTopic, d.stepReading, `${locale}: the topic step is the reading step`);
+    assert.ok(d.topicTrustLine.includes("{privacy}"), `${locale}: the topic trust line lost its privacy link`);
+    assert.ok(!/\{\w+\}/.test(d.topicFootnote), `${locale}: the topic footnote has a hole the page does not fill`);
+    assert.ok(!/\{\w+\}/.test(d.topicHeading + d.stepTopic), `${locale}: a topic line has a hole the page does not fill`);
+  }
+});
+
+// ── One way in ──────────────────────────────────────────────────────────────
+
+test("one button asks \"No notes on you?\", not two", () => {
+  // The topic line (uploads.topicHint) sits directly above the sample button,
+  // and both used to open on the same question. The question is the topic
+  // line's; the sample button just says what it does.
+  for (const locale of LOCALES) {
+    const d = lines(locale);
+    const lead = /^.*?[?？]/.exec(d.topicHint)?.[0];
+    assert.ok(lead, `${locale}: the topic line no longer asks its question`);
+    assert.ok(!/[?？]/.test(d.sampleCta), `${locale}: the sample button asks a question again: ${d.sampleCta}`);
+    assert.ok(!d.sampleCta.includes(lead.replace(/[?？]$/, "")), `${locale}: the sample button repeats the topic line's question`);
+  }
+  assert.equal(all(PAGE, 't("uploads.topicHint")').length, 1);
+  assert.equal(all(PAGE, 't("growth.try.sampleCta")').length, 1);
+});
+
+// ── "Paste my own notes" from topic mode ────────────────────────────────────
+
+test("\"Paste my own notes\" leaves topic mode before it focuses the notes box", () => {
+  const label = PAGE.indexOf('t("growth.try.sampleUseMine")');
+  const button = tag(PAGE, PAGE.lastIndexOf("<button", label));
+  const leave = button.indexOf("if (topicOpen) flushSync(() => setTopicOpen(false));");
+  const focus = button.indexOf("notesRef.current?.focus(");
+  assert.ok(leave > 0, "\"Paste my own notes\" no longer switches a topic box back to notes");
+  assert.ok(focus > leave, "the notes box is focused before it is mounted");
+  // Synchronously, so the focus lands inside the tap: iOS opens the keyboard
+  // only for a focus made in the gesture's own handler, not in a later effect.
+  assert.match(PAGE, /^import \{ flushSync \} from "react-dom";$/m);
+  // It empties the box, as it did, and writes nothing else into it — the topic
+  // is not notes (tests/try-topic.test.ts keeps that list).
+  assert.deepEqual([...button.matchAll(/setNotes\(([^)]*)\)/g)].map((m) => m[1]), ['""']);
+  assert.ok(!/setTopic\(/.test(button), "the topic they typed is thrown away on the way back");
+});
+
+test("the sample panel, and its button, can be on screen while the topic box is open", () => {
+  // Which is why the button above has to handle it. The topic line is hidden
+  // only by a real pack or a spent slot; the sample is neither.
+  assert.match(PAGE, /const realPackOnScreen = cards\.length > 0 && !sampleShown;/);
+  const hint = PAGE.indexOf('t("uploads.topicHint")');
+  assert.match(PAGE.slice(hint - 900, hint), /!realPackOnScreen && !spentSlot && \(\s*<button[\s\S]*setTopicOpen\(true\)/);
+});
+
+// ── 44px ────────────────────────────────────────────────────────────────────
+
+/**
+ * The height a class list guarantees, in CSS pixels: `min-h-11` is 44,
+ * `min-h-[42px]` is 42. Only the unprefixed utility counts — a phone at 390
+ * is below every breakpoint.
+ */
+function minHeight(className: string): number {
+  const m = /(?:^|\s)min-h-(?:\[(\d+(?:\.\d+)?)px\]|(\d+(?:\.\d+)?))(?=\s|$)/.exec(className);
+  if (!m) return 0;
+  return m[1] !== undefined ? Number(m[1]) : Number(m[2]) * 4;
+}
+const classOf = (t: string) => /className="([^"]*)"/.exec(t)?.[1] ?? "";
+
+test("the photo and sample buttons are at least 44px", () => {
+  // `.btn-ghost` sets line-height 1.2, so py-3 on text-sm is 16.8 + 24 + 2 =
+  // 42.8px — a thumb's target missed by a pixel and a bit. The min-height is
+  // what makes it 44; nothing else about the buttons moves.
+  const photo = tag(PAGE, PAGE.lastIndexOf("<button", PAGE.indexOf("photoRef.current?.click()")));
+  const sample = tag(PAGE, PAGE.lastIndexOf("<button", PAGE.indexOf("sampleNotes(locale)")));
+  for (const [name, t] of [["photo", photo], ["sample", sample]] as const) {
+    assert.ok(minHeight(classOf(t)) >= 44, `the ${name} button's class guarantees ${minHeight(classOf(t))}px: ${classOf(t)}`);
+    assert.match(classOf(t), /\bpy-3\b/, `the ${name} button's padding moved`);
+  }
+});
+
+test("every ghost button under /try's nav is at least 44px", () => {
+  // The nav's "Log in" is left out on purpose: at 44px it would push the whole
+  // page down under a 38px logo on the one screen the ad buys.
+  const main = PAGE.slice(PAGE.indexOf("<main"));
+  let seen = 0;
+  for (const m of main.matchAll(/<(button|Link)\b/g)) {
+    const t = tag(main, m.index ?? 0);
+    const cls = classOf(t);
+    if (!/(?:^|\s)btn-ghost(?=\s|$)/.test(cls)) continue;
+    seen++;
+    assert.ok(minHeight(cls) >= 44, `a ghost ${m[1]} guarantees ${minHeight(cls)}px: ${cls}`);
+    // A link is inline, and an inline box ignores min-height.
+    if (m[1] === "Link") assert.match(cls, /(?:^|\s)(?:inline-)?flex(?=\s|$)/, `a ghost link is inline, so its min-height does nothing: ${cls}`);
+  }
+  assert.ok(seen >= 6, `only ${seen} ghost controls found — the scan stopped reading the page`);
+});
+
+// ── forATopic ───────────────────────────────────────────────────────────────
+
+type Sent = { system: { text: string }[] };
+const systemOf = (body: string) => (JSON.parse(body) as Sent).system[0].text;
+/** DEMO_SYSTEM itself: a notes press with no language sends it unchanged. */
+const DEMO_SYSTEM = systemOf(buildTryRequest({ notes: "x".repeat(400), language: undefined }));
+const TOPIC_SYSTEM = systemOf(buildTryRequest({ topic: "Photosynthesis", language: undefined }));
+const TOPIC_RULES = [
+  TOPIC_IS_THE_MATERIAL,
+  TOPIC_LEVEL,
+  TOPIC_TEXTBOOK_FACTS,
+  TOPIC_TRUE_AS_WORDED,
+  TOPIC_ON_THE_TOPIC,
+  TOPIC_NO_COUNTERFACTUALS,
+  TOPIC_WHY_AND_HOW,
+  TOPIC_UNCLEAR,
+];
+/** The three notes-only lines, by a phrase only each one says. */
+const NOTES_ONLY = ["A long document arrives as an excerpt", "Add no outside facts", "If the material is short, thin or off-topic"];
+const lineWith = (system: string, phrase: string) => {
+  const hits = system.split("\n").filter((line) => line.includes(phrase));
+  assert.equal(hits.length, 1, `DEMO_SYSTEM has ${hits.length} lines saying "${phrase}"`);
+  return hits[0];
+};
+
+test("the topic swap finds every line it swaps in DEMO_SYSTEM", () => {
+  // The failure that used to be a crash at module load is this assertion now.
+  const built = forATopic(DEMO_SYSTEM);
+  assert.deepEqual(built.missing, [], "DEMO_SYSTEM's notes-only lines moved, so the topic prompt is degraded — fix NOTES_ONLY_LINES");
+  assert.equal(built.text, TOPIC_SYSTEM, "the topic request is not DEMO_SYSTEM with the swap");
+  for (const phrase of NOTES_ONLY) assert.ok(!built.text.includes(phrase), `the topic prompt still says "${phrase}"`);
+});
+
+test("a notes-only line that moves degrades the topic prompt, and nothing throws", () => {
+  const lines = DEMO_SYSTEM.split("\n");
+  const cases: [string, string][] = [];
+  for (const phrase of NOTES_ONLY) {
+    const line = lineWith(DEMO_SYSTEM, phrase);
+    cases.push([`without "${phrase}"`, lines.filter((l) => l !== line).join("\n")]);
+    cases.push([`with "${phrase}" reworded`, lines.map((l) => (l === line ? `- Reworded: ${l.slice(2)}` : l)).join("\n")]);
+  }
+  cases.push(["with none of the three", lines.filter((l) => !NOTES_ONLY.some((p) => l.includes(p))).join("\n")]);
+  cases.push(["empty", ""]);
+  for (const [name, system] of cases) {
+    let built: ReturnType<typeof forATopic> | undefined;
+    assert.doesNotThrow(() => { built = forATopic(system); }, `forATopic throws on a prompt ${name}`);
+    assert.ok(built);
+    assert.ok(built.missing.length > 0, `a prompt ${name} is reported as complete`);
+    for (const rule of TOPIC_RULES) assert.ok(built.text.includes(rule), `a prompt ${name} lost the topic rule: ${rule.slice(0, 50)}…`);
+    // The lines it did recognise still go, wherever they are.
+    for (const phrase of NOTES_ONLY) {
+      if (lines.some((l) => l.includes(phrase) && system.split("\n").includes(l))) {
+        assert.ok(!built.text.includes(phrase), `a prompt ${name} kept the recognised line "${phrase}"`);
+      }
+    }
+  }
+  // One that moved away from the others is still found and swapped out.
+  const excerpt = lineWith(DEMO_SYSTEM, NOTES_ONLY[0]);
+  const moved = forATopic([...lines.filter((l) => l !== excerpt), excerpt].join("\n"));
+  assert.deepEqual(moved.missing, []);
+  for (const phrase of NOTES_ONLY) assert.ok(!moved.text.includes(phrase), `a moved line "${phrase}" survived the swap`);
+});
+
+test("nothing in the topic prompt's construction can throw at load, and the notes request never reads it", () => {
+  const fn = ROUTE.indexOf("export function forATopic(");
+  assert.ok(fn >= 0, "forATopic is no longer an exported function");
+  // Past the parameters and the `{ text, missing }` return type, which is a
+  // brace too: the body is the block after it.
+  const returnType = ROUTE.indexOf("{", closeParen(ROUTE, ROUTE.indexOf("(", fn)));
+  const open = ROUTE.indexOf("{", blockEnd(ROUTE, returnType));
+  const body = ROUTE.slice(open, blockEnd(ROUTE, open));
+  assert.match(body, /\breturn \{ text: /, "the scan is not reading forATopic's body");
+  assert.doesNotMatch(body, /\bthrow\b/, "forATopic throws again");
+  const load = ROUTE.slice(ROUTE.indexOf("const DEMO_TOPIC = forATopic(DEMO_SYSTEM);"), ROUTE.indexOf("const DEMO_TOPIC_SYSTEM = DEMO_TOPIC.text;"));
+  assert.ok(load.length > 0, "the topic prompt is no longer built from forATopic(DEMO_SYSTEM) at load");
+  assert.doesNotMatch(load, /\bthrow\b/, "the route throws at load when the swap is incomplete");
+  // The notes branch is DEMO_SYSTEM as written, whatever the swap did.
+  assert.match(ROUTE, new RegExp(String.raw`input\.topic === undefined\s*\?\s*\`\$\{DEMO_SYSTEM\}`));
+  assert.equal(all(ROUTE, "DEMO_TOPIC_SYSTEM").length, 2, "the topic prompt is read somewhere other than the topic branch");
+});

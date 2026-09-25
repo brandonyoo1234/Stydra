@@ -1484,18 +1484,24 @@ const es: Dictionary = {
       eyebrow: "Un pack gratis — sin registro, sin tarjeta",
       heading: "Pega tus apuntes — 6 tarjetas reales en segundos.",
       sub: "Creadas a partir de tu propio material, mientras miras.",
+      // The heading while the box asks for a topic (see en.ts).
+      topicHeading: "Escribe un tema — 6 tarjetas reales en segundos.",
       label: "Tus apuntes",
       placeholder: "Pega unos párrafos — apuntes de clase, una sección del libro, un artículo…",
       cta: "Crear mis 6 tarjetas",
       building: "Creando…",
       moreCta: "Crea más packs gratis — abre una cuenta",
       trustLine: "No guardamos lo que pegas aquí — solo va a la IA que crea tus tarjetas. {privacy}",
-      sampleCta: "¿No tienes apuntes a mano? Míralo funcionar con apuntes de ejemplo",
+      // `trustLine` under the topic box, where nothing is pasted (see en.ts).
+      topicTrustLine: "No guardamos lo que escribes aquí — solo va a la IA que crea tus tarjetas. {privacy}",
+      sampleCta: "Míralo funcionar con apuntes de ejemplo",
       photoCta: "¿Apuntes en papel? Usa una foto",
       photoReading: "Leyendo tu foto…",
       tapToReveal: "Toca para ver la respuesta",
       buildingTitle: "Creando tu pack…",
       stepReading: "Leyendo tus apuntes…",
+      // `stepReading` for a topic, which has no notes to read (see en.ts).
+      stepTopic: "Eligiendo qué abarcar…",
       stepFacts: "Buscando los datos clave…",
       stepWriting: "Escribiendo tus tarjetas…",
       tooShort: "Añade un poco más de material — uno o dos párrafos funcionan mejor.",
@@ -1549,6 +1555,8 @@ const es: Dictionary = {
         one: "Esta demo escribió {count} tarjeta con el mismo modelo que crea los packs en la app. Con las mismas notas, la app escribe más tarjetas, además de guía de estudio y conceptos clave.",
         other: "Esta demo escribió {count} tarjetas con el mismo modelo que crea los packs en la app. Con las mismas notas, la app escribe más tarjetas, además de guía de estudio y conceptos clave.",
       },
+      // Under a pack built from a topic, in place of `footnote` (see en.ts).
+      topicFootnote: "Esta demo escribió estas tarjetas con el mismo modelo que crea los packs en la app. Sobre el mismo tema, la app escribe más tarjetas, además de guía de estudio y conceptos clave.",
       login: "Iniciar sesión",
     },
     claim: {

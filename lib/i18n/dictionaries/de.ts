@@ -1486,18 +1486,24 @@ const de: Dictionary = {
       eyebrow: "Ein kostenloses Paket — keine Anmeldung, keine Karte",
       heading: "Notizen einfügen — 6 echte Karteikarten in Sekunden.",
       sub: "Aus deinem eigenen Material, während du zusiehst.",
+      // The heading while the box asks for a topic (see en.ts).
+      topicHeading: "Thema eingeben — 6 echte Karteikarten in Sekunden.",
       label: "Deine Notizen",
       placeholder: "Füge ein paar Absätze ein — Vorlesungsnotizen, ein Buchkapitel, einen Artikel…",
       cta: "Meine 6 Karteikarten holen",
       building: "Wird erstellt…",
       moreCta: "Mehr Pakete kostenlos erstellen — Konto anlegen",
       trustLine: "Was du hier einfügst, behalten wir nicht — es geht nur an die KI, die deine Karten erstellt. {privacy}",
-      sampleCta: "Keine Notizen zur Hand? Sieh dir an, wie es mit Beispielnotizen funktioniert",
+      // `trustLine` under the topic box, where nothing is pasted (see en.ts).
+      topicTrustLine: "Was du hier eintippst, behalten wir nicht — es geht nur an die KI, die deine Karten erstellt. {privacy}",
+      sampleCta: "Sieh dir an, wie es mit Beispielnotizen funktioniert",
       photoCta: "Notizen auf Papier? Nimm stattdessen ein Foto",
       photoReading: "Foto wird gelesen …",
       tapToReveal: "Tippen, um die Antwort zu sehen",
       buildingTitle: "Dein Lernpaket wird erstellt…",
       stepReading: "Deine Notizen werden gelesen…",
+      // `stepReading` for a topic, which has no notes to read (see en.ts).
+      stepTopic: "Die Schwerpunkte werden ausgewählt…",
       stepFacts: "Die wichtigsten Fakten werden gesucht…",
       stepWriting: "Deine Karten werden geschrieben…",
       tooShort: "Füge noch etwas Material hinzu — ein bis zwei Absätze funktionieren am besten.",
@@ -1551,6 +1557,8 @@ const de: Dictionary = {
         one: "Diese Demo hat {count} Karte mit demselben Modell geschrieben, das in der App die Pakete erstellt. Aus denselben Notizen schreibt die App mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
         other: "Diese Demo hat {count} Karten mit demselben Modell geschrieben, das in der App die Pakete erstellt. Aus denselben Notizen schreibt die App mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
       },
+      // Under a pack built from a topic, in place of `footnote` (see en.ts).
+      topicFootnote: "Diese Karten hat die Demo mit demselben Modell geschrieben, das in der App die Pakete erstellt. Zum selben Thema schreibt die App mehr Karten, dazu Lernleitfaden und Kernkonzepte.",
       login: "Anmelden",
     },
     claim: {

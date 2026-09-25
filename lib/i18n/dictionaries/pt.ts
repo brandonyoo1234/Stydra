@@ -1484,18 +1484,24 @@ const pt: Dictionary = {
       eyebrow: "Um pack grátis — sem cadastro, sem cartão",
       heading: "Cole suas anotações — 6 flashcards de verdade em segundos.",
       sub: "Criados a partir do seu próprio material, enquanto você assiste.",
+      // The heading while the box asks for a topic (see en.ts).
+      topicHeading: "Digite um tema — 6 flashcards de verdade em segundos.",
       label: "Suas anotações",
       placeholder: "Cole alguns parágrafos — anotações de aula, um trecho do livro, um artigo…",
       cta: "Criar meus 6 flashcards",
       building: "Criando…",
       moreCta: "Crie mais pacotes de graça — crie uma conta",
       trustLine: "Não guardamos o que você cola aqui — vai só para a IA que cria seus flashcards. {privacy}",
-      sampleCta: "Sem anotações à mão? Veja funcionar com anotações de exemplo",
+      // `trustLine` under the topic box, where nothing is pasted (see en.ts).
+      topicTrustLine: "Não guardamos o que você digita aqui — vai só para a IA que cria seus flashcards. {privacy}",
+      sampleCta: "Veja funcionar com anotações de exemplo",
       photoCta: "Anotações no papel? Use uma foto",
       photoReading: "Lendo sua foto…",
       tapToReveal: "Toque para ver a resposta",
       buildingTitle: "Criando seu pacote…",
       stepReading: "Lendo suas anotações…",
+      // `stepReading` for a topic, which has no notes to read (see en.ts).
+      stepTopic: "Escolhendo o que abordar…",
       stepFacts: "Encontrando os fatos principais…",
       stepWriting: "Escrevendo seus cartões…",
       tooShort: "Coloque um pouco mais de material — um ou dois parágrafos funcionam melhor.",
@@ -1549,6 +1555,8 @@ const pt: Dictionary = {
         one: "Esta demo escreveu {count} cartão com o mesmo modelo que cria os pacotes no app. Com as mesmas notas, o app escreve mais cartões, além de guia de estudo e conceitos-chave.",
         other: "Esta demo escreveu {count} cartões com o mesmo modelo que cria os pacotes no app. Com as mesmas notas, o app escreve mais cartões, além de guia de estudo e conceitos-chave.",
       },
+      // Under a pack built from a topic, in place of `footnote` (see en.ts).
+      topicFootnote: "Esta demo escreveu estes cartões com o mesmo modelo que cria os pacotes no app. Sobre o mesmo tema, o app escreve mais cartões, além de guia de estudo e conceitos-chave.",
       login: "Entrar",
     },
     claim: {
