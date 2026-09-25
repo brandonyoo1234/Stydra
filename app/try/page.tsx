@@ -2262,8 +2262,38 @@ export default function TryPage() {
                 onBlocked={() => askRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "center" })}
               />
             ) : (
+            /* The form is only here for the tap made before React is. Until
+               the scripts arrive the button has no handler, and on Slow 4G
+               that measured 6.7 s after the box could be pasted into (w25);
+               a visitor who pasted and pressed in that window got nothing and
+               no sign of it. A submit to a form with a function `action` is a
+               press React keeps before it has loaded: the server HTML carries
+               a few hundred bytes of inline script that catches the submit,
+               and React replays it through `action` once the form hydrates. After that the press is `onClick`'s, which cancels the
+               submit, so `action` never runs for a hydrated tap.
+
+               The replay is a macrotask later, out of the transition React
+               wraps an action in, so it runs `generate` the way a click does.
+               It reads the box, not `notes`: the paste rescue may not have
+               written the state yet, and `generate` falls back to the box for
+               the same reason. An empty box, or a topic that does not fit,
+               makes no run — the button React has just drawn is disabled for
+               that, at the same size. No press left to replay when the demo
+               turned out to be spent: the button is gone and so is the ref.
+               `contents`, so the form draws no box and nothing moves. */
+            <form
+              action={() => {
+                setTimeout(() => {
+                  if (!pressRef.current) return;
+                  if (topicOpen ? !topicFits(topic) : !notesRef.current?.value.trim()) return;
+                  void generate();
+                }, 0);
+              }}
+              className="contents"
+            >
             <button
-              onClick={() => void generate()}
+              onClick={(e) => { e.preventDefault(); void generate(); }}
+              type="submit"
               ref={pressRef}
               /* `mounted` is the whole of it — see the value above. The empty
                  box is still refused, by the same rule and the same read of
@@ -2289,6 +2319,7 @@ export default function TryPage() {
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
+            </form>
             )}
             {/* The way to the topic, and back. Straight under the primary
                 rather than between it and the box: a visitor with no notes is

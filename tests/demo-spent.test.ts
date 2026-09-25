@@ -18,13 +18,20 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { src } from "./source-scan";
+import { src, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const DEMO = withoutComments(src("app/try/page.tsx"));
 
+/**
+ * The generate button's own handler. It sits in a form of its own, the one that
+ * keeps a tap made before hydration (tests/try-early-press.test.ts), so the
+ * slot's third branch is that form opening straight onto this button.
+ */
+const PRESS_CLICK = "onClick={(e) => { e.preventDefault(); void generate(); }}";
+
 test("the generate button gives way to the account once a stranger's pack is on screen", () => {
-  const press = DEMO.indexOf("onClick={() => void generate()}");
+  const press = DEMO.indexOf(PRESS_CLICK);
   assert.ok(press > 0, "the generate button moved");
   // Not anchored on the `{` that opens the row: the spent-demo branch is asked
   // first now, so this question is the middle of a chain rather than the head
@@ -34,7 +41,9 @@ test("the generate button gives way to the account once a stranger's pack is on 
   assert.ok(slot > 0, "the generate button is drawn whatever the demo has already spent");
   const between = DEMO.slice(slot, press);
   assert.match(between, /<MoreCta\b/, "the spent demo's slot holds something other than the way on");
-  assert.match(between, /\) : \(\s*<button\s*$/, "the generate button is not the other side of that question");
+  assert.match(between, /\) : \(\s*<form\b/, "the generate button is not the other side of that question");
+  const form = slot + between.lastIndexOf("<form");
+  assert.match(DEMO.slice(tagEnd(DEMO, form), press), /^\s*<button\s*$/, "the form holds something besides the generate button");
 });
 
 test("the spent demo's way on keeps the pack or says how to", () => {
@@ -55,7 +64,7 @@ test("the spent demo's way on keeps the pack or says how to", () => {
 const SPENT = withoutComments(src("lib/demo-spent.ts"));
 
 test("the demo's slot holds the signup for a visitor the route has already refused", () => {
-  const press = DEMO.indexOf("onClick={() => void generate()}");
+  const press = DEMO.indexOf(PRESS_CLICK);
   const slot = DEMO.lastIndexOf("{!accountId && spentSlot ? (", press);
   assert.ok(slot > 0 && slot < press, "the spent demo no longer stands in the button's slot");
   const between = DEMO.slice(slot, press);
