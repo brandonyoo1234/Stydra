@@ -13,6 +13,7 @@ import { S } from "@/lib/theme-tokens";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { Confetti } from "@/components/Confetti";
 import { PushAsk } from "@/components/PushAsk";
+import { BrowserHint } from "@/components/BrowserHint";
 import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
@@ -451,6 +452,18 @@ export function ReviewSession({
               {t("pack.nextReviewCards", { count: upcoming.count, date: reviewDayLabel(locale, upcoming.day) })}
             </p>
           )}
+          {/* The way back, for a session finished inside Instagram's browser:
+              the date above is a day this student can only keep in a browser
+              that keeps them signed in, and this panel ended on "Back to
+              dashboard" — the same app's browser, the same lost session
+              tomorrow. Compact and under the date, as on the pack's summary
+              (components/SessionNextSteps.tsx); unconditional, because the
+              strip returns null anywhere else, and the wrapper with it has no
+              margin, so outside an app's browser nothing on this panel moves.
+              It only lends the strip a left edge in a centred panel. */}
+          <div className="mx-auto max-w-sm text-left">
+            <BrowserHint variant="return" compact embedded />
+          </div>
           <PushAsk userId={userId} className="mt-6 justify-center" />
           <a href="/dashboard" className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
             {t("review.backToDashboardArrow")}
