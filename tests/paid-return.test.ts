@@ -168,7 +168,8 @@ test("the draft comes back only on a return from the checkout, and is spent by t
 
 test("the line stands where the wall was, and goes when Generate is pressed", () => {
   const line = PAGE.indexOf("{nowPaid && !error && (");
-  const wall = PAGE.indexOf("{error && quota && (");
+  // The wall a press raises (tests/free-cap-on-arrival.test.ts has the other).
+  const wall = PAGE.indexOf("{!wallAtTop && freeWall}");
   assert.ok(line !== -1 && wall !== -1 && line < wall, "the line isn't where the wall was");
   assert.match(PAGE.slice(line, wall), /t\("upload\.nowPaidGenerate", \{/);
   assert.match(PAGE, /setError\(null\);\s*setNowPaid\(null\);/, "Generate leaves the line up over the new pack");

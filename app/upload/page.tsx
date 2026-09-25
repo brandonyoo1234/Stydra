@@ -8,6 +8,7 @@ import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes, savePendingNotes } from "@/lib/pending-notes";
 import { upgradeStartedAt } from "@/lib/plan-refresh";
 import { checkoutDraftBox, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
+import { freeCapReached } from "@/lib/free-cap";
 import {
   carryFromArrival,
   carryOnFire,
@@ -616,6 +617,17 @@ function UploadForm() {
   // Only "free": Pro and Max have no finite pack quota, so the server can never
   // refuse a paid plan here — see PLAN_PACK_QUOTA in lib/plan.ts.
   const [quota, setQuota] = useState<"free" | null>(null);
+  /**
+   * Where the free wall stands: under the meter when the mount raised it, under
+   * the button when a press did.
+   *
+   * A student arriving at 3 of 3 has pressed nothing, and the press's place —
+   * below the notes box — is below the fold at 390×844, under the tab bar, with
+   * an empty box above it asking for the paste it will refuse. A press that
+   * raises the wall raises it where it was pressed (Generate always does: it
+   * clears the screen first). Only the arrival puts it at the top.
+   */
+  const [wallAtTop, setWallAtTop] = useState(false);
 
   /**
    * Put a sentence on the screen, and settle in the same act which box it goes
@@ -876,6 +888,11 @@ function UploadForm() {
     section.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   }, [streaming, flashcards.length]);
 
+  // The mount below runs once and answers later, after an auth read and a
+  // count; the sentence it may put up is in whatever language is chosen by
+  // then, not the one of the first render. Same mirror as voice-tutor's.
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
   useEffect(() => {
     // The form this arrival started on. Read when the subject is taken, which
     // waits on the auth read below: a student who changed it in the meantime
@@ -952,6 +969,15 @@ function UploadForm() {
       setUsage(allowance);
       setPlan(userPlan);
       if (backFromCheckout.current && isPaid(userPlan)) setNowPaid(paidPlanName(userPlan));
+      // Already at the cap: the wall is the first thing on the screen, not the
+      // answer to a Generate press after a lecture was pasted or a photo read
+      // for a pack the server was always going to refuse. The same sentence in
+      // the same box the press raises — and the press still checks for itself.
+      const capped = freeCapReached(userPlan, allowance);
+      if (capped !== null) {
+        setError(tRef.current("upload.errQuotaFree", { quota: capped }), "free");
+        setWallAtTop(true);
+      }
     }).catch(carry.lookupFailed);
     // Pre-fill sample notes when arriving from onboarding's "try a sample" path.
     try {
@@ -1037,7 +1063,7 @@ function UploadForm() {
       return;
     }
 
-    setError(null);
+    clearForNewInput();
     // A different file is a different answer: whatever the last one was missing
     // has nothing to say about this one.
     setCutShortAt(null);
@@ -1053,8 +1079,37 @@ function UploadForm() {
   // the first press is already sending.
   const extractFromFiles = useSingleFlight(runExtractFromFiles);
 
+  /**
+   * An extraction for a pack that can't be generated is refused before it
+   * starts, with the wall it would have met at Generate. Reading a photo or a
+   * deck is a model call of ours and a minute of a phone's upload; neither buys
+   * anything at 3 of 3. True when it refused.
+   */
+  function refuseAtCap(): boolean {
+    const capped = freeCapReached(plan, usage);
+    if (capped === null) return false;
+    // Already up (the arrival's, or an earlier press's): left where it stands.
+    // Moved, the top one would take its height out from above the button just
+    // pressed — 300px at 390 wide — and come back as a second `upgrade_shown`.
+    if (quota === "free") return true;
+    setError(t("upload.errQuotaFree", { quota: capped }), "free");
+    setWallAtTop(false);
+    return true;
+  }
+
+  /**
+   * A new input clears what the last one was told — except the free wall,
+   * which is about the month and not the input. At 3 of 3 a tap on "Photo or
+   * file" is no step closer to a pack, and a wall that went on the tap and came
+   * back on the next press read as the tab having got round it.
+   */
+  function clearForNewInput() {
+    if (quota !== "free") setError(null);
+  }
+
   async function runExtractFromFiles() {
     if (docFiles.length === 0) return;
+    if (refuseAtCap()) return;
     setExtracting(true);
     setError(null);
     setCutShortAt(null);
@@ -1113,6 +1168,7 @@ function UploadForm() {
 
   async function runExtractFromYoutube() {
     if (!youtubeUrl.trim()) return;
+    if (refuseAtCap()) return;
     setExtracting(true);
     setError(null);
     setThinExtract(false);
@@ -1199,6 +1255,7 @@ function UploadForm() {
     } else if (!notes.trim()) { setError(t("upload.errNoContent")); return; }
     setError(null);
     setNowPaid(null);
+    setWallAtTop(false);
 
     // Resolve the user from the session (reads local storage — the same
     // reliable source the API calls use). getUser() makes a network round-trip
@@ -1704,6 +1761,20 @@ function UploadForm() {
    */
   const asking = !saved && (studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0);
 
+  /**
+   * The free wall, written once and drawn in one of two places (`wallAtTop`).
+   * Still the only place `upgrade_shown` is fired from on this screen — the
+   * event counts how often the wall is reached, so moving the box must not
+   * move it.
+   */
+  const freeWall = error && quota ? (
+    <div className="mt-4 rounded-xl px-4 py-3"
+      style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+      <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
+      <UpgradePrompt kind={quota} userId={userId} email={userEmail} />
+    </div>
+  ) : null;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
@@ -1749,6 +1820,9 @@ function UploadForm() {
                     userId={userId} email={userEmail} />
                 </div>
               )}
+              {/* Arrived at the cap: the wall, before the box that asks for
+                  notes it would refuse. See `wallAtTop`. */}
+              {wallAtTop && freeWall}
             </div>
 
             {/* The pack is in this browser and nothing on this screen said so.
@@ -1831,7 +1905,7 @@ function UploadForm() {
                 { key: "pdf", label: t("uploads.tabFile") },
                 { key: "youtube", label: t("upload.tabYoutube") },
               ] as const).map((m) => (
-                <button key={m.key} onClick={() => { setMode(m.key); setError(null); }}
+                <button key={m.key} onClick={() => { setMode(m.key); clearForNewInput(); }}
                   className={`${mode === m.key ? "btn-glow" : "btn-ghost"} px-4 py-2 text-sm whitespace-nowrap`}>
                   {m.label}
                 </button>
@@ -1846,7 +1920,7 @@ function UploadForm() {
                 sentence to the same person and it works there. A button, not
                 a line of advice: it switches the tab itself. */}
             {mode === "text" && (
-              <button type="button" onClick={() => { setMode("pdf"); setError(null); }}
+              <button type="button" onClick={() => { setMode("pdf"); clearForNewInput(); }}
                 className="relative tap tap-tall -mt-3 mb-6 block text-left text-sm underline underline-offset-4"
                 style={{ color: S.primary }}>
                 {t("uploads.photoHint")}
@@ -1873,7 +1947,7 @@ function UploadForm() {
                 not `-mt-3`) and grows 8 up and 16 down; the page below it
                 moves the same 8px. */}
             {mode === "text" && !topicOpen && (
-              <button type="button" onClick={() => { setTopicOpen(true); setError(null); }}
+              <button type="button" onClick={() => { setTopicOpen(true); clearForNewInput(); }}
                 className="relative tap tap-tall-under -mt-1 mb-6 block text-left text-sm underline underline-offset-4"
                 style={{ color: S.primary }}>
                 {t("uploads.topicHint")}
@@ -1925,7 +1999,7 @@ function UploadForm() {
                 {/* Same row as the notes box's: stacked on phones, the way
                     back on the left and Generate on the right from `sm` up. */}
                 <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
-                  <button type="button" onClick={() => { setTopicOpen(false); setError(null); }}
+                  <button type="button" onClick={() => { setTopicOpen(false); clearForNewInput(); }}
                     className="relative tap self-start text-sm underline underline-offset-4 sm:self-auto"
                     style={{ color: S.primary }}>
                     {t("uploads.topicBack")}
@@ -2165,16 +2239,7 @@ function UploadForm() {
                 })}
               </p>
             )}
-            {error && quota && (
-              <div className="mt-4 rounded-xl px-4 py-3"
-                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
-                {/* Unchanged, and still the only place `upgrade_shown` is
-                    fired from on this screen — the event counts how often the
-                    wall is reached, so moving the box must not move it. */}
-                <UpgradePrompt kind={quota} userId={userId} email={userEmail} />
-              </div>
-            )}
+            {!wallAtTop && freeWall}
             {error && !quota && (
               <div className="mt-4 rounded-xl px-4 py-3"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
