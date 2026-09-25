@@ -52,10 +52,21 @@
  * told the browser lost the pack it is one tap from. An account holding a pack
  * the age rule says isn't theirs was told the same, while the cards sat in
  * this very browser. Only the third is the loss that sentence was written for.
+ *
+ * And one more way round in circles. The four-second fallback sent anyone who
+ * hadn't turned up to sign in, which counted a session it couldn't read as no
+ * session: /auth read it, found it, and sent them back here, where it couldn't
+ * be read again. Measured in Chrome posing as Instagram's browser, with the
+ * stored token unreadable on this page alone: four trips to /auth in 20
+ * seconds and 45 failed reads. The session read is judged the shell's way now
+ * (lib/shell-session.ts), lib/claim-gate.ts decides what the four seconds
+ * may do with the verdict, and a read that couldn't tell says so here, with a
+ * retry, instead of sending anyone anywhere.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -69,6 +80,9 @@ import {
 } from "@/lib/pending-pack";
 import { readProfile, saveProfile } from "@/lib/profile";
 import { landingFor, signInHref } from "@/lib/safe-path";
+import { authHint } from "@/lib/auth-hint";
+import { sessionVerdict } from "@/lib/shell-session";
+import { claimGate, type ClaimGateStep } from "@/lib/claim-gate";
 import { markRegistered, trackFirstPack } from "@/lib/first-pack";
 import { track } from "@/lib/pixel-boot";
 import {
@@ -92,13 +106,20 @@ export default function ClaimPage() {
   // A flag, not a message. The string is looked up at render so it follows the
   // locale, and so this component's effect never depends on `t`.
   const [failed, setFailed] = useState(false);
+  // The session read couldn't tell whether anyone is signed in. Not "out":
+  // /auth would find the session and send them straight back.
+  const [unchecked, setUnchecked] = useState(false);
+  // The session read, kept where the retry on the "couldn't check" card can
+  // start it again without re-running the effect that owns the timer.
+  const ask = useRef<() => void>(() => {});
   // Claiming inserts a row, so it must never run twice (auth events can fire
   // more than once during the OAuth exchange).
   const claiming = useRef(false);
-  // Whether anyone turned up at all, which is the only question the four-second
-  // fallback below is entitled to ask. It used to ask `claiming`, and those are
-  // not the same question: `claiming` comes back down on a failed insert, on
-  // purpose, so the retry button can work. So a failure inside four seconds —
+  // Whether anyone turned up at all, which lib/claim-gate.ts asks before the
+  // four-second fallback below may send anyone to sign in. It used to ask
+  // `claiming`, and those are not the same question: `claiming` comes back
+  // down on a failed insert, on purpose, so the retry button can work. So a
+  // failure inside four seconds —
   // an offline phone, a policy refusal, anything fast — read as "nobody is
   // here", and a student who was signed in got sent to sign in: the retry
   // wiped off the screen, and /auth seeing their session and replacing straight
@@ -377,37 +398,58 @@ export default function ClaimPage() {
   );
 
   useEffect(() => {
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (data.session?.user) {
-          arrivedWith.current = data.session.user.user_metadata;
-          arrivedEmail.current = data.session.user.email ?? undefined;
-          void claim(data.session.user.id, data.session.user.created_at);
-        }
-      })
-      .catch((e) => {
-        // The timeout below is the backstop: no session read, no claim, and
-        // after four seconds they are sent to sign in.
-        console.error("[claim] session lookup failed:", e);
-      });
+    let gone = false;
+    const gate = claimGate(() => arrived.current);
+    const act = (step: ClaimGateStep) => {
+      if (step === "sign-in") router.replace(signInHref("/claim"));
+      else if (step === "unchecked") setUnchecked(true);
+    };
+    const arrive = (user: User) => {
+      setUnchecked(false);
+      arrivedWith.current = user.user_metadata;
+      arrivedEmail.current = user.email ?? undefined;
+      void claim(user.id, user.created_at);
+    };
+    const read = () => {
+      // The stored token on both sides of the read, as the shell reads it: a
+      // read that threw or failed without an answer is "don't know", unless
+      // the SDK deleted the session while it failed.
+      const before = authHint();
+      supabase.auth
+        .getSession()
+        .then(
+          ({ data, error }) => {
+            const user = data.session?.user ?? null;
+            return { verdict: sessionVerdict({ hasUser: user !== null, error }, before, authHint()), user, error };
+          },
+          (error: unknown) => ({ verdict: sessionVerdict(null, before, authHint()), user: null, error }),
+        )
+        .then(({ verdict, user, error }) => {
+          if (gone) return;
+          if (verdict === "in" && user) {
+            arrive(user);
+            return;
+          }
+          if (verdict === null) console.error("[claim] couldn't check the session:", error);
+          act(gate.answered(verdict));
+        });
+    };
+    ask.current = read;
+    read();
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        arrivedWith.current = session.user.user_metadata;
-        arrivedEmail.current = session.user.email ?? undefined;
-        void claim(session.user.id, session.user.created_at);
-      }
+      if (session?.user) arrive(session.user);
     });
 
-    // If no session materialises, the visitor needs to sign in first. Only
-    // that: a session that turned up and then couldn't save is a different
-    // screen, with a retry on it, and this must not take it away.
-    const timeout = setTimeout(() => {
-      if (!arrived.current) router.replace(signInHref("/claim"));
-    }, 4000);
+    // A visitor with no session needs to sign in first, but not before the
+    // OAuth exchange has had its four seconds to land one. Only that: a read
+    // that couldn't tell is the card above, and a session that turned up and
+    // then couldn't save is a different screen, with a retry on it, which this
+    // must not take away.
+    const timeout = setTimeout(() => act(gate.graceOver()), 4000);
 
     return () => {
+      gone = true;
       clearTimeout(timeout);
       sub.subscription.unsubscribe();
     };
@@ -466,6 +508,25 @@ export default function ClaimPage() {
               className="btn-ghost px-5 py-2.5 text-sm"
             >
               {t("growth.claim.buildInstead")}
+            </button>
+          </div>
+        </div>
+      ) : unchecked ? (
+        // Nothing is known, so nothing is claimed and nobody is sent to sign
+        // in. The retry asks the same question again.
+        <div role="alert">
+          <h1 className="mt-6 font-display text-2xl sm:text-3xl font-bold">
+            {t("growth.claim.uncheckedHeading")}
+          </h1>
+          <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+            {t("growth.claim.unchecked")}
+          </p>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <button
+              onClick={() => { setUnchecked(false); ask.current(); }}
+              className="btn-glow px-5 py-2.5 text-sm"
+            >
+              {t("common.retry")}
             </button>
           </div>
         </div>

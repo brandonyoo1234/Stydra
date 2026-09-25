@@ -1569,6 +1569,8 @@ const fr: Dictionary = {
       failed: "Nous n’avons pas pu enregistrer ce pack.",
       failedHeading: "L’enregistrement a échoué",
       buildInstead: "Créer un nouveau pack",
+      uncheckedHeading: "Nous n’avons pas pu vérifier votre session",
+      unchecked: "C’est souvent une connexion Internet coupée. Vérifiez-la, puis réessayez.",
     },
     pending: {
       heading: "Votre pack de la démo est toujours là",

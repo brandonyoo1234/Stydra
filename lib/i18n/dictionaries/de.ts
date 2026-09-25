@@ -1568,6 +1568,8 @@ const de: Dictionary = {
       failed: "Wir konnten dieses Paket nicht speichern.",
       failedHeading: "Das wurde nicht gespeichert",
       buildInstead: "Neues Paket erstellen",
+      uncheckedHeading: "Wir konnten deine Anmeldung nicht prüfen",
+      unchecked: "Meist ist die Verbindung kurz abgebrochen. Prüf sie und versuch es noch einmal.",
     },
     pending: {
       heading: "Dein Paket aus der Demo ist noch da",

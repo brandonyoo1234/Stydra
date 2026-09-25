@@ -1566,6 +1566,8 @@ const es: Dictionary = {
       failed: "No pudimos guardar ese pack.",
       failedHeading: "No se guardó",
       buildInstead: "Crear un pack nuevo",
+      uncheckedHeading: "No pudimos comprobar tu sesión",
+      unchecked: "Suele ser una conexión que se cortó. Revísala y vuelve a intentarlo.",
     },
     pending: {
       heading: "Tu pack de la demo sigue aquí",

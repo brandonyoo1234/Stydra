@@ -1506,6 +1506,8 @@ const ja: Dictionary = {
       failed: "そのパックを保存できませんでした。",
       failedHeading: "保存できませんでした",
       buildInstead: "新しいパックを作る",
+      uncheckedHeading: "ログイン状態を確認できませんでした",
+      unchecked: "多くの場合、接続が一時的に切れたことが原因です。接続を確認して、もう一度お試しください。",
     },
     pending: {
       heading: "デモで作ったパックがまだ残っています",

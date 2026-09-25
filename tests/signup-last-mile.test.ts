@@ -172,7 +172,9 @@ function failureCard(): string {
   const code = withoutComments(claim);
   const at = code.indexOf("{failed ? (");
   assert.ok(at > 0, "the failure card moved");
-  const end = code.indexOf(") : (", at);
+  // To the next branch, whichever it is: the card for a session read that
+  // couldn't tell (w22) sits between this one and the wait.
+  const end = code.indexOf(") : ", at);
   assert.ok(end > at, "the failure card is no longer a branch");
   return code.slice(at, end);
 }
@@ -260,17 +262,26 @@ test("the claim still cannot run twice", () => {
 
 // ── The fallback that must not take the retry away ─────────────────────────
 
-/** The `if (…)` the four-second fallback navigates behind, and what it reads. */
+/**
+ * The ref the four-second fallback asks before it sends anyone to sign in.
+ *
+ * PREMISE CHANGED (w22): the fallback no longer holds the `if` itself. It asks
+ * lib/claim-gate.ts, which reads the ref it was built with at the moment it
+ * decides (tests/claim-gate.test.ts walks that decision through time), so the
+ * ref is found where the gate is built, and the fallback has to be asking the
+ * gate rather than navigating on its own.
+ */
 function fallbackGuard(): string {
   const code = withoutComments(claim);
   const at = code.indexOf("setTimeout(");
   assert.ok(at > 0, "the fallback for a visitor with no session is gone");
   const body = code.slice(at, closeParen(code, code.indexOf("(", at)));
-  const guard = /if\s*\(\s*!\s*([A-Za-z_$][\w$]*)\.current\s*\)/.exec(body);
+  assert.match(body, /gate\.graceOver\(\)/, `the fallback decides without the gate:\n${body.slice(0, 200)}`);
+  assert.doesNotMatch(body, /router\./, "the fallback navigates on its own again");
+  const guard = /claimGate\(\s*\(\)\s*=>\s*([A-Za-z_$][\w$]*)\.current\s*\)/.exec(code);
   assert.ok(
     guard,
-    "the fallback sends the visitor to sign in without asking whether one turned " +
-    `up:\n${body.slice(0, 200)}`,
+    "the gate sends the visitor to sign in without asking whether one turned up",
   );
   return guard[1];
 }

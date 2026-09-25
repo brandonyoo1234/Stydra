@@ -1655,6 +1655,8 @@ const ko: Dictionary = {
       failed: "그 팩을 저장하지 못했습니다.",
       failedHeading: "저장되지 않았습니다",
       buildInstead: "새 팩 만들기",
+      uncheckedHeading: "로그인 상태를 확인하지 못했습니다",
+      unchecked: "대개 연결이 잠시 끊겨서 그렇습니다. 연결을 확인한 뒤 다시 시도해 주세요.",
     },
     pending: {
       heading: "데모에서 만든 팩이 아직 여기 있습니다",

@@ -2113,6 +2113,11 @@ const en = {
       failed: "We couldn’t save that pack.",
       failedHeading: "That didn’t save",
       buildInstead: "Build a new pack",
+      // The session read on /claim couldn't tell whether anyone is signed in —
+      // a storage or network failure, not a missing session — so nobody is sent
+      // to sign in and the page offers to ask again (lib/claim-gate.ts).
+      uncheckedHeading: "We couldn’t check your sign-in",
+      unchecked: "That’s usually a dropped connection. Check yours, then try again.",
     },
     pending: {
       heading: "Your demo pack is still here",

@@ -1566,6 +1566,8 @@ const pt: Dictionary = {
       failed: "Não conseguimos salvar esse pacote.",
       failedHeading: "Não foi salvo",
       buildInstead: "Criar um pacote novo",
+      uncheckedHeading: "Não conseguimos verificar sua sessão",
+      unchecked: "Geralmente é uma conexão que caiu. Verifique a sua e tente de novo.",
     },
     pending: {
       heading: "Seu pacote da demonstração ainda está aqui",

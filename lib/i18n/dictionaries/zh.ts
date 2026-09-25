@@ -1504,6 +1504,8 @@ const zh: Dictionary = {
       failed: "我们没能保存这个学习包。",
       failedHeading: "没有保存成功",
       buildInstead: "新建一个学习包",
+      uncheckedHeading: "我们没能确认你的登录状态",
+      unchecked: "通常是网络断了。检查一下网络，然后再试一次。",
     },
     pending: {
       heading: "你在体验版里做的学习包还在",

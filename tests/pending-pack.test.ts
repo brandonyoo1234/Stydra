@@ -362,8 +362,11 @@ test("/claim asks whose the pack is, and asks it again for the retry", () => {
   const claim = withoutComments(src("app/claim/page.tsx"));
   assert.match(claim, /readPendingPack\(accountCreated\)/,
     "/claim inserts the pack in this browser without asking whose it is");
-  assert.match(claim, /claim\(data\.session\.user\.id, data\.session\.user\.created_at\)/);
-  assert.match(claim, /claim\(session\.user\.id, session\.user\.created_at\)/);
+  // The session read and the auth event both hand the user to one `arrive`
+  // (w22), which is what claims.
+  assert.match(claim, /claim\(user\.id, user\.created_at\)/);
+  assert.match(claim, /arrive\(user\)/, "the session read no longer claims with the whole user");
+  assert.match(claim, /arrive\(session\.user\)/, "the auth event no longer claims with the whole user");
   assert.match(claim, /claim\(who\.id, who\.created\)/, "the retry lost the date it judged on");
 });
 
