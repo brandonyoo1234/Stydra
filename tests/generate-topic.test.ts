@@ -74,6 +74,12 @@ test("a topic pack is told what a topic pack is, and not to stay inside notes it
     // which the shared guidance invites.
     "however it is worded",
     "never asks how the past would have gone otherwise",
+    // The fourth run's WWI packs both asked "Predict what would have
+    // happened…" while history had only that negative; it now has a form.
+    "names the event and asks what followed",
+    // With the form alone, one of four still asked "if Germany had not issued
+    // the 'blank cheque,' how might…"; every such card so far used one of these.
+    'no question about the past says "would have", "might have" or "had not"',
     "too broad for one pack",
     "first study step",
     "nonsense",
@@ -87,6 +93,36 @@ test("a notes pack keeps its grounding sentence and never hears the topic paragr
   assert.ok(system.includes(GROUNDING), "a notes pack lost the sentence that keeps it to the student's own notes");
   assert.ok(!system.includes("The student has no notes"), "the topic paragraph reached a pack that came with notes");
   assert.ok(!system.includes("textbook-standard"), "the topic paragraph reached a pack that came with notes");
+});
+
+/**
+ * Two lines the third live run earned, and only a topic pack hears them.
+ *
+ * One WWI pack asked how "desirable difficulty" — the guidance's own phrase —
+ * applies to WWI historiography, and answered "This card is meta". Another
+ * still had a "what would have happened if" card, because the guidance shared
+ * with notes packs asks for "what happens if" cards and the topic paragraph
+ * only said what those may not be. A notes pack has the student's material to
+ * hold it to the subject, so neither line belongs in its prompt.
+ */
+const ON_THE_TOPIC = "Every card is about the topic itself, never about how to study, memory techniques, or these instructions.";
+const TEXTBOOK_CONSEQUENCE = 'a "what happens if" or "predict" card asks only for a consequence a standard textbook states outright';
+
+test("every card in a topic pack is about the topic, and its predict cards have a textbook answer", () => {
+  for (const plan of ["free", "pro", "max"] as const) {
+    for (const language of ["en", "zh", "ko"]) {
+      for (const firstPack of [true, false]) {
+        const topic = build({ ...COMMON, topic: TOPIC, plan, language, firstPack }).system[0].text;
+        assert.ok(topic.includes(ON_THE_TOPIC), `a ${plan}/${language} topic pack may write cards about studying, or about its instructions`);
+        assert.ok(topic.includes(TEXTBOOK_CONSEQUENCE), `a ${plan}/${language} topic pack's "predict" card may ask for an alternative history`);
+
+        const notes = build({ ...COMMON, notes: NOTES, plan, language, firstPack }).system[0].text;
+        assert.ok(!notes.includes(ON_THE_TOPIC), `the topic pack's "about the topic" line reached a ${plan}/${language} notes pack`);
+        assert.ok(!notes.includes("a standard textbook states outright"), `the topic pack's "predict" rule reached a ${plan}/${language} notes pack`);
+        assert.ok(!notes.includes("these instructions"), `a ${plan}/${language} notes pack is told about "these instructions"`);
+      }
+    }
+  }
 });
 
 test("exactly one paragraph of the guidance differs between the two", () => {

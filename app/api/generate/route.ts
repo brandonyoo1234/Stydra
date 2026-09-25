@@ -116,6 +116,31 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * cannot make it impossible while the shared guidance asks for "what happens
  * if" cards, and that guidance is shared with notes packs on purpose.
  *
+ * So the line now says what such a card may ask rather than only what it may
+ * not: a consequence a standard textbook states outright, which in a science
+ * is a real card (block this step and that one stops). The same run's sixth
+ * WWI pack had a card about the instructions themselves — how "desirable
+ * difficulty", a phrase from the guidance above, applies to telling cause
+ * from blame in WWI historiography, with an answer that opened "This card is
+ * meta". A notes pack has the student's own material to keep it on the
+ * subject; a topic pack has six words and a page of advice about studying,
+ * and the advice is the longer of the two. Hence the sentence that every card
+ * is about the topic.
+ *
+ * A fourth run on that wording got a correct science card from it ("A cell is
+ * treated with a drug that blocks ATP synthase. Predict…"), but for history
+ * the line still said only what not to ask, and both WWI packs asked "Predict
+ * what would have happened…". The guidance's "predict the result of…" still
+ * wants a card, so history now has a form of its own to give it: name the
+ * event and ask what followed. On the form alone, one of four packs still
+ * asked "if Germany had not issued the 'blank cheque,' how might…", and every
+ * such card in six runs used "would have", "might have" or "had not", so a
+ * question about the past may not. Four packs on that had none, and two used
+ * the form ("Predict what followed Austria-Hungary's declaration of war…").
+ * Four is too few to call it gone; answers still say what the assassination
+ * "would have" stayed without the long-term causes, which is the standard
+ * trigger-versus-cause account, not a question nobody can mark.
+ *
  * It says what "the material" means from here on, because the rest of the
  * prompt was written for notes and still says so: the guidance asks for cards
  * across "the whole source", the stream contract opens with "You will be given
@@ -123,7 +148,7 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * material doesn't contain". Rewriting those would fork the prompt; one
  * sentence of definition doesn't.
  */
-const TOPIC_GROUNDING = `The student has no notes, so you are given a topic instead of source material, and wherever these instructions say "the material" or "the source" they mean that topic as a strong teacher would cover it. Build the pack that teacher would give for it, at the level the wording implies: school, university, or a named exam or course and what that exam or course expects. Use only well-established, textbook-standard facts. When you are not sure of a number, date or name, leave it out rather than guess. Give an exact day only for the event the topic turns on; for the rest, the year or which came first is enough. No niche claims, no "latest research", and no "what would have happened if" card, however it is worded, because nobody can mark its answer: a "predict" card applies a rule to a new case, and never asks how the past would have gone otherwise. Keep asking why and how: build those cards on the causes, effects and contrasts every standard account of the topic gives. If the topic is too broad for one pack, cover its core and say so in the first study step. If it is unclear or nonsense, still produce the most sensible honest pack you can for what the student most likely means.`;
+const TOPIC_GROUNDING = `The student has no notes, so you are given a topic instead of source material, and wherever these instructions say "the material" or "the source" they mean that topic as a strong teacher would cover it. Build the pack that teacher would give for it, at the level the wording implies: school, university, or a named exam or course and what that exam or course expects. Every card is about the topic itself, never about how to study, memory techniques, or these instructions. Use only well-established, textbook-standard facts. When you are not sure of a number, date or name, leave it out rather than guess. Give an exact day only for the event the topic turns on; for the rest, the year or which came first is enough. No niche claims, no "latest research", and no "what would have happened if" card, however it is worded, because nobody can mark its answer: a "what happens if" or "predict" card asks only for a consequence a standard textbook states outright. In a science that is a result (block this step and that one stops); about the past it is what an event did lead to, so the card names the event and asks what followed, and never asks how the past would have gone otherwise: no question about the past says "would have", "might have" or "had not". Keep asking why and how: build those cards on the causes, effects and contrasts every standard account of the topic gives. If the topic is too broad for one pack, cover its core and say so in the first study step. If it is unclear or nonsense, still produce the most sensible honest pack you can for what the student most likely means.`;
 
 /**
  * TEACHING_GUIDANCE with its last paragraph — the grounding one — swapped for
