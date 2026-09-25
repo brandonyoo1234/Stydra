@@ -72,6 +72,8 @@ unset, so the webhook finds the plan by the words "Pro"/"Max" in the variant
 name. That way the webhook keeps resolving them and no existing subscription
 changes plan.
 
+**Still not done, verified 2026-09-25 ~15:20 UTC:** the public checkout page charges $7.99 (Pro) and $24.99 (Max) and describes Pro as "10 packs per month, 25 flashcards per pack…", while the site, since w23, says "Pro has no pack limit" at the wall, the nudge and the home banner.
+
 **Why the number moved.** `.claude/million/w5/ECONOMICS.md` is the long version;
 the short one is a single sentence from it: *at $7.99 a subscriber can carry at
 most about $21 of acquisition cost, and Meta has so far cost $46 to produce a

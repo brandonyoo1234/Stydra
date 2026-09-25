@@ -5764,3 +5764,258 @@ Sessions 27–31 and this wave; nothing listed is already fixed. There is no P0.
      TOKEN_REFRESHED, the /quiz and SharePackView logos;
    - the rest of the sample-only surfaces, `TOPIC_TRUE_IN_STEPS` at a larger
      n, the CJK quiz tell, Sonnet 5's second try, and /try's Sinhala latency.
+
+## Session 33 — w23, a pack "+ New pack" can't shrink, cards on screen while they stream, a wall that comes down when you pay, a way back above the fold, and "Pro has no pack limit"
+
+Gate at `3f337f2`: tsc 0 · eslint silent · **5935 pass / 0 fail** · build
+84/84 (✓ Compiled in 13.8 s). That is 93 more than Session 32's 5842. All
+26 commits from three branches landed. Two cherry-picks conflicted:
+1548954 (all ten dictionaries and HANDOFF) and 52e1b26 (HANDOFF only). Both
+sides' keys were kept. HANDOFF-CONVERSION.md now reads **1,568/1,568**, which
+matches en.ts (upload +5, money +2). `tests/generate-notes-body.test.ts`
+passes unchanged.
+
+**Deploy.** `2a067ba..3f337f2` was pushed at about 18:21 UTC on 2026-09-25.
+Vercel built `dpl_CEcSGnc1xnKumJWPSda48TXt1gW6` (stydra-5m3sbfh8t), created
+18:22:05 UTC. It went Ready in about 1 minute with no next/font retry. The
+live /upload chunk `2rnwx67mmjmkb.js` carries three strings that do not
+exist at `2a067ba`: "Pro has no pack limit", "to build this pack" and
+"Keep these".
+
+**Every before/after read of w23 starts from about 18:23 UTC on 2026-09-25.**
+
+One loop, `wf_594dff5f-2fc`, ran three implementers in worktrees (upload,
+study-return, money-copy), each with a reviewer. Upload's reviewer blocked it
+twice, and a fix agent then fixed both in one commit. One integrator
+followed. Evidence is under `scratchpad/w23/{upload,study-return,money-copy,integrate}/`
+in session 702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### What shipped in w23, and why
+
+The numbers in brackets are Session 32's audit numbers.
+
+**P1s, before → after**
+
+1. **[#1] "+ New pack" can no longer destroy the pack it bills**
+   (4513df6, debd1f2).
+   - The button is off screen while a pack streams, and autosave writes
+     nothing while streaming.
+   - An abandoned run is counted once and keeps its lecture.
+   - Before: the stored row was PATCHed to 0 steps / 8 concepts / 25 cards,
+     and the topic was lost.
+   - After (integration render): the button is absent mid-stream and back at
+     the end. There is one insert at 5/8/25 and 0 PATCHes.
+2. **[#2] The wall comes down once the student has paid, and their notes
+   survive the checkout** (4257939, 4b9c256).
+   - Before: the plan read Pro, but the amber wall and "Free packs 3/3" stayed
+     up with a live $13.99 button. A fresh return had 0 characters of notes.
+   - After, on the same page: no buy button, the Pro line "You're on Pro —
+     press “Generate study pack”…", and notes 261.
+   - After, on a fresh return with the webhook 2.5 s late and the count read
+     503 twice: buy buttons 0 at 1 s, 5 s and 33 s, the Pro line by 33 s, and
+     the notes (162) back in the notes box.
+   - The draft lives in `lib/checkout-draft.ts`: it is per account
+     (`scopedKey`), kept in sessionStorage in this tab only, removed when
+     read, and kept at most an hour.
+3. **[#3] The first flashcard comes on screen while it streams, unless the
+   student has scrolled** (8fb30af).
+   - Before: the first card was in the DOM at t+40 s but never in view, with
+     the heading at y≈2100 and scrollY 0. Nothing moved until "Start
+     studying" at t+72 s.
+   - After: the card is in view at **t+40.5 s** (scrollY 1604 → 1632), with
+     the banner reading "Choosing what to cover…".
+   - A hand scroll at t+10 s holds the page (branch render).
+4. **[#4] The sample's way to a pack of their own comes first on every
+   summary, Paused included** (4f98a49).
+   - Before: y994 at en390 (y1165 at si320), and none on Paused.
+   - After: Paused at en390 **y552–591**.
+   - The sample has no exam or calendar rows.
+5. **[#5] In Instagram, the way back sits under the next-review date instead
+   of the calendar links** (82b68ab).
+   - Copy link moved from y901–945 to y608–652 at en390, and from y1052 to
+     y688 at en320 (branch and reviewer).
+   - This one was not re-rendered at integration.
+6. **[#6] On day 2 in Instagram, Start review is on the first screen**
+   (dfd1764).
+   - Before: y820–859 at en390.
+   - After (merged): **y490–528**. That is 16 px lower than on the branch
+     (474–512), because the merged Free banner's Pro line is 104 px tall
+     instead of 88. It is still 316 px above the fold.
+7. **[#7] "Pro has no pack limit" is said plainly** (9c35fee) at the wall,
+   on the 2/3 line, in the nudge and in the banner, in all ten locales.
+   - Before: "Pro builds more flashcards from the same notes, and doesn't
+     count packs".
+   - After, en: "…Pro has no pack limit — build this one now."
+   - After, si: "Pro හි පැකේජ සීමාවක් නැත".
+   - After, ko: "Pro는 팩 개수 제한이 없습니다".
+   - The wall links to "What Pro includes".
+8. **[#8] The home Free banner names Pro** (d22a332). "Unlimited AI tutor
+   replies…" became "Pro has no pack limit and adds more flashcards…".
+
+**P2s, 12 done, 1 investigated**
+
+- **Done:**
+  - #10: the free wall shows on arrival at 3/3, and no photo or deck is
+    extracted for a pack the server will refuse (ed36467).
+  - #11: a card skipped with Next comes back, and the summary opens at 10/10
+    (45cc995).
+  - #12: reminder email links carry `lang=` (1d32fe8).
+  - #13: "Keep these N cards" replaces "Retry save" (00d0762).
+  - #14: the /review completion screen has a way back (a0d4d99).
+  - #16: a topic run's banner reads "Choosing what to cover…" (09e82f1).
+  - #17: the timeout message no longer says "smaller file" (41a39d4,
+    7d0602d).
+  - #18: settings in Instagram reads "Needs Safari or Chrome", and the switch
+    has a 53×63 hit area (11d3e56).
+  - #19: the study controls and the × answer a 44px tap, and key hints show
+    only with a fine pointer (a8fde1f).
+  - #20: the pay-path buttons answer 44px or more (7f4f3cf, e246103,
+    daf2d33). The wall button is 256×48 and the 2/3 link 258×48 at 390 and
+    320.
+  - #21: every checkout on the free home quotes the first month (7f4f3cf).
+  - #23: Sinhala uses one word each for upgrade, tutor and pack (8e6d8d8,
+    3f337f2).
+- **Partly done:** #22, one cancel label (15c2b22). The buttons and the trust
+  line now say "Manage billing", but the copy still says "customer portal"
+  and "billing portal".
+- **Investigated, no code:** #15, the after-purchase screen. A hosted
+  `checkout/buy` link cannot carry a redirect; only an API-created checkout
+  can. That makes it owner item 8c.
+
+### Checked, and not checked
+
+- **One render of the merged tree.**
+  - Setup: dev on :3230 from an empty `.next/dev`, harness copies in
+    `scratchpad/w23/integrate/` with their own Chrome profiles, and an
+    Instagram UA at 390×844, en.
+  - The dev server was restarted once, with
+    `NEXT_PUBLIC_UPGRADE_NUDGE_AT=2` to match production. Without it, the 2/3
+    line does not draw. That is an environment difference, not a regression.
+  - Leaks: `nonLocalNotInterceptedByFetch` = 0 on every run. There were 0
+    generate calls that left the browser, 0 Supabase writes, and 0 other
+    hosts aborted.
+  - Screenshots: 2 (`m3_upload_after_paying_en390.png` and
+    `paused_en390.png`).
+  - The server was stopped afterwards, and no Chrome was left running.
+- **What the render covered:** P1s #1, #2, #3, #4, #6 and #7, plus the
+  en/si/ko wall text.
+- **Not re-rendered at integration:**
+  - #5 and #8;
+  - settings;
+  - /review;
+  - the Next-skip path;
+  - the 320 widths;
+  - production.
+- **Live:**
+  - `/api/health/ai` → `{"ok":true}`;
+  - HEAD /upload and /dashboard → 200 (`PRERENDER`, icn1);
+  - HEAD /pack → 404, as it was before this wave: there is no index route,
+    only `/pack/[id]`, and `/pack/1` → 200;
+  - `npm run indexnow` exit 0, "IndexNow 200: submitted 23 URLs";
+  - `/api/generate` and `/api/try` were not called.
+
+### Review outcomes
+
+- **upload: NOT SHIPPABLE, then fixed and landed.** The reviewer found two
+  blocking defects:
+  1. The checkout stash wrote a signed-in student's notes to the device key
+     `stydra-pending-notes`. /try restores that key to any signed-out visitor,
+     and the reviewer reproduced a signed-out /try pre-filled with 162
+     characters.
+  2. On a fresh return, `usePlanRefresh` counted null → free as a plan move
+     and stopped polling, so a paid student saw the buy button again at
+     +33 s.
+
+  Both were fixed in 6bc348d → 4b9c256, with before and after reproductions
+  (/try box 0; buy buttons 0 at 1/5/33 s). All 10 mutants were killed. The
+  integration render repeats the second reproduction.
+- **study-return: SHIPPABLE**, with 13 reviewer mutants killed.
+- **money-copy: SHIP.** Of the reviewer's 8 mutants, one survived: RD, the
+  ja banner claiming Max-only audio recaps. The banner test checks the plan
+  tables, not each locale's feature list. All ten current banners are true.
+
+### Caveats
+
+- **"No pack limit" is not quite true.** Pro has a hidden fair-use ceiling
+  (`FAIR_USE_HEADROOM.pro` 3 × 10 = 30 generates a month). A Pro student who
+  reaches it gets a refusal that contradicts four strings. This predates w23,
+  and the old copy said "Unlimited".
+- **`upgrade_shown` now also fires on arrival at 3/3**, not only on a
+  Generate press, so its count rises with no change in behaviour.
+- **Fold positions are harness-only.** The bridge, Copy link and Start review
+  have source-scan tests, so a margin change can push them below the fold and
+  still pass `npm test`.
+- **Sizes still under 44px:**
+  - the /upload "not saved" panel buttons, 28 px;
+  - the home banner's buy button, 36 hit;
+  - "Maybe later", about 32;
+  - CheckoutTrust's Terms and Privacy links, 15 px, in two fragments at 320.
+- **Language and wording:**
+  - push reminder links carry no `lang=`, and en is deliberately left off;
+  - every changed Sinhala string needs a Sinhala reader (the list is
+    `money-copy/si-changes.txt`);
+  - pt `proF3` uses its minority pack word.
+- **Restoring a draft:**
+  - a file-validation error at 3/3 still replaces the amber wall with the red
+    box;
+  - the arrival check uses the count read at mount, and the server still
+    decides;
+  - the draft is stashed only from /upload's own buy links, not via /upgrade.
+
+### First-ten-minutes audit, what is still open (ranked)
+
+1. **#9: the Lemon Squeezy store contradicts the site**, and now more loudly
+   (owner). Checkout says "10 packs per month". The app now says "no pack
+   limit" in four places.
+2. **Pro's 30-a-month ceiling against "no pack limit"** (new, from review).
+   Either lift it in the copy or raise it in `lib/plan.ts`.
+3. **#15: nowhere to land after paying** (owner item 8c). Then comes a
+   one-time `?upgraded=1` line in code.
+4. **The rest of #20:**
+   - the home banner's buy button;
+   - CheckoutTrust's links;
+   - "Maybe later";
+   - the "not saved" panel buttons.
+5. **The rest of #22:** "customer portal" and "billing portal".
+6. **The rest of #12:** push links carry no `lang=`.
+
+### Still open
+
+**Owner items** (none done this session)
+
+1. **The Lemon Squeezy store still charges $7.99 for Pro and $24.99 for Max,
+   and describes Pro as "10 packs per month, 25 flashcards per pack…".** This
+   was read directly from the public checkout page at about 15:20 UTC on
+   2026-09-25. The site quotes $19.99/$39.99 and unlimited packs.
+   - This is OWNER-DO-THIS item 2: set the prices and descriptions, and keep
+     the variant names.
+   - Item 8c: set the confirmation button's URL to `https://stydra.xyz/`.
+2. **Anthropic auto-reload and a separate dev key with a spend cap.**
+3. **Reminder deliverability** needs three things:
+   - a full-access Resend key;
+   - Google Postmaster Tools;
+   - a sending subdomain with a warm-up.
+4. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and item 1's `public_profiles` billing-link leak.
+5. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+6. **AD4 → `/try`.**
+7. **GitHub email for failed Actions runs.**
+
+### Next candidates
+
+1. **Watch from about 18:23 UTC.** Read-only SQL with hashed ids. Look at a
+   first own pack after the sample, day-2 returns, and upload
+   `upgrade_shown` against checkout opens (arrivals now count).
+2. **Make "no pack limit" true.** Either the Pro ceiling or the copy, one
+   constant.
+3. **The rest of the pay path at 44px, and the portal name.** Both are
+   small, and in files w23 did not own.
+4. **Push links with `lang=`**, and the /claim sign-in link for a
+   signed-out visitor whose storage throws.
+5. **Fold tests that measure.** Move the bridge, Copy link and Start review
+   checks from the harness into something `npm test` runs.
+6. **Carried forward:**
+   - topic accuracy: stop retrying without a new idea (Session 32);
+   - the one-idea rule in `/api/generate`;
+   - the refresh 429;
+   - the /quiz and SharePackView logos.
