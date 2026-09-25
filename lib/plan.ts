@@ -161,8 +161,11 @@ export const FIRST_PACK_TERMS =
 /**
  * Packs a month. Counted from api_usage (generations), NOT from current pack
  * count — so deleting packs can't reset it. `Infinity` here does not mean no
- * ceiling: Pro and Max are bounded by the fair-use caps instead, which are
- * FAIR_USE_HEADROOM below applied to lib/rate-limit.ts's per-route base.
+ * ceiling: Pro and Max are bounded by the fair-use caps instead. For packs
+ * those are set by hand in lib/rate-limit.ts (`LIMITS.generate.paidPerMonth`,
+ * 70 and 150) rather than scaled by FAIR_USE_HEADROOM below, because the
+ * scaled 30 was low enough that a real student could reach it while being told
+ * "no pack limit". tests/fair-use-vs-plan.test.ts keeps Pro at two a day.
  */
 export const PLAN_PACK_QUOTA: Record<string, number> = {
   free: 3,
@@ -608,9 +611,11 @@ export const PLAN_CONTRACT: readonly {
  * The plans a fair-use ceiling can refuse.
  *
  * `lib/rate-limit.ts`'s `fairUseCap` is `perMonth × FAIR_USE_HEADROOM[plan]`,
- * and every route's `perMonth` is a finite number, so a plan with finite
- * headroom has a finite hidden ceiling on every metered route and can be shown
- * the `rate_month` refusal — "you've reached this month's fair-use limit".
+ * or a route's own `paidPerMonth` for that plan where it sets one (packs and
+ * YouTube do). Every route's `perMonth` and every override is a finite number,
+ * so a plan with finite headroom has a finite hidden ceiling on every metered
+ * route and can be shown the `rate_month` refusal — "you've reached this
+ * month's fair-use limit".
  * Free's headroom is 1, which makes the free ceiling and the free fair-use cap
  * the same number: the very first refusal a free student ever sees is a
  * fair-use one. A contract that scopes the clause to a subset of these is

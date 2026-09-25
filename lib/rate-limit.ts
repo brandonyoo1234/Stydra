@@ -111,12 +111,30 @@ type Limit = {
 // Numbers tuned conservatively for free-tier budgets — bump them up once
 // revenue justifies paid Anthropic/ElevenLabs plans.
 export const LIMITS: Record<RouteName, Limit> = {
-  // Study packs (Sonnet 4.6, core feature). Up to 80k characters in and 8000
-  // tokens out is about $0.19 a pack in English, so the scaled ceilings (Pro
-  // 30, Max 80) keep a subscriber who hits theirs under what their first,
-  // discounted month pays. Free is bounded by its 3-pack quota; this is how
-  // many voided attempts it can spend on top. tests/fair-use-vs-plan.test.ts.
-  generate: { perMinute: 4, perMonth: 10 },
+  // Study packs (Sonnet 4.6, the core feature). Free is bounded by its 3-pack
+  // quota; its 10 here is how many voided attempts it can spend on top.
+  //
+  // The paid ceilings are set by hand, and the reason is the opposite of the
+  // one `extract` gave up its override for. There, 3× and 8× the base was a
+  // number that could be defended. Here it was a number that contradicted the
+  // product: 3 × 10 is 30 packs a month, voided attempts included, while the
+  // wall, the nudge, the home banner and /upgrade all tell Pro "no pack limit"
+  // and "Unlimited study packs". 30 is one pack a day with nothing left for a
+  // retry — a student who builds a pack after each lecture on a three-lecture
+  // day is refused before the month is out. So the override is here to keep a
+  // sentence on the pricing page true, and tests/fair-use-vs-plan.test.ts holds
+  // Pro at 60 or more: two packs every day of the month, every month.
+  //
+  // How high it can go is the cost test in the same file. A pack at its worst
+  // is MAX_NOTES_CHARS (80k characters, about 20k tokens) plus a 2k-token
+  // system prompt in at $3/M, and 8000 tokens out at $15/M:
+  //   ((20,000 + 2,000) × $3 + 8,000 × $15) / 1,000,000 = $0.186 a pack.
+  // Pro's first, discounted month pays $13.99: 70 × 0.186 = $13.02 passes and
+  // 80 would be $14.88. Max's pays $27.99: 150 × 0.186 = $27.90 passes and 160
+  // would be $29.76. These are the largest multiples of ten under each, so Pro
+  // is about 2.3 packs a day and Max 5. (75 would squeeze under Pro's by four
+  // cents, which is a rounding error, not a margin.)
+  generate: { perMinute: 4, perMonth: 10, paidPerMonth: { pro: 70, max: 150 } },
   podcast: { perMinute: 3, perMonth: 30 }, // now free browser voice — only Haiku script cost
   solve: { perMinute: 4, perMonth: 40 }, // photo solver (Haiku vision)
   // Vision extraction: photos of notes and scanned PDFs. Only charged when the

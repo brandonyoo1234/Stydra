@@ -41,6 +41,7 @@ import {
 } from "../lib/plan";
 import { firstPaymentUsd } from "../lib/checkout";
 import { MAX_NOTES_CHARS } from "../lib/notes-limits";
+import en from "../lib/i18n/dictionaries/en";
 
 /** The routes that also carry a per-plan quota, and which table it is. */
 const QUOTAS: Partial<Record<RouteName, Record<string, number>>> = {
@@ -171,17 +172,23 @@ test("the free tier is the base the rest scale from", () => {
 
 test("only routes with a stated reason set their paid ceilings by hand", () => {
   // An override is a claim that the default scaling is wrong for the route, and
-  // an override added without a reason is a number nobody will revisit. One
-  // reason is left: youtube is bounded by Supadata's shared transcript quota,
-  // which is somebody else's plan rather than our margin.
+  // an override added without a reason is a number nobody will revisit. Two
+  // routes have one:
   //
-  // `extract` used to be the second. Its override held subscribers at 90/240
+  // - youtube is bounded by Supadata's shared transcript quota, which is
+  //   somebody else's plan rather than our margin.
+  // - generate is sold as "no pack limit" on Pro and Max, and the scaled 30 a
+  //   month was a ceiling a real student could reach while being told so. Its
+  //   override raises the ceiling to keep that sentence true, and the two pack
+  //   tests further down hold it between two a day and the first month's price.
+  //
+  // `extract` used to have one too. Its override held subscribers at 90/240
   // when the free base was cut to 10; the economics audit cut those to 30/80,
   // which is FAIR_USE_HEADROOM applied to the base — so the override stopped
   // claiming anything and was deleted rather than left restating the default.
   // If it comes back, it needs a reason of its own again.
   const overridden = routes.filter((r) => LIMITS[r].paidPerMonth);
-  assert.deepEqual(overridden, ["youtube"]);
+  assert.deepEqual(overridden, ["generate", "youtube"]);
   // Supadata's allowance is shared, so Max doesn't get the full 8× Pro's base.
   assert.ok(
     fairUseCap("youtube", "max") / fairUseCap("youtube", "pro") <
@@ -194,6 +201,27 @@ test("the free YouTube and vision-extract allowances stay small", () => {
   // transcripts and 30 vision calls a month on nothing.
   assert.ok(fairUseCap("youtube", "free") <= 10);
   assert.ok(fairUseCap("extract", "free") <= 10);
+});
+
+test("a plan sold with no pack limit can build two packs a day, every day", () => {
+  // The floor under the ceiling below. "No pack limit" is a promise with a
+  // fair-use clause behind it, and the terms say that clause is against
+  // automated or abusive use and set "well above normal study activity" — so a
+  // student who builds a pack after each lecture on a busy day, or retries one
+  // that came out wrong, must never meet it. The scaled ceiling was 30, one a
+  // day, which a real student can reach. Voided attempts count toward it, so
+  // this is two tries a day, not two kept packs.
+  const promised = [en.nudge.lastFreePack, en.landing.pricing.proF3];
+  assert.equal(sold("generate", "pro"), Infinity, "Pro is no longer sold unlimited packs; revisit this floor");
+  for (const plan of PLANS) {
+    if (isFinite(sold("generate", plan))) continue;
+    const ceiling = allowed("generate", plan);
+    assert.ok(
+      ceiling >= 60,
+      `generate/${plan}: pack ${ceiling + 1} of the month is refused, which is under two a day, ` +
+        `while the app says "${promised.join('" and "')}"`,
+    );
+  }
 });
 
 test("a subscriber at their pack ceiling costs less than their first month pays", () => {
