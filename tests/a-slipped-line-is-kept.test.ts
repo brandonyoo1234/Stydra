@@ -181,10 +181,24 @@ test("a line that already parses is passed on exactly as before", () => {
   assert.deepEqual(run(`${ZH_BARE_QUOTES}\n`).unreadable, 0);
 });
 
-test("unreadable counts closed objects only, not prose or a cut-off tail", () => {
+test("unreadable counts what the model wrote, not prose or a cut-off tail", () => {
+  // PREMISE CHANGED (w22): this was "closed objects only", and the flush could
+  // not tell a tail the ceiling cut from one the model left open and walked
+  // away from, so it counted neither. It is told now. A cut is the cut's to
+  // report — TRUNCATED_LINE says so to the student — and an object still open
+  // when the model said it was done is one it wrote and nobody can read.
   const prose = "Use {curly braces} for a set, and {see below} for the rest.\n";
   const cut = '{"t":"card","question":"What happens when';
-  assert.deepEqual(run(prose, `${KO_NEXT}\n`, cut), { items: [JSON.parse(KO_NEXT)], unreadable: 0 });
+  const cutRun = (...chunks: string[]) => {
+    const items: unknown[] = [];
+    const s = createJsonObjectStream((o) => items.push(o));
+    for (const c of chunks) s.push(c);
+    s.flush({ cutOff: true });
+    return { items, unreadable: s.unreadable };
+  };
+  assert.deepEqual(cutRun(prose, `${KO_NEXT}\n`, cut), { items: [JSON.parse(KO_NEXT)], unreadable: 0 });
+  assert.deepEqual(run(prose, `${KO_NEXT}\n`, cut), { items: [JSON.parse(KO_NEXT)], unreadable: 1 });
+  assert.deepEqual(run(prose, `${KO_NEXT}\n`), { items: [JSON.parse(KO_NEXT)], unreadable: 0 });
   assert.equal(run('{"t":"card",,,}\n{"t":"x":"card"}\n').unreadable, 2);
 });
 

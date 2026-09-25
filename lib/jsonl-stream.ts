@@ -24,10 +24,11 @@
  * depth the rest of the response never returns from, and every object after it
  * is swallowed. The student watches a pack generate for thirty seconds, spends
  * one of their monthly packs, and is told it failed. So a candidate that
- * doesn't look like JSON is rejected before it can poison the scan, and one
- * that never closes is abandoned rather than accumulated. Both are recoveries
- * rather than aborts: the scan resumes one character in and picks up every real
- * object that was hiding behind the bad brace.
+ * doesn't look like JSON is rejected before it can poison the scan, one whose
+ * line ends inside a string is given up at that newline, and one that never
+ * closes is abandoned rather than accumulated. All are recoveries rather than
+ * aborts: the scan resumes behind the bad brace and picks up every real object
+ * that was hiding there. The ones given up are counted — see `unreadable`.
  *
  * Finding an object and reading it are two steps, and the second one is
  * `parseModelJson`'s, not `JSON.parse`'s. In Chinese the model quotes a term
@@ -53,20 +54,31 @@ import { coerceCard, coerceConcept, coerceStep, coerceTitle } from "./pack-shape
 export type JsonObjectStream = {
   /** Feed the next decoded chunk of the response body. */
   push(chunk: string): void;
-  /** Call once the stream ends, to emit a final object with no trailing newline. */
-  flush(): void;
   /**
-   * How many objects closed their braces and still could not be read: not
-   * JSON under either of `parseModelJson`'s readings, and not a whole pack item
-   * after `repairSlips` either. Each one is something the model wrote that the
-   * student does not get.
+   * Call once the stream ends, to emit a final object with no trailing newline.
    *
-   * A candidate that never closes is not counted. That is the tail a ceiling
-   * cuts off, and TRUNCATED_LINE is what reports it.
+   * @param opts.cutOff the stream stopped before the model finished — the
+   *   ceiling, or the provider going away. A candidate still open at the end is
+   *   then the half-written object the cut left, which TRUNCATED_LINE (or
+   *   STOPPED_LINE) already reports, so it is not counted as unreadable.
+   */
+  flush(opts?: { cutOff?: boolean }): void;
+  /**
+   * How many objects the model wrote that the student does not get, because
+   * no reading of them is possible:
    *
-   * Nothing reads this yet. No screen or route logs pack-shape problems today
-   * (a card `coerceCard` refuses is dropped just as quietly), and a new log
-   * for this alone was out of scope when it was added.
+   * - one that closed its braces and still could not be read: not JSON under
+   *   either of `parseModelJson`'s readings, and not a whole pack item after
+   *   `repairSlips` either;
+   * - one whose line ended inside a string. JSON has no raw newline in a
+   *   string, so neither reading can accept it, and the usual cause is a bare
+   *   quote the model did not pair — an odd number of `"` on the line. Every
+   *   brace after it then reads as text and none closes it;
+   * - one still open when a stream that finished normally ends.
+   *
+   * A candidate the cut left open is not counted: see `flush`. The server's
+   * billing relay logs this number (lib/sse-relay.ts); the screens only show
+   * what could be read.
    */
   readonly unreadable: number;
 };
@@ -256,9 +268,14 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
   let buf = "";
   let unreadable = 0;
 
-  /** @param final No more input is coming, so waiting for more is not an option. */
-  function drain(final: boolean) {
+  /**
+   * @param final No more input is coming, so waiting for more is not an option.
+   * @param cutOff The stream was cut short, so what is still open at the end
+   *   is the cut's to report, not a count of this parser's.
+   */
+  function drain(final: boolean, cutOff = false) {
     let salvaged = 0;
+    let tailCounted = false;
     for (;;) {
       const start = buf.indexOf("{");
       if (start === -1) {
@@ -288,9 +305,20 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
       let inString = false;
       let escaped = false;
       let end = -1;
+      let brokenLine = -1;
 
       for (let i = start; i < buf.length; i++) {
         const c = buf[i];
+        if (inString && c === "\n") {
+          // The line ended inside a string, and a JSON string never holds a
+          // raw newline, so nothing can read this candidate. Before the
+          // line's end the scan could not know; after it, every quote reads
+          // the wrong way round, every brace behind this line is text to it,
+          // and the objects there would wait for MAX_OBJECT_CHARS or the end
+          // of the stream to be found.
+          brokenLine = i;
+          break;
+        }
         if (escaped) {
           escaped = false;
           continue;
@@ -315,17 +343,32 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
         }
       }
 
+      if (brokenLine !== -1) {
+        // Counted, and the scan resumes on the next line, where the next
+        // object starts.
+        unreadable++;
+        buf = buf.slice(brokenLine + 1);
+        continue;
+      }
+
       if (end === -1) {
         // Still arriving — keep it (and drop anything before it).
         if (!final && buf.length - start <= MAX_OBJECT_CHARS) {
           buf = buf.slice(start);
           return;
         }
+        // The stream finished and this never closed: something the model
+        // wrote that nobody gets. Once, because the rescan below can find
+        // another brace inside the same broken object. Not when the stream
+        // was cut, where an open object is the cut and is reported as one.
+        if (final && !cutOff && !tailCounted) {
+          tailCounted = true;
+          unreadable++;
+        }
         // Too long to be one of ours, or the stream is over and it never
-        // closed. Either way this brace opened a depth nothing will close —
-        // an unterminated string is the usual cause, and it reads as valid
-        // right up to the end. Step over it and rescan: every object it was
-        // swallowing is still in the buffer.
+        // closed. Either way this brace opened a depth nothing will close.
+        // Step over it and rescan: every object it was swallowing is still
+        // in the buffer.
         if (++salvaged > MAX_SALVAGE_PER_CHUNK) {
           buf = "";
           return;
@@ -349,8 +392,8 @@ export function createJsonObjectStream(onObject: (obj: unknown) => void): JsonOb
       buf += chunk;
       drain(false);
     },
-    flush() {
-      drain(true);
+    flush(opts) {
+      drain(true, opts?.cutOff === true);
     },
     get unreadable() {
       return unreadable;

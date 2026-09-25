@@ -164,6 +164,60 @@ test("an unterminated string in prose doesn't eat the pack behind it", () => {
   assert.deepEqual(run(`{"note": "use braces\n${TITLE}\n${CARD1}\n${CARD2}`), EXPECTED);
 });
 
+/** A fresh stream over `chunks`: what it emitted before the flush, after it, and what it counted. */
+function counted(chunks: string[], flush?: { cutOff?: boolean }) {
+  const all: unknown[] = [];
+  const s = createJsonObjectStream((o) => all.push(o));
+  for (const c of chunks) s.push(c);
+  const beforeFlush = [...all];
+  const before = s.unreadable;
+  s.flush(flush);
+  return { all, beforeFlush, before, after: s.unreadable };
+}
+
+test("a line with an unpaired quote is counted at its end, and the pack behind it arrives", () => {
+  // An odd number of quotes on a line leaves the scan inside a string at the
+  // newline, and a JSON string never holds a raw newline — so nothing can read
+  // the line, and it is known the moment the line ends. It used to go
+  // uncounted, and to hold every card behind it until the end of the stream
+  // (or 16K characters), because each quote after it read the wrong way round.
+  const odd = '{"t":"card","question":"he said "stop","answer":"A"}';
+  assert.equal((odd.match(/"/g) ?? []).length % 2, 1, "the fixture has an even number of quotes");
+  const r = counted([`${odd}\n${TITLE}\n${CARD1}\n${CARD2}\n`]);
+  assert.deepEqual(r.beforeFlush, EXPECTED, "the pack behind the line waited for the end of the stream");
+  assert.equal(r.before, 1, "the line was dropped without a count");
+  assert.deepEqual(r.all, EXPECTED, "the line was read as a card");
+  assert.equal(r.after, 1, "the line was counted twice");
+});
+
+test("an unpaired quote on the last line counts once, whether or not a newline ends it", () => {
+  const odd = '{"t":"card","question":"he said "stop","answer":"A"}';
+  const ended = counted([`${TITLE}\n${odd}\n`]);
+  assert.deepEqual([ended.before, ended.after], [1, 1]);
+  // No newline, so only the end of a stream the model finished can show it.
+  const r = counted([`${TITLE}\n${odd}`]);
+  assert.deepEqual([r.before, r.after], [0, 1]);
+  assert.deepEqual(r.all, [EXPECTED[0]]);
+  // The same tail when the stream was cut is the cut's, and TRUNCATED_LINE
+  // already says so.
+  assert.equal(counted([`${TITLE}\n${odd}`], { cutOff: true }).after, 0);
+});
+
+test("the newline rule leaves every well-formed shape alone", () => {
+  // Pretty-printing puts newlines between tokens, never inside a string, and
+  // an escaped `\n` is two characters, not a newline.
+  const pretty = EXPECTED.map((o) => JSON.stringify(o, null, 2)).join("\n");
+  assert.deepEqual(counted([pretty]).after, 0);
+  const escaped = '{"t":"card","question":"line one\\nline two","answer":"a \\"quoted\\" word"}';
+  const r = counted([`${escaped}\n`]);
+  assert.deepEqual(r.all, [{ t: "card", question: "line one\nline two", answer: 'a "quoted" word' }]);
+  assert.equal(r.after, 0);
+  // A newline split from its line by a chunk boundary is still the line's end.
+  const odd = '{"t":"card","question":"he said "stop","answer":"A"}';
+  const split = counted([odd, "\n", `${CARD1}\n`]);
+  assert.deepEqual([split.before, split.beforeFlush], [1, [EXPECTED[1]]]);
+});
+
 test("a poisoned candidate is abandoned mid-stream, not held to the end", () => {
   const out: unknown[] = [];
   const s = createJsonObjectStream((o) => out.push(o));

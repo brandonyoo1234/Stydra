@@ -94,18 +94,36 @@ test("a pack that was cut short is still a pack", () => {
   assert.equal(kept(`${TITLE}\n${CARD}\n${CARD}${TRUNCATED_LINE}`), true);
 });
 
-test("a card hiding behind a broken one is found at flush, not before", () => {
-  // A quote the model never closed swallows everything after it, and it is only
-  // once the stream ends that the scanner gives up on it and rescans — see
-  // lib/jsonl-stream's salvage. Until then the buffer is holding a card that
-  // did arrive, that the browser will render, and that the route would
-  // otherwise hand back the charge for. The refund has to be decided after the
-  // flush for the same reason the screen renders after one.
+test("a card hiding behind a broken one is found at the broken line's end", () => {
+  // A quote the model never closed used to swallow everything after it, until
+  // the stream ended and the scanner gave up and rescanned. Now the line it
+  // opened on is given up at its newline, since no JSON string holds one — so
+  // the card behind it is found as it arrives, and the broken one is counted
+  // rather than lost without a word. It is still not a card: nothing about it
+  // can be read.
+  let seen = 0;
+  const scan = createJsonObjectStream((o) => {
+    if (isKeptItem(o)) seen += 1;
+  });
+  scan.push(`{"t":"card","question":"un\n${CARD}`);
+  assert.equal(seen, 1, "the card behind the broken line waited for the end of the stream");
+  assert.equal(scan.unreadable, 1, "the broken line was dropped without being counted");
+  scan.flush();
+  assert.equal(seen, 1, "the broken line was read as a card");
+  assert.equal(scan.unreadable, 1);
+});
+
+test("a card behind a line broken the other way is still found at flush", () => {
+  // The flush is still where the relay has to decide, for the case the newline
+  // rule cannot see: a brace in the model's prose that opens a depth no line
+  // closes. Nothing is inside a string there, so only the end of the stream
+  // shows it never closed. The refund is decided after the flush for the same
+  // reason the screen renders after one.
   let seen = false;
   const scan = createJsonObjectStream((o) => {
     if (isKeptItem(o)) seen = true;
   });
-  scan.push(`{"t":"card","question":"un\n${CARD}`);
+  scan.push(`{"t":"step","step":1,"body":{"a":1\n${CARD}`);
   assert.equal(seen, false, "the fixture stopped being a flush test");
   scan.flush();
   assert.equal(seen, true);
@@ -294,6 +312,69 @@ test("a relay with no rule to apply charges nobody", async () => {
   const r = await relayTextDeltas(readerOf([delta(`${TITLE}\n${CARD}\n`)]), (t) => out.push(t));
   assert.equal(out.join(""), `${TITLE}\n${CARD}\n`);
   assert.equal(r.kept, false);
+});
+
+/*
+ * What nobody can read, said somewhere. A line with an unpaired quote used to
+ * vanish from the pack without a count, a log line or a sign on screen, so a
+ * model that did it on every other card read, from the outside, as a model
+ * that wrote short packs. The relay is the one place every pack passes through
+ * on the server, so it is where the count is logged — Vercel's runtime log is
+ * where an operator will look — and the line carries a number and a model id,
+ * never the model's text, which is the student's notes in other words.
+ */
+
+const STOP = frame({ type: "message_stop" });
+const START = frame({ type: "message_start", message: { model: "claude-test-1" } });
+/** Two lines that end inside a string, each with a word that must stay out of the log. */
+const BROKEN_1 = '{"t":"card","question":"SECRET "WORD","answer":"A"}\n';
+const BROKEN_2 = '{"t":"card","question":"PRIVATE "NOTE","answer":"B"}\n';
+
+test("lines nobody can read are counted and logged once, with no content", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  // After the first kept card on purpose: the relay stops asking `keeps` there,
+  // and a relay that stopped scanning there as well would count nothing.
+  const r = await relay([START, delta(`${TITLE}\n${CARD}\n`), delta(BROKEN_1), delta(`${CARD}\n${BROKEN_2}`), delta(`${CARD}\n`), STOP]);
+  assert.equal(r.kept, true);
+  assert.equal(r.unreadable, 2, "a line that ended inside a string went uncounted");
+  assert.equal(r.text, `${TITLE}\n${CARD}\n${BROKEN_1}${CARD}\n${BROKEN_2}${CARD}\n`, "the relay stopped passing on what it could not read");
+  const lines = logged.mock.calls.map((c) => c.arguments.map(String).join(" "));
+  assert.equal(lines.length, 1, `the count was logged ${lines.length} times`);
+  assert.match(lines[0], /^\[sse-relay\] 2 objects in a claude-test-1 stream /);
+  for (const word of ["SECRET", "WORD", "PRIVATE", "NOTE", "question", "card"]) {
+    assert.ok(!lines[0].includes(word), `the log line carries the model's text: ${word}`);
+  }
+});
+
+test("a stream that could all be read logs nothing", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  const r = await relay([START, delta(`${TITLE}\n${CARD}\n${CARD}\n`), STOP]);
+  assert.equal(r.unreadable, 0);
+  assert.equal(logged.mock.calls.length, 0);
+});
+
+test("an object the cut left open is the cut's, not an unreadable one", async (t) => {
+  // TRUNCATED_LINE and STOPPED_LINE already say so, to the student. Counting
+  // the half card again would log every ceiling hit as a model that cannot
+  // write JSON.
+  const logged = t.mock.method(console, "error", () => {});
+  const half = `${TITLE}\n${CARD}\n{"t":"card","question":"What ha`;
+  const ceiling = await relay([delta(half), CEILING, STOP]);
+  assert.deepEqual({ ceiling: ceiling.ceiling, unreadable: ceiling.unreadable }, { ceiling: true, unreadable: 0 });
+  const dropped = await relay([delta(half)], true);
+  assert.deepEqual({ finished: dropped.finished, unreadable: dropped.unreadable }, { finished: false, unreadable: 0 });
+  assert.equal(logged.mock.calls.length, 0);
+});
+
+test("an object still open when the model says it is done is counted", async (t) => {
+  // The other side of the cut: the model finished and left a depth open, with
+  // no string to end at a newline. Only the end of the stream shows it.
+  const logged = t.mock.method(console, "error", () => {});
+  const r = await relay([delta(`${CARD}\n{"t":"step","step":1,"body":{"a":1\n`), STOP]);
+  assert.equal(r.finished, true);
+  assert.equal(r.unreadable, 1);
+  assert.equal(logged.mock.calls.length, 1);
+  assert.match(String(logged.mock.calls[0].arguments[0]), /^\[sse-relay\] 1 object in a model stream /);
 });
 
 /**

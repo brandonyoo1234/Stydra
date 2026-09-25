@@ -11,10 +11,11 @@
  *
  * /api/generate closes the gap by appending lib/pack-stream's TRUNCATED_LINE
  * when `stop_reason` is `max_tokens`. The catch is where it lands: right after
- * whatever the ceiling cut in half, with no chance to tidy up first. An
- * unterminated string swallows its braces, so the announcement is never a
- * balanced object on the first pass — it survives only because lib/jsonl-stream
- * steps over a candidate that never closes and rescans behind it.
+ * whatever the ceiling cut in half, with no chance to tidy up first. An object
+ * left open swallows the announcement's braces, so the announcement survives
+ * only because lib/jsonl-stream steps over a candidate that never closes and
+ * rescans behind it. (A cut inside a string is given up sooner, at the newline
+ * the announcement starts with, since no JSON string holds one.)
  *
  * That makes this file a test of an interaction rather than of a function. The
  * salvage was written for a stray brace in the model's prose (#107) and has no
@@ -162,13 +163,37 @@ test("the announcement arrives at flush, not before", () => {
   // ended cleanly: until then the half-written object is still a candidate that
   // might yet close, and the announcement is hiding inside it. The guard below
   // is what keeps that from being forgotten.
-  const seen: unknown[] = [];
-  const s = createJsonObjectStream((o) => seen.push(o));
-  s.push(`${TITLE}\n${CARD}\n${CUT_OFF["mid-answer"]}`);
-  s.push(TRUNCATED_LINE);
-  assert.deepEqual(seen, WHOLE);
-  s.flush();
-  assert.deepEqual(seen.at(-1), ANNOUNCEMENT);
+  //
+  // PREMISE CHANGED (w22): this cut used to be mid-answer. lib/jsonl-stream
+  // now gives up a line that ends inside a string at its newline, and
+  // TRUNCATED_LINE starts with one, so a cut inside a string lets the
+  // announcement through as it arrives (the next test). A cut outside a string
+  // still hides it: the object is open, its depth swallows the announcement's
+  // braces, and only flush steps over it.
+  for (const where of ["after the last value, before the brace", "in prose that has its own braces"]) {
+    const seen: unknown[] = [];
+    const s = createJsonObjectStream((o) => seen.push(o));
+    s.push(`${TITLE}\n${CARD}\n${CUT_OFF[where]}`);
+    s.push(TRUNCATED_LINE);
+    assert.deepEqual(seen, WHOLE, `cut off ${where}: the announcement arrived before flush`);
+    s.flush();
+    assert.deepEqual(seen.at(-1), ANNOUNCEMENT, `cut off ${where}: flush did not find the announcement`);
+  }
+});
+
+test("a cut inside a string lets the announcement through at its newline", () => {
+  // The other half of the premise above: no JSON string holds a raw newline,
+  // so the line the cut left inside one is given up where it ends, and the
+  // announcement on the next line is found without waiting for flush.
+  for (const where of ["mid-answer", "mid-question", "mid-key", "one character into the object"]) {
+    const seen: unknown[] = [];
+    const s = createJsonObjectStream((o) => seen.push(o));
+    s.push(`${TITLE}\n${CARD}\n${CUT_OFF[where]}`);
+    s.push(TRUNCATED_LINE);
+    assert.deepEqual(seen, [...WHOLE, ANNOUNCEMENT], `cut off ${where}`);
+    s.flush();
+    assert.deepEqual(seen, [...WHOLE, ANNOUNCEMENT], `cut off ${where}: flush announced it twice`);
+  }
 });
 
 test("something still writes the announcement, and something still reads it", () => {
@@ -214,9 +239,11 @@ test("every screen that parses a pack stream flushes it", () => {
   // renamed and this needs to follow it.
   assert.ok(callers.length > 0, "no caller of createJsonObjectStream found");
   for (const [path, text] of callers) {
+    // PREMISE CHANGED (w22): lib/sse-relay.ts passes flush whether the stream
+    // was cut (`flush({ cutOff })`), so an options object counts as a call.
     assert.match(
       text,
-      /\.flush\(\)/,
+      /\.flush\((?:\{[^}]*\})?\)/,
       `${path} parses a pack stream but never flushes it, so a cut-off pack's last object — and the line saying it was cut off — is dropped`,
     );
   }

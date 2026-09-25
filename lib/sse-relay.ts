@@ -83,6 +83,20 @@ export type RelayResult = {
    * provider's sentence about our account and is not ours to pass on.
    */
   upstreamError: string | null;
+  /**
+   * How many objects the model wrote that nobody can read — lib/jsonl-stream's
+   * `unreadable`, over the whole stream. 0 when no `keeps` is given, since
+   * then nothing is parsed. An object left open by a cut is not one of them:
+   * that is `ceiling` or `finished`, and the route says so in the body.
+   *
+   * Unlike `usage` this is also logged here, one `console.error` line when it
+   * is above 0. Every other loss in a pack is said to the student or the
+   * operator somewhere; this one was said nowhere, and both routes read their
+   * packs through this function, so it is the one place that sees every
+   * stream. The line holds the count and the model id and nothing the model
+   * wrote.
+   */
+  unreadable: number;
 };
 
 /**
@@ -107,9 +121,9 @@ export type RelayResult = {
  * @param keeps decides whether a complete JSONL object the model emitted is one
  *   that counts. Given one, the relay parses what it re-emits with the same
  *   brace scanner the browser will run over it, which is the only way for a
- *   route to know what the screen is going to keep. Scanning stops at the first
- *   accepted object: the answer can't change after that, and a 30-card pack has
- *   no reason to be parsed twice.
+ *   route to know what the screen is going to keep. `keeps` stops being asked
+ *   at the first accepted object, since the answer can't change after that;
+ *   the scan goes on to the end, because `unreadable` is about the whole pack.
  */
 export async function relayTextDeltas(
   reader: ReadableStreamDefaultReader<Uint8Array>,
@@ -126,7 +140,7 @@ export async function relayTextDeltas(
   let upstreamError: string | null = null;
   const scan = keeps
     ? createJsonObjectStream((obj) => {
-        if (keeps(obj)) kept = true;
+        if (!kept && keeps(obj)) kept = true;
       })
     : null;
   // Set when `emit` threw, and what takes the relay out of both loops: the rest
@@ -167,7 +181,7 @@ export async function relayTextDeltas(
               void reader.cancel().catch(() => {});
               break;
             }
-            if (scan && !kept) scan.push(evt.delta.text);
+            scan?.push(evt.delta.text);
           } else if (evt.type === "message_delta") {
             if (hitCeiling(evt.delta)) ceiling = true;
             // `message_delta` restates `output_tokens` as the answer grows, so
@@ -201,8 +215,16 @@ export async function relayTextDeltas(
   // over it and rescans on the final pass — which is where a card that did
   // arrive, and that the browser is about to render, gets found. The screen
   // flushes before it decides; a route that didn't would refund a pack the
-  // student is holding.
-  if (scan && !kept) scan.flush();
+  // student is holding. Told whether the stream was cut, so the object a cut
+  // leaves open is not counted as unreadable on top of being reported as cut.
+  scan?.flush({ cutOff: ceiling || !finished });
 
-  return { kept, ceiling, usage, model, finished, upstreamError };
+  const unreadable = scan?.unreadable ?? 0;
+  if (unreadable > 0) {
+    console.error(
+      `[sse-relay] ${unreadable} object${unreadable === 1 ? "" : "s"} in a ${model ?? "model"} stream could not be read and were not shown`,
+    );
+  }
+
+  return { kept, ceiling, usage, model, finished, upstreamError, unreadable };
 }
