@@ -483,7 +483,7 @@ const zh: Dictionary = {
     yourToolkit: "你的工具箱",
     switchToMaxProrated: "切换到 Max——按比例结算",
     planBannerTitle: "你正在免费方案",
-    planBannerSub: "AI 导师作答不限次、深度文章和无限学习包。",
+    planBannerSub: "Pro 没有学习包数量限制，每个学习包的卡片更多，AI 导师没有每月上限，还有深度文章。",
     onProPrefix: "Pro 用户 · 想要音频回顾和不限量卡片？",
     onProLink: "在你的客户门户切换到 Max",
     onProSuffix: "——你本月未使用的部分会自动抵扣。",

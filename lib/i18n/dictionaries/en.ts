@@ -680,7 +680,11 @@ const en = {
     yourToolkit: "Your toolkit",
     switchToMaxProrated: "Switch to Max — prorated",
     planBannerTitle: "You’re on the Free plan",
-    planBannerSub: "Unlimited AI tutor replies, deep dives and unlimited study packs.",
+    // Under a title about Free, so it names Pro before listing anything — it
+    // used to be a bare list that read as what the reader already had. Only
+    // what lib/plan.ts gives Pro over Free, and no numbers: nothing is sent
+    // into it (tests/pro-has-no-pack-limit.test.ts, tests/pricing-truth.test.ts).
+    planBannerSub: "Pro has no pack limit and adds more flashcards per pack, an AI tutor with no monthly cap and deep-dive articles.",
     onProPrefix: "On Pro · want audio recaps and unlimited cards?",
     onProLink: "Switch to Max from your customer portal",
     onProSuffix: "— the unused part of your month is credited automatically.",

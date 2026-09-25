@@ -518,7 +518,7 @@ const ko: Dictionary = {
     yourToolkit: "내 도구",
     switchToMaxProrated: "Max로 변경 — 일할 계산",
     planBannerTitle: "현재 무료 요금제입니다",
-    planBannerSub: "AI 튜터 답변 무제한, 심층 해설 글, 무제한 학습 팩.",
+    planBannerSub: "Pro는 팩 개수 제한이 없고, 팩당 플래시카드가 더 많으며, AI 튜터의 월 한도가 없고, 심층 해설 글도 제공합니다.",
     onProPrefix: "Pro 이용 중 · 오디오 요약과 무제한 카드가 필요하신가요?",
     onProLink: "고객 포털에서 Max로 변경하기",
     onProSuffix: "— 이번 달의 남은 기간은 자동으로 적립됩니다.",

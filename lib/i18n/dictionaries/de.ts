@@ -500,7 +500,7 @@ const de: Dictionary = {
     yourToolkit: "Deine Werkzeuge",
     switchToMaxProrated: "Zu Max wechseln — anteilig",
     planBannerTitle: "Du bist im kostenlosen Plan",
-    planBannerSub: "Unbegrenzte Antworten vom KI-Tutor, Vertiefungen und unbegrenzte Lernpakete.",
+    planBannerSub: "Pro hat kein Paketlimit und bringt mehr Karteikarten pro Paket, einen KI-Tutor ohne Monatslimit und Vertiefungsartikel.",
     onProPrefix: "Auf Pro · Lust auf Audio-Zusammenfassungen und unbegrenzte Karten?",
     onProLink: "Wechsle in deinem Kundenportal zu Max",
     onProSuffix: "— der ungenutzte Teil deines Monats wird automatisch gutgeschrieben.",

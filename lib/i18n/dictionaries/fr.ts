@@ -500,7 +500,7 @@ const fr: Dictionary = {
     yourToolkit: "Vos outils",
     switchToMaxProrated: "Passer à Max — au prorata",
     planBannerTitle: "Vous êtes sur le plan Gratuit",
-    planBannerSub: "Réponses illimitées du tuteur IA, approfondissements et packs d’étude illimités.",
+    planBannerSub: "Pro n’a pas de limite de packs et apporte plus de cartes par pack, un tuteur IA sans limite mensuelle et des articles approfondis.",
     onProPrefix: "Sur Pro · envie de résumés audio et de cartes sans limite ?",
     onProLink: "Passez à Max depuis votre portail client",
     onProSuffix: "— la partie non utilisée de votre mois est créditée automatiquement.",

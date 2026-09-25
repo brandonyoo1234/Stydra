@@ -26,6 +26,15 @@
  *  - and the refusal has a way to the rest of Pro that is not the buy button:
  *    a same-tab link to /upgrade under it.
  *
+ * The fourth place is the home screen's Free banner (`home.planBannerSub`),
+ * which sits under "You're on the Free plan" and linked to /upgrade from the
+ * crown card and beside the checkout on the wide one. It was a bare list —
+ * "Unlimited AI tutor replies, deep dives and unlimited study packs." — that
+ * never said whose, so under that title it read as the free plan's features.
+ * It now names Pro before it lists anything, says the same no-pack-limit
+ * phrase as the other three, and lists only what lib/plan.ts gives Pro over
+ * Free.
+ *
  * What this does not re-check is the numbers. `{quota}` and `{cards}` holes,
  * and the absence of a typed allowance, are tests/plan-quota.test.ts and
  * tests/plan-cards.test.ts; this file is about what the sentences promise.
@@ -34,6 +43,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { LOCALES, type Locale } from "../lib/i18n/config";
+import { PLAN_CARDS, PLAN_CHAT_QUOTA, PLAN_CONTRACT, PLAN_PACK_QUOTA } from "../lib/plan";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import de from "../lib/i18n/dictionaries/de";
@@ -166,5 +176,31 @@ test("the refusal links to the rest of Pro, in this tab", () => {
   assert.match(code, /^import Link from "next\/link";$/m);
   for (const locale of LOCALES) {
     assert.match(DICTS[locale].common.whatProIncludes, /Pro/, `${locale} common.whatProIncludes does not name Pro`);
+  }
+});
+
+test("the Free banner names Pro before it lists anything, and lists only what Pro adds", () => {
+  // What the sentence claims, held to the tables that grant it. If lib/plan.ts
+  // stops giving Pro one of these over Free, the banner is promising it in ten
+  // languages and this is where to find out.
+  assert.ok(!isFinite(PLAN_PACK_QUOTA.pro) && isFinite(PLAN_PACK_QUOTA.free), "Pro no longer lifts the pack limit");
+  assert.ok(PLAN_CARDS.pro > PLAN_CARDS.free, "Pro no longer builds more cards per pack than Free");
+  assert.ok(!isFinite(PLAN_CHAT_QUOTA.pro) && isFinite(PLAN_CHAT_QUOTA.free), "Pro's tutor has a monthly cap again");
+  const features = (plan: string) => PLAN_CONTRACT.find((c) => c.plan === plan)?.features ?? "";
+  assert.match(features("pro"), /deep dives/, "Pro no longer includes deep dives");
+  assert.doesNotMatch(features("free"), /deep dives/, "Free has deep dives now — the banner is selling what it already has");
+
+  for (const locale of LOCALES) {
+    const sub = DICTS[locale].home.planBannerSub;
+    // The first clause, in whichever punctuation the locale uses. The title
+    // above says "Free", so a list that has not yet said whose it is reads as
+    // the reader's own.
+    const opening = sub.split(/[,，、。।.]/)[0];
+    assert.match(opening, /\bPro\b/, `${locale} planBannerSub lists features before it says they are Pro's: ${sub}`);
+    assert.match(sub, LIMIT_GONE[locale], `${locale} planBannerSub does not say Pro has no pack limit: ${sub}`);
+    assert.doesNotMatch(
+      sub, /\d/,
+      `${locale} planBannerSub types a number, and nothing is sent into it — a copy of lib/plan.ts: ${sub}`,
+    );
   }
 });

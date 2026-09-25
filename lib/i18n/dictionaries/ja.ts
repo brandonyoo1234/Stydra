@@ -484,7 +484,7 @@ const ja: Dictionary = {
     yourToolkit: "あなたのツール",
     switchToMaxProrated: "Max に切り替え——日割り",
     planBannerTitle: "あなたは無料プランです",
-    planBannerSub: "AI チューターの返信が無制限、深掘り記事、無制限の学習パック。",
+    planBannerSub: "Pro ならパック数の上限はありません。パックごとのカードも増え、AI チューターの月間上限もなくなり、深掘り記事も加わります。",
     onProPrefix: "Pro 利用中 · 音声まとめとカード無制限が欲しい？",
     onProLink: "カスタマーポータルから Max に切り替え",
     onProSuffix: "——今月の未使用分は自動的に充当されます。",
