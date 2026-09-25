@@ -18,9 +18,19 @@ const geist = Geist({
   subsets: ["latin"],
 });
 
+// Not preloaded. It was the one face in the head of every page — /auth and
+// /try included — that neither page paints with before it hydrates: /auth
+// never does, and /try sets a card's number in it once a pack exists and, in
+// an in-app browser, the page address in the open-in-browser hint below the
+// footer, which mounts only after hydration. The landing page uses it only in
+// the small aria-hidden app preview and further down. A preload is a 23 KB
+// high-priority fetch racing the JS an advert's visitor is waiting on; without
+// one the browser fetches it when it first lays out a mono glyph, and swap
+// shows the metric-adjusted fallback until then.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 const bricolage = Bricolage_Grotesque({
