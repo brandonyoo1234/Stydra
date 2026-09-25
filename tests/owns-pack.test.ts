@@ -240,6 +240,16 @@ test("the page offers the ready-made pack in exactly two places", () => {
   // visit gets the same button twice.
   assert.equal(gateAround(UPLOAD, outside[0]), GATE, "the offer under the tabs is drawn under a different gate");
   assert.equal(all(UPLOAD, `{${GATE} && (`).length, 1);
+
+  // And the one in the notice asks the same question (w22). It used to be
+  // drawn for anyone whose carried pack went missing, so a student who
+  // already held the sample, or packs of their own, was offered it again and
+  // one tap wrote a second copy. `false` and nothing looser, for the reason
+  // above; the notice's sentence stays outside the gate.
+  const inside = offers.filter((at) => at >= noticeStart && at < noticeEnd);
+  assert.equal(inside.length, 1);
+  assert.equal(gateAround(UPLOAD, inside[0]), "ownsPack === false", "the carry-lost offer is drawn without asking whether the account owns a pack");
+  assert.equal(gateAround(UPLOAD, UPLOAD.indexOf('t("upload.carryLost")', noticeStart)), "carryLost", "the carry-lost sentence went behind the ownership gate");
 });
 
 test("the offer sits under the photo hint and above the paste box, on every tab", () => {

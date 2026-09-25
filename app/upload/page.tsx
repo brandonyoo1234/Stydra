@@ -633,7 +633,8 @@ function UploadForm() {
   const [userId, setUserId] = useState<string | null>(null);
   /**
    * Whether this account owns any pack at all, the sample included — which is
-   * what decides the ready-made offer under the tabs. Its own read, not the
+   * what decides both ready-made offers, the one under the tabs and the one in
+   * the carry-lost notice. Its own read, not the
    * meter's: `usage` counts this month, and a student who made a pack in
    * August has nothing on it in September. Null until that read answers, and
    * null draws nothing.
@@ -1658,10 +1659,19 @@ function UploadForm() {
                     pack and there isn't one; "make another" is a wait and a
                     generation that can fail, and this is a real pack in a
                     second. It sits inside the notice because it is the second
-                    half of the sentence above it, not a separate suggestion. */}
-                <div className="mt-3">
-                  <DemoPackOffer userId={userId} />
-                </div>
+                    half of the sentence above it, not a separate suggestion.
+
+                    Under the same gate as the offer below the tabs: only to an
+                    account that owns no pack, the sample included, and not
+                    while the read is out or after it failed. A student whose
+                    carried pack went missing may still hold packs of their
+                    own, or the sample already, and a tap would write it twice.
+                    The sentence above stands either way. */}
+                {ownsPack === false && (
+                  <div className="mt-3">
+                    <DemoPackOffer userId={userId} />
+                  </div>
+                )}
               </div>
             )}
 
