@@ -84,11 +84,15 @@ export default function SignedInHome({
   // What the checkout form below actually charges on the first month, in the
   // notation this reader's own language writes money in. Null when there is no
   // discount to state, and then the banner says the recurring price it always
-  // said. Only the plan banner uses it — the locked-feature rows in the toolkit
-  // list keep the recurring price on purpose, because the sentence that makes a
-  // first payment honest is three lines long and those rows already fought for
-  // the width to hold a price at all.
+  // said. The locked-feature rows in the toolkit list use it too, and Max's
+  // beside it. They used to keep the recurring price, on the grounds that the
+  // "then $19.99/mo" sentence would not fit in a row, but every one of those
+  // buttons opens a checkout carrying the same discount code as the banner's.
+  // So one free home quoted the same Pro checkout at $13.99 and at $19.99/mo.
+  // The label says "first month" in words, which is honest without the
+  // sentence. The sentence stays under the banner, where there is room for it.
   const proFirst = firstPaymentOf("pro", t(PRICE_KEY.pro));
+  const maxFirst = firstPaymentOf("max", t(PRICE_KEY.max));
   const [ready, setReady] = useState(false);
   // `null` is "we asked and the read failed", not "still loading" — nothing
   // renders until `ready`. The distinction is the whole point: `readProfile`
@@ -1170,22 +1174,33 @@ export default function SignedInHome({
                       because a tier this build doesn't recognise fell to the
                       checkout branch and was sold a plan it may already outrank.
                       `planRank` of an unread plan is -1, so null still buys. */}
+                  {/* `.tap-tall` on both buttons: `text-xs` with `py-1.5` draws
+                      them 28px tall, and the region grows 12px each way. That
+                      fills the `gap-y-3` above when the button sits under the
+                      name, and stays inside the row's `py-3.5` below, so the
+                      button draws where it did and covers nothing. */}
                   {badge === "Max" && planRank(plan) > planRank("free") ? (
                     <NewTabLink href={managePlanUrl(portalUrl)}
-                      className="btn-glow inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                      className="btn-glow relative tap tap-tall inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
                       {t("home.switchToMaxProrated")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                     </NewTabLink>
                   ) : (
                     <CheckoutLink plan={badge === "Pro" ? "pro" : "max"} userId={userId} email={userEmail} surface={SURFACE}
-                      className="btn-glow inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+                      className="btn-glow relative tap tap-tall inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
                       {/* The shared label, price and all. This card had a `home.`
                           label of its own that said "Upgrade to {badge}" with the
                           number nowhere on the button — the last place in the app
                           that asked for money without naming it; see the note over
                           `common.upgradePro`. Split on `badge` the same way the
                           `plan` prop above it is, so the label and the checkout it
-                          opens cannot name different tiers. */}
-                      {t(badge === "Pro" ? "common.upgradePro" : "common.upgradeMax")} <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
+                          opens cannot name different tiers. The price is the first
+                          payment, the same as the banner's (see `proFirst`), and
+                          the recurring label comes back only when no discount is
+                          running. */}
+                      {badge === "Pro"
+                        ? (proFirst ? t("common.upgradeProFirst", { first: proFirst }) : t("common.upgradePro"))
+                        : (maxFirst ? t("common.upgradeMaxFirst", { first: maxFirst }) : t("common.upgradeMax"))}{" "}
+                      <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                     </CheckoutLink>
                   )}
                 </span>

@@ -13,6 +13,7 @@ const es: Dictionary = {
     upgradeProFirst: "Pasar a Pro — {first} el primer mes",
     whatProIncludes: "Qué incluye Pro",
     upgradeMax: "Pasar a Max — 39,99 $/mes",
+    upgradeMaxFirst: "Pasar a Max — {first} el primer mes",
     send: "Enviar",
     examDate: "Fecha del examen",
     packTitle: "Título del pack",

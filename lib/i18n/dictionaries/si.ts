@@ -13,6 +13,7 @@ const si: Dictionary = {
     upgradeProFirst: "Pro වෙත උත්ශ්‍රේණි කරන්න — පළමු මාසයට {first}",
     whatProIncludes: "Pro හි ඇතුළත් දේ",
     upgradeMax: "Max වෙත උත්ශ්‍රේණි කරන්න — $39.99/මසකට",
+    upgradeMaxFirst: "Max වෙත උත්ශ්‍රේණි කරන්න — පළමු මාසයට {first}",
     send: "යවන්න",
     examDate: "විභාග දිනය",
     packTitle: "පැකේජ නම",

@@ -64,8 +64,13 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
     <>
       <p className="mt-2 text-sm leading-relaxed" style={{ color: S.prose }}>
         {t("nudge.lastFreePack")}{" "}
+        {/* A link inside a sentence, so its box is the font's height and not
+            the line's: 17px at `text-sm`, and `.tap` made that 29. `.tap-tall`
+            grows it 12px each way, and `py-0.5` gives the box 2px more above
+            and below, which vertical padding on an inline element does without
+            moving the line — 45px, and the sentence sits exactly where it did. */}
         <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE}
-          className="relative tap font-medium underline underline-offset-4"
+          className="relative tap tap-tall py-0.5 font-medium underline underline-offset-4"
           style={{ color: S.primary }}>
           {first ? t("nudge.ctaFirst", { first }) : t("nudge.cta")}
         </CheckoutLink>

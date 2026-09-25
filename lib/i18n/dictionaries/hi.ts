@@ -13,6 +13,7 @@ const hi: Dictionary = {
     upgradeProFirst: "Pro में अपग्रेड करें — पहले महीने {first}",
     whatProIncludes: "Pro में क्या-क्या है",
     upgradeMax: "Max में अपग्रेड करें — $39.99/माह",
+    upgradeMaxFirst: "Max में अपग्रेड करें — पहले महीने {first}",
     send: "भेजें",
     examDate: "परीक्षा की तारीख",
     packTitle: "पैक का शीर्षक",

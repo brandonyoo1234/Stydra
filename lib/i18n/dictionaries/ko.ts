@@ -13,6 +13,7 @@ const ko: Dictionary = {
     upgradeProFirst: "Pro로 업그레이드 — 첫 달 {first}",
     whatProIncludes: "Pro에 포함된 기능",
     upgradeMax: "Max로 업그레이드 — 월 $39.99",
+    upgradeMaxFirst: "Max로 업그레이드 — 첫 달 {first}",
     send: "보내기",
     examDate: "시험 날짜",
     packTitle: "팩 제목",

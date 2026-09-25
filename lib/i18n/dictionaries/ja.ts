@@ -13,6 +13,7 @@ const ja: Dictionary = {
     upgradeProFirst: "Pro にアップグレード——初月 {first}",
     whatProIncludes: "Pro の内容を見る",
     upgradeMax: "Max にアップグレード——$39.99/月",
+    upgradeMaxFirst: "Max にアップグレード——初月 {first}",
     send: "送信",
     examDate: "試験日",
     packTitle: "パックのタイトル",

@@ -105,8 +105,13 @@ export function UpgradePrompt({
           somebody who is shopping for a plan can read all three; here a second
           tier at three times the price is a decision, and a decision is what
           this screen cannot afford to ask for. */}
+      {/* `.tap-tall` on the button too: `text-xs` with `py-1.5` draws it 28px
+          tall, and this is the one control on the wall that does what the
+          student came for. The region grows 12px each way, which reaches the
+          sentence above and the trust block below (both `mt-3`) and no
+          further, so nothing moves and nothing is covered. */}
       <div className="mt-3 flex items-center gap-3 flex-wrap">
-        <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE} className="btn-glow px-3 py-1.5 text-xs">
+        <CheckoutLink plan="pro" userId={userId} email={email} surface={SURFACE} className="btn-glow relative tap tap-tall px-3 py-1.5 text-xs">
           {/* The first payment, not the recurring one — the discount is on the
               URL this button opens, and a price that drops on the next screen
               buys nothing but suspicion. What happens in month two is the line

@@ -13,6 +13,7 @@ const zh: Dictionary = {
     upgradeProFirst: "升级到 Pro——首月 {first}",
     whatProIncludes: "Pro 包含什么",
     upgradeMax: "升级到 Max——$39.99/月",
+    upgradeMaxFirst: "升级到 Max——首月 {first}",
     send: "发送",
     examDate: "考试日期",
     packTitle: "学习包标题",

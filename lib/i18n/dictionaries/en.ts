@@ -56,6 +56,10 @@ const en = {
     // Max and the free row's numbers live.
     whatProIncludes: "What Pro includes",
     upgradeMax: "Upgrade to Max — $39.99/mo",
+    // Max's, for the same reason and with the same fallback: the checkout
+    // link carries the discount code whichever plan it sells, so a Max
+    // button quoting the list price is surprised out of it on the next screen.
+    upgradeMaxFirst: "Upgrade to Max — {first} first month",
     send: "Send",
     examDate: "Exam date",
     packTitle: "Pack title",
