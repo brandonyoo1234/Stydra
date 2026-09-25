@@ -18,6 +18,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  activationHtml,
+  activationText,
   buildSubject,
   copyFor,
   dueCampaign,
@@ -25,10 +27,12 @@ import {
   emailText,
   EXAM_SUBJECT_WITHIN_DAYS,
   hasStreak,
+  noPackHtml,
+  noPackText,
   reminderUrl,
   type ReminderCtx,
 } from "../lib/reminders";
-import { bcp47, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
+import { bcp47, localeFromSearch, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
 import en from "../lib/i18n/dictionaries/en";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -448,6 +452,58 @@ test("a pack id that isn't one is left off rather than written as junk", () => {
     assert.ok(!url.includes("pack="), `${packId} reached the link as ${url}`);
   }
   assert.ok(reminderUrl("/review", "activation", { packId: 7.9 }).includes("pack=7"));
+});
+
+// ── The link opens in the language the email was written in ────────────────
+
+test("a reminder link opens the app in the language the email was written in", () => {
+  // Read back the way the app reads it — lib/i18n/config's own parser, which
+  // app/language-provider.tsx runs on every load — not by string match.
+  for (const locale of LOCALES) {
+    if (locale === "en") continue;
+    for (const url of [
+      reminderUrl("/review", "due", { locale }),
+      reminderUrl("/review", "activation", { packId: 3, locale }),
+      reminderUrl("/upload", "nopack", { locale, medium: "push" }),
+    ]) {
+      const search = url.slice(url.indexOf("?"));
+      assert.equal(localeFromSearch(search), locale, `${locale}: ${url}`);
+      // Beside the tags, not instead of any of them.
+      assert.ok(new URLSearchParams(search).get("utm_campaign"), `${locale}: the campaign fell off ${url}`);
+    }
+  }
+});
+
+test("English, and no language at all, leave the reader's own browser to decide", () => {
+  // English is also the cron's answer for a NULL profiles.language, and
+  // `?lang=` overwrites the stored choice of whoever opens it — a guess must
+  // not beat a Sinhala reader's own browser.
+  for (const url of [reminderUrl("/review", "due", { locale: "en" }), reminderUrl("/review", "due")]) {
+    assert.equal(new URLSearchParams(url.slice(url.indexOf("?"))).has("lang"), false, url);
+  }
+});
+
+test("every link to the app in every message carries the student's language", async () => {
+  const t = await copyFor("si");
+  const parts: [string, string][] = [
+    ["due html", emailHtml(ctx({ locale: "si" }), "tok", t)],
+    ["due text", emailText(ctx({ locale: "si" }), "tok", t)],
+    ["exam html", emailHtml(ctx({ locale: "si", examDays: 3 }), "tok", t)],
+    ["activation html", activationHtml({ packTitle: "Cells", packId: 9, locale: "si" }, "tok", t)],
+    ["activation text", activationText({ packTitle: "Cells", packId: 9, locale: "si" }, "tok", t)],
+    ["nopack html", noPackHtml({ locale: "si" }, "tok", t)],
+    ["nopack text", noPackText({ locale: "si" }, "tok", t)],
+  ];
+  for (const [name, body] of parts) {
+    // Every address into the product, unsubscribe included: that one has
+    // carried the language since it was written.
+    const links = (body.match(/https?:\/\/[^\s"<>]+/g) ?? []).map((u) => u.replace(/&amp;/g, "&"));
+    const app = links.filter((u) => /\/(review|upload|api\/reminders\/unsubscribe)\?/.test(u));
+    assert.ok(app.some((u) => /\/(review|upload)\?/.test(u)), `${name}: no link into the app at all`);
+    for (const u of app) {
+      assert.equal(localeFromSearch(u.slice(u.indexOf("?"))), "si", `${name}: ${u} opens in the phone's language`);
+    }
+  }
 });
 
 test("the subject and the link agree about which night this is", async () => {

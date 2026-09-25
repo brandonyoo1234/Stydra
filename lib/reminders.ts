@@ -2,7 +2,7 @@ import crypto from "crypto";
 
 import { fetchWithDeadline } from "./fetch-deadline";
 import { loadDictionary, translate } from "./i18n";
-import { type Locale } from "./i18n/config";
+import { DEFAULT_LOCALE, LANG_PARAM, type Locale } from "./i18n/config";
 import { SITE_ORIGIN } from "./public-pages";
 import { unsubPath } from "./unsub";
 
@@ -260,11 +260,23 @@ export type ReminderCampaign = "due" | "exam" | "activation" | "nopack" | "strea
  * messages go out over web push next, and telling the two apart is the whole
  * point of the tag. `packId` rides along when the message is about one pack,
  * so a return can be attributed to the pack that earned it.
+ *
+ * `locale` is the language the message was written in, and the link carries it
+ * as `?lang=`, which the app reads on any page ahead of anything the browser
+ * guesses. Without it an email written in Sinhala opened /review in whatever
+ * the phone was set to, and a phone set to English is the norm among the
+ * people who read Sinhala: the link most likely to be tapped in a fresh
+ * browser, with nothing stored, took them out of their language at the door.
+ *
+ * Every language but English. `DEFAULT_LOCALE` is also what the cron falls
+ * back to when `profiles.language` is NULL — nobody has told us — and `?lang=`
+ * does not only choose the first page, it overwrites the reader's stored
+ * choice on the way in. A guess should never outrank the browser's own answer.
  */
 export function reminderUrl(
   path: "/review" | "/upload",
   campaign: ReminderCampaign,
-  opts: { medium?: "email" | "push"; packId?: number | null } = {},
+  opts: { medium?: "email" | "push"; packId?: number | null; locale?: Locale } = {},
 ): string {
   const medium = opts.medium ?? "email";
   const params = new URLSearchParams({
@@ -280,6 +292,7 @@ export function reminderUrl(
   if (typeof opts.packId === "number" && Number.isFinite(opts.packId)) {
     params.set("pack", String(Math.trunc(opts.packId)));
   }
+  if (opts.locale && opts.locale !== DEFAULT_LOCALE) params.set(LANG_PARAM, opts.locale);
   return `${APP_URL}${path}?${params.toString()}`;
 }
 
@@ -291,7 +304,7 @@ export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   // /review, not /dashboard: `buildReviewQueue` deals exactly the cards this
   // email counted, and a student who came back to be handed a home screen has
   // to find them again. Tagged, like every other link that leaves here.
-  const studyUrl = reminderUrl("/review", dueCampaign(ctx));
+  const studyUrl = reminderUrl("/review", dueCampaign(ctx), { locale: ctx.locale });
   // The dictionary string is ours; the username is not. Escape the value going
   // in, not the sentence coming out, or the markup below gets escaped with it.
   const greeting = ctx.username
@@ -342,7 +355,7 @@ export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   lines.push(`${ctx.due} ${ctx.due === 1 ? t("cardDue") : t("cardsDue")}`);
   lines.push(hasStreak(ctx.streak) ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
   // The arrow is a button affordance; in text it's just a stray character.
-  lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", dueCampaign(ctx))}`);
+  lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", dueCampaign(ctx), { locale: ctx.locale })}`);
   lines.push("", "—", `${t("why")} ${t("unsubscribe")}: ${unsubUrl}`);
   return lines.join("\n");
 }
@@ -393,7 +406,7 @@ export function activationHtml(ctx: ActivationCtx, unsubToken: string, t: Transl
   // /review, not /dashboard: it is the screen that deals these cards.
   // buildReviewQueue offers never-seen cards, which is exactly what this
   // student has and what the message says is waiting for them.
-  const studyUrl = reminderUrl("/review", "activation", { packId: ctx.packId });
+  const studyUrl = reminderUrl("/review", "activation", { packId: ctx.packId, locale: ctx.locale });
   const greeting = ctx.username
     ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
     : "";
@@ -437,7 +450,7 @@ export function activationText(ctx: ActivationCtx, unsubToken: string, t: Transl
   lines.push(t("activationHeadline"));
   if (ctx.packTitle) lines.push(t("activationPack", { title: ctx.packTitle }));
   lines.push("", t("activationLine"));
-  lines.push("", `${t("activationCta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", "activation", { packId: ctx.packId })}`);
+  lines.push("", `${t("activationCta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", "activation", { packId: ctx.packId, locale: ctx.locale })}`);
   lines.push("", "—", `${t("activationWhy")} ${t("unsubscribe")}: ${unsubUrl}`);
   return lines.join("\n");
 }
@@ -475,7 +488,7 @@ export function noPackHtml(ctx: NoPackCtx, unsubToken: string, t: Translate): st
   const unsubUrl = `${APP_URL}${unsubPath(unsubToken, ctx.locale)}`;
   // /upload, not /review: there is nothing to review. The one action this
   // account has never taken is the one the link opens.
-  const startUrl = reminderUrl("/upload", "nopack");
+  const startUrl = reminderUrl("/upload", "nopack", { locale: ctx.locale });
   const greeting = ctx.username
     ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
     : "";
@@ -511,7 +524,7 @@ export function noPackText(ctx: NoPackCtx, unsubToken: string, t: Translate): st
   if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
   lines.push(t("noPackHeadline"));
   lines.push("", t("noPackLine"));
-  lines.push("", `${t("noPackCta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/upload", "nopack")}`);
+  lines.push("", `${t("noPackCta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/upload", "nopack", { locale: ctx.locale })}`);
   lines.push("", "—", `${t("noPackWhy")} ${t("unsubscribe")}: ${unsubUrl}`);
   return lines.join("\n");
 }
