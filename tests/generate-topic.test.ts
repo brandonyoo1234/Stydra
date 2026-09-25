@@ -212,6 +212,25 @@ test("a topic pack is told a treaty does not act by itself, and a notes pack is 
   }
 });
 
+/**
+ * "Who decided" is a question about the past. A topic pack is as often a
+ * science, where the standard account has nobody deciding and does make a
+ * system the actor: Le Chatelier's principle is that a system at equilibrium,
+ * once disturbed, shifts to oppose the change, and an AP Chemistry pack states
+ * it in those words. So the causal half of each rule is scoped to the past, as
+ * TOPIC_TRUE_AS_WORDED's always was, and only the half about being true as
+ * worded holds for every subject.
+ */
+test("asking who decided is a rule about the past, not about every subject", () => {
+  for (const [name, rule] of [["treaty rule", TOPIC_TRUE_AS_WORDED], ["study-step line", TOPIC_TRUE_IN_STEPS]] as const) {
+    const causal = rule.split(/(?<=\.) (?=[A-Z])/).filter((sentence) => /who decided|a system/.test(sentence));
+    assert.ok(causal.length > 0, `the ${name} no longer asks who decided, so this proves nothing`);
+    for (const sentence of causal) {
+      assert.ok(sentence.startsWith("About the past, "), `the ${name} asks every subject, a science too, who decided: "${sentence}"`);
+    }
+  }
+});
+
 test("the treaty rule is inside the one paragraph a topic pack swaps in, and nowhere else", () => {
   // The route's cut drops TEACHING_GUIDANCE's last paragraph and puts
   // TOPIC_GROUNDING in its place. The rule has to ride inside that paragraph:

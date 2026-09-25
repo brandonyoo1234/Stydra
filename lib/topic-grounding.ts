@@ -84,25 +84,48 @@ export const TOPIC_TRUE_AS_WORDED = `Every answer has to be true exactly as word
  * ("the alliance system and pre-existing military timetables then drew in the
  * other great powers").
  *
- * Three more packs on both sentences had the myth nowhere. Their steps named
- * each decision (the Tsar chose to mobilise, the British cabinet chose to act
- * over Belgium), and one titled its alliance step "Commitments, Not Automatic
- * Tripwires". Three is too few to call it gone: 3 of 3 against 0 of 3 is
- * p = 0.1 (Fisher, two-sided). And each of the three still had a card or a
- * concept where a timetable, a plan or a declaration did the acting ("military
- * timetables took over and Belgium had to be invaded").
+ * What it did, and what it did not. Its first wording (2026-09-25) had no
+ * "about the past", and three WWI packs on it had no alliance pulling a
+ * country in anywhere: their steps named each decision (the Tsar chose to
+ * mobilise, the British cabinet chose to act over Belgium). The story's other
+ * half stayed. In all three a plan or a timetable still did the acting in a
+ * step or on a card ("military timetables took over and Belgium had to be
+ * invaded"), and one card had Germany declare war on Russia "after Russia
+ * completed mobilisation", which it had not. The old paragraph's packs tell
+ * the timetable story the same way, so that half is not this sentence's doing,
+ * and it is not fixed by it either.
  *
- * The sentence also cost length. Those packs wrote about a fifth more (4,031
- * to 4,435 output tokens, against 3,241 to 3,610 on the old paragraph) at the
- * same ~49 tokens a second, so the first card came about seven seconds later:
- * 44 to 46 s, where the old paragraph gave 35 to 41 s.
+ * "About the past" came next, because "who decided" is a question a science
+ * has no answer to, and the unscoped line forbade "a system" to act in every
+ * subject. Le Chatelier's principle is that a system at equilibrium, once
+ * disturbed, shifts to oppose the change, and a chemistry pack has to say it
+ * in those words. It is the scope TOPIC_TRUE_AS_WORDED's causal sentence
+ * already had. Four packs on it outside history (AP Chemistry equilibrium,
+ * photosynthesis, zh 化学, ko 광합성) never asked who decided anything, and
+ * the chemistry pack stated Le Chatelier with the system as the actor,
+ * correctly. Three WWI packs on it came back close to the first wording but
+ * not the same. One study step, straight after "these alliances were not
+ * automatic triggers", still let the blocs "draw in Russia …, then Germany …,
+ * then France and Britain", and each pack had a key concept where the
+ * Schlieffen Plan's execution "brought Britain into the war" or its timetable
+ * "pressured German leaders". Each also had a card correcting the myth.
+ *
+ * So the alliance myth was in 3 of 3 packs on the old paragraph, 0 of 3 on the
+ * first wording and 1 of 3, hedged, on this one. Three a side proves none of
+ * it: 3 against 0 is p = 0.1 and 3 against 1 is p = 0.4 (Fisher, two-sided),
+ * and the timetable half turns up under every wording. What this line has is a
+ * direction, not a result.
+ *
+ * It also costs length. The WWI packs on it wrote 3,726 to 3,876 output tokens
+ * and showed a first card at 40 to 43 s. The old paragraph gave 3,241 to 3,610
+ * tokens and 35 to 41 s, and the first wording 4,031 to 4,435 and 44 to 46 s.
  *
  * Only /api/generate reads this. /try has no study guide to hold to it, and its
  * request stays byte for byte what its own live check ran on. It sits here,
  * beside the rule it extends, rather than in the route with the other
  * study-step line, so the two are read and changed together.
  */
-export const TOPIC_TRUE_IN_STEPS = `The study guide and the key concepts are held to that as strictly as the cards: where a study step tells how one event led to the next, it names who decided, and never makes an alliance, a system or a timetable the one that acted.`;
+export const TOPIC_TRUE_IN_STEPS = `The study guide and the key concepts are held to that as strictly as the cards. About the past, where a study step tells how one event led to the next, it names who decided, and never makes an alliance, a system or a timetable the one that acted.`;
 
 /** No alternative history, however the card is worded. */
 export const TOPIC_NO_COUNTERFACTUALS = `No niche claims, no "latest research", and no "what would have happened if" card, however it is worded, because nobody can mark its answer: a "what happens if" or "predict" card asks only for a consequence a standard textbook states outright. In a science that is a result (block this step and that one stops); about the past it is what an event did lead to, so the card names the event and asks what followed, and never asks how the past would have gone otherwise: no question about the past says "would have", "might have" or "had not".`;

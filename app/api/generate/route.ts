@@ -167,8 +167,13 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * too (0 of 3), and the myth moved into the study guide instead ("the
  * alliance system and pre-existing military timetables then drew in the other
  * great powers"). So TOPIC_TRUE_IN_STEPS holds the steps and concepts to the
- * same rule, and three packs on both had the myth nowhere. Three is a small
- * sample, and the two sentences' docblocks have the runs and what they cost.
+ * same rule, about the past only, because a science's standard account does
+ * make a system the actor (Le Chatelier). It has not cleared the pack. On it,
+ * 1 of 3 WWI packs still let the blocs "draw in" the powers in a study step,
+ * and all three still had a plan or a timetable do the acting in a key
+ * concept, as the old paragraph's packs did. Each had a card correcting the
+ * myth too. Three a side is no proof either way. The two sentences'
+ * docblocks have the runs and what they cost.
  *
  * The sentences live in lib/topic-grounding.ts, because /try's demo takes a
  * topic too and is told the same rules as bullets. Joined here in the order
