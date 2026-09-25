@@ -176,12 +176,18 @@ test("the corpus reaches every counted key in every locale", () => {
   // pack.tutorFreeReplies, the allowance pill that replaced the padlock on
   // /pack's tutor button. Its count is PLAN_CHAT_QUOTA.free and it is drawn
   // only while that is above zero, so its zero form is unreachable on screen
-  // and read here anyway.
+  // and read here anyway. Then 2026-09-26: upload.keepCards, the button that
+  // keeps what arrived when /upload's stream stops partway. It is drawn only
+  // once a card has arrived (with none, the button is upload.keepPartial,
+  // which has no count), so its zero form is unreachable too. English's `one`
+  // is "Keep this card", so a stop after the first card doesn't offer to keep
+  // "these 1 cards"; zh, ja and ko read "1" off their one form, which is right
+  // for them.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 55, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 56, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;
