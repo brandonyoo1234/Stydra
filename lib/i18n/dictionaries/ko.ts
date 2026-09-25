@@ -1520,7 +1520,7 @@ const ko: Dictionary = {
     photoHint: "필기가 종이에 있나요? 사진도 됩니다 — 손글씨도 읽어요.",
     topicHint: "지금 필기가 없나요? 주제로 시작하기",
     topicLabel: "무엇을 공부하고 있나요?",
-    topicPlaceholder: "예: 제1차 세계대전의 원인, 수능 생명과학 세포 호흡",
+    topicPlaceholder: "예: 수능 생명과학 세포 호흡",
     topicCaveat: "이 팩은 수업 필기가 아니라 일반 지식으로 만들어지므로, 수업에서 다룬 내용과 맞는지 확인하세요. 내 필기로 만든 팩이 수업에 더 잘 맞습니다.",
     topicBack: "필기가 있어요",
     dropFile: "PDF나 슬라이드, 사진을 여기에 놓으세요",

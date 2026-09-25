@@ -1431,7 +1431,7 @@ const fr: Dictionary = {
     photoHint: "Des notes sur papier ? Une photo suffit, même manuscrite.",
     topicHint: "Pas de notes sur vous ? Partez d’un sujet",
     topicLabel: "Qu’étudiez-vous ?",
-    topicPlaceholder: "ex. Les causes de la Première Guerre mondiale, la respiration cellulaire en SVT",
+    topicPlaceholder: "ex. Respiration cellulaire (SVT)",
     topicCaveat: "Ce pack s’appuie sur des connaissances générales, pas sur vos notes de cours : vérifiez-le par rapport à ce qui a été vu en classe. Un pack tiré de vos notes collera mieux à votre cours.",
     topicBack: "J’ai des notes, finalement",
     dropFile: "Déposez ici un PDF, des diapositives ou des photos",

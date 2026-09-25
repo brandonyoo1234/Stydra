@@ -64,7 +64,16 @@ test("a topic pack is told what a topic pack is, and not to stay inside notes it
     "at the level the wording implies",
     "textbook-standard",
     "leave it out rather than guess",
+    // A confidently wrong day survived the line above in the first live run.
+    "Give an exact day only for the event the topic turns on",
     "latest research",
+    // Dropped along with the grounding paragraph at first; a WWI pack then
+    // asked what would have happened without the blank cheque.
+    'no "what would have happened if" card',
+    // The second run's WWI pack asked the same question as a "Predict:" card,
+    // which the shared guidance invites.
+    "however it is worded",
+    "never asks how the past would have gone otherwise",
     "too broad for one pack",
     "first study step",
     "nonsense",
@@ -358,9 +367,12 @@ test("the topic line sits under the photo hint, dressed the same, for every acco
     tap: /\btap\b/.test(t),
     underline: /\bunderline\b/.test(t),
     primary: /color: S\.primary/.test(t),
+    // A button centres its text, so a line that wraps on a phone came out
+    // centred above one flush left.
+    left: /\btext-left\b/.test(t),
   });
   assert.deepEqual(look(topicTag), look(photoTag), "the topic line stopped looking like the photo hint above it");
-  assert.deepEqual(look(topicTag), { tap: true, underline: true, primary: true });
+  assert.deepEqual(look(topicTag), { tap: true, underline: true, primary: true, left: true });
 
   // Not gated on owning a pack: the sample pack puts no notes in anybody's hand.
   const guards = guardsAt(UPLOAD, hint);

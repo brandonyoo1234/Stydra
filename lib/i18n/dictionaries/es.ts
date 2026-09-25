@@ -1428,7 +1428,7 @@ const es: Dictionary = {
     photoHint: "¿Apuntes en papel? Una foto también sirve, incluso a mano.",
     topicHint: "¿No tienes apuntes a mano? Empieza por un tema",
     topicLabel: "¿Qué estás estudiando?",
-    topicPlaceholder: "p. ej. Las causas de la Primera Guerra Mundial, respiración celular en Biología",
+    topicPlaceholder: "p. ej. Biología: respiración celular",
     topicCaveat: "Este pack sale de conocimientos generales, no de tus apuntes de clase, así que compáralo con lo que se vio en clase. Un pack hecho con tus apuntes se ajustará mejor a tu clase.",
     topicBack: "Al final sí tengo apuntes",
     dropFile: "Arrastra aquí un PDF, diapositivas o fotos",

@@ -1430,7 +1430,7 @@ const de: Dictionary = {
     photoHint: "Notizen auf Papier? Ein Foto reicht, auch handschriftlich.",
     topicHint: "Keine Notizen dabei? Starte mit einem Thema",
     topicLabel: "Was lernst du gerade?",
-    topicPlaceholder: "z. B. Die Ursachen des Ersten Weltkriegs, Zellatmung in Biologie",
+    topicPlaceholder: "z. B. Biologie: Zellatmung",
     topicCaveat: "Dieses Paket beruht auf Allgemeinwissen, nicht auf deinen Unterrichtsnotizen — gleiche es also mit dem ab, was im Unterricht dran war. Ein Paket aus deinen Notizen passt besser zu deinem Kurs.",
     topicBack: "Ich habe doch Notizen",
     dropFile: "PDF, Folien oder Fotos hier ablegen",

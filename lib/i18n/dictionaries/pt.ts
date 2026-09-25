@@ -1428,7 +1428,7 @@ const pt: Dictionary = {
     photoHint: "Anotações no papel? Uma foto também serve, até manuscrita.",
     topicHint: "Sem anotações à mão? Comece por um tema",
     topicLabel: "O que você está estudando?",
-    topicPlaceholder: "ex.: As causas da Primeira Guerra Mundial, respiração celular em Biologia",
+    topicPlaceholder: "ex.: respiração celular (Biologia)",
     topicCaveat: "Este pacote vem de conhecimento geral, não das suas anotações de aula, então confira com o que foi visto na sua turma. Um pacote feito das suas anotações vai combinar melhor com a sua aula.",
     topicBack: "Na verdade, tenho anotações",
     dropFile: "Solte aqui um PDF, slides ou fotos",

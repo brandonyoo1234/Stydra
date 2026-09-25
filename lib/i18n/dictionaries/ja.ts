@@ -1377,7 +1377,7 @@ const ja: Dictionary = {
     photoHint: "ノートは紙ですか？写真でも大丈夫。手書きも読めます。",
     topicHint: "ノートが手元にない？トピックから始める",
     topicLabel: "何を勉強していますか？",
-    topicPlaceholder: "例：第一次世界大戦の原因、高校生物 細胞呼吸",
+    topicPlaceholder: "例：高校生物 細胞呼吸",
     topicCaveat: "このパックは授業のノートではなく一般的な知識から作られます。授業で扱った内容と照らし合わせて確認してください。自分のノートから作ったパックのほうが授業に合います。",
     topicBack: "やっぱりノートがある",
     dropFile: "PDF・スライド・写真をここにドロップ",

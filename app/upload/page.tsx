@@ -1550,7 +1550,7 @@ function UploadForm() {
                 a line of advice: it switches the tab itself. */}
             {mode === "text" && (
               <button type="button" onClick={() => { setMode("pdf"); setError(null); }}
-                className="relative tap -mt-3 mb-6 block text-sm underline underline-offset-4"
+                className="relative tap -mt-3 mb-6 block text-left text-sm underline underline-offset-4"
                 style={{ color: S.primary }}>
                 {t("uploads.photoHint")}
               </button>
@@ -1563,10 +1563,12 @@ function UploadForm() {
                 ready-made pack below, shown to every account. A student who
                 already owns a pack has as few notes on them today as one who
                 doesn't. Hidden while open: the entry below carries its own
-                way back. */}
+                way back. Both lines are `text-left` because a button centres
+                its text: at 390 wide the photo line wraps, and its second line
+                came out centred above a topic line flush to the left. */}
             {mode === "text" && !topicOpen && (
               <button type="button" onClick={() => { setTopicOpen(true); setError(null); }}
-                className="relative tap -mt-3 mb-6 block text-sm underline underline-offset-4"
+                className="relative tap -mt-3 mb-6 block text-left text-sm underline underline-offset-4"
                 style={{ color: S.primary }}>
                 {t("uploads.topicHint")}
               </button>

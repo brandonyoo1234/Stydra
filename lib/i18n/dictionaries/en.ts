@@ -1843,7 +1843,12 @@ const en = {
     // Drawn above the box, not hidden: the tab above it still says "Notes",
     // and this box is not that. A placeholder is not a label either way.
     topicLabel: "What are you studying?",
-    topicPlaceholder: "e.g. The causes of World War I, AP Biology cell respiration",
+    // One example, not two. The field is one line, and at 320 wide it has
+    // 254px for text: two examples ran past that in all ten locales and
+    // were cut off mid-word (measured in the input's own font, 2026-09-25).
+    // A course and a topic together, because the pack is pitched at the
+    // level the wording names. Spanish is the longest now, at 238px.
+    topicPlaceholder: "e.g. AP Biology: cell respiration",
     // The honest half of the feature. A notes pack is built from the class's
     // own material; this one is built from what any textbook would say, and
     // the class may have covered something else, in another order, to another

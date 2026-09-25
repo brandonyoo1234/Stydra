@@ -97,6 +97,25 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * model isn't sure of is left out rather than guessed. A wrong date on a
  * flashcard is worse than a missing one, because the student drills it.
  *
+ * "Leave out what you're unsure of" can't catch a date the model is sure of
+ * and has wrong. The first live run (2026-09-25) had Austria-Hungary declaring
+ * war on Serbia on 31 July, not 28 July, in an otherwise sound pack. What does
+ * help is fewer exact days: one only for the event the topic turns on, a year
+ * or an order for the rest. The same run asked what would have happened
+ * without Germany's blank cheque, a card the notes paragraph forbids and this
+ * one had dropped. Nobody can mark its answer, so it is forbidden here too.
+ *
+ * A second run on those two rules, three WWI packs, still dated the July
+ * Crisis day by day (the event that topic turns on) and got every day right.
+ * One of the three asked "Predict: if the alliance system had not existed…",
+ * the banned card under another name, because the guidance above asks for
+ * "predict the result of…" cards. Hence the line on what a predict card is.
+ * A third run, six WWI packs on the wording below, got every date right and
+ * still let one through ("If Russia had not mobilised…, how would the chain
+ * of escalation have likely differed?"). The line makes the card rarer; it
+ * cannot make it impossible while the shared guidance asks for "what happens
+ * if" cards, and that guidance is shared with notes packs on purpose.
+ *
  * It says what "the material" means from here on, because the rest of the
  * prompt was written for notes and still says so: the guidance asks for cards
  * across "the whole source", the stream contract opens with "You will be given
@@ -104,7 +123,7 @@ Do not pretty-print. Keep every object on a single line. Start streaming immedia
  * material doesn't contain". Rewriting those would fork the prompt; one
  * sentence of definition doesn't.
  */
-const TOPIC_GROUNDING = `The student has no notes, so you are given a topic instead of source material, and wherever these instructions say "the material" or "the source" they mean that topic as a strong teacher would cover it. Build the pack that teacher would give for it, at the level the wording implies: school, university, or a named exam or course and what that exam or course expects. Use only well-established, textbook-standard facts. When you are not sure of a number, date or name, leave it out rather than guess. No niche claims and no "latest research". Keep asking why and how: build those cards on the causes, effects and contrasts every standard account of the topic gives. If the topic is too broad for one pack, cover its core and say so in the first study step. If it is unclear or nonsense, still produce the most sensible honest pack you can for what the student most likely means.`;
+const TOPIC_GROUNDING = `The student has no notes, so you are given a topic instead of source material, and wherever these instructions say "the material" or "the source" they mean that topic as a strong teacher would cover it. Build the pack that teacher would give for it, at the level the wording implies: school, university, or a named exam or course and what that exam or course expects. Use only well-established, textbook-standard facts. When you are not sure of a number, date or name, leave it out rather than guess. Give an exact day only for the event the topic turns on; for the rest, the year or which came first is enough. No niche claims, no "latest research", and no "what would have happened if" card, however it is worded, because nobody can mark its answer: a "predict" card applies a rule to a new case, and never asks how the past would have gone otherwise. Keep asking why and how: build those cards on the causes, effects and contrasts every standard account of the topic gives. If the topic is too broad for one pack, cover its core and say so in the first study step. If it is unclear or nonsense, still produce the most sensible honest pack you can for what the student most likely means.`;
 
 /**
  * TEACHING_GUIDANCE with its last paragraph — the grounding one — swapped for
