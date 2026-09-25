@@ -141,6 +141,11 @@ const CODE_KEYS: Record<string, string> = {
   // numbers in `vars` rather than baking them into the sentence.
   text_missing: "errors.textMissing",
   text_too_long: "errors.textTooLong",
+  // 400 from /api/generate when a pack is asked for by topic and the topic is
+  // not 3–200 characters, or not text. /upload's button stays disabled outside
+  // that range, so this is mostly a stale client — but the range is the whole
+  // answer, so the sentence names it.
+  topic_length: "errors.topicLength",
   // 413 for an array rather than a string. Nothing specific to say beyond
   // "smaller", so it reuses the string a bare 413 already produces.
   payload_too_large: "errors.tooLarge",

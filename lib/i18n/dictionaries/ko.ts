@@ -782,6 +782,7 @@ const ko: Dictionary = {
     textMissing: "아직 다룰 내용이 없습니다 — 자료를 넣고 다시 시도해 주세요.",
     textTooLong:
       "자료가 아주 많습니다 — {size}자이고 한도는 {limit}자입니다. 몇 개의 작은 업로드로 나누면 팩도 더 좋아집니다.",
+    topicLength: "주제는 {min}~{max}자여야 합니다. 공부하는 과목, 단원 또는 시험 이름을 적어 주세요.",
     noFile: "파일이 전달되지 않았습니다. 다시 선택한 뒤 시도해 주세요.",
     noImage: "사진이 전달되지 않았습니다. 다시 찍거나 선택한 뒤 시도해 주세요.",
     badYoutubeUrl:
@@ -1517,6 +1518,11 @@ const ko: Dictionary = {
   uploads: {
     tabFile: "📷 사진 / 파일",
     photoHint: "필기가 종이에 있나요? 사진도 됩니다 — 손글씨도 읽어요.",
+    topicHint: "지금 필기가 없나요? 주제로 시작하기",
+    topicLabel: "무엇을 공부하고 있나요?",
+    topicPlaceholder: "예: 제1차 세계대전의 원인, 수능 생명과학 세포 호흡",
+    topicCaveat: "이 팩은 수업 필기가 아니라 일반 지식으로 만들어지므로, 수업에서 다룬 내용과 맞는지 확인하세요. 내 필기로 만든 팩이 수업에 더 잘 맞습니다.",
+    topicBack: "필기가 있어요",
     dropFile: "PDF나 슬라이드, 사진을 여기에 놓으세요",
     browseHint: "PDF, PowerPoint, Word, 또는 필기 사진 — 손글씨도 됩니다",
     selectedPhotos: { other: "사진 {count}장 선택됨" },

@@ -699,6 +699,7 @@ const de: Dictionary = {
     textMissing: "Es gibt noch nichts zu verarbeiten — füge dein Material hinzu und versuch es erneut.",
     textTooLong:
       "Das ist eine Menge Material — {size} Zeichen, das Limit liegt bei {limit}. Teile es in mehrere kleinere Uploads auf; die Pakete werden dadurch sogar besser.",
+    topicLength: "Ein Thema braucht {min} bis {max} Zeichen — nenn das Fach, das Kapitel oder die Prüfung, für die du lernst.",
     noFile: "Es ist keine Datei angekommen. Wähle sie erneut aus und versuch es noch mal.",
     noImage: "Es ist kein Foto angekommen. Mach oder wähle es erneut und versuch es noch mal.",
     badYoutubeUrl:
@@ -1427,6 +1428,11 @@ const de: Dictionary = {
   uploads: {
     tabFile: "📷 Foto / Datei",
     photoHint: "Notizen auf Papier? Ein Foto reicht, auch handschriftlich.",
+    topicHint: "Keine Notizen dabei? Starte mit einem Thema",
+    topicLabel: "Was lernst du gerade?",
+    topicPlaceholder: "z. B. Die Ursachen des Ersten Weltkriegs, Zellatmung in Biologie",
+    topicCaveat: "Dieses Paket beruht auf Allgemeinwissen, nicht auf deinen Unterrichtsnotizen — gleiche es also mit dem ab, was im Unterricht dran war. Ein Paket aus deinen Notizen passt besser zu deinem Kurs.",
+    topicBack: "Ich habe doch Notizen",
     dropFile: "PDF, Folien oder Fotos hier ablegen",
     browseHint: "PDF, PowerPoint, Word oder Fotos deiner Notizen — Handschrift funktioniert",
     selectedPhotos: { one: "{count} Foto ausgewählt", other: "{count} Fotos ausgewählt" },

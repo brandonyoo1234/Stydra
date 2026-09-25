@@ -184,3 +184,31 @@ export function canGenerate(notes: string): boolean {
 export function tooLittleMaterial(notes: string): boolean {
   return notes.trim().length === 0 || notesHint(notes)?.kind === "short";
 }
+
+/**
+ * The other thing /api/generate builds a pack from: a topic, for the student
+ * who has no notes on them.
+ *
+ * Three is the shortest thing that names a subject rather than a stray key —
+ * "DNA", "광합성" — and two hundred is a long course title with room to say
+ * which exam, and far short of notes pasted into the wrong box. Both are read
+ * off the trimmed text, because a topic of three spaces is not a topic.
+ *
+ * Unlike NOTES_MIN_CHARS this floor is enforced by the route, not only shown
+ * by the browser. That one is advice about how good a pack will be; this one is
+ * whether there is anything to build a pack about at all, and the answer to
+ * "a pack on `x`" is the model inventing a subject and charging a free account
+ * one of its three packs for it.
+ *
+ * Here rather than in lib/input-limits.ts for the reason MAX_NOTES_CHARS is:
+ * /upload disables its button on the same function the route refuses on, and
+ * that module imports `next/server`.
+ */
+export const TOPIC_MIN_CHARS = 3;
+export const TOPIC_MAX_CHARS = 200;
+
+/** Whether the route will take this topic. The browser's gate and the route's check. */
+export function topicFits(topic: string): boolean {
+  const typed = topic.trim();
+  return typed.length >= TOPIC_MIN_CHARS && typed.length <= TOPIC_MAX_CHARS;
+}

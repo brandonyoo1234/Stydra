@@ -973,6 +973,9 @@ const en = {
     textMissing: "There’s nothing to work with yet — add your material and try again.",
     textTooLong:
       "That’s a lot of material — {size} characters, and the limit is {limit}. Split it into a few smaller uploads and you’ll get better packs anyway.",
+    // A pack asked for by topic, with a topic outside the range /upload's box
+    // allows. Says the range, because that is the whole fix.
+    topicLength: "A topic needs {min} to {max} characters — name the subject, chapter or exam you’re studying.",
     noFile: "No file came through. Pick it again and retry.",
     noImage: "No photo came through. Take or pick it again and retry.",
     badYoutubeUrl:
@@ -1831,6 +1834,23 @@ const en = {
     // "Upload file" — a word for documents. It switches tabs itself rather
     // than describing where to tap.
     photoHint: "Notes on paper? A photo of them works — handwriting too.",
+    // The line under that one, for the student the photo line can't help:
+    // nothing on paper either. Every account sees it — the sample pack on this
+    // screen is one pack, once, and is gone the moment they own anything, but
+    // "I have no notes tonight" is a problem on the tenth pack as much as the
+    // first. It opens a one-line topic box in place of the notes box.
+    topicHint: "No notes on you? Start from a topic",
+    // Drawn above the box, not hidden: the tab above it still says "Notes",
+    // and this box is not that. A placeholder is not a label either way.
+    topicLabel: "What are you studying?",
+    topicPlaceholder: "e.g. The causes of World War I, AP Biology cell respiration",
+    // The honest half of the feature. A notes pack is built from the class's
+    // own material; this one is built from what any textbook would say, and
+    // the class may have covered something else, in another order, to another
+    // depth. One line, under the box, before the press.
+    topicCaveat: "This pack comes from general knowledge, not your class notes, so check it against what your class covered. A pack from your notes will match your class better.",
+    // Back to the notes box, which kept whatever was typed in it.
+    topicBack: "I have notes after all",
     dropFile: "Drop a PDF, slides or photos here",
     browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
     selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },

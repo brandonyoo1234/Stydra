@@ -703,6 +703,7 @@ const es: Dictionary = {
     textMissing: "Todavía no hay nada con qué trabajar: añade tu material e inténtalo de nuevo.",
     textTooLong:
       "Eso es mucho material: {size} caracteres, y el límite es {limit}. Divídelo en varias subidas más pequeñas y además obtendrás mejores paquetes.",
+    topicLength: "Un tema necesita entre {min} y {max} caracteres: escribe la asignatura, el capítulo o el examen que estás estudiando.",
     noFile: "No llegó ningún archivo. Vuelve a seleccionarlo e inténtalo de nuevo.",
     noImage: "No llegó ninguna foto. Vuelve a tomarla o selecciónala e inténtalo de nuevo.",
     badYoutubeUrl:
@@ -1425,6 +1426,11 @@ const es: Dictionary = {
   uploads: {
     tabFile: "📷 Foto / archivo",
     photoHint: "¿Apuntes en papel? Una foto también sirve, incluso a mano.",
+    topicHint: "¿No tienes apuntes a mano? Empieza por un tema",
+    topicLabel: "¿Qué estás estudiando?",
+    topicPlaceholder: "p. ej. Las causas de la Primera Guerra Mundial, respiración celular en Biología",
+    topicCaveat: "Este pack sale de conocimientos generales, no de tus apuntes de clase, así que compáralo con lo que se vio en clase. Un pack hecho con tus apuntes se ajustará mejor a tu clase.",
+    topicBack: "Al final sí tengo apuntes",
     dropFile: "Arrastra aquí un PDF, diapositivas o fotos",
     browseHint: "PDF, PowerPoint, Word o fotos de tus apuntes — la letra a mano funciona",
     selectedPhotos: { one: "{count} foto seleccionada", other: "{count} fotos seleccionadas" },

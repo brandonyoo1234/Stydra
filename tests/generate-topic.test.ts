@@ -1,0 +1,418 @@
+/**
+ * A pack from a topic, for the student with no notes on them.
+ *
+ * /upload used to have one way in, and it was notes: a box with a
+ * 200-character floor, a file picker, and a photo tab. A student who opened it
+ * on a bus with nothing to paste — the first paid signup who studied did
+ * exactly that, and left — had no way to build a pack of their own at all. So
+ * /api/generate takes `{ topic }` in place of `{ notes }`, and /upload has a
+ * line under the photo hint that opens a one-line topic entry.
+ *
+ * Four things here are easy to break without a type error:
+ *
+ *   - The grounding paragraph. A notes pack is told to add no outside facts,
+ *     which is what keeps a student's own lecture the source of truth; a topic
+ *     pack has no source to be true to, so the same sentence would tell the
+ *     model to build nothing. Each needs its own paragraph and only that one
+ *     differs, so the rest of the pedagogy can't drift between the two.
+ *   - The request shape. A body carrying both is refused, not picked from, and
+ *     before a pack is charged for it; a topic that names nothing is refused
+ *     the same way.
+ *   - The meter. A topic pack is a pack: it moves the free plan's monthly
+ *     count and the fair-use ceiling exactly as a notes pack does, through
+ *     the same requests in the same order. A branch that skipped one would be
+ *     unmetered Sonnet behind a text field.
+ *   - The way in. The line is for every account — owning the sample pack does
+ *     not put notes in anybody's hand — and it posts a topic, not the empty
+ *     notes box behind it.
+ */
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { POST, buildGenerateRequest } from "../app/api/generate/route";
+import { TOPIC_MAX_CHARS, TOPIC_MIN_CHARS, topicFits } from "../lib/notes-limits";
+import { closeParen, guardsAt, src, tag } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+/** The sentence that keeps a notes pack to the student's own notes. */
+const GROUNDING = "Add no outside facts";
+
+type Sent = {
+  model: string;
+  max_tokens: number;
+  stream: boolean;
+  system: { type: string; text: string; cache_control?: { type: string } }[];
+  messages: { role: string; content: string }[];
+};
+
+const build = (input: Parameters<typeof buildGenerateRequest>[0]) => JSON.parse(buildGenerateRequest(input)) as Sent;
+
+const COMMON = { plan: "free", firstPack: true, language: "en", stream: true } as const;
+const NOTES = "Photosynthesis turns light into sugar in the chloroplast.";
+const TOPIC = "Photosynthesis light reactions";
+
+// ── The prompt ──────────────────────────────────────────────────────────────
+
+test("a topic pack is told what a topic pack is, and not to stay inside notes it doesn't have", () => {
+  const system = build({ topic: TOPIC, ...COMMON }).system[0].text;
+  assert.ok(!system.includes(GROUNDING), "a topic pack is told to add no outside facts — to a model given no facts at all");
+  // The paragraph's promises, each by a phrase that only it says.
+  for (const phrase of [
+    "The student has no notes",
+    "at the level the wording implies",
+    "textbook-standard",
+    "leave it out rather than guess",
+    "latest research",
+    "too broad for one pack",
+    "first study step",
+    "nonsense",
+  ]) {
+    assert.ok(system.includes(phrase), `the topic paragraph no longer says "${phrase}"`);
+  }
+});
+
+test("a notes pack keeps its grounding sentence and never hears the topic paragraph", () => {
+  const system = build({ notes: NOTES, ...COMMON }).system[0].text;
+  assert.ok(system.includes(GROUNDING), "a notes pack lost the sentence that keeps it to the student's own notes");
+  assert.ok(!system.includes("The student has no notes"), "the topic paragraph reached a pack that came with notes");
+  assert.ok(!system.includes("textbook-standard"), "the topic paragraph reached a pack that came with notes");
+});
+
+test("exactly one paragraph of the guidance differs between the two", () => {
+  // The rest is the same pedagogy, and it has to stay the same: a quality rule
+  // edited into one and not the other is two products.
+  const paras = (s: string) => s.split("\n\n");
+  const fromNotes = paras(build({ notes: NOTES, ...COMMON }).system[0].text);
+  const fromTopic = paras(build({ topic: TOPIC, ...COMMON }).system[0].text);
+  assert.equal(fromTopic.length, fromNotes.length, "the topic prompt gained or lost a paragraph instead of swapping one");
+  const differing = fromNotes.map((p, i) => i).filter((i) => fromNotes[i] !== fromTopic[i]);
+  assert.equal(differing.length, 1, `paragraphs ${differing.join(", ")} differ — expected only the grounding one`);
+  const [i] = differing;
+  assert.ok(fromNotes[i].includes(GROUNDING), "the paragraph swapped out is not the grounding one");
+  assert.ok(fromTopic[i].includes("The student has no notes"), "the paragraph swapped in is not the topic one");
+});
+
+test("the system block is one cache entry per kind of pack, not one per topic", () => {
+  // The topic lives in the user turn. Put it in the cached block and every
+  // student's phrase is a cache write nobody reads back.
+  const a = build({ topic: TOPIC, ...COMMON });
+  const b = build({ topic: "The causes of World War I", ...COMMON });
+  assert.equal(a.system[0].text, b.system[0].text, "the topic reached the cached system block");
+  assert.deepEqual(a.system[0].cache_control, { type: "ephemeral" });
+  assert.ok(!a.system[0].text.includes(TOPIC), "the topic reached the cached system block");
+});
+
+test("the user turn names a topic as a topic, and notes as source material", () => {
+  const topicTurn = build({ topic: TOPIC, ...COMMON }).messages;
+  assert.equal(topicTurn.length, 1);
+  assert.equal(topicTurn[0].role, "user");
+  assert.ok(
+    topicTurn[0].content.includes(`The student has no notes; they are studying this topic.\n\nTOPIC:\n${TOPIC}`),
+    "the topic turn stopped saying the student has no notes, or stopped labelling the topic",
+  );
+  assert.ok(!topicTurn[0].content.includes("SOURCE MATERIAL:"), "a topic is handed to the model as if it were the student's notes");
+
+  const notesTurn = build({ notes: NOTES, ...COMMON }).messages[0].content;
+  assert.ok(notesTurn.endsWith(`SOURCE MATERIAL:\n${NOTES}`), "the notes turn changed shape");
+  assert.ok(!notesTurn.includes("TOPIC:"), "a notes pack is told it is a topic");
+});
+
+test("everything but the prompt is the same request", () => {
+  // Same model, same budget, same card count, same language — a topic pack
+  // is a pack, not a cheaper one.
+  for (const language of ["en", "ko"]) {
+    for (const firstPack of [true, false]) {
+      const n = build({ notes: NOTES, ...COMMON, language, firstPack });
+      const t = build({ topic: TOPIC, ...COMMON, language, firstPack });
+      assert.equal(t.model, n.model);
+      assert.equal(t.max_tokens, n.max_tokens);
+      assert.equal(t.stream, n.stream);
+      const count = (s: string) => /FLASHCARD COUNT:[^\n]*/.exec(s)?.[0];
+      assert.ok(count(n.messages[0].content), "the notes turn no longer carries the card count");
+      assert.equal(count(t.messages[0].content), count(n.messages[0].content), "a topic pack is built to a different card count");
+      // The contract and the language instruction follow the guidance, and
+      // are the same for both.
+      const afterGuidance = (s: string, marker: string) => {
+        const paras = s.split("\n\n");
+        return paras.slice(paras.findIndex((p) => p.includes(marker)) + 1).join("\n\n");
+      };
+      const endN = afterGuidance(n.system[0].text, GROUNDING);
+      assert.ok(endN.length > 0, "nothing follows the notes guidance, so the comparison proves nothing");
+      assert.equal(
+        afterGuidance(t.system[0].text, "The student has no notes"),
+        endN,
+        "the contract or the language instruction differs between the two",
+      );
+    }
+  }
+});
+
+test("the length rule is 3 to 200 characters of something, trimmed", () => {
+  assert.equal(TOPIC_MIN_CHARS, 3);
+  assert.equal(TOPIC_MAX_CHARS, 200);
+  assert.equal(topicFits("abc"), true);
+  assert.equal(topicFits("ab"), false);
+  assert.equal(topicFits("  ab  "), false, "spaces counted towards the floor");
+  assert.equal(topicFits("a".repeat(200)), true);
+  assert.equal(topicFits("a".repeat(201)), false);
+  assert.equal(topicFits(`  ${"a".repeat(200)}  `), true, "the ceiling measured the padding the route trims off");
+});
+
+// ── The route ───────────────────────────────────────────────────────────────
+
+/**
+ * The real handler against a stub PostgREST and a stub Anthropic. The stub
+ * records every request the route makes of Supabase, so "moves the quota the
+ * same way" is a comparison of two traces rather than a count someone decided
+ * was the interesting one.
+ */
+const STUDENT = "77777777-7777-4777-8777-777777777777";
+
+let used = 1;
+let trace: string[] = [];
+let upstream: Sent[] = [];
+let server: Server;
+const realFetch = globalThis.fetch;
+
+const frame = (obj: unknown) => `event: x\ndata: ${JSON.stringify(obj)}\n\n`;
+const delta = (text: string) => frame({ type: "content_block_delta", delta: { type: "text_delta", text } });
+const ANSWER = [
+  frame({ type: "message_start", message: { model: "claude-sonnet-4-6", usage: { input_tokens: 900 } } }),
+  delta('{"t":"title","title":"Light reactions"}\n{"t":"card","question":"Q1","answer":"A1"}\n'),
+  frame({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 40 } }),
+  frame({ type: "message_stop" }),
+];
+
+before(async () => {
+  server = createServer((req, res) => {
+    const url = req.url ?? "";
+    const method = req.method ?? "GET";
+    // Dates are "since the 1st" and "the last few minutes" — the same query
+    // with a different clock reading, not a different request.
+    trace.push(`${method} ${decodeURIComponent(url).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})?/g, "<time>")}`);
+    const json = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+      res.writeHead(status, { "Content-Type": "application/json", ...headers });
+      res.end(JSON.stringify(body));
+    };
+    req.resume();
+
+    if (url.startsWith("/auth/v1/user")) {
+      return json(200, { id: STUDENT, email: "no-notes@school.test", aud: "authenticated" });
+    }
+    if (url.startsWith("/rest/v1/profiles")) return json(200, [{ plan: "free" }]);
+    if (url.startsWith("/rest/v1/api_usage")) {
+      if (method === "HEAD") return json(200, [], { "Content-Range": `0-0/${used}` });
+      if (method === "POST") return json(201, []);
+      if (method === "PATCH" || method === "DELETE") return json(204, []);
+      return json(200, [{ id: 42 }]);
+    }
+    return json(200, []);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
+  process.env.ANTHROPIC_API_KEY = "test-anthropic-key";
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith("https://api.anthropic.com/")) return realFetch(input, init);
+    upstream.push(JSON.parse(String(init?.body)) as Sent);
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (const f of ANSWER) c.enqueue(encoder.encode(f));
+        c.close();
+      },
+    });
+    return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+  }) as typeof fetch;
+});
+
+after(() => {
+  globalThis.fetch = realFetch;
+  server.closeAllConnections();
+  server.close();
+});
+
+/** One generation, read to its end. Returns the status, the JSON or streamed text, and what it touched. */
+async function generate(body: unknown, { usedThisMonth = 1 } = {}) {
+  used = usedThisMonth;
+  trace = [];
+  upstream = [];
+  const quiet = { error: console.error, log: console.log };
+  console.error = () => {};
+  console.log = () => {};
+  try {
+    const res = await POST(
+      new Request("https://stydra.test/api/generate", {
+        method: "POST",
+        headers: { authorization: "Bearer header.payload.signature", "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+    const text = await res.text();
+    return { status: res.status, text, trace: [...trace], upstream: [...upstream] };
+  } finally {
+    console.error = quiet.error;
+    console.log = quiet.log;
+  }
+}
+
+const meterTouched = (t: string[]) => t.filter((line) => line.includes("/rest/v1/api_usage"));
+
+test("notes and a topic together are refused before the pack is charged", async () => {
+  const r = await generate({ notes: NOTES, topic: TOPIC, stream: true, language: "en" });
+  assert.equal(r.status, 400, "a request carrying both was built from one of them");
+  assert.equal(JSON.parse(r.text).code, "bad_request");
+  assert.deepEqual(meterTouched(r.trace), [], "a refused request moved, or even read, the student's meter");
+  assert.equal(r.upstream.length, 0, "a refused request reached the model");
+});
+
+test("a topic too short to name anything is refused with its own code, before the meter", async () => {
+  for (const topic of ["ab", "  ab  ", "", 42, null]) {
+    const r = await generate({ topic, stream: true, language: "en" });
+    assert.equal(r.status, 400, `topic ${JSON.stringify(topic)} was built into a pack`);
+    const body = JSON.parse(r.text);
+    assert.equal(body.code, "topic_length", `topic ${JSON.stringify(topic)} came back as ${body.code}`);
+    assert.deepEqual(body.vars, { min: TOPIC_MIN_CHARS, max: TOPIC_MAX_CHARS }, "the sentence's numbers stopped being sent");
+    assert.deepEqual(meterTouched(r.trace), [], "a refused topic moved the meter");
+    assert.equal(r.upstream.length, 0, "a refused topic reached the model");
+  }
+});
+
+test("a topic over the ceiling is refused, and one at it is built", async () => {
+  const over = await generate({ topic: "a".repeat(TOPIC_MAX_CHARS + 1), stream: true, language: "en" });
+  assert.equal(over.status, 400, "a 201-character topic was built into a pack");
+  assert.equal(JSON.parse(over.text).code, "topic_length");
+  assert.equal(over.upstream.length, 0);
+
+  const at = await generate({ topic: "a".repeat(TOPIC_MAX_CHARS), stream: true, language: "en" });
+  assert.equal(at.status, 200, "a topic at the ceiling was refused");
+});
+
+test("neither field is still the notes box's refusal", async () => {
+  const r = await generate({ stream: true, language: "en" });
+  assert.equal(r.status, 400);
+  assert.equal(JSON.parse(r.text).code, "text_missing");
+  assert.equal(r.upstream.length, 0);
+});
+
+test("a topic reaches the model as a topic, trimmed, under the topic prompt", async () => {
+  const r = await generate({ topic: `  ${TOPIC}  `, stream: true, language: "en" });
+  assert.equal(r.status, 200);
+  assert.ok(r.text.includes('"t":"card"'), "the pack's cards never reached the student");
+  assert.equal(r.upstream.length, 1);
+  const [sent] = r.upstream;
+  assert.ok(sent.messages[0].content.endsWith(`TOPIC:\n${TOPIC}`), "the topic was sent untrimmed or unlabelled");
+  assert.ok(!sent.messages[0].content.includes("SOURCE MATERIAL:"), "the topic was sent as source material");
+  assert.ok(!sent.system[0].text.includes(GROUNDING), "a topic pack was built under the notes grounding");
+  assert.equal(sent.stream, true);
+});
+
+test("a topic pack moves the meter exactly as a notes pack does", async () => {
+  const fromNotes = await generate({ notes: NOTES, stream: true, language: "en" });
+  const fromTopic = await generate({ topic: TOPIC, stream: true, language: "en" });
+  assert.equal(fromNotes.status, 200, "the notes control was refused, so the comparison below is empty");
+  assert.equal(fromTopic.status, 200);
+  assert.ok(
+    fromNotes.trace.some((line) => line.startsWith("POST /rest/v1/api_usage")),
+    "the notes control never charged, so the comparison below proves nothing",
+  );
+  assert.deepEqual(
+    fromTopic.trace,
+    fromNotes.trace,
+    "a topic pack reads or writes the plan, the first-pack count or the meter differently from a notes pack",
+  );
+});
+
+test("a free account out of packs is refused a topic pack as it is a notes pack", async () => {
+  const fromNotes = await generate({ notes: NOTES, stream: true, language: "en" }, { usedThisMonth: 3 });
+  const fromTopic = await generate({ topic: TOPIC, stream: true, language: "en" }, { usedThisMonth: 3 });
+  assert.equal(fromNotes.status, 403, "the control was not refused, so the stub isn't at the quota");
+  assert.equal(JSON.parse(fromNotes.text).code, "quota_packs_free");
+  assert.equal(fromTopic.status, 403, "a topic walked past the free plan's monthly quota");
+  assert.equal(JSON.parse(fromTopic.text).code, "quota_packs_free");
+  assert.equal(fromTopic.upstream.length, 0, "a topic over the quota reached the model");
+  assert.deepEqual(fromTopic.trace, fromNotes.trace);
+});
+
+// ── The way in ──────────────────────────────────────────────────────────────
+
+const UPLOAD = withoutComments(src("app/upload/page.tsx"));
+
+test("the topic line sits under the photo hint, dressed the same, for every account", () => {
+  const photo = UPLOAD.indexOf('{t("uploads.photoHint")}');
+  const hint = UPLOAD.indexOf('{t("uploads.topicHint")}');
+  assert.ok(photo > 0 && hint > 0, "the photo hint or the topic line is gone");
+  assert.ok(photo < hint, "the topic line moved above the photo hint");
+  // Directly under: one button opens between the two labels, the topic's own.
+  const between = UPLOAD.slice(photo, hint);
+  assert.equal(between.match(/<button\b/g)?.length, 1, "something now sits between the photo hint and the topic line");
+  const photoTag = tag(UPLOAD, UPLOAD.lastIndexOf("<button", photo));
+  const topicTag = tag(UPLOAD, UPLOAD.lastIndexOf("<button", hint));
+  const look = (t: string) => ({
+    tap: /\btap\b/.test(t),
+    underline: /\bunderline\b/.test(t),
+    primary: /color: S\.primary/.test(t),
+  });
+  assert.deepEqual(look(topicTag), look(photoTag), "the topic line stopped looking like the photo hint above it");
+  assert.deepEqual(look(topicTag), { tap: true, underline: true, primary: true });
+
+  // Not gated on owning a pack: the sample pack puts no notes in anybody's hand.
+  const guards = guardsAt(UPLOAD, hint);
+  assert.ok(guards.length > 0, "the guard scan found nothing around the topic line, so it proves nothing");
+  for (const g of guards) {
+    assert.ok(!/ownsPack/.test(g), `the topic line is shown only to some accounts: ${g.trim()}`);
+  }
+  // And the entry it opens isn't either.
+  for (const g of guardsAt(UPLOAD, UPLOAD.indexOf('id="upload-topic"'))) {
+    assert.ok(!/ownsPack/.test(g), `the topic entry is shown only to some accounts: ${g.trim()}`);
+  }
+});
+
+test("the topic is never where /upload starts", () => {
+  assert.match(UPLOAD, /const \[topicOpen, setTopicOpen\] = useState\(false\)/, "the topic entry opens by default");
+});
+
+test("the topic entry is a labelled one-line field with the same limits as the route", () => {
+  const at = UPLOAD.indexOf('id="upload-topic"');
+  const input = tag(UPLOAD, UPLOAD.lastIndexOf("<input", at));
+  assert.match(input, /type="text"/, "the topic field is not a single line");
+  assert.match(input, /maxLength=\{TOPIC_MAX_CHARS\}/, "the field's ceiling isn't the route's");
+  assert.match(input, /placeholder=\{t\("uploads\.topicPlaceholder"\)\}/);
+  assert.match(UPLOAD, /<label htmlFor="upload-topic"/, "the topic field has no label");
+});
+
+test("the topic entry's Generate takes the same stream path, and waits for a real topic", () => {
+  const entry = UPLOAD.indexOf('id="upload-topic"');
+  const generate = UPLOAD.indexOf('{t("upload.generateBtn")}', entry);
+  assert.ok(generate > entry, "the topic entry has no Generate button");
+  const button = tag(UPLOAD, UPLOAD.lastIndexOf("<button", generate));
+  assert.match(button, /onClick=\{handleGenerate\}/, "the topic's Generate is not the notes box's generate");
+  assert.match(button, /disabled=\{[^}]*!topicFits\(topic\)/, "Generate is live below the route's floor");
+});
+
+test("a run from the topic entry posts the topic, and a run from the notes box posts the notes", () => {
+  // Read off the page and run, rather than matched as text: what matters is
+  // which field is in the body for each state of the form.
+  assert.match(UPLOAD, /const fromTopic = topicOpen;/, "which box a run sends from stopped being the open one");
+  const call = UPLOAD.indexOf('fetchWithDeadline("/api/generate"');
+  assert.ok(call > 0, "/upload stopped calling /api/generate");
+  const at = UPLOAD.indexOf("JSON.stringify(", call);
+  const expr = UPLOAD.slice(at, closeParen(UPLOAD, at + "JSON.stringify".length));
+  const body = new Function("fromTopic", "topic", "notes", "locale", `return ${expr};`) as (
+    fromTopic: boolean,
+    topic: string,
+    notes: string,
+    locale: string,
+  ) => string;
+
+  const fromTopic = JSON.parse(body(true, `  ${TOPIC} `, "left in the box", "ko"));
+  assert.deepEqual(fromTopic, { topic: TOPIC, stream: true, language: "ko" }, "a topic run posts something other than the trimmed topic");
+  const fromNotes = JSON.parse(body(false, "half-typed topic", NOTES, "en"));
+  assert.deepEqual(fromNotes, { notes: NOTES, stream: true, language: "en" }, "a notes run posts something other than the notes");
+});

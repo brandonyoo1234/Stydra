@@ -703,6 +703,7 @@ const fr: Dictionary = {
     textMissing: "Il n’y a encore rien à traiter — ajoutez votre contenu et réessayez.",
     textTooLong:
       "Cela fait beaucoup de contenu — {size} caractères, et la limite est de {limit}. Découpez-le en plusieurs envois plus courts : vos paquets n’en seront que meilleurs.",
+    topicLength: "Un sujet doit faire entre {min} et {max} caractères — indiquez la matière, le chapitre ou l’examen que vous révisez.",
     noFile: "Aucun fichier n’est arrivé. Sélectionnez-le à nouveau et réessayez.",
     noImage: "Aucune photo n’est arrivée. Reprenez-la ou sélectionnez-la à nouveau, puis réessayez.",
     badYoutubeUrl:
@@ -1428,6 +1429,11 @@ const fr: Dictionary = {
   uploads: {
     tabFile: "📷 Photo / fichier",
     photoHint: "Des notes sur papier ? Une photo suffit, même manuscrite.",
+    topicHint: "Pas de notes sur vous ? Partez d’un sujet",
+    topicLabel: "Qu’étudiez-vous ?",
+    topicPlaceholder: "ex. Les causes de la Première Guerre mondiale, la respiration cellulaire en SVT",
+    topicCaveat: "Ce pack s’appuie sur des connaissances générales, pas sur vos notes de cours : vérifiez-le par rapport à ce qui a été vu en classe. Un pack tiré de vos notes collera mieux à votre cours.",
+    topicBack: "J’ai des notes, finalement",
     dropFile: "Déposez ici un PDF, des diapositives ou des photos",
     browseHint: "PDF, PowerPoint, Word ou photos de vos notes — l’écriture manuscrite fonctionne",
     selectedPhotos: { one: "{count} photo sélectionnée", other: "{count} photos sélectionnées" },

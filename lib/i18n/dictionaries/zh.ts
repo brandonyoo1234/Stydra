@@ -669,6 +669,7 @@ const zh: Dictionary = {
     textMissing: "还没有可处理的内容——添加你的材料后再试。",
     textTooLong:
       "内容有点多——{size} 个字符，上限是 {limit}。拆成几次较小的上传，生成的卡包反而更好。",
+    topicLength: "主题需要 {min} 到 {max} 个字符——写出你正在学的科目、章节或考试。",
     noFile: "没有收到文件。请重新选择后再试。",
     noImage: "没有收到照片。请重新拍摄或选择后再试。",
     badYoutubeUrl:
@@ -1372,6 +1373,11 @@ const zh: Dictionary = {
   uploads: {
     tabFile: "📷 照片 / 文件",
     photoHint: "笔记在纸上？拍张照片也行，手写也能读。",
+    topicHint: "手头没有笔记？从一个主题开始",
+    topicLabel: "你在学什么？",
+    topicPlaceholder: "例如：第一次世界大战的起因、高中生物 细胞呼吸",
+    topicCaveat: "这个学习包来自通用知识，而不是你的课堂笔记，请对照课上实际讲过的内容核对。用你自己的笔记生成的学习包会更贴合你的课程。",
+    topicBack: "其实我有笔记",
     dropFile: "把 PDF、幻灯片或照片拖到这里",
     browseHint: "PDF、PowerPoint、Word，或你笔记的照片——手写也能识别",
     selectedPhotos: { other: "已选择 {count} 张照片" },

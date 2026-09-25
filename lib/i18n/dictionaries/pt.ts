@@ -703,6 +703,7 @@ const pt: Dictionary = {
     textMissing: "Ainda não há nada para usar — adicione seu material e tente de novo.",
     textTooLong:
       "Isso é bastante material — {size} caracteres, e o limite é {limit}. Divida em alguns envios menores; os pacotes ficam melhores assim.",
+    topicLength: "Um tema precisa ter de {min} a {max} caracteres — escreva a matéria, o capítulo ou a prova que você está estudando.",
     noFile: "Nenhum arquivo chegou. Selecione de novo e tente outra vez.",
     noImage: "Nenhuma foto chegou. Tire ou selecione de novo e tente outra vez.",
     badYoutubeUrl:
@@ -1425,6 +1426,11 @@ const pt: Dictionary = {
   uploads: {
     tabFile: "📷 Foto / arquivo",
     photoHint: "Anotações no papel? Uma foto também serve, até manuscrita.",
+    topicHint: "Sem anotações à mão? Comece por um tema",
+    topicLabel: "O que você está estudando?",
+    topicPlaceholder: "ex.: As causas da Primeira Guerra Mundial, respiração celular em Biologia",
+    topicCaveat: "Este pacote vem de conhecimento geral, não das suas anotações de aula, então confira com o que foi visto na sua turma. Um pacote feito das suas anotações vai combinar melhor com a sua aula.",
+    topicBack: "Na verdade, tenho anotações",
     dropFile: "Solte aqui um PDF, slides ou fotos",
     browseHint: "PDF, PowerPoint, Word ou fotos das suas anotações — letra à mão funciona",
     selectedPhotos: { one: "{count} foto selecionada", other: "{count} fotos selecionadas" },

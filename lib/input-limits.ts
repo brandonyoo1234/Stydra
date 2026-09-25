@@ -19,6 +19,7 @@ import { NextResponse } from "next/server";
 
 import { MAX_NOTES_CHARS } from "./notes-limits";
 import { MAX_EXTRACTED_CHARS } from "./notes-limits";
+import { TOPIC_MAX_CHARS, TOPIC_MIN_CHARS, topicFits } from "./notes-limits";
 import { MAX_PDF_UPLOAD_BYTES } from "./upload-limits";
 
 /**
@@ -131,6 +132,27 @@ export function checkText(
     );
   }
   return null;
+}
+
+/**
+ * Rejects a topic /api/generate can't build a pack about: not a string, or
+ * outside TOPIC_MIN_CHARS–TOPIC_MAX_CHARS once trimmed.
+ *
+ * One code for all three, and a 400 even for the long one, because none of
+ * them is "too much material" — `text_too_long` is a sentence about splitting
+ * an upload, and a topic has nothing to split. Both bounds travel as numbers,
+ * so the sentence can say what a topic is allowed to be.
+ */
+export function checkTopic(value: unknown): NextResponse | null {
+  if (typeof value === "string" && topicFits(value)) return null;
+  return NextResponse.json(
+    {
+      error: `A topic has to be ${TOPIC_MIN_CHARS} to ${TOPIC_MAX_CHARS} characters.`,
+      code: "topic_length",
+      vars: { min: TOPIC_MIN_CHARS, max: TOPIC_MAX_CHARS },
+    },
+    { status: 400 }
+  );
 }
 
 /**

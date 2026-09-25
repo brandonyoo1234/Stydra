@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import {
   checkText,
   checkCards,
+  checkTopic,
   requestCount,
   MAX_NOTES_CHARS,
   MAX_PACK_TEXT_CHARS,
@@ -50,6 +51,19 @@ test("a missing field is named; an oversized one states both sizes", async () =>
   // upload; the field name adds nothing when the route takes one.
   const oversized = await checkText("a".repeat(MAX_NOTES_CHARS + 1), MAX_NOTES_CHARS, "notes")!.json();
   assert.match(oversized.error, /\d/);
+});
+
+test("a topic is bounded at both ends, and anything that isn't one is refused", async () => {
+  // The third guard the prompt rule below accepts, so it is held to the same
+  // standard as the other two: a size it chose, and a 400 for a non-string.
+  assert.equal(status(checkTopic("abc")), null);
+  assert.equal(status(checkTopic("a".repeat(200))), null);
+  for (const value of ["ab", "   ab   ", "", "a".repeat(201), "a".repeat(2_000_000), undefined, null, 12345, {}, ["cells"]]) {
+    assert.equal(status(checkTopic(value)), 400, `expected 400 for ${JSON.stringify(value)?.slice(0, 20)}`);
+  }
+  const refused = await checkTopic("ab")!.json();
+  assert.equal(refused.code, "topic_length");
+  assert.deepEqual(refused.vars, { min: 3, max: 200 });
 });
 
 const card = { question: "q".repeat(80), answer: "a".repeat(120) };
@@ -148,11 +162,12 @@ test("a field a route has proved is a string is not encoded as if it weren't", (
  *    generation the student had already been charged for.
  *
  * So the rule is about where a value came from rather than about how big it
- * looks. A name bound straight off the request body either passed `checkText`
- * or `checkCards`, or it does not appear in a template literal. Reading it
- * through something first — `coerceTitle`, `dayKey`, `coerceLocale`, a local
- * that clamps a count — satisfies this by construction, because what gets
- * interpolated is then the name of the reading and not the name of the field.
+ * looks. A name bound straight off the request body either passed `checkText`,
+ * `checkCards` or `checkTopic`, or it does not appear in a template literal.
+ * Reading it through something first — `coerceTitle`, `dayKey`,
+ * `coerceLocale`, a local that clamps a count — satisfies this by
+ * construction, because what gets interpolated is then the name of the
+ * reading and not the name of the field.
  */
 test("a request field reaches a prompt only through a guard or a reading", () => {
   let fields = 0;
@@ -167,8 +182,9 @@ test("a request field reaches a prompt only through a guard or a reading", () =>
     if (!parsedAs) continue;
     routes.add(path);
 
+    // `checkTopic` takes the field alone, so its name ends at the `)`.
     const guarded = new Set(
-      [...src.matchAll(/\bcheck(?:Text|Cards)\(\s*(\w+)\s*,/g)].map((m) => m[1]),
+      [...src.matchAll(/\bcheck(?:Text|Cards|Topic)\(\s*(\w+)\s*[,)]/g)].map((m) => m[1]),
     );
 
     const taken = new Set<string>();

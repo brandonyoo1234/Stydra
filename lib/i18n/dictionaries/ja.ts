@@ -671,6 +671,7 @@ const ja: Dictionary = {
     textMissing: "まだ処理できる内容がありません。教材を追加してもう一度お試しください。",
     textTooLong:
       "分量が多すぎます — {size} 文字で、上限は {limit} です。いくつかに分けてアップロードすると、パックの質も上がります。",
+    topicLength: "トピックは {min}〜{max} 文字で、勉強している科目・章・試験名を入力してください。",
     noFile: "ファイルが届きませんでした。選び直してもう一度お試しください。",
     noImage: "写真が届きませんでした。撮り直すか選び直して、もう一度お試しください。",
     badYoutubeUrl:
@@ -1374,6 +1375,11 @@ const ja: Dictionary = {
   uploads: {
     tabFile: "📷 写真 / ファイル",
     photoHint: "ノートは紙ですか？写真でも大丈夫。手書きも読めます。",
+    topicHint: "ノートが手元にない？トピックから始める",
+    topicLabel: "何を勉強していますか？",
+    topicPlaceholder: "例：第一次世界大戦の原因、高校生物 細胞呼吸",
+    topicCaveat: "このパックは授業のノートではなく一般的な知識から作られます。授業で扱った内容と照らし合わせて確認してください。自分のノートから作ったパックのほうが授業に合います。",
+    topicBack: "やっぱりノートがある",
     dropFile: "PDF・スライド・写真をここにドロップ",
     browseHint: "PDF、PowerPoint、Word、またはノートの写真——手書きでも大丈夫です",
     selectedPhotos: { other: "写真を {count} 枚選択中" },

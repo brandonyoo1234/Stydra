@@ -125,8 +125,10 @@ test("the fourteen ceilings, and the English budget each one keeps", () => {
       "app/api/chat/route.ts: outputTokens(1000, language)",
       "app/api/deepdive/route.ts: outputTokens(2000, language)",
       // The pack generator. The largest budget in the app, and the one whose
-      // truncation the student pays a monthly generation for.
-      "app/api/generate/route.ts: outputTokens(8000, body?.language)",
+      // truncation the student pays a monthly generation for. `language` rather
+      // than `body?.language` since the body moved into buildGenerateRequest,
+      // which is handed the same value; a notes pack and a topic pack share it.
+      "app/api/generate/route.ts: outputTokens(8000, language)",
       "app/api/grade/route.ts: outputTokens(250, language)",
       "app/api/podcast/route.ts: outputTokens(2000, language)",
       "app/api/quiz-explain/route.ts: outputTokens(200, language)",

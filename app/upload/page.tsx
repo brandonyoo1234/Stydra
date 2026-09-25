@@ -22,7 +22,15 @@ import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { imageFormats } from "@/lib/image-mime";
 import { readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
 import { ignoredFor, sortPicked, type Ignored } from "@/lib/picked-files";
-import { notesHint, canGenerate, tooLittleMaterial, NOTES_MIN_CHARS } from "@/lib/notes-limits";
+import {
+  notesHint,
+  canGenerate,
+  tooLittleMaterial,
+  NOTES_MIN_CHARS,
+  TOPIC_MAX_CHARS,
+  TOPIC_MIN_CHARS,
+  topicFits,
+} from "@/lib/notes-limits";
 import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
 import { readApi, apiErrorMessage, type ApiResult } from "@/lib/api-response";
 import {
@@ -359,6 +367,27 @@ function UploadForm() {
   // find the box empty again. Leaving it after the save would refill this box
   // on a later visit with notes already used, so both save paths below wipe it.
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  /**
+   * A pack from a topic, for the student who has no notes to give.
+   *
+   * An inline state of the notes tab rather than a fourth tab: the tab list is
+   * what `?mode=` and the landing pages link into (lib/upload-mode.ts), and a
+   * fourth label is a second row of tabs on a 320px phone. Closed by default
+   * and on every "New pack", so the notes box stays the front door; the notes
+   * already typed stay in `notes` while it is open, for "I have notes after
+   * all" to give back.
+   */
+  const [topicOpen, setTopicOpen] = useState(false);
+  const [topic, setTopic] = useState("");
+  /**
+   * Whether the pack on screen was built from a topic. Fixed when a generation
+   * starts, because the retry-save below runs later against whatever the form
+   * holds by then. A topic pack writes no `source_text`: the quiz and the tutor
+   * read that column as the student's own notes, and a topic is not notes. Nor
+   * does it spend a draft carried in from /try — those notes were not used, and
+   * they are still in the box for the next pack.
+   */
+  const builtFromTopic = useRef(false);
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
   // two go to different extraction routes.
   const [docFiles, setDocFiles] = useState<File[]>([]);
@@ -843,6 +872,9 @@ function UploadForm() {
       // nothing else on the screen would ever hint that pages are missing.
       if (r.data.truncated) setCutShortAt(cutShortTail(r.data.text));
       setMode("text");
+      // The box just filled with their notes, so it is the box to show — a
+      // topic left open would hide what the extraction wrote.
+      setTopicOpen(false);
     } catch (err) {
       console.error("[upload] text extraction failed:", err);
       setError(userMessage(err, t("uploads.failed")));
@@ -877,6 +909,7 @@ function UploadForm() {
       setNotes(r.data.text);
       setThinExtract(tooLittleMaterial(r.data.text));
       setMode("text");
+      setTopicOpen(false);
     } catch (err) {
       console.error("[upload] youtube transcript failed:", err);
       setError(userMessage(err, t("upload.errTranscript")));
@@ -894,7 +927,16 @@ function UploadForm() {
   const handleGenerate = useSingleFlight(runGenerate);
 
   async function runGenerate() {
-    if (!notes.trim()) { setError(t("upload.errNoContent")); return; }
+    // Which of the two this run sends, read once: the form can change under a
+    // half-minute stream, and the save at the end has to agree with the body
+    // that was posted.
+    const fromTopic = topicOpen;
+    if (fromTopic) {
+      if (!topicFits(topic)) {
+        setError(t("errors.topicLength", { min: TOPIC_MIN_CHARS, max: TOPIC_MAX_CHARS }));
+        return;
+      }
+    } else if (!notes.trim()) { setError(t("upload.errNoContent")); return; }
     setError(null);
 
     // Resolve the user from the session (reads local storage — the same
@@ -958,6 +1000,7 @@ function UploadForm() {
     setEditFailed(false);
     setGenFailed(false);
     setConfirmRegen(false);
+    builtFromTopic.current = fromTopic;
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
@@ -1009,7 +1052,12 @@ function UploadForm() {
         method: "POST",
         signal: leaveSignal(),
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ notes, stream: true, language: locale }),
+        // One of the two and never both — the route refuses a body carrying
+        // both before it counts anything. `undefined` is how a field is left
+        // out: JSON.stringify drops it, so a topic pack posts no `notes` key at
+        // all, and one object literal keeps the keys readable to
+        // tests/generate-body.test.ts.
+        body: JSON.stringify({ notes: fromTopic ? undefined : notes, topic: fromTopic ? topic.trim() : undefined, stream: true, language: locale }),
       }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
       if (!res.ok) {
         // Streaming route, so the success path owns res.body and only the
@@ -1118,7 +1166,7 @@ function UploadForm() {
           // has. `trackFirstPack` is the once-per-account guard, so the two
           // save paths on this screen can both call it.
           trackFirstPack(uid);
-          if (draftCarried) clearPendingNotes();
+          if (draftCarried && !fromTopic) clearPendingNotes();
           // The row and the screen agree, so nothing is owed yet. Without this
           // the first render after a generation finds content that matches no
           // stamp at all and writes the pack straight back over itself.
@@ -1127,7 +1175,8 @@ function UploadForm() {
           // tutor can answer out of it later. Not awaited and never reported:
           // the pack is saved, the screen says so, and on a database without
           // `packs.source_text` this does nothing at all. See lib/pack-source.ts.
-          void saveSourceText(supabase, savedData.id, uid, notes);
+          // Not for a topic pack: see `builtFromTopic`.
+          if (!fromTopic) void saveSourceText(supabase, savedData.id, uid, notes);
         }
       }
     } catch (err) {
@@ -1317,11 +1366,12 @@ function UploadForm() {
         setOwnsPack(true);
         setSaved(true);
         trackFirstPack(uid);
-        if (draftCarried) clearPendingNotes();
+        if (draftCarried && !builtFromTopic.current) clearPendingNotes();
         written.current = stamp(row);
         // Same as the first save path: the notes are still in the box, and
-        // this is the row they belong to.
-        void saveSourceText(supabase, savedData.id, uid, notes);
+        // this is the row they belong to — unless the pack came from a topic,
+        // when whatever is in the box had nothing to do with it.
+        if (!builtFromTopic.current) void saveSourceText(supabase, savedData.id, uid, notes);
       }
     } catch (e) {
       // The last chance at keeping a pack that has already been paid for in
@@ -1506,6 +1556,22 @@ function UploadForm() {
               </button>
             )}
 
+            {/* The way out for a student with no notes, paper or otherwise:
+                name what they are studying and the pack is built from that.
+                The same shape as the line above and directly under it, so the
+                two ways past an empty box read as a pair — and, unlike the
+                ready-made pack below, shown to every account. A student who
+                already owns a pack has as few notes on them today as one who
+                doesn't. Hidden while open: the entry below carries its own
+                way back. */}
+            {mode === "text" && !topicOpen && (
+              <button type="button" onClick={() => { setTopicOpen(true); setError(null); }}
+                className="relative tap -mt-3 mb-6 block text-sm underline underline-offset-4"
+                style={{ color: S.primary }}>
+                {t("uploads.topicHint")}
+              </button>
+            )}
+
             {/* The way out for a student with no notes at all, paper
                 included. Onboarding's big button sends everybody here, and the
                 no-notes offer sat below it after an "or" — so the student who
@@ -1526,7 +1592,45 @@ function UploadForm() {
               </div>
             )}
 
-            {mode === "text" && (
+            {/* The topic entry, in the notes box's place. One line, because a
+                topic is a phrase ("AP Biology: cellular respiration") and not
+                a page; a visible label, because the tab above still says
+                "Notes" and this is not that. The caveat is the one honest
+                thing to say about a pack from general knowledge — it is not
+                their class — and it hangs off the field so a screen reader
+                hears it with the question. */}
+            {mode === "text" && topicOpen && (
+              <>
+                <label htmlFor="upload-topic" className="label mb-2 block">{t("uploads.topicLabel")}</label>
+                <input type="text" id="upload-topic" value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  maxLength={TOPIC_MAX_CHARS}
+                  enterKeyHint="go"
+                  onKeyDown={(e) => { if (isSubmitEnter(e) && topicFits(topic)) void handleGenerate(); }}
+                  placeholder={t("uploads.topicPlaceholder")}
+                  aria-describedby="upload-topic-caveat"
+                  className="min-h-11 w-full rounded-lg px-4 py-2.5 text-base outline-none"
+                  style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
+                <p id="upload-topic-caveat" className="mt-2 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
+                  {t("uploads.topicCaveat")}
+                </p>
+                {/* Same row as the notes box's: stacked on phones, the way
+                    back on the left and Generate on the right from `sm` up. */}
+                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
+                  <button type="button" onClick={() => { setTopicOpen(false); setError(null); }}
+                    className="relative tap self-start text-sm underline underline-offset-4 sm:self-auto"
+                    style={{ color: S.primary }}>
+                    {t("uploads.topicBack")}
+                  </button>
+                  <button onClick={handleGenerate} disabled={streaming || !topicFits(topic)}
+                    className="btn-glow min-h-11 px-5 py-2.5 w-full sm:w-auto text-sm disabled:opacity-60">
+                    {t("upload.generateBtn")}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {mode === "text" && !topicOpen && (
               <>
                 {/* Named, because a placeholder is not a label: it is gone the
                     moment there is anything in the box, and this box is the
@@ -2011,7 +2115,7 @@ function UploadForm() {
                             if (!confirmRegen) { setConfirmRegen(true); return; }
                             void handleGenerate();
                           }}
-                          disabled={retrying || !canGenerate(notes)}
+                          disabled={retrying || !(topicOpen ? topicFits(topic) : canGenerate(notes))}
                           className="btn-ghost px-3 py-1.5 text-xs disabled:opacity-60">
                           {confirmRegen ? t("upload.newPackConfirm") : t("common.retry")}
                         </button>
@@ -2070,6 +2174,8 @@ function UploadForm() {
                   if (asking && !confirmNew) { setConfirmNew(true); return; }
                   setConfirmNew(false);
                   setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
+                  // Back to the notes box, which is where every pack starts.
+                  setTopic(""); setTopicOpen(false);
                 }}
                 className="btn-ghost px-4 py-2 text-sm shrink-0">
                 {asking && confirmNew ? t("upload.newPackConfirm") : t("dashboard.newPack")}

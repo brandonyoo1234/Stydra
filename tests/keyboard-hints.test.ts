@@ -78,6 +78,10 @@ const FIELDS: Record<string, Kind> = {
   // The same paste box, on the five use-case pages — components/UseCaseDemo.tsx.
   "usecase-demo-notes": "prose",
   "upload-notes": "prose",
+  // What a student with no notes is studying — "The causes of World War I".
+  // A title-like phrase in their own words, so the keyboard's capital and its
+  // spelling help are both right; Enter builds the pack.
+  "upload-topic": "prose",
   "notes-transcript": "prose",
   "pack.recallAnswerLabel": "prose",
   "common.packTitle": "prose",              // /upload and /pack

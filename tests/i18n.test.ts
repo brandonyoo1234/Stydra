@@ -397,6 +397,9 @@ const SENT_VARS: Record<string, string[]> = {
   // lib/input-limits.ts. The size cap names both numbers; nothing else does.
   text_missing: [],
   text_too_long: ["size", "limit"],
+  // Also lib/input-limits.ts: /api/generate's topic, which has a floor as well
+  // as a ceiling, and says both.
+  topic_length: ["min", "max"],
   payload_too_large: [],
   // The extraction routes and /api/solve.
   no_file: [],

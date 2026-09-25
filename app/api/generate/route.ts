@@ -8,7 +8,7 @@ import {
   isFirstFreePack,
 } from "@/lib/rate-limit";
 import { cardTarget, PLAN_CARDS } from "@/lib/plan";
-import { checkText, MAX_NOTES_CHARS } from "@/lib/input-limits";
+import { checkText, checkTopic, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { claimAnonPack } from "@/lib/anon-quota";
 import { existingAnonId } from "@/lib/anon-cookie";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
@@ -82,6 +82,39 @@ Emit the objects in EXACTLY this order:
 Do not pretty-print. Keep every object on a single line. Start streaming immediately with the title line.`;
 
 /**
+ * The grounding paragraph for a pack built from a topic instead of notes.
+ *
+ * TEACHING_GUIDANCE ends in the one paragraph that is about where the facts
+ * come from — the material, and nothing else. That is the rule a notes pack
+ * lives by and exactly the wrong one here: a student who typed "The causes of
+ * World War I" has no material, and "add no outside facts" leaves the model
+ * nothing to build from but the six words it was given. So a topic pack swaps
+ * that paragraph for this one and keeps every other line of the guidance word
+ * for word — the pedagogy is the same pedagogy.
+ *
+ * What replaces grounding is caution, because nothing checks these facts
+ * against anything: textbook-standard only, and a number, date or name the
+ * model isn't sure of is left out rather than guessed. A wrong date on a
+ * flashcard is worse than a missing one, because the student drills it.
+ *
+ * It says what "the material" means from here on, because the rest of the
+ * prompt was written for notes and still says so: the guidance asks for cards
+ * across "the whole source", the stream contract opens with "You will be given
+ * a student's source material", and the card count warns against "facts the
+ * material doesn't contain". Rewriting those would fork the prompt; one
+ * sentence of definition doesn't.
+ */
+const TOPIC_GROUNDING = `The student has no notes, so you are given a topic instead of source material, and wherever these instructions say "the material" or "the source" they mean that topic as a strong teacher would cover it. Build the pack that teacher would give for it, at the level the wording implies: school, university, or a named exam or course and what that exam or course expects. Use only well-established, textbook-standard facts. When you are not sure of a number, date or name, leave it out rather than guess. No niche claims and no "latest research". Keep asking why and how: build those cards on the causes, effects and contrasts every standard account of the topic gives. If the topic is too broad for one pack, cover its core and say so in the first study step. If it is unclear or nonsense, still produce the most sensible honest pack you can for what the student most likely means.`;
+
+/**
+ * TEACHING_GUIDANCE with its last paragraph — the grounding one — swapped for
+ * TOPIC_GROUNDING. Cut at the last blank line rather than at a sentence, so
+ * the guidance above it can be edited without this drifting; and
+ * tests/generate-topic.test.ts holds that exactly one paragraph differs.
+ */
+const TOPIC_GUIDANCE = `${TEACHING_GUIDANCE.slice(0, TEACHING_GUIDANCE.lastIndexOf("\n\n"))}\n\n${TOPIC_GROUNDING}`;
+
+/**
  * How many cards to build, as a line for the user turn.
  *
  * Deliberately not part of the system prompt. That block carries
@@ -120,6 +153,59 @@ function cardCountInstruction(plan: string | null, firstPack: boolean): string {
     : `FLASHCARD COUNT: build as many flashcards as the material genuinely supports — usually 25-40. Never pad with filler or near-duplicates to reach a number.`;
 }
 
+/**
+ * The request body /api/generate sends to the provider, as the exact string.
+ *
+ * Its own pure function so the bytes production sends can be read without
+ * standing up the route: the tests assert on it, and a quality check against
+ * the real model calls it rather than a copy of the prompt that has already
+ * drifted. `notes` or `topic`, never both — the route has refused that before
+ * it gets here.
+ *
+ * The system block is the only cached part, so it varies by exactly two
+ * things: which guidance, notes or topic (two cache entries, not one per
+ * topic), and the language. Everything per-request is in the user turn.
+ */
+export function buildGenerateRequest({
+  notes,
+  topic,
+  plan,
+  firstPack,
+  language,
+  stream,
+}: {
+  notes?: string;
+  topic?: string;
+  plan: string | null;
+  firstPack: boolean;
+  language: unknown;
+  stream: boolean;
+}): string {
+  const langInstruction = languageInstruction(language);
+  const guidance = topic === undefined ? TEACHING_GUIDANCE : TOPIC_GUIDANCE;
+  const system = `${guidance}\n\n${stream ? JSONL_CONTRACT : JSON_CONTRACT}${langInstruction ? `\n\n${langInstruction}` : ""}`;
+
+  return JSON.stringify({
+    model: AI_GENERATE_MODEL,
+    max_tokens: outputTokens(8000, language),
+    stream,
+    system: [
+      { type: "text", text: system, cache_control: { type: "ephemeral" } },
+    ],
+    messages: [
+      topic === undefined
+        ? {
+            role: "user",
+            content: `Build the study pack from this source material.\n\n${cardCountInstruction(plan, firstPack)}\n\nSOURCE MATERIAL:\n${notes}`,
+          }
+        : {
+            role: "user",
+            content: `Build the study pack for this topic.\n\n${cardCountInstruction(plan, firstPack)}\n\nThe student has no notes; they are studying this topic.\n\nTOPIC:\n${topic}`,
+          },
+    ],
+  });
+}
+
 type GenItem =
   | { t: "title"; title: string }
   | { t: "step"; step: number; heading: string; content: string }
@@ -148,7 +234,7 @@ export async function POST(request: Request) {
   // Everything we can refuse on our own is checked before the counter moves.
   // A free account gets three packs a month; spending one on an oversize
   // paste, or on our own missing API key, is charging a student for our no.
-  let body: { notes?: unknown; stream?: unknown; language?: unknown };
+  let body: { notes?: unknown; topic?: unknown; stream?: unknown; language?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -156,11 +242,28 @@ export async function POST(request: Request) {
   }
 
   const notes = body?.notes;
+  const topic = body?.topic;
   const wantsStream = body?.stream === true;
-  const langInstruction = languageInstruction(body?.language);
 
-  const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
-  if (oversize) return oversize;
+  // Notes or a topic: a pack is built from one or the other, and a request
+  // carrying both is a client that has lost track of which box the student
+  // typed in. Refused rather than picked from, because either pick builds a
+  // pack the student may not have asked for and charges them for it. Neither
+  // falls through to the notes check, which already says "nothing received".
+  if (notes !== undefined && topic !== undefined) {
+    return Response.json(
+      { error: "Send notes or a topic, not both.", code: "bad_request" },
+      { status: 400 }
+    );
+  }
+
+  if (topic !== undefined) {
+    const unfit = checkTopic(topic);
+    if (unfit) return unfit;
+  } else {
+    const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
+    if (oversize) return oversize;
+  }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("generate");
@@ -209,8 +312,6 @@ export async function POST(request: Request) {
   let answered = false;
 
   try {
-    const system = `${TEACHING_GUIDANCE}\n\n${wantsStream ? JSONL_CONTRACT : JSON_CONTRACT}${langInstruction ? `\n\n${langInstruction}` : ""}`;
-
     const anthropicRes = await anthropicFetch("generate", {
       method: "POST",
       signal: request.signal,
@@ -219,20 +320,13 @@ export async function POST(request: Request) {
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({
-        model: AI_GENERATE_MODEL,
-        max_tokens: outputTokens(8000, body?.language),
-        stream: wantsStream,
-        system: [
-          { type: "text", text: system, cache_control: { type: "ephemeral" } },
-        ],
-        messages: [
-          {
-            role: "user",
-            content: `Build the study pack from this source material.\n\n${cardCountInstruction(plan, firstPack)}\n\nSOURCE MATERIAL:\n${notes}`,
-          },
-        ],
-      }),
+      // Both were checked above — `notes` by checkText, `topic` by checkTopic —
+      // which is why the topic can be trimmed here without being measured again.
+      body: buildGenerateRequest(
+        typeof topic === "string"
+          ? { topic: topic.trim(), plan, firstPack, language: body?.language, stream: wantsStream }
+          : { notes: String(notes), plan, firstPack, language: body?.language, stream: wantsStream }
+      ),
       // Deadline to the first byte, not to the last one, because the two
       // callers want opposite things from the same route. /upload streams, so
       // the body IS the wait and capping it would cut off a pack mid-write.
