@@ -4691,10 +4691,30 @@ golden hashes, mutants), `review-try/`, `review-fix/` (`live2-result.json`,
    first_study, return_visit and checkout_intent is an artifact.
 4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).** Until it is signed,
    the first sale is collected and never paid out.
-5. **Subscription 2483027** on the owner's school account may still bill
-   $7.99/mo.
+5. ~~**Subscription 2483027**~~ **Closed.** It was cancelled on 2026-08-30 at
+   12:59 UTC; the owner's school Gmail holds Lemon Squeezy's "Your
+   subscription has been cancelled". The only charge ever made was the $0.88
+   test order at 04:51.
 6. **AD4 → `/try`**, which now has a topic box. A Reel viewer with nothing to
    paste can get 6 cards on their subject before signing up.
+
+**Not an owner item: web push.** Vercel has no `VAPID_*` variables on
+purpose. The key pair is derived from `CRON_SECRET` (owner-items.md, "Wave 2
+area P"), and `/api/push/key` answers a live 401 because it is auth-gated. No
+one has subscribed (0 of 106), because `PushAsk` renders only on a
+finished-session summary, only in a real browser, never in an iOS tab, and
+only for a signed-in account.
+
+**Read-only measurements taken while w19 ran:**
+- **Reminders.** 20 accounts have `last_reminder_sent` between 09-03 and 09-24.
+  After their latest reminder, 0 studied and 1 had any `funnel_events` row.
+  That fits the stydra.xyz reputation bounces, but it does not prove
+  non-delivery: a 5% return rate gives 0 of 20 about a third of the time.
+- **30-day funnel.** 17 signups → 6 built their own pack → 8 studied on one day
+  (the sample counts) → 2 on two or more days → 1 on three.
+- **Google Search Console, 28 days to 09-22.** 17 clicks and 61 impressions,
+  11 of the clicks on the query "stydra", with 7 pages indexed. Organic search
+  is branded only, so code-side SEO is not the lever at this stage.
 7. **GitHub email for failed Actions runs** (Settings → Notifications →
    Actions, "Only notify for failed workflows"). Without it, the AI alarm
    fails silently.
