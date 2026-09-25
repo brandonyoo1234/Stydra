@@ -13,6 +13,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NOPACK_DAYS, daysSinceSignup, nopackStepDue, pushKindFor, pushNotificationFor, type PushDecision } from "../lib/push-send";
+import { reminderUrl, type ReminderCampaign } from "../lib/reminders";
+import { DEFAULT_LOCALE, LANG_PARAM, LOCALES, localeFromSearch } from "../lib/i18n/config";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -112,6 +114,50 @@ test("the notification speaks the student's language", async () => {
   const ko = await pushNotificationFor("streak", { locale: "ko", due: 0, streak: 6 });
   assert.notEqual(en.body, ko.body);
   assert.ok(en.title.includes("6") && ko.title.includes("6"), "the streak number is in both titles");
+});
+
+test("the page a push opens is in the language the push was written in", async () => {
+  // The email links have carried `?lang=` since the reminders learned to
+  // speak it (tests/reminder-email); until w24 the push links did not. A
+  // Sinhala lock-screen line opened /review in whatever the phone was set to,
+  // and a push is the link most likely to be tapped in a fresh browser tab
+  // with nothing stored. Read back with the app's own parser, the one
+  // app/language-provider.tsx runs on every load, not by string match.
+  const kinds = ["due", "streak", "nopack"] as const;
+  for (const locale of LOCALES) {
+    if (locale === DEFAULT_LOCALE) continue;
+    for (const kind of kinds) {
+      const note = await pushNotificationFor(kind, { locale, due: 3, streak: 4, examDays: null });
+      const search = new URL(note.url).search;
+      assert.equal(localeFromSearch(search), locale, `${locale} ${kind}: ${note.url}`);
+      // Beside the tags, not instead of any of them.
+      assert.equal(new URLSearchParams(search).get("utm_source"), "push", `${locale} ${kind}: ${note.url}`);
+    }
+  }
+});
+
+test("an English push leaves the reader's own browser to decide", async () => {
+  // Exactly the email half's rule. English is also what the cron sends when
+  // profiles.language is NULL, and `?lang=` overwrites the stored choice of
+  // whoever opens it, so a guess must not outrank the browser.
+  for (const kind of ["due", "streak", "nopack"] as const) {
+    const note = await pushNotificationFor(kind, { locale: DEFAULT_LOCALE, due: 3, streak: 4, examDays: null });
+    assert.equal(new URL(note.url).searchParams.has(LANG_PARAM), false, `${kind}: ${note.url}`);
+  }
+});
+
+test("a push link is the email's link with the push tags", async () => {
+  // Mirror, not a second rule: for every locale and kind, the push URL is
+  // what reminderUrl builds for the email with medium "push".
+  for (const locale of LOCALES) {
+    const due = await pushNotificationFor("due", { locale, due: 3, streak: 0, examDays: null });
+    const campaign = new URL(due.url).searchParams.get("utm_campaign") as ReminderCampaign;
+    assert.equal(due.url, reminderUrl("/review", campaign, { medium: "push", locale }), `${locale} due`);
+    const streak = await pushNotificationFor("streak", { locale, due: 0, streak: 4 });
+    assert.equal(streak.url, reminderUrl("/review", "streak", { medium: "push", locale }), `${locale} streak`);
+    const nopack = await pushNotificationFor("nopack", { locale, due: 0, streak: 0 });
+    assert.equal(nopack.url, reminderUrl("/upload", "nopack", { medium: "push", locale }), `${locale} nopack`);
+  }
 });
 
 // ── what push must not touch ──────────────────────────────────────────────

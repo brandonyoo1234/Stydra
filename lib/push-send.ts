@@ -144,6 +144,10 @@ async function pushCopy(locale: Locale): Promise<(key: string, vars?: Record<str
  * sentence, and a push that said something different would be a second voice
  * for no reason. What is new is the body: an email body is a paragraph, a push
  * body is one line under the title on a lock screen.
+ *
+ * The link is the email's link too, `locale` and all: `reminderUrl` puts the
+ * language on it as `?lang=` for everyone but English, so a Sinhala
+ * notification opens a Sinhala page in a browser with nothing stored.
  */
 export async function pushNotificationFor(
   kind: PushKind,
@@ -161,7 +165,7 @@ export async function pushNotificationFor(
         examDays: ctx.examDays,
       }),
       body: t("pushDueBody"),
-      url: reminderUrl("/review", campaign, { medium: "push" }),
+      url: reminderUrl("/review", campaign, { medium: "push", locale: ctx.locale }),
       tag: "stydra-due",
     };
   }
@@ -169,14 +173,14 @@ export async function pushNotificationFor(
     return {
       title: t("pushStreakTitle", { streak: ctx.streak }),
       body: t("pushStreakBody"),
-      url: reminderUrl("/review", "streak", { medium: "push" }),
+      url: reminderUrl("/review", "streak", { medium: "push", locale: ctx.locale }),
       tag: "stydra-streak",
     };
   }
   return {
     title: await noPackSubject(ctx.locale),
     body: t("pushNoPackBody"),
-    url: reminderUrl("/upload", "nopack", { medium: "push" }),
+    url: reminderUrl("/upload", "nopack", { medium: "push", locale: ctx.locale }),
     tag: "stydra-nopack",
   };
 }
