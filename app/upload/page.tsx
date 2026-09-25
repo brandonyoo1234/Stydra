@@ -1004,6 +1004,11 @@ function UploadForm() {
   }, [topicCarry, error, handleGenerate]);
 
   async function runGenerate() {
+    // Any run is the start a carried subject was waiting for. The subject is
+    // in the box before the mount's reads answer, so a student can press
+    // Generate first — and that press, not a second automatic one after it,
+    // is their pack.
+    topicStarted.current = true;
     // Which of the two this run sends, read once: the form can change under a
     // half-minute stream, and the save at the end has to agree with the body
     // that was posted.

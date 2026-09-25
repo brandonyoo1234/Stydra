@@ -233,8 +233,15 @@ test("the automatic start is latched, so it happens once whatever re-runs the ef
   const start = effect.indexOf("handleGenerate()");
   assert.ok(thrown >= 0, "the latch is thrown");
   assert.ok(start > thrown, "before the call is made, not after it answers");
-  assert.equal((UPLOAD.match(/topicStarted\.current = true/g) ?? []).length, 1);
   assert.equal((UPLOAD.match(/topicStarted\.current = false/g) ?? []).length, 0, "and never re-armed");
+
+  // The subject is on screen before the reads answer, so a press can come
+  // first. Every run throws the latch too — before its first await — or the
+  // automatic start lands after the student's own press as a second pack.
+  const run = fnBody(UPLOAD, "runGenerate");
+  const latched = run.indexOf("topicStarted.current = true;");
+  assert.ok(latched >= 0 && latched < run.indexOf("await "), "a press is the start");
+  assert.equal((UPLOAD.match(/topicStarted\.current = true/g) ?? []).length, 2, "the effect and the run, and nowhere else");
 
   // Through the same guarded run a press makes, declared after it so the
   // effect sees the render with the subject in the box.
