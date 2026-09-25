@@ -95,6 +95,15 @@ const all = (source: string, needle: string) => {
  * written straight after the `t("…")` it splits.
  */
 const PRIVACY_SPLIT = String.raw`\.split\(/\(\\\{privacy\\\}\)/\)\.map\(trustPart\)`;
+/**
+ * `flag ? t("…topic")<tail> :` ending right where the notes line starts. The
+ * flag has to be the whole condition, straight after what opens the ternary
+ * (`{`, `(`, or the `?`/`:` of the ternary it nests in): a bare `\b` also
+ * matches after a `!`, and `!fromTopic` puts "Reading your notes…" over a
+ * topic's pack while every count here stays right.
+ */
+const swapBefore = (flag: string, topic: string, tail: string) =>
+  new RegExp(String.raw`[{(?:]\s*${flag}\s*\?\s*t\("growth\.try\.${topic}"\)${tail}\s*:\s*$`);
 const SWAPS = [
   { notes: "heading", topic: "topicHeading", flag: "topicOpen", uses: 1, tail: "" },
   { notes: "trustLine", topic: "topicTrustLine", flag: "topicOpen", uses: 1, tail: PRIVACY_SPLIT },
@@ -104,6 +113,14 @@ const SWAPS = [
 
 test("topic mode never renders a notes line: each sits behind the flag, opposite its topic line", () => {
   for (const { notes, topic, flag, uses, tail } of SWAPS) {
+    // The pattern itself refuses a negated flag, so this test cannot go
+    // vacuous on the one-character mutant that swaps both lines.
+    const pattern = swapBefore(flag, topic, tail);
+    const arm = `t("growth.try.${topic}")${tail ? ".split(/(\\{privacy\\})/).map(trustPart)" : ""}\n : `;
+    assert.match(`{${flag} ? ${arm}`, pattern, `the ${flag} pattern does not match its own ternary`);
+    for (const negated of [`{!${flag} ? `, `{! ${flag} ? `, `? !${flag}\n ? `, `{!!${flag} ? `]) {
+      assert.doesNotMatch(negated + arm, pattern, `the ${flag} pattern accepts ${JSON.stringify(negated.trim())}`);
+    }
     const at = all(PAGE, `t("growth.try.${notes}"`);
     assert.equal(at.length, uses, `growth.try.${notes} is rendered ${at.length} times, not ${uses}`);
     assert.equal(all(PAGE, `t("growth.try.${topic}")`).length, uses, `growth.try.${topic} does not stand in for every ${notes}`);
@@ -113,7 +130,7 @@ test("topic mode never renders a notes line: each sits behind the flag, opposite
       const before = PAGE.slice(Math.max(0, i - 200), i);
       assert.match(
         before,
-        new RegExp(String.raw`\b${flag}\s*\?\s*t\("growth\.try\.${topic}"\)${tail}\s*:\s*$`),
+        pattern,
         `growth.try.${notes} is rendered without \`${flag} ? t("growth.try.${topic}") :\` in front of it`,
       );
       // And both arms print the same way: a split trust line on one side and
