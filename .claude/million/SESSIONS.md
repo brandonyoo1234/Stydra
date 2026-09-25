@@ -5084,3 +5084,275 @@ Closed, and not listed as open:
    - the CJK quiz tell;
    - Sonnet 5's second try;
    - /try's Sinhala latency.
+
+## Session 31 — w21, a fact-check that did not earn its place, cards the parser keeps, and a shell that stops bouncing
+
+Gate at `9a36fc4`: tsc 0 · eslint silent · **5806 pass / 0 fail** · build
+84/84 (✓ Compiled in 12.2 s). That is 44 more than Session 30's 5762: 20 from
+pack-integrity (5782) and 24 from shell-hardening (5786 after its fix pass).
+All nine cherry-picks applied cleanly. The one new key
+(`growth.try.topicUploadNudge`) leaves HANDOFF-CONVERSION.md at
+**1,557/1,557**, which matches en.ts. The notes-body golden (sha256
+`7dc942b6…cf05`, 780 bodies) and /try's golden hashes did not move.
+
+**Deploy.** `242ba59..9a36fc4` was pushed at about 11:42 UTC on 2026-09-25.
+Vercel built `dpl_7tojBALszR6g8yCcpyPpWQxGHQgE` (stydra-ci1oaojha), and it
+went Ready with no next/font retry. The live chunks carry two strings that do
+not exist at `242ba59`:
+- `1-gvon_ul6c9f.js` has the new `topicCaveat` ("…from your own class
+  material…");
+- `1pvka93mdns07.js` has "[shell] couldn't read the plan".
+
+**Every before/after read of w21 starts from about 11:45 UTC on 2026-09-25.**
+
+One loop, `wf_b2ec5815-7df`, ran after w20 landed. Three implementers worked
+in worktrees `-1`, `-2` and `-3`, each with a reviewer. Only shell-hardening's
+reviewer blocked, and that branch had one fix pass. One integrator followed.
+Evidence is under `scratchpad/w21/` in session
+702f05cf-0188-4dbd-a1ac-d85849340870:
+- the briefs;
+- `topic-fact-check/` (`NOTE.md`, `truth.json`, `grades.json`);
+- `pack-integrity/mutants/`;
+- `shell-hardening/navfix/`;
+- `integrate/`.
+
+`PLAN.md`'s four-lens audit of the first ten minutes did not run. w21 took
+Session 30's candidates 3–5 instead.
+
+### What shipped in w21, and why
+
+1. **A card behind a doubled key or a trailing comma is kept** (8669619;
+   branch 22be133). The trigger was a live ko line, `{"t":"t":"card",…}`,
+   which showed 24 of 25 cards with no sign.
+   - `lib/jsonl-stream.ts` undoes those two slips only. It keeps the result
+     only if it is a whole item with a non-empty question and answer.
+   - Every consumer shares the stream, including the billing relay, so the
+     screen and billing agree.
+   - An `unreadable` getter counts what it still cannot read. Nothing logs
+     pack shape, so nothing reads it yet.
+   - **zh's 22 of 25 is not a code fault, and there is no fix.** Both runs
+     ended `end_turn` at about 4k of 12,000 tokens, with exactly 22 card lines,
+     all parsed.
+2. **/api/try's load scan reads the whole module** (a0b2024; 821cc83). It
+   checks every top-level statement and every function of the route's own that
+   they call, not just the lines up to `.text`.
+3. **Topic mode stops mentioning notes** (ed98dad; 5cfe966).
+   - `uploads.topicCaveat` and `uploads.topicBack` were reworded in all ten
+     locales. They are shared keys, so /upload's topic box changes too.
+   - The new `growth.try.topicUploadNudge` asks about slides, a PDF or a
+     lecture video. `UploadNudge` takes `topic={topicOpen}`.
+   - Each locale is now held to its own word for notes. Notes mode is
+     unchanged.
+4. **The two guards Session 30 said were missing** (2445ff2, 8f72b3f; 9637045,
+   f7258b4).
+   - The notes-body golden pins 780 bodies to the w18 pre-edit fixture's
+     sha256. It killed 11/11 notes mutants, and topic-only edits leave it
+     alone.
+   - `tap-tall-cascade` holds the tall rules to `.tap::after`'s cascade
+     context, to no lower specificity and to a later position. It allows only
+     one `.tap` inset.
+5. **The shell signs a student out only when it knows they are out**
+   (9292a63; 7335e1f).
+   - `lib/shell-session.ts` never rejects. It reads "in" or "out" only from an
+     answer, or from the SDK deleting the session. Anything else re-arms for
+     the next navigation.
+   - A throwing plan read made main loop to /auth and back: 74 trips in 15 s
+     on /dashboard and 82 on /onboarding. It now makes 0.
+6. **Onboarding offers the sample only to an account that owns no pack, and
+   step 2 fits at 320** (478f338; 39af881).
+   - The offer draws only on `ownsAnyPack === false`: not while the read is
+     out, and not after it failed.
+   - The cap icon hides below 360px. fr and pt at 320 move the sample from 856
+     to 808.
+7. **44px nav taps without moving a box** (b28d761, 9a36fc4; d3a93e2,
+   3e25889).
+   - `.tap`/`.tap-tall` go on the globe and on the logos of /, /auth and
+     /reset-password.
+   - /try's logo and "Log in" get the same, which needed a fence exception
+     (see review outcomes).
+8. **Topic fact-check: measured, not shipped.** It has no commits; see the
+   table below.
+9. **Session 31**, this note.
+
+### Checked, and not checked
+
+- **One render of the merged tree.**
+  - Setup:
+    - dev on :3210 with an empty `.next/dev`;
+    - harness copies in `scratchpad/w21/integrate/` with their own Chrome
+      profiles;
+    - Instagram UA at 390×844 and 320;
+    - the server stopped afterwards.
+  - **Shell, counted in /auth trips:**
+    - plan read throws on /dashboard or /onboarding: 0 (logged);
+    - plan 500: 0; network error: 0;
+    - refresh 503: 0, with the session kept;
+    - valid session: 0;
+    - signed out: 1;
+    - refresh 400: 1, with the session removed.
+  - **Onboarding step 2, fr and pt:**
+    - at 320: primary 489–549, topic input 617–663, sample 764–808;
+    - at 390: sample 763–807.
+    - Min tap is 44, and nothing scrolls sideways.
+  - **Nav, box → hit** (the same at 390 and 320; /es and /vs/anki were
+    already ≥44):
+
+| page | logo | globe | Log in |
+|---|---|---|---|
+| / | 30 → 54 | 30 → 52 | 36 → 48 |
+| /try | 38 → 50 | 30 → 53 | 34.8 → 46 |
+| /auth, /reset-password | 40 → 52 | 30 → 52 | – |
+
+  - **/try at 390, ko topic mode:**
+    - with the box open: `topicCaveat`, `topicBack` (44px) and
+      `topicUploadNudge`;
+    - while building: `stepTopic`;
+    - after: `topicFootnote`, with body `{topic, language}`.
+  - **/try at 390, ko and en notes mode:** unchanged. No button in `<main>` is
+    under 44.
+  - **Leaks:**
+    - `nonLocalNotInterceptedByFetch` = 0 on all four walks;
+    - 0 generate calls, and 3 /api/try calls answered in the browser;
+    - 163 Supabase requests faked;
+    - the topic in 0 URLs.
+  - Screenshots: `fit_fr_320.png`, `nav_try_320.png`,
+    `w21i_ig390_try_topic_ko.png`.
+- **Live:**
+  - `/api/health/ai` → `{"ok":true}`;
+  - HEAD /try, /onboarding and /upload → 200;
+  - IndexNow "200: submitted 23 URLs";
+  - `/api/generate` and `/api/try` were not called.
+- **Not rendered at integration:**
+  - the onboarding offer gate. It is unit-tested, and the reviewer rendered
+    its four states on the branch;
+  - /upload's topic box with the shared new wording;
+  - production.
+
+### Topic fact-check, measured
+
+One checker prompt was run over 20 of w20's sonnet-4-6 topic packs. It was
+graded by hand against a `truth.json` pre-registered before any call: 32 known,
+54 hard and 51 soft items. Calls went straight to Anthropic, about $0.49 in
+all (2 probes and 40 calls). The ship bar: recall ≥ 60%, 0 introduced errors,
+p95 ≤ 20 s, and the card count unchanged.
+
+| | haiku-4-5 | sonnet-4-6 |
+|---|---|---|
+| Recall, 32 known items | 3/32 (9.4%); re-graded 2/32 | 3/32 (9.4%); re-graded 2/32 |
+| Recall, 54 hard items | 3/54 | 3/54 (4/54 with a partial) |
+| Introduced errors | 4 of 22 fixes; re-graded 5 | 0 false, but 2 true cards' questions rewritten |
+| Noise edits | 15 of 22 | 13 of 20 |
+| Latency p50 / p95 | 2.70 / 3.98 s | 9.40 / 18.52 s |
+| Cost per pack | $0.0051 | $0.0191 |
+| Card count unchanged / replies parsed | 20/20 / 20/20 | 20/20 / 18/20 |
+
+**Decision: DO NOT SHIP either model.** Both are far under the recall bar.
+- haiku also adds errors. It appended "所以氧化剂是还原剂" to a correct redox
+  card, and it turned the First Balkan War's 1912–13 into 1912.
+- sonnet rewrote what 2 true cards ask. 9 of its 10 Princip re-labels
+  changed wording that was already true.
+- Neither caught any of the 16 Article 231 "sole" items.
+- /try gets no check either. There the blocker is precision, not speed.
+
+**Next:** name the misconceptions in generation, as w20 did in
+`lib/topic-grounding.ts`. Two rules would cover 19 of the 32 known items:
+- Article 231 never says "sole" or "guilt";
+- chlorophyll absorbs green light poorly, not "not at all".
+
+Then re-grade the same corpus against the same `truth.json`.
+
+### Review outcomes
+
+- **topic-fact-check: not blocked.**
+  - It re-derived every number from the raw outputs. `truth.json` predates
+    the first call by 6 s.
+  - Its two re-grades both go down:
+    - haiku C24 moves from known to introduced: plan-compels-war.
+    - sonnet S8 moves from known to partial: it still reasons through −TΔS°.
+  - Its caveats:
+    - the prompt anchored on "zero to three fixes";
+    - the timetable/plan-acts class is missing from the known set;
+    - "the model believes it" holds only for Article 231;
+    - `check.mts` reads a deleted worktree's `.env.local`.
+- **pack-integrity: shippable.**
+  - It re-ran the gate (5782/0) and checked the golden against the w18
+    fixture.
+  - Four mutants survived:
+    - an imported `assert` at load;
+    - `!important` on `.tap::after`;
+    - a ko synonym for notes;
+    - a notes-mode copy edit, since nothing pins notes copy byte for byte.
+- **shell-hardening: blocked once.**
+  - The brief's nav numbers were /try's, and `app/try/**` was fenced, so on
+    /try only the globe reached 44.
+  - The fix lifted the fence for two classNames (3e25889 → `9a36fc4`): logo 38
+    → 50 and "Log in" 36 → 46. The header's pixels are byte-identical to
+    main's.
+  - The reviewer's own harness confirmed the rest: 66 and 88 trips → 0,
+    signed-out still 1, and the 320 fit and the offer gate.
+
+### Caveats
+
+- **Topic packs still say wrong things.** w21 changes nothing a topic pack
+  says.
+- **The parser:**
+  - `unreadable` is read by nothing.
+  - A line with an odd number of quotes is still dropped uncounted.
+- **The shell after a don't-know read:**
+  - the nav stays hidden until the next navigation;
+  - TOKEN_REFRESHED does not rerun `readPlan` or `trackReturnVisit`;
+  - a refresh 500 reads as "out".
+- **Outside the shell:**
+  - **/claim still loops every 4 s** when `getSession` throws
+    (`app/claim/page.tsx` ~389–408);
+  - /upload's carryLost DemoPackOffer (~1663) is ungated;
+  - `isSessionOutage`'s docblock is wrong about retryable refresh errors.
+- **Still unfixed:**
+  - about 20 signed-in pages' logos are unmeasured;
+  - signed-in /try topic mode still shows `growth.try.again` ("Try other
+    notes") and `signedInNotice`;
+  - the nudge follows `topicOpen`, not `fromTopic`.
+
+### Still open
+
+**Owner items** (carried forward, none done this session)
+
+1. **Anthropic auto-reload and a separate dev key with a spend cap.** w21's
+   checker calls drew on the balance production spends.
+2. **Reminder deliverability** needs three things:
+   - a full-access Resend key, so `/api/health/email` can read bounces;
+   - Google Postmaster Tools;
+   - a dedicated sending subdomain with a warm-up.
+3. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**.
+4. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+5. **AD4 → `/try`.** Its topic mode no longer mentions notes.
+6. **GitHub email for failed Actions runs.**
+
+Closed, and not listed as open:
+- subscription 2483027, cancelled on 2026-08-30;
+- web push, whose keys derive from `CRON_SECRET`.
+
+### Next candidates
+
+1. **Watch from about 11:45 UTC.** Measure topic-box use on /try, whether
+   onboarding's topic packs get studied, and returns. Read-only SQL, hashed
+   ids.
+2. **Misconception rules in topic generation, then a re-grade.**
+   - Start with Article 231 and green light, then the AP Chem items, then zh
+     主族/常温.
+   - Re-grade against the same `truth.json`. The notes golden must not move.
+3. **The one-idea rule in `/api/generate`.**
+4. **The first-ten-minutes audit** in `scratchpad/w21/PLAN.md`.
+5. **Small hardening:**
+   - /claim's loop;
+   - /upload's offer gate;
+   - the TOKEN_REFRESHED rerun;
+   - the signed-in logos;
+   - reading `unreadable`;
+   - signed-in /try's notes strings.
+6. **Carried forward:**
+   - the rest of the sample-only surfaces;
+   - `TOPIC_TRUE_IN_STEPS` at a larger n;
+   - the CJK quiz tell;
+   - Sonnet 5's second try;
+   - /try's Sinhala latency.
