@@ -94,7 +94,7 @@ test("the Free-plan banner waits for a pack the student made", () => {
 });
 
 test("the way-back strip moves under the hero for a student holding only the sample", () => {
-  assert.match(S, /const hintSlot = returnHintSlot\(packsCount, loadFailed\);/,
+  assert.match(S, /const hintSlot = returnHintSlot\(packsCount, loadFailed, dueCount\);/,
     "the strip's slot is decided by something other than the packs the student made");
   assert.doesNotMatch(S, /returnHintSlot\(libraryCount\b/);
 });

@@ -516,10 +516,11 @@ export default function SignedInHome({
 
   // Which of the two sites below draws the way-back strip: under the hero for
   // a library read whole and found holding no pack the student made — the
-  // sample alone is empty here, as it is to the hero and the banner — and at
-  // the top otherwise. See lib/return-hint-slot.ts.
+  // sample alone is empty here, as it is to the hero and the banner — and on
+  // a day with cards due, when the hero's Start review is what they came for;
+  // at the top otherwise. See lib/return-hint-slot.ts.
   // `null` stays at the top: nothing renders before the first read, so it can't jump, and it may be a pack owner's.
-  const hintSlot = returnHintSlot(packsCount, loadFailed);
+  const hintSlot = returnHintSlot(packsCount, loadFailed, dueCount);
 
   // Rendering the shell with zeros first would tell a student with a 40-day
   // streak that they have none, then correct itself. The wait is one round trip
@@ -627,8 +628,9 @@ export default function SignedInHome({
             never came back — this is the half of that we can actually do
             something about, said once, dismissibly, to the only people it
             applies to. Renders nothing in a real browser. Here for anyone
-            with a pack, or a library we could not read; an account with no
-            pack yet gets it under the hero, the second site below. */}
+            with a pack and nothing due, or a library we could not read; an
+            account with no pack yet, and any account on a day with cards
+            due, gets it under the hero, the second site below. */}
         {hintSlot === "top" && <BrowserHint variant="return" />}
 
         {/* Greeting */}
@@ -882,9 +884,11 @@ export default function SignedInHome({
             still most of what was left of the first screen. So here it is
             the compact strip — one sentence, the copy button and the × —
             which draws 117px from the same y511, 14% of the screen, and ends
-            at y628. Straight into this column rather than in a wrapper: in a
-            real browser it renders nothing, and an empty box here would still
-            take the column's gap. */}
+            at y628. And for any account on a day with cards due, where the
+            strip at the top put Start review's bottom edge at y859 of 844 —
+            see lib/return-hint-slot.ts. Straight into this column rather than
+            in a wrapper: in a real browser it renders nothing, and an empty
+            box here would still take the column's gap. */}
         {hintSlot === "belowHero" && <BrowserHint variant="return" compact />}
 
         {/* The newest pack in the library — see `newestPack` above for why the

@@ -1,8 +1,9 @@
 /**
  * The rule: on the signed-in home, the way-back strip — `<BrowserHint
  * variant="return" />` — is drawn under the hero for an account whose library
- * was read whole and came back empty, and at the top of the page for everyone
- * else. Always in exactly one of the two places.
+ * was read whole and came back empty, and for any account on a day with cards
+ * due; at the top of the page for everyone else. Always in exactly one of the
+ * two places.
  *
  * In Instagram's browser at 390×844, where 77% of paid traffic arrives, the
  * strip at the top of a zero-pack account's home started at y103 and took 331px
@@ -10,7 +11,10 @@
  * pack", the one thing that screen is for. The strip is about getting back to
  * work already done, and there is none yet. It stays on the page, one card
  * lower; for a pack owner, and for a library nobody managed to read, nothing
- * moves.
+ * moves — until the day cards are due. Then the hero's Start review is what
+ * the student came back for, and the whole strip at the top, with the
+ * Free-plan banner under it, put that button at y820–859 of the same 844px
+ * view at 390 and y1041 at 320: below the fold on the day-2 visit.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -23,16 +27,32 @@ const HOME = "app/signed-in-home.tsx";
 // ── the helper ─────────────────────────────────────────────────────────────
 
 test("a library read whole and found empty gets the strip under the hero", () => {
-  assert.equal(returnHintSlot(0, false), "belowHero",
+  assert.equal(returnHintSlot(0, false, 0), "belowHero",
     "a new account's first screen still opens on a third of a page about browsers");
+  // The sample's cards are due to a sample-only library from the first day.
+  assert.equal(returnHintSlot(0, false, 16), "belowHero", "the sample's due cards moved the strip back up");
 });
 
-test("an account that owns a pack keeps the strip at the top", () => {
+test("an account that owns a pack keeps the strip at the top on a day with nothing due", () => {
   // The students the strip was written for: a session in Instagram's cookie
   // jar, and a library there worth coming back to.
   for (const packs of [1, 2, 3, 40, 1000]) {
-    assert.equal(returnHintSlot(packs, false), "top", `${packs} packs and the way back moved down the page`);
-    assert.equal(returnHintSlot(packs, true), "top", `${packs} packs and a failed read moved the way back`);
+    assert.equal(returnHintSlot(packs, false, 0), "top", `${packs} packs and the way back moved down the page`);
+    assert.equal(returnHintSlot(packs, true, 0), "top", `${packs} packs and a failed read moved the way back`);
+  }
+});
+
+test("a day with cards due gets the strip under the hero, whatever the library holds", () => {
+  // "N cards due" and Start review are the hero then, and the reason for the
+  // visit. The strip over them pushed the button's bottom edge to y859 of an
+  // 844px Instagram view at 390 — a returning student opened a home with no
+  // way to study on it. An unread library too: the hero still says the cards
+  // are due, and still has only the one button to press.
+  for (const packs of [0, 1, 3, 40, null]) {
+    for (const due of [1, 16, 200]) {
+      assert.equal(returnHintSlot(packs, false, due), "belowHero",
+        `${packs} packs, ${due} due, and the way back still sits over Start review`);
+    }
   }
 });
 
@@ -40,8 +60,8 @@ test("a library nobody managed to read keeps the strip at the top", () => {
   // `null` is not "no packs". It is the account whose wifi dropped, which is
   // as likely to own forty packs as none, and the page renders nothing before
   // its first read settles — so there is no earlier position to jump from.
-  assert.equal(returnHintSlot(null, false), "top", "an unread library was treated as an empty one");
-  assert.equal(returnHintSlot(null, true), "top", "an unread library was treated as an empty one");
+  assert.equal(returnHintSlot(null, false, 0), "top", "an unread library was treated as an empty one");
+  assert.equal(returnHintSlot(null, true, 0), "top", "an unread library was treated as an empty one");
 });
 
 test("a failed read keeps the strip at the top even when the pack count read zero", () => {
@@ -49,7 +69,11 @@ test("a failed read keeps the strip at the top even when the pack count read zer
   // screen fails. The hero is then the failure notice, not the first-pack
   // offer the strip steps aside for, and the numbers around it are not this
   // student's.
-  assert.equal(returnHintSlot(0, true), "top", "a screen admitting it could not read still moved the strip");
+  assert.equal(returnHintSlot(0, true, 0), "top", "a screen admitting it could not read still moved the strip");
+  // And a due count, which came from the same reads, moves nothing either.
+  for (const packs of [0, 5, null]) {
+    assert.equal(returnHintSlot(packs, true, 12), "top", "a due count from a failed read moved the strip");
+  }
 });
 
 // ── the page ───────────────────────────────────────────────────────────────
@@ -64,7 +88,7 @@ function sites(s: string): number[] {
 test("the home draws the strip at exactly two sites, each behind its own answer", () => {
   const s = withoutComments(src(HOME));
   assert.match(s, /import \{ returnHintSlot \} from "@\/lib\/return-hint-slot";/);
-  assert.match(s, /const hintSlot = returnHintSlot\(packsCount, loadFailed\);/,
+  assert.match(s, /const hintSlot = returnHintSlot\(packsCount, loadFailed, dueCount\);/,
     "the home no longer asks the helper, or asks it about something other than its own read");
 
   const found = sites(s);

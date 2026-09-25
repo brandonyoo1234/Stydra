@@ -1,7 +1,8 @@
 /**
- * The rule: the way-back strip an account with no pack sees under the hero is
- * the compact one — one sentence, the copy button and the × — and the strip at
- * the top of the page, for everyone else, is the whole panel it always was.
+ * The rule: the way-back strip an account with no pack sees under the hero —
+ * and any account on a day with cards due — is the compact one: one sentence,
+ * the copy button and the ×. The strip at the top of the page, for everyone
+ * else, is the whole panel it always was.
  *
  * Moving it under the hero (tests/return-hint-slot) took it off the top of a
  * new account's first screen, and it was still the whole panel there: 331px
@@ -42,7 +43,7 @@ function sitesBySlot(s: string): Map<string, string> {
   return out;
 }
 
-test("the zero-pack slot draws the compact strip, and the top slot the whole one", () => {
+test("the under-the-hero slot draws the compact strip, and the top slot the whole one", () => {
   const s = withoutComments(src(HOME));
   const sites = sitesBySlot(s);
   assert.deepEqual([...sites.keys()].sort(), ["belowHero", "top"],
