@@ -60,6 +60,7 @@ import {
   TOPIC_NO_COUNTERFACTUALS,
   TOPIC_ON_THE_TOPIC,
   TOPIC_TEXTBOOK_FACTS,
+  TOPIC_TRUE_AS_WORDED,
   TOPIC_UNCLEAR,
   TOPIC_WHY_AND_HOW,
 } from "@/lib/topic-grounding";
@@ -113,6 +114,10 @@ const NOTES_ONLY_LINES = [
  * "in the first study step", and a demo has no study steps, so the last bullet
  * says it for six cards.
  *
+ * One rule is here and not in /api/generate yet: TOPIC_TRUE_AS_WORDED, after
+ * the demo's first live World War I pack opened on the alliance myth. Its
+ * docblock says why the paying route has not taken it.
+ *
  * The first bullet also says what "the material" means from here on. That is
  * what keeps the lines around this block true without rewriting them: "the
  * student's source material", "the WHOLE material" and "the language the
@@ -120,7 +125,7 @@ const NOTES_ONLY_LINES = [
  */
 const DEMO_TOPIC_RULES = [
   `- ${TOPIC_IS_THE_MATERIAL} ${TOPIC_LEVEL}`,
-  `- ${TOPIC_TEXTBOOK_FACTS}`,
+  `- ${TOPIC_TEXTBOOK_FACTS} ${TOPIC_TRUE_AS_WORDED}`,
   `- ${TOPIC_ON_THE_TOPIC}`,
   `- ${TOPIC_NO_COUNTERFACTUALS} ${TOPIC_WHY_AND_HOW}`,
   `- If the topic is too broad for six cards, cover its core. ${TOPIC_UNCLEAR}`,

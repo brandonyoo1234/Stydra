@@ -39,6 +39,7 @@ import {
   TOPIC_NO_COUNTERFACTUALS,
   TOPIC_ON_THE_TOPIC,
   TOPIC_TEXTBOOK_FACTS,
+  TOPIC_TRUE_AS_WORDED,
   TOPIC_UNCLEAR,
   TOPIC_WHY_AND_HOW,
 } from "../lib/topic-grounding";
@@ -69,6 +70,7 @@ const TOPIC_RULES = [
   TOPIC_IS_THE_MATERIAL,
   TOPIC_LEVEL,
   TOPIC_TEXTBOOK_FACTS,
+  TOPIC_TRUE_AS_WORDED,
   TOPIC_ON_THE_TOPIC,
   TOPIC_NO_COUNTERFACTUALS,
   TOPIC_WHY_AND_HOW,
@@ -123,6 +125,19 @@ test("exactly the three notes-only lines differ, swapped for the topic rules in 
       assert.ok(added.some((line) => line.includes(rule)), `"${rule.slice(0, 50)}…" is outside the swapped lines`);
     }
   }
+});
+
+test("a topic demo is told a treaty does not act by itself", () => {
+  // The first live World War I demo opened on the alliance myth. The old
+  // prompt and two versions of a ban on sweeping words carried it in 18 of
+  // 18 packs. This sentence is the one that moved it, to 0 of 6, and the
+  // docblock above TOPIC_TRUE_AS_WORDED has the runs. A prompt's words are
+  // checked live, not here; this keeps the sentence from being tidied away as
+  // a repeat of the textbook line it sits beside.
+  assert.ok(TOPIC_TRUE_AS_WORDED.includes("say who decided each step"), "the rule lost the sentence that stopped the alliance myth");
+  const system = build({ topic: "The causes of World War I", language: "en" }).system[0].text;
+  const bullet = system.split("\n").find((line) => line.includes(TOPIC_TEXTBOOK_FACTS));
+  assert.ok(bullet?.includes(TOPIC_TRUE_AS_WORDED), "the rule no longer follows the textbook-facts line it tightens");
 });
 
 test("the topic reaches the model in the user turn, labelled, and never in the system block", () => {

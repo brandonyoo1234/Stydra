@@ -36,6 +36,34 @@ export const TOPIC_ON_THE_TOPIC = `Every card is about the topic itself, never a
 /** Textbook facts only, and a gap where the model is unsure. */
 export const TOPIC_TEXTBOOK_FACTS = `Use only well-established, textbook-standard facts. When you are not sure of a number, date or name, leave it out rather than guess. Give an exact day only for the event the topic turns on; for the rest, the year or which came first is enough.`;
 
+/**
+ * True as worded, and not only "textbook-standard".
+ *
+ * TOPIC_TEXTBOOK_FACTS asks for facts a textbook states, and a textbook states
+ * its myths as well. On 2026-09-25 the first card of a /try demo for "The
+ * causes of World War I" said the two alliance blocs meant a war between any
+ * two members "automatically pulled in the others through treaty
+ * obligations". That is the classroom myth, and it is false. Italy was in the
+ * Triple Alliance and stayed neutral in 1914. The Entente bound Britain to
+ * nothing, and Britain went to war over Belgium. A stranger meets that card
+ * first, and it is the card their teacher would mark wrong.
+ *
+ * Naming the sweeping words did not move it. Six packs on the old prompt, six
+ * with a ban on "automatically", and six more with a test-every-member rule
+ * all opened on the myth, reworded ("treaty obligations drew in Russia,
+ * Germany, and France"). What moved it was the causal sentence: say who
+ * decided each step, because a treaty does not act by itself. With it, 0 of 6
+ * packs carried the myth, and most named the decision instead (Russia chose
+ * to mobilise, Italy stayed out, Britain went in over Belgium). It asks for
+ * what happened rather than for a hedge, because the card quality bar forbids
+ * hedging.
+ *
+ * /try only, for now. /api/generate's topic paragraph is a paying student's
+ * prompt and moves only with a live check of its own, so TOPIC_GROUNDING does
+ * not read this yet.
+ */
+export const TOPIC_TRUE_AS_WORDED = `Every answer has to be true exactly as worded, to a teacher who knows the exceptions: a claim about a group or a chain of events holds for every member and every step, or it names only the ones it holds for. About the past, say who decided each step and why, because a treaty, an alliance or a system never acts by itself: no answer says one "pulled in", "drew in" or "bound" a country unless that country's own treaty required what it did. Never repeat a popular simplification that good textbooks correct, and write "always", "never", "all" or "automatically" only where no standard account names an exception.`;
+
 /** No alternative history, however the card is worded. */
 export const TOPIC_NO_COUNTERFACTUALS = `No niche claims, no "latest research", and no "what would have happened if" card, however it is worded, because nobody can mark its answer: a "what happens if" or "predict" card asks only for a consequence a standard textbook states outright. In a science that is a result (block this step and that one stops); about the past it is what an event did lead to, so the card names the event and asks what followed, and never asks how the past would have gone otherwise: no question about the past says "would have", "might have" or "had not".`;
 
