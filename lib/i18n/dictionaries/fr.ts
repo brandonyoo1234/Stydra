@@ -1543,6 +1543,8 @@ const fr: Dictionary = {
       signedInNav: "Aller à l’app",
       signedInNotice:
         "Vous êtes déjà connecté. Dans l’app, les mêmes notes donnent un pack plus complet — plus de cartes, un guide de révision et les concepts clés — et il s’enregistre tout seul.",
+      topicSignedInNotice:
+        "Vous êtes déjà connecté. Dans l’app, le même sujet donne un pack plus complet — plus de cartes, un guide de révision et les concepts clés — et il s’enregistre tout seul.",
       signedInNoticeCta: "Ouvrir l’app",
       signedInHeading: "Gardez ce pack.",
       signedInBody:
@@ -1551,6 +1553,7 @@ const fr: Dictionary = {
       signedInSaving: "Enregistrement…",
       signedInFailed: "Nous n’avons pas pu enregistrer ce pack. Veuillez réessayer.",
       again: "Essayer d’autres notes",
+      topicAgain: "Essayer un autre sujet",
       fromStash: "Voici le pack que vous avez créé tout à l’heure — vous pouvez toujours l’enregistrer.",
       uploadNudge: "La démo lit le texte que vous saisissez, collez ou photographiez. Vos notes sont dans un PDF, des diapositives ou une vidéo de cours ? L’application complète les lit — {signup}.",
       uploadNudgeCta: "créez un compte gratuit",

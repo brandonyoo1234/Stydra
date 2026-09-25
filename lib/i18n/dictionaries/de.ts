@@ -1542,6 +1542,8 @@ const de: Dictionary = {
       signedInNav: "Zur App",
       signedInNotice:
         "Du bist bereits angemeldet. In der App wird aus denselben Notizen ein volleres Paket — mehr Karten, ein Lernleitfaden und Kernbegriffe — und es speichert sich von selbst.",
+      topicSignedInNotice:
+        "Du bist bereits angemeldet. In der App wird aus demselben Thema ein volleres Paket — mehr Karten, ein Lernleitfaden und Kernbegriffe — und es speichert sich von selbst.",
       signedInNoticeCta: "App öffnen",
       signedInHeading: "Behalte dieses Paket.",
       signedInBody:
@@ -1550,6 +1552,7 @@ const de: Dictionary = {
       signedInSaving: "Wird gespeichert…",
       signedInFailed: "Wir konnten dieses Paket nicht speichern. Bitte versuche es erneut.",
       again: "Andere Notizen ausprobieren",
+      topicAgain: "Anderes Thema ausprobieren",
       fromStash: "Das ist das Paket, das du vorhin erstellt hast — du kannst es immer noch speichern.",
       uploadNudge: "Die Demo liest Text, den du tippst, einfügst oder fotografierst. Notizen als PDF, Folien oder Vorlesungsvideo? Die vollständige App liest auch die — {signup}.",
       uploadNudgeCta: "erstelle ein kostenloses Konto",

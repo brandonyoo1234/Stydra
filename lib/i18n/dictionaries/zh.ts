@@ -1481,6 +1481,8 @@ const zh: Dictionary = {
       signedInNav: "去应用",
       signedInNotice:
         "你已经登录了。在应用里，同样的笔记会生成更完整的学习包——卡片更多，还有学习指南和关键概念，而且会自动保存。",
+      topicSignedInNotice:
+        "你已经登录了。在应用里，同样的主题会生成更完整的学习包——卡片更多，还有学习指南和关键概念，而且会自动保存。",
       signedInNoticeCta: "打开应用",
       signedInHeading: "留下这个学习包。",
       signedInBody:
@@ -1489,6 +1491,7 @@ const zh: Dictionary = {
       signedInSaving: "保存中…",
       signedInFailed: "没能保存这个学习包，请再试一次。",
       again: "换一份笔记试试",
+      topicAgain: "换一个主题试试",
       fromStash: "这是你之前生成的学习包——现在仍然可以保存。",
       uploadNudge: "这个演示读取你输入、粘贴或拍摄的文本。笔记在 PDF、幻灯片或课程视频里？完整版应用能读——{signup}。",
       uploadNudgeCta: "创建免费账号",

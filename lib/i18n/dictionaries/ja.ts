@@ -1483,6 +1483,8 @@ const ja: Dictionary = {
       signedInNav: "アプリへ",
       signedInNotice:
         "すでにサインイン済みです。アプリなら同じノートからもっと充実したパックができます——カードが増え、学習ガイドと重要概念もつき、保存も自動です。",
+      topicSignedInNotice:
+        "すでにサインイン済みです。アプリなら同じトピックからもっと充実したパックができます——カードが増え、学習ガイドと重要概念もつき、保存も自動です。",
       signedInNoticeCta: "アプリを開く",
       signedInHeading: "このパックを残す。",
       signedInBody:
@@ -1491,6 +1493,7 @@ const ja: Dictionary = {
       signedInSaving: "保存中…",
       signedInFailed: "そのパックを保存できませんでした。もう一度お試しください。",
       again: "別のノートで試す",
+      topicAgain: "別のトピックで試す",
       fromStash: "さきほど作ったパックです——いまでも保存できます。",
       uploadNudge: "このデモが読むのは、入力・貼り付け・撮影したテキストです。ノートがPDFやスライド、講義動画？アプリ本体ならそれも読み取れます——{signup}。",
       uploadNudgeCta: "無料アカウントを作る",

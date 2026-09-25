@@ -2076,6 +2076,11 @@ const en = {
       signedInNav: "Go to the app",
       signedInNotice:
         "You’re already signed in. In the app the same notes make a fuller pack — more cards, a study guide and key concepts — and it saves itself.",
+      // `signedInNotice` while the box asks for a topic. The same promise about
+      // the same pack, made about the topic in the box rather than about notes
+      // this student has just said they don't have.
+      topicSignedInNotice:
+        "You’re already signed in. In the app the same topic makes a fuller pack — more cards, a study guide and key concepts — and it saves itself.",
       signedInNoticeCta: "Open the app",
       signedInHeading: "Keep this pack.",
       signedInBody:
@@ -2084,6 +2089,9 @@ const en = {
       signedInSaving: "Saving…",
       signedInFailed: "We couldn’t save that pack. Please try again.",
       again: "Try other notes",
+      // `again` while the box asks for a topic: the button empties the screen and
+      // goes back up to the box, which is still a topic box.
+      topicAgain: "Try another topic",
       // The pack on screen came back out of this browser's stash rather
       // than out of the press just made. A caption, not an alert.
       fromStash: "Here’s the pack you built earlier — it’s still yours to save.",

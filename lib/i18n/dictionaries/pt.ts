@@ -1540,6 +1540,8 @@ const pt: Dictionary = {
       signedInNav: "Ir para o app",
       signedInNotice:
         "Você já está conectado. No app as mesmas anotações viram um pacote mais completo — mais cartões, um guia de estudo e conceitos-chave — e ele se salva sozinho.",
+      topicSignedInNotice:
+        "Você já está conectado. No app o mesmo tema vira um pacote mais completo — mais cartões, um guia de estudo e conceitos-chave — e ele se salva sozinho.",
       signedInNoticeCta: "Abrir o app",
       signedInHeading: "Salve este pacote.",
       signedInBody:
@@ -1548,6 +1550,7 @@ const pt: Dictionary = {
       signedInSaving: "Salvando…",
       signedInFailed: "Não conseguimos salvar esse pacote. Tente novamente.",
       again: "Tentar outras anotações",
+      topicAgain: "Tentar outro tema",
       fromStash: "Este é o pacote que você criou antes — ainda dá para salvar.",
       uploadNudge: "A demo lê texto que você digita, cola ou fotografa. Suas anotações estão em PDF, slides ou vídeo de aula? O app completo lê esses casos — {signup}.",
       uploadNudgeCta: "crie uma conta grátis",

@@ -88,9 +88,10 @@ const all = (source: string, needle: string) => {
 /**
  * Each notes line and the topic line that stands in for it, with the flag that
  * picks between them. `topicOpen` is the box: the heading and the trust line
- * describe what the box wants. `fromTopic` is the pack: the build status and
- * the footnote describe cards, and a visitor can switch the box back to notes
- * with a topic's cards still on screen.
+ * describe what the box wants, the signed-in notice what it will send, and
+ * the signed-in "again" button goes back up to it. `fromTopic` is the pack:
+ * the build status and the footnote describe cards, and a visitor can switch
+ * the box back to notes with a topic's cards still on screen.
  *
  * `tail` is what follows each arm's `t()` call when there is something: the
  * trust lines are split on their `{privacy}` hole for the link, and the upload
@@ -99,7 +100,7 @@ const all = (source: string, needle: string) => {
  * the `t("…")` it splits.
  *
  * `topic` is UploadNudge's prop, not a state of the page's own — the test
- * after this one holds both places it is drawn to `topic={topicOpen}`.
+ * after this one holds what each place it is drawn passes it.
  */
 const PRIVACY_SPLIT = String.raw`.split(/(\{privacy\})/).map(trustPart)`;
 const SIGNUP_SPLIT = String.raw`.split(/(\{signup\})/)`;
@@ -119,6 +120,8 @@ const SWAPS = [
   { notes: "stepReading", topic: "stepTopic", flag: "fromTopic", uses: 1, tail: "" },
   { notes: "footnote", topic: "topicFootnote", flag: "fromTopic", uses: 2, tail: "" },
   { notes: "uploadNudge", topic: "topicUploadNudge", flag: "topic", uses: 1, tail: SIGNUP_SPLIT },
+  { notes: "signedInNotice", topic: "topicSignedInNotice", flag: "topicOpen", uses: 1, tail: "" },
+  { notes: "again", topic: "topicAgain", flag: "topicOpen", uses: 1, tail: "" },
 ] as const;
 
 test("topic mode never renders a notes line: each sits behind the flag, opposite its topic line", () => {
@@ -150,16 +153,34 @@ test("topic mode never renders a notes line: each sits behind the flag, opposite
   }
 });
 
-test("the upload line follows the box, at both places it is drawn", () => {
-  // Under the button before a press, and under a stranger's pack after one.
-  // The box is what the sentence describes, as the heading and the trust line
-  // do — so `topicOpen`, and not `fromTopic` or a constant.
-  const uses = [...PAGE.matchAll(/<UploadNudge\b[^>]*\/>/g)].map((m) => m[0]);
+test("the upload line follows the box before a press, and the pack under one", () => {
+  // PREMISE CHANGED (w22). Both places followed the box (`topicOpen`). Under
+  // the button, before a press, the box is all the line can describe, and it
+  // still follows it. Under a stranger's pack it describes the cards above
+  // it, like the footnote does: the box can be switched back to notes with a
+  // topic's cards still on screen, and the notes line then started "The demo
+  // reads text you type, paste or photograph" under six cards built from a
+  // word, to a visitor whose one demo was already spent. So `fromTopic` there.
+  const uses = [...PAGE.matchAll(/<UploadNudge\b[^>]*\/>/g)];
   assert.equal(uses.length, 2, "UploadNudge is drawn somewhere this test does not know about");
-  for (const use of uses) {
-    assert.match(use, /\stopic=\{topicOpen\}[\s/]/, `${use} does not follow the box`);
-  }
+  const [underBox, underPack] = uses.map((m) => ({ tag: m[0], before: PAGE.slice(Math.max(0, (m.index ?? 0) - 80), m.index) }));
+  assert.match(underBox.before, /\{!accountId && !hasResult && \(\s*$/, "the first UploadNudge is not the one under the box before a press");
+  assert.match(underPack.before, /\{hasPack && !accountId && \(\s*$/, "the second UploadNudge is not the one under a stranger's pack");
+  assert.match(underBox.tag, /\stopic=\{topicOpen\}[\s/]/, `${underBox.tag} does not follow the box`);
+  assert.match(underPack.tag, /\stopic=\{fromTopic\}[\s/]/, `${underPack.tag} does not follow the pack`);
   assert.match(PAGE, /function UploadNudge\(\{ className, topic \}: \{ className: string; topic: boolean \}\)/);
+});
+
+test("\"Try another topic\" empties the topic box, and notes mode's button still empties the notes", () => {
+  // The button goes back up to the box. In notes mode it always emptied the
+  // notes; in topic mode it emptied the hidden notes and left the topic just
+  // used in the box it asked for another one in.
+  const at = PAGE.indexOf('t("growth.try.again")');
+  assert.ok(at > 0, "the again button moved");
+  const handler = PAGE.slice(PAGE.lastIndexOf("onClick={", at), at);
+  assert.match(handler, /setCards\(\[\]\)/, "the block found is not the again button's handler");
+  assert.match(handler, /if \(topicOpen\) setTopic\(""\);\s*else setNotes\(""\);/, "the again button does not empty the box it goes back to");
+  assert.equal([...handler.matchAll(/set(?:Notes|Topic)\(/g)].length, 2, "the again button empties a box whichever mode it is in");
 });
 
 test("notes mode still renders every notes line, in the order the other tests read them", () => {
@@ -215,7 +236,12 @@ test("the new lines say topic, not notes, and keep the notes lines' holes", () =
   assert.doesNotMatch(tr.topicTrustLine, /\bpaste/i);
   assert.doesNotMatch(tr.stepTopic, /\bnotes?\b/i);
   assert.doesNotMatch(tr.topicFootnote, /\bnotes?\b/i);
+  assert.doesNotMatch(tr.topicAgain, /\bnotes?\b/i);
+  assert.doesNotMatch(tr.topicSignedInNotice, /\bnotes?\b/i);
   for (const locale of LOCALES) {
+    const g = DICTS[locale].growth?.try;
+    assert.notEqual(g?.topicAgain, g?.again, `${locale}: the topic "again" is the notes one`);
+    assert.notEqual(g?.topicSignedInNotice, g?.signedInNotice, `${locale}: the topic signed-in notice is the notes one`);
     const d = lines(locale);
     assert.notEqual(d.topicHeading, d.heading, `${locale}: the topic heading is the notes heading`);
     assert.notEqual(d.topicTrustLine, d.trustLine, `${locale}: the topic trust line is the notes one`);
@@ -271,6 +297,8 @@ function topicModeLines(locale: Locale): Record<string, string | undefined> {
     "growth.try.topicFootnote": g?.topicFootnote,
     "growth.try.topicUploadNudge": g?.topicUploadNudge,
     "growth.try.uploadNudgeCta": g?.uploadNudgeCta,
+    "growth.try.topicSignedInNotice": g?.topicSignedInNotice,
+    "growth.try.topicAgain": g?.topicAgain,
     "uploads.topicLabel": u?.topicLabel,
     "uploads.topicPlaceholder": u?.topicPlaceholder,
     "uploads.topicCaveat": u?.topicCaveat,

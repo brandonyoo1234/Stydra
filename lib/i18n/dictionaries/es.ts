@@ -1540,6 +1540,8 @@ const es: Dictionary = {
       signedInNav: "Ir a la app",
       signedInNotice:
         "Ya has iniciado sesión. En la app los mismos apuntes dan un pack más completo —más tarjetas, una guía de estudio y conceptos clave— y se guarda solo.",
+      topicSignedInNotice:
+        "Ya has iniciado sesión. En la app el mismo tema da un pack más completo —más tarjetas, una guía de estudio y conceptos clave— y se guarda solo.",
       signedInNoticeCta: "Abrir la app",
       signedInHeading: "Guarda este pack.",
       signedInBody:
@@ -1548,6 +1550,7 @@ const es: Dictionary = {
       signedInSaving: "Guardando…",
       signedInFailed: "No pudimos guardar ese pack. Inténtalo de nuevo.",
       again: "Probar otros apuntes",
+      topicAgain: "Probar otro tema",
       fromStash: "Este es el pack que creaste antes — sigue siendo tuyo para guardarlo.",
       uploadNudge: "La demo lee texto que escribes, pegas o fotografías. ¿Tus apuntes están en un PDF, en diapositivas o en un vídeo de clase? La app completa los lee — {signup}.",
       uploadNudgeCta: "crea una cuenta gratis",

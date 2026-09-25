@@ -293,12 +293,19 @@ function usableBottom(): number {
  * looked at the box and found they have nothing to put in it, which is a look
  * that ends on the controls, not above them.
  *
- * `topic` is `topicOpen`, as it is for the heading and the trust line: the
- * notes sentence says what the notes box reads and asks where the notes are,
- * and the topic box's reader has just said they have none. Each arm is split
- * at its own `t()` call, the way the trust lines are, because the placeholder
- * scan in tests/plan-quota reads a split only straight after the call it
- * splits.
+ * `topic` says which sentence: the notes one says what the notes box reads
+ * and asks where the notes are, and the topic one is for a reader who has
+ * just said they have none. Under the button, before a press, the box is all
+ * there is to describe, so it is `topicOpen`, as it is for the heading and
+ * the trust line. Under a stranger's pack it is `fromTopic`, as it is for the
+ * footnote: the box can be switched back to notes with a topic's cards still
+ * on screen, and the notes sentence then offered a demo that reads what you
+ * type, under six cards built from a word, to a visitor whose one demo was
+ * already spent.
+ *
+ * Each arm is split at its own `t()` call, the way the trust lines are,
+ * because the placeholder scan in tests/plan-quota reads a split only straight
+ * after the call it splits.
  */
 function UploadNudge({ className, topic }: { className: string; topic: boolean }) {
   const carry = useCampaignCarry();
@@ -2031,14 +2038,19 @@ export default function TryPage() {
               connection has one allowance between everyone on it — and it builds six
               cards when this student's own account builds a full pack, with a
               study guide, from the same model. They can still run it; they should
-              just know there's a shorter way round. */}
+              just know there's a shorter way round.
+
+              In topic mode it says "the same topic", not "the same notes": it is
+              about what the box will send, so it follows the box (`topicOpen`),
+              as the heading does — /upload takes a topic from every account, so
+              the promise holds. */}
           {accountId && (
             <div
               className="mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl px-4 py-3"
               style={{ background: S.surface, border: `1px solid ${S.border}` }}
             >
               <p className="text-sm leading-relaxed" style={{ color: S.prose }}>
-                {t("growth.try.signedInNotice")}
+                {topicOpen ? t("growth.try.topicSignedInNotice") : t("growth.try.signedInNotice")}
               </p>
               <Link
                 href="/upload"
@@ -2820,18 +2832,27 @@ export default function TryPage() {
                       that do one thing is a choice to make where there is
                       none, and the one it took attention from is the one the
                       campaign is paid on. The sentence under the row says
-                      what the remaining button costs instead. */}
+                      what the remaining button costs instead.
+
+                      Its label follows the box, not the pack (`topicOpen`, not
+                      `fromTopic`): it goes back up to the box and asks for
+                      what that box takes, so after "I have something to paste
+                      after all" under a topic's cards it asks for notes. */}
                   {accountId ? (
                   <button
                     onClick={() => {
                       setCards([]);
                       setTitle("");
-                      setNotes("");
+                      // The box it goes back to, emptied: "Try another topic"
+                      // onto the topic just used is a box to clear by hand.
+                      // The box it doesn't go back to keeps what it had.
+                      if (topicOpen) setTopic("");
+                      else setNotes("");
                       setSampleShown(false);
                       setFromStash(null);
                       // The same clears runGenerate does, because this button
                       // is the other way an attempt ends: it empties the
-                      // screen and asks for new notes.
+                      // screen and asks for new notes, or a new topic.
                       //
                       // `error` can be set with a pack on screen — a stream
                       // that drops after the third card leaves both — and the
@@ -2855,7 +2876,7 @@ export default function TryPage() {
                     }}
                     className="btn-ghost min-h-11 w-full sm:w-auto px-5 py-3 text-sm"
                   >
-                    {t("growth.try.again")}
+                    {topicOpen ? t("growth.try.topicAgain") : t("growth.try.again")}
                   </button>
                   ) : null}
                 </div>
@@ -3009,9 +3030,11 @@ export default function TryPage() {
             else's text. /upload reads both; it is behind an account. The link
             says so, and goes there the way the other signup buttons do —
             through `signupPath`, so /auth knows what it is for. Not for an
-            account: the notice under the heading already sent them there. */}
+            account: the notice under the heading already sent them there.
+            The cards' sentence, not the box's (`fromTopic`) — see
+            UploadNudge. */}
         {hasPack && !accountId && (
-          <UploadNudge topic={topicOpen} className="mt-3 text-center text-xs leading-relaxed" />
+          <UploadNudge topic={fromTopic} className="mt-3 text-center text-xs leading-relaxed" />
         )}
       </main>
       {/* One row, not the landing page's four columns: this page has one job,

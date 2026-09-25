@@ -1632,6 +1632,8 @@ const ko: Dictionary = {
       signedInNav: "앱으로 가기",
       signedInNotice:
         "이미 로그인되어 있어요. 앱에서는 같은 필기로 더 알찬 팩이 만들어집니다 — 카드도 더 많고, 학습 가이드와 핵심 개념까지 붙고, 저장도 자동이에요.",
+      topicSignedInNotice:
+        "이미 로그인되어 있어요. 앱에서는 같은 주제로 더 알찬 팩이 만들어집니다 — 카드도 더 많고, 학습 가이드와 핵심 개념까지 붙고, 저장도 자동이에요.",
       signedInNoticeCta: "앱 열기",
       signedInHeading: "이 팩을 그대로 보관하세요.",
       signedInBody:
@@ -1640,6 +1642,7 @@ const ko: Dictionary = {
       signedInSaving: "저장 중…",
       signedInFailed: "그 팩을 저장하지 못했습니다. 다시 시도해 주세요.",
       again: "다른 필기로 해 보기",
+      topicAgain: "다른 주제로 해 보기",
       fromStash: "아까 만든 팩이에요 — 지금도 저장할 수 있습니다.",
       uploadNudge: "데모는 입력하거나 붙여 넣거나 찍은 텍스트를 읽어요. 필기가 PDF나 슬라이드, 강의 영상에 있나요? 정식 앱은 그것도 읽습니다 — {signup}.",
       uploadNudgeCta: "무료 계정 만들기",
