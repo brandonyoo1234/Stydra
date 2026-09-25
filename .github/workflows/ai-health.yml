@@ -1,0 +1,82 @@
+# Emails the owner when Stydra's AI stops answering.
+#
+# On 2026-09-24 the Anthropic credit balance ran out and every AI route in the
+# app failed for about five hours before anyone noticed. This workflow asks
+# https://stydra.xyz/api/health/ai every two hours. That route makes a
+# one-token call to each model the app uses, and answers 200 {"ok":true} or
+# 503 {"ok":false}. The reason for a failure goes to the Vercel log, never to
+# the response.
+#
+# How you hear about it: GitHub emails you when a scheduled run fails. With the
+# default notification settings, the email goes to whoever last changed the
+# cron line below, or whoever last re-enabled this workflow. Nothing in this
+# file sends anything itself. It only fails.
+#
+# To silence it: open the repository's Actions tab, pick "AI health" in the
+# list on the left, open the "..." menu at the top right and choose "Disable
+# workflow". Turn it back on the same way. In a public repository GitHub also
+# pauses scheduled workflows by itself after 60 days with no activity.
+#
+# Schedules only run from the default branch, so this does nothing until it is
+# on main. The Run workflow button (workflow_dispatch) runs it by hand.
+#
+# Cost: 12 runs a day. A healthy run takes a few seconds and is billed as one
+# minute, so about 360 minutes a month. That is inside the free allowance for
+# a private repository.
+name: AI health
+
+on:
+  schedule:
+    # Minute 17 of every second hour, UTC. Not minute 0, when GitHub's
+    # scheduler is busiest and runs are most often late or dropped.
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+# It only runs curl against public URLs, so the job's token needs nothing.
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Eight, not five. The worst case is both checks failing: the AI check
+    # takes 60 + 90 + 60 = 210 seconds and the homepage 30 + 90 + 30 = 150,
+    # which is 360 seconds before the runner starts. A run that hits this
+    # limit may end as cancelled, and a cancelled run sends no email.
+    timeout-minutes: 8
+    steps:
+      - name: The AI answers
+        run: |
+          url="https://stydra.xyz/api/health/ai"
+          for attempt in 1 2; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$url" || true)
+            echo "Attempt $attempt: $url answered $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            if [ "$attempt" = "1" ]; then
+              echo "Waiting 90 seconds, which is longer than a failure is cached, then asking once more."
+              sleep 90
+            fi
+          done
+          echo "::error title=Stydra AI is down::$url answered $code twice, 90 seconds apart, so pack generation and every other AI feature is failing for students. The most likely cause is an empty Anthropic credit balance. Check Billing at console.anthropic.com/settings/billing first. Otherwise the API key was revoked or a model id was retired. The provider's reason is in the Vercel logs, which keep about an hour. Run: vercel logs --query health"
+          exit 1
+
+      - name: The site answers
+        # Runs even when the AI check failed. Knowing whether the site itself
+        # is up tells an Anthropic problem apart from a Vercel one.
+        if: ${{ !cancelled() }}
+        run: |
+          url="https://stydra.xyz/"
+          for attempt in 1 2; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$url" || true)
+            echo "Attempt $attempt: $url answered $code"
+            if [ "$code" = "200" ]; then
+              exit 0
+            fi
+            if [ "$attempt" = "1" ]; then
+              echo "Waiting 90 seconds, then asking once more."
+              sleep 90
+            fi
+          done
+          echo "::error title=Stydra is down::$url answered $code twice, 90 seconds apart, so the whole site is down, not only the AI. Check the latest deployment in the Vercel dashboard, then vercel logs."
+          exit 1

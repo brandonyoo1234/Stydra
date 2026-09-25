@@ -116,6 +116,17 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     credential: "no credential — draws two clamped integers, and reads and writes nothing",
     proof: /^(?![\s\S]*(supabase|\bfetch\s*\(|anthropic|process\.env))[\s\S]*resultCardScore\(/,
   },
+  "app/api/health/ai/route.ts": {
+    // The AI health check (added 2026-09-25), called every two hours by a
+    // GitHub Actions schedule that has no account to sign in with. It needs no
+    // credential because a caller can't choose anything: the input is fixed,
+    // and the answer is one boolean. The cost is bounded too. One probe is two
+    // one-token calls, shared for 60 seconds and cached by the CDN. The proof
+    // is that it stays that way. The handler takes no arguments, the file never
+    // names the request, and the 60-second memo is still there.
+    credential: "no credential — a fixed one-token probe that reads nothing from the request, shared for 60 s",
+    proof: /^(?![\s\S]*\b(req|request|cookies|searchParams)\b)[\s\S]*export async function GET\(\)[\s\S]*MEMO_MS/,
+  },
 };
 
 const VERBS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -255,6 +266,12 @@ test("only the demo spends model tokens without an account", () => {
     .filter((h) => PUBLIC[h.rel])
     .map((h) => h.rel);
   assert.deepEqual([...new Set(spending)].sort(), [
+    // Not the demo, and allowed anyway. It reads the Anthropic key to make two
+    // one-token calls with a fixed input, and that probe is shared for 60
+    // seconds and cached by the CDN. A stranger can't make it spend more than
+    // about one probe a minute on each instance, at under a thousandth of a
+    // cent a probe.
+    "app/api/health/ai/route.ts",
     "app/api/try/photo/route.ts",
     "app/api/try/route.ts",
   ]);

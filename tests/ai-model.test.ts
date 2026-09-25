@@ -107,6 +107,10 @@ test("every call to the provider is one of the two models, in a known place", ()
       "app/api/solve/route.ts: AI_MODEL",
       "app/api/study-plan/route.ts: AI_MODEL",
       "app/api/try/route.ts: AI_GENERATE_MODEL",
+      // Two: the health check asks each model for one token, so a retired id
+      // on either tier shows up as "down" and not only as a student's error.
+      "lib/ai-health.ts: AI_GENERATE_MODEL",
+      "lib/ai-health.ts: AI_MODEL",
       "lib/vision-extract.ts: AI_MODEL",
     ],
     "a call to the model appeared, moved, or changed which model it asks for",
@@ -119,7 +123,7 @@ test("every call to the provider is one of the two models, in a known place", ()
  * has to stay true. A second route on the strong model is a decision about
  * money, and it should have to be made here rather than arrived at by paste.
  */
-test("only the pack generator and the public demo of it reach for the strong model", () => {
+test("only the pack generator, its public demo and the health check reach for the strong model", () => {
   // The demo was added on purpose: it is six cards, capped per visitor and per
   // day, and a demo that shows the cheap model's cards is selling the wrong
   // product. See the docblock at the top of app/api/try/route.ts.
@@ -127,7 +131,12 @@ test("only the pack generator and the public demo of it reach for the strong mod
     .filter(([, value]) => value === "AI_GENERATE_MODEL")
     .map(([file]) => file)
     .sort();
-  assert.deepEqual(strong, ["app/api/generate/route.ts", "app/api/try/route.ts"]);
+  // The health check was added on 2026-09-25, and it spends almost nothing on
+  // the strong model: `max_tokens: 1`, a one-word message, and at most one
+  // probe a minute on each instance. It asks the strong model because the pack
+  // generator is the product. A health check that only tried the cheap model
+  // would say "up" while every pack failed.
+  assert.deepEqual(strong, ["app/api/generate/route.ts", "app/api/try/route.ts", "lib/ai-health.ts"]);
 });
 
 test("both names are model ids, and they are two different models", () => {

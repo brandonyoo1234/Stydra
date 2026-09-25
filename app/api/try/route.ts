@@ -323,8 +323,15 @@ export async function POST(request: Request) {
     // Upstream refused before generating: no tokens billed, so no demo spent.
     // A stream that starts and then dies is a different case and stays counted.
     if (!anthropicRes.ok || !anthropicRes.body) {
-      console.error("[try] anthropic refused:", anthropicRes.status);
+      // The refund comes first, so a body that is slow to arrive can never cost
+      // the visitor their demo. Then the body goes in the log line with the
+      // status. On 2026-09-24 production AI was down for about five hours, and
+      // all this line recorded was `400`. The reason, an empty credit balance,
+      // was in the body, and the body was never logged. Nothing after this
+      // branch reads the body, and what the visitor gets back is unchanged.
       await refundDemo(claim.attemptId);
+      const detail = await anthropicRes.text().catch(() => "<unreadable body>");
+      console.error("[try] anthropic refused:", anthropicRes.status, detail.slice(0, 500));
       return withCookie(Response.json(
         { error: "Generation failed — please try again.", code: "ai_unavailable" },
         { status: 502 },

@@ -78,7 +78,7 @@ function tokenCeilings(files: Iterable<[string, string]> = sources()): [string, 
 }
 
 /**
- * The one ceiling that is not about the student's language.
+ * The ceilings that are not about the student's language.
  *
  * lib/vision-extract transcribes a photograph or a scan. Whatever is on that
  * page is in whatever language it was written in — the student's locale has no
@@ -87,12 +87,18 @@ function tokenCeilings(files: Iterable<[string, string]> = sources()): [string, 
  * `stop_reason` and returns `truncated`, which /upload shows. It is exempt
  * because it is a different problem that was already solved, not because it is
  * too awkward to convert.
+ *
+ * lib/ai-health asks each model for one token of "hi" to learn whether it
+ * answers at all. It sends no language instruction and nobody reads the reply;
+ * the status code is the whole result. A ceiling of 1 keeps that probe at a
+ * fraction of a cent every two hours, and sizing it for Sinhala would pay for
+ * a reply nobody reads.
  */
-const NOT_IN_THE_READER_S_LANGUAGE = "lib/vision-extract.ts";
+const NOT_IN_THE_READER_S_LANGUAGE = new Set(["lib/vision-extract.ts", "lib/ai-health.ts"]);
 
 test("every ceiling on language-instructed output is sized for that language", () => {
   for (const [file, value] of tokenCeilings()) {
-    if (file === NOT_IN_THE_READER_S_LANGUAGE) continue;
+    if (NOT_IN_THE_READER_S_LANGUAGE.has(file)) continue;
     // A ceiling may be clamped below what its language would get — /api/try's
     // is, because its `language` is whatever an anonymous body says — but the
     // number being clamped still has to be the language-sized one.
@@ -107,8 +113,10 @@ test("every ceiling on language-instructed output is sized for that language", (
 });
 
 // Twelve, not thirteen: the reminder cron's subject line was the thirteenth
-// until it stopped being written by a model at all. See lib/reminders.ts.
-test("the twelve ceilings, and the English budget each one keeps", () => {
+// until it stopped being written by a model at all. See lib/reminders.ts. Then
+// fourteen, with the health check's two one-token probes, which size nothing
+// for a language because they ask for none.
+test("the fourteen ceilings, and the English budget each one keeps", () => {
   assert.deepEqual(
     tokenCeilings()
       .map(([file, value]) => `${file}: ${value}`)
@@ -130,6 +138,10 @@ test("the twelve ceilings, and the English budget each one keeps", () => {
       // The one public ceiling, so the one clamped: unclamped, a body naming
       // 'si' bought 5,070 tokens of demo. A real Sinhala demo measured 1,456.
       "app/api/try/route.ts: Math.min(outputTokens(1300, language), 3000)",
+      // The health check's probe of each model: one token and no language. The
+      // second exemption above, listed here for the same reason as the first.
+      "lib/ai-health.ts: 1",
+      "lib/ai-health.ts: 1",
       // The exemption above, named here too so it can't disappear unnoticed.
       "lib/vision-extract.ts: maxTokens",
     ],

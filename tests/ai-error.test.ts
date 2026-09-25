@@ -391,13 +391,20 @@ test("a buffered call lets go of its caller once it has the answer", async () =>
  * `RequestInit`, where every field is optional.
  */
 /*
- * Empty, and worth keeping empty. The one entry this held was the reminder
- * cron, whose subject line was written by Haiku on a request nobody was
- * waiting on — so there was no reader to abandon and no signal to forward.
- * That call is gone (lib/reminders.ts `buildSubject` says why), and with it
- * the only paid call in the app that no student was sitting in front of.
+ * Keep this short. The first entry it held was the reminder cron, whose subject
+ * line was written by Haiku on a request nobody was waiting on, so there was
+ * no reader to abandon and no signal to forward. That call is gone
+ * (lib/reminders.ts `buildSubject` says why).
+ *
+ * The health check (2026-09-25) is the one entry now, and not because nobody
+ * is waiting. Its answer is shared by every request in a 60-second window. If
+ * the first caller hung up and that cancelled the probe, every other caller in
+ * the window would be told the AI is down. The call is one token, so letting it
+ * finish costs nothing a student pays for.
  */
-const NO_CALLER = new Map<string, string>();
+const NO_CALLER = new Map<string, string>([
+  ["lib/ai-health.ts", "a one-token probe whose answer is shared by every caller for 60 s"],
+]);
 
 test("every call to the model forwards the signal of whoever asked for it", () => {
   const missing: string[] = [];

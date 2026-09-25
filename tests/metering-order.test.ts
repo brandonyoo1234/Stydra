@@ -171,6 +171,13 @@ test("every route that calls a model counts the call", () => {
     // the lifetime pack — reading the photo must not spend the demo the photo
     // is for.
     "try/photo",
+    // The AI health check (added 2026-09-25). There's no account to count
+    // against, and the caller can't choose anything. A probe is two one-token
+    // calls with a fixed input, shared for 60 seconds on each instance and
+    // cached by the CDN, so a stranger can't push it past about one probe a
+    // minute. tests/route-auth.test.ts holds the route to reading nothing from
+    // the request.
+    "health/ai",
     // `cron/reminders` was the third, back when it paid for a subject line per
     // student per night. It buys nothing now — the subjects come out of the
     // dictionaries — so the exemption went with the spend rather than sitting
