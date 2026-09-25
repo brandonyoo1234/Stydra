@@ -57,13 +57,16 @@ test("a topic is bounded at both ends, and anything that isn't one is refused", 
   // The third guard the prompt rule below accepts, so it is held to the same
   // standard as the other two: a size it chose, and a 400 for a non-string.
   assert.equal(status(checkTopic("abc")), null);
+  // Two characters is a whole subject in Chinese, Japanese and Korean.
+  assert.equal(status(checkTopic("化学")), null);
+  assert.equal(status(checkTopic("물리")), null);
   assert.equal(status(checkTopic("a".repeat(200))), null);
-  for (const value of ["ab", "   ab   ", "", "a".repeat(201), "a".repeat(2_000_000), undefined, null, 12345, {}, ["cells"]]) {
+  for (const value of ["a", "   a   ", "化", "", "a".repeat(201), "a".repeat(2_000_000), undefined, null, 12345, {}, ["cells"]]) {
     assert.equal(status(checkTopic(value)), 400, `expected 400 for ${JSON.stringify(value)?.slice(0, 20)}`);
   }
-  const refused = await checkTopic("ab")!.json();
+  const refused = await checkTopic("a")!.json();
   assert.equal(refused.code, "topic_length");
-  assert.deepEqual(refused.vars, { min: 3, max: 200 });
+  assert.deepEqual(refused.vars, { min: 2, max: 200 });
 });
 
 const card = { question: "q".repeat(80), answer: "a".repeat(120) };

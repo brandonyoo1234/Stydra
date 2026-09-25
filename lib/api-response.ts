@@ -142,7 +142,7 @@ const CODE_KEYS: Record<string, string> = {
   text_missing: "errors.textMissing",
   text_too_long: "errors.textTooLong",
   // 400 from /api/generate when a pack is asked for by topic and the topic is
-  // not 3–200 characters, or not text. /upload's button stays disabled outside
+  // not 2–200 characters, or not text. /upload's button stays disabled outside
   // that range, so this is mostly a stale client — but the range is the whole
   // answer, so the sentence names it.
   topic_length: "errors.topicLength",

@@ -158,12 +158,24 @@ test("everything but the prompt is the same request", () => {
   }
 });
 
-test("the length rule is 3 to 200 characters of something, trimmed", () => {
-  assert.equal(TOPIC_MIN_CHARS, 3);
+/**
+ * A whole school subject, in the languages where one is two characters long.
+ * The floor was three and refused every one of these with `topic_length`.
+ */
+const TWO_CHARACTER_SUBJECTS = ["化学", "物理", "물리", "数学", "AI", "UK"];
+
+test("the length rule is 2 to 200 characters of something, trimmed", () => {
+  assert.equal(TOPIC_MIN_CHARS, 2);
   assert.equal(TOPIC_MAX_CHARS, 200);
-  assert.equal(topicFits("abc"), true);
-  assert.equal(topicFits("ab"), false);
-  assert.equal(topicFits("  ab  "), false, "spaces counted towards the floor");
+  for (const subject of TWO_CHARACTER_SUBJECTS) {
+    assert.equal(topicFits(subject), true, `"${subject}" is a subject, and was refused as too short`);
+    assert.equal(topicFits(` ${subject}\n`), true, `"${subject}" was refused once the field's padding was trimmed`);
+  }
+  // One character is a stray key, in any script.
+  for (const one of ["a", "化", "물", "字"]) {
+    assert.equal(topicFits(one), false, `"${one}" alone was taken as a topic`);
+  }
+  assert.equal(topicFits("  a  "), false, "spaces counted towards the floor");
   assert.equal(topicFits("a".repeat(200)), true);
   assert.equal(topicFits("a".repeat(201)), false);
   assert.equal(topicFits(`  ${"a".repeat(200)}  `), true, "the ceiling measured the padding the route trims off");
@@ -282,7 +294,7 @@ test("notes and a topic together are refused before the pack is charged", async 
 });
 
 test("a topic too short to name anything is refused with its own code, before the meter", async () => {
-  for (const topic of ["ab", "  ab  ", "", 42, null]) {
+  for (const topic of ["a", "  a  ", "化", "", " \n ", 42, null]) {
     const r = await generate({ topic, stream: true, language: "en" });
     assert.equal(r.status, 400, `topic ${JSON.stringify(topic)} was built into a pack`);
     const body = JSON.parse(r.text);
@@ -301,6 +313,15 @@ test("a topic over the ceiling is refused, and one at it is built", async () => 
 
   const at = await generate({ topic: "a".repeat(TOPIC_MAX_CHARS), stream: true, language: "en" });
   assert.equal(at.status, 200, "a topic at the ceiling was refused");
+});
+
+test("a two-character subject is built into a pack, not refused", async () => {
+  for (const subject of TWO_CHARACTER_SUBJECTS) {
+    const r = await generate({ topic: subject, stream: true, language: "zh" });
+    assert.equal(r.status, 200, `"${subject}" was refused: ${r.text.slice(0, 120)}`);
+    assert.equal(r.upstream.length, 1, `"${subject}" never reached the model`);
+    assert.ok(r.upstream[0].messages[0].content.endsWith(`TOPIC:\n${subject}`), `"${subject}" reached the model as something else`);
+  }
 });
 
 test("neither field is still the notes box's refusal", async () => {

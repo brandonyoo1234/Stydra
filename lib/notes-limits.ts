@@ -189,10 +189,26 @@ export function tooLittleMaterial(notes: string): boolean {
  * The other thing /api/generate builds a pack from: a topic, for the student
  * who has no notes on them.
  *
- * Three is the shortest thing that names a subject rather than a stray key —
- * "DNA", "광합성" — and two hundred is a long course title with room to say
- * which exam, and far short of notes pasted into the wrong box. Both are read
- * off the trimmed text, because a topic of three spaces is not a topic.
+ * Two is the shortest thing that names a subject rather than a stray key, and
+ * two hundred is a long course title with room to say which exam, and far
+ * short of notes pasted into the wrong box. Both are read off the trimmed
+ * text, because a topic of three spaces is not a topic.
+ *
+ * The floor was three, which is right in English and wrong in three of the
+ * languages /upload speaks: "化学" is chemistry, "物理" and "물리" are physics,
+ * "数学" is maths, and each was answered `topic_length` — a whole school
+ * subject refused as too short, in the scripts where a subject is most often
+ * two characters. "AI" and "UK" went the same way. One character is still
+ * refused: "化" is a character, not a subject.
+ *
+ * Counted as `String.length` counts, in UTF-16 code units, the same as the
+ * ceiling and the `maxLength` on /upload's field, so the three can't disagree
+ * about what a character is. Kana, Hangul and every Han character a school
+ * subject is written in are one unit each. What counts as two is a character
+ * outside the Basic Multilingual Plane — an emoji, a rare Han character — so
+ * a lone emoji clears the floor. Nobody names a subject that way, and counting
+ * code points instead would be a second definition of a character to keep in
+ * step with the field's `maxLength`.
  *
  * Unlike NOTES_MIN_CHARS this floor is enforced by the route, not only shown
  * by the browser. That one is advice about how good a pack will be; this one is
@@ -204,7 +220,7 @@ export function tooLittleMaterial(notes: string): boolean {
  * /upload disables its button on the same function the route refuses on, and
  * that module imports `next/server`.
  */
-export const TOPIC_MIN_CHARS = 3;
+export const TOPIC_MIN_CHARS = 2;
 export const TOPIC_MAX_CHARS = 200;
 
 /** Whether the route will take this topic. The browser's gate and the route's check. */
