@@ -668,3 +668,25 @@ test("a run from the topic entry posts the topic, and a run from the notes box p
   const fromNotes = JSON.parse(body(false, "half-typed topic", NOTES, "en"));
   assert.deepEqual(fromNotes, { notes: NOTES, stream: true, language: "en" }, "a notes run posts something other than the notes");
 });
+
+test("a topic run's first line is choosing what to cover, not reading material there isn't", () => {
+  // A topic pack opened on "Reading your material…" for the seconds before
+  // its first step arrived, with no material anywhere. /try already has the
+  // topic's own line; /upload says the same one.
+  const banner = UPLOAD.indexOf('t("upload.streamReading")');
+  assert.ok(banner > 0, "the streaming banner lost its reading line");
+  const fallback = UPLOAD.slice(UPLOAD.lastIndexOf('t("upload.streamGuide")', banner), banner + 30);
+  assert.match(
+    fallback,
+    /: runIsTopic\s*\? t\("growth\.try\.stepTopic"\)\s*: t\("upload\.streamReading"\)/,
+    "a topic run still opens on reading material"
+  );
+  // Fixed when the run starts, beside the ref the save reads, so a box opened
+  // or closed mid-stream doesn't change what the running pack says it is.
+  assert.match(
+    UPLOAD,
+    /builtFromTopic\.current = fromTopic;\s*setRunIsTopic\(fromTopic\);/,
+    "the line follows the box, not the run"
+  );
+  assert.equal((UPLOAD.match(/setRunIsTopic\(/g) ?? []).length, 1, "something else decides which line a run opens on");
+});

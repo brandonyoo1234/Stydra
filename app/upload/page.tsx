@@ -415,6 +415,12 @@ function UploadForm() {
    */
   const builtFromTopic = useRef(false);
   /**
+   * The same fact for the screen, which can't read a ref while it renders.
+   * A topic has no notes to read, so its first line while the model works is
+   * /try's "Choosing what to cover…", not "Reading your material…".
+   */
+  const [runIsTopic, setRunIsTopic] = useState(false);
+  /**
    * Whether this arrival is onboarding's "Build my first pack on this".
    *
    * A student who answered "What are you studying?" on the screen after
@@ -1256,6 +1262,7 @@ function UploadForm() {
     setGenFailed(false);
     setConfirmRegen(false);
     builtFromTopic.current = fromTopic;
+    setRunIsTopic(fromTopic);
     const run = ++runSeq.current;
     const abandoned = () => run !== runSeq.current;
     cardsAsked.current = false;
@@ -2204,7 +2211,9 @@ function UploadForm() {
                         ? t("upload.streamConcepts")
                         : studyGuide.length > 0
                           ? t("upload.streamGuide")
-                          : t("upload.streamReading")}
+                          : runIsTopic
+                            ? t("growth.try.stepTopic")
+                            : t("upload.streamReading")}
                   </p>
                   <p className="label tnum mt-0.5">
                     {t("upload.streamCounts", {
