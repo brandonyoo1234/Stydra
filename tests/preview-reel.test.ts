@@ -316,13 +316,24 @@ test("everything that moves on its own without Framer asks it", () => {
   // to nothing under reduced motion. Those are the three, and all three have
   // to be here. A fourth one arriving is meant to fail this — it is the review,
   // not a nuisance.
+  //
+  // The fourth, reviewed: components/still-motion.tsx asks too, and it is not
+  // a fourth thing moving. It is the hero reel's kit deciding whether to fetch
+  // `motion` at all, because the reel's own question used to be put only after
+  // that download — so a reader who had asked for less motion got an empty
+  // hero until a library they would never see move had arrived.
   const declaredIn = "lib/reduced-motion.ts";
   const asking = sources()
     .filter(([rel]) => rel !== declaredIn)
     .filter(([, code]) => /prefersReducedMotion\s*\(\s*\)/.test(withoutComments(code)))
     .map(([rel]) => rel)
     .sort();
-  assert.deepEqual(asking, ["app/try/page.tsx", "components/Confetti.tsx", "lib/preview-reel.ts"]);
+  assert.deepEqual(asking, [
+    "app/try/page.tsx",
+    "components/Confetti.tsx",
+    "components/still-motion.tsx",
+    "lib/preview-reel.ts",
+  ]);
 });
 
 test("the CSS keyframes stop for the same setting, in the same words", () => {

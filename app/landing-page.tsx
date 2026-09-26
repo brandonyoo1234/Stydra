@@ -15,12 +15,12 @@ import { useI18n } from "@/app/language-provider";
 import { NavLogo } from "@/components/NavLogo";
 import { LegalLinks, SupportContact } from "@/components/PublicFooter";
 import { ScrollStory } from "@/components/ScrollStory";
-import { useMotionKit } from "@/components/still-motion";
+import { startDrawing, useMotionKit } from "@/components/still-motion";
 import { useScrolled } from "@/lib/use-scrolled";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import { LANDING_FAQ } from "@/lib/faq";
-import { playReel, REEL_BEATS, type ReelFrame } from "@/lib/preview-reel";
+import { playReel, REEL_BEATS, REEL_END, type ReelFrame } from "@/lib/preview-reel";
 import { Icon, type IconName } from "@/components/Icon";
 import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
@@ -86,7 +86,10 @@ function AppPreview() {
   // both live in lib/preview-reel.ts now, which is why there is nothing to pass
   // here — see its header. It starts once the live kit is in, so the first
   // change of beat is one that animates rather than a jump cut on the still one.
-  useEffect(() => (K.live ? playReel({ show }) : undefined), [K]);
+  // When the kit settles instead — reduced motion, or a `motion` download that
+  // failed or stalled — the window goes straight to the finished pack, which is
+  // the reel's own last frame: waiting on the chunk used to leave it blank.
+  useEffect(() => startDrawing(K, () => playReel({ show }), () => show(REEL_END)), [K]);
 
   const steps = [t("landing.preview.step1"), t("landing.preview.step2"), t("landing.preview.step3")];
   const cards = [

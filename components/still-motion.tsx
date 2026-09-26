@@ -3,6 +3,7 @@
 import { useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { MotionValue } from "motion/react";
 import { whenIdle } from "@/lib/route-warm";
+import { prefersReducedMotion } from "@/lib/reduced-motion";
 
 /**
  * The landing page's two animated drawings, before the animation library has
@@ -21,7 +22,9 @@ import { whenIdle } from "@/lib/route-warm";
  * hydration has nothing to reconcile, and there is nothing for the eye to see
  * when the real elements replace these a moment later. `motion` itself comes in
  * on its own chunk once the page is idle (see `useMotionKit`), and the
- * components that use it swap their still kit for the live one.
+ * components that use it swap their still kit for the live one — or, for a
+ * reader who has asked for less motion and for a download that never lands,
+ * for a settled one that draws the finished frame without moving to it.
  *
  * Why a swap and not `next/dynamic`: a lazy boundary around server-rendered
  * content is only safe while nothing above it changes, and the language
@@ -62,6 +65,8 @@ export type KitElement = ComponentType<KitProps>;
 export type MotionKit = {
   /** True once the elements are `motion`'s own and will actually move. */
   live: boolean;
+  /** True when the elements will never move, and so are drawn where they come to rest — see `SETTLED_KIT`. */
+  settled?: boolean;
   Config: ComponentType<{
     reducedMotion?: "user" | "always" | "never";
     transition?: Record<string, unknown>;
@@ -135,14 +140,18 @@ export function stillStyle(style: Record<string, unknown> = {}, initial?: Pose):
   return out as CSSProperties;
 }
 
-/** The props `motion` keeps for the DOM, in the order they were given, with the style last. */
-function domProps(props: KitProps): Record<string, unknown> {
+/**
+ * The props `motion` keeps for the DOM, in the order they were given, with the
+ * style last — drawn at `pose`, which is `initial` unless the caller says
+ * otherwise.
+ */
+function domProps(props: KitProps, pose: Pose | undefined = props.initial): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key in props) {
     if (key === "style" || key === "initial" || key === "animate" || key === "exit") continue;
     out[key] = props[key as keyof KitProps];
   }
-  out.style = stillStyle(props.style, props.initial);
+  out.style = stillStyle(props.style, pose);
   return out;
 }
 
@@ -164,6 +173,7 @@ function PassThrough({ children }: { children?: ReactNode }) {
 
 export const STILL_KIT: MotionKit = {
   live: false,
+  settled: false,
   Config: PassThrough,
   Presence: PassThrough,
   Div: StillDiv,
@@ -172,33 +182,142 @@ export const STILL_KIT: MotionKit = {
   Li: StillLi,
 };
 
+/** Where an element comes to rest: its `initial` pose with `animate` laid over it. */
+const restingPose = (props: KitProps): Pose | undefined =>
+  props.initial || props.animate ? { ...props.initial, ...props.animate } : undefined;
+
+function SettledDiv(props: KitProps) {
+  return <div {...domProps(props, restingPose(props))} />;
+}
+function SettledSpan(props: KitProps) {
+  return <span {...domProps(props, restingPose(props))} />;
+}
+function SettledP(props: KitProps) {
+  return <p {...domProps(props, restingPose(props))} />;
+}
+function SettledLi(props: KitProps) {
+  return <li {...domProps(props, restingPose(props))} />;
+}
+
 /**
- * The still kit on the server and at hydration, and `motion`'s own once the
- * browser is idle.
+ * The kit for a drawing that is not going to move: every element drawn where
+ * its entrance ends, with nothing taking it there.
  *
- * Idle rather than on mount, so the chunk does not compete with the page's own
- * scripts for a slow connection — `whenIdle` is the same deferral the rest of
- * the app's warm-ups use, including its answer for Safari, which has no
- * `requestIdleCallback`. A failed download leaves the still picture standing,
- * which is a complete frame of the drawing and no worse than a reader with
- * reduced motion sees.
+ * The still kit is not that, and cannot stand in for it. It prints each
+ * element's `initial` pose, and an entrance's initial pose is invisible —
+ * `opacity: 0` — which is right for a first frame `motion` is about to take
+ * over and wrong for every frame `motion` never arrives for. The hero's cards,
+ * mounted on the still kit, stay at opacity 0 for good.
+ */
+export const SETTLED_KIT: MotionKit = {
+  live: false,
+  settled: true,
+  Config: PassThrough,
+  Presence: PassThrough,
+  Div: SettledDiv,
+  Span: SettledSpan,
+  P: SettledP,
+  Li: SettledLi,
+};
+
+/**
+ * How long a visitor who has not asked for less motion waits for `motion`
+ * before the drawing is shown finished instead.
+ *
+ * Counted from mount. On slow mobile data (400 kbps, 400 ms, a phone 4× slower
+ * than a laptop) the chunk lands about two and a half seconds after the page
+ * hydrates, and under one second after it on fast mobile data. This is more
+ * than twice the slow figure, so those visitors still get the reel, and only a
+ * download that has stalled is given up on.
+ */
+export const SETTLE_AFTER_MS = 6000;
+
+/** Everything `loadMotionKit` asks of a browser, so a test can be the browser. */
+export type KitEnv = {
+  reduced: () => boolean;
+  load: () => Promise<MotionKit>;
+  idle: (fn: () => void) => () => void;
+  later: (fn: () => void, ms: number) => () => void;
+};
+
+const browserKitEnv: KitEnv = {
+  reduced: () => prefersReducedMotion(),
+  load: () => import("./motion-live").then((m) => m.MOTION_KIT),
+  idle: (fn) => whenIdle(fn),
+  later: (fn, ms) => {
+    const id = setTimeout(fn, ms);
+    return () => clearTimeout(id);
+  },
+};
+
+/**
+ * Decide which kit a drawing ends up with, and hand it to `take` once. Returns
+ * the way to stop deciding.
+ *
+ * - A reader who has asked for less motion is handed the settled kit at once,
+ *   and `motion` is never fetched for them. They were only ever going to be
+ *   shown the finished drawing, so there is nothing for them to wait for — and
+ *   waiting for it is what used to hold their hero blank until the chunk came.
+ * - Anyone else gets `motion` once the page is idle rather than on mount, so
+ *   the chunk does not compete with the page's own scripts for a slow
+ *   connection. `whenIdle` is the deferral the rest of the app's warm-ups use,
+ *   including its answer for Safari, which has no `requestIdleCallback`.
+ * - A download that fails, or has not landed by `SETTLE_AFTER_MS`, gives the
+ *   settled kit instead. The still kit is only a first frame; left standing, it
+ *   is a window whose contents sit at opacity 0.
+ * - Once settled, a late `motion` is ignored. Swapping it in would remount every
+ *   element at its entrance pose and start the reel again from blank notes, in
+ *   front of someone who has just been shown the finished pack.
+ */
+export function loadMotionKit(take: (kit: MotionKit) => void, env: KitEnv = browserKitEnv): () => void {
+  if (env.reduced()) {
+    take(SETTLED_KIT);
+    return () => {};
+  }
+  let decided = false;
+  const decide = (kit: MotionKit) => {
+    if (decided) return;
+    decided = true;
+    stopWaiting();
+    take(kit);
+  };
+  const stopWaiting = env.later(() => decide(SETTLED_KIT), SETTLE_AFTER_MS);
+  const stopIdle = env.idle(() => {
+    env.load().then(decide, () => decide(SETTLED_KIT));
+  });
+  return () => {
+    decided = true;
+    stopIdle();
+    stopWaiting();
+  };
+}
+
+/**
+ * The still kit on the server and at hydration, and then whichever kit
+ * `loadMotionKit` decides on: `motion`'s own, or the settled one.
  */
 export function useMotionKit(): MotionKit {
   const [kit, setKit] = useState<MotionKit>(STILL_KIT);
-  useEffect(() => {
-    let alive = true;
-    const cancel = whenIdle(() => {
-      import("./motion-live").then(
-        (m) => {
-          if (alive) setKit(m.MOTION_KIT);
-        },
-        () => {},
-      );
-    });
-    return () => {
-      alive = false;
-      cancel();
-    };
-  }, []);
+  useEffect(() => loadMotionKit(setKit), []);
   return kit;
+}
+
+/**
+ * What a drawing does with the kit it has: `play` once it can move, `end` once
+ * it is not going to, and nothing while that is still unknown. Returns what
+ * `play` returns, so an effect can hand it straight back as its cleanup.
+ *
+ * Playing on the still kit is what this is for ruling out. Its elements never
+ * leave their entrance pose, so every beat of a reel started on it mounts
+ * invisible, and the first change of beat is a jump cut rather than the
+ * animation it was drawn as.
+ */
+export function startDrawing(
+  kit: MotionKit,
+  play: () => () => void,
+  end: () => void,
+): (() => void) | undefined {
+  if (kit.live) return play();
+  if (kit.settled) end();
+  return undefined;
 }
