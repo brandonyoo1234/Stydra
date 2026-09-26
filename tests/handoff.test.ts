@@ -95,6 +95,73 @@ test("the link only ever sends a student to a page on this site", () => {
   assert.equal(handoffNext(42), null);
 });
 
+/**
+ * Spellings of another host that start with one slash, so `safeInternalPath`
+ * passes them as written, and that a browser resolves to the path
+ * `//evil.com/x`. /continue's Continue link prefetches its `next` on render,
+ * and Next builds that fetch as `new URL(pathname + search, location.origin)`
+ * (next/dist/client/components/segment-cache/cache.js), which reads
+ * `//evil.com/x` as the host evil.com. The last two have no dot in the host,
+ * which is what `isPagePath` alone would let through.
+ */
+const OTHER_HOSTS = [
+  "/..//evil.com/x",
+  "/%2e%2e//evil.com/x",
+  "/%2E%2E//evil.com/x",
+  "/.%2e//evil.com/x",
+  "/.//evil.com/x",
+  "/./\\evil.com/x",
+  "/pack/../..//evil.com/x",
+  "/..//3232235777/x",
+  "/.//evil/x",
+];
+
+test("a destination that resolves to another host is refused, however it is spelled", () => {
+  for (const next of OTHER_HOSTS) {
+    assert.equal(handoffNext(next), null, `${next} was accepted as a destination`);
+    assert.equal(link(next), null, `a link was minted headed for ${next}`);
+    assert.equal(parseHandoff(`next=${encodeURIComponent(next)}`).next, HANDOFF_DEFAULT_NEXT, `/continue would go to ${next}`);
+  }
+  // Nor a route handler, which the Continue link would GET ahead of any press.
+  for (const next of ["/api/handoff", "/pack/../api/x", "/%61pi/x", "/_next/static/x"]) {
+    assert.equal(handoffNext(next), null, `${next} was accepted as a page`);
+  }
+  // What comes back is written the one way it resolves, so the link, /auth's
+  // `?redirect=` and the calendar event all name the same page.
+  assert.equal(handoffNext("/pack/../dashboard"), "/dashboard");
+  assert.equal(handoffNext("/%63ontinue"), null, "the handoff page, escaped, is still the handoff page");
+});
+
+test("every destination the link accepts is a page on this site the way Next's prefetch reads it", () => {
+  const leads = ["/", "/.", "/..", "/%2e", "/%2e%2e", "/.%2e", "/pack/..", "/pack/%2e%2e", "/pack/.", "/a/b/../.."];
+  const joins = ["/", "\\", "//", "/\\", "\\/", "%2f", "%5c", ""];
+  const tails = ["evil.com/x", "3232235777/x", "evil/x", "pack/abc?study=1", "dashboard"];
+  const corpus = [...OTHER_HOSTS, ...leads.flatMap((a) => joins.flatMap((b) => tails.map((c) => `${a}${b}${c}`)))];
+  let accepted = 0;
+  for (const value of corpus) {
+    const next = handoffNext(value);
+    if (next === null) continue;
+    accepted++;
+    const at = new URL(next, `${ORIGIN}${HANDOFF_PATH}`);
+    assert.equal(at.origin, ORIGIN, `${value} → ${next} leaves the site`);
+    assert.equal(`${at.pathname}${at.search}`, next, `${value} → ${next} is not written the way it resolves`);
+    assert.equal(new URL(`${at.pathname}${at.search}`, ORIGIN).origin, ORIGIN, `${value} → ${next} prefetches another host`);
+  }
+  // The corpus has real pages in it, so this is not a check that passes by
+  // refusing everything.
+  assert.ok(accepted >= 10, `only ${accepted} of the corpus read as pages`);
+});
+
+test("a signed-in browser given only a hostile destination goes to the dashboard", async () => {
+  // No token needed: the reviewer's case was a signed-in student opening a
+  // link somebody else wrote, with nothing pressed.
+  for (const next of OTHER_HOSTS) {
+    const a = auth(USER, "ok");
+    const out = await decideArrival(`next=${encodeURIComponent(next)}`, a.stand, () => {});
+    assert.deepEqual(out, { phase: "ready", userId: USER, next: HANDOFF_DEFAULT_NEXT, day: null }, next);
+  }
+});
+
 test("only a token and an account id of the right shape make a link", () => {
   assert.equal(handoffUrl(ORIGIN, { token: "short", userId: USER, next: "/dashboard" }), null);
   assert.equal(handoffUrl(ORIGIN, { token: `${TOKEN}&next=//evil.com`, userId: USER, next: "/dashboard" }), null);

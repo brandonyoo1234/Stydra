@@ -30,6 +30,7 @@
  * lazily on purpose.
  */
 import { safeInternalPath } from "@/lib/safe-path";
+import { isPagePath } from "@/lib/route-warm";
 import { dateFromKey, dayKey, localDateKey } from "@/lib/dates";
 
 /** The arrival page. `app/robots.ts` disallows it and its layout says noindex. */
@@ -50,19 +51,52 @@ const TOKEN = /^[A-Za-z0-9_-]{16,256}$/;
 const USER = /^[A-Za-z0-9-]{1,64}$/;
 const MAX_NEXT_CHARS = 512;
 
+/** Only for resolving a path against; never fetched. */
+const NEXT_ORIGIN = "https://next.invalid";
+
 /**
  * The path the student is sent on to, or null when it isn't one.
  *
  * It goes through `safeInternalPath`, the same check /auth's `?redirect=` has,
  * so `//evil.com` and `https://evil.com` are refused here as they are there.
+ * That check reads the string as written, and a browser doesn't:
+ * `/..//evil.com/x`, `/%2e%2e//evil.com/x`, `/.//evil.com/x` and
+ * `/./\evil.com/x` all start with one slash and all resolve to the path
+ * `//evil.com/x`. Going there after a press stays on this site, but
+ * `/continue`'s Continue link prefetches the moment it draws, and Next builds
+ * that fetch as `new URL(pathname + search, location.origin)`
+ * (next/dist/client/components/segment-cache/cache.js), which reads
+ * `//evil.com/x` as another host. A link somebody else wrote made this origin
+ * send a request to their server, from a signed-in student's browser, with no
+ * press at all.
+ *
+ * So the path is resolved the way the browser will resolve it, and what comes
+ * back is that resolved path, held to `isPagePath` — the check lib/route-warm
+ * already makes before it fetches a page ahead of a press: rooted, one slash,
+ * nothing under /api/ or /_next/. Resolving first is what makes it enough:
+ * on the raw string `isPagePath` passes `/..//3232235777/x`, a host with no
+ * dot in it. Every place `next` goes — the Continue link, the sign-in page's
+ * `?redirect=`, the calendar event — is then a page of this site written the
+ * one way it reads.
+ *
  * A fragment on it is dropped, and so is `/continue` itself: arriving from a
  * handoff to a second handoff page would be a loop with nothing in it.
  */
 export function handoffNext(value: unknown): string | null {
   if (typeof value !== "string" || value.length > MAX_NEXT_CHARS) return null;
-  const path = safeInternalPath(value.split("#")[0]);
-  if (!path) return null;
-  const bare = path.split("?")[0];
+  const given = safeInternalPath(value.split("#")[0]);
+  if (!given) return null;
+  let url: URL;
+  try {
+    url = new URL(given, NEXT_ORIGIN);
+  } catch {
+    return null;
+  }
+  if (url.origin !== NEXT_ORIGIN) return null;
+  const path = `${url.pathname}${url.search}`;
+  if (!isPagePath(path)) return null;
+  // `isPagePath` has already decoded this once without throwing.
+  const bare = decodeURIComponent(url.pathname);
   if (bare === HANDOFF_PATH || bare.startsWith(`${HANDOFF_PATH}/`)) return null;
   return path;
 }
