@@ -31,12 +31,13 @@ import {
   pixelEventName,
   pixelLoadsOn,
   pixelMaySee,
+  pixelMaySeeQuery,
   preHydrationPixelScript,
   sha256Hex,
   track,
 } from "../lib/pixel-boot";
 import { CAPI_EVENTS, hashEmail, hashId } from "../lib/capi";
-import { CONSENT_COOKIE, FUNNEL_EVENTS, REGION_COOKIE } from "../lib/funnel";
+import { CONSENT_COOKIE, FUNNEL_EVENTS, ID_BEARING, redactPath, REGION_COOKIE } from "../lib/funnel";
 import { block, src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -185,7 +186,7 @@ function clock(sandbox: Record<string, unknown>, document: Record<string, unknow
 function runScript(
   pathname: string,
   jar = "",
-  opts: { gpc?: unknown; userAgent?: string; idle?: boolean; spy?: Spy } = {},
+  opts: { gpc?: unknown; userAgent?: string; idle?: boolean; spy?: Spy } & Address = {},
 ): Run {
   const loaded: string[] = [];
   const first = { parentNode: { insertBefore: (t: { src?: string }) => { loaded.push(t.src ?? ""); } } };
@@ -206,6 +207,10 @@ function runScript(
     getElementsByTagName: () => [first],
   };
   const sandbox: Record<string, unknown> = { document, location: { pathname } };
+  // Only when a test asks: every other run keeps a location with no search and
+  // no hash at all, which is the absent case the script's defaults are for.
+  if (opts.search !== undefined) (sandbox.location as Record<string, unknown>).search = opts.search;
+  if (opts.hash !== undefined) (sandbox.location as Record<string, unknown>).hash = opts.hash;
   if (opts.gpc !== undefined || opts.userAgent !== undefined) {
     sandbox.navigator = { userAgent: opts.userAgent ?? "Mozilla/5.0 (iPhone)", globalPrivacyControl: opts.gpc };
   }
@@ -233,6 +238,9 @@ function runScript(
     ...time,
   };
 }
+
+/** The rest of a page's address after the path, as `location` holds it: `?…` and `#…`. */
+type Address = { search?: string; hash?: string };
 
 /** Each call as it reached the stub's queue, with the stub's flags at that moment. */
 type Spy = { method: unknown; disablePushState: unknown }[];
@@ -524,6 +532,183 @@ test("pixelMaySee refuses every path that names somebody's work", () => {
   }
 });
 
+// ── The rest of the address: what comes after the path ─────────────────────
+
+/** A pack id as the app mints them. */
+const PACK = "3f2b8c1e-9a4d-4e6f-b7c2-5d8e1a0f9c34";
+
+/**
+ * Addresses a funnel page is really reached by, with an id somewhere after the
+ * path, each as `location` would hold it. Every one of them was, or would be,
+ * sent whole to facebook.com as `dl` by the view the head script queues.
+ */
+const DIRTY: [string, Address][] = [
+  // A signed-out visitor opening a pack link: app/pack/[id] sends them here.
+  ["/auth", { search: `?redirect=%2Fpack%2F${PACK}` }],
+  ["/auth", { search: `?redirect=/pack/${PACK}` }],
+  // The same redirect one level further down, encoded once more.
+  ["/auth", { search: `?redirect=%252Fpack%252F${PACK}` }],
+  ["/auth", { search: `?redirect=%2Fonboarding%3Fnext%3D%252Fpack%252F${PACK}` }],
+  ["/auth", { search: "?mode=signup&redirect=%2Fshare%2Fab12cd" }],
+  ["/auth", { search: "?redirect=%2Fquiz%2F77" }],
+  ["/auth", { search: "?redirect=%2Finvite%2Ftok9" }],
+  // /claim hands a new account to /onboarding with the pack it just saved.
+  ["/onboarding", { search: `?next=%2Fpack%2F${PACK}` }],
+  ["/onboarding", { search: `?next=/pack/${PACK}` }],
+  // The id in the fragment, and an id with no prefix, named by its key.
+  ["/try", { hash: `#/pack/${PACK}` }],
+  ["/try", { search: `?pack=${PACK}` }],
+  ["/", { search: `?utm_source=ig&share=${PACK}` }],
+  ["/claim", { hash: `#invite=${PACK}` }],
+  // Half-encoded, which decodeURIComponent would throw on: still read.
+  ["/auth", { search: `?redirect=%2Fpack%2F${PACK}%E0%A4%A` }],
+];
+
+/** Addresses the funnel pages are reached by that carry nobody's id. */
+const CLEAN: [string, Address][] = [
+  ["/auth", { search: "?mode=signup" }],
+  ["/auth", { search: "?mode=login" }],
+  ["/auth", { search: "?redirect=%2Fupload" }],
+  ["/auth", { search: "?redirect=%2Fonboarding%3Fnext%3D%252Fupload" }],
+  ["/try", { search: "?utm_source=ig&utm_medium=paid&utm_campaign=ad4&utm_content=reel" }],
+  ["/try", { search: "?utm_source=share&utm_medium=pack" }],
+  ["/try", { search: "?fbclid=IwAR0abc&utm_source=facebook" }],
+  ["/", { search: "?utm_campaign=%7B%7Bcampaign.name%7D%7D" }],
+  ["/onboarding", { search: "?next=%2Fclaim" }],
+  ["/claim", { search: "?carry=1" }],
+  ["/", { hash: "#how-it-works" }],
+  ["/", {}],
+];
+
+const pageViewsAt = (path: string, at: Address) =>
+  runScript(path, "", at).calls.filter((c) => c[0] === "track" && c[1] === "PageView").length;
+
+const spelled = (path: string, at: Address) => `${path}${at.search ?? ""}${at.hash ?? ""}`;
+
+test("a funnel page reached with somebody's id after its path reports no view", () => {
+  for (const [path, at] of DIRTY) {
+    assert.equal(pageViewsAt(path, at), 0,
+      `${spelled(path, at)} queued a PageView, which sends that whole address to facebook.com as dl`);
+  }
+});
+
+test("a funnel page reached with a clean query or fragment still reports its view", () => {
+  // The other half, so the rule above cannot pass by refusing everything: an
+  // advert's click lands on /try with utm_* on it and on /auth?mode=signup,
+  // and those views are what the campaign is measured on.
+  for (const [path, at] of CLEAN) {
+    assert.equal(pageViewsAt(path, at), 1, `${spelled(path, at)} carries nobody's id and lost its view`);
+  }
+});
+
+test("pixelMaySeeQuery refuses an id after the path, and nothing else", () => {
+  for (const [path, at] of DIRTY) {
+    assert.equal(pixelMaySeeQuery((at.search ?? "") + (at.hash ?? "")), false, `${spelled(path, at)} passed`);
+  }
+  for (const [path, at] of CLEAN) {
+    assert.equal(pixelMaySeeQuery((at.search ?? "") + (at.hash ?? "")), true, `${spelled(path, at)} was refused`);
+  }
+  // A redirect nested past any depth this app builds is refused, not read
+  // part-way: nine rounds of encoding around a pack address.
+  let deep = `/pack/${PACK}`;
+  for (let i = 0; i < 9; i++) deep = encodeURIComponent(deep);
+  assert.equal(pixelMaySeeQuery(`?redirect=${deep}`), false, "an address nested nine deep passed");
+  // The key rule is a key, not a word: "pack" as a value, or inside another
+  // name, is nobody's id.
+  assert.equal(pixelMaySeeQuery("?utm_medium=pack&utm_content=packshot"), true);
+  assert.equal(pixelMaySeeQuery("?backpack=1"), true);
+  assert.equal(pixelMaySeeQuery(""), true, "an address with nothing after the path was refused");
+});
+
+test("the head script and pixelMaySeeQuery give one answer for every address", () => {
+  // The script carries the rule in ES5 and the module in TypeScript; this is
+  // what keeps the two transcriptions from drifting. /auth is on the PageView
+  // list, so its view is exactly the script's answer.
+  const battery = [...DIRTY, ...CLEAN].map(([, at]) => at).concat([
+    { search: "?redirect=%2fpack%2f12" },
+    { search: "?redirect=%2Fpack" },
+    { search: "?redirect=%2Fpacks%2F12" },
+    { search: "?next=/share" },
+    { search: "?a=%25" },
+    { search: "?a=%" },
+    { hash: "#pack=" },
+    { search: "?q=1;quiz=7" },
+  ]);
+  for (const at of battery) {
+    const ts = pixelMaySeeQuery((at.search ?? "") + (at.hash ?? ""));
+    assert.equal(pageViewsAt("/auth", at) === 1, ts, `the two rules disagree on ${spelled("/auth", at)}`);
+  }
+});
+
+test("the rule after the path is the redaction's own list, not a second one", () => {
+  // `pixelMaySeeQuery` reads the prefixes `redactPath` redacts; the key rule
+  // takes each one's name from between its slashes. That only works while
+  // every entry is a single lowercase segment with a slash either side.
+  for (const prefix of ID_BEARING) {
+    assert.match(prefix, /^\/[a-z]+\/$/, `${prefix} is not a single segment the key rule can name`);
+    assert.notEqual(redactPath(`${prefix}x`), `${prefix}x`, `${prefix} is on the list but redactPath keeps it`);
+    assert.equal(pixelMaySeeQuery(`?redirect=${encodeURIComponent(prefix + "x")}`), false);
+    assert.equal(pixelMaySeeQuery(`?${prefix.slice(1, -1)}=x`), false);
+  }
+  const script = configured(() => preHydrationPixelScript());
+  assert.ok(script.includes(`var Y=${JSON.stringify(ID_BEARING)},`),
+    "the head script carries its own copy of the list instead of lib/funnel.ts's");
+});
+
+test("a conversion on such a page is kept first-party and never reaches the pixel", () => {
+  // The same addresses, seen from `track`. The first-party copy still goes —
+  // /api/events relays it to the Conversions API with the same event id and a
+  // redacted source URL — but the browser's copy would carry the whole address
+  // as `dl`, so it is not made, and neither is the library request.
+  const cases: [string, Address, "lead" | "view_content" | "initiate_checkout"][] = [
+    ["/auth", { search: `?redirect=%2Fpack%2F${PACK}` }, "lead"],
+    ["/auth", { search: `?mode=signup&redirect=%252Fpack%252F${PACK}` }, "lead"],
+    ["/onboarding", { search: `?next=%2Fpack%2F${PACK}` }, "lead"],
+    ["/voice-tutor", { search: `?pack=${PACK}&mode=lecture` }, "initiate_checkout"],
+    ["/try", { hash: `#/pack/${PACK}` }, "view_content"],
+  ];
+  for (const [path, at, event] of cases) {
+    const page = hydrated(path, "", at);
+    try {
+      const id = configured(() => track(event));
+      assert.match(id, /\S/, `${spelled(path, at)}: track returned no event id`);
+      // A checkout is a signed-in event, sent by `fetch` with the session's
+      // token rather than by beacon (`SIGNED_IN_EVENTS` in lib/funnel.ts).
+      if (event !== "initiate_checkout") {
+        assert.deepEqual(page.beacons, ["/api/events"], `${spelled(path, at)}: the first-party copy was lost`);
+      }
+      const pixel = page.queued().filter((c) => c[0] === "track" || c[0] === "trackSingle");
+      assert.deepEqual(pixel, [], `${spelled(path, at)} handed the pixel an event, and with it the address`);
+      if (!pixelLoadsOn(path)) {
+        assert.deepEqual(page.loaded, [], `${spelled(path, at)} loaded the library for an event it may not send`);
+      }
+    } finally {
+      page.restore();
+    }
+  }
+});
+
+test("a conversion on a clean address still reaches the pixel, with the log's id", () => {
+  const cases: [string, Address, "lead" | "view_content", string][] = [
+    ["/auth", { search: "?mode=signup" }, "lead", "Lead"],
+    ["/try", { search: "?utm_source=ig&utm_medium=paid" }, "view_content", "ViewContent"],
+    ["/try", { search: "?utm_source=share&utm_medium=pack" }, "lead", "Lead"],
+  ];
+  for (const [path, at, event, name] of cases) {
+    const page = hydrated(path, "", at);
+    try {
+      const id = configured(() => track(event));
+      assert.deepEqual(page.beacons, ["/api/events"]);
+      const sent = page.queued().filter((c) => c.includes(name));
+      assert.equal(sent.length, 1, `${spelled(path, at)}: the ${name} never reached the pixel`);
+      assert.deepEqual(sent[0].at(-1), { eventID: id }, `${spelled(path, at)}: the ${name} lost its event id`);
+      assert.deepEqual(page.loaded, [FBEVENTS_SRC], `${spelled(path, at)}: the library was never requested`);
+    } finally {
+      page.restore();
+    }
+  }
+});
+
 test("track logs first-party before it decides anything about Meta", () => {
   const file = withoutComments(src("lib/pixel-boot.ts"));
   const body = file.slice(file.indexOf("export function track("));
@@ -769,8 +954,8 @@ const INSTAGRAM =
  * one the script parked, and the `fbq` they find afterwards is the stub it
  * installs — nothing here stands in for either.
  */
-function hydrated(pathname: string, jar = "") {
-  const run = runScript(pathname, jar);
+function hydrated(pathname: string, jar = "", at: Address = {}) {
+  const run = runScript(pathname, jar, at);
   const g = globalThis as Record<string, unknown>;
   const saved = {
     window: g.window,
@@ -785,7 +970,8 @@ function hydrated(pathname: string, jar = "") {
     removeItem: (key: string) => void store.delete(key),
   };
   Object.assign(run.sandbox.location as object, {
-    search: "", protocol: "https:", href: `https://stydra.xyz${pathname}`,
+    search: at.search ?? "", hash: at.hash ?? "", protocol: "https:",
+    href: `https://stydra.xyz${pathname}${at.search ?? ""}${at.hash ?? ""}`,
   });
   const beacons: string[] = [];
   g.window = run.sandbox;

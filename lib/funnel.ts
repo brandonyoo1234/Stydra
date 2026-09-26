@@ -708,8 +708,14 @@ export function currentPath(): string | undefined {
   }
 }
 
-/** The four route prefixes whose next segment is somebody's id. */
-const ID_BEARING = ["/pack/", "/quiz/", "/share/", "/invite/"];
+/**
+ * The four route prefixes whose next segment is somebody's id.
+ *
+ * Exported for one reader: `pixelMaySeeQuery` in lib/pixel-boot.ts, which
+ * holds the rest of a URL — query and fragment — to this same list, so the
+ * pixel's rule and this redaction cannot drift apart.
+ */
+export const ID_BEARING: readonly string[] = ["/pack/", "/quiz/", "/share/", "/invite/"];
 
 /**
  * A pathname with any id segment replaced by `*`.

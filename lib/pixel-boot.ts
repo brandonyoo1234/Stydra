@@ -1,5 +1,6 @@
 import {
   CONSENT_COOKIE,
+  ID_BEARING,
   newEventId,
   readConsent,
   redactPath,
@@ -202,6 +203,74 @@ export function pixelMaySee(path: string): boolean {
 }
 
 /**
+ * `s` with every `%XX` decoded, over and over until nothing changes, or null
+ * when eight rounds have not settled it.
+ *
+ * Decoded as single bytes, not as UTF-8, and on purpose: the question asked of
+ * the result is only whether an ASCII route prefix or parameter name is in it,
+ * a byte of a multi-byte character is never ASCII, and `decodeURIComponent`
+ * throws on the half-encoded input this has to answer for rather than refuse.
+ * Repeated because a redirect nested in a redirect is encoded once per level —
+ * `%252Fpack%252F` is `/pack/` two levels down — and the check below runs on
+ * the fixed point, where a literal prefix can no longer be broken up by any
+ * further decoding. Null is the refusal for anything nested past any depth this
+ * app produces.
+ *
+ * `preHydrationPixelScript` carries the same loop in ES5; the two are held to
+ * one answer by tests/pixel-boot.test.ts.
+ */
+function decodedFully(s: string): string | null {
+  let at = s;
+  for (let round = 0; round < 8; round++) {
+    const next = at.replace(/%([0-9a-fA-F]{2})/g, (_m, h: string) => String.fromCharCode(parseInt(h, 16)));
+    if (next === at) return at;
+    at = next;
+  }
+  return null;
+}
+
+/**
+ * Whether the pixel may fire with this after the path — the query and the
+ * fragment, `location.search + location.hash` — on the page.
+ *
+ * `pixelMaySee` asks this of the path alone, and the path is not all the pixel
+ * sends: `dl` is the whole of `location.href`. /auth, which is on the PageView
+ * list, is reached as `/auth?redirect=%2Fpack%2F<id>` by anyone signed out who
+ * opens a pack link, and the view the head script queued there sent that id to
+ * facebook.com (measured with Meta's own fbevents.js against a local build).
+ * /onboarding, also on the list, is reached as `?next=/pack/<id>` after a
+ * claim. And /voice-tutor is opened as `?pack=<id>` from a pack's Lecture
+ * button, where the upgrade offer's checkout button fires `initiate_checkout`.
+ *
+ * So the rest of the URL is held to the same definition as the path, from the
+ * same list, `ID_BEARING` in lib/funnel.ts, rather than a second one:
+ *
+ *   - Decoded, it must not contain any of those route prefixes anywhere — the
+ *     spelling of a pack address in a `redirect` or a `next` at any depth.
+ *   - It must not carry a parameter named for one of them: `pack=`, `quiz=`,
+ *     `share=`, `invite=`, where the value is the id with no prefix to find.
+ *     A value that merely says "pack", `?utm_medium=pack`, is not a key.
+ *
+ * Case-sensitive, as `redactPath` is, because the routes are.
+ *
+ * This refuses; it never rewrites. There is no spelling of the URL the pixel
+ * can be told to send instead — it reads `location.href` itself — so a page
+ * whose address fails this sends Meta nothing from the browser, and a
+ * conversion on it reaches Meta only through the server's copy in lib/capi.ts,
+ * which is built from the redacted path and carries the same event id.
+ */
+export function pixelMaySeeQuery(rest: string): boolean {
+  const decoded = decodedFully(rest);
+  if (decoded === null) return false;
+  const keys = "&" + decoded.replace(/[?#;]/g, "&");
+  for (const prefix of ID_BEARING) {
+    if (decoded.indexOf(prefix) !== -1) return false;
+    if (keys.indexOf("&" + prefix.slice(1, -1) + "=") !== -1) return false;
+  }
+  return true;
+}
+
+/**
  * Our event names to Meta's, for the browser half.
  *
  * Deliberately not the same table as `CAPI_EVENTS` in lib/capi.ts, and
@@ -346,6 +415,15 @@ export function preHydrationPixelScript(): string {
     // The loader, built in a closure so the once-only flag below is nobody
     // else's variable: this script's top-level `var`s are globals.
     `window[${boot}]=(function(){`,
+    // `pixelMaySeeQuery` and the `decodedFully` it runs on, transcribed, with
+    // `ID_BEARING` written in from lib/funnel.ts rather than copied: the rest
+    // of the address, decoded to a fixed point, holds no id-bearing route
+    // prefix and no parameter named for one. tests/pixel-boot.test.ts runs
+    // this and the TypeScript over the same URLs and wants one answer.
+    `var Y=${JSON.stringify(ID_BEARING)},`,
+    "U=function(s){for(var r=0;r<8;r++){var x=s.replace(/%([0-9a-fA-F]{2})/g,function(m,h){return String.fromCharCode(parseInt(h,16));});if(x===s)return s;s=x;}return null;},",
+    "Q=function(v){var s=U(v);if(s===null)return false;var k='&'+s.replace(/[?#;]/g,'&');",
+    "for(var i=0;i<Y.length;i++){if(s.indexOf(Y[i])!==-1||k.indexOf('&'+Y[i].slice(1,-1)+'=')!==-1)return false;}return true;};",
     // The one place the library is requested, and only once — whichever of
     // `load`, idle, a tap, a conversion or Accept gets here first. `async`
     // is what keeps the fetch off the critical path of a page with one job.
@@ -407,7 +485,13 @@ export function preHydrationPixelScript(): string {
     // One trailing slash is the same route to Next and a different string to
     // an array search, and "/" itself must not be trimmed to "".
     "if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,p.length-1);",
+    // The path is on the list, so it is clean; the view carries the whole
+    // address as `dl`, so the query and the fragment have to be too. /auth is
+    // on the list and is reached as `/auth?redirect=%2Fpack%2F<id>`. Read
+    // with a default because a document may lack either, and absent is empty.
+    "if(Q((location.search||'')+(location.hash||''))){",
     "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('track','PageView');break;}}",
+    "}",
     "}",
     "if(d)H();else I();",
     "};",
@@ -454,7 +538,7 @@ export function preHydrationPixelScript(): string {
  * pressed on has hydrated to draw the button.
  */
 export function bootPixel(): void {
-  const path = pixelPath();
+  const path = pixelLocation()?.pathname;
   if (path === undefined || !pixelLoadsOn(path)) return;
   loadPixel();
 }
@@ -512,14 +596,22 @@ function loadPixel(): void {
  * wiring was wrong, and the privacy notice makes the promise it broke —
  * "never sent from a page whose address identifies one of your packs".
  *
- * Undefined rather than "" when there is no location to read, because
- * undefined is what the caller treats as "do not fire" and a document that
- * will not hand over its own pathname is not one to guess about.
+ * And the path was still only part of what the pixel states. `dl` is the
+ * whole of `location.href`, so `track` reads the query and the fragment here
+ * too, and holds them to `pixelMaySeeQuery`: /voice-tutor is opened as
+ * `?pack=<id>` from the same pack page, with the same checkout button on it.
+ *
+ * Undefined rather than empty strings when there is no location to read,
+ * because undefined is what the caller treats as "do not fire" and a document
+ * that will not hand over its own address is not one to guess about. A query or
+ * fragment that is absent is empty — a location always has a path, and not
+ * always the other two.
  */
-function pixelPath(): string | undefined {
+function pixelLocation(): { pathname: string; rest: string } | undefined {
   if (typeof window === "undefined") return undefined;
   try {
-    return window.location.pathname;
+    const { pathname, search, hash } = window.location;
+    return { pathname, rest: (search || "") + (hash || "") };
   } catch {
     return undefined;
   }
@@ -642,12 +734,17 @@ export function track(
   // has an `fbq` some other way. `navigator` is absent in a server render and
   // in the test harness, and absent reads as a person.
   if (isCrawler(typeof navigator === "undefined" ? null : navigator.userAgent)) return eventId;
-  // The page as Meta's own request would spell it — see `pixelPath`, and note
-  // that this deliberately is not `currentPath()`. No path means no window,
-  // which means no pixel; an id-bearing one means the request Meta would build
-  // carries somebody's pack in its `dl`.
-  const path = pixelPath();
-  if (path === undefined || !pixelMaySee(path)) return eventId;
+  // The page as Meta's own request would spell it — see `pixelLocation`, and
+  // note that this deliberately is not `currentPath()`. No location means no
+  // window, which means no pixel; an id anywhere in it — the path, a
+  // `?redirect=` or `?next=` holding a pack address, a `?pack=` — means the
+  // request Meta would build carries somebody's pack in its `dl`. Refused
+  // here, the event still reaches Meta: `trackFunnel` above has already
+  // posted it with this `eventId`, and /api/events relays every Meta-named one
+  // to the Conversions API (when the server has its key) with that id and an
+  // `event_source_url` built from the redacted path (lib/capi.ts).
+  const here = pixelLocation();
+  if (here === undefined || !pixelMaySee(here.pathname) || !pixelMaySeeQuery(here.rest)) return eventId;
 
   // Only now, with every gate above passed, is there a reason for the library
   // to be on this page — and a reason for it now. The head script left it
