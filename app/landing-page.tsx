@@ -75,8 +75,10 @@ function AppPreview() {
   const [{ phase, stepCount, cardCount }, show] = useState<ReelFrame>(REEL_BEATS[0].frame);
   // The window is drawn with the still kit until `motion` has arrived, which is
   // after the page's links work rather than before them — see
-  // components/still-motion.tsx. Its first frame is the reel's first beat
-  // either way, so nobody sees the swap.
+  // components/still-motion.tsx. The still kit draws the reel's first beat,
+  // so when `motion` arrives nobody sees the swap. When it settles instead
+  // (reduced motion, or a chunk that failed or stalled) the swap is seen: the
+  // window jumps from that first beat straight to the reel's last frame, below.
   const K = useMotionKit();
   // The panel used to keep its own timers, which is how it came to be the one
   // piece of motion on this page that never asked. `K.Config` below covers
