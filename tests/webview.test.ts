@@ -217,7 +217,11 @@ test("the hint renders nothing in a real browser, before anything else it does",
 test("the hint offers the link, and does not pretend to open it", () => {
   // There is no reliable escape from Instagram's webview on iOS. A button
   // claiming to be one works until Meta closes the trick, and then it is a
-  // dead button on the one screen we are paying to fill.
+  // dead button on the one screen we are paying to fill. The signed-in strip's
+  // "Open in Safari/Chrome" is not that button: the escape lives in
+  // lib/handoff.ts, it says so when the page doesn't leave, and the copy stays
+  // beside it — tests/handoff.test.ts holds that half. Nothing in the strip
+  // itself navigates.
   assert.match(HINT, /copyText\(href\)/);
   assert.match(HINT, /t\("pack\.copyFailed"\)/, "a copy that failed must not report success");
   assert.doesNotMatch(HINT, /window\.open|location\.href\s*=|intent:\/\//);

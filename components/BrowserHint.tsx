@@ -15,6 +15,10 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { urlWithLangParam } from "@/lib/i18n/config";
 import { HINT_PREPAINT_ATTR, HINT_PREPAINT_CSS } from "@/lib/webview-prepaint";
+import { loadAuthHeaders } from "@/lib/supabase-lazy";
+import { fetchWithDeadline } from "@/lib/fetch-deadline";
+import { useLeaveSignal } from "@/lib/leave-signal";
+import { checkedHandoffUrl, escapeKind, escapeUrl, leaveFor, type EscapeKind } from "@/lib/handoff";
 
 /**
  * "Open this in your browser", shown only inside Instagram's and Facebook's
@@ -100,6 +104,8 @@ export function BrowserHint({
   embedded = false,
   compact = false,
   prepaint = false,
+  next,
+  reviewDay,
 }: {
   variant?: BrowserHintVariant;
   /**
@@ -135,6 +141,18 @@ export function BrowserHint({
    * stylesheet reads, which today is /auth.
    */
   prepaint?: boolean;
+  /**
+   * Where the real browser lands after the `return` strip's "Open in
+   * Safari/Chrome". Omitted, it is the page this strip is on. The end of a
+   * session passes its pack without `?study=1`: the student just finished a
+   * session, and landing in another would start it again.
+   */
+  next?: string;
+  /**
+   * The next review day, so the page the real browser lands on can offer it
+   * to the calendar — which is not drawn in here, where Google signs nobody in.
+   */
+  reviewDay?: string | null;
 } = {}) {
   const { t, locale } = useI18n();
   const inApp = useInAppBrowser();
@@ -145,6 +163,13 @@ export function BrowserHint({
   // pass, which is the only time a prepainted strip draws before the guard.
   const [settled, setSettled] = useState(false);
   const copyTimer = useRef<number | null>(null);
+  // The handoff: which way out this phone has (null for anything that isn't a
+  // phone, where the strip is only the copy it always was), and how the press
+  // went.
+  const [kind, setKind] = useState<EscapeKind | null>(null);
+  const [handoff, setHandoff] = useState<"idle" | "busy" | "stuck">("idle");
+  const cancelLeave = useRef<(() => void) | null>(null);
+  const leaveSignal = useLeaveSignal();
 
   // The signed-in strip keeps its own dismissal — `lib/webview.ts` says why.
   const ownDismissal = variant === "return";
@@ -166,6 +191,7 @@ export function BrowserHint({
     // Sinhala reader who did what the strip asked landed on an English login
     // page in a browser whose localStorage had never heard of them.
     setHref(urlWithLangParam(window.location.href, locale));
+    setKind(escapeKind(navigator.userAgent));
     // In the same batch as `useInAppBrowser`'s answer, so a prepainted strip
     // goes straight from the HTML's copy to the guard's verdict, with no
     // render between where it is neither.
@@ -174,6 +200,9 @@ export function BrowserHint({
     // reader's language *after* the first render, so a link built once at mount
     // is a link that says `lang=en` to everyone.
   }, [locale, ownDismissal]);
+
+  // A strip that goes away mid-press stops waiting to say it didn't work.
+  useEffect(() => () => cancelLeave.current?.(), []);
 
   // The HTML's copy, while nothing on the client has run: hidden unless the
   // page's stylesheet shows it (see `prepaint`), and otherwise the strip below.
@@ -210,6 +239,54 @@ export function BrowserHint({
 
   async function copyLink() {
     reportCopy(copyTimer, setCopied, (await copyText(href)) ? "ok" : "failed");
+  }
+
+  // The one press that carries the account across; lib/handoff.ts has the
+  // whole of it. Only the signed-in strip offers it, and only on a phone.
+  // Everything that can go wrong — no session in this webview, a refusal, a
+  // rate limit, an answer that isn't our own link, an app that swallows the
+  // address — ends on the same sentence beside the copy button, which is the
+  // route that always works. What the copy copies is the tokenless address:
+  // a sign-in link never goes to the clipboard.
+  const handsOff = returning && kind !== null;
+  const android = kind === "android";
+  const pressLabel = handoff === "busy"
+    ? t("growth.handoff.opening")
+    : t(android ? "growth.handoff.openChrome" : "growth.handoff.openSafari");
+
+  async function handOff() {
+    if (!kind || handoff === "busy") return;
+    cancelLeave.current?.();
+    setHandoff("busy");
+    try {
+      const auth = await loadAuthHeaders();
+      if (!auth.Authorization) {
+        setHandoff("stuck");
+        return;
+      }
+      const res = await fetchWithDeadline("/api/handoff", {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          next: next ?? `${window.location.pathname}${window.location.search}`,
+          day: reviewDay ?? null,
+        }),
+        signal: leaveSignal(),
+      });
+      const answer: unknown = res.ok ? await res.json().catch(() => null) : null;
+      const link = checkedHandoffUrl((answer as { url?: unknown } | null)?.url, window.location.origin);
+      if (!link) {
+        setHandoff("stuck");
+        return;
+      }
+      setHandoff("idle");
+      cancelLeave.current = leaveFor(
+        escapeUrl(kind, urlWithLangParam(link, locale), navigator.userAgent),
+        () => setHandoff("stuck"),
+      );
+    } catch {
+      setHandoff("stuck");
+    }
   }
 
   function dismiss() {
@@ -260,9 +337,29 @@ export function BrowserHint({
               <Icon name="x" size={16} weight={2} />
             </button>
           </div>
-          <button onClick={() => void copyLink()} className="relative btn-glow mt-2 min-h-11 px-3 py-1.5 text-xs">
+          {/* The way out, on its own line under the sentence: at 320 wide it
+              and the copy do not fit side by side. `relative` for the reason
+              the copy button has it, since this one now sits under the ×'s
+              region. The copy stays, quieter, for the app that won't let the
+              press through. */}
+          {handsOff && (
+            <button
+              data-handoff
+              onClick={() => void handOff()}
+              disabled={handoff === "busy"}
+              className="relative btn-glow mt-2 min-h-11 w-full px-3 py-1.5 text-xs"
+            >
+              {pressLabel}
+            </button>
+          )}
+          <button onClick={() => void copyLink()} className="relative btn-ghost mt-2 min-h-11 px-3 py-1.5 text-xs">
             {copyLabel}
           </button>
+          {handoff === "stuck" && (
+            <p role="status" className="mt-2 text-xs leading-snug" style={{ color: S.prose }}>
+              {t("growth.handoff.fallback")}
+            </p>
+          )}
           {/* The fallback's fallback, kept: a refused clipboard would
               otherwise leave a button that said "Copy failed" and nothing
               to copy by hand. Under the button, so the one just pressed
@@ -315,12 +412,27 @@ export function BrowserHint({
           {/* A thumb's height, not the text's: this is the way out of the
               webview, and at `py-1.5 text-xs` it drew 28px under a panel
               of prose. The padding stays; the floor is stated. */}
+          {handsOff && (
+            <button
+              data-handoff
+              onClick={() => void handOff()}
+              disabled={handoff === "busy"}
+              className="btn-glow mt-3 min-h-11 w-full sm:mr-2 sm:w-auto px-3 py-1.5 text-xs"
+            >
+              {pressLabel}
+            </button>
+          )}
           <button
             onClick={() => void copyLink()}
             className="btn-glow mt-3 min-h-11 w-full sm:w-auto px-3 py-1.5 text-xs"
           >
             {copyLabel}
           </button>
+          {handoff === "stuck" && (
+            <p role="status" className="mt-2 text-xs leading-snug" style={{ color: S.prose }}>
+              {t("growth.handoff.fallback")}
+            </p>
+          )}
         </>
       )}
     </div>

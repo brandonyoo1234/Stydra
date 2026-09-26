@@ -157,7 +157,13 @@ export function SessionNextSteps({
           button — since the date above it is the reason. Unconditional because
           it decides for itself; embedded because this block is already a box,
           and a panel inside it would be a second one. */}
-      <BrowserHint variant="return" compact embedded />
+      <BrowserHint
+        variant="return"
+        compact
+        embedded
+        next={`/pack/${packId}`}
+        reviewDay={sample ? null : (next?.day ?? null)}
+      />
 
       {/* No countdown pill here on purpose. The pack screen and the dashboard
           both draw one off this same date, and this block is two lines and a

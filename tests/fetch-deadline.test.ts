@@ -681,6 +681,8 @@ test("every request in the app is on a budget somebody chose", async () => {
     ["app/quiz/[id]/page.tsx", "cardPath", PLAIN],
     ["app/settings/page.tsx", '"/api/delete-account"', PLAIN],
     ["app/share/[share_id]/SharePackView.tsx", "`/api/share/${encodeURIComponent(share_id)}`", PLAIN],
+    // Mints a one-time sign-in link: one admin call, no model.
+    ["components/BrowserHint.tsx", '"/api/handoff"', PLAIN],
   ];
 
   const found: [string, string, string][] = [];

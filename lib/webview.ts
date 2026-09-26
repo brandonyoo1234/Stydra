@@ -21,11 +21,17 @@
  *  2. On `/try` and `/auth` a dismissible line offers the link, so somebody
  *     who wants a browser that keeps them signed in can get to one.
  *
- * There is no third thing, because there is no reliable programmatic escape
- * from Instagram's webview on iOS. Anything claiming to be one is a trick that
- * works until Meta closes it, and a broken "open in browser" button costs more
- * than an honest copy button. So the offer is a copy, and the link is on
- * screen next to it — see `components/BrowserHint.tsx`.
+ *  3. For somebody already signed in (the `return` strip), one press that
+ *     opens the page in the phone's real browser, still signed in — see
+ *     `lib/handoff.ts`.
+ *
+ * The third one is not a promise. There is no documented way out of an app's
+ * webview: Android's `intent:` link and iOS's `x-safari-https:` and
+ * Instagram's `extbrowser` are things these apps honour today and can stop
+ * honouring tomorrow. So the press never stands alone. It waits to see the
+ * page leave, and when it doesn't, it says so next to the copy button, which
+ * is still there and still copies the plain address — the route that works in
+ * every app, whatever it decides.
  *
  * **Conservative on purpose.** Every token below names an app that actually
  * sends this traffic. Anything ambiguous — Samsung Internet's

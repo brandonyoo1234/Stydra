@@ -1,0 +1,378 @@
+/**
+ * The handoff: one press in an app's in-app browser that opens the page in the
+ * phone's real browser, still signed in (lib/handoff.ts has the whole flow).
+ *
+ * A sign-in link is a credential for the length of its life, so most of what
+ * is held here is where it may and may not go: only after the `#`, never to
+ * another origin, never to the clipboard, never spent twice or silently for a
+ * different account, and gone from the address before the page's analytics can
+ * read it. The escape addresses are held to the exact string, because the apps
+ * that honour them match on the exact string. The route's half — who the link
+ * is minted for, and what reaches a log — is tests/handoff-route.test.ts.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import vm from "node:vm";
+
+import {
+  androidIntentUrl,
+  checkedHandoffUrl,
+  decideArrival,
+  escapeKind,
+  escapeUrl,
+  forgetHandoffFragment,
+  HANDOFF_DEFAULT_NEXT,
+  HANDOFF_PATH,
+  HANDOFF_STRIP_SCRIPT,
+  HANDOFF_STUCK_MS,
+  handoffDay,
+  handoffNext,
+  handoffUrl,
+  iosEscapeUrl,
+  leaveFor,
+  parseHandoff,
+  readHandoffFragment,
+  redeemHandoff,
+  type ArrivalAuth,
+} from "../lib/handoff";
+import { signInHref } from "../lib/safe-path";
+import { pixelLoadsOn, pixelMaySeeQuery } from "../lib/pixel-boot";
+import robots from "../app/robots";
+
+const ROOT = join(__dirname, "..");
+const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+
+const ORIGIN = "https://stydra.xyz";
+// The shape GoTrue answers today: 56 hex characters.
+const TOKEN = "0f3c9a1be2d47c5a8e6b0d9f1a2c3e4b5d6f708192a3b4c5d6e7f809";
+const USER = "7c1e5a2b-3d4f-4a6b-8c9d-0e1f2a3b4c5d";
+const OTHER = "11111111-2222-3333-4444-555555555555";
+
+const UA = {
+  instagramAndroid:
+    "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.6613.127 Mobile Safari/537.36 Instagram 347.0.0.36.89 Android (34/14; 420dpi; 1080x2400; Google/google; Pixel 8; shiba; shiba; en_US; 634108168)",
+  instagramIOS:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 347.0.0.25.108 (iPhone15,3; iOS 17_6; en_US; en; scale=3.00; 1290x2796; 634108168)",
+  facebookIOS:
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/476.0.0.36.109;FBBV/650000000;FBDV/iPhone15,3;FBMD/iPhone;FBSN/iOS;FBSV/17.6;FBSS/3;FBCR/;FBID/phone;FBLC/en_US;FBOP/5]",
+  desktop:
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+};
+
+const link = (next = "/pack/abc", day: string | null = "2026-09-28") =>
+  handoffUrl(ORIGIN, { token: TOKEN, userId: USER, next, day });
+
+// ── the link ────────────────────────────────────────────────────────────────
+
+test("the token travels only in the fragment, which no server and no Referer sees", () => {
+  const url = link();
+  assert.ok(url, "a well-formed link was refused");
+  const u = new URL(url);
+  assert.equal(u.origin, ORIGIN);
+  assert.equal(u.pathname, HANDOFF_PATH);
+  assert.equal(u.search, "", "anything in the query is in a request log");
+  assert.ok(u.hash.includes(TOKEN));
+  assert.ok(!url.split("#")[0].includes(TOKEN));
+  const h = parseHandoff(u.hash);
+  assert.deepEqual(h, { token: TOKEN, userId: USER, next: "/pack/abc", day: "2026-09-28" });
+});
+
+test("the link only ever sends a student to a page on this site", () => {
+  for (const next of ["//evil.com", "https://evil.com", "/\\evil.com", "javascript:alert(1)", "evil.com", ""]) {
+    assert.equal(handoffNext(next), null, `${next} was accepted as a destination`);
+    assert.equal(link(next), null, `a link was minted headed for ${next}`);
+  }
+  // Nor to the handoff page itself: a loop with nothing in it.
+  assert.equal(handoffNext("/continue"), null);
+  assert.equal(handoffNext("/continue/x"), null);
+  assert.equal(handoffNext("/continue?x=1"), null);
+  // A fragment on the destination is dropped rather than carried into ours.
+  assert.equal(handoffNext("/pack/abc#h=x"), "/pack/abc");
+  assert.equal(handoffNext("/pack/abc?study=1"), "/pack/abc?study=1");
+  assert.equal(handoffNext("/" + "a".repeat(600)), null);
+  assert.equal(handoffNext(42), null);
+});
+
+test("only a token and an account id of the right shape make a link", () => {
+  assert.equal(handoffUrl(ORIGIN, { token: "short", userId: USER, next: "/dashboard" }), null);
+  assert.equal(handoffUrl(ORIGIN, { token: `${TOKEN}&next=//evil.com`, userId: USER, next: "/dashboard" }), null);
+  assert.equal(handoffUrl(ORIGIN, { token: TOKEN, userId: "a b", next: "/dashboard" }), null);
+});
+
+test("a review day is a real calendar day or nothing", () => {
+  assert.equal(handoffDay("2026-09-28"), "2026-09-28");
+  assert.equal(handoffDay("2028-02-29"), "2028-02-29");
+  for (const bad of ["2026-02-30", "2026-13-01", "2026-9-28", "2026-09-28T00:00:00Z", "tomorrow", 20260928, null]) {
+    assert.equal(handoffDay(bad), null, `${String(bad)} was read as a day`);
+  }
+  assert.ok(!link("/pack/abc", "2026-02-30")!.includes("d="));
+});
+
+test("a fragment that isn't ours reads as no token, headed for the dashboard", () => {
+  assert.deepEqual(parseHandoff(""), { token: null, userId: null, next: HANDOFF_DEFAULT_NEXT, day: null });
+  assert.deepEqual(parseHandoff("#h=x&next=//evil.com&d=soon"), {
+    token: null,
+    userId: null,
+    next: HANDOFF_DEFAULT_NEXT,
+    day: null,
+  });
+});
+
+test("the press follows only a handoff link on its own origin", () => {
+  const url = link()!;
+  assert.equal(checkedHandoffUrl(url, ORIGIN), url);
+  assert.equal(checkedHandoffUrl(url, "https://stydra.vercel.app"), null, "another origin");
+  assert.equal(checkedHandoffUrl(url.replace("/continue", "/dashboard"), ORIGIN), null, "another page");
+  assert.equal(checkedHandoffUrl(url.replace("https://", "https://a:b@"), ORIGIN), null, "credentials");
+  assert.equal(checkedHandoffUrl(url.split("#")[0], ORIGIN), null, "no token");
+  assert.equal(checkedHandoffUrl("javascript:alert(1)", ORIGIN), null);
+  assert.equal(checkedHandoffUrl(undefined, ORIGIN), null);
+  assert.equal(checkedHandoffUrl({ url }, ORIGIN), null);
+});
+
+// ── the way out ─────────────────────────────────────────────────────────────
+
+test("only a phone gets the press, and each gets its own way out", () => {
+  assert.equal(escapeKind(UA.instagramAndroid), "android");
+  assert.equal(escapeKind(UA.instagramIOS), "ios");
+  assert.equal(escapeKind(UA.facebookIOS), "ios");
+  assert.equal(escapeKind(UA.desktop), null);
+  assert.equal(escapeKind(""), null);
+  assert.equal(escapeKind(undefined), null);
+});
+
+test("Android asks for Chrome with an intent that keeps the fragment", () => {
+  const url = `${ORIGIN}/continue?lang=si#h=${TOKEN}&u=${USER}&next=%2Fdashboard`;
+  assert.equal(
+    androidIntentUrl(url),
+    `intent://stydra.xyz/continue?lang=si#h=${TOKEN}&u=${USER}&next=%2Fdashboard#Intent;scheme=https;package=com.android.chrome;end`,
+  );
+  assert.equal(escapeUrl("android", url, UA.instagramAndroid), androidIntentUrl(url));
+  // No fallback URL: the only page it could name is this webview's, where the
+  // token would be spent for nothing.
+  assert.ok(!androidIntentUrl(url).includes("browser_fallback_url"));
+});
+
+test("iOS asks Instagram for its external browser, and Safari directly everywhere else", () => {
+  const url = `${ORIGIN}/continue#h=${TOKEN}&u=${USER}&next=%2Fdashboard`;
+  assert.equal(iosEscapeUrl(url, UA.instagramIOS), `instagram://extbrowser/?url=${encodeURIComponent(url)}`);
+  assert.equal(iosEscapeUrl(url, UA.facebookIOS), `x-safari-${url}`);
+  assert.ok(iosEscapeUrl(url, UA.facebookIOS).startsWith("x-safari-https://stydra.xyz/continue#h="));
+  assert.equal(escapeUrl("ios", url, UA.instagramIOS), iosEscapeUrl(url, UA.instagramIOS));
+});
+
+/** Enough of a window for `leaveFor`: its listeners, one timer, and where it went. */
+function fakeWindow() {
+  const on = new Map<string, Set<() => void>>();
+  const onDoc = new Map<string, Set<() => void>>();
+  const add = (m: Map<string, Set<() => void>>) => (type: string, f: () => void) => {
+    if (!m.has(type)) m.set(type, new Set());
+    m.get(type)!.add(f);
+  };
+  const remove = (m: Map<string, Set<() => void>>) => (type: string, f: () => void) => m.get(type)?.delete(f);
+  let timer: { f: () => void; ms: number } | null = null;
+  const assigned: string[] = [];
+  const document = { visibilityState: "visible", addEventListener: add(onDoc), removeEventListener: remove(onDoc) };
+  const w = {
+    document,
+    addEventListener: add(on),
+    removeEventListener: remove(on),
+    setTimeout: (f: () => void, ms: number) => {
+      timer = { f, ms };
+      return 1;
+    },
+    clearTimeout: () => {
+      timer = null;
+    },
+    location: { assign: (to: string) => assigned.push(to) },
+  };
+  return {
+    w: w as unknown as Window,
+    assigned,
+    timerMs: () => timer?.ms,
+    tick: () => timer?.f(),
+    fire: (type: string) => on.get(type)?.forEach((f) => f()),
+    hide: () => {
+      document.visibilityState = "hidden";
+      onDoc.get("visibilitychange")?.forEach((f) => f());
+    },
+    listening: () => [...on.values(), ...onDoc.values()].reduce((n, s) => n + s.size, 0),
+  };
+}
+
+test("a press the app swallows says so, and one that leaves says nothing", () => {
+  // Stuck: nothing hid the page before the wait ran out.
+  const stuck = fakeWindow();
+  let said = 0;
+  leaveFor("intent://x#Intent;end", () => said++, undefined, stuck.w);
+  assert.deepEqual(stuck.assigned, ["intent://x#Intent;end"]);
+  assert.equal(stuck.timerMs(), HANDOFF_STUCK_MS);
+  stuck.tick();
+  assert.equal(said, 1);
+  assert.equal(stuck.listening(), 0, "the listeners outlived the wait");
+
+  // Each of the three ways a page leaves counts as leaving.
+  for (const leave of ["hide", "pagehide", "blur"] as const) {
+    const left = fakeWindow();
+    let wrong = 0;
+    leaveFor("x-safari-https://stydra.xyz/continue", () => wrong++, undefined, left.w);
+    if (leave === "hide") left.hide();
+    else left.fire(leave);
+    left.tick();
+    assert.equal(wrong, 0, `a page that went (${leave}) was told it was stuck`);
+  }
+
+  // A strip that goes away mid-wait stops waiting.
+  const gone = fakeWindow();
+  let late = 0;
+  const cancel = leaveFor("intent://x", () => late++, undefined, gone.w);
+  cancel();
+  gone.tick();
+  assert.equal(late, 0);
+  assert.equal(gone.listening(), 0);
+});
+
+// ── the arrival ─────────────────────────────────────────────────────────────
+
+/** A location and history the strip script can run against, as in a parsing document. */
+function parsingDocument(hash: string) {
+  const replaced: string[] = [];
+  const ctx: Record<string, unknown> = {
+    location: { hash, pathname: "/continue", search: "?lang=si" },
+    history: {
+      state: null,
+      replaceState(_s: unknown, _t: string, url: string) {
+        replaced.push(url);
+        (ctx.location as { hash: string }).hash = "";
+      },
+    },
+  };
+  ctx.window = ctx;
+  return { ctx, replaced };
+}
+
+test("the fragment is off the address before anything else on the page runs", () => {
+  const fragment = `h=${TOKEN}&u=${USER}&next=%2Fdashboard`;
+  const { ctx, replaced } = parsingDocument(`#${fragment}`);
+  vm.runInNewContext(HANDOFF_STRIP_SCRIPT, ctx);
+  assert.deepEqual(replaced, ["/continue?lang=si"], "the address still carries the token");
+  assert.equal(ctx.__stydraHandoff, fragment);
+
+  // The page reads what the script kept, as often as it asks.
+  const w = ctx as unknown as Window;
+  assert.equal(readHandoffFragment(w), fragment);
+  assert.equal(readHandoffFragment(w), fragment);
+  forgetHandoffFragment(w);
+  assert.equal(readHandoffFragment(w), "");
+
+  // No fragment: nothing touched.
+  const bare = parsingDocument("");
+  vm.runInNewContext(HANDOFF_STRIP_SCRIPT, bare.ctx);
+  assert.deepEqual(bare.replaced, []);
+});
+
+test("a page whose strip script didn't run still takes the fragment off itself", () => {
+  const fragment = `h=${TOKEN}&u=${USER}`;
+  const { ctx, replaced } = parsingDocument(`#${fragment}`);
+  const w = ctx as unknown as Window;
+  assert.equal(readHandoffFragment(w), fragment);
+  assert.deepEqual(replaced, ["/continue?lang=si"]);
+  assert.equal(readHandoffFragment(w), fragment, "a second read lost it");
+});
+
+test("nothing that reads the address on /continue can see the token", () => {
+  // The pixel neither loads there nor fires from a fragment carrying a value.
+  assert.equal(pixelLoadsOn(HANDOFF_PATH), false);
+  assert.equal(pixelMaySeeQuery(`#h=${TOKEN}&u=${USER}`), false);
+  // And crawlers are told twice.
+  const rules = robots().rules;
+  const disallow = (Array.isArray(rules) ? rules : [rules]).flatMap((r) => r.disallow ?? []);
+  assert.ok(disallow.includes(HANDOFF_PATH), "robots.txt no longer disallows /continue");
+  const layout = src("app/continue/layout.tsx");
+  assert.match(layout, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
+  assert.match(layout, /referrer:\s*"no-referrer"/);
+  assert.match(layout, /__html:\s*HANDOFF_STRIP_SCRIPT/);
+});
+
+/** A stand-in for `supabase.auth`: who is signed in here, and how GoTrue answers a token. */
+function auth(here: string | null, answer: "ok" | "refused", as = USER) {
+  const calls: string[] = [];
+  const stand: ArrivalAuth = {
+    async getSession() {
+      calls.push("getSession");
+      return { data: { session: here ? { user: { id: here } } : null } };
+    },
+    async verifyOtp(p) {
+      calls.push(`verifyOtp ${p.type} ${p.token_hash === TOKEN ? "TOKEN" : p.token_hash}`);
+      return answer === "ok"
+        ? { data: { session: { user: { id: as } } }, error: null }
+        : { data: { session: null }, error: new Error("Email link is invalid or has expired") };
+    },
+  };
+  return { calls, stand };
+}
+
+const fragmentOf = (url: string | null) => new URL(url!).hash.slice(1);
+
+test("a browser with no session is signed in by the token, once", async () => {
+  const a = auth(null, "ok");
+  let announced = 0;
+  const out = await decideArrival(fragmentOf(link()), a.stand, () => announced++);
+  assert.deepEqual(out, { phase: "ready", userId: USER, next: "/pack/abc", day: "2026-09-28" });
+  assert.deepEqual(a.calls, ["getSession", "verifyOtp email TOKEN"]);
+  assert.equal(announced, 1, "the shell was never told it is signed in now");
+});
+
+test("a token GoTrue refuses sends the student to sign in, headed where they were", async () => {
+  const a = auth(null, "refused");
+  let announced = 0;
+  const out = await decideArrival(fragmentOf(link()), a.stand, () => announced++);
+  assert.deepEqual(out, { phase: "expired", next: "/pack/abc" });
+  assert.equal(announced, 0);
+  assert.equal(signInHref("/pack/abc"), "/auth?redirect=%2Fpack%2Fabc");
+  assert.match(src("app/continue/page.tsx"), /href=\{signInHref\(state\.next\)\}/);
+
+  // No token at all: nothing is spent and the answer is the same.
+  const none = auth(null, "ok");
+  assert.deepEqual(await decideArrival("next=%2Fpack%2Fabc", none.stand, () => {}), { phase: "expired", next: "/pack/abc" });
+  assert.deepEqual(none.calls, ["getSession"]);
+});
+
+test("the same account already signed in here keeps its session and the token goes unspent", async () => {
+  const a = auth(USER, "ok");
+  const out = await decideArrival(fragmentOf(link()), a.stand, () => {});
+  assert.deepEqual(out, { phase: "ready", userId: USER, next: "/pack/abc", day: "2026-09-28" });
+  assert.deepEqual(a.calls, ["getSession"]);
+});
+
+test("another account signed in here is asked, never switched silently", async () => {
+  const a = auth(OTHER, "ok");
+  let announced = 0;
+  const out = await decideArrival(fragmentOf(link()), a.stand, () => announced++);
+  assert.equal(out.phase, "other");
+  assert.deepEqual(a.calls, ["getSession"], "the token was spent without asking");
+  assert.equal(announced, 0);
+
+  // The press that says "switch" is what spends it.
+  if (out.phase !== "other") return;
+  const switched = await redeemHandoff(out.handoff, a.stand, () => announced++);
+  assert.deepEqual(switched, { phase: "ready", userId: USER, next: "/pack/abc", day: "2026-09-28" });
+  assert.equal(announced, 1);
+});
+
+// ── the strip ───────────────────────────────────────────────────────────────
+
+test("a sign-in link never goes to the clipboard", () => {
+  // The copy button copies the address the student is on, which carries no
+  // token; the press's link goes to `leaveFor` and nowhere else.
+  const hint = src("components/BrowserHint.tsx");
+  const copied = [...hint.matchAll(/\bcopyText\(([^)]*)\)/g)].map((m) => m[1]);
+  assert.deepEqual(copied, ["href"]);
+  const hrefs = [...hint.matchAll(/\bsetHref\(([^;]*)\);/g)].map((m) => m[1]);
+  assert.deepEqual(hrefs, ["urlWithLangParam(window.location.href, locale)"]);
+  // One way to the escape, and it goes through the origin check first.
+  assert.equal(hint.match(/\bleaveFor\(/g)?.length, 1);
+  assert.ok(hint.indexOf("checkedHandoffUrl(") < hint.indexOf("leaveFor("));
+});
