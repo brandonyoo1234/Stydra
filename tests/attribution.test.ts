@@ -26,10 +26,11 @@ import {
   firstTouch,
   mergeAttribution,
   parseAttribution,
+  redactedPath,
   sanitize,
 } from "../lib/attribution";
 import { synthesizeFbc, userData } from "../lib/capi";
-import { eventBody } from "../lib/funnel";
+import { eventBody, ID_BEARING, redactPath } from "../lib/funnel";
 import { urlWithoutLangParam } from "../lib/i18n/config";
 import { saveProfileWithOptional } from "../lib/profile";
 import { fakeWriteClient } from "./fake-write-client";
@@ -349,6 +350,54 @@ test("the landing path is redacted before it is stored", () => {
   const attribution = withoutComments(src("lib/attribution.ts"));
   assert.match(attribution, /redactedPath\(window\.location\.pathname\)/,
     "a pack id in a marketing report is the leak next.config.ts sets a policy against");
+});
+
+/** A route prefix written the ways a person, a keyboard or a link tool might write it. */
+function casings(prefix: string): string[] {
+  const word = prefix.slice(1, -1);
+  const title = word[0].toUpperCase() + word.slice(1);
+  const mixed = [...word].map((c, i) => (i % 2 ? c.toUpperCase() : c)).join("");
+  return [word, word.toUpperCase(), title, mixed].map((w) => `/${w}/`);
+}
+
+test("the stored landing path is redacted by the same rule as the funnel's path, in any case", () => {
+  // One rule written twice — lib/funnel.ts imports this file, so the stored
+  // copy cannot import the funnel's back. This is what keeps it one rule: the
+  // funnel's own prefix list, every casing of each, and the near misses
+  // neither copy may start redacting.
+  const corpus: string[] = [];
+  for (const prefix of ID_BEARING) {
+    for (const cased of casings(prefix)) {
+      corpus.push(`${cased}9d1e4c0a-1111-4111-8111-111111111111`, `${cased}x`, cased, `${cased}17/study`);
+    }
+  }
+  corpus.push(
+    "", "/", "/try", "/dashboard", "/packs", "/pack", "/PACK", "/packet/1", "/quizzes/1", "/shared/1",
+    "/invites", "/upload?draft=try", "/dashboard/pack/1", "/try/Share/x",
+    // Percent-encoded slashes: whatever the answer, it has to be the same one.
+    "/%2Fpack%2F123", "/%2fpack%2f123", "/pack%2F123", "/%2FPACK%2F123", "%2Fpack%2F123",
+  );
+  for (const path of corpus) {
+    assert.equal(redactedPath(path), redactPath(path), `the stored path and the funnel's disagree on ${JSON.stringify(path)}`);
+  }
+  assert.ok(corpus.length > 60, "the corpus lost its casings");
+});
+
+test("an id behind an upper- or mixed-case prefix is never stored as the first touch", () => {
+  // The routes are case-sensitive, so these are 404s, not packs — but the id
+  // is the id. The stored copy of the rule matched only the exact case, and
+  // kept every one of these.
+  for (const [url, landing] of [
+    ["/PACK/26026?utm_source=ig&utm_medium=paid", "/pack/*"],
+    ["/Share/x?utm_source=ig&utm_medium=paid", "/share/*"],
+    ["/Quiz/9?utm_source=ig&utm_medium=paid", "/quiz/*"],
+    ["/iNvItE/tok_secret?utm_source=ig&utm_medium=paid", "/invite/*"],
+  ]) {
+    const { touch, written } = inBrowser(url, null);
+    assert.equal(touch?.landing_path, landing, url);
+    assert.ok(written, `${url} was not stored at all`);
+    assert.equal(JSON.parse(written).landing_path, landing, `${url} was stored with its id`);
+  }
 });
 
 test("the storage key is classified as the browser's", () => {

@@ -294,16 +294,25 @@ export function firstTouch(): Attribution | null {
 /**
  * The landing path, with any id segment already replaced.
  *
- * The same rule `lib/funnel.ts` applies, applied before the value is stored
- * rather than before it is sent: this one is written to a profile row and read
- * back in a report, and `/pack/<id>` in a marketing readout is the leak
- * `next.config.ts` sets a Referrer-Policy against. Duplicated as a local
- * function rather than imported to keep this file free of a cycle — funnel.ts
- * imports this one.
+ * The rule `redactPath` in lib/funnel.ts applies, applied before the value is
+ * stored rather than before it is sent: this one is written to a profile row
+ * and read back in a report, and `/pack/<id>` in a marketing readout is the
+ * leak `next.config.ts` sets a Referrer-Policy against.
+ *
+ * All of that rule, including its case: the prefix is matched in lower case and
+ * written back lowercase. The routes are case-sensitive, so `/PACK/<id>` is a
+ * 404 rather than a pack, but the id in it is the id whatever the prefix's
+ * case. This copy used to match only the exact case, so on `/Share/<id>` it
+ * kept the id that the funnel's copy of the same rule took out.
+ *
+ * Restated rather than imported, because funnel.ts imports this file and the
+ * import back would be a cycle. tests/attribution.test.ts holds the two to the
+ * same answer, prefix by prefix and case by case, so they cannot drift apart.
  */
-function redactedPath(path: string): string {
+export function redactedPath(path: string): string {
+  const lower = path.toLowerCase();
   for (const prefix of ["/pack/", "/quiz/", "/share/", "/invite/"]) {
-    if (path.startsWith(prefix)) return `${prefix}*`;
+    if (lower.startsWith(prefix)) return `${prefix}*`;
   }
   return path;
 }
