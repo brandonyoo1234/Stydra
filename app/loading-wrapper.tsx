@@ -45,6 +45,17 @@ import { ownsBuiltPack } from "@/lib/owns-pack";
  */
 const AITutorChrome = dynamic(() => import("./ai-tutor-chrome"), { ssr: false });
 
+/**
+ * Fetch the tutor chrome's code without drawing it, for the one signed-in
+ * screen that doesn't draw it and knows one that does is next: onboarding,
+ * through lib/route-warm.ts. The `import()` is this module's own on purpose —
+ * which chunks an import is split into depends on the module making it, and
+ * these are the ones the `dynamic` above asks for when it mounts.
+ */
+export function loadTutorChrome(): void {
+  import("./ai-tutor-chrome").catch(() => {});
+}
+
 function LoadingScreen({ exiting }: { exiting: boolean }) {
   // Logo is driven by the --logo CSS variable, which resolves from the
   // data-theme attribute set by the no-flash script before first paint —

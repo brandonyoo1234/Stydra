@@ -38,6 +38,7 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { BrowserHint } from "@/components/BrowserHint";
+import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
 import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
 
@@ -319,6 +320,24 @@ function AuthForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+
+  /**
+   * Fetch the screen the button leads to while the visitor is still typing.
+   *
+   * On a phone on mobile data, "Sign up" used to wait for /onboarding's code
+   * after the signup reply had already come back. Not at load: until the
+   * address has something in it the page's own first load is still on the
+   * wire, and a visitor who hasn't typed may be about to leave. And behind the
+   * Supabase client, which the press needs first and which focusing the field
+   * has already started fetching. lib/route-warm.ts has the rest.
+   */
+  useEffect(() => {
+    const targets = authWarmTargets(intent, redirect, email);
+    if (targets.length === 0) return;
+    let live = true;
+    loadSupabase().then(() => { if (live) warmRoutes(router, targets); }, () => {});
+    return () => { live = false; };
+  }, [email, intent, redirect, router]);
 
   /**
    * Keep what was typed before React arrived.

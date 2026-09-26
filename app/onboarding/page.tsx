@@ -38,6 +38,8 @@ import { saveExamIntent } from "@/lib/exam-intent";
 import { localDateKey } from "@/lib/dates";
 import { TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
 import { savePendingTopic } from "@/lib/pending-topic";
+import { onboardingWarmTargets, warmRoutes, whenIdle } from "@/lib/route-warm";
+import { loadTutorChrome } from "@/app/loading-wrapper";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -137,6 +139,9 @@ function Onboarding() {
       // typed.
       const suggested = await freeNameFor(user);
       if (suggested) setUsername((typed) => typed || suggested);
+      // The form is working and its reads are in; fetch the screens the next
+      // press leads to (lib/route-warm.ts) while a name is being chosen.
+      whenIdle(() => warmRoutes(router, onboardingWarmTargets(next, loadTutorChrome)));
     }).catch((e) => {
       // Not where a failed round-trip lands: supabase-js reports a dead
       // network, a 502 and a rate limit through the resolved value's `error`,
