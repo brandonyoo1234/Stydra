@@ -41,42 +41,6 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 const LINE = `1px solid ${S.border}`;
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-/**
- * Everything after `#how` waits to be laid out until it comes near the screen.
- * `/` is the longest page on the site, 13,136px on a phone whose first screen
- * is 844, and it arrives as a stream: every time another stretch of it came
- * in, the browser restyled and relaid all of it, on the same thread the first
- * button's script was queued behind. On a 4×-throttled phone that was 390–540ms
- * of layout and 150–250ms of style before the button worked, against about 150
- * and 50 on `/try`, nearly all of it for sections nobody could see yet.
- * `content-visibility: auto` skips a section's style, layout and paint until
- * it nears the viewport. The markup does not change: every word is still in
- * the HTML for search engines, and find-in-page and screen readers still
- * reach it.
- *
- * Until a skipped section has been drawn once, it is exactly as tall as its
- * `contain-intrinsic-size`, and after that (`auto`) as tall as it last was.
- * The figures are each section's content height, its box less padding and
- * border, measured in English at 390px and 1280px wide, and at those widths
- * the stand-ins match to the pixel. Keep them close when a section's content
- * changes: until the visitor scrolls, they are what the page's height is made
- * of, and the header's `#pricing` link aims its smooth jump across four
- * skipped sections by them.
- *
- * The hero is the first screen. `#how` is left alone because its scrubbed
- * story is sticky and measures its own box (components/ScrollStory.tsx).
- */
-const LATER = {
-  toolkit: "[content-visibility:auto] [contain-intrinsic-size:auto_2042px] lg:[contain-intrinsic-size:auto_1312px]",
-  difference: "[content-visibility:auto] [contain-intrinsic-size:auto_898px] lg:[contain-intrinsic-size:auto_475px]",
-  comparison: "[content-visibility:auto] [contain-intrinsic-size:auto_1019px] lg:[contain-intrinsic-size:auto_770px]",
-  proof: "[content-visibility:auto] [contain-intrinsic-size:auto_1000px] lg:[contain-intrinsic-size:auto_504px]",
-  pricing: "[content-visibility:auto] [contain-intrinsic-size:auto_1975px] lg:[contain-intrinsic-size:auto_926px]",
-  faq: "[content-visibility:auto] [contain-intrinsic-size:auto_1271px] lg:[contain-intrinsic-size:auto_831px]",
-  close: "[content-visibility:auto] [contain-intrinsic-size:auto_288px] lg:[contain-intrinsic-size:auto_272px]",
-  footer: "[content-visibility:auto] [contain-intrinsic-size:auto_1359px] lg:[contain-intrinsic-size:auto_522px]",
-} as const;
-
 type TFn = (key: string, vars?: Record<string, string | number>) => string;
 
 /**
@@ -842,7 +806,7 @@ export default function Home() {
         <section
           id="toolkit"
           aria-label={t("landing.toolkit.eyebrow")}
-          className={`rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24 ${LATER.toolkit}`}
+          className="rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24"
         >
           <h2 className="font-display max-w-[16em] text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
             {t("landing.toolkit.title")}
@@ -971,7 +935,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-label={t("landing.difference.eyebrow")} className={`rise mx-auto max-w-6xl px-6 py-20 sm:py-24 ${LATER.difference}`}>
+        <section aria-label={t("landing.difference.eyebrow")} className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24">
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
             <SectionHead title={t("landing.difference.title")} lede={t("landing.difference.desc")} />
             <div className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
@@ -994,7 +958,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-label={t("landing.comparison.eyebrow")} className={`rise mx-auto max-w-6xl px-6 py-20 sm:py-24 ${LATER.comparison}`}>
+        <section aria-label={t("landing.comparison.eyebrow")} className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24">
           <h2 className="font-display max-w-[16em] text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
             {t("landing.comparison.title")}
           </h2>
@@ -1020,7 +984,7 @@ export default function Home() {
         {/* The method, in place of a testimonial wall. Stydra has no real
             users to quote yet, and invented quotes are both a legal risk and
             the first thing a sceptical student spots. */}
-        <section aria-label={t("growth.proof.eyebrow")} className={`rise mx-auto max-w-6xl px-6 py-20 sm:py-24 ${LATER.proof}`}>
+        <section aria-label={t("growth.proof.eyebrow")} className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24">
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
             <SectionHead title={t("growth.proof.title")}>
               <p className="mt-5 max-w-[28em] text-base leading-relaxed" style={{ color: S.prose }}>
@@ -1052,7 +1016,7 @@ export default function Home() {
         <section
           id="pricing"
           aria-label={t("landing.pricing.eyebrow")}
-          className={`rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24 ${LATER.pricing}`}
+          className="rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24"
         >
           <h2 className="font-display max-w-[16em] text-3xl font-bold leading-[1.08] sm:text-[2.5rem]" style={{ color: S.text }}>
             {t("landing.pricing.title")}
@@ -1146,7 +1110,7 @@ export default function Home() {
         <section
           id="faq"
           aria-label={t("landing.faq.eyebrow")}
-          className={`rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24 ${LATER.faq}`}
+          className="rise mx-auto max-w-6xl scroll-mt-20 px-6 py-20 sm:py-24"
         >
           <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
             <SectionHead title={t("landing.faq.title")}>
@@ -1173,7 +1137,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={`rise mx-auto max-w-6xl px-6 py-24 sm:py-32 ${LATER.close}`} style={{ borderTop: LINE }}>
+        <section className="rise mx-auto max-w-6xl px-6 py-24 sm:py-32" style={{ borderTop: LINE }}>
           <div className="max-w-3xl">
             <h2
               className="font-display text-4xl font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
@@ -1205,7 +1169,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className={`mx-auto max-w-6xl px-6 pb-10 pt-14 ${LATER.footer}`} style={{ borderTop: LINE }}>
+      <footer className="mx-auto max-w-6xl px-6 pb-10 pt-14" style={{ borderTop: LINE }}>
         <div className="grid gap-10 md:grid-cols-12">
           <div className="md:col-span-4">
             <div className="flex items-center gap-2">
