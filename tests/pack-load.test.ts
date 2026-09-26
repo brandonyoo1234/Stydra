@@ -210,7 +210,7 @@ const FREE = [
   "coerceSteps", "coerceConcepts", "coerceStoredCards", "toEase", "dayKey",
   "localDateKey", "logStudySession", "readStudyPlan", "fetchMembers", "readInvite",
   "localeFromSearch", "DEFAULT_LOCALE", "packId", "leaveSignal", "window",
-  "process", "console", "require",
+  "process", "console", "require", "settleNavPrefetch", "unsettleNavPrefetch",
 ];
 
 const make = (() => {
@@ -232,12 +232,18 @@ type Run = {
   last: Record<string, unknown>;
   logged: string[];
   errors: unknown[][];
+  /**
+   * What the load told the bottom nav (lib/nav-prefetch.ts), with how many
+   * setter calls had been made at that moment — so "after the screen was up"
+   * can be checked against the calls themselves.
+   */
+  nav: { what: string; afterCalls: number }[];
   cleanup: () => void;
 };
 
 /** Mounts the effect once against `client`, as React would. */
 function mount(client: ReturnType<typeof world>["client"], id: number | null = PACK_ID): Run {
-  const run: Run = { calls: [], last: {}, logged: [], errors: [], cleanup: () => {} };
+  const run: Run = { calls: [], last: {}, logged: [], errors: [], nav: [], cleanup: () => {} };
   const values: Record<string, unknown> = {
     supabase: client,
     startPackLoad, readPlan, isReadFailure, isSessionOutage,
@@ -250,7 +256,9 @@ function mount(client: ReturnType<typeof world>["client"], id: number | null = P
     DEFAULT_LOCALE: "en",
     packId: id,
     leaveSignal: () => undefined,
-    window: { location: { origin: "https://stydra.test", search: "" } },
+    window: { location: { origin: "https://stydra.test", search: "", pathname: `/pack/${id}` } },
+    settleNavPrefetch: (path: string) => { run.nav.push({ what: `settle ${path}`, afterCalls: run.calls.length }); },
+    unsettleNavPrefetch: (path: string) => { run.nav.push({ what: `unsettle ${path}`, afterCalls: run.calls.length }); },
     process: { env: { NODE_ENV: "production" } },
     console: { error: (...a: unknown[]) => { run.errors.push(a); }, warn: () => {}, log: () => {} },
     require: () => { throw new Error("the dev-only branch ran"); },
@@ -443,6 +451,67 @@ test("an id that is not a number asks nothing at all", async () => {
   await w.settle();
   assert.deepEqual(w.sent, []);
   assert.deepEqual(run.calls, [["setLoading", false]]);
+});
+
+/* ------------------------------------------- what the bottom nav is told */
+
+// The tabs hold their prefetch on a pack until the load says it is done (see
+// lib/nav-prefetch.ts), so the load has to say so however it ends — a load
+// that forgot one exit would leave the tabs to the ten-second fallback — and
+// never before its own reads are finished, which is the whole point.
+const settled = (run: Run) => run.nav.filter((n) => n.what.startsWith("settle "));
+
+test("the tabs are released after the load's last write, not before", async () => {
+  const w = world({ stored: A, user: A });
+  const run = mount(w.client);
+  assert.deepEqual(run.nav, [], "the tabs were released before a single read came back");
+  await w.settle();
+  await sleep(5);
+  noCrash(run);
+  assert.deepEqual(settled(run).map((n) => n.what), [`settle /pack/${PACK_ID}`]);
+  // After the invite panel's reads too: those are this screen's reads as well.
+  assert.ok(had(run, "setInviteFailed"), "the owner's invite reads didn't run");
+  assert.equal(settled(run)[0].afterCalls, run.calls.length, "the tabs were released with the load still writing");
+});
+
+for (const [name, scenario, id] of [
+  ["a session outage", { stored: A, user: 500 }, PACK_ID],
+  ["a pack that is gone", { stored: A, user: A, pack: "missing" }, PACK_ID],
+  ["a signed-out reader", { stored: null, user: 401 }, PACK_ID],
+  ["an id that is not a pack", { stored: A, user: A }, null],
+] as const) {
+  test(`the tabs are released when the load ends on ${name}`, async () => {
+    const w = world(scenario as Scenario);
+    const run = mount(w.client, id);
+    await w.settle();
+    await sleep(5);
+    assert.equal(settled(run).length, 1, `told: ${run.nav.map((n) => n.what).join(", ")}`);
+    assert.equal(run.last.setLoading, false);
+    assert.equal(settled(run)[0].afterCalls, run.calls.length);
+  });
+}
+
+test("the tabs are released when the load throws and ends on Retry", async () => {
+  const w = world({ stored: A, user: A });
+  (w.client.auth as { getUser: () => Promise<unknown> }).getUser = () => Promise.reject(new Error("boom"));
+  const run = mount(w.client);
+  await w.settle();
+  await sleep(20);
+  assert.equal(run.last.setLoadFailed, true);
+  assert.equal(settled(run).length, 1, `told: ${run.nav.map((n) => n.what).join(", ")}`);
+});
+
+test("a replaced run never releases the tabs, and leaving takes its release back", async () => {
+  const w = world({ stored: A, user: A });
+  const first = mount(w.client);
+  first.cleanup();
+  const second = mount(w.client);
+  await w.settle();
+  await sleep(5);
+  assert.deepEqual(first.nav.map((n) => n.what), [`unsettle /pack/${PACK_ID}`], "a replaced run spoke for the screen");
+  assert.deepEqual(second.nav.map((n) => n.what), [`settle /pack/${PACK_ID}`]);
+  second.cleanup();
+  assert.deepEqual(second.nav.map((n) => n.what), [`settle /pack/${PACK_ID}`, `unsettle /pack/${PACK_ID}`]);
 });
 
 /* ------------------------------------------------- the helper by itself */

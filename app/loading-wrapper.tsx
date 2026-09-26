@@ -18,6 +18,7 @@ import { trackReturnVisit } from "@/lib/return-visit";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { needsSession } from "@/lib/protected-routes";
 import PackNotYours from "@/components/PackNotYours";
+import { holdNavPrefetch, holdsNavPrefetch, navPrefetch } from "@/lib/nav-prefetch";
 import { signInHref } from "@/lib/safe-path";
 import { railReserve, clearOfRail } from "@/lib/tutor-rail";
 import { ownsScreen } from "@/lib/owns-screen";
@@ -169,6 +170,20 @@ function BottomNav({
 }: { loggedIn: boolean; plan: string; builtPack: boolean | null }) {
   const pathname = usePathname();
   const { t } = useI18n();
+  // On a pack the tabs hold their prefetch until the pack's reads are done and
+  // the browser is idle, so their routes don't go out alongside those reads.
+  // Every other screen renders the Link it always did. See lib/nav-prefetch.ts.
+  const [releasedFor, setReleasedFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!holdsNavPrefetch(pathname)) return;
+    const cancel = holdNavPrefetch(pathname, () => setReleasedFor(pathname));
+    return () => {
+      cancel();
+      // Coming back to this pack later is a new load, and a new hold.
+      setReleasedFor(null);
+    };
+  }, [pathname]);
+  const prefetch = navPrefetch(pathname, releasedFor);
   // Not signed in, and not on the landing page or the two flows that own the
   // whole screen. app/loading-wrapper.tsx's content wrapper asks the same
   // question to decide whether to reserve the room this bar needs.
@@ -221,7 +236,7 @@ function BottomNav({
             // surface it sits on, and halving it left the four labels a student
             // taps on a phone at 2.25:1 — the least readable text in the app,
             // in every theme. See tests/theme-contrast.test.ts.
-            <Link key={item.href} href={item.href}
+            <Link key={item.href} href={item.href} prefetch={prefetch}
               aria-current={active ? "page" : undefined}
               className="relative flex flex-col items-center justify-center gap-0.5">
               {active && (

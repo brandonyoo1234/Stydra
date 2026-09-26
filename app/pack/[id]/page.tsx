@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "r
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { readPlan, saveExamDate } from "@/lib/profile";
 import { startPackLoad } from "@/lib/pack-load";
+import { settleNavPrefetch, unsettleNavPrefetch } from "@/lib/nav-prefetch";
 import { PLAN_CARDS, PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { neverGenerated } from "@/lib/usage-month";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -1676,6 +1677,10 @@ function PackScreen({ id }: { id: string }) {
     // a screen that has already loaded. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
+    // This screen's address, which the bottom nav's tabs are holding their
+    // prefetch on until the reads below are done (lib/nav-prefetch.ts). Read
+    // now, while it is still certainly this pack's.
+    const here = window.location.pathname;
     async function loadPack() {
       let mine = false;
       // The signed-in id, for the two reads the invite panel makes after the
@@ -1941,8 +1946,13 @@ function PackScreen({ id }: { id: string }) {
       if (!alive) return;
       setLoadFailed(true);
       setLoading(false);
+    }).finally(() => {
+      // However the load ended, this screen has stopped reading, so the tabs'
+      // own routes can have the connection now. Not for a run that was
+      // replaced: the screen it would speak for is gone or loading again.
+      if (alive) settleNavPrefetch(here);
     });
-    return () => { alive = false; };
+    return () => { alive = false; unsettleNavPrefetch(here); };
   }, [packId, reloadKey, leaveSignal]);
 
   // ── Open the session the link asked for (?study=1) ──────────────
