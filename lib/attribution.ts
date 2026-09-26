@@ -1,5 +1,5 @@
 import { SITE_ORIGIN } from "./public-pages";
-import { routeForm } from "./route-form";
+import { idPrefix } from "./route-form";
 
 /**
  * First-touch attribution: which advert brought this account, kept for as long
@@ -309,9 +309,10 @@ export const STORED_ID_BEARING: readonly string[] = ["/pack/", "/quiz/", "/share
  * case. This copy used to match only the exact case, so on `/Share/<id>` it
  * kept the id that the funnel's copy of the same rule took out.
  *
- * And matched on the route the path names rather than its spelling, through
- * the same `routeForm` (lib/route-form.ts): `/%2Fpack%2F123`, `/pack%2F123`
- * and `/x/../pack/123` are the id as surely as `/pack/123` is.
+ * And matched on every route the path passes through rather than only its
+ * spelling, through the same `idPrefix` (lib/route-form.ts): `/%2Fpack%2F123`,
+ * `/pack%2F123`, `/x/../pack/123` and `/pack/123%2F..%2F..%2Ftry` are the id
+ * as surely as `/pack/123` is.
  *
  * The list is restated rather than imported, because funnel.ts imports this
  * file and the import back would be a cycle. tests/attribution.test.ts holds
@@ -319,11 +320,8 @@ export const STORED_ID_BEARING: readonly string[] = ["/pack/", "/quiz/", "/share
  * spelling — so a prefix added to one list alone fails there.
  */
 export function redactedPath(path: string): string {
-  const route = routeForm(path);
-  for (const prefix of STORED_ID_BEARING) {
-    if (route.startsWith(prefix)) return `${prefix}*`;
-  }
-  return path;
+  const prefix = idPrefix(path, STORED_ID_BEARING);
+  return prefix === null ? path : `${prefix}*`;
 }
 
 /**

@@ -24,7 +24,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { fetchWithDeadline } from "./fetch-deadline";
 import { attributionPayload, firstTouch } from "./attribution";
 import { isInAppBrowser } from "./webview";
-import { routeForm } from "./route-form";
+import { idPrefix } from "./route-form";
 
 /**
  * The taxonomy, closed, and identical to the check constraint in
@@ -743,19 +743,18 @@ export const ID_BEARING: readonly string[] = ["/pack/", "/quiz/", "/share/", "/i
  * that logs an event is ever at such an address — but the id in it is the id
  * whatever the prefix's case, and /api/events takes whatever path it is sent.
  *
- * Matched on the route the path names, not its spelling: `routeForm` decodes
- * its escapes once, resolves its dot segments and reads a run of slashes as
- * one, so `/%2Fpack%2F123`, `/pack%2F123`, `//pack/123` and `/x/../pack/123`
- * lose their id like `/pack/123` does. Anything that matches nothing comes
- * back exactly as it was sent. See lib/route-form.ts.
+ * Matched on every route the path passes through, not only its spelling:
+ * `idPrefix` reads it as written, as the router splits it and decoded, with
+ * dot segments resolved as they come, so `/%2Fpack%2F123`, `/pack%2F123`,
+ * `//pack/123`, `/x/../pack/123` and `/pack/123%2F..%2F..%2Ftry` — which the
+ * router serves as the pack — lose their id like `/pack/123` does. Anything
+ * that matches nothing comes back exactly as it was sent. See
+ * lib/route-form.ts.
  *
  * Pure and exported so the property — no id-bearing prefix survives with its
  * id — can be asserted directly rather than inferred from a stubbed page.
  */
 export function redactPath(path: string): string {
-  const route = routeForm(path);
-  for (const prefix of ID_BEARING) {
-    if (route.startsWith(prefix)) return `${prefix}*`;
-  }
-  return path;
+  const prefix = idPrefix(path, ID_BEARING);
+  return prefix === null ? path : `${prefix}*`;
 }
