@@ -217,6 +217,9 @@ test("every screen that isn't deliberately public is behind the gate", () => {
     "/auth",
     "/claim", // where signing up from the demo lands
     "/reset-password",
+    // Where "Open in Safari/Chrome" lands, in a browser with no session yet:
+    // the one-time token in its fragment is what signs the student in there.
+    "/continue",
     "/feedback",
     // The prices. Deliberate (live#5): the one page in the app that names an
     // amount with a button under it used to bounce every stranger to /auth.

@@ -1989,6 +1989,24 @@ const en = {
       // no pack yet: the way back without the reasons for it.
       returnShort: "Your sign-in lives in this app. Copy the link to come back in Safari or Chrome.",
     },
+    // The signed-in strip's one press out of an app's browser, and the page
+    // it lands on in the real one (lib/handoff.ts). `fallback` sits beside the
+    // copy button when the app didn't let the press through.
+    handoff: {
+      openChrome: "Open in Chrome",
+      openSafari: "Open in Safari",
+      opening: "Opening…",
+      fallback: "That didn’t open from here. Copy the link and paste it into Safari or Chrome — you’ll sign in there once.",
+      checking: "Signing you in…",
+      signedIn: "You’re signed in here",
+      signedInBody: "This browser keeps you signed in, so your packs are here whenever you come back.",
+      expired: "That link has expired. Sign in to carry on.",
+      continue: "Continue",
+      otherTitle: "Another account is signed in here",
+      otherBody: "The link you opened is for a different account. Switch to it, or stay in the one that’s signed in.",
+      switch: "Switch account",
+      stay: "Stay signed in",
+    },
     try: {
       eyebrow: "One free pack — no signup, no card",
       heading: "Paste your notes — 6 real flashcards in seconds.",

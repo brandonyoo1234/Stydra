@@ -1,0 +1,222 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { S } from "@/lib/theme-tokens";
+import { NavLogo } from "@/components/NavLogo";
+import LanguageSelector from "@/components/LanguageSelector";
+import { PushAsk } from "@/components/PushAsk";
+import { NewTabLink } from "@/components/NewTabLink";
+import { Icon } from "@/components/Icon";
+import { useI18n } from "@/app/language-provider";
+import { googleCalendarUrl } from "@/lib/calendar-link";
+import { isIOSAgent } from "@/lib/install-boot";
+import { isInAppBrowser } from "@/lib/webview";
+import { SITE_ORIGIN } from "@/lib/public-pages";
+import { signInHref } from "@/lib/safe-path";
+import {
+  decideArrival,
+  forgetHandoffFragment,
+  HANDOFF_DEFAULT_NEXT,
+  parseHandoff,
+  readHandoffFragment,
+  redeemHandoff,
+  type Arrival,
+  type Handoff,
+} from "@/lib/handoff";
+
+/**
+ * The real browser's side of "Open in Safari/Chrome" (lib/handoff.ts).
+ *
+ * The layout's script has already taken the fragment off the address. This
+ * page decides what it means, once — `decideArrival` has the cases: signed in
+ * already, another account here (asked, never switched silently), or the token
+ * spent, with a refused one headed to the sign-in page for where the link was.
+ *
+ * Signed in, it offers what the in-app browser could not: the reminder
+ * permission, the iOS home-screen line, and the next review in a calendar —
+ * then the way on to the page the student pressed from.
+ */
+
+type Phase = { phase: "checking" } | Arrival | { phase: "switching"; handoff: Handoff };
+
+/**
+ * The shell read "signed out" from storage when this document loaded, and a
+ * write from this same tab never raises `storage` here. Raising it is what
+ * lib/auth-hint's subscribers are waiting for; nothing else listens to it.
+ */
+function announceSignIn() {
+  try {
+    window.dispatchEvent(new StorageEvent("storage"));
+  } catch {
+    // An old engine without the constructor: the shell catches up on the
+    // next navigation instead.
+  }
+}
+
+/**
+ * One decision per fragment. React may run the effect twice for one mount, and
+ * a token is good once: the second run has to get the first run's answer, not
+ * a second `verifyOtp` that GoTrue will refuse and that would then read as an
+ * expired link to somebody who was just signed in.
+ */
+const decided = new Map<string, Promise<Arrival>>();
+
+function arrive(fragment: string): Promise<Arrival> {
+  let outcome = decided.get(fragment);
+  if (!outcome) {
+    outcome = decideArrival(fragment, supabase.auth, announceSignIn).catch(
+      (): Arrival => ({ phase: "expired", next: parseHandoff(fragment).next }),
+    );
+    decided.set(fragment, outcome);
+  }
+  return outcome;
+}
+
+export default function ContinuePage() {
+  const { t } = useI18n();
+  const [state, setState] = useState<Phase>({ phase: "checking" });
+
+  useEffect(() => {
+    let alive = true;
+    const fragment = readHandoffFragment(window);
+    void arrive(fragment).then((outcome) => {
+      // Spent or refused, it has no more use on this page.
+      forgetHandoffFragment(window);
+      if (alive) setState(outcome);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function switchAccount(h: Handoff) {
+    setState({ phase: "switching", handoff: h });
+    const outcome = await redeemHandoff(h, supabase.auth, announceSignIn).catch(
+      (): Arrival => ({ phase: "expired", next: h.next }),
+    );
+    setState(outcome);
+  }
+
+  return (
+    <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      <nav className="mx-auto flex max-w-md items-center justify-between px-6 py-6">
+        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
+          <NavLogo size={40} />
+          <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
+        </Link>
+        <LanguageSelector />
+      </nav>
+
+      <main id="main" tabIndex={-1} className="mx-auto max-w-md px-6 pb-24">
+        {(state.phase === "checking" || state.phase === "switching") && (
+          <p className="mt-12 text-sm" style={{ color: S.muted }} role="status">
+            {t("growth.handoff.checking")}
+          </p>
+        )}
+
+        {state.phase === "expired" && (
+          <div className="panel mt-12 p-8">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("growth.handoff.expired")}</h1>
+            <Link
+              href={signInHref(state.next)}
+              className="btn-glow mt-6 inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm"
+            >
+              {t("common.signIn")}
+            </Link>
+          </div>
+        )}
+
+        {state.phase === "other" && (
+          <div className="panel mt-12 p-8">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("growth.handoff.otherTitle")}</h1>
+            <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
+              {t("growth.handoff.otherBody")}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                data-switch
+                onClick={() => void switchAccount(state.handoff)}
+                className="btn-glow min-h-11 px-5 py-2.5 text-sm"
+              >
+                {t("growth.handoff.switch")}
+              </button>
+              <Link
+                href={HANDOFF_DEFAULT_NEXT}
+                className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm"
+              >
+                {t("growth.handoff.stay")}
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {state.phase === "ready" && <SignedIn userId={state.userId} next={state.next} day={state.day} />}
+      </main>
+    </div>
+  );
+}
+
+/**
+ * Signed in, in a browser that keeps it. Mounted only once the session is
+ * read, so the questions below are asked of a real browser, never of the
+ * server render.
+ */
+function SignedIn({ userId, next, day }: { userId: string; next: string; day: string | null }) {
+  const { t } = useI18n();
+  // The same question components/SessionNextSteps asks, the same way: the
+  // home-screen line is for iOS in a real browser tab, and untrue anywhere
+  // else, including the app already installed.
+  const [iosHint] = useState(
+    () =>
+      typeof navigator !== "undefined" &&
+      isIOSAgent(navigator.userAgent) &&
+      !isInAppBrowser(navigator.userAgent) &&
+      !(
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (navigator as unknown as { standalone?: boolean }).standalone === true
+      ),
+  );
+  // The event opens the pack's study screen, as the session's own calendar
+  // link does: the press is days away, and it is for studying.
+  const back = /^\/pack\/[^/?#]+$/.test(next) ? `${SITE_ORIGIN}${next}?study=1` : `${SITE_ORIGIN}${next}`;
+  const reviewUrl = day
+    ? googleCalendarUrl({ title: t("pack.calendarReviewTitle", { pack: "Stydra" }), day, details: back })
+    : null;
+
+  return (
+    <div className="panel mt-12 p-8">
+      <h1 className="font-display text-2xl sm:text-3xl font-bold">{t("growth.handoff.signedIn")}</h1>
+      <p className="mt-3 text-base leading-relaxed" style={{ color: S.prose }}>
+        {t("growth.handoff.signedInBody")}
+      </p>
+
+      <PushAsk userId={userId} className="mt-6" />
+
+      {iosHint && (
+        <p className="mt-4 text-sm" style={{ color: S.muted }}>
+          {t("pwa.getTheApp")} — {t("pwa.iosHint")}
+        </p>
+      )}
+
+      {reviewUrl && (
+        <NewTabLink
+          href={reviewUrl}
+          className="relative tap mt-4 flex items-center gap-1.5 text-sm underline"
+          style={{ color: S.primary }}
+        >
+          <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
+        </NewTabLink>
+      )}
+
+      <Link
+        data-continue
+        href={next}
+        className="btn-glow mt-6 inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm"
+      >
+        {t("growth.handoff.continue")}
+      </Link>
+    </div>
+  );
+}

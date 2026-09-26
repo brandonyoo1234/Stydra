@@ -61,6 +61,7 @@ export default function robots(): MetadataRoute.Robots {
         "/claim",
         "/offline",
         "/reset-password",
+        "/continue",
       ],
     },
     // Through the same helper the sitemap builds its own URLs with: the origin
