@@ -43,17 +43,30 @@ import { ownsBuiltPack } from "@/lib/owns-pack";
  * than only a paying one; the demo and the landing page, which are where the
  * bundle actually mattered, still never touch it.
  */
-const AITutorChrome = dynamic(() => import("./ai-tutor-chrome"), { ssr: false });
+const AITutorChrome = dynamic(importTutorChrome, { ssr: false });
+
+/**
+ * The one `import()` of the tutor chrome, shared by the `dynamic` above and
+ * the warm below. Two of them would not be the same download: the build gives
+ * an `import()` written inside `dynamic()` its own copy of the module, in its
+ * own chunk, so a warm through a second `import()` fetched a chunk nothing
+ * drew and left the one the chrome mounts from to be fetched after the press
+ * (measured: 1u6i7m3mgqx5f.js before, 2xwpm6bmy36yy.js after, the same 5 KB
+ * twice). What the inline form buys — the server preloading the chunks of a
+ * component it renders — is nothing under `ssr: false`, which it never
+ * renders.
+ */
+function importTutorChrome() {
+  return import("./ai-tutor-chrome");
+}
 
 /**
  * Fetch the tutor chrome's code without drawing it, for the one signed-in
  * screen that doesn't draw it and knows one that does is next: onboarding,
- * through lib/route-warm.ts. The `import()` is this module's own on purpose —
- * which chunks an import is split into depends on the module making it, and
- * these are the ones the `dynamic` above asks for when it mounts.
+ * through lib/route-warm.ts.
  */
 export function loadTutorChrome(): void {
-  import("./ai-tutor-chrome").catch(() => {});
+  importTutorChrome().catch(() => {});
 }
 
 function LoadingScreen({ exiting }: { exiting: boolean }) {

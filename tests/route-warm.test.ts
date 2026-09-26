@@ -183,16 +183,20 @@ test("onboarding warms once its form is working, on idle", () => {
   assert.doesNotMatch(between, /useEffect\(|\bfunction\b|\}\)\.catch\(/, "the warm left the effect that loads the account");
 });
 
-test("the tutor chrome is warmed through the same import its mount makes", () => {
+test("the tutor chrome is warmed through the very import its mount makes", () => {
+  // Not merely the same specifier: an `import()` written inside `dynamic()`
+  // is built into a chunk of its own, so a second `import()` of the same file
+  // warmed a chunk the mount never asked for. One loader, used by both.
   const WRAPPER = withoutComments(src("app/loading-wrapper.tsx"));
-  const mount = WRAPPER.match(/dynamic\(\(\) => import\(("[^"]+")\)/)?.[1];
-  assert.ok(mount, "the tutor chrome is no longer mounted through next/dynamic");
+  assert.equal((WRAPPER.match(/\bimport\("\.\/ai-tutor-chrome"\)/g) ?? []).length, 1, "the tutor chrome is imported from more than one place");
+  assert.match(WRAPPER, /function importTutorChrome\(\) \{\s*return import\("\.\/ai-tutor-chrome"\);\s*\}/);
+  assert.match(WRAPPER, /const AITutorChrome = dynamic\(importTutorChrome, \{ ssr: false \}\);/, "the mount no longer loads through the shared loader");
   const at = WRAPPER.indexOf("export function loadTutorChrome(): void {");
   assert.ok(at > 0, "app/loading-wrapper.tsx no longer exports the loader onboarding warms");
   const body = WRAPPER.slice(at, WRAPPER.indexOf("\n}", at));
   assert.ok(
-    body.includes(`import(${mount}).catch(() => {});`),
-    "the warm imports something other than what the mount imports, so it fetches chunks nobody asks for",
+    body.includes("importTutorChrome().catch(() => {});"),
+    "the warm loads something other than what the mount loads, so it fetches chunks nobody asks for",
   );
   assert.match(ONBOARDING, /import \{ loadTutorChrome \} from "@\/app\/loading-wrapper";/);
 });
