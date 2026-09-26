@@ -15,7 +15,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
+import ts from "typescript";
 
+import { block } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+import { urlWithLangParam } from "../lib/i18n/config";
 import {
   androidIntentUrl,
   checkedHandoffUrl,
@@ -431,15 +435,196 @@ test("another account signed in here is asked, never switched silently", async (
 
 // ── the strip ───────────────────────────────────────────────────────────────
 
-test("a sign-in link never goes to the clipboard", () => {
-  // The copy button copies the address the student is on, which carries no
-  // token; the press's link goes to `leaveFor` and nowhere else.
-  const hint = src("components/BrowserHint.tsx");
-  const copied = [...hint.matchAll(/\bcopyText\(([^)]*)\)/g)].map((m) => m[1]);
+const HINT = withoutComments(src("components/BrowserHint.tsx"));
+
+test("the copy button copies only the address the student is on", () => {
+  // The copy button copies `href`, and `href` is only ever the page's own
+  // address, which carries no token. The press is held below by running it.
+  const copied = [...HINT.matchAll(/\bcopyText\(([^)]*)\)/g)].map((m) => m[1]);
   assert.deepEqual(copied, ["href"]);
-  const hrefs = [...hint.matchAll(/\bsetHref\(([^;]*)\);/g)].map((m) => m[1]);
+  const hrefs = [...HINT.matchAll(/\bsetHref\(([^;]*)\);/g)].map((m) => m[1]);
   assert.deepEqual(hrefs, ["urlWithLangParam(window.location.href, locale)"]);
+  // Nothing in the strip writes the clipboard except through `copyText`.
+  const code = HINT.replace(/^import\b[^;]*;/gm, "");
+  assert.doesNotMatch(code, /\bclipboard\b|\bwriteText\b|\bexecCommand\b|\bClipboardItem\b/);
   // One way to the escape, and it goes through the origin check first.
-  assert.equal(hint.match(/\bleaveFor\(/g)?.length, 1);
-  assert.ok(hint.indexOf("checkedHandoffUrl(") < hint.indexOf("leaveFor("));
+  assert.equal(HINT.match(/\bleaveFor\(/g)?.length, 1);
+  assert.ok(HINT.indexOf("checkedHandoffUrl(") < HINT.indexOf("leaveFor("));
+});
+
+type Call = { name: string; args: unknown[] };
+
+/**
+ * A stand-in that answers anything: every property is another stand-in, every
+ * call and every assignment is written down. `known` holds the few values the
+ * press needs to be real.
+ */
+function recorder(name: string, calls: Call[], known: Record<string, unknown> = {}): unknown {
+  return new Proxy(function () {}, {
+    get(_t, prop) {
+      if (typeof prop === "symbol" || prop === "then") return undefined;
+      if (prop in known) return known[prop];
+      return recorder(`${name}.${prop}`, calls);
+    },
+    set(_t, prop, value) {
+      calls.push({ name: `${name}.${String(prop)} =`, args: [value] });
+      return true;
+    },
+    apply(_t, _this, args) {
+      calls.push({ name, args });
+      return recorder(`${name}()`, calls);
+    },
+  });
+}
+
+/** Whether `value`, or any string inside it, carries the token. */
+function carriesToken(value: unknown, seen = new Set<unknown>()): boolean {
+  if (typeof value === "string") return value.includes(TOKEN);
+  if (!value || typeof value !== "object" || seen.has(value)) return false;
+  seen.add(value);
+  return Object.values(value).some((v) => carriesToken(v, seen));
+}
+
+/** Names the handler takes from outside itself: the component, the module, the page. */
+function freeNames(fn: string): string[] {
+  const file = ts.createSourceFile("press.ts", fn, ts.ScriptTarget.ES2020, true, ts.ScriptKind.TS);
+  const declared = new Set<string>();
+  const used = new Set<string>();
+  const inType = (n: ts.Node): boolean => {
+    for (let p = n.parent; p; p = p.parent) if (ts.isTypeNode(p)) return true;
+    return false;
+  };
+  const visit = (n: ts.Node) => {
+    if ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isFunctionLike(n)) && n.name && ts.isIdentifier(n.name)) {
+      declared.add(n.name.text);
+    }
+    if (ts.isCatchClause(n) && n.variableDeclaration && ts.isIdentifier(n.variableDeclaration.name)) {
+      declared.add(n.variableDeclaration.name.text);
+    }
+    if (ts.isIdentifier(n) && !inType(n)) {
+      const p = n.parent;
+      const isName =
+        (ts.isPropertyAccessExpression(p) && p.name === n) ||
+        (ts.isPropertyAssignment(p) && p.name === n) ||
+        (ts.isVariableDeclaration(p) && p.name === n) ||
+        (ts.isFunctionLike(p) && (p as ts.SignatureDeclaration).name === n);
+      if (!isName) used.add(n.text);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(file);
+  return [...used].filter((name) => !declared.has(name)).sort();
+}
+
+/** The globals the handler may use as themselves. Anything else it reads is a stand-in. */
+const REAL_GLOBALS: Record<string, unknown> = { JSON, undefined, Promise, Object, Array, String, Number, Boolean, Error, URL, URLSearchParams };
+
+/**
+ * BrowserHint's `handOff`, compiled out of its source with the real TypeScript
+ * transpiler, and pressed once against a server that answers `answer`.
+ *
+ * Every name it takes from the component, the module or the page is a
+ * stand-in that records what it was given — `navigator.clipboard`, `document`,
+ * `copyText`, `setHref` and anything a later edit reaches for — except the ones
+ * the press needs to be real: the lib/handoff functions and the answers below.
+ * So a write of the link anywhere is seen however it is spelled.
+ */
+async function press(opts: {
+  kind: "android" | "ios";
+  signedIn?: boolean;
+  answer?: { status: number; url?: unknown } | "throws";
+  appKeepsPage?: boolean;
+}) {
+  const at = HINT.indexOf("async function handOff()");
+  assert.ok(at > 0, "the press's handler moved");
+  const fn = `async function handOff() ${block(HINT, HINT.indexOf("{", at))}`;
+  const calls: Call[] = [];
+  const ua = opts.kind === "android" ? UA.instagramAndroid : UA.instagramIOS;
+  const navigator = recorder("navigator", calls, { userAgent: ua });
+  const location = recorder("window.location", calls, {
+    origin: ORIGIN,
+    pathname: "/pack/abc",
+    search: "",
+    href: `${ORIGIN}/pack/abc`,
+  });
+  const states: string[] = [];
+  const left: string[] = [];
+  const answer = opts.answer ?? { status: 200, url: link() };
+  const given: Record<string, unknown> = {
+    ...REAL_GLOBALS,
+    kind: opts.kind,
+    handoff: "idle",
+    cancelLeave: { current: null },
+    setHandoff: (s: string) => states.push(s),
+    loadAuthHeaders: async () => (opts.signedIn === false ? {} : { Authorization: "Bearer session" }),
+    fetchWithDeadline: async (url: string, init: unknown) => {
+      calls.push({ name: "fetchWithDeadline", args: [url, init] });
+      if (answer === "throws") throw new Error("offline");
+      return {
+        ok: answer.status >= 200 && answer.status < 300,
+        status: answer.status,
+        json: async () => ({ url: answer.url }),
+      };
+    },
+    next: "/pack/abc",
+    reviewDay: "2026-09-28",
+    locale: "en",
+    window: recorder("window", calls, { location, navigator }),
+    navigator,
+    leaveSignal: () => undefined,
+    checkedHandoffUrl,
+    escapeUrl,
+    urlWithLangParam,
+    leaveFor: (target: string, onStuck: () => void) => {
+      left.push(target);
+      if (opts.appKeepsPage) onStuck();
+      return () => {};
+    },
+  };
+  const names = freeNames(fn);
+  const values = names.map((name) => (name in given ? given[name] : recorder(name, calls)));
+  const js = ts.transpileModule(`exports.make = (${names.join(", ")}) => (${fn});`, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const exported: Record<string, unknown> = {};
+  new Function("exports", "module", js)(exported, { exports: exported });
+  const handOff = (exported.make as (...v: unknown[]) => () => Promise<void>)(...values);
+  await handOff();
+  // Anything the press gave the token to, other than the way out.
+  const leaks = calls.filter((c) => carriesToken(c.args)).map((c) => c.name);
+  return { states, left, leaks, calls };
+}
+
+test("a sign-in link never goes to the clipboard, or anywhere but the way out", async () => {
+  const minted = urlWithLangParam(link()!, "en");
+
+  // It goes: once, to the phone's own way out, and the strip goes quiet.
+  const android = await press({ kind: "android" });
+  assert.deepEqual(android.left, [escapeUrl("android", minted, UA.instagramAndroid)]);
+  assert.deepEqual(android.states, ["busy", "idle"]);
+  assert.deepEqual(android.leaks, [], "the press handed the sign-in link to something besides leaveFor");
+
+  // The app keeps the page: the strip says so, and still copies nothing.
+  const kept = await press({ kind: "ios", appKeepsPage: true });
+  assert.deepEqual(kept.left, [escapeUrl("ios", minted, UA.instagramIOS)]);
+  assert.deepEqual(kept.states, ["busy", "idle", "stuck"]);
+  assert.deepEqual(kept.leaks, []);
+
+  // Every way it fails ends on the same sentence, with the link, where there
+  // was one, going nowhere at all.
+  const failures = {
+    "signed out": { kind: "android", signedIn: false },
+    "rate limited": { kind: "android", answer: { status: 429 } },
+    "offline": { kind: "ios", answer: "throws" },
+    "another origin": { kind: "android", answer: { status: 200, url: link()!.replace(ORIGIN, "https://evil.example") } },
+    "another page": { kind: "ios", answer: { status: 200, url: link()!.replace(HANDOFF_PATH, "/dashboard") } },
+  } as const;
+  for (const [why, opts] of Object.entries(failures)) {
+    const out = await press(opts);
+    assert.deepEqual(out.left, [], `${why}: the press left anyway`);
+    assert.deepEqual(out.states, ["busy", "stuck"], `${why}: the strip didn't say the press failed`);
+    assert.deepEqual(out.leaks, [], `${why}: the sign-in link went to ${out.leaks.join(", ")}`);
+  }
+  // Signed out, nothing was asked for.
+  assert.equal((await press({ kind: "android", signedIn: false })).calls.filter((c) => c.name === "fetchWithDeadline").length, 0);
 });
