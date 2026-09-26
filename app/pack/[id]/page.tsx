@@ -457,6 +457,7 @@ function StudyMode({
   modeLabel,
   offer,
   bridge,
+  bridgeAsksTopic,
   nextSteps,
 }: {
   flashcards: Flashcard[];
@@ -489,6 +490,18 @@ function StudyMode({
    * nothing but the next step.
    */
   bridge?: ReactNode;
+  /**
+   * `bridge` is the question — components/TopicStart — and not a button. It
+   * is 104px where the button is 39, on a summary that already fills an 844px
+   * Instagram view, and the return block under it ends on the in-app "Copy
+   * link" that has to stay above the fold (see `inApp` in
+   * components/SessionNextSteps). So while it is drawn the summary gives back
+   * what it can spare: its 48px icon and the 12 under it, and 8 of the 32
+   * above the bridge. The heading, the counts, the buttons and every word
+   * stay. Measured at 320 wide, the tightest summary had no pixel to spare
+   * before the question and has 2 with it.
+   */
+  bridgeAsksTopic?: boolean;
 }) {
   const { t } = useI18n();
   // Snapshot the deck at mount — prevents cards disappearing mid-session
@@ -514,6 +527,9 @@ function StudyMode({
   }, [current]);
 
   const deck = deckProgress(rated, total);
+  // The question is drawn where the bridge is: on a summary with something
+  // rated. See `bridgeAsksTopic`.
+  const asking = !!bridge && bridgeAsksTopic === true && deck.done > 0;
 
   // The history entry that makes the platform Back an Exit — the phone's back
   // button used to go straight past the paused summary below. See
@@ -677,7 +693,7 @@ function StudyMode({
         {showSummary ? (
           /* ── Session summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
-            <Icon name={allDone ? "burst" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
+            {!asking && <Icon name={allDone ? "burst" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />}
             <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
               {allDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}
             </h2>
@@ -754,7 +770,7 @@ function StudyMode({
               )}
             </div>
             {/* The sample's way to their own pack, first — see `bridge`. */}
-            {bridge && deck.done > 0 && <div className="mt-8">{bridge}</div>}
+            {bridge && deck.done > 0 && <div className={asking ? "mt-6" : "mt-8"}>{bridge}</div>}
             {/* Between the buttons and the price: the student has just rated
                 cards, so this is the moment the schedule they made is real and
                 the moment to hand them a way of hearing about it. Only after a
@@ -867,6 +883,7 @@ function RecallMode({
   onExit,
   offer,
   bridge,
+  bridgeAsksTopic,
   nextSteps,
 }: {
   flashcards: Flashcard[];
@@ -894,6 +911,8 @@ function RecallMode({
   offer?: ReactNode;
   /** The sample's way to their own first pack — the study summary's `bridge`. */
   bridge?: ReactNode;
+  /** `bridge` is the question, so the summary makes room — StudyMode's `bridgeAsksTopic`. */
+  bridgeAsksTopic?: boolean;
 }) {
   const { locale, t } = useI18n();
   // Snapshot the deck at mount so index ↔ card_index stays stable for onRate.
@@ -911,6 +930,8 @@ function RecallMode({
   // Answered at all — the same count the summary already gates `nextSteps` and
   // the offer on, and the only thing that makes a paused panel worth drawing.
   const answered = tally.correct + tally.partial + tally.incorrect;
+  // As the study summary's, on the recall summary's own gate for the bridge.
+  const asking = !!bridge && bridgeAsksTopic === true && answered > 0;
 
   // The study overlay's pause, for the same reason and with the same rule: a
   // student who typed five answers from memory and pressed Exit has scheduled
@@ -1087,7 +1108,7 @@ function RecallMode({
         {showSummary ? (
           /* ── Recall summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
-            <Icon name={done ? "brain" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />
+            {!asking && <Icon name={done ? "brain" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />}
             <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
               {done ? t("pack.recallComplete") : t("pack.sessionPaused")}
             </h2>
@@ -1144,7 +1165,7 @@ function RecallMode({
               <button onClick={leave} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
             {/* The sample's way to their own pack, first — see `bridge`. */}
-            {bridge && answered > 0 && <div className="mt-8">{bridge}</div>}
+            {bridge && answered > 0 && <div className={asking ? "mt-6" : "mt-8"}>{bridge}</div>}
             {/* The same block the study summary ends with, in the same place.
                 Only after a session something was marked in: a run the grader
                 sat out end to end rated no cards, so it scheduled none. */}
@@ -2897,17 +2918,20 @@ function PackScreen({ id }: { id: string }) {
    * the read has not answered for, keeps "Create new pack": true of every
    * sampler, first or not, centred by its own row the way the summary's
    * buttons are.
+   *
+   * `summaryAsksTopic` is which of the two it is, named once and handed to the
+   * overlays beside the node: the question is taller than the button, and the
+   * summary makes room for it — see `bridgeAsksTopic` on StudyMode.
    */
-  const summaryBridge = isSample && isOwner ? (
-    ownsOtherPack === false ? (
-      <TopicStart userId={userId} />
-    ) : (
-      <div className="flex justify-center">
-        <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
-          {t("pack.createNewPack")}
-        </Link>
-      </div>
-    )
+  const summaryAsksTopic = isSample && isOwner && ownsOtherPack === false;
+  const summaryBridge = summaryAsksTopic ? (
+    <TopicStart userId={userId} />
+  ) : isSample && isOwner ? (
+    <div className="flex justify-center">
+      <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
+        {t("pack.createNewPack")}
+      </Link>
+    </div>
   ) : null;
 
   /**
@@ -2956,6 +2980,7 @@ function PackScreen({ id }: { id: string }) {
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
+          bridgeAsksTopic={summaryAsksTopic}
         />
       )}
       {recallMode && studyPairs.length > 0 && (
@@ -2966,6 +2991,7 @@ function PackScreen({ id }: { id: string }) {
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
+          bridgeAsksTopic={summaryAsksTopic}
         />
       )}
       {weakSpotsMode && weakSpotsPairs.length > 0 && (
@@ -2978,6 +3004,7 @@ function PackScreen({ id }: { id: string }) {
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
+          bridgeAsksTopic={summaryAsksTopic}
         />
       )}
       {dueMode && duePairs.length > 0 && (
@@ -2990,6 +3017,7 @@ function PackScreen({ id }: { id: string }) {
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
+          bridgeAsksTopic={summaryAsksTopic}
         />
       )}
 

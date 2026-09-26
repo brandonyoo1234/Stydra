@@ -111,11 +111,6 @@ test("the page answers \"is this the sample\" from the link or the row's title",
 });
 
 test("every session summary on the sample ends on the way to their own pack", () => {
-  const bridge = constant("summaryBridge");
-  const head = /^const summaryBridge = isSample && isOwner \? \(([\s\S]*?)\) : null;$/.exec(bridge);
-  assert.ok(head, `summaryBridge is no longer the sample's, and its owner's, alone: ${bridge}`);
-  const [, onSample] = head;
-
   // To a sampler the read below has said owns nothing else, onboarding's
   // question — what are you studying — which components/TopicStart asks and
   // tests/topic-bridge runs. To the rest, the paste box through the same link
@@ -123,11 +118,15 @@ test("every session summary on the sample ends on the way to their own pack", ()
   // sampler. Not `!ownsOtherPack`: that is also a read that failed or hasn't
   // answered, and it would build "my first pack" for a student with a library
   // of their own.
-  const arms = /^\s*ownsOtherPack === false \? \(\s*<TopicStart userId=\{userId\} \/>\s*\) : \(([\s\S]*)\)\s*$/.exec(onSample);
-  assert.ok(arms, `the sample's summary no longer asks the sampler with no pack what they study, or asks without knowing: ${onSample}`);
-  assert.match(arms[1], /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{t\("pack\.createNewPack"\)\}\s*<\/Link>\s*<\/div>\s*$/,
+  assert.equal(constant("summaryAsksTopic"), "const summaryAsksTopic = isSample && isOwner && ownsOtherPack === false;",
+    "the sample's summary no longer asks the sampler with no pack what they study, or asks without knowing");
+  const bridge = constant("summaryBridge");
+  const head = /^const summaryBridge = summaryAsksTopic \? \(\s*<TopicStart userId=\{userId\} \/>\s*\) : isSample && isOwner \? \(([\s\S]*?)\) : null;$/.exec(bridge);
+  assert.ok(head, `summaryBridge is no longer the sample's, and its owner's, alone, or no longer asks the sampler with no pack: ${bridge}`);
+  const [, onSample] = head;
+  assert.match(onSample, /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{t\("pack\.createNewPack"\)\}\s*<\/Link>\s*<\/div>\s*$/,
     "the sample's summary no longer leads everybody else to /upload");
-  assert.doesNotMatch(onSample, /ProOffer|CheckoutLink/, "the sample's summary still sells");
+  assert.doesNotMatch(bridge, /ProOffer|CheckoutLink/, "the sample's summary still sells");
 
   // The sample is decided first. With it second, a free owner — every sampler
   // — would take the price branch and be sold to under the way to their pack.
@@ -144,6 +143,10 @@ test("every session summary on the sample ends on the way to their own pack", ()
   for (const mount of mounts) {
     assert.match(mount, /\boffer=\{summaryOffer\}/, `a session summary decides its own offer: ${mount}`);
     assert.match(mount, /\bbridge=\{summaryBridge\}/, `a session summary on the sample leads nowhere: ${mount}`);
+    // And is told when that is the question, which it makes room for — see
+    // tests/topic-bridge. One left out draws the form under its icon, and
+    // the return block's Copy link goes below the fold again.
+    assert.match(mount, /\bbridgeAsksTopic=\{summaryAsksTopic\}/, `a session summary doesn't know when it asks for a topic: ${mount}`);
   }
   // And nothing else is handed to one. A second `offer=` or `bridge=` built
   // inline is the copy that drifts back to a price on the sample.
@@ -151,6 +154,7 @@ test("every session summary on the sample ends on the way to their own pack", ()
     new Set([...PAGE.matchAll(new RegExp(`\\b${prop}=\\{`, "g"))].map((m) => block(PAGE, m.index + `${prop}=`.length)));
   assert.deepEqual(handed("offer"), new Set(["{summaryOffer}"]));
   assert.deepEqual(handed("bridge"), new Set(["{summaryBridge}"]));
+  assert.deepEqual(handed("bridgeAsksTopic"), new Set(["{summaryAsksTopic}"]));
 });
 
 test("the sample's way to their own pack is the first thing under the buttons, paused or finished", () => {
@@ -168,7 +172,9 @@ test("the sample's way to their own pack is the first thing under the buttons, p
     const at = body.indexOf("{bridge}");
     assert.notEqual(at, -1, `${name}'s summary no longer draws the sample's way to a pack`);
     const gate = guardsAt(body, at)[0];
-    assert.equal(gate.replace(/\s+/g, " ").trim(), `bridge && ${rated} && <div className="mt-8">`,
+    // The wrapper's class is an expression — it gives 8px back while the
+    // question is drawn (tests/topic-bridge) — and the walk steps over it.
+    assert.equal(gate.replace(/\s+/g, " ").trim(), `bridge && ${rated} && <div className=>`,
       `${name} draws the sample's way to a pack behind the wrong gate: ${gate}`);
     assert.doesNotMatch(gate, new RegExp(`\\b${finished}\\b`),
       `${name} hides the sample's way to a pack from the paused panel`);
@@ -177,7 +183,7 @@ test("the sample's way to their own pack is the first thing under the buttons, p
     assert.notEqual(row, -1, `${name}'s summary lost its row of buttons`);
     // Straight after the row closes: its Done is behind it, and nothing but
     // the row's own `</div>` (and a stripped comment) in between.
-    const between = body.slice(row, body.lastIndexOf("{", at - 1));
+    const between = body.slice(row, body.lastIndexOf("{bridge && ", at));
     assert.match(between, /t\("pack\.done/, `${name} draws the way to a pack inside or above its buttons`);
     assert.match(between, /<\/div>(?:\s|\{\s*\})*$/, `${name} draws something between its buttons and the way to a pack`);
     assert.ok(at < body.indexOf("{nextSteps}", row), `${name} draws the return block before the way to a pack`);
@@ -206,7 +212,7 @@ test("the sample's way to their own pack sits centred under the summary's button
   });
 
   // The link's arm: the one after the sampler-with-no-pack's form.
-  const [, onSample] = /^const summaryBridge = isSample && isOwner \? \([\s\S]*?\) : \(([\s\S]*?)\)\s*\) : null;$/.exec(constant("summaryBridge"))!;
+  const [, onSample] = /^const summaryBridge = summaryAsksTopic \? \([\s\S]*?\) : isSample && isOwner \? \(([\s\S]*?)\) : null;$/.exec(constant("summaryBridge"))!;
   const wrap = /^\s*<div className="([^"]*)">\s*<Link /.exec(onSample);
   assert.ok(wrap, "the sample's link no longer brings its own row");
   const mine = wrap[1].split(/\s+/);

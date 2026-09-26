@@ -25,8 +25,8 @@ import { TopicStart, startFromTopic } from "../components/TopicStart";
 import { isSubmitEnter } from "../lib/keyboard";
 import { TOPIC_MAX_CHARS, topicFits } from "../lib/notes-limits";
 import { takePendingTopic } from "../lib/pending-topic";
-import { block, src, tag } from "./source-scan";
-import { withoutComments } from "./strip-comments";
+import { block, blockEnd, guardsAt, src, tag } from "./source-scan";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 
 const USER = "8f14e45f-ceea-467a-9f4d-4e0b3f0a1a11";
 const SUBJECT = "AP Biology: cell respiration";
@@ -95,10 +95,14 @@ function initialiser(source: string, name: string): string {
 
 const t = (key: string) => key;
 const React = { createElement };
+const asksFor = compile(initialiser(PAGE, "summaryAsksTopic"), ["isSample", "isOwner", "ownsOtherPack"]);
+const asks = (isSample: boolean, isOwner: boolean, ownsOtherPack: boolean | null) =>
+  asksFor(isSample, isOwner, ownsOtherPack) as boolean;
 const bridgeFor = compile(initialiser(PAGE, "summaryBridge"),
-  ["isSample", "isOwner", "ownsOtherPack", "userId", "t", "TopicStart", "Link", "React"]);
+  ["summaryAsksTopic", "isSample", "isOwner", "userId", "t", "TopicStart", "Link", "React"]);
 const bridge = (isSample: boolean, isOwner: boolean, ownsOtherPack: boolean | null) =>
-  bridgeFor(isSample, isOwner, ownsOtherPack, USER, t, TopicStart, Link, React) as ReactElement<Record<string, unknown>> | null;
+  bridgeFor(asks(isSample, isOwner, ownsOtherPack), isSample, isOwner, USER, t, TopicStart, Link, React) as
+    ReactElement<Record<string, unknown>> | null;
 
 /** What every sampler got before, and what everyone but the first-timer still gets. */
 function assertTodaysLink(el: ReactElement<Record<string, unknown>> | null, who: string) {
@@ -129,6 +133,18 @@ test("the sampler who owns no other pack is asked what they study; everyone else
     assert.equal(bridge(true, false, ownsOtherPack), null, "a classmate studying a shared sample is asked");
     assert.equal(bridge(false, true, ownsOtherPack), null, "a pack that is not the sample is asked");
   }
+
+  // What the overlays are told alongside, so they make room for the question:
+  // true exactly when the node is the question, for every reader.
+  for (const isSample of [true, false]) {
+    for (const isOwner of [true, false]) {
+      for (const ownsOtherPack of [false, true, null]) {
+        const el = bridge(isSample, isOwner, ownsOtherPack);
+        assert.equal(asks(isSample, isOwner, ownsOtherPack) === true, el !== null && el.type === TopicStart,
+          `summaryAsksTopic and summaryBridge disagree for ${JSON.stringify({ isSample, isOwner, ownsOtherPack })}`);
+      }
+    }
+  }
 });
 
 /** TopicStart as the server draws it, before anything is typed. */
@@ -138,7 +154,7 @@ function drawn(): string {
     createElement(TopicStart, { userId: USER })));
 }
 
-test("the question is onboarding's: a labelled one-line box, a button, and the notes box under them", () => {
+test("the question is onboarding's: a labelled one-line box, a button named for what it does, and the notes box under them", () => {
   const html = drawn();
   const input = /<input [^>]*>/.exec(html)?.[0];
   assert.ok(input, "no box to type the subject in");
@@ -152,17 +168,23 @@ test("the question is onboarding's: a labelled one-line box, a button, and the n
   assert.match(input, /\senterKeyHint="go"/i);
   assert.doesNotMatch(input, /\sautofocus/i, "a phone raises its keyboard over the summary");
 
-  const button = /<button [^>]*>onboarding\.buildFromTopic<\/button>/.exec(html)?.[0];
+  // An arrow beside the box, named by onboarding's words: "Build my first
+  // pack on this" does not fit beside a box at 320 wide — see the fold test.
+  const button = /<button [^>]*>([\s\S]*?)<\/button>/.exec(html);
   assert.ok(button, "no button builds from the subject");
-  assert.match(button, /\stype="button"/);
-  assert.match(button, /\sdisabled=""/, "the button is live before anything is typed");
-  assert.ok(html.indexOf(input) < html.indexOf(button), "the button is above the box");
+  const [open] = /<button [^>]*>/.exec(button[0])!;
+  assert.match(open, /\saria-label="onboarding\.buildFromTopic"/, "the button is not named for what it does");
+  assert.match(open, /\stype="button"/);
+  assert.match(open, /\sdisabled=""/, "the button is live before anything is typed");
+  assert.match(button[1], /^<svg [^>]*aria-hidden="true"[^>]*>/, "the arrow is read out on top of the button's name");
+  assert.doesNotMatch(button[1].replace(/<svg[\s\S]*<\/svg>/, ""), /\S/, "the button draws words its name doesn't say");
+  assert.ok(html.indexOf(input) < html.indexOf(button[0]), "the button is before the box");
 
   const notes = /<a [^>]*>pack\.haveNotesToPaste<\/a>/.exec(html)?.[0];
   assert.ok(notes, "the student with notes has no way to the notes box");
   assert.match(notes, /\shref="\/upload\?draft=try"/, "the notes link goes somewhere else");
   assert.doesNotMatch(notes, /\starget=/, "the notes link opens a new tab");
-  assert.ok(html.indexOf(button) < html.indexOf(notes), "the notes link is above the button");
+  assert.ok(html.indexOf(button[0]) < html.indexOf(notes), "the notes link is above the button");
 });
 
 // ── 2. The press ────────────────────────────────────────────────────────────
@@ -253,5 +275,152 @@ test("the button is disabled for every subject topicFits refuses, and only those
   assert.deepEqual(new Set(cases.map((c) => topicFits(c))), new Set([true, false]));
   for (const refused of ["", "a", "   ", " a ", "x".repeat(TOPIC_MAX_CHARS + 1)]) {
     assert.equal(disabled(topicFits, refused), true, `a live button for ${JSON.stringify(refused.slice(0, 12))}`);
+  }
+});
+
+// ── 4. Room on the summary ──────────────────────────────────────────────────
+
+/**
+ * The question stacked — the label, the box, a full-width button under it, the
+ * notes link — was 166px where the button it replaced was 39. Every sample
+ * summary then scrolled, and the in-app "Copy link" that closes the return
+ * block (components/SessionNextSteps, whose `inApp` comment is the fold fix
+ * this undid) was below an 844px Instagram view in 14 of the 16 measured:
+ * finished and paused, study and recall, en and si, 390 and 320 wide. The
+ * finished recall summary at 320 had no pixel to spare before the question.
+ *
+ * So the question may cost no more than the summary gives back while it is
+ * drawn. No class list says how tall any of this is; this adds it up from the
+ * classes, the way the browser lays them out, with the numbers that are not
+ * classes said here: a text-sm line is 20px, a text-base line 24, and a
+ * `.btn-glow` line 1.2 of text-sm's 14px (app/globals.css).
+ */
+const SM_LINE = 20;
+const BASE_LINE = 24;
+const BTN_LINE = 14 * 1.2;
+const BORDERS = 2;
+
+/** Tailwind's `<prefix>-<n>` in px, or 0; `min-h-11` is 44, `py-2.5` is 10. */
+function spacing(cls: string, prefix: string): number {
+  const m = new RegExp(`(?<![\\w:-])${prefix}-(\\d+(?:\\.\\d+)?)(?![\\w.-])`).exec(cls);
+  return m ? Number(m[1]) * 4 : 0;
+}
+const classOf = (source: string, at: number) => /className="([^"]*)"/.exec(tag(source, at))?.[1] ?? "";
+const words = (cls: string) => cls.split(/\s+/);
+
+/** The body of the page's module-level `function <name>(`. */
+function summaryOf(name: string): string {
+  const at = PAGE.indexOf(`\nfunction ${name}(`);
+  assert.notEqual(at, -1, `${name} is gone from the pack page`);
+  return block(PAGE, PAGE.indexOf(") {\n", at) + 2);
+}
+
+/** How tall TopicStart draws, from its classes. */
+function questionHeight(): number {
+  const inputAt = COMPONENT.indexOf("<input");
+  const buttonAt = COMPONENT.indexOf("<button");
+  const labelAt = COMPONENT.indexOf("<label");
+  const lineAt = COMPONENT.indexOf("<p ", buttonAt);
+  assert.ok(labelAt >= 0 && inputAt > labelAt && buttonAt > inputAt && lineAt > buttonAt, "TopicStart is no longer label, box, button, notes link");
+
+  // One row: the box and the button inside the same `<div>`, which lays them
+  // side by side and does not wrap. Stacked, the button alone is 52px more.
+  const rowAt = COMPONENT.lastIndexOf("<div", inputAt);
+  assert.ok(rowAt > labelAt, "the label is inside the box's row");
+  assert.equal(COMPONENT.lastIndexOf("<div", buttonAt), rowAt, "the button is not in the box's row");
+  assert.doesNotMatch(COMPONENT.slice(rowAt, buttonAt), /<\/div>/, "the box's row closes before the button");
+  const row = words(classOf(COMPONENT, rowAt));
+  assert.ok(row.includes("flex"), `the box and the button are not laid side by side: ${row.join(" ")}`);
+  for (const stacked of ["flex-col", "flex-col-reverse", "flex-wrap", "grid", "block"]) {
+    assert.ok(!row.includes(stacked), `the box's row stacks: ${stacked}`);
+  }
+
+  const input = classOf(COMPONENT, inputAt);
+  const button = classOf(COMPONENT, buttonAt);
+  // The box takes what the button leaves, and can shrink below its
+  // placeholder's width; the button keeps its 44.
+  for (const cls of ["flex-1", "min-w-0", "text-base"]) assert.ok(words(input).includes(cls), `the box lost \`${cls}\``);
+  assert.ok(words(button).includes("shrink-0"), "the button can be squeezed by a long subject");
+  for (const [who, cls] of [["box", input], ["button", button]] as const) {
+    assert.ok(!words(cls).includes("w-full"), `the ${who} wants the whole row`);
+    assert.equal(spacing(cls, "mt"), 0, `the ${who} is pushed down inside its row`);
+  }
+  assert.match(tag(COMPONENT, inputAt), /1px solid/, "the box's border is no longer 1px, so the sums below are wrong");
+  const iconSize = Number(/<Icon [^>]*size=\{(\d+)\}/.exec(COMPONENT.slice(buttonAt))?.[1]);
+  assert.ok(iconSize > 0, "the button's arrow has no size");
+  const inputH = Math.max(spacing(input, "min-h"), 2 * spacing(input, "py") + BASE_LINE + BORDERS);
+  const buttonH = Math.max(spacing(button, "min-h"), 2 * spacing(button, "py") + iconSize + BORDERS);
+  assert.ok(inputH >= 44 && buttonH >= 44, `the box (${inputH}) or the button (${buttonH}) is under 44px`);
+  assert.ok(spacing(button, "min-w") >= 44, "the button is narrower than a thumb");
+
+  const label = classOf(COMPONENT, labelAt);
+  assert.ok(words(label).includes("text-sm") && words(label).includes("block"), `the label is no longer one text-sm line: ${label}`);
+
+  // The notes link's line: text-sm on the line itself, or it is the body's
+  // 24px. And its `.tap-tall` region, which grows up from the link, stops at
+  // the row.
+  const line = classOf(COMPONENT, lineAt);
+  assert.ok(words(line).includes("text-sm"), "the notes line is the body's 24px, not 20");
+  assert.doesNotMatch(line, /\bleading-/, "the notes line's height is no longer text-sm's 20px");
+  const css = withoutCssComments(src("app/globals.css"));
+  const tall = css.indexOf(".tap-tall::after");
+  const reach = -parseFloat(/inset:\s*(-?[\d.]+)px/.exec(css.slice(tall, blockEnd(css, css.indexOf("{", tall))))?.[1] ?? "NaN");
+  assert.match(tag(COMPONENT, COMPONENT.indexOf("<Link", lineAt)), /\btap-tall\b/, "the notes link lost its tall region");
+  assert.ok(reach <= spacing(line, "mt"), `the notes link's region reaches ${reach}px up, into the row ${spacing(line, "mt")}px above it`);
+
+  return SM_LINE + spacing(label, "mb") + Math.max(inputH, buttonH) + spacing(line, "mt") + SM_LINE;
+}
+
+test("the question is one row under its label, and costs the summary no more than it gives back", () => {
+  // What the summary gives back while the question is drawn, in each of the
+  // two summaries that draw it.
+  const gives: number[] = [];
+  for (const [name, rated, icon] of [
+    ["StudyMode", "deck", '<Icon name={allDone ? "burst"'],
+    ["RecallMode", "answered", '<Icon name={done ? "brain"'],
+  ] as const) {
+    const body = summaryOf(name);
+
+    // `asking`: the question is drawn — the bridge, told it is the question,
+    // on a summary with something rated, which is the bridge's own gate.
+    const asking = compile(initialiser(body, "asking"), ["bridge", "bridgeAsksTopic", rated]);
+    const some = rated === "deck" ? { done: 3 } : 3;
+    const none = rated === "deck" ? { done: 0 } : 0;
+    const node = createElement("div");
+    assert.equal(asking(node, true, some), true, `${name} doesn't make room for the question`);
+    assert.equal(asking(node, false, some), false, `${name} makes room for a button`);
+    assert.equal(asking(node, undefined, some), false, `${name} makes room when nobody said it asks`);
+    assert.equal(asking(null, true, some), false, `${name} makes room for a bridge it doesn't draw`);
+    assert.equal(asking(node, true, none), false, `${name} makes room on a summary that draws no bridge`);
+
+    // The icon goes, and only then.
+    const iconAt = body.indexOf(icon);
+    assert.notEqual(iconAt, -1, `${name}'s summary icon is gone, or changed`);
+    assert.equal(guardsAt(body, iconAt)[0]?.replace(/\s+/g, " ").trim(), "!asking &&", `${name} draws its icon over the question`);
+    const iconTag = tag(body, iconAt);
+    const size = Number(/\ssize=\{(\d+)\}/.exec(iconTag)?.[1]);
+    assert.ok(size > 0, `${name}'s icon has no size`);
+    const under = spacing(classOf(body, iconAt), "mb");
+
+    // And 8 of the 32 above the bridge, and only then: every other bridge,
+    // "Create new pack", keeps the summary as it was.
+    const at = body.indexOf("{bridge}");
+    const wrap = tag(body, body.lastIndexOf("<div", at));
+    const cls = /\sclassName=\{/.exec(wrap);
+    assert.ok(cls, `${name}'s bridge wrapper no longer depends on the question: ${wrap}`);
+    const margin = compile(block(wrap, cls.index + cls[0].length - 1).slice(1, -1), ["asking"]);
+    const [on, off] = [margin(true), margin(false)] as string[];
+    assert.equal(spacing(off, "mt"), 32, `${name} moved "Create new pack": ${off}`);
+    assert.ok(spacing(on, "mt") >= 24, `${name} crowds the question against its buttons: ${on}`);
+
+    gives.push(size + under + spacing(off, "mt") - spacing(on, "mt"));
+  }
+
+  // "Create new pack", which the summaries fitted with: btn-glow, py-2.5, text-sm.
+  const todays = 2 * spacing("btn-glow inline-flex px-5 py-2.5 text-sm", "py") + BTN_LINE + BORDERS;
+  const question = questionHeight();
+  for (const room of gives) {
+    assert.ok(question <= todays + room,
+      `the question is ${question}px against the ${Math.round(todays)}px button it replaced, and the summary gives back ${room}`);
   }
 });
