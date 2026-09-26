@@ -31,6 +31,7 @@ import { createClient } from "@supabase/supabase-js";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { startPackLoad, speculate } from "../lib/pack-load";
+import { sharedGetUser, withSharedUser } from "../lib/shared-user";
 import { readPlan } from "../lib/profile";
 import { isReadFailure, isSessionOutage } from "../lib/supabase-errors";
 import { coerceConcepts, coerceSteps, coerceStoredCards } from "../lib/pack-shape";
@@ -206,7 +207,7 @@ const SETTERS = [...new Set(BODY.match(/\bset[A-Z]\w*(?=\()/g) ?? [])];
 
 /** Everything the effect closes over besides its setters, by name. */
 const FREE = [
-  "supabase", "startPackLoad", "readPlan", "isReadFailure", "isSessionOutage",
+  "supabase", "startPackLoad", "withSharedUser", "readPlan", "isReadFailure", "isSessionOutage",
   "coerceSteps", "coerceConcepts", "coerceStoredCards", "toEase", "dayKey",
   "localDateKey", "logStudySession", "readStudyPlan", "fetchMembers", "readInvite",
   "localeFromSearch", "DEFAULT_LOCALE", "packId", "leaveSignal", "window",
@@ -246,7 +247,7 @@ function mount(client: ReturnType<typeof world>["client"], id: number | null = P
   const run: Run = { calls: [], last: {}, logged: [], errors: [], nav: [], cleanup: () => {} };
   const values: Record<string, unknown> = {
     supabase: client,
-    startPackLoad, readPlan, isReadFailure, isSessionOutage,
+    startPackLoad, withSharedUser, readPlan, isReadFailure, isSessionOutage,
     coerceSteps, coerceConcepts, coerceStoredCards, toEase, dayKey, localDateKey,
     logStudySession: (_c: unknown, userId: string) => { run.logged.push(userId); return Promise.resolve(); },
     readStudyPlan: () => null,
@@ -324,6 +325,33 @@ test("a confirmed reader's history is read once, before the pack comes back, and
   assert.equal(run.last.setIsOwner, true);
   assert.equal(run.last.setLoading, false);
   assert.deepEqual(run.logged, [A.id], "the study day is logged once, for the confirmed reader");
+});
+
+test("the tutor chrome asking in the same tick shares the page's getUser instead of sending its own", async () => {
+  // app/loading-wrapper.tsx mounts the tutor chrome on /pack/<id> in the same
+  // commit as the page, and it asks who the reader is too. Two GET
+  // /auth/v1/user, milliseconds apart, were both on the wait for the sample's
+  // first card on Slow 4G. The chrome's own call is here, as it makes it.
+  const w = world({ stored: A, user: A });
+  const run = mount(w.client);
+  const chrome = sharedGetUser(w.client);
+  await w.settle();
+  noCrash(run);
+  assert.equal(requests(w, "auth/user").length, 1, "the page and the tutor chrome each asked the auth server");
+  const { data } = await chrome;
+  assert.equal(data.user?.id, A.id, "the chrome was handed someone other than the page's reader");
+  assert.equal(run.last.setUserId, A.id);
+});
+
+test("a failed getUser is not handed on: the next caller asks the auth server again", async () => {
+  const w = world({ stored: A, user: 500 });
+  const run = mount(w.client);
+  await w.settle();
+  assert.equal(requests(w, "auth/user").length, 1);
+  assert.ok(setTo(run, "setHistoryFailed", true), "an outage stopped the load on the history banner");
+  // The chrome, arriving after the failure landed, gets a fresh question.
+  await sharedGetUser(w.client);
+  assert.equal(requests(w, "auth/user").length, 2, "an outage was remembered instead of retried");
 });
 
 test("a stored session for one account and a confirmed other account gets the confirmed account's rows", async () => {

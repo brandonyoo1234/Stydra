@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "r
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { readPlan, saveExamDate } from "@/lib/profile";
 import { startPackLoad } from "@/lib/pack-load";
+import { withSharedUser } from "@/lib/shared-user";
 import { usePathname } from "next/navigation";
 import { settleNavPrefetch, unsettleNavPrefetch, useNavPrefetch } from "@/lib/nav-prefetch";
 import { PLAN_CARDS, PLAN_CHAT_QUOTA } from "@/lib/plan";
@@ -1750,9 +1751,12 @@ function PackScreen({ id }: { id: string }) {
       // Study button, on every visit to the one screen the product is for. The
       // history reads start on the id the stored session already holds, and
       // are only used once getUser() below confirms that same id; on any other
-      // answer they are dropped. See lib/pack-load.ts.
+      // answer they are dropped. See lib/pack-load.ts. getUser() is the shared
+      // one, because the tutor chrome asks the same question in the same commit
+      // and a second round trip was on the wait for the first card: see
+      // lib/shared-user.ts.
       const early = startPackLoad(
-        supabase,
+        withSharedUser(supabase),
         () => supabase
           .from("packs")
           // user_id is named because ownership is decided from it below. It was

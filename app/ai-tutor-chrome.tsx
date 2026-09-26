@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { packIdFrom } from "@/lib/pack-id";
 import { loadSupabase, loadAuthHeaders } from "@/lib/supabase-lazy";
+import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
 import { Icon } from "@/components/Icon";
 import { useI18n } from "@/app/language-provider";
@@ -349,7 +350,10 @@ function useAITutor() {
     let alive = true;
     async function loadPacks(): Promise<Pack[]> {
       const supabase = await loadSupabase();
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Shared, not asked again: on /pack/<id> the page asks the same question
+      // with the same token in the same commit, and a second round trip was on
+      // the wait for the first card. See lib/shared-user.ts.
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return [];
       // Signed out means no tutor at all, and the gate has already sent them
       // to /auth. A session read that *failed* is the failure #101 was about:
