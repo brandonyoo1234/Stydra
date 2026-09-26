@@ -21,12 +21,12 @@ import { createElement, useState, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import Link from "next/link";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { TopicStart, startFromTopic, startOnce } from "../components/TopicStart";
+import { PRESS_GRACE_MS, TopicStart, startFromTopic, startOnce, watchPress, type PressWatch } from "../components/TopicStart";
 import { holdBridge, useHeldBridge } from "../lib/held-bridge";
 import { isSubmitEnter } from "../lib/keyboard";
 import { TOPIC_MAX_CHARS, topicFits } from "../lib/notes-limits";
 import { takePendingTopic } from "../lib/pending-topic";
-import { block, blockEnd, guardsAt, src, tag } from "./source-scan";
+import { block, blockEnd, closeParen, guardsAt, src, tag } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
 
 const USER = "8f14e45f-ceea-467a-9f4d-4e0b3f0a1a11";
@@ -335,6 +335,206 @@ test("a press that does not leave lets go, so the next one can", () => {
   assert.deepEqual([leaving.current, set], [true, []], "a fresh page load freed a press that is leaving");
   onShow({ persisted: true });
   assert.deepEqual([leaving.current, set], [false, [false]], "Back into the kept page left the press held");
+});
+
+/**
+ * A window a press is watched through, driven by hand: the address, the
+ * traverses (Back and Forward are both a `popstate`), and a clock.
+ */
+function pressWindow(path: string) {
+  const pops = new Set<() => void>();
+  const timers: { fn: () => void; at: number; live: boolean }[] = [];
+  let now = 0;
+  const at = { path };
+  const w = {
+    get path() {
+      return at.path;
+    },
+    set path(to: string) {
+      at.path = to;
+    },
+    watch: {
+      path: () => at.path,
+      onPop: (fn) => {
+        pops.add(fn);
+        return () => void pops.delete(fn);
+      },
+      later: (fn, ms) => {
+        const timer = { fn, at: now + ms, live: true };
+        timers.push(timer);
+        return () => void (timer.live = false);
+      },
+    } satisfies PressWatch,
+    pop: () => [...pops].forEach((fn) => fn()),
+    advance: (ms: number) => {
+      now += ms;
+      for (const timer of timers) {
+        if (timer.live && timer.at <= now) {
+          timer.live = false;
+          timer.fn();
+        }
+      }
+    },
+    listening: () => pops.size + timers.filter((timer) => timer.live).length,
+  };
+  return w;
+}
+
+/**
+ * The component's own press and its own `going` effect, run against `w`: the
+ * `build` it binds to the button, and the effect's body compiled from the
+ * source and re-run, cleanup first, whenever `going` changes — `[going]` is
+ * its dependency list, which is checked here too.
+ */
+function pressScreen(w: ReturnType<typeof pressWindow>) {
+  const at = COMPONENT.search(/useEffect\(\(\) => \{\s*if \(!going\) return;/);
+  assert.ok(at >= 0, "nothing watches a press that went");
+  const call = COMPONENT.slice(at + "useEffect".length, closeParen(COMPONENT, at + "useEffect".length));
+  const open = call.indexOf("{");
+  const body = block(call, open);
+  assert.match(call.slice(open + body.length), /^\s*,\s*\[going\]\s*\)$/, "the watch isn't keyed on `going`");
+  const effect = compile(`() => ${body}`, ["going", "watchPress", "leaving", "setGoing"]);
+
+  const leaving = { current: false };
+  const pushed: string[] = [];
+  let going = false;
+  let cleanup: (() => void) | undefined;
+  const run = () => {
+    cleanup?.();
+    const watched = (release: () => void) => watchPress(release, w.watch);
+    cleanup = (effect(going, watched, leaving, setGoing) as () => (() => void) | undefined)();
+  };
+  function setGoing(v: boolean) {
+    if (v === going) return;
+    going = v;
+    run();
+  }
+  const router = { push: (to: string) => void pushed.push(to) };
+  const build = compile(initialiser(COMPONENT, "build"), ["startOnce", "leaving", "userId", "topic", "router", "setGoing"])(
+    startOnce, leaving, USER, SUBJECT, router, setGoing) as () => void;
+  run();
+  return {
+    build,
+    pushed,
+    leaving,
+    get going() {
+      return going;
+    },
+    unmount: () => cleanup?.(),
+  };
+}
+
+test("a press whose push was dropped by Back or Forward lets go, so the arrow works again", () => {
+  installStorage();
+  const w = pressWindow("/pack/26026");
+  const screen = pressScreen(w);
+
+  screen.build();
+  screen.build();
+  screen.build();
+  assert.deepEqual(screen.pushed, ["/upload?draft=topic"], "a triple press pushed more than once");
+  assert.equal(screen.going, true);
+
+  // Measured on main: after a traverse the press stayed held, the arrow off,
+  // and every later press was refused until the page went.
+  w.advance(PRESS_GRACE_MS - 1);
+  assert.equal(screen.going, true, "the press let go before the grace was up");
+  w.pop();
+  assert.deepEqual([screen.going, screen.leaving.current], [false, false], "a traverse left the press held");
+  assert.equal(w.listening(), 0, "a freed press is still being watched");
+
+  // The next press goes, once, and is watched in its turn.
+  screen.build();
+  screen.build();
+  assert.deepEqual(screen.pushed, ["/upload?draft=topic", "/upload?draft=topic"], "the press after a dropped one didn't go, or went twice");
+  assert.equal(screen.going, true);
+  w.pop();
+  assert.equal(screen.going, false, "the second press was not watched");
+});
+
+test("a push still not gone after the grace lets go on the address it left from, and never on one it reached", () => {
+  installStorage();
+  const w = pressWindow("/pack/26026");
+  const screen = pressScreen(w);
+
+  screen.build();
+  w.advance(PRESS_GRACE_MS);
+  assert.deepEqual([screen.going, screen.leaving.current], [false, false], "a push that stalled held the press for good");
+  assert.equal(w.listening(), 0);
+
+  // Still here after the grace, but the address has moved on: the push landed
+  // and the page is on its way out, so the press stays held.
+  screen.build();
+  assert.equal(screen.pushed.length, 2);
+  w.path = "/upload";
+  w.advance(PRESS_GRACE_MS);
+  assert.deepEqual([screen.going, screen.leaving.current], [true, true], "a push that landed handed the press back");
+  screen.build();
+  assert.equal(screen.pushed.length, 2, "a press went while the last one was landing");
+
+  // The page going is the end of the watch.
+  screen.unmount();
+  assert.equal(w.listening(), 0, "a page that went is still watching its press");
+});
+
+test("watchPress lets go once, never after its cancel, and in a browser listens for popstate on the page's path", () => {
+  const w = pressWindow("/pack/7");
+  let freed = 0;
+  watchPress(() => void freed++, w.watch);
+  w.pop();
+  w.pop();
+  w.advance(PRESS_GRACE_MS);
+  assert.equal(freed, 1, "one press was let go more than once");
+
+  const stop = watchPress(() => void freed++, w.watch);
+  stop();
+  w.pop();
+  w.advance(PRESS_GRACE_MS);
+  assert.equal(freed, 1, "a cancelled watch let go");
+  assert.equal(w.listening(), 0, "a cancelled watch is still listening");
+
+  // The default: the real window's `popstate`, its path, and its clock.
+  const target = new EventTarget();
+  const timers = new Map<number, () => void>();
+  let handle = 0;
+  const location = { pathname: "/pack/7", search: "?study=1" };
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: Object.assign(target, {
+      location,
+      setTimeout: (fn: () => void, ms: number) => {
+        assert.equal(ms, PRESS_GRACE_MS);
+        timers.set(++handle, fn);
+        return handle;
+      },
+      clearTimeout: (h: number) => void timers.delete(h),
+    }),
+  });
+  try {
+    let browserFreed = 0;
+    const cancel = watchPress(() => void browserFreed++);
+    target.dispatchEvent(new Event("pageshow"));
+    target.dispatchEvent(new Event("hashchange"));
+    assert.equal(browserFreed, 0, "something other than a traverse let the press go");
+    target.dispatchEvent(new Event("popstate"));
+    assert.equal(browserFreed, 1, "Back or Forward didn't let the press go");
+    assert.equal(timers.size, 0, "a freed press left its timer running");
+    cancel();
+
+    // The grace reads the path, and only the path: a query the page rewrote
+    // is the same page.
+    watchPress(() => void browserFreed++);
+    location.search = "";
+    [...timers.values()].forEach((fn) => fn());
+    assert.equal(browserFreed, 2, "the grace didn't let a stalled press go");
+
+    watchPress(() => void browserFreed++);
+    location.pathname = "/upload";
+    [...timers.values()].forEach((fn) => fn());
+    assert.equal(browserFreed, 2, "the grace let a press go from a page it had already left");
+  } finally {
+    Reflect.deleteProperty(globalThis, "window");
+  }
 });
 
 test("the question is never a form, so no submission can carry the subject in an address", () => {

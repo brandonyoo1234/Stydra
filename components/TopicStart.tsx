@@ -41,7 +41,8 @@ export function startFromTopic(userId: string | null, topic: string, go: (to: st
  * page, so the next press can try again. `router.push` says nothing when it
  * finishes; a soft navigation that fails becomes a hard one, and the page
  * this was on is gone — unless the browser kept it and Back brings it back,
- * which the component watches for.
+ * which the component watches for, as it does for a soft navigation dropped
+ * with the page still up (`watchPress`).
  */
 export function startOnce(
   held: { current: boolean },
@@ -61,6 +62,80 @@ export function startOnce(
     if (!went) held.current = false;
   }
   return went;
+}
+
+/**
+ * How long a press that went waits for its push to take this page away before
+ * it lets go — the fallback for a navigation that never lands and never says
+ * so. From this box to /upload took about a second on a throttled Slow 4G
+ * connection (954 and 1043 ms), so a press still on its way is not handed
+ * back to be pressed again; short enough that a student with an arrow that
+ * did nothing is not left looking at it for long.
+ */
+export const PRESS_GRACE_MS = 8_000;
+
+/** What a press is watched through, handed in so a test can drive it. */
+export type PressWatch = {
+  /** The address's path now. */
+  path: () => string;
+  /** Calls `fn` on every `popstate` until the returned function is called. */
+  onPop: (fn: () => void) => () => void;
+  /** Calls `fn` once after `ms`, unless the returned function is called first. */
+  later: (fn: () => void, ms: number) => () => void;
+};
+
+const browserWatch: PressWatch = {
+  path: () => window.location.pathname,
+  onPop: (fn) => {
+    window.addEventListener("popstate", fn);
+    return () => window.removeEventListener("popstate", fn);
+  },
+  later: (fn, ms) => {
+    const handle = window.setTimeout(fn, ms);
+    return () => window.clearTimeout(handle);
+  },
+};
+
+/**
+ * Watches a press that went, and calls `release` once, when the push it made
+ * has evidently been dropped with this page still on screen.
+ *
+ * `router.push` says nothing when a soft navigation is abandoned, and Next
+ * abandons one whenever another navigation starts before it lands — Back or
+ * Forward among them. On the sample's summary that is a live case: the
+ * session's Back guard (lib/session-back-guard.ts) leaves an entry with this
+ * same address in the history, so a Forward onto it while /upload is still on
+ * its way keeps the student on this page, with the press held and the arrow
+ * off until they leave. So:
+ *
+ * - **A `popstate`** is a traverse, and a traverse ends whatever push was
+ *   pending. If this page is still here to hear it, the press is over.
+ * - **`PRESS_GRACE_MS` on the address the press left from** covers the rest:
+ *   a navigation that stalled, or was dropped without a traverse. A press
+ *   whose address has moved on is left alone; the page is on its way out.
+ *
+ * Returns a cancel, after which it never calls `release`: the component's
+ * effect cleanup, when the page goes (the push landed) or the press is freed.
+ */
+export function watchPress(release: () => void, watch: PressWatch = browserWatch): () => void {
+  const from = watch.path();
+  let stopPop = () => {};
+  let stopLater = () => {};
+  const stop = () => {
+    stopPop();
+    stopLater();
+  };
+  // Stopped before it lets go, so neither the other trigger nor a second
+  // `popstate` can let the same press go twice.
+  const free = () => {
+    stop();
+    release();
+  };
+  stopPop = watch.onPop(free);
+  stopLater = watch.later(() => {
+    if (watch.path() === from) free();
+  }, PRESS_GRACE_MS);
+  return stop;
 }
 
 /**
@@ -121,6 +196,14 @@ export function TopicStart({ userId }: { userId: string | null }) {
     window.addEventListener("pageshow", back);
     return () => window.removeEventListener("pageshow", back);
   }, []);
+  // A push the router dropped with this page still up — see `watchPress`.
+  useEffect(() => {
+    if (!going) return;
+    return watchPress(() => {
+      leaving.current = false;
+      setGoing(false);
+    });
+  }, [going]);
 
   return (
     <div className="text-left">
