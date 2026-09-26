@@ -68,6 +68,24 @@ export function formatNumber(
   options?: Intl.NumberFormatOptions,
 ): string {
   if (!Number.isFinite(value)) return "";
+  // A small whole count is written the same way in every language we ship, so
+  // it is answered without asking Intl. That is not a shortcut around the
+  // formatter, it is a shortcut around *building* one: the first Intl object a
+  // page constructs pays for the runtime's locale data, and on the landing page
+  // that was `new Intl.NumberFormat("en-US")` for the "40 cards" in the pricing
+  // note — 90–94 ms of a 4×-throttled phone's main thread, inside the render
+  // that hydrates the page, to print two digits.
+  //
+  // Exact, not approximate: below a thousand there is no grouping separator to
+  // place, and all ten locales default to Latin digits (Hindi and Sinhala
+  // included — CLDR's default numbering system for both is `latn`, the native
+  // one is only used when asked for). tests/i18n-first-render.test.ts holds
+  // every locale's Intl output for 0–999 against this, so a locale added with
+  // its own digits fails there rather than printing the wrong ones. Negative
+  // zero is left to Intl, which prints its sign.
+  if (!options && Number.isInteger(value) && value >= 0 && value < 1000 && !Object.is(value, -0)) {
+    return String(value);
+  }
   // Options are half the identity of a formatter, so they belong in the key.
   // One entry per locale would hand every later caller whatever decimals the
   // first one happened to ask for.
@@ -149,6 +167,18 @@ export function pluralCategory(locale: Locale, count: number): Intl.LDMLPluralRu
   // crash — but it would also be a sentence about nothing, and every caller
   // reaches here from a `.length`.
   if (!Number.isFinite(count)) return "other";
+  // English, for a whole count, has two forms and one rule: "one" at 1 and -1,
+  // "other" everywhere else. Answered here for the same reason as the small
+  // numbers in `formatNumber` above — every first render is English, because
+  // the provider hydrates in DEFAULT_LOCALE and only then loads the reader's
+  // dictionary, so a counted sentence on any page was where that page built its
+  // first Intl object. Whole counts only: Intl rounds a fraction to three
+  // places before choosing, so 1.0001 is "one" to it, and that stays its call.
+  // `"en"` by name rather than DEFAULT_LOCALE: the rule is English's, and would
+  // not follow the default anywhere else.
+  if (locale === "en" && Number.isInteger(count)) {
+    return Math.abs(count) === 1 ? "one" : "other";
+  }
   return safely(
     () => get(`p:${locale}`, () => new Intl.PluralRules(bcp47(locale))).select(count),
     () => (count === 1 ? "one" : "other"),
