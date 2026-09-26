@@ -6346,3 +6346,203 @@ pixel.
    of packs per arm, and for C, retrieval that finds the exam topic's own
    section. It is also carried from before: the one-idea rule, the refresh
    429, and the /quiz and SharePackView logos.
+
+## Session 35 — w25, the sign-up form in the first paint, Meta's library after load, a /try tap kept, one font and 122 KB of precache dropped
+
+Gate at `5432561`: tsc 0 · eslint silent · **6016 pass / 0 fail** · build
+84/84 (✓ Compiled in 14.8 s, `○ /auth`). That is 56 more than Session 34's
+5960. All 9 commits landed, cherry-picked in one pass with no conflicts:
+`million/w25-auth` first (4), then `million/w25-pixel-assets` (5). No i18n
+key changed. `tests/generate-notes-body.test.ts` is unchanged and passes.
+
+**Deploy.** `b418e09..5432561` was pushed at about 01:40 UTC on 2026-09-26.
+Vercel built `dpl_aCyMEhbshQVpgKLPoALNW4x9JLAe` (stydra-850cess2h), created
+01:40:19 UTC, Ready with no next/font retry. Live, by curl only:
+`/auth?mode=signup` carries `id="email"` (1), `id="password"`,
+`method="post"` and a submit button; `/`'s head script carries the wait list
+`var D=["/","/try","/auth",…]` without /claim or /onboarding; `/sw.js` has
+`PRECACHE = [OFFLINE_URL]`.
+
+**Every before/after read of w25 starts from about 01:42 UTC on 2026-09-26.**
+
+One loop ran two implementers in worktrees (auth, pixel-assets), each with a
+reviewer and a fix, then one integrator. Evidence is under
+`scratchpad/w25/{auth,pixel-assets,review-auth,review-pixel,fix-auth,integrate}/`
+in session 702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### (a) What shipped, before → after
+
+1. **/auth?mode=signup puts the form in the static HTML** (0cd156b). An
+   inline script picks the form or "Loading…" before paint. It shows the form
+   only to a signed-out sign-up visit with no sign-in finishing in the
+   address. Whatever the visitor types, or submits, before hydration is
+   adopted, and a held submit replays as the signup.
+2. **supabase-js is off /auth's first load** (23b0055). /auth first-load JS
+   went from 321,042 to 262,861 B gzip.
+3. **/terms and /privacy are no longer prefetched from /auth** (73730ea).
+   That removes nine RSC fetches, about 35 KB.
+4. **A new email account goes to onboarding again** (326c1c2, the review fix).
+5. **fbevents.js is requested after `load` plus idle on landing pages**
+   (fdec7c1, 5432561). The stub and the PageView are still queued in the
+   head. Every `track()` loads the library at once, and /upgrade, /claim and
+   /onboarding still request it at once.
+6. **Geist Mono is not preloaded** (c92b907). /auth fetches 2 font files
+   instead of 3.
+7. **A Generate tap on /try before hydration is kept** (536e318). It is
+   replayed once after mount, and only if the notes or the topic are valid.
+8. **The service worker registers after load plus idle, and precaches only
+   /offline** (7a473fa). Before, it also precached 122,349 B of icons.
+
+**Measured on the merged tree.** The harness was the w24 one, copied to
+`scratchpad/w25/integrate/` and run against a local production build on
+:3245. It used an Instagram iOS UA at 390×844, DPR 3 and 4× CPU. Chrome
+started with the kill switch in place. With the pixel, the build used a dummy
+id and Meta's file was served from a local copy on :3265. The before columns
+are w24's `measure-base.json` (3 runs) and `measure-fb.json` (2 runs) from
+the same harness. After is 3 runs each. Figures are medians in ms.
+
+| Slow 4G | main | main + pixel | w25 | w25 + pixel |
+|---|---|---|---|---|
+| /auth email field present | 9,755 | 12,329 | **2,050** | **2,013** |
+| /auth hydrated | 9,756 | 12,330 | 8,428 | 8,400 |
+| /auth TBT / load | 378 / 9,476 | 890 / 12,302 | 383 / 7,928 | 911 / 7,945 |
+| / CTA hydrated | 9,734 | 12,570 | 9,765 | **9,756** |
+| / TBT / load | 524 / 9,684 | 1,132 / 12,516 | 454 / 9,699 | 951 / 9,714 |
+| /try Generate ready with notes | 8,916 | 10,324 | 8,383 | **8,364** |
+| /try TBT / load | 441 / 8,611 | 1,006 / 11,402 | 329 / 8,126 | 855 / 8,122 |
+
+| Fast 4G | main | main + pixel | w25 | w25 + pixel |
+|---|---|---|---|---|
+| /auth email field present | 1,757 | 1,848 | **721** | **661** |
+| /auth hydrated | 1,758 | 1,848 | 1,710 | 1,695 |
+| /auth TBT / load | 284 / 1,310 | 880 / 2,720 | 369 / 1,205 | 916 / 1,200 |
+| / CTA hydrated | 2,156 | 2,838 | 2,070 | 2,037 |
+| / TBT / load | 570 / 1,956 | 1,096 / 2,804 | 454 / 1,646 | 1,004 / 1,573 |
+| /try Generate ready | 1,537 | 1,572 | 1,503 | 1,770 (one slow run) |
+| /try TBT / load | 363 / 1,254 | 948 / 2,618 | 304 / 1,248 | 811 / 1,215 |
+
+- **A paid Instagram visitor on Slow 4G gets the email field at about 2.0 s
+  instead of 12.3 s.** The field is visible at FCP (emailVisible 2,050 /
+  2,015).
+- **With the pixel, every goal is within 0.1 s of no-pixel.** fbevents.js is
+  requested after load, at 10.4 s on / (load 9.7), 8.4 s on /auth and 8.5 s
+  on /try. On main it was requested from the head at about 2.1 s.
+- **TBT with the pixel still roughly doubles**, but the extra is the
+  library's evaluation after the goal, not before it. The harness counts every
+  long task after FCP.
+- /auth's LCP is still the in-app-browser hint drawn at hydration (8.4 s).
+- **The token check held.** A fake supabase-js token was put in localStorage
+  before any page script, on the pixel build at IG UA 390×844. On Slow 4G (430
+  samples) and Fast 4G (203 samples) the email field was **never visible**.
+  The screens went "Loading…" → the retry panel, because the kill switch
+  failed `GET /auth/v1/user`, with `data-auth=in` throughout.
+- The kill switch blocked the following: 30 local POST /api/events per
+  measurement pass; Supabase OPTIONS preflights in the token probe; one
+  Chrome-internal `null/thunk.js` per profile. No request left the machine.
+  All servers and Chromes are stopped.
+
+**Review.** Both reviewers said **NOT SHIPPABLE AS-IS**, each with one
+blocking finding. Both were fixed on the branch and both fixes landed.
+- **auth:** adding `asks` to the session effect made /auth's own `getUser`
+  run after an autoconfirmed signup wrote its session. `router.replace` then
+  sent the new account to /dashboard over the push to /onboarding. That skips
+  the username, the language and `complete_registration`, the event the ad set
+  optimises for, and it happened on every email signup, since production has
+  Confirm email off.
+  - Fix: the hint is read once per visit (`sessionHintAtOpen`) with no
+    storage listener.
+  - The reviewer's probe then lands on /onboarding in every case, including
+    submits before hydration.
+  - `tests/auth-new-account.test.ts` kills 3 mutants. At integration, a
+    fourth, a snapshot that re-reads every call, failed 2 tests.
+- **pixel-assets:** deferring on `/claim` and `/onboarding`, which
+  `router.replace` themselves onto `/pack/<id>`, let the queued PageView
+  replay from `/pack/4242` (2 of 2 runs on Slow 4G). That breaks the "pixel
+  never sees a pack id" rule.
+  - Fix: a separate `PIXEL_WAIT_PATHS` list of landing pages only.
+  - The replay now leaves from /claim at 11.6 s, against the move at
+    13.2–14.8 s.
+  - At integration, the mutant that adds /claim to the wait list failed 2
+    tests.
+
+**Caveats.**
+- **The pixel trade-off.** A visitor who leaves before load plus idle, and
+  before the library arrives, sends **no browser PageView**. On Slow 4G that
+  is about 4.5 s after load on /. **CAPI does not cover it:** there is no
+  server PageView (`lib/capi.ts`), because the head's bare PageView has no
+  event id to deduplicate against.
+  - The conversions are covered: view_content, lead, complete_registration
+    and initiate_checkout each load the library when they fire, and each has
+    a CAPI copy with the same `event_id`.
+  - So Meta may count fewer landing-page views from bounces, but not fewer
+    registrations.
+- /auth TBT is about 150–210 ms higher without the pixel on the
+  implementer's numbers, because hydrating the prerendered form is one
+  ~240 ms task. The field is usable about 7 s sooner.
+- **Sinhala visitors see the English form until hydration** (about 6.5 s on
+  Slow 4G), and React's swap causes a CLS of 0.015. Before, they saw English
+  "Loading…". `?mode=login` still shows "Loading…" until hydration, by design.
+- The Google button does nothing before hydration outside webviews. In
+  webviews the pre-paint CSS hides it.
+- /try's early tap gives no visual feedback until the replay, about 0.4 s
+  after hydration. On the error path it added CLS 0.19 on Slow 4G.
+- Geist Mono now swaps late on `/`'s `.mono` text, and /try's BrowserHint
+  still fetches it after hydration.
+- The measured fbevents.js is a copy from 2026-09-25, and the signals config
+  was never captured (404), as in w24. So the pixel's absolute cost is a lower
+  bound.
+- **Pre-existing, not fixed:** `fbq.disablePushState` is never set, and
+  `pixelMaySee` checks only the pathname. So `/auth?redirect=%2Fpack%2F<id>`
+  already puts an id in `dl`'s query.
+- The head script adds top-level globals `A`, `V`, `D` and `m`.
+- The static form's native submit POSTs to /auth itself, with an empty body
+  (no `name`s), and a capture-phase preventDefault normally stops it.
+
+### (b) Still open
+
+**Owner items** (none done this session)
+
+1. **The Lemon Squeezy prices and descriptions** still say $7.99/$24.99 and
+   "10 packs per month". The site says $19.99/$39.99 and a 70/140 fair-use
+   ceiling. This is OWNER-DO-THIS item 2.
+2. **Item 8c:** set the confirmation button's URL to
+   **`https://stydra.xyz/?upgraded=1`**.
+3. **Anthropic auto-reload and a separate dev key with a spend cap.**
+4. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+5. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+6. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+7. **AD4 → `/try`.**
+8. **GitHub email for failed Actions runs.**
+9. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+10. **New: reconnect the Meta Ads MCP connector in Claude.** It errors "Tool
+    definitions have changed", so ad reads are blocked until the owner
+    reconnects it. That includes checking whether AD4/AD5's landing-page views
+    and registrations moved after 01:42 UTC.
+
+**Next candidates**
+
+1. **Motion off `/`'s critical chunk** (Session 34 speed #5, 54 KB gzip,
+   about 0.9 s): LazyMotion or dynamic islands. `/` is the one landing page
+   whose goal did not move (9.7 s on Slow 4G).
+2. **/auth's LCP:** render BrowserHint statically, keyed on the
+   `data-auth-webview` attribute /auth's inline script already sets. That
+   would move IG visitors' LCP from about 8.4 s to about FCP.
+3. **en.ts in the shared chunk** (28.5 KB gzip, about 0.4 s) and **the first
+   Intl formatter** (94 ms on first render). Also carried: the buffer
+   polyfill (22.6 KB raw) and the logo's `/` prefetch on /auth (4 RSC
+   requests, about 8 KB).
+4. **The pack id in `dl`'s query** on hard loads of `/auth?redirect=…` and
+   `/onboarding?next=…`, and `fbq.disablePushState`, under the same "pixel
+   never sees a pack id" rule.
+5. **The two-question card flaw** from w24's accuracy run: 15–28 per 4 packs
+   in every arm. It is a prompt or validator fix, not a model change.
+6. **Watch from about 01:42 UTC.** Use read-only SQL with hashed ids. Look at
+   the paid `/auth?mode=signup` → signup_submitted → complete_registration
+   rate against the 3/19 since 09-22, and remember that zeros on events
+   outside the live CHECK are artifacts until item 5 runs.
+7. Carried from before: /upgrade's own Terms/Privacy/support links at 44px,
+   the hook's null → free move off home, `lib/input-limits.ts:160`, the
+   one-cancel-label test title, the one-idea rule, the refresh 429, and the
+   /quiz and SharePackView logos.
