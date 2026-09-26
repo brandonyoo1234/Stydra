@@ -25,6 +25,7 @@
  * Every other screen is untouched: a tab that isn't held gets `undefined`,
  * Next's own default, which is the Link it always rendered.
  */
+import { useEffect, useState } from "react";
 import { whenIdle } from "@/lib/route-warm";
 
 /**
@@ -117,4 +118,40 @@ export function holdNavPrefetch(path: string, release: () => void, timers: HoldT
     done = true;
     stop();
   };
+}
+
+/**
+ * What a screen does with the hold over one address, as a pure function so a
+ * test can drive a screen through its whole life without React: on a pack,
+ * start holding and mark the release with `setReleasedFor(pathname)` when it
+ * comes; on anything else, nothing. The function it returns is the effect's
+ * cleanup, for leaving the address — it cancels the hold and forgets the
+ * release, because coming back to this pack later is a new load, and a new
+ * hold. Without the second half, a bar that stays mounted across screens (the
+ * bottom nav does) would come back to a pack it had released once and
+ * prefetch in the middle of the pack's reads.
+ */
+export function trackNavHold(
+  pathname: string,
+  setReleasedFor: (path: string | null) => void,
+  timers?: HoldTimers,
+): (() => void) | undefined {
+  if (!holdsNavPrefetch(pathname)) return undefined;
+  const cancel = holdNavPrefetch(pathname, () => setReleasedFor(pathname), timers);
+  return () => {
+    cancel();
+    setReleasedFor(null);
+  };
+}
+
+/**
+ * The `prefetch` for a Link that is on screen while a pack loads: `false`
+ * until the pack at `pathname` is done and the browser is idle (or
+ * `NAV_HOLD_MAX_MS` has passed), then Next's own default. Off a pack, always
+ * the default. The bottom nav's tabs use it.
+ */
+export function useNavPrefetch(pathname: string): false | undefined {
+  const [releasedFor, setReleasedFor] = useState<string | null>(null);
+  useEffect(() => trackNavHold(pathname, setReleasedFor), [pathname]);
+  return navPrefetch(pathname, releasedFor);
 }

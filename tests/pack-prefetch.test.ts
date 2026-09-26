@@ -13,11 +13,12 @@ import { src, tag, closeParen, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import {
   NAV_HOLD_MAX_MS, holdNavPrefetch, holdsNavPrefetch, navPrefetch,
-  settleNavPrefetch, unsettleNavPrefetch, type HoldTimers,
+  settleNavPrefetch, trackNavHold, unsettleNavPrefetch, type HoldTimers,
 } from "../lib/nav-prefetch";
 
 const PAGE = withoutComments(src("app/pack/[id]/page.tsx"));
 const WRAPPER = withoutComments(src("app/loading-wrapper.tsx"));
+const HOLD = withoutComments(src("lib/nav-prefetch.ts"));
 
 /** Every opening <Link …> tag in `source`, `>` inside braces stepped over. */
 function links(source: string): string[] {
@@ -186,6 +187,96 @@ test("a hold that is cancelled never releases", () => {
   fresh("/pack/1");
 });
 
+/* ------------------------------------------------ a screen, from mount to unmount */
+
+/**
+ * A component running `useNavPrefetch`, the way React runs it: each move to a
+ * new address renders there first, with the state it already had, and only
+ * then runs the old address's cleanup and the new address's effect. `go`
+ * returns the `prefetch` that first render hands the Link, which is the one
+ * Next acts on if the Link is on screen; `prefetch` is the value after that.
+ */
+function screenOn(timers: HoldTimers) {
+  let pathname = "";
+  let releasedFor: string | null = null;
+  let cleanup: (() => void) | undefined;
+  const setReleasedFor = (path: string | null) => { releasedFor = path; };
+  return {
+    go(to: string): false | undefined {
+      pathname = to;
+      const first = navPrefetch(pathname, releasedFor);
+      cleanup?.();
+      cleanup = trackNavHold(to, setReleasedFor, timers);
+      return first;
+    },
+    unmount() {
+      cleanup?.();
+      cleanup = undefined;
+    },
+    get prefetch() {
+      return navPrefetch(pathname, releasedFor);
+    },
+  };
+}
+
+test("a bar that stays mounted holds a pack again every time it comes back to it", () => {
+  // The bottom nav is not remounted from screen to screen. Once it had been
+  // released on a pack, a student who went Home and came back to that pack
+  // had the tabs prefetch in the middle of the pack's reads — unless leaving
+  // took the release back.
+  fresh("/pack/a", "/pack/b");
+  const h = handTimers();
+  const nav = screenOn(h.timers);
+
+  assert.equal(nav.go("/dashboard"), undefined, "Home's tabs were held");
+  assert.equal(nav.go("/pack/a"), false, "a pack's first render prefetched");
+  settleNavPrefetch("/pack/a");
+  assert.equal(nav.prefetch, false, "released on the settle, before idle");
+  h.fireIdle();
+  assert.equal(nav.prefetch, undefined, "the reads ended and the browser idled, and the tabs stayed held");
+
+  // Home, and back. The page's own cleanup takes its settle back as it goes.
+  unsettleNavPrefetch("/pack/a");
+  assert.equal(nav.go("/dashboard"), undefined);
+  assert.equal(nav.go("/pack/a"), false, "came back to a pack released once and prefetched during its reads");
+  assert.equal(nav.prefetch, false);
+  settleNavPrefetch("/pack/a");
+  h.fireIdle();
+  assert.equal(nav.prefetch, undefined, "the second visit was never released");
+
+  // Straight from one pack to another, and back to the first.
+  unsettleNavPrefetch("/pack/a");
+  assert.equal(nav.go("/pack/b"), false, "one pack's release let the next pack's tabs go");
+  assert.equal(nav.go("/pack/a"), false, "a pack left for another came back released");
+  nav.unmount();
+  fresh("/pack/a", "/pack/b");
+});
+
+test("a hold left before it released never releases afterwards", () => {
+  // Leaving has to cancel the hold, not only forget its release: the one left
+  // behind would still fire at NAV_HOLD_MAX_MS and mark the pack released
+  // while the student is somewhere else — and so on arrival next time.
+  fresh("/pack/a");
+  const h = handTimers();
+  const nav = screenOn(h.timers);
+  assert.equal(nav.go("/pack/a"), false);
+  assert.equal(nav.go("/dashboard"), undefined);
+  h.fireLater();
+  h.fireIdle();
+  assert.equal(nav.go("/pack/a"), false, "a hold abandoned on the way out released the pack for the way back");
+  nav.unmount();
+  fresh("/pack/a");
+});
+
+test("off a pack there is no hold to track", () => {
+  const h = handTimers();
+  let set = 0;
+  for (const path of ["/dashboard", "/review", "/quiz/1", "/"]) {
+    assert.equal(trackNavHold(path, () => { set++; }, h.timers), undefined, path);
+  }
+  assert.equal(h.later.length + h.idle.length + set, 0);
+});
+
 /** The body of `BottomNav` in app/loading-wrapper.tsx. */
 function bottomNav(): string {
   const at = WRAPPER.indexOf("function BottomNav(");
@@ -194,13 +285,27 @@ function bottomNav(): string {
   return block(WRAPPER, WRAPPER.indexOf("{", params));
 }
 
+test("useNavPrefetch is trackNavHold run as an effect, and nothing more", () => {
+  // The behaviour is driven above through trackNavHold; this is that the hook
+  // the screens use is that function, keyed on the address, and reads the
+  // result through navPrefetch.
+  const at = HOLD.indexOf("export function useNavPrefetch(");
+  assert.ok(at > 0, "useNavPrefetch was renamed or moved");
+  const body = block(HOLD, HOLD.indexOf("{", closeParen(HOLD, HOLD.indexOf("(", at))));
+  assert.equal(
+    body.replace(/\s+/g, " "),
+    "{ const [releasedFor, setReleasedFor] = useState<string | null>(null); "
+      + "useEffect(() => trackNavHold(pathname, setReleasedFor), [pathname]); "
+      + "return navPrefetch(pathname, releasedFor); }",
+  );
+});
+
 test("the bottom nav's tabs take their prefetch from the hold", () => {
   const body = bottomNav();
   const tabs = links(body);
   assert.equal(tabs.length, 1, `the tabs are no longer one mapped Link:\n${tabs.join("\n")}`);
   assert.match(tabs[0], /\bprefetch=\{prefetch\}/, tabs[0]);
-  assert.match(body, /const prefetch = navPrefetch\(pathname, releasedFor\);/);
-  assert.match(body, /holdNavPrefetch\(pathname, \(\) => setReleasedFor\(pathname\)\)/);
+  assert.match(body, /const prefetch = useNavPrefetch\(pathname\);/);
   // And the hold is the only thing that decides it: nothing else in the file
   // turns a tab's prefetch off or on.
   assert.equal(links(WRAPPER).filter((l) => /\bprefetch=/.test(l)).length, 1);

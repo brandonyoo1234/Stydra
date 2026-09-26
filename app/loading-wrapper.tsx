@@ -18,7 +18,7 @@ import { trackReturnVisit } from "@/lib/return-visit";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { needsSession } from "@/lib/protected-routes";
 import PackNotYours from "@/components/PackNotYours";
-import { holdNavPrefetch, holdsNavPrefetch, navPrefetch } from "@/lib/nav-prefetch";
+import { useNavPrefetch } from "@/lib/nav-prefetch";
 import { signInHref } from "@/lib/safe-path";
 import { railReserve, clearOfRail } from "@/lib/tutor-rail";
 import { ownsScreen } from "@/lib/owns-screen";
@@ -173,17 +173,10 @@ function BottomNav({
   // On a pack the tabs hold their prefetch until the pack's reads are done and
   // the browser is idle, so their routes don't go out alongside those reads.
   // Every other screen renders the Link it always did. See lib/nav-prefetch.ts.
-  const [releasedFor, setReleasedFor] = useState<string | null>(null);
-  useEffect(() => {
-    if (!holdsNavPrefetch(pathname)) return;
-    const cancel = holdNavPrefetch(pathname, () => setReleasedFor(pathname));
-    return () => {
-      cancel();
-      // Coming back to this pack later is a new load, and a new hold.
-      setReleasedFor(null);
-    };
-  }, [pathname]);
-  const prefetch = navPrefetch(pathname, releasedFor);
+  // The bar stays mounted from screen to screen, so leaving a pack has to take
+  // its release back; useNavPrefetch does, and tests/pack-prefetch.test.ts
+  // drives it through that.
+  const prefetch = useNavPrefetch(pathname);
   // Not signed in, and not on the landing page or the two flows that own the
   // whole screen. app/loading-wrapper.tsx's content wrapper asks the same
   // question to decide whether to reserve the room this bar needs.
