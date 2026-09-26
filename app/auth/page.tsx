@@ -39,6 +39,7 @@ import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { BrowserHint } from "@/components/BrowserHint";
 import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
+import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
 import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
 
@@ -131,8 +132,13 @@ function AuthChrome({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
       <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
-        {/* The mark is 40px, so the link is too. `.tap` makes it 52. */}
-        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
+        {/* The mark is 40px, so the link is too. `.tap` makes it 52.
+            Not prefetched: it is in view from the first paint, and a Link in
+            view fetches its page — four requests for / and two chunks, 65 KB,
+            on the connection the sign-up is about to need, for a page a
+            visitor who came here to sign up rarely goes back to. A tap still
+            navigates. */}
+        <Link href="/" prefetch={false} className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
@@ -312,6 +318,11 @@ function AuthForm() {
    */
   const [hintAtOpen] = useState(() => sessionHintAtOpen());
   const hint = useSyncExternalStore(unsubscribed, hintAtOpen, () => null);
+  // The mark `hintPrepaintScript` leaves on <html> describes the visit that
+  // loaded this document, so it goes when the page does: a later client-side
+  // visit here, with its own `redirect` or a pack stashed since, is not the
+  // visit it was written for (lib/webview-prepaint.ts).
+  useEffect(() => () => document.documentElement.removeAttribute(HINT_CLEAR_ATTR), []);
   // What the server check has said. Only consulted when the hint asks it.
   const [checked, setSessionState] = useState<AuthScreenState>("checking");
   const sessionState = authScreen(hint, query !== null, checked);
@@ -705,6 +716,9 @@ function AuthForm() {
             inserts later never runs, and it has done its work by then. */}
         <style dangerouslySetInnerHTML={{ __html: PREPAINT_CSS }} />
         {hint === null && <script dangerouslySetInnerHTML={{ __html: prepaintScript() }} />}
+        {/* And the one that lets the HTML's copy of the browser line show
+            (see `prepaint` at the bottom), on the same terms. */}
+        {hint === null && <script dangerouslySetInnerHTML={{ __html: hintPrepaintScript() }} />}
         <Suspense fallback={null}>
           <AuthQuery onRead={setQuery} />
         </Suspense>
@@ -960,8 +974,13 @@ function AuthForm() {
 
             Still not `!midClaim` alone: see `holdsStash` above — the hint is
             wrong for anyone whose pack is in this browser's storage, however
-            they got here, because leaving now would leave the pack behind. */}
-        {!midClaim && !holdsStash && <BrowserHint variant="line" />}
+            they got here, because leaving now would leave the pack behind.
+
+            `prepaint` puts it in the HTML, for Instagram's browser to show
+            with the form rather than six seconds after it, when hydration
+            used to draw it as the page's last and largest paint. Only where
+            the HTML can already tell it applies: lib/webview-prepaint.ts. */}
+        {!midClaim && !holdsStash && <BrowserHint variant="line" prepaint />}
           </div>
         ) : sessionState === "failed" ? (
           <div className="panel mt-12 p-6 sm:p-8">

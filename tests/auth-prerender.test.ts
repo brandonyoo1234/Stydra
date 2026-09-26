@@ -29,6 +29,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createElement, type ComponentType } from "react";
 import { renderToString } from "react-dom/server";
 import { FORM_ID, PREPAINT_CSS, prepaintScript } from "../lib/auth-prepaint";
+import { HINT_PREPAINT_ATTR, HINT_PREPAINT_CSS, hintPrepaintScript } from "../lib/webview-prepaint";
 
 async function prerenderAuth(): Promise<string> {
   delete process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -136,4 +137,22 @@ test("the Google button is the form's previous sibling, which the webview rule r
   // `[data-auth-google]+form` gives the form the margin it will have once
   // the button is gone; a wrapper between them makes that rule match nothing.
   assert.match(markup, /<div data-auth-google=""><button type="button"[\s\S]*?<\/div><\/div><\/div><form id="auth-form"/);
+});
+
+test("the open-in-your-browser line is in the HTML, marked, hidden by its own rule, after the script that clears it", async () => {
+  const markup = await html;
+  // lib/webview-prepaint.ts: drawn by the HTML so Instagram's browser shows it
+  // with the form, instead of hydration drawing it as the last, largest paint.
+  const strip = /<div role="region" aria-label="growth\.webview\.heading" class="[^"]*" data-webview-prepaint="">/.exec(markup);
+  assert.ok(strip, "the line is not in the static HTML, or is not marked as the HTML's copy");
+  const at = strip.index;
+  outsideClientRendering(markup, strip[0]);
+  assert.ok(at > markup.indexOf('<div data-auth-prepaint="form">'), "the line is outside the form's wrapper, so a token holder would see it");
+  assert.ok(markup.startsWith(`<style>${HINT_PREPAINT_CSS}</style>`, at + strip[0].length), "the rule that hides it is not its first child");
+  assert.match(markup.slice(at, at + 2000), /growth\.webview\.short/, "the HTML's copy is not the line's sentence");
+  const script = markup.indexOf(`<script>${hintPrepaintScript()}</script>`);
+  assert.notEqual(script, -1, "the script that clears the line is missing or changed on its way into the HTML");
+  assert.ok(script < at, "the line would be parsed before the script that decides whether it shows");
+  const count = (s: string) => s.split(HINT_PREPAINT_ATTR).length - 1;
+  assert.equal(count(markup), 1 + count(HINT_PREPAINT_CSS), "the mark is on something besides the strip and its rule");
 });

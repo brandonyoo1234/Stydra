@@ -14,6 +14,7 @@ import {
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { urlWithLangParam } from "@/lib/i18n/config";
+import { HINT_PREPAINT_ATTR, HINT_PREPAINT_CSS } from "@/lib/webview-prepaint";
 
 /**
  * "Open this in your browser", shown only inside Instagram's and Facebook's
@@ -98,6 +99,7 @@ export function BrowserHint({
   variant = "full",
   embedded = false,
   compact = false,
+  prepaint = false,
 }: {
   variant?: BrowserHintVariant;
   /**
@@ -124,12 +126,24 @@ export function BrowserHint({
    * ignored.
    */
   compact?: boolean;
+  /**
+   * Put the strip in the HTML, hidden, for a stylesheet to show before React
+   * can decide — lib/webview-prepaint.ts has why and when. The server render
+   * and the hydration pass draw it, marked; once the effect below has run the
+   * guard decides as it always did, and a strip it keeps is the same element
+   * with the mark taken off. For a page that sets the attributes that
+   * stylesheet reads, which today is /auth.
+   */
+  prepaint?: boolean;
 } = {}) {
   const { t, locale } = useI18n();
   const inApp = useInAppBrowser();
   const [dismissed, setDismissed] = useState(false);
   const [copied, setCopied] = useState<CopyState>("idle");
   const [href, setHref] = useState("");
+  // False until the effect below has run: the server render and the hydration
+  // pass, which is the only time a prepainted strip draws before the guard.
+  const [settled, setSettled] = useState(false);
   const copyTimer = useRef<number | null>(null);
 
   // The signed-in strip keeps its own dismissal — `lib/webview.ts` says why.
@@ -152,12 +166,21 @@ export function BrowserHint({
     // Sinhala reader who did what the strip asked landed on an English login
     // page in a browser whose localStorage had never heard of them.
     setHref(urlWithLangParam(window.location.href, locale));
+    // In the same batch as `useInAppBrowser`'s answer, so a prepainted strip
+    // goes straight from the HTML's copy to the guard's verdict, with no
+    // render between where it is neither.
+    setSettled(true);
     // `locale` in the deps and not just on mount: the provider restores the
     // reader's language *after* the first render, so a link built once at mount
     // is a link that says `lang=en` to everyone.
   }, [locale, ownDismissal]);
 
-  if (!inApp || dismissed) return null;
+  // The HTML's copy, while nothing on the client has run: hidden unless the
+  // page's stylesheet shows it (see `prepaint`), and otherwise the strip below.
+  const early = prepaint && !settled;
+  if (!early) {
+    if (!inApp || dismissed) return null;
+  }
 
   // One sentence and one button when the strip is not what the page is for;
   // the whole panel otherwise. The heading is still the region's accessible
@@ -206,7 +229,11 @@ export function BrowserHint({
       // things without boxing them.
       className={embedded ? "mt-3 pt-3" : `panel mx-auto ${detailed ? "mb-4" : "mt-8"} max-w-3xl px-4 py-3`}
       style={embedded ? { borderTop: `1px solid ${S.border}` } : undefined}
+      {...(early ? { [HINT_PREPAINT_ATTR]: "" } : {})}
     >
+      {/* Inside the strip, so the rule that hides it can't be missing
+          wherever it is drawn, and leaves with the mark. */}
+      {early && <style dangerouslySetInnerHTML={{ __html: HINT_PREPAINT_CSS }} />}
       {brief ? (
         <>
           {/* The sentence, the way back, and the way out of it — no heading
