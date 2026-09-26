@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
@@ -29,6 +29,38 @@ export function startFromTopic(userId: string | null, topic: string, go: (to: st
   if (!topicFits(topic)) return;
   const waiting = savePendingTopic(userId, topic);
   go(waiting ? "/upload?draft=topic" : "/upload");
+}
+
+/**
+ * `startFromTopic`, once. True when it left for /upload, and from then on
+ * every later press is refused: a double tap, or Enter and a tap together, was
+ * two stashes and two pushes, and /upload opened twice on the history stack.
+ *
+ * Held only by a press that went. A subject the route refuses goes nowhere and
+ * holds nothing, and a push that throws lets go before the throw reaches the
+ * page, so the next press can try again. `router.push` says nothing when it
+ * finishes; a soft navigation that fails becomes a hard one, and the page
+ * this was on is gone — unless the browser kept it and Back brings it back,
+ * which the component watches for.
+ */
+export function startOnce(
+  held: { current: boolean },
+  userId: string | null,
+  topic: string,
+  go: (to: string) => void,
+): boolean {
+  if (held.current) return false;
+  held.current = true;
+  let went = false;
+  try {
+    startFromTopic(userId, topic, (to) => {
+      go(to);
+      went = true;
+    });
+  } finally {
+    if (!went) held.current = false;
+  }
+  return went;
 }
 
 /**
@@ -72,7 +104,23 @@ export function TopicStart({ userId }: { userId: string | null }) {
   const { t } = useI18n();
   const router = useRouter();
   const [topic, setTopic] = useState("");
-  const build = () => startFromTopic(userId, topic, (to) => router.push(to));
+  // One press leaves — see `startOnce` — and the button says so while it does.
+  const leaving = useRef(false);
+  const [going, setGoing] = useState(false);
+  const build = () => {
+    if (startOnce(leaving, userId, topic, (to) => router.push(to))) setGoing(true);
+  };
+  // Back to this page as the browser kept it, after the push became a full
+  // navigation: the press that left is over, so the next one may go.
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      leaving.current = false;
+      setGoing(false);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   return (
     <div className="text-left">
@@ -100,7 +148,7 @@ export function TopicStart({ userId }: { userId: string | null }) {
         <button
           type="button"
           onClick={build}
-          disabled={!topicFits(topic)}
+          disabled={going || !topicFits(topic)}
           aria-label={t("onboarding.buildFromTopic")}
           className="btn-glow inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-3 disabled:opacity-50">
           <Icon name="arrowRight" size={18} weight={2} />

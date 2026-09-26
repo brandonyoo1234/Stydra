@@ -21,7 +21,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import Link from "next/link";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { TopicStart, startFromTopic } from "../components/TopicStart";
+import { TopicStart, startFromTopic, startOnce } from "../components/TopicStart";
 import { isSubmitEnter } from "../lib/keyboard";
 import { TOPIC_MAX_CHARS, topicFits } from "../lib/notes-limits";
 import { takePendingTopic } from "../lib/pending-topic";
@@ -231,8 +231,8 @@ test("the button and Enter both run the component's press, which is startFromTop
   installStorage();
   const pushed: string[] = [];
   const router = { push: (to: string) => void pushed.push(to) };
-  const build = compile(initialiser(COMPONENT, "build"), ["startFromTopic", "userId", "topic", "router"])(
-    startFromTopic, USER, SUBJECT, router) as () => void;
+  const build = compile(initialiser(COMPONENT, "build"), ["startOnce", "leaving", "userId", "topic", "router", "setGoing"])(
+    startOnce, { current: false }, USER, SUBJECT, router, () => {}) as () => void;
   build();
   assert.deepEqual(pushed, ["/upload?draft=topic"]);
   assert.equal(takePendingTopic(USER), SUBJECT, "the press stashed something other than what was typed");
@@ -265,17 +265,92 @@ test("the button and Enter both run the component's press, which is startFromTop
 
 // ── 3. The button waits for a subject the route will take ────────────────────
 
-test("the button is disabled for every subject topicFits refuses, and only those", () => {
-  const disabled = compile(attribute("button", "disabled"), ["topicFits", "topic"]);
+test("the button is disabled for every subject topicFits refuses, and only those, until a press leaves", () => {
+  const disabled = compile(attribute("button", "disabled"), ["going", "topicFits", "topic"]);
   const cases = ["", "a", "   ", " a ", "x".repeat(TOPIC_MAX_CHARS + 1), "ab", " ab ", SUBJECT, "x".repeat(TOPIC_MAX_CHARS)];
   for (const topic of cases) {
-    assert.equal(disabled(topicFits, topic), !topicFits(topic), `${JSON.stringify(topic.slice(0, 12))} (${topic.length})`);
+    assert.equal(disabled(false, topicFits, topic), !topicFits(topic), `${JSON.stringify(topic.slice(0, 12))} (${topic.length})`);
+    assert.equal(disabled(true, topicFits, topic), true, `a live button while the press is leaving, for ${JSON.stringify(topic.slice(0, 12))}`);
   }
   // And the table above covers both answers, or it proves nothing.
   assert.deepEqual(new Set(cases.map((c) => topicFits(c))), new Set([true, false]));
   for (const refused of ["", "a", "   ", " a ", "x".repeat(TOPIC_MAX_CHARS + 1)]) {
-    assert.equal(disabled(topicFits, refused), true, `a live button for ${JSON.stringify(refused.slice(0, 12))}`);
+    assert.equal(disabled(false, topicFits, refused), true, `a live button for ${JSON.stringify(refused.slice(0, 12))}`);
   }
+});
+
+// ── 3b. One press leaves ────────────────────────────────────────────────────
+
+test("a double tap stashes once and pushes once, and the button stays off after the press that left", () => {
+  const storage = installStorage();
+  let stashes = 0;
+  const setItem = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = (k: string, v: string) => (stashes++, setItem(k, v));
+  const pushed: string[] = [];
+  const going: boolean[] = [];
+  const router = { push: (to: string) => void pushed.push(to) };
+  const build = compile(initialiser(COMPONENT, "build"), ["startOnce", "leaving", "userId", "topic", "router", "setGoing"])(
+    startOnce, { current: false }, USER, SUBJECT, router, (v: boolean) => void going.push(v)) as () => void;
+  // Measured on main: `build(); build()` was two stashes and
+  // ["/upload?draft=topic", "/upload?draft=topic"].
+  build();
+  build();
+  build();
+  assert.deepEqual(pushed, ["/upload?draft=topic"], "a double tap opened /upload twice");
+  assert.equal(stashes, 1, "a double tap stashed the subject twice");
+  assert.deepEqual(going, [true], "the button did not go off with the press that left");
+  assert.equal(storage.store.size, 1);
+});
+
+test("a press that does not leave lets go, so the next one can", () => {
+  const storage = installStorage();
+  const held = { current: false };
+
+  // A subject the route refuses goes nowhere, and holds nothing.
+  assert.equal(startOnce(held, USER, "a", () => assert.fail("a refused subject left")), false);
+  assert.equal(held.current, false, "a refused subject held the press");
+
+  // A push that throws: the throw reaches the page, and the press is free.
+  assert.throws(() => startOnce(held, USER, SUBJECT, () => { throw new Error("push failed"); }), /push failed/);
+  assert.equal(held.current, false, "a push that threw left the button dead");
+
+  // A stash the browser refuses still goes, to plain /upload, and holds.
+  storage.fail(true);
+  const pushed: string[] = [];
+  assert.equal(startOnce(held, USER, SUBJECT, (to) => void pushed.push(to)), true);
+  assert.equal(startOnce(held, USER, SUBJECT, (to) => void pushed.push(to)), false);
+  assert.deepEqual(pushed, ["/upload"], "a refused stash went nowhere, or went twice");
+  storage.fail(false);
+
+  // Back to the page as the browser kept it frees the press, and nothing else does.
+  const effect = COMPONENT.slice(COMPONENT.indexOf("useEffect("), COMPONENT.indexOf("return (\n"));
+  assert.match(effect, /addEventListener\("pageshow", back\)/, "Back into a kept page leaves the button off for good");
+  assert.match(effect, /removeEventListener\("pageshow", back\)/);
+  const back = compile(initialiser(effect, "back"), ["leaving", "setGoing"]);
+  const leaving = { current: true };
+  const set: boolean[] = [];
+  const onShow = back(leaving, (v: boolean) => void set.push(v)) as (e: { persisted: boolean }) => void;
+  onShow({ persisted: false });
+  assert.deepEqual([leaving.current, set], [true, []], "a fresh page load freed a press that is leaving");
+  onShow({ persisted: true });
+  assert.deepEqual([leaving.current, set], [false, [false]], "Back into the kept page left the press held");
+});
+
+test("the question is never a form, so no submission can carry the subject in an address", () => {
+  // A GET form puts every named field in the query string, and Enter in a
+  // text box submits the form around it without a button being pressed — to
+  // /pack/<id>?topic=…, which funnel_events.path keeps. So: no form in the
+  // component or around it, and no name on the box for one to submit.
+  const html = drawn();
+  assert.doesNotMatch(html, /<form[\s>]/i, "TopicStart draws a form");
+  const input = /<input [^>]*>/.exec(html)?.[0] ?? "";
+  assert.doesNotMatch(input, /\s(?:name|form)=/i, `the box carries a name or a form for a submission to send: ${input}`);
+  const button = /<button [^>]*>/.exec(html)?.[0] ?? "";
+  assert.doesNotMatch(button, /\s(?:form|formAction|formMethod|formTarget)=|\stype="submit"/i, `the button submits: ${button}`);
+  assert.doesNotMatch(COMPONENT, /<form\b|\bformAction=|\bformMethod=/, "TopicStart's source can submit");
+  assert.doesNotMatch(tag(COMPONENT, COMPONENT.indexOf("<input")), /\s(?:name|form)=/, "the box has a name to be submitted by");
+  // Every summary it is drawn on is inside the pack page.
+  assert.doesNotMatch(PAGE, /<form\b/, "the pack page draws a form, and the question can sit inside it");
 });
 
 // ── 4. Room on the summary ──────────────────────────────────────────────────
