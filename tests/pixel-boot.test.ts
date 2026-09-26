@@ -584,6 +584,28 @@ const CLEAN: [string, Address][] = [
   ["/", {}],
 ];
 
+/**
+ * A sign-in as Supabase's implicit flow hands it back: the session's tokens in
+ * the fragment of the page it redirects to, which is /onboarding, a PageView
+ * page. None of it is an id, so no route prefix finds it.
+ */
+const TOKENS =
+  "#access_token=eyJhbGciOiJIUzI1NiJ9.w26.fake&expires_at=1790000000&expires_in=3600" +
+  "&provider_token=ya29.w26fake&refresh_token=w26refresh&token_type=bearer&type=signup";
+
+/** Funnel pages reached with a fragment that is a list of parameters. */
+const TOKENED: [string, Address][] = [
+  ["/onboarding", { hash: TOKENS }],
+  ["/onboarding", { search: "?next=%2Fupload", hash: TOKENS }],
+  ["/auth", { search: "?mode=signup", hash: "#refresh_token=w26refresh" }],
+  ["/", { hash: "#type=recovery&access_token=w26" }],
+  // A failed sign-in comes back the same way, and goes with the rest.
+  ["/onboarding", { hash: "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid" }],
+  // Encoded, once and twice, which a reader of the raw string would miss.
+  ["/auth", { hash: "#access_token%3Dw26" }],
+  ["/auth", { hash: "#access_token%253Dw26" }],
+];
+
 const pageViewsAt = (path: string, at: Address) =>
   runScript(path, "", at).calls.filter((c) => c[0] === "track" && c[1] === "PageView").length;
 
@@ -624,11 +646,47 @@ test("pixelMaySeeQuery refuses an id after the path, and nothing else", () => {
   assert.equal(pixelMaySeeQuery(""), true, "an address with nothing after the path was refused");
 });
 
+test("a funnel page reached with a sign-in's tokens in its fragment reports no view", () => {
+  // Measured on main with Meta's own fbevents.js against a local build: the
+  // view /onboarding queued went to facebook.com as
+  // `dl=/onboarding#access_token=…&provider_token=…&refresh_token=…`.
+  for (const [path, at] of TOKENED) {
+    assert.equal(pageViewsAt(path, at), 0,
+      `${spelled(path, at)} queued a PageView, which sends that fragment to facebook.com as dl`);
+    assert.equal(pixelMaySeeQuery((at.search ?? "") + (at.hash ?? "")), false, `${spelled(path, at)} passed`);
+  }
+  // An anchor is not a list of parameters.
+  assert.equal(pageViewsAt("/", { hash: "#how-it-works" }), 1);
+  assert.equal(pixelMaySeeQuery("#faq"), true);
+  // And a `%23` in the query is a character of a value, not a fragment: only
+  // what follows the first raw `#` is one.
+  assert.equal(pixelMaySeeQuery("?redirect=%2Fupload%23top%3D1"), true);
+  assert.equal(pageViewsAt("/auth", { search: "?redirect=%2Fupload%23top%3D1" }), 1);
+});
+
+test("a conversion made while the tokens are still in the address never reaches the pixel", () => {
+  const cases: [string, Address, "complete_registration" | "lead"][] = [
+    ["/onboarding", { hash: TOKENS }, "complete_registration"],
+    ["/auth", { search: "?mode=signup", hash: "#refresh_token=w26refresh" }, "lead"],
+  ];
+  for (const [path, at, event] of cases) {
+    const page = hydrated(path, "", at);
+    try {
+      const id = configured(() => track(event));
+      assert.match(id, /\S/, `${spelled(path, at)}: track returned no event id`);
+      const pixel = page.queued().filter((c) => c[0] === "track" || c[0] === "trackSingle");
+      assert.deepEqual(pixel, [], `${spelled(path, at)} handed the pixel an event, and with it the tokens`);
+    } finally {
+      page.restore();
+    }
+  }
+});
+
 test("the head script and pixelMaySeeQuery give one answer for every address", () => {
   // The script carries the rule in ES5 and the module in TypeScript; this is
   // what keeps the two transcriptions from drifting. /auth is on the PageView
   // list, so its view is exactly the script's answer.
-  const battery = [...DIRTY, ...CLEAN].map(([, at]) => at).concat([
+  const battery = [...DIRTY, ...CLEAN, ...TOKENED].map(([, at]) => at).concat([
     { search: "?redirect=%2fpack%2f12" },
     { search: "?redirect=%2Fpack" },
     { search: "?redirect=%2Fpacks%2F12" },
@@ -637,6 +695,9 @@ test("the head script and pixelMaySeeQuery give one answer for every address", (
     { search: "?a=%" },
     { hash: "#pack=" },
     { search: "?q=1;quiz=7" },
+    { search: "?redirect=%2Fupload%23top%3D1" },
+    { hash: "#a%3" },
+    { hash: "#" },
   ]);
   for (const at of battery) {
     const ts = pixelMaySeeQuery((at.search ?? "") + (at.hash ?? ""));

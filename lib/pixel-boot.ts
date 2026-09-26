@@ -250,6 +250,18 @@ function decodedFully(s: string): string | null {
  *   - It must not carry a parameter named for one of them: `pack=`, `quiz=`,
  *     `share=`, `invite=`, where the value is the id with no prefix to find.
  *     A value that merely says "pack", `?utm_medium=pack`, is not a key.
+ *   - The fragment — everything after the first `#`, decoded — must not hold
+ *     an `=` at all. An anchor in a page, `#how-it-works`, never does; a
+ *     fragment that does is a list of parameters, and the one this app is
+ *     sent is Supabase's sign-in, which lands on /onboarding or /claim (both
+ *     PageView pages, by `signupDestination` in lib/safe-path.ts) as
+ *     `#access_token=…&refresh_token=…&provider_token=…`. Measured on main
+ *     against a local build with Meta's own fbevents.js 2.9.408, that view
+ *     went to facebook.com with all three tokens in its `dl`. That is not an
+ *     id, so no list of route prefixes could have caught it; it is refused by
+ *     shape, and a fragment of any other `key=value` shape goes with it. Only
+ *     the part after the first raw `#` is read, because a `%23` in the query
+ *     is a character of a value there, not the start of a fragment.
  *
  * Case-sensitive, as `redactPath` is, because the routes are.
  *
@@ -260,6 +272,11 @@ function decodedFully(s: string): string | null {
  * which is built from the redacted path and carries the same event id.
  */
 export function pixelMaySeeQuery(rest: string): boolean {
+  const hash = rest.indexOf("#");
+  if (hash !== -1) {
+    const fragment = decodedFully(rest.slice(hash + 1));
+    if (fragment === null || fragment.indexOf("=") !== -1) return false;
+  }
   const decoded = decodedFully(rest);
   if (decoded === null) return false;
   const keys = "&" + decoded.replace(/[?#;]/g, "&");
@@ -428,11 +445,14 @@ export function preHydrationPixelScript(): string {
     // `pixelMaySeeQuery` and the `decodedFully` it runs on, transcribed, with
     // `ID_BEARING` written in from lib/funnel.ts rather than copied: the rest
     // of the address, decoded to a fixed point, holds no id-bearing route
-    // prefix and no parameter named for one. tests/pixel-boot.test.ts runs
-    // this and the TypeScript over the same URLs and wants one answer.
+    // prefix and no parameter named for one, and its fragment no `=` — a
+    // sign-in's `#access_token=…` is not an id, and is refused by its shape.
+    // tests/pixel-boot.test.ts runs this and the TypeScript over the same URLs
+    // and wants one answer.
     `var Y=${JSON.stringify(ID_BEARING)},`,
     "U=function(s){for(var r=0;r<8;r++){var x=s.replace(/%([0-9a-fA-F]{2})/g,function(m,h){return String.fromCharCode(parseInt(h,16));});if(x===s)return s;s=x;}return null;},",
-    "Q=function(v){var s=U(v);if(s===null)return false;var k='&'+s.replace(/[?#;]/g,'&');",
+    "Q=function(v){var h=v.indexOf('#');if(h!==-1){var f=U(v.slice(h+1));if(f===null||f.indexOf('=')!==-1)return false;}",
+    "var s=U(v);if(s===null)return false;var k='&'+s.replace(/[?#;]/g,'&');",
     "for(var i=0;i<Y.length;i++){if(s.indexOf(Y[i])!==-1||k.indexOf('&'+Y[i].slice(1,-1)+'=')!==-1)return false;}return true;};",
     // The one place the library is requested, and only once — whichever of
     // `load`, idle, a tap, a conversion or Accept gets here first. `async`
@@ -497,7 +517,8 @@ export function preHydrationPixelScript(): string {
     "if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,p.length-1);",
     // The path is on the list, so it is clean; the view carries the whole
     // address as `dl`, so the query and the fragment have to be too. /auth is
-    // on the list and is reached as `/auth?redirect=%2Fpack%2F<id>`. Read
+    // on the list and is reached as `/auth?redirect=%2Fpack%2F<id>`, and
+    // /onboarding as `#access_token=…` straight from a sign-in. Read
     // with a default because a document may lack either, and absent is empty.
     "if(Q((location.search||'')+(location.hash||''))){",
     "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('track','PageView');break;}}",
@@ -748,7 +769,8 @@ export function track(
   // note that this deliberately is not `currentPath()`. No location means no
   // window, which means no pixel; an id anywhere in it — the path, a
   // `?redirect=` or `?next=` holding a pack address, a `?pack=` — means the
-  // request Meta would build carries somebody's pack in its `dl`. Refused
+  // request Meta would build carries somebody's pack in its `dl`, and a
+  // fragment of parameters, a sign-in's `#access_token=…`, their tokens. Refused
   // here, the event still reaches Meta: `trackFunnel` above has already
   // posted it with this `eventId`, and /api/events relays every Meta-named one
   // to the Conversions API (when the server has its key) with that id and an
