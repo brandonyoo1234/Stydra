@@ -7281,3 +7281,246 @@ that line). The first number to move is push subscriptions above 0.
    - the one-idea rule;
    - the refresh 429;
    - the /quiz and SharePackView logos.
+
+## Session 39 — w29, one sign-in check and no Quiz/tutor fetches before the sample's first card, ids kept out of the logs however the path is spelled, and no Intl formatter on the first render; the first own pack's cards-first contract did NOT ship
+
+Gate at `8e71248`: tsc 0 · eslint silent · **6188 pass / 0 fail** (Session
+38: 6167; +15 residue, +6 i18n) · build **86/86**, unchanged, so AGENTS.md
+is untouched. 7 commits landed, cherry-picked oldest first with no conflicts:
+- `million/w29-residue` (6): e2837e7, cd4ee77, d203a2f, 3d89d10, 7dcbeba,
+  then the review fix 31fc703 (from 9b977a4, d39bdb2, a248c9a, 18f376b,
+  851e307, 74ca416);
+- `million/w29-i18n` (1): 8e71248 (from f6bc858).
+- `million/w29-first-card`: **0 commits, nothing landed** (see (a2)).
+
+No dictionary key changed, so HANDOFF-CONVERSION.md's 1,585 still matches
+en.ts. `tests/generate-notes-body.test.ts` is unchanged and passes.
+
+**Deploy.** `31f4abe..8e71248` pushed at 15:27:57 UTC on 2026-09-26. Vercel
+built `dpl_EcLLsoARNnLUVM5Pq3dzwiGPD3Qk` (stydra-eyan60qj9), created
+15:27:59 UTC, 2m build, Ready at about 15:30, aliased to stydra.xyz and
+www. No next/font retry. By curl only: `/api/health/ai` `{"ok":true}`;
+`POST /api/handoff` with no token **401**; `/`, `/try`, `/auth`, `/upload`,
+`/continue` all 200 PRERENDER. `npm run indexnow`: **IndexNow 200, 23 URLs**.
+
+**Every before/after read of w29 starts from about 15:30 UTC on 2026-09-26.**
+Evidence is under `scratchpad/w29/{residue,i18n,first-card,review-residue,rev-i18n,integrate}/`
+in session 702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### (a) What shipped, before → after
+
+1. **One `auth/v1/user` on /pack, not two** (e2837e7). New
+   `lib/shared-user.ts`: the tutor chrome and the pack page ask through it,
+   shared in flight and kept 10 s per access token when it named a user
+   (failures and no-user answers are never kept).
+   - T2, before the first card: **2 → 1** (6/6 runs each, implementer and
+     reviewer). T4: **1 → 0** (the dashboard's answer is reused). T5 hard
+     load: 3 → 2 (language-provider still asks on its own).
+   - **No speed claim.** T2 medians moved 2941 → 2696 ms in one series and
+     2642 → 2636 in the reviewer's; T4 read +68 to +100 ms at a 3 s
+     dashboard pause and −250 ms at 6 s, at load averages of 16–28. Only
+     the counts are established.
+2. **Quiz and tutor buttons wait** (cd4ee77). `/quiz/<id>` and
+   `/voice-tutor` RSC before the sample's first card: **2 → 0** per run.
+   They still prefetch about 0.5 s after the card (7 requests).
+3. **Tutor chrome still warms for a non-page `next`** (d203a2f).
+   `onboardingWarmTargets` for `/api/generate`, `/upload/../api/x`,
+   `/pack/1.json`: `[]` → `[tutor-chrome]`, the bad `next` dropped.
+4. **Ids out of the logs however the path is spelled** (3d89d10, 31fc703).
+   On main, `redactPath` and `redactedPath` kept the id in 9 spellings,
+   including `/%2Fpack%2F123`, `/pack%2F123`, `//pack/123`, `/%70ack/123`,
+   `/quiz%2F9`. Now `idPrefix` (`lib/route-form.ts`) redacts if the plain
+   lowercase match (main's rule, kept as the floor), the router's reading
+   (split on literal separators, each segment decoded), or the decoded
+   reading finds a prefix at any point along the path.
+   - **The review blocked the first cut:** it resolved `..` hidden behind
+     `%2F`/`%5C`, which the router does not, so `/pack/26026%2F..%2F..%2Ftry`
+     (served 200 as the pack on `next start`) went out with its id where main
+     redacted it. 31fc703 fixed it. I re-ran the reviewer's script on the
+     fixed branch: all 12 paths come back `/pack/*`, `/share/*`, `/invite/*`
+     or `/quiz/*` from both functions, `pixelMaySee` false for each. Five
+     mutants on `route-form.ts` are killed.
+   - Side effect: `/pack/..` and `/pack/../try` are redacted again (they
+     name no one).
+5. **The AppPreview comment** in `app/landing-page.tsx` now says it jumps
+   to the last frame under reduced motion or a failed chunk (7dcbeba).
+   Comment only.
+6. **No Intl formatter on the first render in English** (8e71248).
+   `formatNumber` returns `String(n)` for whole 0–999 with no options
+   (exact in all 10 locales), and English plurals skip `PluralRules`. Main
+   built `NumberFormat("en-US")` for 75–94 ms on `/`'s pricing note and
+   on the /pack render right before the sample's first card.
+   Paired interleaved medians (reviewer):
+
+   | Measure | Main | w29 |
+   |---|---|---|
+   | T2, Slow 4G | 2661.5 ms | 2535.5 ms (−126) |
+   | T2, Fast 4G | 1451 ms | 1375.5 ms (−75) |
+   | `/` ctaHydrated, Slow 4G | 9194 ms | 9095.5 ms (−98) |
+   | `/` TBT after FCP | 365 ms | 276.5 ms |
+
+   `/auth` builds no Intl object on either build; the 2.0 s email field
+   holds in en, si and ja. The saving is English-only by design.
+
+**Measured on the merged tree.** Local production build on :3333 (CDP
+:9633, fb stub :3373), IG iOS UA 390×844, 4× CPU, kill switch in place
+before Chrome, every Supabase request faked, /api/generate and /api/try
+intercepted (0 reached).
+- **T2, Slow 4G, 3 runs: 2,572 / 2,536 / 2,522 ms** (Session 38: 2,681 /
+  2,683). 1 `auth/v1/user` before the card in 3/3 (starting 1.44–1.49 s
+  after the press); 0 `/quiz` or `/voice-tutor` RSC before the card, 7
+  after. 0 console errors. genOrTryFailed 0, localWriteFailed 0; the one
+  thirdPartyFailed is `null/thunk.js`, as on main.
+- **`/auth?mode=signup`, Slow 4G, 2 runs each.** en: "Email" / "Create
+  your account" at DOMContentLoaded (2.0 s), at hydration (8.3 s) and
+  settled. si: `<html lang="si">` throughout, but **English at
+  DOMContentLoaded and at hydration**, Sinhala ("විද්‍යුත් තැපෑල" /
+  "ඔබේ ගිණුම සාදන්න") only once the si chunk lands (read at 11.3 s). That
+  is the pre-existing window both builds show (P2 was not done, see (d)).
+  0 console errors or warnings, 0 window errors, no hydration warning.
+- All servers and Chromes stopped.
+
+### (a2) First own pack, cards first: NOT SHIPPED
+
+**On main** (render harness, w24's A-wwi timing, IG UA): the first card is
+in the DOM at 47.5 s and on screen at 48.4 s only because the w23
+auto-scroll jumps the page to scrollY 5,854; the pack saves at 90.4 s;
+Start studying is in the DOM at 90.5 s but **never on screen**; and at
+stream end the celebration banner pushes the first card down 268 px.
+
+**The ship bar** (`SHIP-BAR.txt`, sha256 4f658a31…71ed8c, written 13:46:57
+UTC, before any live call, applied unchanged), arm B = topic packs ordered
+title → cards → steps → concepts, notes body untouched:
+1. first-card median (8 free) ≤ A − 20,000 ms;
+2. every B topic pack 200 + end_turn;
+3. exactly 25 cards (free, Pro), 25–40 (Max);
+4. steps/concepts within ±2 of A;
+5. two-question cards (w22 regexes) B ≤ A × 1.25 over the 10 topic packs;
+6. end median ≤ A × 1.10.
+
+claude-sonnet-4-6, stream, straight to api.anthropic.com, haiku 1-token
+probe 200 first; all 32 packs 200 + end_turn.
+
+| Measure (8 free topic packs unless noted) | A (main) | B | Bar | B2* |
+|---|---|---|---|---|
+| First card, median | 43,115 ms | **2,538.5 ms** | 1 PASS | 2,722 |
+| End, median | 72,950 ms | 74,932.5 ms | 6 PASS (≤ 80,245) | 82,292 (FAIL) |
+| Output tokens, median | 3,745 | 3,799 | — | 4,241.5 |
+| Steps / concepts, median | 8 / 12 | 8.5 / 12 | 4 PASS | 9 / 12 |
+| Cards, free and Pro | 24–26 | 25 on all 9 | 3 | 25 on all 9 |
+| Cards, Max | 33 | **41** | 3 **FAIL** | 43 (FAIL) |
+| Two-question cards, 10 topic packs | 29 | **65** (2.24×) | 5 **FAIL** (≤ 36.25) | 58 (FAIL) |
+| Notes pack (not in bar): first card / two-q | 43,185 ms / 7 | 4,050 ms / 10 (B*) | — | — |
+
+\*B2 = B plus one "each card asks exactly one question" sentence, written
+after B failed and pre-registered as unable to ship in w29. It fails lines
+3, 5 and 6.
+
+- **Blind grades: none.** All 32 packs were written blind to
+  `first-card/blind/<id>.txt` with a sealed key, but no reviewer graded
+  them in w29, so exam-wrong for B is **unmeasured**.
+- **Decision: B fails lines 3 and 5, so the contract was not committed**;
+  `route.ts` was restored byte-for-byte (sha256 checked). The UI work (keep
+  the first card and Start studying on screen, no 268 px jump) was never
+  started because it depended on the contract. The branch has 0 commits.
+- **Spent: $2.2208** on the ledger (34 entries: 2 haiku probes, 32
+  sonnet-4-6 packs): A + B + notes $1.5214, B2 $0.6994. No live Anthropic
+  call was made by the integrator, and /api/generate was never called on
+  production.
+
+### (b) Unverified
+
+- **Every speed number is headless Chrome** with CPU and network
+  throttling, not a phone. T4 speed is not established either way.
+- **Redaction is proven by unit tests and `curl --path-as-is` against a
+  local `next start`**, not by reading new `funnel_events.path` rows.
+- **`lib/pixel-boot.ts`'s inline head-script gate `J`** still does a raw
+  lowercase `indexOf`, so it now disagrees with `pixelMaySee`: `J` lets
+  `/%2Fpack%2F123` (a 404) through to a head-script PageView.
+- `shared-user.ts` keeps a good answer 10 s per token: a revocation under
+  the same token is invisible to the tutor chrome for up to 10 s, and every
+  tutor-chrome `getUser` now does a `getSession` first.
+- On a device whose default locale uses non-Latin digits, a si count now
+  shows Latin digits (Chrome ships no si data, so main fell back).
+- Session 38's handoff press is still **unverified on a real device**.
+
+### (c) Still open
+
+**Owner items** (none done this session)
+
+1. **The Lemon Squeezy prices and descriptions** still say $7.99/$24.99 and
+   "10 packs per month". The site says $19.99/$39.99 and a 70/140 fair-use
+   ceiling. This is OWNER-DO-THIS item 2.
+2. **The 2-minute device test of the handoff press** in Session 38 (a)1, on
+   your own phone inside Instagram. Nothing else can confirm the way out
+   works.
+3. **Item 8c:** set the confirmation button's URL to
+   **`https://stydra.xyz/?upgraded=1`**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.** It errors "Tool
+    definitions have changed", so ad reads are blocked until the owner
+    reconnects it.
+
+### (d) Next candidates
+
+1. **Measure handoff after a week (about 2026-10-03),** read-only SQL,
+   hashed ids: `api_usage` rows with `route='handoff'` since about 13:25
+   UTC on 09-26; whether each minting account's next `funnel_events` row
+   has `webview=false`; push subscriptions against 0 of 107. Keep watching
+   w26 (04:28 UTC), w27 (10:35 UTC), w28 (13:25 UTC) and w29 (15:30 UTC,
+   09-26). Zeros on events outside the live CHECK remain artifacts until
+   owner item 6 runs.
+2. **The first own pack is still ~43 s to its first card.** Cards-first
+   wins 40 s but doubles two-question cards and overshoots Max. Before
+   another A/B: grade w29's 32 blind packs (key sealed in
+   `first-card/`), then either a two-question validator/repair on the
+   stream or a Max count clamp, with a fresh pre-registered bar. Separate
+   from the contract and shippable alone: on main, Start studying is never
+   on screen after a streamed pack, and the stream end jumps the first card
+   268 px. Mind the notes-body golden.
+3. **What is left of T2/T4/T5 on /pack:** `app/language-provider.tsx:134`
+   and `:227` still call `getUser` directly (T5 hard load 2 → 1 via
+   `sharedGetUser`); the desktop-panel `/voice-tutor` Link in
+   `ai-tutor-chrome.tsx` is not held; the dashboard prefetches `/` (~66 KB)
+   about 1 s before a typical tap and competes with it on Slow 4G.
+4. **`/` is still about 9.1 s to its first button on Slow 4G.** Shared JS
+   and fonts (36 FontCache lookups, 67 ms, from `app/layout.tsx`); the hero
+   demo's CLS needs a decision; `content-visibility` needs per-breakpoint
+   heights if it comes back.
+5. **`/si` spends about 2.1 s in layout** on Sinhala shaping in
+   `components/LocalizedLanding.tsx`.
+6. **i18n first render, what is left:**
+   - **Sinhala before hydration on /auth**: si readers see English "Email"
+     from 2.0 s to about 10.9–11.3 s on Slow 4G. Skipped in w29 because
+     every swapped node needs `suppressHydrationWarning` on the page all
+     paid traffic lands on, and Sinhala glyphs at first paint would pull
+     the 130 KB Noto Sans Sinhala ahead of the scripts. Design in the w29
+     i18n report.
+   - **en.ts in the shared chunk**: at most −0.55 s of /auth emailHydrated
+     (paired upper bound), 0 on T2. Only a design exists (per-route key
+     subset inlined via `useServerInsertedHTML` from the provider); the
+     reviewer notes it may fit inside `lib/i18n` and the provider after all.
+   - Readers in the other 9 locales still pay their first Intl build.
+7. **Hardening leftovers from w29's reviews:** make `lib/pixel-boot.ts`'s
+   `J` match `idPrefix` (or check `redactPath` before the first PageView);
+   `tests/i18n-first-render.test.ts` cannot see a `toLocaleString`
+   regression (mutant X1 survived); the route-warm test does not assert
+   the returned list drops a bad `next`; the tutor chrome's use of
+   `sharedGetUser` is guarded only by a source scan; the "40 cards" in
+   `lib/i18n/format.ts:75` and the test header is stale (Pro is 25).
+8. Carried from before:
+   - /upgrade's own Terms/Privacy/support links at 44px;
+   - the hook's null → free move off home;
+   - `lib/input-limits.ts:160`;
+   - the one-cancel-label test title;
+   - the one-idea rule;
+   - the refresh 429;
+   - the /quiz and SharePackView logos.
