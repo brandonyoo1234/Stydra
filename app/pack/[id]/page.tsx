@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { readPlan, saveExamDate } from "@/lib/profile";
+import { startPackLoad } from "@/lib/pack-load";
 import { PLAN_CARDS, PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { neverGenerated } from "@/lib/usage-month";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -1733,14 +1734,42 @@ function PackScreen({ id }: { id: string }) {
         return;
       }
 
-      const { data, error: packError } = await supabase
-        .from("packs")
-        // user_id is named because ownership is decided from it below. It was
-        // already in this row under "*", and the page fetched the same row a
-        // second time to read it — two round-trips for one answer.
-        .select("id, title, study_guide, key_concepts, flashcards, share_id, user_id")
-        .eq("id", packId)
-        .single();
+      // The pack, the reader and the reader's history, all asked for in this
+      // tick. They used to go one after another — the pack, then getUser(),
+      // then the three reads keyed on its answer — three round trips before a
+      // Study button, on every visit to the one screen the product is for. The
+      // history reads start on the id the stored session already holds, and
+      // are only used once getUser() below confirms that same id; on any other
+      // answer they are dropped. See lib/pack-load.ts.
+      const early = startPackLoad(
+        supabase,
+        () => supabase
+          .from("packs")
+          // user_id is named because ownership is decided from it below. It was
+          // already in this row under "*", and the page fetched the same row a
+          // second time to read it — two round-trips for one answer.
+          .select("id, title, study_guide, key_concepts, flashcards, share_id, user_id")
+          .eq("id", packId)
+          .single(),
+        (uid) => Promise.all([
+          supabase.from("card_progress")
+            .select("card_index, ease, review_count, next_review")
+            .eq("user_id", uid).eq("pack_id", packId),
+          // Not .single(). PostgREST answers that with PGRST116 for "more than
+          // one row" as well as for "no rows", so a pack that ended up with two
+          // exam-date rows read as having none — the countdown and the study
+          // plan both vanished from the pack whose date was actually set.
+          supabase.from("exam_dates").select("exam_date").eq("user_id", uid).eq("pack_id", packId),
+          // Alongside the other two rather than after them: one more read on
+          // the same round trip, and the pill it feeds is above the fold.
+          // Not a `…Res`: readPlan takes the read's error itself and answers
+          // null for a read that failed — the value the pill stays off on —
+          // and "free" for a row with no plan, so the check the two reads
+          // below get is already inside it.
+          readPlan(supabase, uid),
+        ]),
+      );
+      const { data, error: packError } = await early.pack;
       if (!alive) return;
       // PGRST116 is "no rows" — the pack really is gone, and "not found" is
       // the honest answer. Every other error is ours: a timeout, a dropped
@@ -1763,7 +1792,8 @@ function PackScreen({ id }: { id: string }) {
         if (data.share_id) setShareUrl(`${window.location.origin}/share/${data.share_id}`);
       }
 
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Started above, alongside the pack, rather than after it.
+      const { data: userData, error: userError } = await early.user;
       if (!alive) return;
       // The error was destructured away here, and everything a study session
       // needs lives inside the branch below: the ratings, the exam date, and
@@ -1807,23 +1837,10 @@ function PackScreen({ id }: { id: string }) {
         // so nothing rests on this one call landing.
         if (data) logStudySession(supabase, userData.user.id);
 
-        const [progressRes, examRes, planRead] = await Promise.all([
-          supabase.from("card_progress")
-            .select("card_index, ease, review_count, next_review")
-            .eq("user_id", userData.user.id).eq("pack_id", packId),
-          // Not .single(). PostgREST answers that with PGRST116 for "more than
-          // one row" as well as for "no rows", so a pack that ended up with two
-          // exam-date rows read as having none — the countdown and the study
-          // plan both vanished from the pack whose date was actually set.
-          supabase.from("exam_dates").select("exam_date").eq("user_id", userData.user.id).eq("pack_id", packId),
-          // Alongside the other two rather than after them: one more read on
-          // the same round trip, and the pill it feeds is above the fold.
-          // Not a `…Res`: readPlan takes the read's error itself and answers
-          // null for a read that failed — the value the pill stays off on —
-          // and "free" for a row with no plan, so the check the two reads
-          // above get below is already inside it.
-          readPlan(supabase, userData.user.id),
-        ]);
+        // The reads started above for the stored session's id when getUser()
+        // has just confirmed it, and the same three reads for this id when it
+        // hasn't — a different account, or no stored session to start from.
+        const [progressRes, examRes, planRead] = await early.history(userData.user.id);
         if (!alive) return;
         setPlan(planRead);
 
