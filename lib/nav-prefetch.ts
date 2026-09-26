@@ -24,6 +24,11 @@
  *
  * Every other screen is untouched: a tab that isn't held gets `undefined`,
  * Next's own default, which is the Link it always rendered.
+ *
+ * The pack header's "My packs" is the same kind of link — on screen from the
+ * first paint, pointing at /dashboard — and it went out inside the same wait:
+ * four /dashboard route requests before the first card, on every run of the
+ * w28 harness. It takes the same hold, through the same `useNavPrefetch`.
  */
 import { useEffect, useState } from "react";
 import { whenIdle } from "@/lib/route-warm";
@@ -148,7 +153,7 @@ export function trackNavHold(
  * The `prefetch` for a Link that is on screen while a pack loads: `false`
  * until the pack at `pathname` is done and the browser is idle (or
  * `NAV_HOLD_MAX_MS` has passed), then Next's own default. Off a pack, always
- * the default. The bottom nav's tabs use it.
+ * the default. The bottom nav's tabs and the pack header's "My packs" use it.
  */
 export function useNavPrefetch(pathname: string): false | undefined {
   const [releasedFor, setReleasedFor] = useState<string | null>(null);

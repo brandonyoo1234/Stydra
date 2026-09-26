@@ -5,7 +5,8 @@ import { useState, useEffect, useCallback, useRef, use, type ReactNode } from "r
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { readPlan, saveExamDate } from "@/lib/profile";
 import { startPackLoad } from "@/lib/pack-load";
-import { settleNavPrefetch, unsettleNavPrefetch } from "@/lib/nav-prefetch";
+import { usePathname } from "next/navigation";
+import { settleNavPrefetch, unsettleNavPrefetch, useNavPrefetch } from "@/lib/nav-prefetch";
 import { PLAN_CARDS, PLAN_CHAT_QUOTA } from "@/lib/plan";
 import { neverGenerated } from "@/lib/usage-month";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -2986,6 +2987,12 @@ function PackScreen({ id }: { id: string }) {
       firstPackAhead={firstPackAhead === true} onSeen={markOfferSeen} />
   ) : null;
 
+  // The header's "My packs" is on screen from the first paint, so by default
+  // it prefetched /dashboard in the middle of this page's reads. It waits for
+  // them the way the bottom nav's tabs do — held, not switched off, so a
+  // student heading back to their packs still finds them instant.
+  const myPacksPrefetch = useNavPrefetch(usePathname());
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       {/* A failed write has to be visible from inside the study and recall
@@ -3071,7 +3078,7 @@ function PackScreen({ id }: { id: string }) {
           <NavLogo size={36} />
           <span className="truncate text-lg sm:text-xl font-semibold">Stydra</span>
         </Link>
-        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
+        <Link href="/dashboard" prefetch={myPacksPrefetch} className="btn-ghost px-4 py-2 text-sm">
           {t("pack.myPacks")}
         </Link>
       </nav>

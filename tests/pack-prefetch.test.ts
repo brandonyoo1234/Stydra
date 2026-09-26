@@ -311,6 +311,17 @@ test("the bottom nav's tabs take their prefetch from the hold", () => {
   assert.equal(links(WRAPPER).filter((l) => /\bprefetch=/.test(l)).length, 1);
 });
 
+test("the pack header's My packs waits for the pack's reads, the way the tabs do", () => {
+  // It was on screen from the first paint with Next's default, so /dashboard's
+  // route went out inside the wait for the first card on every harness run.
+  // Held, not switched off: `prefetch={false}` for good would leave the way
+  // back to a student's packs cold.
+  const mine = links(PAGE).filter((l) => /\bhref="\/dashboard"/.test(l));
+  assert.equal(mine.length, 1, `a new link to /dashboard is one to decide about:\n${mine.join("\n")}`);
+  assert.match(mine[0], /\bprefetch=\{myPacksPrefetch\}/, mine[0]);
+  assert.match(PAGE, /const myPacksPrefetch = useNavPrefetch\(usePathname\(\)\);/);
+});
+
 test("the pack page tells the nav when its load ends, and takes it back on the way out", () => {
   // Driven for real, every exit of the load, in tests/pack-load.test.ts. This
   // is only that the page and the nav agree on the address: the pathname, as
