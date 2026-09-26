@@ -95,14 +95,20 @@ const CAPI_DEADLINE_MS = 5_000;
  * and neither does.
  *
  * `page_view` is the one that reads exactly like `view_content` and is not.
- * Meta's own PageView is fired by the ES5 head snippet in lib/pixel-boot.ts as
- * a bare `fbq('track','PageView')` — no `eventID`, because nothing in a
+ * Meta's own PageView is queued by the ES5 head script in lib/pixel-boot.ts as
+ * `fbq('trackSingle',P,'PageView')`, after `set trackSingleOnly` — and only on
+ * the landing pages in PIXEL_PAGE_VIEW_PATHS, only when the query, the
+ * fragment and the referrer name no pack, quiz, share or invite, and dropped
+ * again when the library replays its queue if the visitor has since moved to
+ * an address that does. It carries no `eventID`, because nothing in a
  * pre-hydration script has one to give. A server copy of `page_view` would
  * therefore have nothing to deduplicate against and would report every landing
  * twice, teaching the ad account that this campaign buys twice the traffic it
  * buys. That is strictly worse than the gap it would close. Minting an id in
- * that snippet and parking it for the first beacon is the prerequisite, and
- * until it exists the honest answer is one report, from the browser.
+ * that script and parking it for the first beacon is the prerequisite, and
+ * until it exists the honest answer is one report, from the browser — which
+ * is also why a view the replay drops is simply not reported: there is no
+ * server copy to fall back on.
  *
  * `upgrade_shown` is the one that reads like "the pricing page was seen" and
  * is not. Ten call sites fire it today — the dashboard, /settings, /profile, a
