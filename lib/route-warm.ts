@@ -179,12 +179,18 @@ export const PACK_CODE_HREF = "/pack/0";
  * that module's loader, passed in because only its own `import()` is sure to
  * name the chunks the mount will ask for.
  *
- * A `?next=` that is not a page (`isPagePath`) is somewhere no screen of ours
- * is drawn, so nothing is fetched for it.
+ * A `?next=` that is not a page (`isPagePath`) is dropped from the list, not
+ * fetched: it is still where the save forwards, but a route prefetch of
+ * `/api/generate` is a request to an endpoint, not a page warmed. The tutor
+ * chrome is kept all the same. It is our own code and reads nothing, and the
+ * screen such a `next` most often ends on is a signed-in one that draws it —
+ * the not-found page, which app/loading-wrapper.tsx wraps like any other.
+ * Dropping the whole list for one bad parameter was a cold tutor on that
+ * screen, for nothing.
  */
 export function onboardingWarmTargets(next: string | null, tutorChrome: () => unknown): WarmTarget[] {
   const chrome: WarmTarget = { chunk: "tutor-chrome", load: tutorChrome };
-  if (next) return isPagePath(next) ? [{ href: next, full: next.startsWith("/pack/") }, chrome] : [];
+  if (next) return isPagePath(next) ? [{ href: next, full: next.startsWith("/pack/") }, chrome] : [chrome];
   return [{ href: PACK_CODE_HREF, full: true }, { href: "/upload" }, chrome];
 }
 

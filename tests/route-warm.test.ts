@@ -78,7 +78,10 @@ test("a destination that is not a page is never fetched ahead", () => {
     assert.deepEqual(authWarmTargets("login", redirect, "a"), [], `a log-in warmed ${redirect}`);
     const signup = authWarmTargets("signup", redirect, "a").map((t) => t.href);
     assert.deepEqual(signup, [`/onboarding?next=${encodeURIComponent(redirect)}`], `a signup warmed ${redirect}`);
-    assert.deepEqual(onboardingWarmTargets(redirect, chrome), [], `onboarding warmed for ?next=${redirect}`);
+    // Dropped, not fetched — and the tutor chrome still warmed, because the
+    // screen the save forwards to is as likely as any to draw it.
+    assert.deepEqual(onboardingWarmTargets(redirect, chrome), [{ chunk: "tutor-chrome", load: chrome }],
+      `onboarding warmed ?next=${redirect}, or stopped warming the tutor for it`);
   }
   // Whatever builds the list, the warm itself fetches pages alone.
   const { router, calls } = fakeRouter();
@@ -98,6 +101,19 @@ test("every page a press can go to still counts as one", () => {
   const { router, calls } = fakeRouter();
   createWarmer(online)(router, [{ href: "/upload" }, { href: PACK_CODE_HREF, full: true }]);
   assert.deepEqual(calls.map(([href]) => href), ["/upload", PACK_CODE_HREF]);
+});
+
+test("onboarding with a ?next= that is not a page fetches nothing for it and still loads the tutor chrome", () => {
+  // On main this list was [] for every NOT_PAGES entry, so a bad parameter
+  // left the tutor cold on the screen the save forwards to.
+  for (const next of NOT_PAGES) {
+    const { router, calls } = fakeRouter();
+    let loads = 0;
+    const warmed = createWarmer(online)(router, onboardingWarmTargets(next, () => { loads++; }));
+    assert.deepEqual(calls, [], `onboarding asked the router to prefetch for ?next=${next}`);
+    assert.deepEqual(warmed, ["tutor-chrome"], `?next=${next}`);
+    assert.equal(loads, 1, `the tutor chrome was not loaded for ?next=${next}`);
+  }
 });
 
 test("onboarding warms the sample pack's code in full, /upload, and the tutor chrome every next screen draws", () => {
