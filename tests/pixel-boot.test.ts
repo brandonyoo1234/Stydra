@@ -26,6 +26,7 @@ import {
   PIXEL_EAGER_PATHS,
   PIXEL_EVENTS,
   PIXEL_PAGE_VIEW_PATHS,
+  PIXEL_WAIT_PATHS,
   pixelConfigured,
   pixelEventName,
   pixelLoadsOn,
@@ -259,11 +260,12 @@ test("the loader is fetched async, off the critical path", () => {
 //
 // On Slow 4G at CPU×4 the request made during the load put ~110 KB in front of
 // the page's own chunks and a ~600 ms task on top of hydration: the landing
-// page's button went from working at ~9.7 s to ~12.5 s. So the PageView pages
-// queue everything at once and request the file after `load` and idle, or at
-// the first tap, key or scroll after `load`. The three tests below and the two
-// under "Loading late" are the contract for that — and every one of the five
-// has a mutant it was seen to kill.
+// page's button went from working at ~9.7 s to ~12.5 s. So the landing pages
+// in PIXEL_WAIT_PATHS queue everything at once and request the file after
+// `load` and idle, or at the first tap, key or scroll after `load`. The three
+// tests below and the two under "Loading late" are the contract for that — and
+// every one of the five has a mutant it was seen to kill. The two after
+// /upgrade's are the pages that must not wait, and why.
 
 test("a landing page queues the PageView at once and requests nothing until it has loaded and gone idle", () => {
   for (const path of ["/", "/try", "/auth"]) {
@@ -370,6 +372,50 @@ test("/upgrade loads the library up front and reports no view", () => {
     run.settle();
     run.fire("pointerdown");
     assert.equal(run.loaded.length, 1, `${path} requested the library twice`);
+  }
+});
+
+test("/claim and /onboarding request the library at once, because they move themselves onto a pack", () => {
+  // Both report a view, and both `router.replace` themselves onto the pack a
+  // signup has just saved within a few round trips of hydrating: /claim to
+  // `/pack/<id>` or `/onboarding?next=/pack/<id>`, /onboarding to its `?next=`.
+  // The stub queues the PageView here, but Meta's library sends it when it
+  // replays the queue, with the address the browser is on by then. Made to
+  // wait for `load` and idle, the view queued on /claim was replayed from
+  // `/pack/4242` on Slow 4G (w25 review, stand-in library, local build). So
+  // these two request the file while the head script runs, the way every
+  // PageView page did before the wait, and nothing later asks again.
+  for (const path of ["/claim", "/claim/", "/onboarding", "/onboarding/"]) {
+    const page = runScript(path);
+    assert.deepEqual(page.loaded, [FBEVENTS_SRC],
+      `${path} left its view queued until load, so the library replays it from the pack the page moves to`);
+    assert.deepEqual(page.calls.at(-1), ["track", "PageView"], `${path} stopped reporting its view`);
+    page.fire("scroll");
+    page.settle();
+    page.fire("pointerdown");
+    assert.equal(page.loaded.length, 1, `${path} requested the library twice`);
+  }
+});
+
+test("only the landing pages wait, and every one of them reports a view", () => {
+  // The wait is an allowlist of its own so that a page added to the PageView
+  // list gets the library at once — the safe default — until somebody has
+  // checked it never moves itself onto an id-bearing address.
+  for (const path of PIXEL_WAIT_PATHS) {
+    assert.ok(PIXEL_PAGE_VIEW_PATHS.includes(path), `${path} waits for a view it never queues`);
+  }
+  for (const path of ["/claim", "/onboarding"]) {
+    assert.ok(!PIXEL_WAIT_PATHS.includes(path), `${path} moves itself onto a pack and was made to wait`);
+  }
+  // And the head script reads the same list: on every PageView page, nothing
+  // is requested while the page is still loading exactly when that page is on
+  // the list.
+  for (const path of PIXEL_PAGE_VIEW_PATHS) {
+    for (const spelled of [path, path === "/" ? path : `${path}/`]) {
+      const waits = runScript(spelled).loaded.length === 0;
+      assert.equal(waits, PIXEL_WAIT_PATHS.includes(path),
+        `the head script and PIXEL_WAIT_PATHS disagree on "${spelled}"`);
+    }
   }
 });
 
@@ -708,7 +754,7 @@ test("track loads the parked library for an event Meta hears, on a page it may s
 
 test("a conversion on a landing page requests the library at once, whatever the wait", () => {
   // /try fires view_content at hydration and the demo's lead after it, and
-  // the PageView page has only queued the stub by then — `load` may be seconds
+  // the landing page has only queued the stub by then — `load` may be seconds
   // away on a slow connection. The event must not wait for it: a conversion is
   // what an ad set optimises on, and a visitor who converts and leaves before
   // `load` would otherwise take it with them.

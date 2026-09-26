@@ -111,6 +111,48 @@ export const PIXEL_PAGE_VIEW_PATHS: readonly string[] = [
 ];
 
 /**
+ * The PageView pages whose library waits for the page to finish loading.
+ *
+ * The pages a stranger lands on from an advert or a search result, which are
+ * what the wait is for — not every page that reports a view. The two left out
+ * are /onboarding and /claim, and they are left out because of what waiting
+ * does to the rule at the top of this file. The stub queues the PageView the
+ * moment the head script runs, but Meta's library sends it when it replays
+ * the queue, and it sends the address the browser is on *then*, not the one
+ * the view was queued on. Both pages are reached signed in, and both
+ * `router.replace` themselves, with nobody touching anything, onto the pack a
+ * signup has just saved: /claim to `/pack/<id>` (or through
+ * `/onboarding?next=/pack/<id>`), /onboarding to its `?next=`, which is /claim
+ * on the way from an advert. Waiting for `load` and idle there moved the
+ * replay past that navigation. On Slow 4G, the view queued on /claim left from
+ * `/pack/4242`, measured against a local build with a stand-in library. The
+ * CompleteRegistration /claim fires as it leaves would go the same way, since
+ * it too waits in the queue for whatever library is still in flight. Requested
+ * at once, as before, the library has replayed by then from the page the view
+ * was queued on.
+ *
+ * And there is nothing for the wait to buy on them. Nobody arrives on either
+ * one from an advert, so the seconds it saves are seconds on a page no ad set
+ * is measured on.
+ *
+ * A second list rather than an exception to the first, so the default is the
+ * safe one. A page added to `PIXEL_PAGE_VIEW_PATHS` requests the library at
+ * once, the way every one of them did before the wait existed, until somebody
+ * has checked that it never moves itself onto an address with an id in it and
+ * added it here. tests/pixel-boot.test.ts holds the list inside the PageView
+ * list and holds /claim and /onboarding out of it.
+ */
+export const PIXEL_WAIT_PATHS: readonly string[] = [
+  "/",
+  "/try",
+  "/auth",
+  "/free-flashcard-maker",
+  "/pdf-to-flashcards",
+  "/youtube-to-notes",
+  "/vs/turbolearn",
+];
+
+/**
  * The pages the head script loads the library on, rather than parking it.
  *
  * The PageView pages, plus /upgrade. /upgrade reports no view, but it is the
@@ -121,10 +163,11 @@ export const PIXEL_PAGE_VIEW_PATHS: readonly string[] = [
  * browser's copy has a chance, and the server's copy in lib/capi.ts carries
  * the same event id either way.
  *
- * The PageView pages install the stub and queue the view at once too, but
- * request the file itself only once the page has finished loading — see the
- * header of `preHydrationPixelScript` for when, and for what requesting it
- * during the load cost the page an advert lands on.
+ * The PageView pages install the stub and queue the view at once too. The
+ * ones in `PIXEL_WAIT_PATHS` request the file itself only once the page has
+ * finished loading — see the header of `preHydrationPixelScript` for when, and
+ * for what requesting it during the load cost the page an advert lands on —
+ * and the rest request it at once, like /upgrade.
  *
  * Everywhere else gets the loader parked and not called, and `track` calls it
  * the first time that page has something to report.
@@ -238,8 +281,8 @@ export function pixelEventName(event: string): string | null {
  *
  * **Installed is not requested.** On the PageView pages the stub, the `set`,
  * the `init` and the PageView are all queued here, before the first paint,
- * exactly as before — but the `<script src=fbevents.js>` is inserted only
- * after the window's `load` event and then the first idle moment
+ * exactly as before — but on the landing pages in `PIXEL_WAIT_PATHS` the
+ * `<script src=fbevents.js>` is inserted only after the window's `load` event and then the first idle moment
  * (`requestIdleCallback`, with a 2 s deadline so a page that never idles still
  * reports), or 2 s after `load` where there is no `requestIdleCallback`, which
  * is WebKit and so every iPhone in Instagram's browser. A tap, a key or a
@@ -251,7 +294,9 @@ export function pixelEventName(event: string): string | null {
  * field from ~9.8 s to ~12.3 s (w24, measured with Meta's own file). Those are
  * the pages a paid click arrives on, and a visitor who scrolls before `load`
  * is the one who would have waited on it most. /upgrade still requests it at
- * once, for the reason `PIXEL_EAGER_PATHS` gives.
+ * once, for the reason `PIXEL_EAGER_PATHS` gives, and so do /claim and
+ * /onboarding, for the reason `PIXEL_WAIT_PATHS` gives: a page that moves
+ * itself onto a pack must not have a view still queued when it gets there.
  *
  * What the wait costs, said plainly: a visitor who leaves before the library
  * arrives sends no browser PageView, and there is no server one to stand in —
@@ -320,8 +365,9 @@ export function preHydrationPixelScript(): string {
     "var w=function(){N=true;if(X)F();else if(window.requestIdleCallback)window.requestIdleCallback(F,{timeout:2000});else setTimeout(F,2000);};",
     "if(document.readyState==='complete')w();else window.addEventListener('load',w);",
     "};",
-    // `d` is "defer": only this script passes it, and only on a PageView
-    // page. `bootPixel` and `track` call with nothing and get the file now.
+    // `d` is "defer": only this script passes it, and only on a page in
+    // PIXEL_WAIT_PATHS. `bootPixel` and `track` call with nothing and get the
+    // file now.
     "return function(d){",
     // Idempotent, because three things call it: this script when consent is
     // already granted, `bootPixel()` when it is granted later, and `track`.
@@ -362,9 +408,10 @@ export function preHydrationPixelScript(): string {
     // parked for `track` to call when this page has something to send.
     "var q=location.pathname;if(q.length>1&&q.charAt(q.length-1)==='/')q=q.slice(0,q.length-1);",
     `var W=false,Z=${JSON.stringify(PIXEL_EAGER_PATHS)};for(var k=0;k<Z.length;k++){if(Z[k]===q){W=true;break;}}`,
-    // A PageView page waits for `load`; /upgrade, the one eager page off that
-    // list, does not.
-    "var V=false;for(var m=0;m<A.length;m++){if(A[m]===q){V=true;break;}}",
+    // A landing page waits for `load`. /upgrade does not, and neither do
+    // /claim and /onboarding, which report a view but move themselves onto a
+    // pack before a late library would have replayed it.
+    `var D=${JSON.stringify(PIXEL_WAIT_PATHS)},V=false;for(var m=0;m<D.length;m++){if(D[m]===q){V=true;break;}}`,
     `if(OK&&W)window[${boot}](V);`,
     "}",
     "}catch(e){}",
