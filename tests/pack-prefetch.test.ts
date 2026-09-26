@@ -318,8 +318,18 @@ test("the pack header's My packs waits for the pack's reads, the way the tabs do
   // back to a student's packs cold.
   const mine = links(PAGE).filter((l) => /\bhref="\/dashboard"/.test(l));
   assert.equal(mine.length, 1, `a new link to /dashboard is one to decide about:\n${mine.join("\n")}`);
-  assert.match(mine[0], /\bprefetch=\{myPacksPrefetch\}/, mine[0]);
-  assert.match(PAGE, /const myPacksPrefetch = useNavPrefetch\(usePathname\(\)\);/);
+  assert.match(mine[0], /\bprefetch=\{heldPrefetch\}/, mine[0]);
+  assert.match(PAGE, /const heldPrefetch = useNavPrefetch\(usePathname\(\)\);/);
+});
+
+test("the pack's Quiz and tutor buttons wait for the pack's reads too", () => {
+  // Drawn as soon as the cards are, which on the sample pack is inside the
+  // wait for the first card: on main, two /quiz and /voice-tutor route
+  // requests left before the card was up on every Slow 4G run (w29 harness).
+  // Held, not switched off, so the quiz is still instant once the pack is up.
+  const buttons = links(PAGE).filter((l) => /\bhref=\{?[`"]\/(quiz|voice-tutor)\b/.test(l));
+  assert.equal(buttons.length, 2, `the pack page's quiz and tutor links changed:\n${buttons.join("\n")}`);
+  for (const link of buttons) assert.match(link, /\bprefetch=\{heldPrefetch\}/, link);
 });
 
 test("the pack page tells the nav when its load ends, and takes it back on the way out", () => {

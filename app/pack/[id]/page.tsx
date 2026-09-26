@@ -2995,7 +2995,12 @@ function PackScreen({ id }: { id: string }) {
   // it prefetched /dashboard in the middle of this page's reads. It waits for
   // them the way the bottom nav's tabs do — held, not switched off, so a
   // student heading back to their packs still finds them instant.
-  const myPacksPrefetch = useNavPrefetch(usePathname());
+  //
+  // The Quiz and "Study with the tutor" buttons take the same hold. They are
+  // drawn as soon as the cards are, and on the sample pack that is inside the
+  // same wait: two /quiz and /voice-tutor route requests left before the first
+  // card was up, on every Slow 4G run. Released, they prefetch as they did.
+  const heldPrefetch = useNavPrefetch(usePathname());
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
@@ -3082,7 +3087,7 @@ function PackScreen({ id }: { id: string }) {
           <NavLogo size={36} />
           <span className="truncate text-lg sm:text-xl font-semibold">Stydra</span>
         </Link>
-        <Link href="/dashboard" prefetch={myPacksPrefetch} className="btn-ghost px-4 py-2 text-sm">
+        <Link href="/dashboard" prefetch={heldPrefetch} className="btn-ghost px-4 py-2 text-sm">
           {t("pack.myPacks")}
         </Link>
       </nav>
@@ -3206,7 +3211,7 @@ function PackScreen({ id }: { id: string }) {
                       </span>
                     )}
                     {flashcards.length > 0 && speechSupported && (
-                      <Link href={`/voice-tutor?pack=${id}&mode=lecture`}
+                      <Link href={`/voice-tutor?pack=${id}&mode=lecture`} prefetch={heldPrefetch}
                         className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-4 py-2 text-sm font-semibold"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
                         <Icon name="mic" size={16} /> {t("pack.studyWithTutor")}
@@ -3251,7 +3256,7 @@ function PackScreen({ id }: { id: string }) {
                         pack with no cards this button spent the student's quota
                         to ask the model about nothing. */}
                     {flashcards.length > 0 && (
-                      <Link href={`/quiz/${id}`}
+                      <Link href={`/quiz/${id}`} prefetch={heldPrefetch}
                         className="btn-ghost px-4 py-2 text-sm">
                         {t("pack.quiz")}
                       </Link>
