@@ -185,7 +185,7 @@ function clock(sandbox: Record<string, unknown>, document: Record<string, unknow
 function runScript(
   pathname: string,
   jar = "",
-  opts: { gpc?: unknown; userAgent?: string; idle?: boolean } = {},
+  opts: { gpc?: unknown; userAgent?: string; idle?: boolean; spy?: Spy } = {},
 ): Run {
   const loaded: string[] = [];
   const first = { parentNode: { insertBefore: (t: { src?: string }) => { loaded.push(t.src ?? ""); } } };
@@ -210,6 +210,7 @@ function runScript(
     sandbox.navigator = { userAgent: opts.userAgent ?? "Mozilla/5.0 (iPhone)", globalPrivacyControl: opts.gpc };
   }
   sandbox.window = sandbox;
+  if (opts.spy) watchStub(sandbox, opts.spy);
   const time = clock(sandbox, document, opts.idle ?? true);
   createContext(sandbox);
   runInContext(configured(() => preHydrationPixelScript()), sandbox);
@@ -232,6 +233,78 @@ function runScript(
     ...time,
   };
 }
+
+/** Each call as it reached the stub's queue, with the stub's flags at that moment. */
+type Spy = { method: unknown; disablePushState: unknown }[];
+
+/**
+ * Watch Meta's stub being built, so a test can read what it looked like at the
+ * instant each call was queued rather than once the script has finished.
+ *
+ * The stub is made inside the script (`f.fbq=function…`, then `n.queue=[]`),
+ * so there is nothing to wrap beforehand. An accessor on `window.fbq` is
+ * handed the function the moment it is assigned, and an accessor on its
+ * `queue` wraps the array the moment that is — both before anything is pushed.
+ */
+function watchStub(sandbox: Record<string, unknown>, spy: Spy): void {
+  let stub: Record<string, unknown> | undefined;
+  Object.defineProperty(sandbox, "fbq", {
+    configurable: true,
+    enumerable: true,
+    get: () => stub,
+    set: (fn: Record<string, unknown>) => {
+      stub = fn;
+      let queue: unknown[] | undefined;
+      Object.defineProperty(fn, "queue", {
+        configurable: true,
+        enumerable: true,
+        get: () => queue,
+        set: (q: unknown[]) => {
+          queue = q;
+          const push = q.push.bind(q);
+          q.push = (...items: unknown[]) => {
+            for (const args of items) {
+              spy.push({ method: Array.from(args as ArrayLike<unknown>)[0], disablePushState: fn.disablePushState });
+            }
+            return push(...items);
+          };
+        },
+      });
+    },
+  });
+}
+
+test("Meta's own history-change PageViews are off before init, on every page that installs the stub", () => {
+  // fbevents.js wraps history.pushState and replaceState and sends a PageView
+  // with the new URL as `dl` on each call, unless `fbq.disablePushState` is
+  // true when it initialises. /try saving a demo to /pack/<id> and /claim
+  // replacing itself with the pack it saved are both history calls, so this
+  // is the one road to facebook.com that no check in `track` can see. It has
+  // to be on the stub before `init` is queued and whatever the wait: the
+  // eager pages, the landing pages that request the file after `load`, and a
+  // parked page whose loader something calls later.
+  const pages: [string, boolean][] = [
+    ["/upgrade", false], ["/claim", false], ["/onboarding", false],
+    ["/", false], ["/try", false], ["/auth", false],
+    ["/pack/9d1e", true], ["/vs/quizlet", true], ["/dashboard", true],
+  ];
+  for (const [path, parked] of pages) {
+    const spy: Spy = [];
+    const page = runScript(path, "", { spy });
+    if (parked) {
+      assert.deepEqual(spy, [], `${path} queued something before its loader was called`);
+      page.boot?.();
+    }
+    page.settle();
+    const init = spy.find((s) => s.method === "init");
+    assert.ok(init, `${path} never queued init, so this test read nothing`);
+    assert.equal(init.disablePushState, true,
+      `${path} queued init before turning off Meta's history-change PageViews`);
+    assert.ok(spy.every((s) => s.disablePushState === true),
+      `${path} queued a call to a stub that still had Meta's history-change PageViews on`);
+    assert.equal((page.sandbox.fbq as { disablePushState?: unknown }).disablePushState, true);
+  }
+});
 
 test("autoConfig is turned off before init, not after", () => {
   // Not a string search: the calls are read back in the order the stub

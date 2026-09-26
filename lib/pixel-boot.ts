@@ -375,9 +375,28 @@ export function preHydrationPixelScript(): string {
     // Meta's queueing stub, as their base snippet builds it: fbq collects
     // calls until fbevents.js loads and replays them. The same object, with
     // the script insert moved out into `I` above so it can wait.
+    //
+    // Plus one property, `disablePushState`, set on the stub the moment it
+    // exists and so before `init` is queued and before the file is even
+    // requested, whether that is now or after `load`. Without it fbevents.js
+    // wraps `history.pushState`/`replaceState` and listens for `popstate`, and
+    // sends a PageView of its own, carrying the new URL as `dl`, every time the
+    // address changes. In this app that is every client-side navigation: /try
+    // saving a demo to `/pack/<id>`, /claim replacing itself with the pack it
+    // just saved, /onboarding clearing a sign-in fragment. None of those calls
+    // passes through `track`, so no rule in this file could refuse them.
+    // Measured against a local build with Meta's own fbevents.js 2.9.408, the
+    // /try visit sent `dl=/pack/<id>` this way. The flag is Meta's, documented
+    // in "Tagging Single Page Applications with the Facebook Pixel"
+    // (developers.facebook.com/ads/blog/post/2017/05/29/tagging-a-single-page-application-facebook-pixel/):
+    // `fbq.disablePushState = true` before `init`. The price is the automatic
+    // PageView on a client-side navigation: a visitor who goes from / to /try
+    // by a link reports one view, not two. The ViewContent /try fires through
+    // `track` still goes, and a page an advert lands on is a hard load that
+    // queues its own view below.
     "(function(f){var n=f.fbq=function(){",
     "n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};",
-    "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];",
+    "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];n.disablePushState=!0;",
     "})(window);",
     // Off first. Everything this app knows about which pages Meta may see is
     // enforced at our call sites, and automatic events are calls we do not
