@@ -6561,7 +6561,7 @@ unchanged and passes.
 **Deploy.** `fd5e5b3..46a3d8a` was pushed at about 04:25 UTC on 2026-09-26.
 Vercel built `dpl_4CJR518Mr6p1aX1sjgiSfm64n3Jc` (stydra-4el2wlayv), created
 04:26:03 UTC, Ready with no next/font retry, aliased to stydra.xyz and
-www.stydra.xyz. Live, by curl only: `/api/health` gives `{"ok":true}`;
+www.stydra.xyz. Live, by curl only: `/api/health/ai` gives `{"ok":true}`;
 `/auth?mode=signup` carries `id="email"` (1) and `data-auth-hint` (1), with
 `data-webview-prepaint`; `/` and `/try` are 200 PRERENDER and `/auth` 200 HIT;
 the head script carries `disablePushState=!0` (2), `trackSingleOnly',true` and
@@ -6743,6 +6743,251 @@ Before is the implementer's main `fd5e5b3` median (6 runs).
    (94 ms on first render), and **Sinhala text before hydration on /auth**.
 7. **The two-question card flaw** from w24's accuracy run. It is a prompt or
    validator fix; mind the notes-body golden.
+8. Carried from before:
+   - /upgrade's own Terms/Privacy/support links at 44px;
+   - the hook's null → free move off home;
+   - `lib/input-limits.ts:160`;
+   - the one-cancel-label test title;
+   - the one-idea rule;
+   - the refresh 429;
+   - the /quiz and SharePackView logos.
+
+## Session 37 — w27, a pack that opens on one round trip, nothing id-bearing left in a Referer or a replayed Meta view, and `/`'s first button 0.6 s sooner
+
+Gate at `42b34de`: tsc 0 · eslint silent · **6120 pass / 0 fail** · build
+84/84. That is 57 more than Session 36's 6063. All 13 commits landed,
+cherry-picked oldest first with no conflicts. `app/pack/[id]/page.tsx` is
+touched by both hardening and pack-load, and it auto-merged with both sides
+kept. The order was:
+- `million/w27-hardening` (6): 6766a33, 056676d, 7cf2700, fdfc348, d500299,
+  2a77137;
+- `million/w27-pack-load` (3): a9ca90e, 7c16e91, 35b6de8;
+- `million/w27-home-speed` (4): 41e71d1, de4fa8b, then 547c4bc (the revert of
+  de4fa8b, with a new test), then 42b34de (the review's test).
+
+No i18n key changed. `tests/generate-notes-body.test.ts` is unchanged and
+passes.
+
+**Deploy.** `6a7f51f..42b34de` was pushed at 10:33:48 UTC on 2026-09-26.
+Vercel built `dpl_91GXsXWGkSpx3L3bwsvbWwrGfFGz` (stydra-cri1ys1lb), created
+10:33:52 UTC and Ready at about 10:35:24 with no next/font retry. It is
+aliased to stydra.xyz and www.stydra.xyz.
+
+Live, by curl only:
+- `/api/health/ai` gives `{"ok":true}`.
+- `/auth?mode=signup` carries `id="email"` (1).
+- `/`, `/try` and `/si` are 200 PRERENDER, and `/auth` is 200 HIT.
+- `/pack/00000000-…` sends `referrer-policy: strict-origin`, and `/` keeps
+  `strict-origin-when-cross-origin`.
+- `/` carries 2 `application/ld+json` blocks, 5 `href="/try"` and 5
+  `href="/auth?mode=signup"` plus the two plan links. That is the same as the
+  local merged build.
+
+`npm run indexnow` exited 0: "IndexNow 200: submitted 23 URLs". (Session 36's
+"`/api/health`" meant `/api/health/ai`. The bare `/api/health` is a 404 page,
+and that line is now corrected.)
+
+**Every before/after read of w27 starts from about 10:35 UTC on 2026-09-26.**
+
+One loop ran three implementers in worktrees, each with a reviewer, then a
+fix for home-speed's two blocking findings, then one integrator. Evidence is
+under `scratchpad/w27/{hardening,pack-load,home-speed,integrate}/` in session
+702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### (a) What shipped, before → after
+
+1. **The pack page opens on one round trip instead of three** (a9ca90e).
+   - `lib/pack-load.ts` starts the `packs` select alongside the stored
+     session's reads. What it read is kept only if `auth.getUser()` confirms
+     the same id.
+   - The page's own chain went from 3 hops to 1, with the same setter
+     sequence as main in 21 scenarios (the reviewer's differential).
+   - `/`'s RSC is no longer prefetched from the pack's two `<Link href="/">`
+     (7c16e91): 5,242 B → 0 in T2's window.
+   - The bottom nav's tabs wait for the pack to settle and then for idle
+     (35b6de8, `lib/nav-prefetch.ts`): 8 RSC requests (10.1 KB) → 0 before
+     the first card.
+2. **Hardening** (6 commits):
+   - **`Referrer-Policy: strict-origin`** on `/pack`, `/quiz`, `/share` and
+     `/invite` (6766a33). This includes the 404 `/PACK/x`. Every other route
+     is unchanged.
+   - **`authWarmTargets` and onboarding** warm only app pages (056676d). They
+     never warm `/api`, `/_next` or a file, including encoded and cased
+     variants.
+   - **TopicStart is single-flight** (7cf2700). A triple press gives 1 stash
+     and 1 push, and a GET-form mutant is now killed.
+   - **The sample summary stays still when `ownsOtherPack` answers late**
+     (fdfc348, `useHeldBridge`). Main's CLS with the read held was
+     0.033–0.042 on 16/16 summaries.
+   - **A queued Meta view is dropped, not replayed**, when the address is a
+     pack or a sign-in at replay time (d500299). The id match now ignores
+     case and escaping (`%2F`, `%252F`, `/PACK/`).
+   - **Stale docs fixed** in lib/capi.ts and lib/funnel.ts (2a77137).
+3. **`/`'s links work before the animation library arrives** (41e71d1).
+   - The motion code is off the critical path, behind a still kit that swaps
+     in later.
+   - Reduced motion is now decided by four CSS classes instead of
+     `useReducedMotion()`. That also fixes main's hydration error under
+     reduced motion.
+   - P2 (de4fa8b: `content-visibility` stand-ins on the lower sections) was
+     **reverted** by 547c4bc. Its heights were right only for English at 390
+     and 1280. `/#pricing` landed 400–720 px past the heading on tablets,
+     and under the nav at 428/430.
+
+**Measured on the merged tree.** Local production build on :3253, IG iOS UA
+390×844, DPR 3, 4× CPU, Slow 4G. Chrome started with the kill switch in place,
+Supabase was faked, and /api/generate and /api/try were intercepted.
+- The pack-load "main" column is the implementer's quiet-round (ab2) median
+  of 4.
+- The `/` rows are my own paired runs: main `6a7f51f`'s build against the
+  merged build, 2 rounds each in rotated order, load average 3.7–6.
+
+| Slow 4G | main | merged w27 |
+|---|---|---|
+| T2 sample press → first card | 3,863 (depth 5) | **2,752 / 2,726** (depth 3) |
+| T4 open own pack → Study + counts | 4,371 (depth 3) | **2,851 / 2,815** (depth 1) |
+| `/` ctaHydrated | 9,820 / 9,795 | **9,163 / 9,203** (−625 ms median) |
+| `/` critical JS before the button | 274 KiB | **233 KiB** |
+| `/` TBT to the button | 353 / 385 | 342 / 349 |
+| `/` LCP | 2,268 / 2,240 | 2,232 / 2,208 |
+| `/si` ctaHydrated | 8,578 / 8,500 | 8,513 / 8,508 (unchanged) |
+
+- **Pack-load counters:** genOrTryFailed 0, localWriteFailed 0. The single
+  thirdPartyFailed (`null/thunk.js`) is on main too.
+- **Still in T2's window:**
+  - 2× `auth/v1/user`;
+  - the header "My packs" `/dashboard` RSC (4 requests, 5,090 B);
+  - `/quiz/<id>` and `/voice-tutor` RSC after the load.
+- **Sample-summary walk** (en and si, 390 and 320, study and recall, finished
+  and paused: 16 summaries):
+  - With the owns read held until the summary opened: **CLS 0 on 16/16.**
+    The bridge stays the link it opened with, and Copy link is hit-testable
+    on 16/16 (701–815 px).
+  - With no hold: CLS 0 on 16/16, the topic row drawn on 16/16, and Copy link
+    hit-testable on 16/16 (700–813 px).
+  - 614 Supabase requests were faked, and 0 local non-GETs or console errors
+    got through.
+- **Pixel `dl` log** (dummy pixel, the real fbevents.js 2.9.408, stub
+  config): **LEAKS 0 across 12 `/tr`**, against main's 16.
+  - PageView still goes out from `/`, `/try?utm_…` and `/auth?mode=signup`,
+    and ViewContent from /try.
+  - `/auth?redirect=%2Fpack…`, the `#access_token` hash and Back onto
+    `/pack/<uuid>` send nothing.
+- **Headers** (`curl -I`):
+  - `/pack/x`, `/quiz/x`, `/share/x` and `/invite/x` send `strict-origin`;
+  - `/` keeps `strict-origin-when-cross-origin`, with no header added;
+  - CSP, XFO, nosniff and Permissions-Policy are intact.
+- **`/`, `/si` and `/try` against main's build:** visible text, the SEO block
+  (JSON-LD included) and `/`'s header names diff empty.
+- All servers and Chromes are stopped, and the integrate worktrees are
+  removed.
+
+**Review.**
+- **hardening: SHIPPABLE.** The reviewer reproduced CLS 0 on 16/16, 0 dirty
+  `dl`/`rl` (with added uppercase, `%252f` and `#/pack/` cases) and the 12
+  `/tr`.
+- **pack-load: SHIPPABLE.** It was re-measured alternating with main on the
+  reviewer's own ports: T2 −28%, T4 −29% (Fast 4G −21% and −34%).
+- **home-speed: NOT SHIPPABLE AS-IS**, for two blocking findings:
+  1. No test pinned the reduced-motion classes. Deleting
+     `lg:motion-reduce:hidden` left 6070/0 green.
+  2. P2 broke `/#pricing`.
+
+  Both were fixed before landing:
+  1. `tests/how-stays-still-when-asked.test.ts` compiles the classes with
+     globals.css and resolves `display` from 360 to 1920 px. It kills mutants
+     A, B, C and E.
+  2. P2 was reverted, and `tests/a-jump-lands-on-its-heading.test.ts` was
+     added. 547c4bc restores 41e71d1's landing page exactly; only the test
+     is new.
+
+**Caveats.**
+- **Meta's browser views drop slightly again.** A queued PageView or
+  ViewContent whose address is dirty at replay is now dropped, not
+  rewritten. Conversions still reach Meta from CAPI with their event id.
+  PageView never had a server copy.
+- The replay check overrides `fbq.queue.shift`. That is how 2.9.408 drains
+  its queue, and if Meta changes it the check stops silently. It is pinned
+  by a replica in tests/pixel-boot.test.ts.
+- `useHeldBridge` is a latch, not "decide before show". A sample owner whose
+  owns read is still out when the summary opens gets the notes link there,
+  and the topic row on the next summary.
+- TopicStart's `going` stays held if a soft push is cancelled.
+- A landing query naming an uppercase `PACK` is now refused.
+- `lib/attribution.ts` `redactedPath` is still case-sensitive, and its doc
+  ("the same rule lib/funnel.ts applies") is stale. It is first-party only.
+- `onboardingWarmTargets` drops the tutor-chrome warm for a non-page `next`.
+- **Pack-load:**
+  - Mutant ME, which deletes the BottomNav cleanup's `setReleasedFor(null)`,
+    survives. It would quietly undo the tab hold on /pack/a → /dashboard →
+    /pack/a.
+  - The stored-A/confirmed-B test asserts only final values.
+  - Speculative reads go out for a pack that turns out not to exist.
+  - The prefetch tests are timing-dependent.
+- **`/`:**
+  - The hero demo's CLS of about 0.037 is on main too.
+  - Under reduced motion, the hero's REEL_END waits for the motion chunk. If
+    that chunk fails, the hero stays on 'ready', and the comment at
+    `components/still-motion.tsx:182-184` says otherwise.
+  - The motion-import guard is an allowlist of 3 files (mutants B, E and F
+    survive).
+  - Anchor jumps land 36 px short on phones; that predates this wave.
+
+### (b) Still open
+
+**Owner items** (none done this session)
+
+1. **The Lemon Squeezy prices and descriptions** still say $7.99/$24.99 and
+   "10 packs per month". The site says $19.99/$39.99 and a 70/140 fair-use
+   ceiling. This is OWNER-DO-THIS item 2.
+2. **Item 8c:** set the confirmation button's URL to
+   **`https://stydra.xyz/?upgraded=1`**.
+3. **Anthropic auto-reload and a separate dev key with a spend cap.**
+4. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+5. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+6. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+7. **AD4 → `/try`.**
+8. **GitHub email for failed Actions runs.**
+9. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+10. **Reconnect the Meta Ads MCP connector in Claude.** It errors "Tool
+    definitions have changed", so ad reads are blocked until the owner
+    reconnects it.
+
+**Next candidates**
+
+1. **Watch from about 04:28 UTC (w26) and 10:35 UTC (w27).** Use read-only
+   SQL with hashed ids. Does a paid sample owner answer the topic question
+   and build a first own pack? Zeros on events outside the live CHECK remain
+   artifacts until owner item 5 runs.
+2. **What is left of T2 and T4 on /pack:**
+   - the double `auth/v1/user` from `app/ai-tutor-chrome.tsx:350-352`;
+   - give the header "My packs" `<Link href="/dashboard">` (`page.tsx`
+     ~3064) the nav hold or `prefetch={false}`;
+   - hold the `/quiz/<id>` and `/voice-tutor` prefetches;
+   - a behavioural test that kills mutant ME.
+3. **`/` is still about 9.2 s to its first button on Slow 4G.**
+   - Shared JS and fonts remain: 36 FontCache lookups, 67 ms, from
+     `app/layout.tsx`'s next/font faces.
+   - The hero demo's CLS needs a decision (reserve the tallest phase's height
+     at phone width).
+   - Fix REEL_END under reduced motion when the chunk fails, and the wrong
+     comment.
+   - If `content-visibility` comes back, it needs per-breakpoint heights, or
+     only sections below `#pricing`.
+4. **`/si` spends about 2.1 s in layout** on Sinhala shaping in
+   `components/LocalizedLanding.tsx`.
+5. **Pixel and hardening leftovers:**
+   - align `lib/attribution.ts` `redactedPath` with `redactPath` and fix its
+     doc;
+   - the tutor-chrome warm for a non-page `next`;
+   - release TopicStart on a cancelled soft push.
+6. **en.ts in the shared chunk** (28.5 KB gzip), **the first Intl formatter**
+   (94 ms on first render), and **Sinhala text before hydration on /auth**.
+7. **The two-question card flaw** from w24's accuracy run. A prompt rule
+   already failed on it, so it needs a validator or a different approach, or
+   it stays parked. Mind the notes-body golden.
 8. Carried from before:
    - /upgrade's own Terms/Privacy/support links at 44px;
    - the hook's null → free move off home;
