@@ -589,10 +589,12 @@ test("no funnel page in the PageView list is one this app would redact", () => {
 // ── Which URLs the pixel may be on when it builds a request ────────────────
 
 test("pixelMaySee refuses every path that names somebody's work", () => {
-  for (const path of ["/pack/9d1e", "/quiz/7", "/share/abc", "/invite/tok"]) {
+  // In any case: `/PACK/<id>` is a 404, not a pack, and still holds the id.
+  for (const path of ["/pack/9d1e", "/quiz/7", "/share/abc", "/invite/tok", "/PACK/9d1e", "/Share/abc", "/qUiz/7", "/INVITE/tok"]) {
     assert.equal(pixelMaySee(path), false, `${path} would post its id to facebook.com as dl`);
   }
-  for (const path of ["/", "/try", "/dashboard", "/notes", "/settings", "/quiz"]) {
+  assert.equal(redactPath("/PACK/9d1e"), "/pack/*", "an uppercase prefix kept its id in the first-party log");
+  for (const path of ["/", "/try", "/dashboard", "/notes", "/settings", "/quiz", "/QUIZ", "/Packs", "/backpack/7"]) {
     assert.equal(pixelMaySee(path), true, `${path} names no student and was refused anyway`);
   }
 });
@@ -627,6 +629,19 @@ const DIRTY: [string, Address][] = [
   ["/claim", { hash: `#invite=${PACK}` }],
   // Half-encoded, which decodeURIComponent would throw on: still read.
   ["/auth", { search: `?redirect=%2Fpack%2F${PACK}%E0%A4%A` }],
+  // Every spelling of the escapes — `%2f` is `%2F` — once and twice encoded.
+  ["/auth", { search: `?redirect=%2fpack%2f${PACK}` }],
+  ["/auth", { search: `?redirect=%252fpack%252f${PACK}` }],
+  ["/auth", { search: `?redirect=%252Fpack%252f${PACK}` }],
+  // And every case of the prefix. No page is at `/PACK/<id>` — the routes are
+  // case-sensitive and it is a 404 on `next start` — but the id in the address
+  // is the id, and the pixel would post it whatever the page drew.
+  ["/auth", { search: `?redirect=/PACK/${PACK}` }],
+  ["/auth", { search: `?redirect=%2FPACK%2F${PACK}` }],
+  ["/auth", { search: `?redirect=%252FPack%252F${PACK}` }],
+  ["/auth", { search: "?mode=signup&redirect=%2FShare%2Fab12cd" }],
+  ["/try", { search: `?PACK=${PACK}` }],
+  ["/claim", { hash: `#/Invite/${PACK}` }],
 ];
 
 /** Addresses the funnel pages are reached by that carry nobody's id. */
@@ -747,8 +762,11 @@ test("a conversion made while the tokens are still in the address never reaches 
 /**
  * Where a visitor can have come from, as `document.referrer` states it. A page
  * of this site arrives whole — next.config.ts's strict-origin-when-cross-origin
- * trims only a referrer going to another origin — and another site's link
- * hands over its origin, or an outbound shim's address.
+ * trims only a referrer going to another origin — except the four id-bearing
+ * prefixes, which next.config.ts sets to `strict-origin`; they are kept here
+ * whole anyway, because a browser that ignores the header is still a browser
+ * the pixel runs in. Another site's link hands over its origin, or an
+ * outbound shim's address.
  */
 const PACK_REFERRERS = [
   "https://stydra.xyz/pack/9d1e0c4b-5b7e-4d7a-8c1f-2f3a4b5c6d7e",
@@ -840,12 +858,116 @@ test("a conversion on a page opened from a pack never reaches the pixel, and sti
   }
 });
 
+// ── What leaves the queue, when Meta's library finally replays it ──────────
+//
+// Every check above runs when a call is queued. fbevents.js reads `dl` and
+// `rl` when it sends, and it sends what was queued before it by shifting
+// `fbq.queue` until it is empty (`at()` in fbevents.js 2.9.408: `for(;
+// e.fbq.queue&&e.fbq.queue.length&&!locked;){var t=e.fbq.queue.shift();
+// Ve.apply(e.fbq,t)}`). On a landing page that happens after `load` and idle,
+// and a visitor can have been moved onto a pack by then.
+
+/** The library's replay, as it does it: shift until empty, each call as it leaves. */
+function replay(run: Run): Call[] {
+  const queue = (run.sandbox.fbq as { queue: { length: number; shift: () => ArrayLike<unknown> } }).queue;
+  const out: Call[] = [];
+  while (queue.length) out.push(Array.from(queue.shift()));
+  return out;
+}
+
+const sent = (calls: Call[]) => calls.filter((c) => typeof c[0] === "string" && c[0].startsWith("track"));
+
+test("a view queued on a clean page is not sent from a pack the visitor was moved to before the library came", () => {
+  // /try saving a demo pushes /pack/<id> on the client; /claim replaces itself
+  // with the pack it saved. Neither reloads, so the queue is the one the clean
+  // page filled, and the address it will be sent from is the pack's.
+  const moves: [string, (loc: Record<string, unknown>, doc: Record<string, unknown>) => void][] = [
+    ["pushed to /pack/<id>", (loc) => { loc.pathname = `/pack/${PACK}`; }],
+    ["pushed to /PACK/<id>", (loc) => { loc.pathname = `/PACK/${PACK}`; }],
+    ["replaced with /share/<token>", (loc) => { loc.pathname = "/share/ab12cd"; }],
+    ["given ?redirect=%2Fpack%2F<id>", (loc) => { loc.search = `?redirect=%2Fpack%2F${PACK}`; }],
+    ["given #access_token=…", (loc) => { loc.hash = "#access_token=w27&refresh_token=w27"; }],
+    ["read with a pack referrer", (_loc, doc) => { doc.referrer = `https://stydra.xyz/pack/${PACK}`; }],
+    ["read with an unreadable referrer", (_loc, doc) => {
+      Object.defineProperty(doc, "referrer", { configurable: true, get() { throw new Error("denied"); } });
+    }],
+  ];
+  for (const path of ["/", "/try", "/auth"]) {
+    for (const [how, move] of moves) {
+      const page = runScript(path, "", path === "/try" ? { search: "?utm_source=ig&utm_medium=paid" } : {});
+      assert.equal(page.calls.filter(isPageView).length, 1, `${path} queued no view, so this read nothing`);
+      move(page.sandbox.location as Record<string, unknown>, page.sandbox.document as Record<string, unknown>);
+      const out = replay(page);
+      assert.deepEqual(sent(out), [], `${path}, ${how}: the queued view was sent from the new address`);
+      // Everything else still leaves, and in order: the pixel is closed to
+      // broadcasts and initialised, whatever happens to the view.
+      assert.deepEqual(out.slice(0, 3), [
+        ["set", "autoConfig", false, TEST_PIXEL],
+        ["init", TEST_PIXEL],
+        ["set", "trackSingleOnly", true, TEST_PIXEL],
+      ], `${path}, ${how}: the calls before the view did not leave as they were queued`);
+      assert.equal(page.sandbox.fbq && (page.sandbox.fbq as { queue: unknown[] }).queue.length, 0);
+    }
+  }
+});
+
+test("a view queued on a clean page still goes when the page is still clean", () => {
+  // The other half: an advert's landing on /, /try?utm_* and /auth?mode=signup
+  // are what the campaign is measured on, and a replay from where they landed,
+  // or from another clean page a link took them to, is the view itself.
+  const landings: [string, Address][] = [
+    ["/", {}],
+    ["/try", { search: "?utm_source=ig&utm_medium=paid&utm_campaign=ad4" }],
+    ["/auth", { search: "?mode=signup" }],
+    ["/try", { referrer: "https://l.instagram.com/?u=https%3A%2F%2Fstydra.xyz%2Ftry&e=AT0" }],
+  ];
+  for (const [path, at] of landings) {
+    const page = runScript(path, "", at);
+    assert.deepEqual(sent(replay(page)), [["trackSingle", TEST_PIXEL, "PageView"]], `${spelled(path, at)} lost its view`);
+    const moved = runScript(path, "", at);
+    (moved.sandbox.location as Record<string, unknown>).pathname = "/upload";
+    assert.deepEqual(sent(replay(moved)), [["trackSingle", TEST_PIXEL, "PageView"]],
+      `${spelled(path, at)} lost its view to a move onto a page that names nobody`);
+  }
+});
+
+test("a conversion queued before the library is held to the page it leaves from, too", () => {
+  // `track` checks the page when it is called; on a parked page it calls the
+  // loader and queues, and the library replays that call when it arrives.
+  const page = hydrated("/upgrade");
+  try {
+    const id = configured(() => track("initiate_checkout"));
+    const run = { sandbox: page.sandbox } as unknown as Run;
+    const queued = (page.sandbox.fbq as { queue: unknown[] }).queue.length;
+    assert.ok(queued > 0, "nothing was queued, so this read nothing");
+    (page.sandbox.location as Record<string, unknown>).pathname = `/pack/${PACK}`;
+    const out = replay(run);
+    assert.deepEqual(sent(out), [], `the checkout ${id} was sent from /pack/<id>`);
+  } finally {
+    page.restore();
+  }
+  const clean = hydrated("/upgrade");
+  try {
+    const id = configured(() => track("initiate_checkout"));
+    const out = replay({ sandbox: clean.sandbox } as unknown as Run);
+    assert.equal(sent(out).filter((c) => (c[4] as { eventID?: string } | undefined)?.eventID === id).length, 1,
+      "a checkout on a page that stayed clean never left the queue");
+  } finally {
+    clean.restore();
+  }
+});
+
 test("the head script and pixelMaySeeQuery give one answer for every address", () => {
   // The script carries the rule in ES5 and the module in TypeScript; this is
   // what keeps the two transcriptions from drifting. /auth is on the PageView
   // list, so its view is exactly the script's answer.
   const battery = [...DIRTY, ...CLEAN, ...TOKENED].map(([, at]) => at).concat([
     { search: "?redirect=%2fpack%2f12" },
+    { search: "?redirect=%2FPACK%2F12" },
+    { search: "?redirect=%252fPaCk%252f12" },
+    { search: "?Quiz=7" },
+    { search: "?redirect=%2FPACKS%2F12" },
+    { search: "?utm_content=PACK" },
     { search: "?redirect=%2Fpack" },
     { search: "?redirect=%2Fpacks%2F12" },
     { search: "?next=/share" },

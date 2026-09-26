@@ -267,7 +267,14 @@ function decodedFully(s: string): string | null {
  *     the part after the first raw `#` is read, because a `%23` in the query
  *     is a character of a value there, not the start of a fragment.
  *
- * Case-sensitive, as `redactPath` is, because the routes are.
+ * Read in lower case, as `redactPath` reads a path. The routes themselves are
+ * case-sensitive — `/PACK/<id>` and `/Share/<token>` are 404s on `next start`,
+ * so no page of ours is ever at an uppercase address, and a pack link the app
+ * builds is always lowercase — but the question here is not which page a
+ * redirect would reach. It is whether the address holds an id, and
+ * `?redirect=%2FPACK%2F<id>` holds one as surely as the lowercase spelling
+ * does: the pixel would post it to facebook.com either way. The escapes
+ * themselves are case-free already — `%2f` and `%2F` decode to one `/`.
  *
  * It is also asked of `document.referrer`, a whole URL, which the pixel sends
  * as `rl`. Nothing changes for that: the route prefixes are looked for
@@ -287,8 +294,8 @@ export function pixelMaySeeQuery(rest: string): boolean {
     const fragment = decodedFully(rest.slice(hash + 1));
     if (fragment === null || fragment.indexOf("=") !== -1) return false;
   }
-  const decoded = decodedFully(rest);
-  if (decoded === null) return false;
+  const decoded = decodedFully(rest)?.toLowerCase();
+  if (decoded === undefined) return false;
   const keys = "&" + decoded.replace(/[?#;]/g, "&");
   for (const prefix of ID_BEARING) {
     if (decoded.indexOf(prefix) !== -1) return false;
@@ -459,16 +466,25 @@ export function preHydrationPixelScript(): string {
     `window[${boot}]=(function(){`,
     // `pixelMaySeeQuery` and the `decodedFully` it runs on, transcribed, with
     // `ID_BEARING` written in from lib/funnel.ts rather than copied: the rest
-    // of the address, decoded to a fixed point, holds no id-bearing route
-    // prefix and no parameter named for one, and its fragment no `=` — a
-    // sign-in's `#access_token=…` is not an id, and is refused by its shape.
+    // of the address, decoded to a fixed point and lowercased, holds no
+    // id-bearing route prefix and no parameter named for one, and its fragment
+    // no `=` — a sign-in's `#access_token=…` is not an id, and is refused by
+    // its shape.
     // tests/pixel-boot.test.ts runs this and the TypeScript over the same URLs
     // and wants one answer.
     `var Y=${JSON.stringify(ID_BEARING)},`,
     "U=function(s){for(var r=0;r<8;r++){var x=s.replace(/%([0-9a-fA-F]{2})/g,function(m,h){return String.fromCharCode(parseInt(h,16));});if(x===s)return s;s=x;}return null;},",
     "Q=function(v){var h=v.indexOf('#');if(h!==-1){var f=U(v.slice(h+1));if(f===null||f.indexOf('=')!==-1)return false;}",
-    "var s=U(v);if(s===null)return false;var k='&'+s.replace(/[?#;]/g,'&');",
+    "var s=U(v);if(s===null)return false;s=s.toLowerCase();var k='&'+s.replace(/[?#;]/g,'&');",
     "for(var i=0;i<Y.length;i++){if(s.indexOf(Y[i])!==-1||k.indexOf('&'+Y[i].slice(1,-1)+'=')!==-1)return false;}return true;};",
+    // Whether the page as it stands right now is one the pixel may speak
+    // from: `track`'s three gates — `pixelMaySee` on the path, lowercased as
+    // `redactPath` reads it, and `Q` on the query and fragment and on the
+    // referrer — asked of `location` and `document` at the moment of asking.
+    // Anything unreadable is a no. For the queue below.
+    "var J=function(){try{var p=(location.pathname||'').toLowerCase();",
+    "for(var i=0;i<Y.length;i++){if(p.indexOf(Y[i])===0)return false;}",
+    "return Q((location.search||'')+(location.hash||''))&&Q(document.referrer||'');}catch(e){return false;}};",
     // The one place the library is requested, and only once — whichever of
     // `load`, idle, a tap, a conversion or Accept gets here first. `async`
     // is what keeps the fetch off the critical path of a page with one job.
@@ -517,9 +533,32 @@ export function preHydrationPixelScript(): string {
     // by a link reports one view, not two. The ViewContent /try fires through
     // `track` still goes, and a page an advert lands on is a hard load that
     // queues its own view below.
+    //
+    // And one thing on the queue: its own `shift`. Every check on this page
+    // runs when a call is queued, and none of them is what Meta sends. The
+    // library reads the address when it sends — `dl` and `rl` are
+    // `location.href` and `document.referrer` at that moment — and it sends a
+    // queued call when it replays the queue, which it does by shifting this
+    // array: once it has loaded, and again whenever it unlocks after holding
+    // calls back. On a landing page that is after `load` and idle, seconds in
+    // on a slow phone, and the address is not the one the view was queued on
+    // if the visitor has moved: /try saving a demo pushes `/pack/<id>` on the
+    // client. Measured against fbevents.js 2.9.408 with its request held until
+    // after that push, a PageView and a ViewContent queued on a clean /try
+    // went out with `dl=/pack/<uuid>`; a / → pack walk did the same, and an
+    // OAuth return sent `dl=/try#access_token=…`. So the queue asks `J` again
+    // as each call leaves it, and a `track…` call that would leave from a
+    // page `J` refuses is swapped for a repeat of the `trackSingleOnly` set
+    // above — a call that sends nothing and that the library accepts, where
+    // an empty slot would be logged as a bad call. `init` and `set` send
+    // nothing, and pass as they are. What that costs is the view or the
+    // conversion itself, from the browser: a conversion still reaches Meta
+    // from the server with its event id (lib/capi.ts), and a view never did.
     "(function(f){var n=f.fbq=function(){",
     "n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};",
     "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];n.disablePushState=!0;",
+    "var B=n.queue;B.shift=function(){var a=Array.prototype.shift.call(B);",
+    "return a&&/^track/.test(a[0])&&!J()?['set','trackSingleOnly',true,P]:a;};",
     "})(window);",
     // Off first. Everything this app knows about which pages Meta may see is
     // enforced at our call sites, and automatic events are calls we do not
@@ -553,14 +592,16 @@ export function preHydrationPixelScript(): string {
     // with a default because a document may lack either, and absent is empty.
     //
     // And the page before it, which the view carries as `rl`: the library
-    // sends `document.referrer` whole, and next.config.ts's
-    // strict-origin-when-cross-origin trims a referrer only on its way to
-    // another origin — a page of this site opened from `/pack/<id>` holds that
-    // address in full. Measured against a local build with Meta's own
-    // fbevents.js: /pack/<id>, then a hard navigation to /try, sent the /try
-    // PageView with `rl=/pack/<id>`. Held to the same rule as the rest of the
-    // address. Unreadable is not empty: a document that will not say where
-    // the visitor came from sends no view.
+    // sends `document.referrer` whole. Measured against a local build with
+    // Meta's own fbevents.js, before next.config.ts set `strict-origin` on the
+    // four id-bearing prefixes: /pack/<id>, then a hard navigation to /try,
+    // sent the /try PageView with `rl=/pack/<id>`. That header now leaves such
+    // a page only the origin, and this is read anyway: every other page keeps
+    // strict-origin-when-cross-origin, which hands a page of this site the
+    // whole address before it — `/auth?redirect=%2Fpack%2F<id>` among them —
+    // and a header is the browser's promise, not this script's. Held to the
+    // same rule as the rest of the address. Unreadable is not empty: a
+    // document that will not say where the visitor came from sends no view.
     "var r=null;try{r=document.referrer||'';}catch(e){}",
     "if(r!==null&&Q(r)&&Q((location.search||'')+(location.hash||''))){",
     "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('trackSingle',P,'PageView');break;}}",
@@ -675,9 +716,12 @@ function loadPixel(): void {
  * `?pack=<id>` from the same pack page, with the same checkout button on it.
  * And the pixel states one address besides its own: `rl`, which is
  * `document.referrer`, whole. The site's Referrer-Policy trims that only for
- * another origin, so a page of ours opened from `/pack/<id>` by a full load
- * carries the pack's address in it for as long as the page lives — client-side
- * navigation does not change it. It is read here and held to the same rule.
+ * another origin, so a page of ours opened by a full load from
+ * `/auth?redirect=%2Fpack%2F<id>` carries that address for as long as the page
+ * lives — client-side navigation does not change it — and so did one opened
+ * from `/pack/<id>` itself until next.config.ts gave the four id-bearing
+ * prefixes `strict-origin`. It is read here and held to the same rule either
+ * way: a header is the browser's promise, not ours.
  *
  * Undefined rather than empty strings when there is no location to read,
  * because undefined is what the caller treats as "do not fire" and a document

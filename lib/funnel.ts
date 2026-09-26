@@ -690,8 +690,8 @@ export function trackFunnel(
  *
  * The query is dropped rather than trimmed, and this is the one place in this
  * file that is a privacy rule rather than a preference: /pack/<id> and the
- * share routes carry ids that `next.config.ts` sets a Referrer-Policy
- * specifically to keep away from third parties, and a logger that recorded
+ * share routes carry ids that `next.config.ts` keeps out of every Referer —
+ * `strict-origin` on those four prefixes — and a logger that recorded
  * full URLs would be the leak that policy exists to prevent — first into our
  * own table, and then, for the events that relay, into Meta's.
  *
@@ -721,18 +721,34 @@ export const ID_BEARING: readonly string[] = ["/pack/", "/quiz/", "/share/", "/i
  * A pathname with any id segment replaced by `*`.
  *
  * `/pack/9d1e…` becomes `/pack/*`. The distinction worth logging is which
- * kind of page was viewed, and that survives; the id is the part
- * `next.config.ts` sets a Referrer-Policy to keep out of third-party hands,
- * and the pixel and the Conversions API are exactly those hands. Redacting
- * here rather than at each sender means a caller cannot forget: there is no
- * path in this app by which an id reaches a request to facebook.com.
+ * kind of page was viewed, and that survives; the id does not. Three readers:
+ * `currentPath` above, so a funnel row and the Conversions API copy of it
+ * (lib/capi.ts builds `event_source_url` from the stored path) never hold one;
+ * /api/events, which runs it again on whatever path a client sent; and
+ * `pixelMaySee` in lib/pixel-boot.ts, which is "this path would need
+ * redacting" and refuses the browser pixel on it.
+ *
+ * What this does not cover is the rest of the address. It is handed a path, and
+ * the pixel does not send a path: `fbq` posts the whole of `location.href` as
+ * `dl` and `document.referrer` as `rl`, so an id in a `?redirect=`, a `?pack=`
+ * or the page before is kept from facebook.com by other rules, all in
+ * lib/pixel-boot.ts — `pixelMaySeeQuery` in `track`, the same rule transcribed
+ * into the head script's PageView, and the head script's queue, which asks
+ * both again at the moment Meta's library replays what was queued before it
+ * loaded, because by then the address may have moved.
+ *
+ * Matched in lower case, and the prefix written back lowercase. The routes are
+ * case-sensitive, so `/PACK/<id>` is a 404 rather than a pack, and no screen
+ * that logs an event is ever at such an address — but the id in it is the id
+ * whatever the prefix's case, and /api/events takes whatever path it is sent.
  *
  * Pure and exported so the property — no id-bearing prefix survives with its
  * id — can be asserted directly rather than inferred from a stubbed page.
  */
 export function redactPath(path: string): string {
+  const lower = path.toLowerCase();
   for (const prefix of ID_BEARING) {
-    if (path.startsWith(prefix)) return `${prefix}*`;
+    if (lower.startsWith(prefix)) return `${prefix}*`;
   }
   return path;
 }
