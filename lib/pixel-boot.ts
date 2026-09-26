@@ -404,7 +404,17 @@ export function preHydrationPixelScript(): string {
   if (!pixelConfigured()) return "";
   const boot = JSON.stringify(PIXEL_BOOT_GLOBAL);
   return [
-    "try{",
+    // Everything inside one function, so every `var` below is its own and
+    // not the page's. A classic script's top-level `var` is a property of
+    // `window`: before this, the snippet left nineteen globals behind (`T`,
+    // `u`, `C`, `j`, `P`, `A`, `K`, `rd`, `S`, `R`, `G`, `OK`, `q`, `W`, `Z`,
+    // `k`, `D`, `V`, `m`), any one of which could overwrite or be overwritten
+    // by another script's. What it leaves on purpose is three:
+    // `fbq` and `_fbq`, which Meta's library looks for on `window` by name,
+    // and `PIXEL_BOOT_GLOBAL`, which `bootPixel` and `track` look for. The
+    // function sits inside the `try` rather than around it, so the page is as
+    // safe from a throw here as it was.
+    "try{(function(){",
     // The same robots the server refuses, decided before fbevents.js is even
     // requested. Lowercased once, then a substring search per token: the
     // tokens are already lowercase, and `indexOf` is the ES5 spelling.
@@ -412,8 +422,8 @@ export function preHydrationPixelScript(): string {
     "for(var j=0;j<T.length;j++){if(u.indexOf(T[j])!==-1){C=true;break;}}",
     "if(!C){",
     `var P=${JSON.stringify(pixelId())},A=${JSON.stringify(PIXEL_PAGE_VIEW_PATHS)};`,
-    // The loader, built in a closure so the once-only flag below is nobody
-    // else's variable: this script's top-level `var`s are globals.
+    // The loader, built in a closure of its own so the once-only flag below
+    // belongs to it and not to the rest of this script.
     `window[${boot}]=(function(){`,
     // `pixelMaySeeQuery` and the `decodedFully` it runs on, transcribed, with
     // `ID_BEARING` written in from lib/funnel.ts rather than copied: the rest
@@ -517,7 +527,7 @@ export function preHydrationPixelScript(): string {
     `var D=${JSON.stringify(PIXEL_WAIT_PATHS)},V=false;for(var m=0;m<D.length;m++){if(D[m]===q){V=true;break;}}`,
     `if(OK&&W)window[${boot}](V);`,
     "}",
-    "}catch(e){}",
+    "})();}catch(e){}",
   ].join("");
 }
 

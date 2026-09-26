@@ -92,6 +92,8 @@ type Run = {
   queued: () => Call[];
   /** The page's global object, which is also its `window`. */
   sandbox: Record<string, unknown>;
+  /** The names on that global object just before the script ran. */
+  before: string[];
 } & Clock;
 
 /**
@@ -218,6 +220,7 @@ function runScript(
   if (opts.spy) watchStub(sandbox, opts.spy);
   const time = clock(sandbox, document, opts.idle ?? true);
   createContext(sandbox);
+  const before = Object.keys(sandbox);
   runInContext(configured(() => preHydrationPixelScript()), sandbox);
 
   // `Array.from` twice, and not decoration: the queue is an array built
@@ -235,6 +238,7 @@ function runScript(
     boot: typeof boot === "function" ? (boot as () => void) : undefined,
     queued,
     sandbox,
+    before,
     ...time,
   };
 }
@@ -930,6 +934,34 @@ test("denied, pending, GPC and a crawler get no fbq and no request, however long
         assert.deepEqual(page.loaded, [], `${who} on ${path} caused a request for fbevents.js`);
       }
     }
+  }
+});
+
+test("the head script leaves fbq, _fbq and its loader on window, and nothing else", () => {
+  // A classic script's top-level `var` is a property of `window`, and this
+  // one used to leave nineteen of them — `T`, `u`, `C`, `P`, `OK` and the rest
+  // — for any other script on the page to collide with. What it may leave is
+  // what something else looks for by name: Meta's library finds `fbq` and
+  // `_fbq`, and `bootPixel`/`track` find the parked loader. Read on every
+  // road through the script: installed, parked then booted, refused by
+  // consent, and a robot, which gets nothing at all.
+  const ALLOWED = new Set(["fbq", "_fbq", PIXEL_BOOT_GLOBAL]);
+  const added = (run: Run) => Object.keys(run.sandbox).filter((k) => !run.before.includes(k)).sort();
+  const roads: [string, string, string, { gpc?: unknown; userAgent?: string }, string[]][] = [
+    ["installed at once", "/upgrade", "", {}, ["_fbq", PIXEL_BOOT_GLOBAL, "fbq"]],
+    ["installed after load", "/try", "", {}, ["_fbq", PIXEL_BOOT_GLOBAL, "fbq"]],
+    ["parked, then booted", "/vs/quizlet", "", {}, ["_fbq", PIXEL_BOOT_GLOBAL, "fbq"]],
+    ["a stored opt-out", "/", `${CONSENT_COOKIE}=denied`, {}, [PIXEL_BOOT_GLOBAL]],
+    ["an EEA visitor who has not answered", "/try", `${REGION_COOKIE}=eu`, {}, [PIXEL_BOOT_GLOBAL]],
+    ["Global Privacy Control", "/auth", "", { gpc: true }, [PIXEL_BOOT_GLOBAL]],
+    ["Meta's link fetcher", "/try", "", { userAgent: "facebookexternalhit/1.1" }, []],
+  ];
+  for (const [road, path, jar, opts, expected] of roads) {
+    const run = runScript(path, jar, opts);
+    for (const k of added(run)) assert.ok(ALLOWED.has(k), `${road} on ${path} left a global named ${k}`);
+    if (road === "parked, then booted") run.boot?.();
+    run.settle();
+    assert.deepEqual(added(run), expected.slice().sort(), `${road} on ${path} left a different set of globals`);
   }
 });
 
