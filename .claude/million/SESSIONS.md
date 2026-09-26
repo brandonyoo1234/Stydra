@@ -6996,3 +6996,288 @@ Supabase was faked, and /api/generate and /api/try were intercepted.
    - the one-idea rule;
    - the refresh 429;
    - the /quiz and SharePackView logos.
+
+## Session 38 — w28, one press out of Instagram's browser into Safari or Chrome still signed in, a hero that finishes under reduced motion, and four w27 leftovers closed
+
+Gate at `06150a9`: tsc 0 · eslint silent · **6167 pass / 0 fail** · build
+**86/86** (was 84/84). That is 47 more than Session 37's 6120. The two new
+pages are `/api/handoff` and `/continue`, which I checked by diffing the
+manifest. AGENTS.md now says 86/86 (06150a9), and no test pins the number.
+All 10 commits landed, cherry-picked oldest first with no conflicts. The
+order was:
+- `million/w28-followups` (5): 227d70e, b2ab042, 6783b21, 1cce9f4, 9d56044
+  (from 6172a9f, 71c3772, ffe5004, 7119fe5, a617db0);
+- `million/w28-handoff` (5): 468dd1a, 1b44bd3, 8a3dc01, then the two review
+  fixes 3208b65 and 08cb002 (from a686a52, 911947e, 6a26890, 357f6b7,
+  6cf175f).
+
+`growth.handoff` was added to all ten locales. HANDOFF-CONVERSION.md's key
+count (1,585) matches en.ts. `tests/generate-notes-body.test.ts` is
+unchanged and passes.
+
+**Deploy.** `0d77ea3..06150a9` was pushed at 13:23:23 UTC on 2026-09-26.
+Vercel built `dpl_6CVT6xqq67mjTnmDAVbJLZfpY9TB` (stydra-gn992gikj), created
+13:23:25 UTC with a 1m 23s build, so Ready at about 13:25. There was no
+next/font retry. It is aliased to stydra.xyz and www.stydra.xyz.
+
+Live, by curl only:
+- `/api/health/ai` gives `{"ok":true}`.
+- `POST /api/handoff` with no token gives **401**. It was never called with
+  a token.
+- `/continue` is 200 PRERENDER. Its HTML carries
+  `<meta name="referrer" content="no-referrer">` and
+  `<meta name="robots" content="noindex, nofollow">`, and robots.txt has
+  `Disallow: /continue`. The response header is still the site-wide
+  `strict-origin-when-cross-origin`, and there is no X-Robots-Tag. That is by
+  design: both rules live in the layout's metadata.
+- `/`, `/try` and `/auth` are 200.
+
+`npm run indexnow` succeeded. The script prints its URL list only after a
+2xx, and it printed it. I cut the status line off with `tail`, so whether it
+was 200 or 202 is not recorded.
+
+**Every before/after read of w28 starts from about 13:25 UTC on 2026-09-26.**
+
+The loop ran two implementers in worktrees, each with a reviewer, then a fix
+for handoff's two blocking findings, then one integrator. Evidence is under
+`scratchpad/w28/{followups,handoff,review-followups,integrate}/` and
+`scratchpad/w28-{review,fix}/` in session
+702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### (a) What shipped, before → after
+
+1. **Handoff: a signed-in student in an app's browser gets one press that
+   opens Safari or Chrome, still signed in** (468dd1a, 1b44bd3, 8a3dc01,
+   3208b65, 08cb002).
+   - **The mint.** `POST /api/handoff` takes the student's bearer and mints a
+     magic-link token for that account. It never uses an address named in
+     the body, and it checks that the minted user id is the bearer's.
+     - It answers `<origin>/continue#h=…&u=…&next=…&d=…`.
+     - **The token is only in the fragment.** A fragment is never sent to a
+       server and never appears in a Referer, so no request log (ours or
+       anyone's) holds it.
+     - It is metered at 3/min and 30/month per account and fails closed.
+       A failed, empty or wrong-user mint is refunded.
+     - It logs only the error name and status, and it answers `no-store` and
+       `no-referrer`.
+   - **The way out** (`lib/handoff.ts`), picked by user agent:
+     - Android: `intent://host/path?q#frag#Intent;scheme=https;package=com.android.chrome;end`.
+       Android's `Intent.parseUri` splits at the last `#`, so the fragment
+       reaches Chrome whole. There is no `browser_fallback_url`.
+     - iOS Instagram: `instagram://extbrowser/?url=<encoded>`.
+     - Other iOS app browsers (Facebook, Threads and the rest):
+       `x-safari-https://…`.
+     - **None of these is documented.** They are what the apps honour today
+       (see `lib/webview.ts`'s header). If the page is still on screen after
+       1.5 s, a line says to use the app's menu instead. Copy link stays
+       beside it and copies only the address without the token. A token
+       never reaches the clipboard.
+   - **`/continue`.** An inline script removes the fragment before
+     hydration, analytics or the pixel can read the address.
+     - It redeems the token (`verifyOtp`, type `email`) only when nobody is
+       signed in, and asks before switching when someone else is.
+     - Then it offers the push ask, the iOS home-screen line and a calendar
+       link for the review day.
+     - An expired or missing token goes to `/auth?redirect=` with the
+       destination kept. A hostile `next` goes to `/dashboard`.
+     - The page is noindex, no-referrer and disallowed in robots. No pixel
+       loads there and no funnel `page_view` is written.
+
+   > **UNVERIFIED ON A REAL DEVICE.** Every check below ran in headless Chrome
+   > with an Instagram or Facebook user agent. No real Instagram or Facebook
+   > app has yet been asked to honour `intent://`, `instagram://extbrowser` or
+   > `x-safari-`. **The owner's 2-minute test, on your own phone:**
+   > 1. Open an ad or a stydra.xyz link inside Instagram. DMing yourself the
+   >    link and tapping it works.
+   > 2. Sign in there.
+   > 3. Finish a study session.
+   > 4. On the summary, press **Open in Safari** (iPhone) or **Open in
+   >    Chrome** (Android).
+   > 5. Check that Safari or Chrome opens on your pack **signed in**, with no
+   >    login form.
+   > 6. Allow notifications when asked.
+   >
+   > If step 5 shows the "use the menu" line instead, note the phone and the
+   > app. That form of the link is the one to change. Copy link still works
+   > in the meantime.
+2. **The hero under reduced motion** (227d70e).
+   - Before: blank for about 3.8 s on Fast 4G and 12.7 s on Slow 4G while
+     it waited for the motion chunk, and blank for good if the chunk failed.
+   - Now it settles at once and never fetches motion. Anyone else settles on
+     a failed download or at a 6 s deadline.
+3. **T2's header "My packs" waits** (6783b21). Before, it sent 4 `/dashboard`
+   RSC requests (about 5 KB) before the first card; now it sends 0, using
+   `useNavPrefetch`'s hold.
+4. **The nav hold is tested** (b2ab042). `trackNavHold` is a plain function
+   now, and removing the reset or the cancel fails the tests. This kills
+   mutant ME.
+5. **`redactedPath` ignores case** (1cce9f4). `/PACK/<id>`, `/Share/<id>`
+   and `/Quiz/<id>` no longer keep the id in the stored first touch. A
+   parity test holds it to the funnel's `redactPath` in 4 casings each, plus
+   `%2F`.
+6. **The summary's arrow comes back** (9d56044). On main it stayed disabled
+   for 14 s in 4/4 runs after a dropped trip to /upload. It is now freed by
+   popstate plus an 8 s `PRESS_GRACE_MS`, and 11 mutants are killed.
+
+**Measured on the merged tree.** Local production build on :3253 (fb stub
+:3273, CDP :9493), IG iOS UA 390×844. Chrome started with the kill switch in
+place. Every Supabase request was faked, including `admin/generate_link` and
+`verify`. /api/generate and /api/try were intercepted, and 0 got through.
+Build B was the same source with a dummy pixel and its server-side Supabase
+pointed at a local fake on :3283, so the real `/api/handoff` route ran end
+to end.
+- **The press**, with its escape URL:
+
+  | Browser | Button | Escape URL |
+  |---|---|---|
+  | IG iOS 390 | Open in Safari | `instagram://extbrowser/?url=…%2Fcontinue%3Flang%3Den%23h%3D…%26next%3D%252Fpack%252F900301%26d%3D2026-09-27` |
+  | IG iOS 320, si | Sinhala label | the same form |
+  | IG Android | Open in Chrome | `intent://…/continue?lang=en#h=…&next=%2Fpack%2F900301&d=…#Intent;scheme=http;package=com.android.chrome;end` (https on prod) |
+  | FB iOS | — | `x-safari-…/continue?lang=en#h=…` |
+
+  - The POST carried the bearer, with only `day` and `next` in the body.
+  - The fallback line appeared.
+  - The clipboard held only `…/pack/900301?lang=en`, with no token.
+  - 191 Supabase requests were faked. 0 local non-GETs and 0 console errors
+    got through.
+- **Arrival:**
+  - A valid token signed in. The fragment was stripped (never seen by page
+    script), and history was `/continue` with no hash.
+  - An invalid token showed "That link has expired…", then went to
+    `/auth?redirect=%2Fpack%2F900301%3Fstudy%3D1`.
+  - Same account: no verify call. Other account: the switch prompt, then the
+    switch.
+  - `//evil.com/x` and `https://evil.com/x` went to /dashboard. A bare
+    `/continue` went to `/auth?redirect=%2Fdashboard`.
+  - No token appeared in any URL but the arrival's, and nothing was written
+    to the funnel on /continue.
+- **The real route (build B)** called `generate_link` with `magiclink` for
+  the bearer's email, after the `api_usage` insert and counts. The token was
+  only in the response URL's fragment.
+- **Pixel `dl` log (build B, FB=1): LEAKS 0.**
+  - PageView went out on `/` and ViewContent on `/try`.
+  - `/auth?redirect=%2Fpack…` sent no `/tr`.
+  - **`/continue` sent zero Meta requests**: `fbq` was null and the fragment
+    was gone by t+1 s. The expired state's /auth link stayed pixel-free too.
+- **Hero**, `endFull` in ms, 12/12 runs ending on "pack generated" with 0
+  errors:
+
+  | Mode | Fast 4G | Slow 4G |
+  |---|---|---|
+  | Reduced + motion chunk failed | 2,627 / 2,536 | 9,715 / 9,729 |
+  | Reduced (chunk never requested) | 2,546 / 2,515 | 9,752 / 9,762 |
+  | Motion on + chunk failed | 2,585 / 2,588 | 9,835 / 9,849 |
+
+- **T2 sample press → first card:** 0 `/dashboard` RSC requests before the
+  card in 4/4 runs.
+  - Slow 4G: 2,681 / 2,683 ms at depth 3. Fast 4G: 1,586 / 1,614 ms at
+    depth 4.
+  - genOrTryFailed 0 and localWriteFailed 0. The one thirdPartyFailed
+    (`null/thunk.js`) is on main too.
+- All servers and Chromes are stopped, and the scratch worktree is removed.
+
+**Review.**
+- **followups: SHIP**, with no blockers.
+- **handoff: two blockers, both fixed before landing.** No security finding
+  was left open.
+  1. The Continue `<Link>` could prefetch an attacker's `next`:
+     `/..//evil.com/x` and `/%2e%2e//evil.com/x` passed the check as written
+     but resolved to `//evil.com/x`. 3208b65 resolves the path first and
+     refuses anything off this origin or not a page.
+  2. The clipboard test was vacuous: `void navigator.clipboard?.writeText(link)`
+     passed it. 08cb002 compiles the press's `handOff` out of the component
+     and runs it. The test fails if the token reaches any call other than
+     `leaveFor`.
+
+**Caveats.**
+- The three escape forms are undocumented app behaviour and can stop working
+  without notice. The 1.5 s fallback line and Copy link are the floor.
+- On Android the intent has no fallback URL, so a phone without Chrome stays
+  put and gets the line.
+- **A mint the student never redeems still spends one of their 30 a month.**
+- `/continue` writes no funnel `page_view`. Handoff use is visible only as
+  `api_usage` rows with `route='handoff'` (one per mint) and in the
+  account's next `funnel_events` row with `webview=false`.
+- The reviewer notes the AppPreview comment in `app/landing-page.tsx` is
+  still stale about the hero's reduced-motion path.
+
+### (b) The return-channel read that chose w28
+
+- **107 accounts and 0 push subscriptions.**
+- **28 of 35 students who studied did so on one day only.**
+- **Paid visitors who stayed in the in-app browser returned 0/6.** Those in a
+  real browser: 3/12 studied on 2+ days.
+- **`/api/health/email` answered `{"ok":null}`,** so mail delivery can't be
+  confirmed from outside.
+
+A student in Instagram's browser had no reminder channel at all: no Push API
+there, the calendar link hidden, and mail unverifiable. Handoff is the first
+path from there to a browser where the push ask works (on an iPhone, only
+once the page is added to the home screen, which is why /continue offers
+that line). The first number to move is push subscriptions above 0.
+
+### (c) Still open
+
+**Owner items** (none done this session)
+
+1. **The Lemon Squeezy prices and descriptions** still say $7.99/$24.99 and
+   "10 packs per month". The site says $19.99/$39.99 and a 70/140 fair-use
+   ceiling. This is OWNER-DO-THIS item 2.
+2. **NEW: the 2-minute device test of the handoff press** in (a)1, on your
+   own phone inside Instagram. Nothing else can confirm the way out works.
+3. **Item 8c:** set the confirmation button's URL to
+   **`https://stydra.xyz/?upgraded=1`**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.** It errors "Tool
+    definitions have changed", so ad reads are blocked until the owner
+    reconnects it.
+
+### (d) Next candidates
+
+1. **Measure handoff after a week (about 2026-10-03),** with read-only SQL
+   and hashed ids:
+   - mints: `api_usage` rows with `route='handoff'` since about 13:25 UTC
+     on 09-26;
+   - redemptions: whether each minting account's next `funnel_events` row
+     has `webview=false`;
+   - push subscriptions (`auth.users.app_metadata.push`, one per account)
+     against today's 0 of 107.
+
+   Keep watching w26 (from about 04:28 UTC) and w27 (from about 10:35 UTC).
+   Zeros on events outside the live CHECK remain artifacts until owner
+   item 6 runs.
+2. **What is left of T2 and T4 on /pack:**
+   - the double `auth/v1/user` from `app/ai-tutor-chrome.tsx:350-352`;
+   - holding the `/quiz/<id>` and `/voice-tutor` prefetches.
+3. **`/` is still about 9.2 s to its first button on Slow 4G.**
+   - Shared JS and fonts remain: 36 FontCache lookups, 67 ms, from
+     `app/layout.tsx`'s next/font faces.
+   - The hero demo's CLS needs a decision.
+   - Fix the stale AppPreview comment in `app/landing-page.tsx`.
+   - If `content-visibility` comes back, it needs per-breakpoint heights.
+4. **`/si` spends about 2.1 s in layout** on Sinhala shaping in
+   `components/LocalizedLanding.tsx`.
+5. **Hardening leftovers:**
+   - the remaining `%2F` forms;
+   - the tutor-chrome warm for a non-page `next`.
+6. **en.ts in the shared chunk** (28.5 KB gzip), **the first Intl formatter**
+   (94 ms on first render), and **Sinhala text before hydration on /auth**.
+7. **The two-question card flaw** from w24's accuracy run. It needs a
+   validator or a different approach, or it stays parked. Mind the
+   notes-body golden.
+8. Carried from before:
+   - /upgrade's own Terms/Privacy/support links at 44px;
+   - the hook's null → free move off home;
+   - `lib/input-limits.ts:160`;
+   - the one-cancel-label test title;
+   - the one-idea rule;
+   - the refresh 429;
+   - the /quiz and SharePackView logos.
