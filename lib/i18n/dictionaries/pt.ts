@@ -1404,6 +1404,7 @@ const pt: Dictionary = {
     regenerate: "↺ Gerar de novo",
     noStudyGuide: "Este baralho foi criado antes dos guias de estudo existirem.",
     createNewPack: "Criar novo baralho",
+    haveNotesToPaste: "Tenho anotações para colar",
     demoBridgeTitle: "Seus flashcards estão salvos. Agora, o pacote completo.",
     demoBridgeBody: "Um pacote criado a partir das suas anotações ganha também um guia de estudo e os conceitos-chave — e o quiz já funciona com os cartões que você tem. Cole ou envie essas mesmas anotações e o Stydra cria um pacote completo para você.",
     demoBridgeCta: "Criar um pacote completo",

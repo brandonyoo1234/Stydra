@@ -1357,6 +1357,7 @@ const zh: Dictionary = {
     regenerate: "↺ 重新生成",
     noStudyGuide: "这个卡包创建于学习指南功能上线之前。",
     createNewPack: "新建卡包",
+    haveNotesToPaste: "我有笔记可以粘贴",
     demoBridgeTitle: "卡片已保存。接下来是完整学习包。",
     demoBridgeBody: "用你的笔记生成的学习包还会附上学习指南和核心概念——测验现在就跑在你已有的卡片上。粘贴或上传同一份笔记，Stydra 就为你生成一个完整学习包。",
     demoBridgeCta: "生成一个完整学习包",

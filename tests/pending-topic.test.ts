@@ -525,6 +525,7 @@ test("a student who moved while the reads were out is left alone — no start, n
 
 const ONBOARDING = withoutComments(src("app/onboarding/page.tsx"));
 const UPLOAD = withoutComments(src("app/upload/page.tsx"));
+const TOPIC_START = withoutComments(src("components/TopicStart.tsx"));
 
 /** The body of `function name(…) {…}`. */
 function fnBody(source: string, name: string): string {
@@ -560,7 +561,7 @@ test("onboarding sends the student to /upload?draft=topic and the subject nowher
   // in a template or out of one. (The first line is the scan proving it looks:
   // one that found no calls at all would pass everything below.)
   assert.ok(navigationArgs(ONBOARDING).some((args) => args.includes('"/upload?draft=topic"')));
-  for (const [screen, source] of [["onboarding", ONBOARDING], ["upload", UPLOAD]] as const) {
+  for (const [screen, source] of [["onboarding", ONBOARDING], ["upload", UPLOAD], ["sample summary", TOPIC_START]] as const) {
     for (const args of navigationArgs(source)) {
       assert.ok(!args.includes("`"), `${screen}: a template in ${args}`);
       assert.doesNotMatch(args.replace(QUOTED, '""'), /\btopic\b/i, `${screen}: ${args}`);
@@ -623,10 +624,12 @@ test("the topic path saves the date the student gave, and only when they gave on
   assert.doesNotMatch(ONBOARDING, /!\s*examInput\b/);
 });
 
-test("only onboarding stashes a subject and only /upload takes one", () => {
+test("only onboarding and the sample's summary stash a subject, and only /upload takes one", () => {
   const callers = (name: string) =>
     sources().filter(([file, text]) => file !== "lib/pending-topic.ts" && withoutComments(text).includes(`${name}(`)).map(([file]) => file);
-  assert.deepEqual(callers("savePendingTopic"), ["app/onboarding/page.tsx"]);
+  // The sample's summary asks onboarding's question of the sampler who owns no
+  // pack, through components/TopicStart; tests/topic-bridge runs it.
+  assert.deepEqual(callers("savePendingTopic"), ["app/onboarding/page.tsx", "components/TopicStart.tsx"]);
   // Taken only through the carrier, which checks the form before it shows
   // anything; a bare take on a page would skip that check.
   assert.deepEqual(callers("takePendingTopic"), []);

@@ -53,6 +53,7 @@ import { DISCOUNT_PERCENT } from "@/lib/checkout";
 import { firstPaymentOf } from "@/lib/launch-price";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { SessionNextSteps } from "@/components/SessionNextSteps";
+import { TopicStart } from "@/components/TopicStart";
 import { SharePromptCard } from "@/components/SharePromptCard";
 import { isSamplePackTitle, ownsPackBesides } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
@@ -2881,22 +2882,32 @@ function PackScreen({ id }: { id: string }) {
    * does not. Owner only, as that bridge is: a classmate studying a sample
    * someone shared with them was never sold to here either.
    *
-   * "My first study pack" only once `ownsOtherPack` has said no. The sample
-   * stays in the library beside the packs the student goes on to make, and
-   * the home screen's "Study anyway" brings it back weeks later — and this
-   * told everybody on it to make their first, the student with a library of
-   * their own included. Anyone else, and anyone the read has not answered
-   * for, gets "Create new pack": true of every sampler, first or not. The same
-   * link either way.
+   * The sampler `ownsOtherPack` has said owns nothing else is asked what they
+   * are studying, in place — components/TopicStart, with the link to the
+   * notes box under it. That link alone was what they got, and without /try's
+   * notes in this browser it opens an empty box that wants 200 characters: on
+   * 2026-09-25 a paid signup rated fifteen of the sixteen cards, pressed it,
+   * reached that box and left. A subject is one line, and /upload builds from
+   * it straight away.
    *
-   * Centred by its own row, the way the summary's buttons are.
+   * Only once the read has said no. The sample stays in the library beside the
+   * packs the student goes on to make, and the home screen's "Study anyway"
+   * brings it back weeks later — and a form that builds "my first pack" would
+   * say so to the student with a library of their own. Anyone else, and anyone
+   * the read has not answered for, keeps "Create new pack": true of every
+   * sampler, first or not, centred by its own row the way the summary's
+   * buttons are.
    */
   const summaryBridge = isSample && isOwner ? (
-    <div className="flex justify-center">
-      <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
-        {ownsOtherPack === false ? t("onboarding.createFirst") : t("pack.createNewPack")}
-      </Link>
-    </div>
+    ownsOtherPack === false ? (
+      <TopicStart userId={userId} />
+    ) : (
+      <div className="flex justify-center">
+        <Link href="/upload?draft=try" className="btn-glow inline-flex px-5 py-2.5 text-sm">
+          {t("pack.createNewPack")}
+        </Link>
+      </div>
+    )
   ) : null;
 
   /**

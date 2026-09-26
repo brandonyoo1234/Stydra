@@ -116,14 +116,17 @@ test("every session summary on the sample ends on the way to their own pack", ()
   assert.ok(head, `summaryBridge is no longer the sample's, and its owner's, alone: ${bridge}`);
   const [, onSample] = head;
 
-  // The paste box, through the same link the page's demo bridge uses, under
-  // the copy onboarding already asks the same question with — to a sampler
-  // the read below has said owns nothing else, and "Create new pack", which
-  // is true of every sampler, to the rest. Not `!ownsOtherPack`: that is also
-  // a read that failed or hasn't answered, and it would tell a student with a
-  // library of their own to make their first.
-  assert.match(onSample, /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{ownsOtherPack === false \? t\("onboarding\.createFirst"\) : t\("pack\.createNewPack"\)\}\s*<\/Link>\s*<\/div>\s*$/,
-    "the sample's summary no longer leads to /upload, or calls it their first pack without knowing");
+  // To a sampler the read below has said owns nothing else, onboarding's
+  // question — what are you studying — which components/TopicStart asks and
+  // tests/topic-bridge runs. To the rest, the paste box through the same link
+  // the page's demo bridge uses, as "Create new pack", which is true of every
+  // sampler. Not `!ownsOtherPack`: that is also a read that failed or hasn't
+  // answered, and it would build "my first pack" for a student with a library
+  // of their own.
+  const arms = /^\s*ownsOtherPack === false \? \(\s*<TopicStart userId=\{userId\} \/>\s*\) : \(([\s\S]*)\)\s*$/.exec(onSample);
+  assert.ok(arms, `the sample's summary no longer asks the sampler with no pack what they study, or asks without knowing: ${onSample}`);
+  assert.match(arms[1], /^\s*<div className="[^"]*">\s*<Link href="\/upload\?draft=try" [^>]*>\s*\{t\("pack\.createNewPack"\)\}\s*<\/Link>\s*<\/div>\s*$/,
+    "the sample's summary no longer leads everybody else to /upload");
   assert.doesNotMatch(onSample, /ProOffer|CheckoutLink/, "the sample's summary still sells");
 
   // The sample is decided first. With it second, a free owner — every sampler
@@ -202,7 +205,8 @@ test("the sample's way to their own pack sits centred under the summary's button
     return row[1].split(/\s+/);
   });
 
-  const [, onSample] = /^const summaryBridge = isSample && isOwner \? \(([\s\S]*?)\) : /.exec(constant("summaryBridge"))!;
+  // The link's arm: the one after the sampler-with-no-pack's form.
+  const [, onSample] = /^const summaryBridge = isSample && isOwner \? \([\s\S]*?\) : \(([\s\S]*?)\)\s*\) : null;$/.exec(constant("summaryBridge"))!;
   const wrap = /^\s*<div className="([^"]*)">\s*<Link /.exec(onSample);
   assert.ok(wrap, "the sample's link no longer brings its own row");
   const mine = wrap[1].split(/\s+/);

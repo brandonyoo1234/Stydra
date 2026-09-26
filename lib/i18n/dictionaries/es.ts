@@ -1404,6 +1404,7 @@ const es: Dictionary = {
     regenerate: "↺ Regenerar",
     noStudyGuide: "Este mazo se creó antes de que existieran las guías de estudio.",
     createNewPack: "Crear nuevo mazo",
+    haveNotesToPaste: "Tengo apuntes para pegar",
     demoBridgeTitle: "Tus tarjetas están guardadas. Ahora, el pack completo.",
     demoBridgeBody: "Un pack creado a partir de tus apuntes suma además una guía de estudio y los conceptos clave — y el cuestionario ya funciona con las tarjetas que tienes. Pega o sube esos mismos apuntes y Stydra te crea un pack completo.",
     demoBridgeCta: "Crear un pack completo",

@@ -1359,6 +1359,7 @@ const ja: Dictionary = {
     regenerate: "↺ 作り直す",
     noStudyGuide: "このパックは学習ガイド機能の追加より前に作成されました。",
     createNewPack: "新しいパックを作成",
+    haveNotesToPaste: "貼り付けるノートがある",
     demoBridgeTitle: "カードは保存されました。次はフルパックを。",
     demoBridgeBody: "自分のノートから作ったパックには、学習ガイドと重要概念もつきます——クイズは今あるカードですでに動いています。同じノートを貼り付けるかアップロードすれば、Stydra がフルパックをひとつ作ります。",
     demoBridgeCta: "フルパックを作る",

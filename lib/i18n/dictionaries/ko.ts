@@ -1501,6 +1501,7 @@ const ko: Dictionary = {
     regenerate: "↺ 다시 만들기",
     noStudyGuide: "이 팩은 학습 가이드가 추가되기 전에 만들어졌습니다.",
     createNewPack: "새 팩 만들기",
+    haveNotesToPaste: "붙여 넣을 필기가 있어요",
     demoBridgeTitle: "카드가 저장됐습니다. 이제 전체 팩을.",
     demoBridgeBody: "내 필기로 만든 팩에는 학습 가이드와 핵심 개념도 함께 붙습니다 — 퀴즈는 지금 가진 카드로 이미 돌아갑니다. 같은 필기를 붙여 넣거나 올리면 Stydra가 전체 팩을 하나 만들어 줍니다.",
     demoBridgeCta: "전체 팩 만들기",

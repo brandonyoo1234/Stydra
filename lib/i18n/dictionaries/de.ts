@@ -1406,6 +1406,7 @@ const de: Dictionary = {
     regenerate: "↺ Neu erstellen",
     noStudyGuide: "Dieses Set wurde erstellt, bevor es Lernleitfäden gab.",
     createNewPack: "Neues Set erstellen",
+    haveNotesToPaste: "Ich habe Notizen zum Einfügen",
     demoBridgeTitle: "Deine Karteikarten sind gespeichert. Jetzt das vollständige Paket.",
     demoBridgeBody: "Ein Paket aus deinen Notizen bekommt zusätzlich einen Lernleitfaden und Kernkonzepte — und das Quiz läuft schon mit den Karten, die du hast. Füge dieselben Notizen ein oder lade sie hoch, und Stydra baut dir ein vollständiges Paket.",
     demoBridgeCta: "Ein vollständiges Paket erstellen",

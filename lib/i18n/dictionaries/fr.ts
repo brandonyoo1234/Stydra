@@ -1407,6 +1407,7 @@ const fr: Dictionary = {
     regenerate: "↺ Régénérer",
     noStudyGuide: "Ce paquet a été créé avant l’ajout des guides d’étude.",
     createNewPack: "Créer un nouveau paquet",
+    haveNotesToPaste: "J’ai des notes à coller",
     demoBridgeTitle: "Vos cartes sont enregistrées. Place au pack complet.",
     demoBridgeBody: "Un pack créé à partir de vos notes reçoit en plus un guide de révision et les concepts clés — et le quiz tourne déjà sur les cartes que vous avez. Collez ou importez ces mêmes notes et Stydra vous crée un pack complet.",
     demoBridgeCta: "Créer un pack complet",

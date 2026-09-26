@@ -1836,6 +1836,11 @@ const en = {
     regenerate: "↺ Regenerate",
     noStudyGuide: "This pack was created before study guides were added.",
     createNewPack: "Create new pack",
+    // Under the sample summary's "What are you studying?" box, for the
+    // student who does have notes: the notes box, which is where the button
+    // it replaced went. Said with "notes" because this student has not said
+    // they have none, unlike the reader of `uploads.topicBack`.
+    haveNotesToPaste: "I have notes to paste",
     // The bridge out of a cards-only pack. It names a *new* full pack rather
     // than the completion of this one, because /upload only ever writes a new
     // pack — "builds the rest" and "the full pack" described an operation this
