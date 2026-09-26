@@ -27,6 +27,7 @@ import {
   mergeAttribution,
   parseAttribution,
   redactedPath,
+  STORED_ID_BEARING,
   sanitize,
 } from "../lib/attribution";
 import { synthesizeFbc, userData } from "../lib/capi";
@@ -360,27 +361,62 @@ function casings(prefix: string): string[] {
   return [word, word.toUpperCase(), title, mixed].map((w) => `/${w}/`);
 }
 
-test("the stored landing path is redacted by the same rule as the funnel's path, in any case", () => {
+/**
+ * Every way of writing `<prefix><id>` that names the same route, or carries the
+ * same id past a router that would 404 it. Measured against `next start`:
+ * the dot-segment and doubled-slash forms are served as the pack (200, or a
+ * 308 to it); the escaped-slash forms are 404s with the id in them.
+ */
+function spellings(prefix: string, id: string): string[] {
+  const out: string[] = [];
+  for (const cased of casings(prefix)) {
+    const word = cased.slice(1, -1);
+    const first = `%${word.charCodeAt(0).toString(16).toUpperCase()}${word.slice(1)}`;
+    out.push(
+      `/${word}/${id}`, `/${word}/`, `/${word}/${id}/study`,
+      `/${word}%2F${id}`, `/${word}%2f${id}`, `/%2F${word}%2F${id}`, `/%2f${word}%2f${id}`, `%2F${word}%2F${id}`,
+      `//${word}/${id}`, `///${word}//${id}`, `/\\${word}/${id}`, `/%5C${word}/${id}`,
+      `/x/../${word}/${id}`, `/./${word}/${id}`, `/%2e/${word}/${id}`, `/upload/%2E%2E/${word}/${id}`,
+      `/${first}/${id}`,
+      // A cut-off escape after the id: read, not thrown on.
+      `/${word}%2F${id}%E0%A4%A`, `/${word}/${id}%`,
+    );
+  }
+  return out;
+}
+
+test("the stored landing path is redacted by the same rule as the funnel's path, in any case and spelling", () => {
   // One rule written twice — lib/funnel.ts imports this file, so the stored
-  // copy cannot import the funnel's back. This is what keeps it one rule: the
-  // funnel's own prefix list, every casing of each, and the near misses
-  // neither copy may start redacting.
-  const corpus: string[] = [];
-  for (const prefix of ID_BEARING) {
-    for (const cased of casings(prefix)) {
-      corpus.push(`${cased}9d1e4c0a-1111-4111-8111-111111111111`, `${cased}x`, cased, `${cased}17/study`);
+  // copy cannot import the funnel's back. This is what keeps it one rule:
+  // every prefix on EITHER list, so one added to a single list fails here;
+  // every casing and spelling of each, which both copies must redact to the
+  // same lowercase prefix; and the near misses neither may start redacting.
+  const prefixes = [...new Set([...ID_BEARING, ...STORED_ID_BEARING])];
+  const id = "9d1e4c0a-1111-4111-8111-111111111111";
+  let redacted = 0;
+  for (const prefix of prefixes) {
+    for (const path of [...spellings(prefix, id), ...spellings(prefix, "x")]) {
+      assert.equal(redactPath(path), `${prefix}*`, `the funnel kept the id in ${JSON.stringify(path)}`);
+      assert.equal(redactedPath(path), `${prefix}*`, `the stored landing path kept the id in ${JSON.stringify(path)}`);
+      assert.equal(redactPath(redactPath(path)), redactPath(path), "redacting twice changed the answer");
+      redacted++;
     }
   }
-  corpus.push(
+  assert.ok(redacted > 500, "the corpus lost its casings or spellings");
+
+  const nearMisses = [
     "", "/", "/try", "/dashboard", "/packs", "/pack", "/PACK", "/packet/1", "/quizzes/1", "/shared/1",
-    "/invites", "/upload?draft=try", "/dashboard/pack/1", "/try/Share/x",
-    // Percent-encoded slashes: whatever the answer, it has to be the same one.
-    "/%2Fpack%2F123", "/%2fpack%2f123", "/pack%2F123", "/%2FPACK%2F123", "%2Fpack%2F123",
-  );
-  for (const path of corpus) {
-    assert.equal(redactedPath(path), redactPath(path), `the stored path and the funnel's disagree on ${JSON.stringify(path)}`);
+    "/invites", "/upload?draft=try", "/dashboard/pack/1", "/try/Share/x", "/Packs", "/backpack/7",
+    // Spelled oddly, and still not a prefix followed by a segment.
+    "/%2Fpacks", "/packs%2F1", "/pack/..", "/pack/../try", "/x/%2e%2e/dashboard", "//dashboard",
+    "/%zz/pack/1", "/%E0%A4%A", "/%", "/pack%",
+    // Decoded once, as the router decodes: `%252F` is the text `%2F`.
+    "/%252Fpack%252F123", "/pack%252F123",
+  ];
+  for (const path of nearMisses) {
+    assert.equal(redactPath(path), path, `the funnel redacted ${JSON.stringify(path)}, which names no one`);
+    assert.equal(redactedPath(path), path, `the stored path redacted ${JSON.stringify(path)}, which names no one`);
   }
-  assert.ok(corpus.length > 60, "the corpus lost its casings");
 });
 
 test("an id behind an upper- or mixed-case prefix is never stored as the first touch", () => {
