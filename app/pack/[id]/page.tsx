@@ -773,7 +773,11 @@ function StudyMode({
                 <button onClick={leave}
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
               ) : (
-                <Link href="/" onClick={onExit}
+                // prefetch={false}: by default `/` — the landing page's route
+                // and code — was fetched the moment this panel drew, on the
+                // student's data, when a pause mostly ends in "Keep studying".
+                // The tap itself already waits behind `onExit`'s spinner.
+                <Link href="/" onClick={onExit} prefetch={false}
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.doneSeeToday")}</Link>
               )}
             </div>
@@ -3049,7 +3053,11 @@ function PackScreen({ id }: { id: string }) {
       )}
 
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
-        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
+        {/* prefetch={false}: this is on screen from the first paint, so by
+            default the pack page fetched the landing page's route and code
+            while its own reads were still in flight — inside the wait for the
+            first card, for a link almost nobody on a pack taps. */}
+        <Link href="/" prefetch={false} className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
           <span className="truncate text-lg sm:text-xl font-semibold">Stydra</span>
         </Link>
