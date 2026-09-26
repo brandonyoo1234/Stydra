@@ -69,6 +69,40 @@ export function sessionHint(
   }
 }
 
+/**
+ * The hint the page acts on: what the browser said when the page opened.
+ *
+ * `useSyncExternalStore` calls its snapshot on every render, and a snapshot
+ * that reads storage afresh each time is only right while nothing on the page
+ * writes that storage. /auth does. Signing up or in stores the new session,
+ * and every render after it — the button's own `setLoading(null)` is one —
+ * read "held" where the page had read "none". The session check then woke for
+ * a reader this page had just signed in itself, asked the server, heard
+ * "signed in" and `router.replace`d the new account to /dashboard over the
+ * sign-up handler's `router.push` to onboarding: no username, no language on
+ * the profile, and no complete_registration, which is the event the advert
+ * optimises for.
+ *
+ * So it is read once, the first time React asks, and kept for as long as the
+ * page is mounted. Per call, not per module: a client-side navigation back to
+ * /auth after signing in is a new visit and has to read again. Nor does a
+ * `storage` event re-read it. That is a listener, and the sign-in and sign-up
+ * handlers navigate themselves; a listener would race them (the session
+ * check in app/auth/page.tsx says the same of `onAuthStateChange`).
+ */
+export function sessionHintAtOpen(read: () => SessionHint = () => sessionHint()): () => SessionHint {
+  let first: SessionHint | null = null;
+  return () => (first ??= read());
+}
+
+/**
+ * The subscribe half of that `useSyncExternalStore` call: nothing to watch,
+ * because the answer above is not allowed to change.
+ */
+export function unsubscribed(): () => void {
+  return () => {};
+}
+
 /** Whether the hint leaves a question only the auth server can answer. */
 export function asksServer(hint: SessionHint | null): boolean {
   return hint !== null && hint !== "none";

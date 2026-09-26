@@ -20,11 +20,11 @@ import {
   authCheckResult,
   authScreen,
   formPresence,
-  sessionHint,
+  sessionHintAtOpen,
   showsAuthForm,
+  unsubscribed,
   type AuthScreenState,
 } from "@/lib/auth-screen";
-import { subscribeAuthHint } from "@/lib/auth-hint";
 import {
   FORM_ID,
   PREPAINT_CSS,
@@ -299,13 +299,18 @@ function AuthForm() {
   const [error, setError] = useState<FieldMsg | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   /**
-   * What this browser's storage and address say, read in the browser only.
+   * What this browser's storage and address said when the page opened, read
+   * in the browser only.
    *
    * null on the server and through hydration, which must match the HTML; the
-   * browser's answer from the first render after it. A `storage` event — a
-   * sign-in or sign-out in another tab — reads it again.
+   * browser's answer from the first render after it, and the same answer
+   * every render after that. Not re-read: this page writes the session itself
+   * when somebody signs up or in, and a hint that followed the write would
+   * wake the session check below and send a brand-new account to /dashboard
+   * instead of onboarding. See sessionHintAtOpen.
    */
-  const hint = useSyncExternalStore(subscribeAuthHint, () => sessionHint(), () => null);
+  const [hintAtOpen] = useState(() => sessionHintAtOpen());
+  const hint = useSyncExternalStore(unsubscribed, hintAtOpen, () => null);
   // What the server check has said. Only consulted when the hint asks it.
   const [checked, setSessionState] = useState<AuthScreenState>("checking");
   const sessionState = authScreen(hint, query !== null, checked);
