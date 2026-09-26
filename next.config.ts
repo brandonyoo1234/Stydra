@@ -34,9 +34,36 @@ const securityHeaders = [
   },
 ];
 
+/**
+ * The pages whose own address names somebody's work: a pack, a quiz, a share
+ * link, an invite. The global policy above still sends a same-origin request
+ * the whole address, and anything leaving the site only the origin; on these
+ * the whole address goes nowhere at all, not even to our own routes, so no
+ * request made from one of them — a script, an image, a link somebody pasted
+ * into a card — carries the id in its Referer. Defence in depth: nothing on
+ * them reads a same-origin referrer (the one reader of `document.referrer` is
+ * the head script in lib/pixel-boot.ts, which reads it on the landing pages
+ * that queue a PageView and only needs to know whether it names an id; no
+ * route reads a Referer header), and the pixel already sends nothing from
+ * them.
+ *
+ * Later entries win for the same header (node_modules/next/dist/docs/01-app/
+ * 03-api-reference/05-config/01-next-config-js/headers.md), so these override
+ * the global value on exactly these paths and every other header stays.
+ * `:path+` needs a segment after the prefix, so /quiz — the quiz builder,
+ * which names nobody's quiz — keeps the global policy. Next matches these
+ * case-insensitively; an uppercase /PACK/<id> is a 404 that gets the stricter
+ * policy too, which costs nothing. tests/referrer-policy.test.ts resolves them
+ * the way the server does.
+ */
+const ID_IN_PATH = ["/pack/:path+", "/quiz/:path+", "/share/:path+", "/invite/:path+"];
+
 const nextConfig: NextConfig = {
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...ID_IN_PATH.map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "strict-origin" }] })),
+    ];
   },
 };
 
