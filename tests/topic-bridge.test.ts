@@ -17,11 +17,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import ts from "typescript";
-import { createElement, type ReactElement } from "react";
+import { createElement, useState, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import Link from "next/link";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { TopicStart, startFromTopic, startOnce } from "../components/TopicStart";
+import { holdBridge, useHeldBridge } from "../lib/held-bridge";
 import { isSubmitEnter } from "../lib/keyboard";
 import { TOPIC_MAX_CHARS, topicFits } from "../lib/notes-limits";
 import { takePendingTopic } from "../lib/pending-topic";
@@ -456,17 +457,28 @@ test("the question is one row under its label, and costs the summary no more tha
   ] as const) {
     const body = summaryOf(name);
 
-    // `asking`: the question is drawn — the bridge, told it is the question,
-    // on a summary with something rated, which is the bridge's own gate.
-    const asking = compile(initialiser(body, "asking"), ["bridge", "bridgeAsksTopic", rated]);
+    // What the summary draws is the bridge it held when it opened, and only
+    // that: the page's `bridge` and `bridgeAsksTopic` go in there and nowhere
+    // else, so an answer that lands under an open summary moves nothing.
+    assert.equal(initialiser(body, "shown").replace(/\s+/g, " ").trim(),
+      "useHeldBridge(showSummary, bridge, bridgeAsksTopic)", `${name} doesn't hold the bridge the summary opened with`);
+    assert.equal((body.match(/(?<![\w.$])bridge(?:AsksTopic)?\b/g) ?? []).length, 2,
+      `${name} reads the page's bridge somewhere other than the hold, so it can change under an open summary`);
+
+    // `asking`: the question is drawn — the held bridge, told it is the
+    // question, on a summary with something rated, which is the bridge's own
+    // gate.
+    const asking = compile(initialiser(body, "asking"), ["shown", rated]);
+    const held = (node: unknown, asks: boolean | undefined) =>
+      holdBridge(null, true, node as ReactElement | null, asks) ?? { node: null, asks: false };
     const some = rated === "deck" ? { done: 3 } : 3;
     const none = rated === "deck" ? { done: 0 } : 0;
     const node = createElement("div");
-    assert.equal(asking(node, true, some), true, `${name} doesn't make room for the question`);
-    assert.equal(asking(node, false, some), false, `${name} makes room for a button`);
-    assert.equal(asking(node, undefined, some), false, `${name} makes room when nobody said it asks`);
-    assert.equal(asking(null, true, some), false, `${name} makes room for a bridge it doesn't draw`);
-    assert.equal(asking(node, true, none), false, `${name} makes room on a summary that draws no bridge`);
+    assert.equal(asking(held(node, true), some), true, `${name} doesn't make room for the question`);
+    assert.equal(asking(held(node, false), some), false, `${name} makes room for a button`);
+    assert.equal(asking(held(node, undefined), some), false, `${name} makes room when nobody said it asks`);
+    assert.equal(asking(held(null, true), some), false, `${name} makes room for a bridge it doesn't draw`);
+    assert.equal(asking(held(node, true), none), false, `${name} makes room on a summary that draws no bridge`);
 
     // The icon goes, and only then.
     const iconAt = body.indexOf(icon);
@@ -479,7 +491,8 @@ test("the question is one row under its label, and costs the summary no more tha
 
     // And 8 of the 32 above the bridge, and only then: every other bridge,
     // "Create new pack", keeps the summary as it was.
-    const at = body.indexOf("{bridge}");
+    const at = body.indexOf("{shown.node}");
+    assert.notEqual(at, -1, `${name} draws something other than the bridge it holds`);
     const wrap = tag(body, body.lastIndexOf("<div", at));
     const cls = /\sclassName=\{/.exec(wrap);
     assert.ok(cls, `${name}'s bridge wrapper no longer depends on the question: ${wrap}`);
@@ -498,4 +511,75 @@ test("the question is one row under its label, and costs the summary no more tha
     assert.ok(question <= todays + room,
       `the question is ${question}px against the ${Math.round(todays)}px button it replaced, and the summary gives back ${room}`);
   }
+});
+
+// ── 5. A summary keeps the bridge it opened with ─────────────────────────────
+
+/**
+ * Which bridge the owner gets waits on the `ownsOtherPack` read, and the w26
+ * walk, with that read held back until the summary was up, measured its answer
+ * landing as a layout shift of 0.033 to 0.042 on all sixteen summaries: the
+ * 39px link and the 48px icon became the 104px question under the student,
+ * and everything below it moved. A summary now draws what it opened with, and
+ * the answer reaches the next one.
+ */
+test("a summary keeps the bridge it opened with, and the next one opens with the read's answer", () => {
+  const pending = bridge(true, true, null);
+  const answered = bridge(true, true, false);
+  assert.ok(pending && answered && pending.type !== answered.type, "the two bridges are the same node, so this proves nothing");
+
+  // Opened while the read is out: "Create new pack", with room for a button.
+  const opened = holdBridge(null, true, pending, asks(true, true, null));
+  assert.deepEqual(opened, { node: pending, asks: false });
+  // The read says no while it is on screen: nothing on it changes.
+  assert.equal(holdBridge(opened, true, answered, asks(true, true, false)), opened,
+    "the question replaced the button under an open summary, and moved everything below it");
+  // Closed, it holds nothing, and the next summary is asked.
+  assert.equal(holdBridge(opened, false, answered, true), null, "a closed summary still holds the old bridge");
+  assert.deepEqual(holdBridge(null, true, answered, asks(true, true, false)), { node: answered, asks: true },
+    "a summary opened after the read said no is not asked");
+  // The flag without a node makes no room.
+  assert.deepEqual(holdBridge(null, true, null, true), { node: null, asks: false });
+  assert.equal(holdBridge(null, false, answered, true), null);
+});
+
+test("the hold settles in the render that opens the summary", () => {
+  // Set during render, and only when it changes: a hold that made a new value
+  // every render would never settle, and React stops that with a throw.
+  function Summary({ open, node, asks: a }: { open: boolean; node: ReactElement | null; asks: boolean }) {
+    const shown = useHeldBridge(open, node, a);
+    return createElement("p", { "data-asks": String(shown.asks) }, shown.node);
+  }
+  const html = (open: boolean) =>
+    renderToString(createElement(Summary, { open, node: createElement("i", null, "q"), asks: true }));
+  assert.equal(html(true), '<p data-asks="true"><i>q</i></p>');
+  assert.equal(html(false), '<p data-asks="false"></p>', "a closed summary draws a bridge");
+});
+
+test("across renders, the hook keeps what the summary opened with while the read's answer lands", () => {
+  // The page's own sequence, one render at a time: the summary opens on
+  // "Create new pack" while the read is out, the read answers with the
+  // question while it is up, the summary closes, and the next one opens.
+  // Driven by a render-phase update of the test's own, which the server
+  // renderer re-renders in place, so every step is a real render of the hook.
+  const button = createElement("i", null, "button");
+  const question = createElement("b", null, "question");
+  const steps: [boolean, ReactElement, boolean][] = [
+    [true, button, false],
+    [true, question, true],
+    [false, question, true],
+    [true, question, true],
+  ];
+  const drawn = new Map<number, string>();
+  function Page() {
+    const [step, setStep] = useState(0);
+    const [open, node, a] = steps[step];
+    const shown = useHeldBridge(open, node, a);
+    drawn.set(step, `${shown.node === button ? "button" : shown.node === question ? "question" : "nothing"}/${shown.asks}`);
+    if (step < steps.length - 1) setStep(step + 1);
+    return null;
+  }
+  renderToString(createElement(Page));
+  assert.deepEqual([...drawn.values()], ["button/false", "button/false", "nothing/false", "question/true"],
+    "an open summary swapped its bridge when the read answered, or the next summary kept the old one");
 });

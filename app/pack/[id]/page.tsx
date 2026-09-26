@@ -54,6 +54,7 @@ import { firstPaymentOf } from "@/lib/launch-price";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { SessionNextSteps } from "@/components/SessionNextSteps";
 import { TopicStart } from "@/components/TopicStart";
+import { useHeldBridge } from "@/lib/held-bridge";
 import { SharePromptCard } from "@/components/SharePromptCard";
 import { isSamplePackTitle, ownsPackBesides } from "@/lib/demo-packs/titles";
 import { nextReview } from "@/lib/next-review";
@@ -500,6 +501,10 @@ function StudyMode({
    * above the bridge. The heading, the counts, the buttons and every word
    * stay. Measured at 320 wide, the tightest summary had no pixel to spare
    * before the question and has 2 with it.
+   *
+   * Read with `bridge` as the summary opens and held until it closes — see
+   * lib/held-bridge.ts — so a change that lands while it is on screen moves
+   * nothing on it.
    */
   bridgeAsksTopic?: boolean;
 }) {
@@ -527,9 +532,6 @@ function StudyMode({
   }, [current]);
 
   const deck = deckProgress(rated, total);
-  // The question is drawn where the bridge is: on a summary with something
-  // rated. See `bridgeAsksTopic`.
-  const asking = !!bridge && bridgeAsksTopic === true && deck.done > 0;
 
   // The history entry that makes the platform Back an Exit — the phone's back
   // button used to go straight past the paused summary below. See
@@ -599,6 +601,11 @@ function StudyMode({
   // focus move, the keyboard guard — follows the summary being on screen, not
   // the deck being finished. Those were the same condition until now.
   const showSummary = allDone || paused;
+  // The bridge as it was when the summary opened — see lib/held-bridge.ts —
+  // and the question drawn where the bridge is: on a summary with something
+  // rated. See `bridgeAsksTopic`.
+  const shown = useHeldBridge(showSummary, bridge, bridgeAsksTopic);
+  const asking = shown.asks && deck.done > 0;
 
   const dialogRef = useFullscreenDialog<HTMLDivElement>(exit);
 
@@ -770,7 +777,7 @@ function StudyMode({
               )}
             </div>
             {/* The sample's way to their own pack, first — see `bridge`. */}
-            {bridge && deck.done > 0 && <div className={asking ? "mt-6" : "mt-8"}>{bridge}</div>}
+            {shown.node && deck.done > 0 && <div className={asking ? "mt-6" : "mt-8"}>{shown.node}</div>}
             {/* Between the buttons and the price: the student has just rated
                 cards, so this is the moment the schedule they made is real and
                 the moment to hand them a way of hearing about it. Only after a
@@ -930,8 +937,6 @@ function RecallMode({
   // Answered at all — the same count the summary already gates `nextSteps` and
   // the offer on, and the only thing that makes a paused panel worth drawing.
   const answered = tally.correct + tally.partial + tally.incorrect;
-  // As the study summary's, on the recall summary's own gate for the bridge.
-  const asking = !!bridge && bridgeAsksTopic === true && answered > 0;
 
   // The study overlay's pause, for the same reason and with the same rule: a
   // student who typed five answers from memory and pressed Exit has scheduled
@@ -957,6 +962,9 @@ function RecallMode({
   }, [done, paused, answered, leave]);
   useBackGuardPop(backGuard, exit);
   const showSummary = done || paused;
+  // As the study summary's, on the recall summary's own gate for the bridge.
+  const shown = useHeldBridge(showSummary, bridge, bridgeAsksTopic);
+  const asking = shown.asks && answered > 0;
 
   const dialogRef = useFullscreenDialog<HTMLDivElement>(exit);
 
@@ -1165,7 +1173,7 @@ function RecallMode({
               <button onClick={leave} className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
             </div>
             {/* The sample's way to their own pack, first — see `bridge`. */}
-            {bridge && answered > 0 && <div className={asking ? "mt-6" : "mt-8"}>{bridge}</div>}
+            {shown.node && answered > 0 && <div className={asking ? "mt-6" : "mt-8"}>{shown.node}</div>}
             {/* The same block the study summary ends with, in the same place.
                 Only after a session something was marked in: a run the grader
                 sat out end to end rated no cards, so it scheduled none. */}
@@ -2921,7 +2929,9 @@ function PackScreen({ id }: { id: string }) {
    *
    * `summaryAsksTopic` is which of the two it is, named once and handed to the
    * overlays beside the node: the question is taller than the button, and the
-   * summary makes room for it — see `bridgeAsksTopic` on StudyMode.
+   * summary makes room for it — see `bridgeAsksTopic` on StudyMode. A summary
+   * keeps the pair it opened with, so a read that answers while one is on
+   * screen changes the next one, not that one (lib/held-bridge.ts).
    */
   const summaryAsksTopic = isSample && isOwner && ownsOtherPack === false;
   const summaryBridge = summaryAsksTopic ? (

@@ -169,12 +169,12 @@ test("the sample's way to their own pack is the first thing under the buttons, p
     ["RecallMode", "answered > 0", "done"],
   ] as const) {
     const body = fn(name);
-    const at = body.indexOf("{bridge}");
+    const at = body.indexOf("{shown.node}");
     assert.notEqual(at, -1, `${name}'s summary no longer draws the sample's way to a pack`);
     const gate = guardsAt(body, at)[0];
     // The wrapper's class is an expression — it gives 8px back while the
     // question is drawn (tests/topic-bridge) — and the walk steps over it.
-    assert.equal(gate.replace(/\s+/g, " ").trim(), `bridge && ${rated} && <div className=>`,
+    assert.equal(gate.replace(/\s+/g, " ").trim(), `shown.node && ${rated} && <div className=>`,
       `${name} draws the sample's way to a pack behind the wrong gate: ${gate}`);
     assert.doesNotMatch(gate, new RegExp(`\\b${finished}\\b`),
       `${name} hides the sample's way to a pack from the paused panel`);
@@ -183,7 +183,7 @@ test("the sample's way to their own pack is the first thing under the buttons, p
     assert.notEqual(row, -1, `${name}'s summary lost its row of buttons`);
     // Straight after the row closes: its Done is behind it, and nothing but
     // the row's own `</div>` (and a stripped comment) in between.
-    const between = body.slice(row, body.lastIndexOf("{bridge && ", at));
+    const between = body.slice(row, body.lastIndexOf("{shown.node && ", at));
     assert.match(between, /t\("pack\.done/, `${name} draws the way to a pack inside or above its buttons`);
     assert.match(between, /<\/div>(?:\s|\{\s*\})*$/, `${name} draws something between its buttons and the way to a pack`);
     assert.ok(at < body.indexOf("{nextSteps}", row), `${name} draws the return block before the way to a pack`);
@@ -203,7 +203,7 @@ test("the sample's way to their own pack sits centred under the summary's button
   // the way the buttons' row is.
   const summaries = ["StudyMode", "RecallMode"].map((name) => [name, fn(name)] as const);
   const rows = summaries.map(([name, body]) => {
-    const at = body.indexOf("{bridge && ");
+    const at = body.indexOf("{shown.node && ");
     assert.notEqual(at, -1, `${name}'s summary no longer draws the sample's way to a pack`);
     // A whole class, so the overlay's own `justify-center-safe` is not a row.
     const row = [...body.slice(0, at).matchAll(/<div className="((?:[^"]*\s)?justify-center(?:\s[^"]*)?)">/g)].at(-1);
