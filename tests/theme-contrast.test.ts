@@ -376,12 +376,18 @@ function topLevelArgs(inner: string): string[] {
  * eight of this app's nine entrances as illegible text. Which argument is which
  * is a fact about `motion`, the one library this app animates opacity with, and
  * not a fact about this tree, so it is safe to write down.
+ *
+ * `track(at, to)` is the same two ranges written down ahead of the call —
+ * components/ScrollStory.tsx keeps its keyframes in a table of them so it can
+ * draw its first frame before `motion` has loaded — and its opacities are its
+ * second argument for the same reason.
  */
 function outputRange(expr: string): string | null {
-  const call = /\buseTransform\s*\(/.exec(expr);
+  const call = /\b(useTransform|track)\s*\(/.exec(expr);
   if (!call) return null;
   const open = call.index + call[0].length - 1;
   const args = topLevelArgs(expr.slice(open + 1, closeParen(expr, open) - 1));
+  if (call[1] === "track") return args.length === 2 ? args[1] : null;
   return args.length === 3 ? args[2] : null;
 }
 
@@ -548,10 +554,17 @@ test("a fade is a fade however its value is spelled", () => {
     "    </div>",
     "  );",
     "}",
+    // And the same two written ahead of the call, as a table of `track`s: a
+    // fade that rests at 0.4, and an exit whose scroll positions are the only
+    // partial numbers in it.
+    "const T = { fading: track([0, 0.3], [1, 0.4]), leaving: track([0, 0.3], [1, 0]) };",
+    "const Still = () => <K.Div style={{ opacity: T.fading }}>text</K.Div>;",
+    "const Gone = () => <K.Div style={{ opacity: T.leaving }}>text</K.Div>;",
   ].join("\n");
   assert.deepEqual(fadedIn("fixture.tsx", fixture), [
     "fixture.tsx:8 (0.3)",
     "fixture.tsx:9 (0.25)",
+    "fixture.tsx:15 (0.4)",
   ], "a fade this app actually writes is being read as no fade — or an entrance as one");
 });
 

@@ -155,14 +155,16 @@ test("the hero window is a drawing of the app, and drawings are not read out", (
   // renders is inside it. Not "the strings are hidden" but "the render is" —
   // `statusLabel` is chosen above the return and drawn below it, and a rule
   // keyed on where a string is written would have called that one safe.
-  const wrap = page.indexOf("<MotionConfig", at);
-  assert.ok(wrap > 0 && wrap < body[1], "the reel is no longer wrapped in a MotionConfig");
+  // `K.Config` is `MotionConfig` once `motion` has loaded and a bare fragment
+  // before it — see components/still-motion.tsx.
+  const wrap = page.indexOf("<K.Config", at);
+  assert.ok(wrap > 0 && wrap < body[1], "the reel is no longer wrapped in the kit's MotionConfig");
   const win = page.indexOf("<div", wrap);
   assert.ok(HIDDEN_ATTR.test(tag(page, win)), "the hero window is announced as this visitor's own pack");
   const drawing = elementAt(page, win);
   assert.ok(drawing[1] - drawing[0] > 3000, "the window element ends before its contents do");
   assert.match(page.slice(tagEnd(page, wrap), drawing[0]), NOTHING, "something is drawn before the window");
-  assert.match(page.slice(drawing[1], elementAt(page, wrap)[1] - "</MotionConfig>".length), NOTHING,
+  assert.match(page.slice(drawing[1], elementAt(page, wrap)[1] - "</K.Config>".length), NOTHING,
     "something is drawn after the window");
 });
 

@@ -4,7 +4,6 @@ import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { addressCarriesSignIn, authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
@@ -16,6 +15,7 @@ import { useI18n } from "@/app/language-provider";
 import { NavLogo } from "@/components/NavLogo";
 import { LegalLinks, SupportContact } from "@/components/PublicFooter";
 import { ScrollStory } from "@/components/ScrollStory";
+import { useMotionKit } from "@/components/still-motion";
 import { useScrolled } from "@/lib/use-scrolled";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
@@ -73,14 +73,20 @@ function SectionHead({ title, lede, children }: { title: string; lede?: string; 
 function AppPreview() {
   const { t } = useI18n();
   const [{ phase, stepCount, cardCount }, show] = useState<ReelFrame>(REEL_BEATS[0].frame);
+  // The window is drawn with the still kit until `motion` has arrived, which is
+  // after the page's links work rather than before them — see
+  // components/still-motion.tsx. Its first frame is the reel's first beat
+  // either way, so nobody sees the swap.
+  const K = useMotionKit();
   // The panel used to keep its own timers, which is how it came to be the one
-  // piece of motion on this page that never asked. `MotionConfig` below covers
+  // piece of motion on this page that never asked. `K.Config` below covers
   // what Framer animates; a loop rewriting state every nine seconds isn't that,
   // so a visitor with reduced motion turned on had no way to stop the hero
   // restarting itself for as long as they stayed. The schedule and the question
   // both live in lib/preview-reel.ts now, which is why there is nothing to pass
-  // here — see its header.
-  useEffect(() => playReel({ show }), []);
+  // here — see its header. It starts once the live kit is in, so the first
+  // change of beat is one that animates rather than a jump cut on the still one.
+  useEffect(() => (K.live ? playReel({ show }) : undefined), [K]);
 
   const steps = [t("landing.preview.step1"), t("landing.preview.step2"), t("landing.preview.step3")];
   const cards = [
@@ -99,7 +105,7 @@ function AppPreview() {
   const enter = { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 } };
 
   return (
-    <MotionConfig reducedMotion="user" transition={{ duration: 0.24, ease: EASE }}>
+    <K.Config reducedMotion="user" transition={{ duration: 0.24, ease: EASE }}>
       <div aria-hidden className="overflow-hidden" style={{ background: S.surface, border: LINE, borderRadius: "var(--r-panel)" }}>
         <div
           className="mono flex items-center justify-between px-4 py-2.5 text-[11px]"
@@ -122,9 +128,9 @@ function AppPreview() {
                 <div key={w} className="h-2 rounded-full" style={{ width: `${w}%`, background: S.border }} />
               ))}
             </div>
-            <AnimatePresence>
+            <K.Presence>
               {phase === 1 && (
-                <motion.p
+                <K.P
                   key="processed"
                   {...enter}
                   className="mt-4 inline-flex items-center gap-1.5 text-[11px]"
@@ -132,25 +138,25 @@ function AppPreview() {
                 >
                   <span className="h-1.5 w-1.5 rounded-full" style={{ background: S.primary }} />
                   {t("landing.preview.notesProcessed")}
-                </motion.p>
+                </K.P>
               )}
-            </AnimatePresence>
+            </K.Presence>
           </div>
           <div className="p-4 sm:p-5">
-            <AnimatePresence mode="wait">
+            <K.Presence mode="wait">
               {phase < 2 ? (
-                <motion.div key="waiting" {...enter} className="space-y-2.5">
+                <K.Div key="waiting" {...enter} className="space-y-2.5">
                   <div className="h-3 w-24 rounded-full" style={{ background: S.border }} />
                   {[100, 88, 94, 70, 82].map((w) => (
                     <div key={w} className="h-2 rounded-full" style={{ width: `${w}%`, background: S.border }} />
                   ))}
-                </motion.div>
+                </K.Div>
               ) : phase === 2 ? (
-                <motion.div key="guide" {...enter}>
+                <K.Div key="guide" {...enter}>
                   <p className="label">{t("landing.preview.studyGuide")}</p>
                   <ol className="rows mt-2" style={{ borderTop: LINE, borderBottom: LINE }}>
                     {steps.slice(0, stepCount).map((step, i) => (
-                      <motion.li
+                      <K.Li
                         key={step}
                         {...enter}
                         className="flex items-baseline gap-3 py-2.5 text-[13px]"
@@ -160,16 +166,16 @@ function AppPreview() {
                           {String(i + 1).padStart(2, "0")}
                         </span>
                         {step}
-                      </motion.li>
+                      </K.Li>
                     ))}
                   </ol>
-                </motion.div>
+                </K.Div>
               ) : (
-                <motion.div key="cards" {...enter}>
+                <K.Div key="cards" {...enter}>
                   <p className="label">{t("landing.preview.flashcards")}</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {cards.slice(0, cardCount).map((card) => (
-                      <motion.div
+                      <K.Div
                         key={card.q}
                         {...enter}
                         className="rounded-lg p-3"
@@ -181,11 +187,11 @@ function AppPreview() {
                         <p className="mt-1.5 text-[11px] leading-snug" style={{ color: S.muted }}>
                           {card.a}
                         </p>
-                      </motion.div>
+                      </K.Div>
                     ))}
                   </div>
                   {cardCount >= 4 && (
-                    <motion.p
+                    <K.P
                       key="saved"
                       {...enter}
                       className="mt-3 inline-flex items-center gap-1.5 text-[11px]"
@@ -193,15 +199,15 @@ function AppPreview() {
                     >
                       <Icon name="check" aria-hidden size={12} weight={2.25} />
                       {t("landing.preview.packSaved")}
-                    </motion.p>
+                    </K.P>
                   )}
-                </motion.div>
+                </K.Div>
               )}
-            </AnimatePresence>
+            </K.Presence>
           </div>
         </div>
       </div>
-    </MotionConfig>
+    </K.Config>
   );
 }
 
@@ -427,7 +433,6 @@ export default function Home() {
    */
   const [outage, setOutage] = useState(false);
   const scrolled = useScrolled();
-  const reduced = useReducedMotion();
   // The denominator for everything downstream, and only for the visitors it is
   // a denominator of: `loggedIn === false` is this page rendering as the
   // marketing page rather than as the signed-in home below. A returning
@@ -750,9 +755,9 @@ export default function Home() {
         {/* `id="how"` is on this wrapper because it is the only thing here
             that is in the layout at every width. Both of the things inside it
             are conditional: the scrubbed story is `display:none` below 1024px
-            and isn't rendered at all under reduced motion, and the rows are
-            `display:none` from 1024px up. The footer's "How it works" link is
-            shown at every width, so an anchor on either one is dead for the
+            and under reduced motion, and the rows are `display:none` from
+            1024px up unless reduced motion is on. The footer's "How it works"
+            link is shown at every width, so an anchor on either one is dead for the
             half of the visitors reading at the other breakpoint — they tap it,
             the URL gains `#how`, and the page does not move. Smooth scrolling
             means there isn't even a jump to explain it. An element with no box
@@ -763,12 +768,17 @@ export default function Home() {
             section for a screen reader, and every other section on this page
             gives its own eyebrow the same job. */}
         <section id="how" aria-label={t("landing.how.eyebrow")} className="scroll-mt-20">
-          {!reduced && (
-            <div id="how-desktop" className="relative z-10 hidden lg:block">
-              <ScrollStory />
-            </div>
-          )}
-          <div className={`rise mx-auto max-w-6xl px-6 py-20 sm:py-24 ${reduced ? "" : "lg:hidden"}`}>
+          {/* Reduced motion is answered in CSS rather than in a hook. The hook
+              reads the setting only in the browser, so the server always sent
+              the scroll story and hydration tore it out again for exactly the
+              visitors who had asked for less happening on screen; a media
+              query is right in the first frame. It also means the story never
+              has a box for them, which is what keeps it from fetching `motion`
+              at all — see components/ScrollStory.tsx. */}
+          <div id="how-desktop" className="relative z-10 hidden lg:block lg:motion-reduce:hidden">
+            <ScrollStory />
+          </div>
+          <div className="rise mx-auto max-w-6xl px-6 py-20 sm:py-24 lg:hidden lg:motion-reduce:block">
             <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
               <SectionHead title={t("landing.how.title")} lede={t("landing.how.desc")} />
               <ol className="rows lg:col-span-8" style={{ borderTop: LINE, borderBottom: LINE }}>
