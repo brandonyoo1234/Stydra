@@ -269,6 +269,12 @@ function decodedFully(s: string): string | null {
  *
  * Case-sensitive, as `redactPath` is, because the routes are.
  *
+ * It is also asked of `document.referrer`, a whole URL, which the pixel sends
+ * as `rl`. Nothing changes for that: the route prefixes are looked for
+ * anywhere in the decoded string, so the referrer's path is searched along with
+ * its query, and a browser never puts a fragment in a referrer. An origin alone
+ * — what another site's link hands over — passes.
+ *
  * This refuses; it never rewrites. There is no spelling of the URL the pixel
  * can be told to send instead — it reads `location.href` itself — so a page
  * whose address fails this sends Meta nothing from the browser, and a
@@ -545,7 +551,18 @@ export function preHydrationPixelScript(): string {
     // on the list and is reached as `/auth?redirect=%2Fpack%2F<id>`, and
     // /onboarding as `#access_token=…` straight from a sign-in. Read
     // with a default because a document may lack either, and absent is empty.
-    "if(Q((location.search||'')+(location.hash||''))){",
+    //
+    // And the page before it, which the view carries as `rl`: the library
+    // sends `document.referrer` whole, and next.config.ts's
+    // strict-origin-when-cross-origin trims a referrer only on its way to
+    // another origin — a page of this site opened from `/pack/<id>` holds that
+    // address in full. Measured against a local build with Meta's own
+    // fbevents.js: /pack/<id>, then a hard navigation to /try, sent the /try
+    // PageView with `rl=/pack/<id>`. Held to the same rule as the rest of the
+    // address. Unreadable is not empty: a document that will not say where
+    // the visitor came from sends no view.
+    "var r=null;try{r=document.referrer||'';}catch(e){}",
+    "if(r!==null&&Q(r)&&Q((location.search||'')+(location.hash||''))){",
     "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('trackSingle',P,'PageView');break;}}",
     "}",
     "}",
@@ -656,6 +673,11 @@ function loadPixel(): void {
  * whole of `location.href`, so `track` reads the query and the fragment here
  * too, and holds them to `pixelMaySeeQuery`: /voice-tutor is opened as
  * `?pack=<id>` from the same pack page, with the same checkout button on it.
+ * And the pixel states one address besides its own: `rl`, which is
+ * `document.referrer`, whole. The site's Referrer-Policy trims that only for
+ * another origin, so a page of ours opened from `/pack/<id>` by a full load
+ * carries the pack's address in it for as long as the page lives — client-side
+ * navigation does not change it. It is read here and held to the same rule.
  *
  * Undefined rather than empty strings when there is no location to read,
  * because undefined is what the caller treats as "do not fire" and a document
@@ -663,11 +685,11 @@ function loadPixel(): void {
  * fragment that is absent is empty — a location always has a path, and not
  * always the other two.
  */
-function pixelLocation(): { pathname: string; rest: string } | undefined {
+function pixelLocation(): { pathname: string; rest: string; referrer: string } | undefined {
   if (typeof window === "undefined") return undefined;
   try {
     const { pathname, search, hash } = window.location;
-    return { pathname, rest: (search || "") + (hash || "") };
+    return { pathname, rest: (search || "") + (hash || ""), referrer: document.referrer || "" };
   } catch {
     return undefined;
   }
@@ -795,13 +817,22 @@ export function track(
   // window, which means no pixel; an id anywhere in it — the path, a
   // `?redirect=` or `?next=` holding a pack address, a `?pack=` — means the
   // request Meta would build carries somebody's pack in its `dl`, and a
-  // fragment of parameters, a sign-in's `#access_token=…`, their tokens. Refused
-  // here, the event still reaches Meta: `trackFunnel` above has already
-  // posted it with this `eventId`, and /api/events relays every Meta-named one
-  // to the Conversions API (when the server has its key) with that id and an
-  // `event_source_url` built from the redacted path (lib/capi.ts).
+  // fragment of parameters, a sign-in's `#access_token=…`, their tokens. The
+  // same goes for the page this document was opened from, which the request
+  // carries as `rl`. Refused here, the event still reaches Meta: `trackFunnel`
+  // above has already posted it with this `eventId`, and /api/events relays
+  // every Meta-named one to the Conversions API (when the server has its key)
+  // with that id and an `event_source_url` built from the redacted path
+  // (lib/capi.ts).
   const here = pixelLocation();
-  if (here === undefined || !pixelMaySee(here.pathname) || !pixelMaySeeQuery(here.rest)) return eventId;
+  if (
+    here === undefined ||
+    !pixelMaySee(here.pathname) ||
+    !pixelMaySeeQuery(here.rest) ||
+    !pixelMaySeeQuery(here.referrer)
+  ) {
+    return eventId;
+  }
 
   // Only now, with every gate above passed, is there a reason for the library
   // to be on this page — and a reason for it now. The head script left it

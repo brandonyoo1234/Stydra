@@ -222,6 +222,7 @@ function runScript(
   // no hash at all, which is the absent case the script's defaults are for.
   if (opts.search !== undefined) (sandbox.location as Record<string, unknown>).search = opts.search;
   if (opts.hash !== undefined) (sandbox.location as Record<string, unknown>).hash = opts.hash;
+  if (opts.referrer !== undefined) document.referrer = opts.referrer;
   if (opts.gpc !== undefined || opts.userAgent !== undefined) {
     sandbox.navigator = { userAgent: opts.userAgent ?? "Mozilla/5.0 (iPhone)", globalPrivacyControl: opts.gpc };
   }
@@ -252,8 +253,12 @@ function runScript(
   };
 }
 
-/** The rest of a page's address after the path, as `location` holds it: `?…` and `#…`. */
-type Address = { search?: string; hash?: string };
+/**
+ * The rest of a page's address after the path, as `location` holds it: `?…`
+ * and `#…`. And `referrer`, the page it was opened from as `document.referrer`
+ * holds it, which the pixel sends alongside as `rl`.
+ */
+type Address = { search?: string; hash?: string; referrer?: string };
 
 /** Each call as it reached the stub's queue, with the stub's flags at that moment. */
 type Spy = { method: unknown; disablePushState: unknown }[];
@@ -665,7 +670,8 @@ const TOKENED: [string, Address][] = [
 const pageViewsAt = (path: string, at: Address) =>
   runScript(path, "", at).calls.filter(isPageView).length;
 
-const spelled = (path: string, at: Address) => `${path}${at.search ?? ""}${at.hash ?? ""}`;
+const spelled = (path: string, at: Address) =>
+  `${path}${at.search ?? ""}${at.hash ?? ""}${at.referrer === undefined ? "" : ` from ${at.referrer}`}`;
 
 test("a funnel page reached with somebody's id after its path reports no view", () => {
   for (const [path, at] of DIRTY) {
@@ -732,6 +738,102 @@ test("a conversion made while the tokens are still in the address never reaches 
       assert.match(id, /\S/, `${spelled(path, at)}: track returned no event id`);
       const pixel = page.queued().filter((c) => c[0] === "track" || c[0] === "trackSingle");
       assert.deepEqual(pixel, [], `${spelled(path, at)} handed the pixel an event, and with it the tokens`);
+    } finally {
+      page.restore();
+    }
+  }
+});
+
+/**
+ * Where a visitor can have come from, as `document.referrer` states it. A page
+ * of this site arrives whole — next.config.ts's strict-origin-when-cross-origin
+ * trims only a referrer going to another origin — and another site's link
+ * hands over its origin, or an outbound shim's address.
+ */
+const PACK_REFERRERS = [
+  "https://stydra.xyz/pack/9d1e0c4b-5b7e-4d7a-8c1f-2f3a4b5c6d7e",
+  "https://stydra.xyz/share/k3y9",
+  "https://stydra.xyz/quiz/7a",
+  "https://stydra.xyz/invite/W26",
+  "https://stydra.xyz/auth?redirect=%2Fpack%2F9d1e",
+  "https://stydra.xyz/onboarding?next=%252Fpack%252F9d1e",
+  "https://stydra.xyz/voice-tutor?pack=9d1e",
+];
+const CLEAN_REFERRERS = [
+  "",
+  "https://www.instagram.com/",
+  "https://l.instagram.com/?u=https%3A%2F%2Fstydra.xyz%2Ftry%3Futm_source%3Dig&e=AT0w26",
+  "https://www.google.com/",
+  "https://stydra.xyz/",
+  "https://stydra.xyz/try?utm_source=ig&utm_medium=paid",
+];
+
+test("a funnel page opened from a pack reports no view, because the view names where it came from", () => {
+  // fbevents.js sends `document.referrer` whole as `rl` beside every event.
+  // Measured against a local build with Meta's own fbevents.js: /pack/<id>,
+  // then a hard navigation to /try, sent the /try PageView with
+  // `rl=/pack/<id>` — the path, query and fragment of /try all clean.
+  for (const path of ["/", "/try", "/auth", "/onboarding"]) {
+    for (const referrer of PACK_REFERRERS) {
+      assert.equal(pageViewsAt(path, { referrer }), 0,
+        `${spelled(path, { referrer })} queued a PageView, which sends that address to facebook.com as rl`);
+      assert.equal(pixelMaySeeQuery(referrer), false, `${referrer} passed`);
+    }
+    for (const referrer of CLEAN_REFERRERS) {
+      assert.equal(pageViewsAt(path, { referrer }), 1, `${spelled(path, { referrer })} lost its view`);
+    }
+  }
+});
+
+test("a document whose referrer cannot be read reports nothing to the pixel", () => {
+  // The same direction as a location that will not hand itself over: an
+  // unreadable referrer is not an empty one.
+  const unreadable = (document: unknown) =>
+    Object.defineProperty(document, "referrer", {
+      configurable: true,
+      get() {
+        throw new Error("denied");
+      },
+    });
+  // The head script reads it when its boot function runs, so the stub is
+  // taken away and the boot run again on the same document. Taken away inside
+  // the page: a `delete` on the sandbox object leaves the vm's global holding it.
+  const page = runScript("/try");
+  unreadable(page.sandbox.document);
+  runInContext("delete window.fbq;", page.sandbox);
+  page.boot?.();
+  assert.deepEqual(page.queued().find((c) => c[0] === "init"), ["init", TEST_PIXEL], "the boot did not run again");
+  assert.deepEqual(page.queued().filter(isPageView), [], "an unreadable referrer was read as none");
+  // And `track`, which reads it at the moment of the event.
+  const later = hydrated("/try");
+  try {
+    unreadable(later.sandbox.document);
+    configured(() => track("lead"));
+    assert.deepEqual(later.beacons, ["/api/events"], "the first-party copy was lost");
+    assert.deepEqual(later.queued().filter((c) => c[2] === "Lead"), [], "an unreadable referrer was read as none");
+  } finally {
+    later.restore();
+  }
+});
+
+test("a conversion on a page opened from a pack never reaches the pixel, and still reaches the log", () => {
+  for (const referrer of PACK_REFERRERS) {
+    const page = hydrated("/try", "", { referrer });
+    try {
+      const id = configured(() => track("lead"));
+      assert.deepEqual(page.beacons, ["/api/events"], `${referrer}: the first-party copy was lost`);
+      const pixel = page.queued().filter((c) => typeof c[0] === "string" && c[0].startsWith("track"));
+      assert.deepEqual(pixel, [], `${referrer}: the Lead ${id} was handed to the pixel, and with it that address`);
+    } finally {
+      page.restore();
+    }
+  }
+  for (const referrer of CLEAN_REFERRERS) {
+    const page = hydrated("/try", "", { referrer });
+    try {
+      const id = configured(() => track("lead"));
+      assert.deepEqual(page.queued().at(-1), ["trackSingle", TEST_PIXEL, "Lead", {}, { eventID: id }],
+        `a Lead on /try opened from ${JSON.stringify(referrer)} never reached the pixel`);
     } finally {
       page.restore();
     }
