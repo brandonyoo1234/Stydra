@@ -7,12 +7,13 @@
  * in that state right now, and the gate that keeps it that way is one `!==`
  * in app/layout.tsx and one early return in lib/pixel-boot.ts.
  *
- * The second is that `fbq('track', …)` posts the browser's current URL to
- * facebook.com no matter what arguments it is given. So "don't send the pack
+ * The second is that every event `fbq` sends posts the browser's current URL
+ * to facebook.com no matter what arguments it is given. So "don't send the pack
  * id" is not something a call site can promise by choosing its parameters; it
  * can only be kept by not calling from a page whose URL holds one, and by
  * turning off the automatic events that would call from pages nobody chose.
- * That is why `autoConfig` goes off before `init` rather than after, and why
+ * That is why `autoConfig` goes off before `init` rather than after, why the
+ * pixel is then told to hear only calls that name it, and why
  * these tests run the real script against a stub browser to watch the order it
  * actually happens in rather than reading it back out of the string.
  */
@@ -42,6 +43,14 @@ import { block, src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const TEST_PIXEL = "1234567890123456";
+
+/**
+ * A PageView in either spelling: the `trackSingle` naming this pixel the app
+ * sends, or a broadcast `track`. Counted both ways so that "no view" still
+ * means none; the exact call is pinned by the sequences below.
+ */
+const isPageView = (c: unknown[]) =>
+  (c[0] === "track" && c[1] === "PageView") || (c[0] === "trackSingle" && c[2] === "PageView");
 
 /** Run `body` with a pixel id configured, and put the environment back. */
 function configured<T>(body: () => T): T {
@@ -333,6 +342,45 @@ test("autoConfig is turned off before init, not after", () => {
   assert.deepEqual(calls[init], ["init", TEST_PIXEL]);
 });
 
+test("the pixel hears only calls that name it, from init until the page is gone", () => {
+  // Meta's library makes PageViews up for itself as well as sending ours: one
+  // per pushState, which `disablePushState` stops, and one when a page comes
+  // back from the back/forward cache, which has no switch of its own. Both
+  // leave as a broadcast to every initialised pixel, and a pixel with
+  // `trackSingleOnly` set is skipped by it. Measured against a local build
+  // with `disablePushState` set: /try pushed to `/pack/<id>`, a hard
+  // navigation away and Back sent `dl=/pack/<id>`. The setting lives on the
+  // pixel `init` makes, so a `set` ahead of `init` is refused with a warning
+  // and leaves the pixel open to both.
+  for (const path of ["/", "/try", "/onboarding", "/upgrade"]) {
+    const { calls } = runScript(path);
+    const init = calls.findIndex((c) => c[0] === "init");
+    const only = calls.findIndex((c) => c[0] === "set" && c[1] === "trackSingleOnly");
+    const first = calls.findIndex((c) => typeof c[0] === "string" && c[0].startsWith("track"));
+    assert.notEqual(only, -1, `${path} left the pixel open to the library's own broadcasts`);
+    assert.deepEqual(calls[only], ["set", "trackSingleOnly", true, TEST_PIXEL]);
+    assert.ok(init !== -1 && init < only, `${path} set trackSingleOnly before init, where the library refuses it`);
+    assert.ok(first === -1 || only < first, `${path} tracked something before the pixel was closed to broadcasts`);
+    // And every call after it names this pixel, or the pixel drops it.
+    for (const c of calls.filter((c) => typeof c[0] === "string" && c[0].startsWith("track"))) {
+      assert.equal(c[0], "trackSingle", `${path} queued ${JSON.stringify(c)}, a broadcast the pixel now ignores`);
+      assert.equal(c[1], TEST_PIXEL, `${path} named a different pixel`);
+    }
+  }
+  // A conversion after hydration, on a page whose loader was parked until it.
+  const page = hydrated("/handwritten-notes-to-flashcards");
+  try {
+    const id = configured(() => track("lead"));
+    const calls = page.queued();
+    assert.deepEqual(calls.slice(-2), [
+      ["set", "trackSingleOnly", true, TEST_PIXEL],
+      ["trackSingle", TEST_PIXEL, "Lead", {}, { eventID: id }],
+    ], "the Lead was sent as a broadcast, or before the pixel was closed to them");
+  } finally {
+    page.restore();
+  }
+});
+
 test("the loader is fetched async, off the critical path", () => {
   const script = configured(() => preHydrationPixelScript());
   assert.match(script, /t\.async=!0/, "a synchronous fbevents.js blocks the landing page's paint");
@@ -359,7 +407,8 @@ test("a landing page queues the PageView at once and requests nothing until it h
     assert.deepEqual(page.calls, [
       ["set", "autoConfig", false, TEST_PIXEL],
       ["init", TEST_PIXEL],
-      ["track", "PageView"],
+      ["set", "trackSingleOnly", true, TEST_PIXEL],
+      ["trackSingle", TEST_PIXEL, "PageView"],
     ], `${path} did not queue its view the moment the head script ran`);
     assert.deepEqual(page.loaded, [], `${path} requested fbevents.js while the page was still loading`);
 
@@ -407,7 +456,7 @@ test("a tap, a key or a scroll after load requests it at once; one before load w
 
 test("PageView fires on the funnel pages and nowhere else", () => {
   const pageViews = (path: string) =>
-    runScript(path).calls.filter((c) => c[0] === "track" && c[1] === "PageView").length;
+    runScript(path).calls.filter(isPageView).length;
 
   for (const path of PIXEL_PAGE_VIEW_PATHS) {
     assert.equal(pageViews(path), 1, `${path} is a funnel page and reported no view`);
@@ -441,8 +490,11 @@ test("a page outside the list loads nothing, and parks a loader that queues set 
   const pack = runScript("/pack/9d1e");
   pack.boot?.();
   assert.deepEqual(pack.loaded, [FBEVENTS_SRC]);
-  assert.deepEqual(pack.queued().map((c) => c[0]), ["set", "init"],
-    "a late boot on a page off the PageView list reported a view anyway");
+  assert.deepEqual(pack.queued(), [
+    ["set", "autoConfig", false, TEST_PIXEL],
+    ["init", TEST_PIXEL],
+    ["set", "trackSingleOnly", true, TEST_PIXEL],
+  ], "a late boot on a page off the PageView list reported a view anyway");
 });
 
 test("/upgrade loads the library up front and reports no view", () => {
@@ -453,7 +505,11 @@ test("/upgrade loads the library up front and reports no view", () => {
   for (const path of ["/upgrade", "/upgrade/"]) {
     const run = runScript(path);
     assert.deepEqual(run.loaded, [FBEVENTS_SRC], `${path} made the checkout page's pixel wait for load`);
-    assert.deepEqual(run.calls.map((c) => c[0]), ["set", "init"], `${path} reported a view it is not on the list for`);
+    assert.deepEqual(run.calls, [
+      ["set", "autoConfig", false, TEST_PIXEL],
+      ["init", TEST_PIXEL],
+      ["set", "trackSingleOnly", true, TEST_PIXEL],
+    ], `${path} reported a view it is not on the list for`);
     run.settle();
     run.fire("pointerdown");
     assert.equal(run.loaded.length, 1, `${path} requested the library twice`);
@@ -474,7 +530,7 @@ test("/claim and /onboarding request the library at once, because they move them
     const page = runScript(path);
     assert.deepEqual(page.loaded, [FBEVENTS_SRC],
       `${path} left its view queued until load, so the library replays it from the pack the page moves to`);
-    assert.deepEqual(page.calls.at(-1), ["track", "PageView"], `${path} stopped reporting its view`);
+    assert.deepEqual(page.calls.at(-1), ["trackSingle", TEST_PIXEL, "PageView"], `${path} stopped reporting its view`);
     page.fire("scroll");
     page.settle();
     page.fire("pointerdown");
@@ -607,7 +663,7 @@ const TOKENED: [string, Address][] = [
 ];
 
 const pageViewsAt = (path: string, at: Address) =>
-  runScript(path, "", at).calls.filter((c) => c[0] === "track" && c[1] === "PageView").length;
+  runScript(path, "", at).calls.filter(isPageView).length;
 
 const spelled = (path: string, at: Address) => `${path}${at.search ?? ""}${at.hash ?? ""}`;
 
@@ -835,7 +891,7 @@ test("track hands the pixel the same id it handed the log", () => {
   const body = block(file, file.indexOf("{", file.indexOf("): string", at)));
   assert.equal((body.match(/newEventId\(\)/g) ?? []).length, 1, "track mints more than one id");
   assert.match(body, /trackFunnel\(event, \{ \.\.\.extra, eventId \}\)/);
-  assert.match(body, /send\("track", name, params, \{ eventID: eventId \}\)/);
+  assert.match(body, /send\("trackSingle", pixelId\(\), name, params, \{ eventID: eventId \}\)/);
 });
 
 test("the browser never reports a purchase, and the server always does", () => {
@@ -943,7 +999,7 @@ test("an EEA visitor who has not answered is pending, and pending is nothing", (
   assert.equal(granted.installed, true, "an explicit grant still did not load the pixel");
   assert.deepEqual(granted.loaded, [FBEVENTS_SRC]);
   assert.ok(
-    granted.calls.some((c) => c[0] === "track" && c[1] === "PageView"),
+    granted.calls.some((c) => c[0] === "trackSingle" && c[1] === TEST_PIXEL && c[2] === "PageView"),
     "the PageView an accepting visitor is owed never fired",
   );
 });
@@ -1095,7 +1151,8 @@ test("track loads the parked library for an event Meta hears, on a page it may s
     assert.deepEqual(page.queued(), [
       ["set", "autoConfig", false, TEST_PIXEL],
       ["init", TEST_PIXEL],
-      ["track", "Lead", {}, { eventID: id }],
+      ["set", "trackSingleOnly", true, TEST_PIXEL],
+      ["trackSingle", TEST_PIXEL, "Lead", {}, { eventID: id }],
     ], "the Lead was lost, reordered, or sent with a view this page is not on the list for");
     configured(() => track("lead"));
     assert.equal(page.loaded.length, 1, "a second event requested the library a second time");
@@ -1119,8 +1176,9 @@ test("a conversion on a landing page requests the library at once, whatever the 
       assert.deepEqual(page.queued(), [
         ["set", "autoConfig", false, TEST_PIXEL],
         ["init", TEST_PIXEL],
-        ["track", "PageView"],
-        ["track", name, {}, { eventID: id }],
+        ["set", "trackSingleOnly", true, TEST_PIXEL],
+        ["trackSingle", TEST_PIXEL, "PageView"],
+        ["trackSingle", TEST_PIXEL, name, {}, { eventID: id }],
       ], `the ${name} was lost, or overtook the view queued ahead of it`);
     } finally {
       page.restore();
@@ -1208,7 +1266,7 @@ test("Accept loads the library where a fresh load would have, and nowhere else",
     (landing.sandbox.document as { cookie: string }).cookie = `${CONSENT_COOKIE}=granted`;
     configured(() => bootPixel());
     assert.deepEqual(landing.loaded, [FBEVENTS_SRC], "Accept on the ad's landing page loaded nothing");
-    assert.deepEqual(landing.queued().at(-1), ["track", "PageView"], "Accept did not send the view it was owed");
+    assert.deepEqual(landing.queued().at(-1), ["trackSingle", TEST_PIXEL, "PageView"], "Accept did not send the view it was owed");
   } finally {
     landing.restore();
   }

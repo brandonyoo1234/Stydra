@@ -30,7 +30,7 @@ export { readConsent, setConsent, type ConsentState } from "./funnel";
  * `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` uses for the Google button.
  *
  * **The pixel must never see a pack id.** Not "must not be sent one" — must
- * never see one, because every `fbq('track', …)` call posts the browser's
+ * never see one, because every event `fbq` sends posts the browser's
  * current URL to facebook.com as `dl` whatever arguments it was given. There
  * is no parameter that suppresses that. So the id cannot be kept out of the
  * request by choosing what to pass; it can only be kept out by not making the
@@ -44,7 +44,11 @@ export { readConsent, setConsent, type ConsentState } from "./funnel";
  * submissions, microdata scraped off the page — fire on their schedule rather
  * than ours, from whatever page the student is on, carrying that page's URL.
  * A rule about which of *our* calls fire is worth nothing while a second,
- * larger set of calls is being made by somebody else's code.
+ * larger set of calls is being made by somebody else's code. For the same
+ * reason the stub carries `disablePushState` and the pixel `trackSingleOnly`:
+ * the library also sends PageViews of its own when the address changes and
+ * when a page comes back from the back/forward cache, and those two switches
+ * leave it sending only the calls that name this pixel, which are ours.
  *
  * And one guard that is not about pages but about who is looking at them.
  * Meta's link fetcher executes JavaScript — that is the measurement in the
@@ -307,7 +311,7 @@ export function pixelMaySeeQuery(rest: string): boolean {
  *     and would count revenue that a failed or refunded charge never produced.
  *   - **page_view** is in neither, and unlike view_content it has to stay that
  *     way. The script below fires Meta's own PageView as a bare
- *     `fbq('track','PageView')` — no `eventID`, because a pre-hydration
+ *     `fbq('trackSingle',P,'PageView')` — no `eventID`, because a pre-hydration
  *     snippet has none to give — so a server copy would deduplicate against
  *     nothing and count every landing twice. Our `page_view` row is a
  *     first-party denominator with no Meta name.
@@ -342,14 +346,19 @@ export function pixelEventName(event: string): string | null {
  * to it: this ships as source in every HTML response and nothing transpiles or
  * minifies it.
  *
- * The order of the three fbq calls is the whole point of the function:
+ * The order of the four fbq calls is the whole point of the function:
  *
  *   1. `set autoConfig false` — before anything else, because it is a
  *      declaration about how the library behaves once it is initialised, and
  *      after `init` it is a correction, with whatever fired in between already
  *      gone. See the header of this file for what fires in between.
  *   2. `init` — which sends nothing on its own.
- *   3. `track PageView`, and only on the routes in PIXEL_PAGE_VIEW_PATHS.
+ *   3. `set trackSingleOnly true` — after `init`, because the library keeps
+ *      it on the pixel `init` creates and refuses it for one that does not
+ *      exist yet, and before anything is tracked. From here the pixel hears
+ *      only calls that name it.
+ *   4. `trackSingle PageView`, naming it, and only on the routes in
+ *      PIXEL_PAGE_VIEW_PATHS.
  *
  * Only a page in `PIXEL_EAGER_PATHS` — that list, and /upgrade — gets the
  * pixel installed by this script. Anywhere else the loader is parked and not
@@ -402,7 +411,7 @@ export function pixelEventName(event: string): string | null {
  * this in a context with no navigator at all, and an absent one has to mean
  * a person, the same direction `isCrawler` fails in.
  *
- * And neither does anyone who has not agreed to it. The three fbq calls are
+ * And neither does anyone who has not agreed to it. The four fbq calls are
  * wrapped in a function parked on `window` under `PIXEL_BOOT_GLOBAL` and the
  * snippet calls it immediately only on one of those pages and only when the
  * consent rule in lib/funnel.ts says "granted" — read here from
@@ -511,6 +520,22 @@ export function preHydrationPixelScript(): string {
     // make from pages we did not choose.
     "fbq('set','autoConfig',false,P);",
     "fbq('init',P);",
+    // And then only what names this pixel. Every event the library makes up
+    // for itself leaves through one broadcast to every initialised pixel, and
+    // fbevents.js 2.9.408 skips a pixel whose `trackSingleOnly` is set — which
+    // this `set` does, and which needs the `init` above to have made the
+    // pixel first. `disablePushState` shuts one of those events off; this
+    // shuts the one with no switch of its own: a page restored from the
+    // back/forward cache (`pageshow` with `persisted`) sends a PageView of
+    // the address it was restored at. Measured against a local build with
+    // `disablePushState` already set: /try pushed to `/pack/<id>`, a hard
+    // navigation away and Back sent `dl=/pack/<id>` this way. Our own calls
+    // are `trackSingle` with this id, below and in `track`, and so are not
+    // broadcasts. The setting is not in Meta's published pixel reference
+    // (read here from the library's source); `trackSingle` is. Were a later
+    // library to drop it, the `set` is a console warning and the
+    // `trackSingle` calls still send.
+    "fbq('set','trackSingleOnly',true,P);",
     "var p=location.pathname;",
     // One trailing slash is the same route to Next and a different string to
     // an array search, and "/" itself must not be trimmed to "".
@@ -521,7 +546,7 @@ export function preHydrationPixelScript(): string {
     // /onboarding as `#access_token=…` straight from a sign-in. Read
     // with a default because a document may lack either, and absent is empty.
     "if(Q((location.search||'')+(location.hash||''))){",
-    "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('track','PageView');break;}}",
+    "for(var i=0;i<A.length;i++){if(A[i]===p){fbq('trackSingle',P,'PageView');break;}}",
     "}",
     "}",
     "if(d)H();else I();",
@@ -801,8 +826,11 @@ export function track(
     params.value = extra.value;
     params.currency = extra.currency ?? "USD";
   }
+  // `trackSingle`, naming the pixel, because the head script set
+  // `trackSingleOnly` on it: a plain `track` is a broadcast, which that pixel
+  // now ignores.
   try {
-    send("track", name, params, { eventID: eventId });
+    send("trackSingle", pixelId(), name, params, { eventID: eventId });
   } catch {
     // The log already has this event. Meta's copy is the optional one.
   }

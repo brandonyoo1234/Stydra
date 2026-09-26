@@ -176,11 +176,11 @@ test("page_view stays off the relay because the browser's PageView has no id", (
   assert.equal(metaEventName("page_view"), null);
   const script = withoutComments(readFileSync(join(import.meta.dirname, "..", "lib", "pixel-boot.ts"), "utf8"));
   assert.ok(
-    script.includes("fbq('track','PageView')"),
+    script.includes("fbq('trackSingle',P,'PageView')"),
     "the head script no longer fires PageView the way this reasoning assumes",
   );
   assert.ok(
-    !/fbq\('track','PageView',[^)]*eventID/.test(script),
+    !/fbq\('track(Single)?',(P,)?'PageView',[^)]*eventID/.test(script),
     "the head script now carries an event id, so page_view can be relayed after all",
   );
 });
@@ -868,9 +868,9 @@ test("a lead reaches Meta carrying the browser id and the minted cookie", async 
 test("the demo view reaches Meta under the id the pixel used", async () => {
   // `view_content` joined the relay, and the only thing that makes a second
   // report an improvement rather than a doubling is that both halves carry one
-  // id and one name. The browser's half is `fbq('track','ViewContent',…,
-  // {eventID})` in lib/pixel-boot.ts; this is the server's half of the same
-  // event, and the string has to be the one `track` minted.
+  // id and one name. The browser's half is `fbq('trackSingle',<pixel>,
+  // 'ViewContent',…,{eventID})` in lib/pixel-boot.ts; this is the server's
+  // half of the same event, and the string has to be the one `track` minted.
   const eventId = newEventId();
   const sent: { event_name: string; event_id?: string; event_source_url?: string }[] = [];
   const realFetch = globalThis.fetch;

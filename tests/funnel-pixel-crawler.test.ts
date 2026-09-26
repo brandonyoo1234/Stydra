@@ -159,10 +159,11 @@ test("the audience the advert buys gets the library, the init and the PageView",
     assert.deepEqual(run.loaded, [FBEVENTS_SRC], `${ua} did not load fbevents.js`);
     assert.deepEqual(
       run.calls.map((call) => call[0]),
-      ["set", "init", "track"],
+      ["set", "init", "set", "trackSingle"],
       `${ua} got a different sequence of pixel calls`,
     );
-    assert.deepEqual(run.calls[2], ["track", "PageView"]);
+    assert.deepEqual(run.calls[2], ["set", "trackSingleOnly", true, TEST_PIXEL]);
+    assert.deepEqual(run.calls[3], ["trackSingle", TEST_PIXEL, "PageView"]);
   }
 });
 
@@ -173,7 +174,7 @@ test("no navigator reads as a person, the way tests/pixel-boot.test.ts runs the 
   const run = runScriptAs("/try", undefined);
   assert.equal(run.installed, true);
   assert.deepEqual(run.loaded, [FBEVENTS_SRC]);
-  assert.deepEqual(run.calls.at(-1), ["track", "PageView"]);
+  assert.deepEqual(run.calls.at(-1), ["trackSingle", TEST_PIXEL, "PageView"]);
 });
 
 test("the page refuses nobody the server would keep", () => {
@@ -312,7 +313,7 @@ test("track withholds Meta's half from a robot and still sends our own", () => {
     assert.deepEqual(person.beacons, ["/api/events"]);
     assert.deepEqual(
       person.fbqCalls,
-      [["track", "Lead", {}, { eventID: id }]],
+      [["trackSingle", TEST_PIXEL, "Lead", {}, { eventID: id }]],
       "a student in Instagram's browser lost the Lead",
     );
   } finally {
@@ -352,7 +353,7 @@ test("an EEA visitor who has not answered is not measured yet", () => {
   try {
     const id = configured(() => track("lead"));
     assert.deepEqual(answered.beacons, ["/api/events"], "an accepting visitor is still not counted");
-    assert.deepEqual(answered.fbqCalls, [["track", "Lead", {}, { eventID: id }]]);
+    assert.deepEqual(answered.fbqCalls, [["trackSingle", TEST_PIXEL, "Lead", {}, { eventID: id }]]);
   } finally {
     answered.restore();
   }
