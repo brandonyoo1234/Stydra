@@ -6546,3 +6546,208 @@ blocking finding. Both were fixed on the branch and both fixes landed.
    the hook's null → free move off home, `lib/input-limits.ts:160`, the
    one-cancel-label test title, the one-idea rule, the refresh 429, and the
    /quiz and SharePackView logos.
+
+## Session 36 — w26, no pack id or sign-in token reaches Meta, the sample pack opens in a third less time, and the sample's finish line asks what they are studying
+
+Gate at `46a3d8a`: tsc 0 · eslint silent · **6063 pass / 0 fail** · build
+84/84. That is 47 more than Session 35's 6016. All 11 commits landed,
+cherry-picked in one pass with no conflicts: `million/w26-pixel-privacy` first
+(6), then `million/w26-post-signup-speed` (3), then `million/w26-topic-bridge`
+(2, the second being the review fix). One i18n key was added,
+`pack.haveNotesToPaste`, in all 10 locales, and HANDOFF-CONVERSION.md says
+1,572 keys, which matches en.ts. `tests/generate-notes-body.test.ts` is
+unchanged and passes.
+
+**Deploy.** `fd5e5b3..46a3d8a` was pushed at about 04:25 UTC on 2026-09-26.
+Vercel built `dpl_4CJR518Mr6p1aX1sjgiSfm64n3Jc` (stydra-4el2wlayv), created
+04:26:03 UTC, Ready with no next/font retry, aliased to stydra.xyz and
+www.stydra.xyz. Live, by curl only: `/api/health` gives `{"ok":true}`;
+`/auth?mode=signup` carries `id="email"` (1) and `data-auth-hint` (1), with
+`data-webview-prepaint`; `/` and `/try` are 200 PRERENDER and `/auth` 200 HIT;
+the head script carries `disablePushState=!0` (2), `trackSingleOnly',true` and
+`__stydraPixelBoot`. `npm run indexnow`: "IndexNow 200: submitted 23 URLs".
+
+**Every before/after read of w26 starts from about 04:28 UTC on 2026-09-26.**
+
+One loop ran three implementers in worktrees (pixel-privacy,
+post-signup-speed, topic-bridge), each with a reviewer, a fix for the one
+blocked item, then one integrator. Evidence is under
+`scratchpad/w26/{pixel-privacy,post-signup-speed,topic-bridge,review-topic-bridge,topic-bridge-fix,integrate}/`
+in session 702f05cf-0188-4dbd-a1ac-d85849340870.
+
+**The traffic read that set this wave.** 09-25 paid (ad5 → /auth): 7 people.
+5 left with only an /auth page_view, on the pre-w25 "Loading…" page. 2 signed
+up, and both took only the sample. 9cf8 rated 15/16, then pressed the bridge
+to an empty /upload notes box and left. That is the reason for w26's topic
+bridge.
+
+### (a) What shipped, before → after
+
+1. **Pixel privacy: every measured road from a pack id or a sign-in token to
+   facebook.com is closed.** On main the FB=1 harness counted **7 leaks**; on
+   the merged tree it counts **0**.
+   - `fbq.disablePushState` is set on the stub before `init` (479aa8a), so a
+     demo saved to `/pack/<id>` by pushState is no longer a PageView.
+   - The gate reads path + search + hash against redactPath's patterns
+     (b0b695d), so `/auth?redirect=%2Fpack%2F<id>` fires nothing.
+   - The head script is an IIFE (10cc0e9): 19 stray globals → 3 (`fbq`,
+     `_fbq`, `__stydraPixelBoot`).
+   - A `#…=…` fragment blocks the pixel (772a7b2). Before, Google and
+     email-confirm logins posted the access, refresh and provider tokens to
+     facebook.com as `dl`.
+   - `set trackSingleOnly` plus `trackSingle` (02c3f21), so the library's own
+     back/forward-cache PageView of `/pack/<id>` never goes out.
+   - `document.referrer` is held to the same rule (d7e6cf8). Before, a full
+     load from a pack sent `rl=/pack/<id>`.
+2. **Post-signup speed** (5fad84b, 9048a8b, 4b28411). /onboarding is
+   prefetched once the email field has input, and the pack page, /upload and
+   the tutor chrome while onboarding idles. Nothing is prefetched before input
+   or under Save-Data. /auth's in-app-browser line is drawn by the static HTML,
+   and the wordmark no longer prefetches `/`.
+3. **The sample's finish line asks "What are you studying?"** (40eac31,
+   46a3d8a). This applies to a sample owner who owns no other pack. It is a
+   one-row field with a 44px arrow button, gated on `topicFits`, which stashes
+   the topic and opens `/upload?draft=topic`. "I have notes to paste" keeps
+   the old `/upload?draft=try`. Everyone else keeps the unchanged link.
+
+**Measured on the merged tree.** Local production build on :3249, IG iOS UA
+390×844, DPR 3, 4× CPU, Slow 4G, RUNS=2. Chrome started with the kill switch in
+place, Supabase was faked, and /api/generate and /api/try were intercepted.
+Before is the implementer's main `fd5e5b3` median (6 runs).
+
+| Slow 4G | main | merged w26 |
+|---|---|---|
+| T1 Sign up → onboarding hydrated | 2,361 | **961 / 958** |
+| T1 after the signup reply | 1,489 | 98 / 94 |
+| T2 sample press → first card | 5,844 | **3,869 / 3,856** (−34%) |
+| T2 bytes after the press | 221,160 | 142,371 |
+| /auth bytes before the press | 170,438 | 99,406 |
+| /auth LCP (the in-app-browser line) | 8,468 | **2,144 / 2,088** |
+| /auth email field visible / FCP | ~2,000 / 1,988 | 1,956 / 1,956, 1,958 / 1,952 |
+| `/` fetched from /auth | 4 req, 73,933 B | 0 |
+
+- Continue → step 2 was 1,282 ms (1,295 before), so the warm does not slow it.
+  CLS 0; console errors 0; genOrTryFailed, localWriteFailed and
+  thirdPartyFailed all 0.
+- **Pixel `dl` log** (dummy pixel on :3269, the real fbevents.js 2.9.408, stub
+  config), **LEAKS 0**, 7 `/tr` in total:
+  - PageView from `/`, `/try?utm_…` and `/auth?mode=signup`;
+  - ViewContent from /try;
+  - nothing from `/auth?redirect=%2Fpack%2F…`, the /pack referrer, the
+    `#access_token` hash, or Back onto `/pack/<uuid>`.
+- **The sample summary at IG 390×844 en:**
+  - The bridge is 485–589. The field and button are 513–557, the notes link
+    570–587, and Copy link 730–774, hit-testable.
+  - Across all 16 summaries (study and recall, finished and paused, en and si,
+    390 and 320 wide) nothing scrolls, and Copy link sits at 700–813,
+    hit-testable.
+  - The en 390 button reached `/upload?draft=topic` in 1,376 ms, and si 320
+    Enter in 1,210 ms. The topic was in no history entry, request URL or
+    write.
+- All servers and Chromes are stopped.
+
+**Review.**
+- **pixel-privacy: SHIPPABLE**, with 1,980 consent, region, GPC and crawler
+  cases giving 0 differences from main.
+- **post-signup-speed: SHIPPABLE**, and the reviewer reproduced T1, T2 and LCP
+  themselves.
+- **topic-bridge: NOT SHIPPABLE AS-IS.** The first version (1c9a50d) was a
+  166px stacked block. It pushed Copy link, the only way out of Instagram's
+  browser back to the pack, below the fold in 14 of 16 summaries, and all 16
+  scrolled. That undid w23's 82b68ab, and the commit message measured only the
+  question.
+  - Fix bc02b44 (landed as 46a3d8a): one 104px row, the 48px icon dropped and
+    `mt-6` only while the summary asks.
+  - `tests/topic-bridge.test.ts` derives the height from the classes.
+  - Re-measured on the merged tree as above.
+
+**Caveats.**
+- **Meta's PageView and landing-page-view counts drop again.** SPA hops send
+  no PageView (disablePushState). Hash logins and hard navigations from an
+  id-bearing page or referrer send no browser PageView, so their conversions
+  reach Meta as the CAPI copy only. Do not compare Meta LPV across 09-26 04:28
+  UTC either.
+- **Still open:** the queue-replay race, where `dl` is stamped when the
+  library replays the queue. It predates w26 and is narrowed by eager loading
+  on /claim and /onboarding.
+- The referrer gate over-blocks cross-origin referrers whose path contains
+  /share/ and the like. Matching is case-sensitive, and the lowercase `%2f`
+  case is untested.
+- The harness stubs the signals config, so plugins Meta may enable for the
+  real pixel are unexercised.
+- Stale docs: `lib/capi.ts:99` and the redactPath doc in `lib/funnel.ts`.
+- T2 meets the one-third target only at the boundary. The reviewer measured
+  −33.3%; the implementer's final run was −32.1%.
+- The rest of T2 is round trips: about 1.4 s for the sample POST plus RSC, and
+  about 2.5 s for the pack page's sequential Supabase reads.
+- With the /auth wordmark's prefetch gone, the pack page's own `<Link
+  href="/">` now fetches `/` (about 115 KB) inside T2's window.
+- `?redirect=/api/*` can steer the warm at an /api GET (harmless: 405 or
+  read-only).
+- Onboarding's idle warm spends about 117 KB before the sample press.
+- The before-input and wiring pins are source regexes.
+- A GET `<form name=topic>` mutant survives the topic URL test.
+- There is a layout shift when `ownsOtherPack` goes from null to false.
+- The TopicStart button is not single-flight.
+- At 320 in English the placeholder is ellipsed, and recall at 320 clears the
+  fold by 2px.
+
+### (b) Still open
+
+**Owner items** (none done this session)
+
+1. **The Lemon Squeezy prices and descriptions** still say $7.99/$24.99 and
+   "10 packs per month". The site says $19.99/$39.99 and a 70/140 fair-use
+   ceiling. This is OWNER-DO-THIS item 2.
+2. **Item 8c:** set the confirmation button's URL to
+   **`https://stydra.xyz/?upgraded=1`**.
+3. **Anthropic auto-reload and a separate dev key with a spend cap.**
+4. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+5. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+6. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+7. **AD4 → `/try`.**
+8. **GitHub email for failed Actions runs.**
+9. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+10. **Reconnect the Meta Ads MCP connector in Claude.** It errors "Tool
+    definitions have changed", so ad reads are blocked until the owner
+    reconnects it. That includes checking whether AD4/AD5's landing-page views
+    and registrations moved after 01:42 UTC.
+
+**Next candidates**
+
+1. **Watch from about 04:28 UTC.** Use read-only SQL with hashed ids. Does a
+   paid sample owner now answer the topic question and build a first own
+   pack? That is the number this wave exists for, and none has so far. Zeros
+   on events outside the live CHECK remain artifacts until owner item 5 runs.
+2. **The pack page's sequential Supabase reads**, T2's remaining ~2.5 s:
+   auth/v1/user twice, profiles, study_sessions, card_progress and
+   exam_dates. Also `prefetch={false}` on the pack wordmark
+   (`app/pack/[id]/page.tsx:768`, `:3025`), and the bottom nav's
+   /quiz, /review and /dashboard prefetch on /pack.
+3. **Pixel follow-ups:**
+   - the queue-replay race: re-check the gate when the library loads;
+   - a `Referrer-Policy: strict-origin` on /pack, /quiz, /share and /invite;
+   - the stale docs in lib/capi.ts and lib/funnel.ts;
+   - a lowercase-escape test.
+4. **Small hardening:**
+   - an `/api/` filter in `authWarmTargets` (`lib/route-warm.ts:119`);
+   - a GET-form test for the topic URL rule;
+   - a single-flight TopicStart button;
+   - reserve the bridge's height while `ownsOtherPack` is null.
+5. **Motion off `/`'s critical chunk** (54 KB gzip, about 0.9 s):
+   LazyMotion or dynamic islands. `/` is still the one landing page whose goal
+   did not move (9.7 s on Slow 4G).
+6. **en.ts in the shared chunk** (28.5 KB gzip), **the first Intl formatter**
+   (94 ms on first render), and **Sinhala text before hydration on /auth**.
+7. **The two-question card flaw** from w24's accuracy run. It is a prompt or
+   validator fix; mind the notes-body golden.
+8. Carried from before:
+   - /upgrade's own Terms/Privacy/support links at 44px;
+   - the hook's null → free move off home;
+   - `lib/input-limits.ts:160`;
+   - the one-cancel-label test title;
+   - the one-idea rule;
+   - the refresh 429;
+   - the /quiz and SharePackView logos.
