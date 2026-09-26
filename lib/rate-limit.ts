@@ -47,7 +47,8 @@ export type RouteName =
   | "grade"
   | "extract"
   | "doc"
-  | "youtube";
+  | "youtube"
+  | "handoff";
 
 /**
  * The route value a spent attempt is moved to when the work it paid for never
@@ -219,6 +220,13 @@ export const LIMITS: Record<RouteName, Limit> = {
   // it's somebody else's plan, and 8× on a shared allowance is one Max
   // subscriber taking the month from everybody. Free gets 10, not a share of it.
   youtube: { perMinute: 4, perMonth: 10, paidPerMonth: { pro: 120, max: 240 } },
+  // One-time sign-in links, minted by the "open in Chrome/Safari" press in an
+  // app's in-app browser (app/api/handoff/route.ts). No model cost; what this
+  // bounds is how often one account can replace its own outstanding sign-in
+  // tokens — every mint overwrites the last, a pending password reset's
+  // included. A student needs one or two; three a minute is a double tap and
+  // a retry, and the month is a burst guard, not a product limit.
+  handoff: { perMinute: 3, perMonth: 30 },
 };
 
 /**
