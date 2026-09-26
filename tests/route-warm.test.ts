@@ -19,6 +19,7 @@ import {
   PACK_CODE_HREF,
   authWarmTargets,
   createWarmer,
+  isPagePath,
   onboardingWarmTargets,
   saveDataOn,
   whenIdle,
@@ -55,6 +56,48 @@ test("/auth warms where its button will send this visitor", () => {
   assert.deepEqual(hrefs("login", null, "a"), ["/dashboard"]);
   assert.deepEqual(hrefs("login", "/upload", "a"), ["/upload"]);
   assert.ok(authWarmTargets("signup", "/upload", "a").every((t) => !t.full), "a static route asked for the full payload");
+});
+
+/** Same-origin paths `safeInternalPath` lets through that are not pages. */
+const NOT_PAGES = [
+  "/api/generate", "/api/try", "/api", "/API/generate", "/_next/static/chunks/app.js", "/_next",
+  "/robots.txt", "/sitemap.xml", "/icon.png",
+  // Read as the server reads them: dot segments and escapes.
+  "/upload/../api/generate", "/%61pi/generate", "/api%2Fgenerate", "/%2e%2e/api/x",
+  // One the server can't read at all.
+  "/upload%E0%A4%A",
+];
+
+test("a destination that is not a page is never fetched ahead", () => {
+  // Measured on main: authWarmTargets("login", "/api/generate", "a") was
+  // [{ href: "/api/generate" }], so typing an address on
+  // /auth?redirect=/api/generate prefetched the route.
+  const chrome = () => {};
+  for (const redirect of NOT_PAGES) {
+    assert.equal(isPagePath(redirect), false, `${redirect} passed for a page`);
+    assert.deepEqual(authWarmTargets("login", redirect, "a"), [], `a log-in warmed ${redirect}`);
+    const signup = authWarmTargets("signup", redirect, "a").map((t) => t.href);
+    assert.deepEqual(signup, [`/onboarding?next=${encodeURIComponent(redirect)}`], `a signup warmed ${redirect}`);
+    assert.deepEqual(onboardingWarmTargets(redirect, chrome), [], `onboarding warmed for ?next=${redirect}`);
+  }
+  // Whatever builds the list, the warm itself fetches pages alone.
+  const { router, calls } = fakeRouter();
+  assert.deepEqual(createWarmer(online)(router, NOT_PAGES.map((href) => ({ href }))), []);
+  assert.deepEqual(calls, [], "the router was asked to prefetch something that is not a page");
+  // And nothing that is not a same-origin path at all.
+  for (const away of ["https://evil.example/pack/1", "//evil.example", "/\\evil.example", "javascript:alert(1)", " /upload", ""]) {
+    assert.equal(isPagePath(away), false, `${JSON.stringify(away)} passed for a page`);
+  }
+});
+
+test("every page a press can go to still counts as one", () => {
+  for (const page of ["/", "/onboarding", "/onboarding?next=%2Fapi%2Fx", "/claim", "/dashboard", "/upload",
+    "/upload?draft=topic", "/pack/9", PACK_CODE_HREF, "/apiary", "/next-steps", "/pack/9#cards"]) {
+    assert.equal(isPagePath(page), true, `${page} was refused`);
+  }
+  const { router, calls } = fakeRouter();
+  createWarmer(online)(router, [{ href: "/upload" }, { href: PACK_CODE_HREF, full: true }]);
+  assert.deepEqual(calls.map(([href]) => href), ["/upload", PACK_CODE_HREF]);
 });
 
 test("onboarding warms the sample pack's code in full, /upload, and the tutor chrome every next screen draws", () => {

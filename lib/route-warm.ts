@@ -36,7 +36,7 @@
  */
 import type { useRouter } from "next/navigation";
 import type { AuthIntent } from "@/lib/auth-intent";
-import { signupDestination } from "@/lib/safe-path";
+import { safeInternalPath, signupDestination } from "@/lib/safe-path";
 
 type AppRouter = ReturnType<typeof useRouter>;
 type PrefetchOptions = NonNullable<Parameters<AppRouter["prefetch"]>[1]>;
@@ -65,6 +65,38 @@ export function saveDataOn(nav: unknown): boolean {
   return connection?.saveData === true;
 }
 
+/** Only for resolving a path against; never fetched. */
+const PAGE_ORIGIN = "https://page.invalid";
+
+/**
+ * Whether `href` is a page of this app, and so a thing to prefetch.
+ *
+ * Both destinations here come out of the address — /auth's `?redirect=` and
+ * onboarding's `?next=` — through `safeInternalPath`, the sanitiser both
+ * screens already apply before they navigate. That keeps a rooted,
+ * same-origin path, which is enough to go to after a press and not enough to
+ * fetch ahead of one: `/auth?redirect=/api/generate` is a same-origin path,
+ * and with an address typed the warm asked the router to prefetch it. So the
+ * same sanitiser first, and then what proxy.ts's matcher calls a page:
+ * nothing under /api/ or /_next/, and no dot in the path. Read as the server
+ * will — dot segments resolved and escapes decoded, so `/upload/../api/x` and
+ * `/%61pi/x` are the routes they name — and refused when it can't be read.
+ * The query is not the path: `/onboarding?next=%2Fapi%2Fx` is onboarding.
+ */
+export function isPagePath(href: string | null | undefined): href is string {
+  const path = safeInternalPath(href);
+  if (path === null || path !== href) return false;
+  let pathname: string;
+  try {
+    const url = new URL(path, PAGE_ORIGIN);
+    if (url.origin !== PAGE_ORIGIN) return false;
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    return false;
+  }
+  return !/^\/(?:api|_next)(?:\/|$)/i.test(pathname) && !pathname.includes(".");
+}
+
 /** What a target is warmed once under: its address, or its chunk's name. */
 function targetId(target: WarmTarget): string {
   return "chunk" in target ? target.chunk : target.href;
@@ -87,6 +119,9 @@ export function createWarmer(nav: () => unknown = currentNavigator) {
     if (saveDataOn(nav())) return [];
     const sent: string[] = [];
     for (const target of targets) {
+      // A route is fetched only if it is a page — see `isPagePath` — whoever
+      // built the list.
+      if (!("chunk" in target) && !isPagePath(target.href)) continue;
       const id = targetId(target);
       if (warmed.has(id)) continue;
       warmed.add(id);
@@ -115,13 +150,16 @@ export const warmRoutes = createWarmer();
  * new account (or /claim, which does its own onboarding), carrying `?redirect=`
  * through as `?next=` — so the screen after onboarding is fetched too — and
  * the redirect or the dashboard for a log-in.
+ *
+ * Pages only (`isPagePath`): a redirect to anything else is still where the
+ * press goes, and is not fetched ahead of it — a log-in to one warms nothing,
+ * and a signup warms onboarding alone.
  */
 export function authWarmTargets(intent: AuthIntent, redirect: string | null, email: string): RouteTarget[] {
   if (!email.trim()) return [];
-  if (intent === "login") return [{ href: redirect ?? "/dashboard" }];
-  const hrefs = [signupDestination(redirect)];
-  if (redirect && !hrefs.includes(redirect)) hrefs.push(redirect);
-  return hrefs.map((href) => ({ href }));
+  const hrefs = intent === "login" ? [redirect ?? "/dashboard"] : [signupDestination(redirect)];
+  if (intent !== "login" && redirect && !hrefs.includes(redirect)) hrefs.push(redirect);
+  return hrefs.filter(isPagePath).map((href) => ({ href }));
 }
 
 /** An id no pack has, for fetching the code every pack page runs. */
@@ -140,10 +178,13 @@ export const PACK_CODE_HREF = "/pack/0";
  * arrived after the press alongside the pack's own reads. `tutorChrome` is
  * that module's loader, passed in because only its own `import()` is sure to
  * name the chunks the mount will ask for.
+ *
+ * A `?next=` that is not a page (`isPagePath`) is somewhere no screen of ours
+ * is drawn, so nothing is fetched for it.
  */
 export function onboardingWarmTargets(next: string | null, tutorChrome: () => unknown): WarmTarget[] {
   const chrome: WarmTarget = { chunk: "tutor-chrome", load: tutorChrome };
-  if (next) return [{ href: next, full: next.startsWith("/pack/") }, chrome];
+  if (next) return isPagePath(next) ? [{ href: next, full: next.startsWith("/pack/") }, chrome] : [];
   return [{ href: PACK_CODE_HREF, full: true }, { href: "/upload" }, chrome];
 }
 
