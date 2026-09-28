@@ -523,7 +523,7 @@ function useAITutor() {
 }
 
 /** Everything the two tutor surfaces below read. One state, two renderings. */
-type AITutor = ReturnType<typeof useAITutor>;
+export type AITutor = ReturnType<typeof useAITutor>;
 
 /**
  * Keep one tutor surface scrolled to the newest message.
@@ -618,7 +618,9 @@ function TutorMeter({ usage, userId, email }: {
   );
 }
 
-function AISidebar({ tutor, collapsed, setCollapsed }: {
+// Exported for tests/tutor-mic-prefetch, which renders it to read the mic's
+// `prefetch` off the element it draws; AITutorChrome is its only caller.
+export function AISidebar({ tutor, collapsed, setCollapsed }: {
   tutor: AITutor;
   collapsed: boolean;
   setCollapsed: (v: boolean) => void;

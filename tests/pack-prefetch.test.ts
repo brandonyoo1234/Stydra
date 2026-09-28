@@ -333,22 +333,14 @@ test("the pack's Quiz and tutor buttons wait for the pack's reads too", () => {
   for (const link of buttons) assert.match(link, /\bprefetch=\{heldPrefetch\}/, link);
 });
 
-test("the desktop tutor panel's mic waits for the pack's reads too", () => {
-  // The panel beside a desktop pack draws its /voice-tutor link from the first
-  // paint, so with Next's default it prefetched the tutor's route inside the
-  // same wait the tabs and the pack's own tutor button already hold for.
+test("the tutor chrome draws one Link, the mic, and it is the one tests/tutor-mic-prefetch runs", () => {
   // Every Link in the tutor chrome is one to decide about: it is on screen on
-  // every signed-in page, a pack included.
+  // every signed-in page, a pack included. Whether the mic waits for a pack's
+  // reads is run, not read, in tests/tutor-mic-prefetch.test.ts; this is only
+  // that there is no second link that file does not know about.
   const found = links(CHROME);
   assert.equal(found.length, 1, `the tutor chrome's links changed:\n${found.join("\n")}`);
   assert.match(found[0], /\bhref="\/voice-tutor"/, found[0]);
-  assert.match(found[0], /\bprefetch=\{prefetch\}/, found[0]);
-  // Declared in the panel that draws the link, from the address the tabs read.
-  const at = CHROME.indexOf("function AISidebar(");
-  assert.ok(at > 0, "AISidebar was renamed or moved");
-  const body = block(CHROME, CHROME.indexOf("{", closeParen(CHROME, CHROME.indexOf("(", at))));
-  assert.match(body, /const prefetch = useNavPrefetch\(usePathname\(\)\);/);
-  assert.ok(body.includes('<Link href="/voice-tutor" prefetch={prefetch}'), "the mic is no longer drawn by AISidebar");
 });
 
 test("the pack page tells the nav when its load ends, and takes it back on the way out", () => {
