@@ -7524,3 +7524,25 @@ after B failed and pre-registered as unable to ship in w29. It fails lines
    - the one-idea rule;
    - the refresh 429;
    - the /quiz and SharePackView logos.
+
+## Session 40 (in progress) — the store charges what the site says, a yearly plan is live, and w30 is running
+
+**Lemon Squeezy**, done in the owner's signed-in tab at their request ("do what u gotta do there"):
+- Prices: Pro $19.99/mo (variant 1771486), Max $39.99/mo (1771147), and the new Pro Yearly $149.99/yr (1771492). All three are variants of the "Stydra Subscription" product.
+- No trials and no setup fees. LAUNCH30 is 30% off the first payment only.
+- Descriptions corrected: the false "10 packs per month" and the Max "priority AI" claims are gone.
+- Confirmation button → `https://stydra.xyz/?upgraded=1`.
+- Verified by curling the public checkout: 1999, 3999 and 14999, with has_free_trial false.
+- Webhook: the id→name pairs read from the checkout map by name as well ("Stydra Pro Yearly" contains "pro").
+
+**Vercel Production:**
+- Added `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`, `LS_VARIANT_PRO=1771486,1771492` and `LS_VARIANT_MAX=1771147`.
+- Redeployed dpl_5YpR… → stydra-8b6h0v083.
+- By curl, /upgrade shows $149.99, $12.50/mo and $104.99 (LAUNCH30 first year), and the yearly checkout URL is in the shipped chunk. `/api/health/ai` returns {"ok":true}.
+- Owner items 2, 7 and 8c are closed. 2b (tax form) and 5 (sub 2483027) remain.
+
+**Pricing verdict** ("is it too pricey to make a million"): keep $19.99 and lead with the yearly plan.
+- $1M ARR needs 4,169 subs at $19.99 against 10,430 at $7.99. Allowable CAC is about $59 against about $21.
+- Paid traffic measured at about $1.18/visitor and about $46/signup, which only $19.99 can carry.
+- It sits at the level of StudyFetch ($19.99) and under Knowt Ultra ($24.99). Quizlet Plus is $7.99 but is flashcards only.
+- No one has paid at any price, and the volume can't resolve a price A/B test. The wall is activation and return, not price.

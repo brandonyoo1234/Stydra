@@ -6,12 +6,15 @@ and it is the one to work from. Nothing here is waiting on me: all of the code
 for every item below is written, tested and on `main`. These are the doors I
 cannot open.
 
-> **Read item 2 first even if you do nothing else today.** The site now quotes
-> **$19.99/month for Pro** and **$39.99 for Max**, and your Lemon Squeezy
-> variants still charge $7.99 and $24.99. Anyone who buys right now is charged
-> *less* than the page quoted — which is the harmless direction, and the reason
-> I shipped the code half first — but the site is stating a price the store
-> does not take, and only you can close that.
+> **2026-09-28: items 2, 7 and 8c are DONE** (done in your signed-in Lemon
+> Squeezy tab, and Vercel by CLI). The store charges what the site says: Pro $19.99/mo
+> (variant 1771486), Max $39.99/mo (1771147), and a new **Pro Yearly
+> $149.99/yr (1771492)**. There are no trials, LAUNCH30 is 30% off the first payment, and the descriptions
+> are corrected. The confirmation button goes to `https://stydra.xyz/?upgraded=1`.
+> Vercel Production now has `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`, `LS_VARIANT_PRO=1771486,1771492` and
+> `LS_VARIANT_MAX=1771147`. It was redeployed, and /upgrade leads with yearly ($12.50/mo, or $104.99
+> for the first year with LAUNCH30). **Still yours in Lemon Squeezy: 2b, the tax form (the first
+> sale is not paid out without it), and 5, cancelling sub 2483027.**
 
 **Three logins cover everything on this page.** You do not need any others, and
 I never need your password for any of them:
