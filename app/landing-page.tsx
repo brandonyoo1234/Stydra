@@ -886,7 +886,21 @@ export default function Home() {
             </Tool>
             <Tool icon="camera" title={t("landing.toolkit.solverTitle")} desc={t("landing.toolkit.solverDesc")}>
               <div aria-hidden className="w-full shrink-0 rounded-xl p-4 text-[12px] sm:w-64" style={{ background: S.surface, border: LINE }}>
-                <p className="mono text-sm" style={{ color: S.text }}>
+                {/* Laid out when it nears the screen, not with the first one.
+                    The ˣ is the only character on / in Geist Mono's latin-ext
+                    range, and laying it out is what fetches that file: 15 KB
+                    at the highest priority, in the same pipe as the scripts
+                    the Start button waits for, for a line four screens down.
+                    Deferred, the last of those scripts lands ~330 ms sooner
+                    on Slow 4G and Start answers a tap ~230 ms sooner (w31,
+                    median of 10 pairs). Skipped, the line keeps its box (one
+                    1.25rem line), so nothing around it moves and a jump to
+                    /#pricing lands where it did; drawn, it is the same
+                    glyphs. tests/landing-latin-ext-deferred.test.ts. */}
+                <p
+                  className="mono text-sm"
+                  style={{ color: S.text, contentVisibility: "auto", containIntrinsicBlockSize: "auto 1.25rem" }}
+                >
                   ∫ 2x · eˣ² dx = ?
                 </p>
                 <p className="mt-2 leading-relaxed" style={{ color: S.prose }}>

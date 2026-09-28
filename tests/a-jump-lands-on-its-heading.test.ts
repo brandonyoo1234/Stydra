@@ -27,6 +27,16 @@
  * None of them may defer, by a class, by an inline style, or through a
  * constant that carries either. Anything below that section, such as the
  * closing band or the footer, is free to.
+ *
+ * One exception, because its stand-in is not a guess: a line whose whole
+ * content is a short literal (no `t()`, so the same in all ten languages),
+ * set in `text-sm` with nothing changing its leading, and whose stand-in is
+ * that leading, `auto 1.25rem`. Such a line is one 20px line at every width,
+ * so the jump is aimed by its real height. w31 deferred the solver demo's
+ * `∫ 2x · eˣ² dx = ?` this way, so laying out its ˣ no longer fetches Geist
+ * Mono's latin-ext file before Start answers a tap, and measured the jumps:
+ * `/#pricing` and `/#faq` at 320, 360, 390, 430, 768, 834, 1024 and 1280px
+ * wide landed on the same pixel as on main, 16 of 16.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -63,6 +73,27 @@ function deferringTags(code: string): { at: number; tag: string }[] {
   return found;
 }
 
+/**
+ * Whether the deferring tag at `at` is the one kind whose stand-in is exact:
+ * a single line of literal text in `text-sm` whose stand-in is its own
+ * leading. Anything else — a child element, an expression, a `t()` string,
+ * another size, a leading class, a longer text that could wrap — is not.
+ */
+function exactOneLine(code: string, at: number): boolean {
+  const m = /^<(\w+)\b((?:[^>{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)>([^<>{}]*)<\/\1>/.exec(code.slice(at));
+  if (!m) return false;
+  const [, , attrs, text] = m;
+  const cls = /className="([^"]*)"/.exec(attrs)?.[1].split(/\s+/) ?? [];
+  return (
+    cls.includes("text-sm") &&
+    !cls.some((c) => /(^|:)(leading-|text-(xs|base|lg|\d?xl|\[))/.test(c)) &&
+    /containIntrinsicBlockSize:\s*"auto 1\.25rem"/.test(attrs) &&
+    !/containIntrinsicSize|containIntrinsicHeight|contain-intrinsic/.test(attrs) &&
+    text.trim().length > 0 &&
+    [...text.trim()].length <= 20
+  );
+}
+
 test("the scan sees the links that jump into the landing page", () => {
   const ids = jumpedTo();
   // The header's and footer's four, and the other pages' /#pricing.
@@ -77,7 +108,7 @@ test("nothing on the landing page down to the last section a link jumps to defer
   const last = targets.reduce((a, b) => (b.at > a.at ? b : a));
   for (const { at, tag } of deferringTags(page)) {
     assert.ok(
-      at > last.at,
+      at > last.at || exactOneLine(page, at),
       `${tag}… defers its layout, and it is #${last.id} or above it, and a link jumps to #${last.id}. ` +
         "A skipped box is as tall as its stand-in, not its content, so every jump past it lands off by the difference.",
     );
@@ -94,4 +125,22 @@ test("the scan finds each way a box can defer", () => {
     '<div className="rise">',
   ].join("\n");
   assert.deepEqual(deferringTags(sample).map((f) => f.tag.slice(0, 12)), ["<section id=", "<section cla", "<div style={"]);
+});
+
+test("only a literal line in text-sm with its own leading as its stand-in is let through", () => {
+  const ok = '<p className="mono text-sm" style={{ color: S.text, contentVisibility: "auto", containIntrinsicBlockSize: "auto 1.25rem" }}>\n  ∫ 2x · eˣ² dx = ?\n</p>';
+  const one = (s: string) => exactOneLine(s, deferringTags(s)[0].at);
+  assert.equal(one(ok), true);
+  // Translated, so its height moves with the language.
+  assert.equal(one(ok.replace("∫ 2x · eˣ² dx = ?", '{t("landing.toolkit.demoHint")}')), false);
+  // A child element, whose own box the scan cannot see.
+  assert.equal(one(ok.replace("∫ 2x", "<b>∫</b> 2x")), false);
+  // A stand-in that is not the line's leading.
+  assert.equal(one(ok.replace("auto 1.25rem", "auto 2rem")), false);
+  assert.equal(one(ok.replace("text-sm", "text-lg")), false);
+  assert.equal(one(ok.replace("mono text-sm", "mono text-sm leading-relaxed")), false);
+  // Long enough to wrap on a narrow phone.
+  assert.equal(one(ok.replace("∫ 2x · eˣ² dx = ?", "∫ 2x · eˣ² dx = ? and a good deal more")), false);
+  // A whole section, as w27 had it.
+  assert.equal(one('<section className="rise [content-visibility:auto] [contain-intrinsic-size:auto_2042px]">x</section>'), false);
 });
