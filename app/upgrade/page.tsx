@@ -20,6 +20,7 @@ import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { CheckoutLink, CopyCheckoutLink } from "@/components/CheckoutLink";
 import { CopyEmail } from "@/components/CopyEmail";
+import { SUPPORT_EMAIL, TRUST_LINK } from "./tap-sizes";
 import LoadFailed from "@/components/LoadFailed";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -388,11 +389,13 @@ export default function UpgradePage() {
   // differs from the one that sold them, and the sentence has to be true
   // whichever way the store is set — "calculated at checkout" says where the
   // final number appears without claiming which direction it moves.
+  // TRUST_LINK and SUPPORT_EMAIL (./tap-sizes) make these three links 44px
+  // tall to a thumb without moving a word.
   const trustLine = t("upgrade.paymentTrust").split(/(\{terms\}|\{privacy\})/).map((part, i) =>
     part === "{terms}" ? (
-      <Link key={i} href="/terms" className="underline underline-offset-4" style={{ color: S.muted }}>{t("auth.termsOfService")}</Link>
+      <Link key={i} href="/terms" className={TRUST_LINK} style={{ color: S.muted }}>{t("auth.termsOfService")}</Link>
     ) : part === "{privacy}" ? (
-      <Link key={i} href="/privacy" className="underline underline-offset-4" style={{ color: S.muted }}>{t("auth.privacyPolicy")}</Link>
+      <Link key={i} href="/privacy" className={TRUST_LINK} style={{ color: S.muted }}>{t("auth.privacyPolicy")}</Link>
     ) : (
       <span key={i}>{part}</span>
     ),
@@ -418,7 +421,7 @@ export default function UpgradePage() {
             rendered by /terms and /privacy too, which are untranslated legal
             text. Same two strings as every other copy button in the app. */}
         <CopyEmail
-          className="relative tap text-xs"
+          className={SUPPORT_EMAIL}
           style={{ color: S.accent }}
           words={{ ok: t("pack.copied"), failed: t("pack.copyFailed") }}
         />
