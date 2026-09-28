@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { driftOf, HOLD_ATTR, HOLD_CARD, HOLD_ROW, pickPlace, SETTLE_MS, type Place } from "./hold-place";
+import { MOVED_BY_HAND } from "./reveal-cards";
 
 /**
  * Scroll by `dy` without the page's smooth scrolling: globals.css sets
@@ -19,10 +20,10 @@ function scrollNow(dy: number): void {
   html.style.scrollBehavior = was;
 }
 
-function place(): Place<HTMLElement> | null {
+function place(byHand: boolean): Place<HTMLElement> | null {
   const cards = [...document.querySelectorAll<HTMLElement>(`[${HOLD_ATTR}="${HOLD_CARD}"]`)];
   const rows = [...document.querySelectorAll<HTMLElement>(`[${HOLD_ATTR}="${HOLD_ROW}"]`)];
-  return pickPlace(cards, rows, window);
+  return pickPlace(cards, rows, window, byHand);
 }
 
 /**
@@ -35,10 +36,14 @@ export function useHoldPlace({ showing, streaming, saved }: { showing: boolean; 
   const held = useRef<Place<HTMLElement> | null>(null);
   const was = useRef({ streaming, saved });
   const until = useRef(0);
+  // Whether the student has steered the page since this stream began, which
+  // changes what they are reading from the first card to what they steered to.
+  const byHand = useRef(false);
 
   // No dependency list: every commit of the page is a chance for something
   // above the row to have changed height, and this runs before it is painted.
   useLayoutEffect(() => {
+    if (!was.current.streaming && streaming) byHand.current = false;
     if ((was.current.streaming && !streaming) || was.current.saved !== saved) until.current = performance.now() + SETTLE_MS;
     was.current = { streaming, saved };
     const html = document.documentElement;
@@ -54,20 +59,26 @@ export function useHoldPlace({ showing, streaming, saved }: { showing: boolean; 
     html.style.overflowAnchor = "none";
     const dy = driftOf(held.current, window.scrollY);
     if (dy !== 0) scrollNow(dy);
-    held.current = place();
+    held.current = place(byHand.current);
   });
 
   // The row on screen changes when the student scrolls, and the next commit has
   // to compare against that one — a row they scrolled away from can sit above
-  // the growth and read as still. Scroll events arrive once a frame.
+  // the growth and read as still. Scroll events arrive once a frame; the wheel,
+  // touch or key that caused one arrives before it.
   useEffect(() => {
     if (!showing) return;
     const moved = () => {
       if (!streaming && performance.now() > until.current) return;
-      held.current = place();
+      held.current = place(byHand.current);
     };
+    const hand = () => { byHand.current = true; };
     window.addEventListener("scroll", moved, { passive: true });
-    return () => window.removeEventListener("scroll", moved);
+    for (const kind of MOVED_BY_HAND) window.addEventListener(kind, hand, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", moved);
+      for (const kind of MOVED_BY_HAND) window.removeEventListener(kind, hand);
+    };
   }, [showing, streaming]);
 
   useEffect(() => () => { document.documentElement.style.overflowAnchor = ""; }, []);

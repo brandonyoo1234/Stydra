@@ -21,10 +21,20 @@
  * reads as no drift and is never undone; only content growing or shrinking
  * above the row moves it, and only that is compensated.
  *
- * Which row: the first card on screen, because the cards are what this screen
- * is for. With no card on screen, the first step or concept on screen — but not
+ * Which row, while the student has left the page to the page: the first card
+ * on screen, because the cards are what this screen is for and w23 brought them
+ * there. With no card on screen, the first step or concept on screen — but not
  * at the very top of the page, where the banner that says what is happening is
  * the thing being read and the page growing below it is the news.
+ *
+ * Once they have scrolled, swiped or pressed a key themselves, what they are
+ * reading is what they steered to, and a card further down the screen is not
+ * it: the row highest on the screen is held, the one scroll anchoring would
+ * pick. Holding the card instead, measured with arm B's recorded stream at
+ * 390×844 and a reader who scrolled up to put step 1 at y=120 with card 0
+ * below it, slid step 1 up and off the screen as the concepts landed between
+ * them — 319 px at once, then on up to y=−4,285 over the next 29 s, scrollY
+ * 171 → 4,576 with no hand on the page.
  */
 
 /** Marks a row the page may hold: a card, or a step or concept. */
@@ -42,9 +52,21 @@ function onScreen(el: Holdable, view: View): boolean {
   return r.height > 0 && r.bottom > 0 && r.top < view.innerHeight;
 }
 
-/** The row to hold, and where it sits in the document now; null for none. */
-export function pickPlace<E extends Holdable>(cards: readonly E[], rows: readonly E[], view: View): Place<E> | null {
-  const el = cards.find((c) => onScreen(c, view)) ?? (view.scrollY > 0 ? rows.find((r) => onScreen(r, view)) : undefined);
+/**
+ * The row to hold, and where it sits in the document now; null for none.
+ * `byHand`: the student has scrolled, swiped or pressed a key since the stream
+ * began (the same input lib/reveal-cards.ts reads as steering the page).
+ */
+export function pickPlace<E extends Holdable>(cards: readonly E[], rows: readonly E[], view: View, byHand: boolean): Place<E> | null {
+  const steps = view.scrollY > 0 ? rows : [];
+  let el: E | undefined;
+  if (byHand) {
+    for (const r of [...steps, ...cards]) {
+      if (onScreen(r, view) && (!el || r.getBoundingClientRect().top < el.getBoundingClientRect().top)) el = r;
+    }
+  } else {
+    el = cards.find((c) => onScreen(c, view)) ?? steps.find((r) => onScreen(r, view));
+  }
   return el ? { el, docTop: el.getBoundingClientRect().top + view.scrollY } : null;
 }
 

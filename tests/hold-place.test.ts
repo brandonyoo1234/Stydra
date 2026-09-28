@@ -52,7 +52,7 @@ test("the banner swap at stream end: the card being read does not move", () => {
   const cards = [0, 1, 2, 3].map((i) => p.add(`card${i}`, 5854 + i * 190, 180));
   p.view.scrollY = 5394;
   const before = screenTop(cards[0], p.view);
-  const held = pickPlace(cards, steps, p.view);
+  const held = pickPlace(cards, steps, p.view, false);
   assert.equal(held?.el, cards[0]);
   // The ready banner is 268 px taller than the writing one, at the top of the page.
   p.grow(0, 268);
@@ -67,7 +67,7 @@ test("cards first, then steps written above them: the card stays on screen", () 
   const cards = [0, 1, 2].map((i) => p.add(`card${i}`, 471 + i * 190, 180));
   let stepsEnd = 300;
   for (let i = 0; i < 5; i++) {
-    const held = pickPlace(cards, steps, p.view);
+    const held = pickPlace(cards, steps, p.view, false);
     assert.ok(held, `no card held before step ${i}`);
     const before = screenTop(held.el, p.view);
     p.grow(stepsEnd, 318);
@@ -83,7 +83,7 @@ test("the student's own scroll is never undone", () => {
   const p = page();
   const cards = [0, 1, 2, 3, 4, 5].map((i) => p.add(`card${i}`, 3000 + i * 190, 180));
   p.view.scrollY = 2600;
-  const held = pickPlace(cards, [], p.view);
+  const held = pickPlace(cards, [], p.view, false);
   // Up 700 by hand, before the next commit: that is not drift.
   p.view.scrollY -= 700;
   assert.equal(driftOf(held, p.view.scrollY), 0);
@@ -96,7 +96,51 @@ test("a card on screen is held before a step or concept", () => {
   const step = p.add("step", 900, 300);
   const card = p.add("card", 1300, 180);
   p.view.scrollY = 800;
-  assert.equal(pickPlace([card], [step], p.view)?.el, card);
+  assert.equal(pickPlace([card], [step], p.view, false)?.el, card);
+});
+
+test("a student who scrolled up to read a step keeps it, with a card on screen below it", () => {
+  // Arm B at 390×844, measured: cards first, then the steps; at 34 s the reader
+  // wheels up so step 0 sits at y=120 and card 0 is still on screen below it,
+  // and the concepts then land between them. Held on the card, step 0 went
+  // 120 → −199 in one commit and on up to −4,285 while the pack finished.
+  const p = page();
+  const steps = [0, 1].map((i) => p.add(`step${i}`, 400 + i * 318, 300));
+  const cards = [0, 1, 2].map((i) => p.add(`card${i}`, 1100 + i * 190, 180));
+  p.view.scrollY = 280;
+  const step = steps[0];
+  assert.equal(screenTop(step, p.view), 120);
+  assert.ok(screenTop(cards[0], p.view) > 120 && screenTop(cards[0], p.view) < 844, "card 0 is not on screen below the step");
+  // Not by hand, the card is what w23 brought on screen, and it is held.
+  assert.equal(pickPlace(cards, steps, p.view, false)?.el, cards[0]);
+  // By hand, what they steered to is.
+  let concepts = 1040;
+  for (let i = 0; i < 6; i++) {
+    const held = pickPlace(cards, steps, p.view, true);
+    assert.equal(held?.el, step, `the step being read was not the row held before concept ${i}`);
+    p.grow(concepts, 319);
+    concepts += 319;
+    p.hold(held);
+    assert.equal(screenTop(step, p.view), 120, `concept ${i} slid the step being read`);
+  }
+  assert.equal(p.view.scrollY, 280, "the page scrolled with no hand on it");
+});
+
+test("by hand, the row highest on the screen is held, card or step", () => {
+  const p = page();
+  const step = p.add("step", 900, 300);
+  const card = p.add("card", 1300, 180);
+  p.view.scrollY = 1000;
+  // The step is cut by the top of the screen and still the one being read.
+  assert.equal(pickPlace([card], [step], p.view, true)?.el, step);
+  p.view.scrollY = 1250;
+  assert.equal(pickPlace([card], [step], p.view, true)?.el, card, "a step scrolled off the top was held");
+  // At the very top, by hand or not, the banner is read and no step is held.
+  const q = page();
+  const s0 = q.add("step", 400, 300);
+  const c0 = q.add("card", 800, 180);
+  assert.equal(pickPlace([c0], [s0], q.view, true)?.el, c0);
+  assert.equal(pickPlace([], [s0], q.view, true), null);
 });
 
 test("no card on screen and scrolled: the step being read is held", () => {
@@ -104,7 +148,7 @@ test("no card on screen and scrolled: the step being read is held", () => {
   const step = p.add("step", 1000, 300);
   const card = p.add("card", 4000, 180);
   p.view.scrollY = 900;
-  const held = pickPlace([card], [step], p.view);
+  const held = pickPlace([card], [step], p.view, false);
   assert.equal(held?.el, step);
   p.grow(0, 268);
   p.hold(held);
@@ -115,7 +159,7 @@ test("at the very top with no card on screen, nothing is held and the page grows
   const p = page();
   const step = p.add("step", 400, 300);
   const card = p.add("card", 4000, 180);
-  assert.equal(pickPlace([card], [step], p.view), null);
+  assert.equal(pickPlace([card], [step], p.view, false), null);
   assert.equal(driftOf(null, 0), 0);
 });
 
@@ -123,7 +167,7 @@ test("a row that left the page, or moved under a pixel, is not scrolled for", ()
   const p = page();
   const card = p.add("card", 1000, 180);
   p.view.scrollY = 700;
-  const held = pickPlace([card], [], p.view);
+  const held = pickPlace([card], [], p.view, false);
   card.docTop += 0.6;
   assert.equal(driftOf(held, p.view.scrollY), 0);
   card.docTop += 50;
@@ -146,10 +190,19 @@ test("every commit while holding puts the held row back, before paint", () => {
   const body = effect[1];
   const drift = body.indexOf("const dy = driftOf(held.current, window.scrollY);");
   const scroll = body.indexOf("if (dy !== 0) scrollNow(dy);");
-  const pick = body.indexOf("held.current = place();");
+  const pick = body.indexOf("held.current = place(byHand.current);");
   assert.ok(drift !== -1 && scroll > drift, "the drift is measured but never scrolled for");
   assert.ok(pick > scroll, "the row is re-picked before it is put back");
   assert.match(HOOK, /html\.style\.scrollBehavior = "auto";\s*window\.scrollTo\(0, window\.scrollY \+ dy\);/, "the correction glides under the page's smooth scrolling");
+});
+
+test("the hook reads a hand on the page the way w23 does, from the stream's start", () => {
+  assert.match(HOOK, /import \{ MOVED_BY_HAND \} from "\.\/reveal-cards";/);
+  assert.match(HOOK, /const hand = \(\) => \{ byHand\.current = true; \};/);
+  assert.match(HOOK, /for \(const kind of MOVED_BY_HAND\) window\.addEventListener\(kind, hand, \{ passive: true \}\);/);
+  assert.match(HOOK, /if \(!was\.current\.streaming && streaming\) byHand\.current = false;/, "a hand from the last run carries into this one");
+  assert.match(HOOK, /return pickPlace\(cards, rows, window, byHand\);/);
+  assert.equal(HOOK.match(/held\.current = place\(byHand\.current\);/g)?.length, 2, "a pick ignores the hand");
 });
 
 test("the hook is the only thing holding while it holds, so Chrome's anchoring does not double it", () => {
