@@ -59,12 +59,28 @@ test("the header states the count the server took, not the size of what the mode
   // `firstPack` is `isFirstFreePack`'s answer — tests/plan-cards.test.ts pins
   // where it comes from and that it is asked before this request's own row
   // exists. Here: that it is what the header carries, on both paths.
+  //
+  // The one exception is the sample notes, answered from lib/demo-packs before
+  // the account is read at all (tests/generate-sample-free.test.ts). That
+  // request spends no pack, so it is not the reverse-trial one, and it says
+  // "0" — from inside `samplePackResponse` and nowhere else.
+  const sample = ROUTE.indexOf("async function samplePackResponse(");
+  assert.ok(sample > 0, "the sample answer moved; say where its header is decided");
+  const sampleEnd = blockEnd(ROUTE, ROUTE.indexOf("{", ROUTE.indexOf(")", sample)));
+  let counted = 0;
   for (const m of ROUTE.matchAll(new RegExp(`"${HEADER}": ([^,\\n}]+)`, "g"))) {
-    assert.equal(m[1].trim(), 'firstPack ? "1" : "0"', "the header answers something other than the count");
+    const inSample = m.index > sample && m.index < sampleEnd;
+    assert.equal(
+      m[1].trim(),
+      inSample ? '"0"' : 'firstPack ? "1" : "0"',
+      "the header answers something other than the count",
+    );
+    if (!inSample) counted++;
   }
+  assert.equal(counted, 2, "a generated pack leaves without the count's answer, or with it more than twice");
   // The card count is the thing this replaced. A header derived from it would
   // ship the same bug through a new pipe.
-  const stated = ROUTE.indexOf(HEADER);
+  const stated = ROUTE.indexOf(`"${HEADER}": firstPack`);
   assert.ok(stated > 0);
   assert.doesNotMatch(
     ROUTE.slice(stated, stated + 200),

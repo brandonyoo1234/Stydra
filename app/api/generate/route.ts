@@ -11,7 +11,10 @@ import { cardTarget, PLAN_CARDS } from "@/lib/plan";
 import { checkText, checkTopic, MAX_NOTES_CHARS } from "@/lib/input-limits";
 import { claimAnonPack } from "@/lib/anon-quota";
 import { existingAnonId } from "@/lib/anon-cookie";
-import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
+import { coerceLocale, languageInstruction, outputTokens } from "@/lib/i18n/content-language";
+import type { Locale } from "@/lib/i18n/config";
+import { matchSampleNotes, samplePackLocale } from "@/lib/sample-match";
+import { demoPack } from "@/lib/demo-pack";
 import {
   TOPIC_IS_THE_MATERIAL,
   TOPIC_LEVEL,
@@ -317,6 +320,38 @@ type GenItem =
    */
   | { t: typeof STOPPED_T };
 
+/**
+ * The sample pack, answered the way a generated pack is: the stream's lines in
+ * the contract's order, or the JSON object a non-streaming caller reads.
+ *
+ * All of it, not /api/try's first six cards — this is a signed-in student's
+ * pack, and the screen saves what arrives. Nothing announces an early end,
+ * because nothing ended early. `X-First-Pack` is "0" because this spent no
+ * pack: the student's first real one is still ahead of them, and is the one
+ * the reverse trial is for.
+ */
+async function samplePackResponse(
+  notesLocale: Locale,
+  pageLanguage: unknown,
+  stream: boolean,
+): Promise<Response> {
+  const pack = await demoPack(samplePackLocale(notesLocale, coerceLocale(pageLanguage)));
+  if (!stream) return Response.json(pack, { headers: { "X-First-Pack": "0" } });
+  const items: GenItem[] = [
+    { t: "title", title: pack.title },
+    ...pack.study_guide.map((s): GenItem => ({ t: "step", step: s.step, heading: s.heading, content: s.content })),
+    ...pack.key_concepts.map((c): GenItem => ({ t: "concept", term: c.term, definition: c.definition })),
+    ...pack.flashcards.map((c): GenItem => ({ t: "card", question: c.question, answer: c.answer })),
+  ];
+  return new Response(items.map((item) => JSON.stringify(item)).join("\n") + "\n", {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-First-Pack": "0",
+    },
+  });
+}
+
 export async function POST(request: Request) {
   const { user, errorResponse } = await requireAuth(request);
   if (errorResponse) return errorResponse;
@@ -353,6 +388,16 @@ export async function POST(request: Request) {
   } else {
     const oversize = checkText(notes, MAX_NOTES_CHARS, "notes");
     if (oversize) return oversize;
+    // The sample notes, pasted — by an /upload bundle older than its own
+    // sample button's no-model path, or by hand, from any locale's page, with
+    // a phone's line breaks. Their pack already exists, so it is answered
+    // from lib/demo-packs as /api/try answers it: before the plan is read,
+    // the quota is charged or the model is called. The screen saves what
+    // arrives under the title it arrived with, the sample's, and a pack under
+    // that title is not counted as one of the student's own. One word
+    // changed and they are the student's notes (lib/sample-match).
+    const sampleLocale = await matchSampleNotes(notes as string);
+    if (sampleLocale) return samplePackResponse(sampleLocale, body?.language, wantsStream);
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
