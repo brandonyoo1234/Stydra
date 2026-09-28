@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable } from "@/lib/i18n/first-paint-script";
 
 /**
  * `/auth` is a client component, so its metadata lives here.
@@ -16,5 +18,26 @@ export const metadata: Metadata = {
 };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  // Rewrites the prerendered English in the reader's language. It comes after
+  // the page so that the form has been parsed when the script runs. See
+  // lib/i18n/first-paint.ts.
+  //
+  // The script is in its own Suspense boundary so that its ~5.6 KB are not in
+  // the HTML's shell. React streams a finished boundary inline only while the
+  // bytes sent so far plus the boundary stay under its 12,800-byte chunk
+  // budget; with the script in the shell, the page's boundary went over it and
+  // React sent the "Loading" fallback first, then the form in a hidden segment
+  // at the end of the HTML. On Slow 4G the form painted about 0.3 s later and
+  // this script ran before the form existed. Here the page's boundary is
+  // streamed inline as before, and this one is sent after it.
+  const script = authFirstPaintScript(authFirstPaintTable());
+  return (
+    <>
+      {children}
+      <Suspense fallback={null}>
+        <style dangerouslySetInnerHTML={{ __html: authFirstPaintStyle() }} />
+        <script dangerouslySetInnerHTML={{ __html: script }} />
+      </Suspense>
+    </>
+  );
 }

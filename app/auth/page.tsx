@@ -42,6 +42,7 @@ import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
 import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
 import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
+import { fpPart, fpPlaceholder, fpSplit, fpText } from "@/lib/i18n/first-paint";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -696,13 +697,16 @@ function AuthForm() {
   }
 
   /** What a button says while it is idle, and while it is running. */
+  function actionKey(action: AuthIntent) {
+    if (loading === action) return action === "signup" ? "auth.signingUp" : "auth.loggingIn";
+    return action === "signup" ? "auth.signup" : "auth.login";
+  }
   function actionLabel(action: AuthIntent) {
-    if (loading === action) return t(action === "signup" ? "auth.signingUp" : "auth.loggingIn");
-    return t(action === "signup" ? "auth.signup" : "auth.login");
+    return t(actionKey(action));
   }
 
   const loadingLine = (
-    <p className="mt-12 text-sm" style={{ color: "var(--muted)" }} role="status">
+    <p className="mt-12 text-sm" style={{ color: "var(--muted)" }} role="status" {...fpText("common.loading")}>
       {t("common.loading")}
     </p>
   );
@@ -724,7 +728,11 @@ function AuthForm() {
         </Suspense>
         {formPresence(sessionState) !== "absent" ? (
           <div data-auth-prepaint={sessionState === "unasked" ? "form" : undefined}>
-        <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }}>
+        {/* Every word the prerendered form shows carries an fp mark, so the
+            reader's language is written into the HTML before the JavaScript
+            arrives. See lib/i18n/first-paint.ts. The key in a mark is the key
+            this render says, so a mark never claims a word it does not show. */}
+        <h1 className="font-display text-3xl font-bold tracking-tight" style={{ color: "var(--text)" }} {...fpText(intent === "signup" ? "auth.createAccount" : "auth.welcomeBack")}>
           {/* The first sentence this product ever says to a new student. It
               said "Welcome back" to all of them: the nav's Get started, the
               hero, the final call to action, the footer and all three pricing
@@ -732,7 +740,7 @@ function AuthForm() {
               been here before being told they have. */}
           {t(intent === "signup" ? "auth.createAccount" : "auth.welcomeBack")}
         </h1>
-        <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>
+        <p className="mt-2 text-sm" style={{ color: "var(--muted)" }} {...fpText(intent !== "signup" ? "auth.subtitle" : midClaim ? "auth.claimSubtitle" : "auth.signupSubtitle")}>
           {/* The sentence under the heading follows the visit the way the
               heading does. A stranger with a pack waiting is told it is
               waiting; a stranger without one is told what the account
@@ -769,12 +777,17 @@ function AuthForm() {
                 <path fill="#FBBC05" d="M3.97 10.71a5.41 5.41 0 0 1 0-3.42V4.95H.96a8.99 8.99 0 0 0 0 8.1l3.01-2.34Z" />
                 <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A8.99 8.99 0 0 0 .96 4.95l3.01 2.34C4.68 5.16 6.66 3.58 9 3.58Z" />
               </svg>
-              {loading === "google" ? t("auth.loggingIn") : t("growth.auth.google")}
+              {/* In a span of its own, so the first-paint script can rewrite the
+                  words without the mark. A text node in a flex row is already
+                  a flex item of its own, so the span changes no layout. */}
+              <span {...fpText(loading === "google" ? "auth.loggingIn" : "growth.auth.google")}>
+                {loading === "google" ? t("auth.loggingIn") : t("growth.auth.google")}
+              </span>
             </button>
 
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1" style={{ background: "var(--border)" }} />
-              <span className="text-xs" style={{ color: "var(--muted)" }}>
+              <span className="text-xs" style={{ color: "var(--muted)" }} {...fpText("growth.auth.orEmail")}>
                 {t("growth.auth.orEmail")}
               </span>
               <div className="h-px flex-1" style={{ background: "var(--border)" }} />
@@ -787,7 +800,7 @@ function AuthForm() {
             in an address bar, a history entry or a server log. */}
         <form ref={formRef} id={FORM_ID} method="post" className={showGoogle ? "space-y-4" : "mt-8 space-y-4"} onSubmit={handleSubmit}>
           <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
+            <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }} {...fpText("auth.email")}>
               {t("auth.email")}
             </label>
             <input
@@ -803,6 +816,7 @@ function AuthForm() {
               {...NOT_A_SENTENCE}
               enterKeyHint="next"
               placeholder={t("auth.emailPlaceholder")}
+              {...fpPlaceholder("auth.emailPlaceholder")}
               className="w-full rounded-lg px-4 py-3 text-base outline-none transition-colors"
               style={{
                 background: "var(--surface)",
@@ -813,7 +827,7 @@ function AuthForm() {
           </div>
 
          <div>
-          <label htmlFor="password" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }}>
+          <label htmlFor="password" className="block text-sm font-medium mb-2" style={{ color: "var(--accent)" }} {...fpText("auth.password")}>
             {t("auth.password")}
           </label>
           <div className="relative">
@@ -833,6 +847,7 @@ function AuthForm() {
               // get from the label above and the masking in the box, and this
               // is the front door: every other field on it is translated.
               placeholder={t("auth.passwordPlaceholder")}
+              {...fpPlaceholder("auth.passwordPlaceholder")}
               className="w-full rounded-lg py-3 pl-4 pr-20 text-base outline-none transition-colors"
               style={{
                 background: "var(--surface)",
@@ -844,7 +859,8 @@ function AuthForm() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="tap absolute right-4 top-1/2 -translate-y-1/2 text-sm transition"
-              style={{ color: "var(--muted)" }}>
+              style={{ color: "var(--muted)" }}
+              {...fpText(showPassword ? "auth.hide" : "auth.show")}>
               {showPassword ? t("auth.hide") : t("auth.show")}
             </button>
           </div>
@@ -885,6 +901,7 @@ function AuthForm() {
               type="submit"
               disabled={loading !== null}
               className="btn-glow flex-1 px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+              {...fpText(actionKey(intent))}
             >
               {actionLabel(intent)}
             </button>
@@ -910,20 +927,20 @@ function AuthForm() {
               slow connection the Supabase client and the sign-up request
               were about to need, for two pages almost nobody opens from
               here. A tap still opens them; it fetches them then. */}
-          <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
+          <p className="pt-3 text-center text-xs leading-relaxed" style={{ color: "var(--muted)" }} {...fpSplit("auth.agree")}>
             {t("auth.agree")
               .split(/(\{terms\}|\{privacy\})/)
               .map((part, i) =>
                 part === "{terms}" ? (
-                  <Link key={i} href="/terms" prefetch={false} className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
+                  <Link key={i} href="/terms" prefetch={false} className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }} {...fpText("auth.termsOfService")}>
                     {t("auth.termsOfService")}
                   </Link>
                 ) : part === "{privacy}" ? (
-                  <Link key={i} href="/privacy" prefetch={false} className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }}>
+                  <Link key={i} href="/privacy" prefetch={false} className="underline transition hover:opacity-70" style={{ color: "var(--muted)" }} {...fpText("auth.privacyPolicy")}>
                     {t("auth.privacyPolicy")}
                   </Link>
                 ) : (
-                  <span key={i}>{part}</span>
+                  <span key={i} {...fpPart()}>{part}</span>
                 ),
               )}
           </p>
@@ -946,6 +963,7 @@ function AuthForm() {
               onClick={handleOtherClick}
               className="underline transition hover:opacity-70 disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ color: "var(--muted)" }}
+              {...fpText(loading === "login" ? "auth.loggingIn" : "auth.haveAccount")}
             >
               {loading === "login" ? t("auth.loggingIn") : t("auth.haveAccount")}
             </button>
