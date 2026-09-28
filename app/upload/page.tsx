@@ -59,6 +59,8 @@ import { saveSourceText } from "@/lib/pack-source";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { HOLD_ATTR, HOLD_CARD, HOLD_ROW } from "@/lib/hold-place";
+import { useHoldPlace } from "@/lib/use-hold-place";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { PLAN_CARDS, PLAN_PACK_QUOTA } from "@/lib/plan";
 import { saveExamDate } from "@/lib/profile";
@@ -1763,6 +1765,9 @@ function UploadForm() {
   }
 
   const hasContent = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;
+  // The row being read stays on its pixel while the pack is written above it
+  // and while the banners swap at the end — lib/hold-place.ts.
+  useHoldPlace({ showing: hasContent || streaming, streaming, saved });
 
   /**
    * Both length rules, before the press instead of after it.
@@ -2639,7 +2644,7 @@ function UploadForm() {
               <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.stepByStepHeading")}</h2>
               <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                 {studyGuide.map((step, i) => (
-                  <div key={i} className="py-4">
+                  <div key={i} className="py-4" {...{ [HOLD_ATTR]: HOLD_ROW }}>
                     {editingStep === i ? (
                       <div className="space-y-2">
                         <input value={step.heading} aria-label={t("common.stepHeading")}
@@ -2676,7 +2681,7 @@ function UploadForm() {
               <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.keyConceptsHeading")}</h2>
               <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                 {keyConcepts.map((concept, i) => (
-                  <div key={i} className="py-3">
+                  <div key={i} className="py-3" {...{ [HOLD_ATTR]: HOLD_ROW }}>
                     {editingConcept === i ? (
                       <div className="space-y-2">
                         <input value={concept.term} aria-label={t("common.conceptTerm")}
@@ -2707,7 +2712,7 @@ function UploadForm() {
               <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.flashcardsHeading")}</h2>
               <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                 {flashcards.map((card, i) => (
-                  <div key={i} className="py-3">
+                  <div key={i} className="py-3" {...{ [HOLD_ATTR]: HOLD_CARD }}>
                     {editingCard === i ? (
                       <div className="space-y-2">
                         <textarea value={card.question} aria-label={t("upload.question")}
