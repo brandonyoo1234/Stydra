@@ -7525,7 +7525,37 @@ after B failed and pre-registered as unable to ship in w29. It fails lines
    - the refresh 429;
    - the /quiz and SharePackView logos.
 
-## Session 40 (in progress) — the store charges what the site says, a yearly plan is live, and w30 is running
+## Session 40 — w30, the sample notes never cost a model call on any path, Start studying on screen and no jump when a pack finishes, and w29's leftovers closed; the first own pack's card order did NOT ship again
+
+Gate at `95f9d56`: tsc 0 · eslint silent · **6239 pass / 0 fail** (Session
+39: 6188; +9 hardening, +16 sample-free, +26 finish-line, exactly additive) ·
+build **86/86**, unchanged, so AGENTS.md is untouched. 10 commits landed,
+cherry-picked oldest first in the order hardening → sample-free →
+finish-line, with no conflicts (sample-free and finish-line both edit
+`app/upload/page.tsx`, in different functions):
+- `million/w30-hardening` (4): 747f719, 563745e, 2cc487f, 880e6c2 (from
+  f94e141, 914f56e, 886f63e, 86d70d3);
+- `million/w30-sample-free` (2): 43ef906, b8702a5 (from f10de5b, 6a35f40);
+- `million/w30-finish-line` (4): 2535e78, 3ec1564, then the review fixes
+  691976d, 95f9d56 (from 5519443, 86d3a01, 6a17b38, 6d4afe0);
+- `million/w30-cards-order`: **0 commits, nothing landed** (see (a2)).
+
+No dictionary key changed, so HANDOFF-CONVERSION.md's 1,585 still matches
+en.ts. `tests/generate-notes-body.test.ts` is unchanged and passes.
+
+**Deploy.** `a960642..95f9d56` pushed at about 09:11 UTC on 2026-09-28.
+Vercel built `dpl_GntQmiM3JHnAsvsSQ3rR6qDwCb4k` (stydra-rmhly9u3v), created
+09:11:34 UTC, Ready, aliased to stydra.xyz. No next/font retry. By curl
+only: `/api/health/ai` `{"ok":true}`; `POST /api/handoff` with no token
+**401**; `/`, `/try`, `/auth`, `/upload`, `/continue` all 200.
+`npm run indexnow`: **IndexNow 200, 23 URLs** (it was run twice by
+mistake; both submissions were the same 23 URLs).
+
+**Every before/after read of w30 starts from about 09:15 UTC on 2026-09-28.**
+Evidence is under `scratchpad/w30/{hardening,sample-free,cards-order,finish-line,fix-fl,rv,rev-fl,integrate}/`
+in session 702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### (a0) Earlier this session: the store and the price
 
 **Lemon Squeezy**, done in the owner's signed-in tab at their request ("do what u gotta do there"):
 - Prices: Pro $19.99/mo (variant 1771486), Max $39.99/mo (1771147), and the new Pro Yearly $149.99/yr (1771492). All three are variants of the "Stydra Subscription" product.
@@ -7546,3 +7576,262 @@ after B failed and pre-registered as unable to ship in w29. It fails lines
 - Paid traffic measured at about $1.18/visitor and about $46/signup, which only $19.99 can carry.
 - It sits at the level of StudyFetch ($19.99) and under Knowt Ultra ($24.99). Quizlet Plus is $7.99 but is flashcards only.
 - No one has paid at any price, and the volume can't resolve a price A/B test. The wall is activation and return, not price.
+
+### (a) What shipped, before → after
+
+1. **The sample notes cost nothing on any path** (43ef906, b8702a5). The
+   owner asked for this ("most of the new packs are the sample pack").
+   **Read this first:** the sample-pack rows in Supabase (3 of the 4 new
+   packs in 14 days) were **already free**. `DemoPackOffer` writes them from
+   the prewritten deck, and /try's "Use sample notes" never reaches
+   `/api/try`. So those rows never burned tokens. What did burn tokens were
+   the holes, and those are now closed:
+   - **One matcher**, `lib/sample-match.ts`. It normalises NFC, CRLF, runs
+     of whitespace and curly quotes, then checks for an exact match against
+     all 10 locales' samples. The client gets a fingerprint table, and a
+     test recomputes it from the texts. Changing one word is a real run.
+   - **`/api/try`**, before on main: each of 4 sample pastes made 1
+     Anthropic request and 1 `anon_try_usage` write. These were the exact
+     en sample, en with CRLF, en with double spaces, and hi on an en page.
+     After: every locale × exact/CRLF/double-space → **0 Anthropic, 0
+     Supabase, no cap spent**, with the canned pack in the client's own
+     format. A one-word edit → 1 Anthropic call.
+   - **`/upload`** (signed in), before: each press of Generate with the
+     sample notes ran a full `/api/generate` (2 presses = 2 calls). After:
+     the first press inserts one sample-titled row (16 cards) and opens
+     `/pack/<id>?sample=1`. A second press opens the same pack. That is
+     **0 `/api/generate`**. The sample title keeps it out of `ownPackCount`
+     and the quota. `lib/open-demo-pack.ts` is now shared with
+     DemoPackOffer. The dead `stydra-sample-notes` sessionStorage reader is
+     removed.
+   - **Bundle:** /try +1,066 B, /upload +2,101 B. No other locale's prose
+     is added.
+   - **No server guard on `/api/generate`** (optional in the brief). It was
+     skipped because cards-order owned that stream contract. **Old /upload
+     bundles still generate the sample until they reload.**
+2. **Start studying on screen the moment a streamed pack saves**
+   (3ec1564, 95f9d56). New `components/StartStudyingBar.tsx`, a sticky bar
+   whose logic is all in `barLook` (`lib/study-bar.ts`), tested with
+   measured numbers.
+   - **Main:** Start studying was never on screen after the save. That held
+     in every arm A run: 390 en ×2, a reader scrolled by hand ×2, 390 si,
+     320 si ×2.
+   - **After:** it appears 65–236 ms after the save in every run. At the
+     page end it rests under the last card and does not cover it (y 621 at
+     390, 345 at 320). It hides while a text field has focus and is absent
+     before the save.
+3. **No jump when the pack finishes** (2535e78, 691976d). `lib/hold-place.ts`
+   and `lib/use-hold-place.ts` hold a row's pixel for 3 s around the stream
+   end and the save.
+   - **Main:** the first visible card moved **267 px** at 390 en, **318**
+     at 390 si and **429** at 320 si, which put it off screen.
+   - **After:** −1 to +1 px.
+   - **The review blocked the first cut.** In a cards-first order, a
+     reader scrolled up to the steps was carried away from them: the step
+     went from y 120 to −4,433, and scrollY from 171 to 4,724 with no
+     input. Separately, the bar's P1 had a test that could not fail: a
+     mutant that always hid the bar still passed 6206/0.
+   - **691976d fixed the step reader.** Once the reader has moved the page
+     by hand, it holds the highest row on screen. In the same replay the
+     step stays at 120 throughout. On main it jumped to 388 at the swap.
+   - **95f9d56 fixed the test.** It moved the logic into `barLook`. The
+     always-hide mutant now fails 3 tests, and the tab-bar ×0 mutant fails
+     1.
+4. **Hardening, w29's leftovers** (747f719, 563745e, 2cc487f, 880e6c2).
+   - **The pixel head gate `J`** now carries `idPrefix` in ES5, 4,310 B.
+     Disagreements with `pixelMaySee`: **675 of 1,030 spellings → 0**.
+     Queue-replay pack leaks in the w26 privacy harness with Meta's real
+     library: **3 → 0** (implementer) and **2 → 0** (reviewer). No path
+     newly reaches the pixel.
+   - **T5 hard load of /pack: `auth/v1/user` 2 → 1** (4/4 and 5/5 runs).
+     The language provider now asks through `sharedGetUser`. **No speed
+     claim**: the paired median was −227 ms, which is noise.
+   - The desktop tutor mic's `/voice-tutor` link is held while a pack
+     loads. Correct, but **no measurable effect**: the mic hydrates about
+     1 s after Study on both builds.
+   - Tests: mutant X1 (`toLocaleString` on the first render) is now killed.
+     `onboardingWarmTargets`' output is asserted. The tutor chrome's
+     `sharedGetUser` has a behavioural test. The "40 cards" comment in
+     `lib/i18n/format.ts` now says Pro's 25.
+   - **Brief item 4 skipped:** holding the dashboard's `/` link. The upper
+     bound, removing the prefetch outright, measured T4 **+149.5 ms**
+     (paired median, split 3/3) and dashboard time-to-pack +821.5 ms. A
+     hold cannot beat never, so no code changed.
+
+**Measured on the merged tree.** Local production build on :3433 (CDP
+:9733, fb stub :3473). IG iOS UA, `overflow-anchor:none`. The kill switch
+was in place before Chrome, every Supabase request was faked,
+/api/generate was answered only by an in-page replay of w29's recorded arm
+A stream (main's order), and /api/try was intercepted. 0 requests reached
+either route.
+- **/upload topic walk** (first card on screen / save / Start studying on
+  screen / first visible card at the swap):
+  - A-photo-1, 390 en: 42.27 s / 71.17 s / **+89 ms** / 460 → 459.
+    Recorded first card: 41.55 s.
+  - A-wwi-1, 390 en: 45.42 s / 74.74 s / **+75 ms** / 462 → 462.
+  - A-photo-1, 320 si: 42.37 s / 71.20 s / **+70 ms** / 164 → 164.
+  - All three: 0 yanks, 1 pack insert, 0 console errors, the last card
+    not covered, and the bar hidden while typing.
+- **/upload sample press:**
+  - en: 1 insert → `/pack/900300?sample=1`, then the second press adds 0
+    inserts. 0 `/api/generate`.
+  - hi: the same, titled "प्रकाश संश्लेषण (नमूना पैक)".
+  - Edited ("chloroplast" → "mitochondrion"): 2 `/api/generate` from the
+    page, both refused in-page, and 0 inserts.
+- **/try sample:** 0 `/api/try` for each of en with CRLF and trailing
+  spaces, fr with double spaces on `?lang=fr`, en on a fr page, and hi on
+  an en page. Each rendered the matching locale's sample pack. The edited
+  en sample made 1 `/api/try`.
+- **T5, Slow 4G, 3 runs:** **1 `auth/v1/user`** in 3/3. T was 12,275 /
+  12,256 / 12,230 ms, with 0 RSC before the end. genOrTryFailed 0.
+- **Pixel:** the local env has no pixel id, so a local build inlines no
+  head script. I ran the emitted `preHydrationPixelScript()` from the
+  merged tree in a vm instead. It fires no PageView on
+  `/%2Fpack%2F<uuid>`, `//pack/<uuid>`, `/%70ack/<uuid>` or
+  `/pack/<uuid>`, and does fire one on `/`, `/try` and `/auth`. Parity
+  with `pixelMaySee` over 1,190 spellings: 0 disagreements.
+- All servers and Chromes stopped.
+
+### (a2) First own pack, card order: NOT SHIPPED (second time)
+
+Arms: A = main (title → steps → concepts → cards). C = title → concepts →
+cards → steps. D = title → cards → steps → concepts. C and D both carry
+the same new one-question rule, which quotes the Black Hand BAD example.
+The notes body was unchanged (confirmed by script).
+**`SHIP-BAR.txt`** was written at 02:00:37 UTC, before any live call,
+sha-verified afterwards and applied unchanged. It holds the same six lines
+as w29:
+1. first card ≤ A − 20 s;
+2. 200 + end_turn;
+3. 25 cards (free/Pro), 25–40 (Max);
+4. steps/concepts ±2;
+5. two-question cards ≤ A × 1.25;
+6. end ≤ A × 1.10.
+
+claude-sonnet-4-6, stream, a haiku probe first; 30 topic packs, all 200 +
+end_turn.
+
+| Measure | A (main) | C | D |
+|---|---|---|---|
+| First card, median of 8 free | 38,237.5 ms | 19,804 (7 packs) — **1 FAIL** (≤ 18,237.5) | **2,191.5** — PASS |
+| End, median of 8 free | 71,656.5 ms | 73,635 — PASS | 66,369.5 — PASS |
+| Cards, free/Pro | 21–26 | photo-1 **0** (all 24 sent as `t:"flashcard"`, dropped), 22, 24, 24 — **3 FAIL** | 25 on all 9 — PASS |
+| Cards, Max | 34 | 40 | **41** (raw; would be 40 under a clamp) |
+| Steps/concepts | 7–9 / 12–13 | wwi-2 has 15 concepts vs 12 — **4 FAIL** | PASS |
+| Two-question cards, 10 packs | 33 | 24 — PASS | **51 — 5 FAIL** (≤ 41.25) |
+
+- **D is 36 s faster to the first card** but writes 55% more
+  two-question cards, even with the rule. It wrote the contract's own BAD
+  example nearly word for word in wwi-1, wwi-2 and wwi-pro. Writing cards
+  before the steps seems to make the model pack a definition and a "why"
+  into one card. C is not reliable at following the contract.
+- **Blind grades: none.** No arm won, so no blind packs were made.
+  Exam-wrong is unmeasured.
+- **Decision under the pre-registered rule:** neither candidate passes,
+  so there is no third prompt and nothing contract-related is committed.
+  `route.ts` was restored byte for byte. The branch has 0 commits.
+- **Max clamp not written.** `PLAN_CARDS.max` is Infinity on purpose,
+  Max is sold as "unlimited flashcards per pack", and a hidden 40 would
+  break that sale term (tests/plan-cards.test.ts fails at 40). **Owner:
+  decide whether the brief's 40 was wrong.**
+- **Spent: $2.3171** on the ledger against a $4 cap. That includes
+  $0.3913 charged at worst case for 3 streams lost when the harness
+  crashed on a 300 s stall after a 200. The run was resumed once from job
+  15, re-running that triple. The reviewer recomputed every number from
+  the raw deltas. The integrator made no live Anthropic call, and
+  `/api/generate` was never called on production.
+
+### (b) Unverified
+
+- **Finish-line is headless Chrome only, with no WebKit or real device.**
+  `useHoldPlace` measures every row on each streaming commit (about 20/s)
+  and can call `scrollTo` while it holds, which may fight an iOS
+  finger-drag or momentum scroll.
+- **Sample-free's real effect on spend is small by construction.** The
+  sample rows the owner sees were already free. What changed are the
+  holes: pastes from another locale or re-spaced pastes on /try, and any
+  sample paste on /upload. Read `api_usage` for `/api/generate` or
+  `/api/try` rows whose notes are the sample to size it, if ever needed.
+- **Old bundles:** an old /upload bundle still generates the sample until
+  it reloads. An old /try bundle that gets the canned body latches its
+  local demo as spent, though the server cap is untouched.
+- **The pixel gate is proven on the emitted script in a vm and in the w26
+  harness with a dummy id,** not against production's served page.
+- Session 38's handoff press is still **unverified on a real device**.
+
+### (c) Still open
+
+**Owner items**, Session 39's list in the same order:
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**
+   (a0).
+2. **The 2-minute device test of the handoff press** in Session 38 (a)1,
+   on your own phone inside Instagram.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28** (a0).
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. **The Lemon Squeezy seller tax form (W-8BEN/W-9).**
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+
+New this session: **decide the Max card clamp.** Either Max is
+"unlimited" and 41 cards is fine, or the brief's 40 stands and the pricing
+copy changes with it.
+
+### (d) Next candidates
+
+1. **Measure handoff and w30 after a week (about 2026-10-03)**, read-only
+   SQL with hashed ids, as Session 39 (d)1. Add w30 at 09:15 UTC on 09-28:
+   new packs whose title is a sample title should still cost 0
+   `api_usage`.
+2. **The first own pack is still about 38–43 s to its first card.** Two
+   orders have now failed on two-question cards: B in w29, D in w30. The
+   next try should not be another prompt order. It should be a
+   **two-question validator/repair on the stream** (split or drop a card
+   that asks two things) under a fresh pre-registered bar, or D plus that
+   repair. Grade w29's 32 sealed blind packs first. Separately, main has no
+   card-count clamp: 21–26 on packs targeted at 25, and 34–41 on Max.
+3. **What is left on /pack and the dashboard:** the dashboard's `loadAll`
+   still calls `supabase.auth.getUser()` directly (3 `auth/v1/user` on a
+   dashboard load). Route it through `sharedGetUser`.
+4. **`/` is still about 9.1 s to its first button on Slow 4G** (Session 39
+   (d)4).
+5. **`/si` spends about 2.1 s in layout** on Sinhala shaping.
+6. **i18n first render, what is left** (Session 39 (d)6): Sinhala before
+   hydration on /auth; en.ts in the shared chunk; the other 9 locales' first
+   Intl build.
+7. **Left non-blocking by w30's reviewers:**
+   - **Finish-line, arm B with an untouched reader:** the hold scrolls the
+     page 0 → 5,139 over 30 s, and the steps are written above the screen
+     unseen. This is latent while main streams steps first, but decide it
+     before any cards-first order ships. Also: `twinOnScreen` counts a 1 px
+     sliver of the banner's button as on screen, and the 3 s `SETTLE_MS` is
+     untested in practice (0 ms also held 0 px).
+   - **Sample-free:** the /try topic guard (`asked === null`) has only a
+     source-grep test. Nothing posts the en sample on a hi page to the
+     route. The /upload locale choice (`samplePackLocale(...)`) is
+     untested. `pastedSample` could be a local variable. An optional
+     `/api/generate` guard is still open for old bundles.
+   - **Cards-order:** `tests/generate-topic.test.ts` does not pin the
+     topic order. Only the notes golden does, via the shared
+     `JSONL_CONTRACT`.
+   - **Hardening:** the desktop-mic hold is guarded only by a source scan.
+     The edited comment line in `lib/i18n/format.ts` runs past the file's
+     width.
+   - **Process:** agents ran `pkill -f next-server`, which can kill a
+     sibling's server. Scope it to a port. The stray self-symlink
+     `/Users/brandon/memora/node_modules/node_modules` is still there
+     (`rm` it).
+8. Carried from before:
+   - /upgrade's own Terms/Privacy/support links at 44px;
+   - the hook's null → free move off home;
+   - `lib/input-limits.ts:160`;
+   - the one-cancel-label test title;
+   - the one-idea rule;
+   - the refresh 429;
+   - the /quiz and SharePackView logos.
