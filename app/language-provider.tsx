@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
+import { sharedGetUser } from "@/lib/shared-user";
 import { readProfile, saveProfile } from "@/lib/profile";
 import { addressCarriesSignIn, authHint } from "@/lib/auth-hint";
 import {
@@ -130,8 +131,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         // After the dictionary is applied, deliberately: this is a
         // cross-device refinement, and the page must not wait on an auth SDK
         // to render in the language localStorage already told us to use.
+        //
+        // `sharedGetUser`, not `getUser()`: on a hard load of /pack/<id> this
+        // asks in the same second as the pack page and the tutor chrome, with
+        // the same token, and was the one of the three still going to the auth
+        // server on its own. See lib/shared-user.ts.
         const supabase = await loadSupabase();
-        const { data: userData } = await supabase.auth.getUser();
+        const { data: userData } = await sharedGetUser(supabase);
         if (!userData.user) return;
         const { row: profile } = await readProfile<{ language?: string | null }>(
           supabase, userData.user.id, "language");
@@ -224,7 +230,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // language reset on every new device, with nothing reporting a failure.
       try {
         const supabase = await loadSupabase();
-        const { data: userData } = await supabase.auth.getUser();
+        const { data: userData } = await sharedGetUser(supabase);
         if (!userData.user) return;
         await saveProfile(supabase, userData.user.id, { language: l });
       } catch {}
