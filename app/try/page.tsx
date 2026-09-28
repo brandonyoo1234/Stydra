@@ -61,6 +61,8 @@ import { readStashedPack } from "@/lib/pending-pack";
 import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import { demoSpent, markDemoSpent } from "@/lib/demo-spent";
 import { EN_SAMPLE_NOTES, sampleNotes } from "@/lib/demo-packs/sample-notes";
+import { sampleNotesLocale, samplePackLocale } from "@/lib/sample-match";
+import type { Locale } from "@/lib/i18n/config";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { STOPPED_T } from "@/lib/pack-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
@@ -112,21 +114,14 @@ type GenItem =
  */
 const SAMPLE = EN_SAMPLE_NOTES;
 
-/**
- * Whether the box holds the sample and nothing else. One edit and it is the
- * visitor's own text, which is a real run — see `runSample` for why the two
- * are treated so differently.
- *
- * `pasted` is what the button actually put there, which is this locale's
- * translation of `SAMPLE` whenever lib/demo-packs has one. English stays in the
- * comparison beside it: it is what the button pastes when a chunk fails to
- * load, and getting this wrong sends our own text to the model as if a stranger
- * had written it.
+/*
+ * Whether the box holds the sample is lib/sample-match.ts: any locale's
+ * sample, however a clipboard spaced it, and nothing a visitor edited. One
+ * word changed and it is their own text, which is a real run — see
+ * `runSample` for why the two are treated so differently. The route answers
+ * the same text from the same pack, so a bundle that misses it costs nothing
+ * either.
  */
-const isSampleNotes = (text: string, pasted: string) => {
-  const typed = text.trim();
-  return typed === pasted.trim() || typed === SAMPLE.trim();
-};
 
 /**
  * How many cards the demo writes — the "exactly 6" in app/api/try's prompt —
@@ -747,8 +742,8 @@ export default function TryPage() {
   const pressRef = useRef<HTMLButtonElement>(null);
   /**
    * The sample notes this visitor was actually shown — their locale's, once the
-   * button has fetched them. Held rather than derived because the box is
-   * compared against it on every submit and the fetch happens on a press.
+   * button has fetched them. Only what the button writes into the box; whether
+   * the box still holds a sample is lib/sample-match.ts's answer, not this.
    */
   const pastedSample = useRef(SAMPLE);
   /**
@@ -1093,12 +1088,12 @@ export default function TryPage() {
    * worse, would overwrite whatever real paste the same browser was holding.
    */
   useEffect(() => {
-    if (!settled || accountId || isSampleNotes(notes, pastedSample.current)) return;
+    if (!settled || accountId || sampleNotesLocale(notes) !== null) return;
     // The write to localStorage is the external system, and whether it was
-    // refused is only knowable from here. No disable directive: the guard
-    // above puts this call inside a branch, which the set-state-in-effect rule
-    // does not count, and a directive that catches nothing is a lint warning
-    // in its own right.
+    // refused is only knowable from here. (The guard used to read a ref, which
+    // took the whole effect out of the rule's view; the shared matcher does
+    // not, so the rule sees the call and is told why it stands.)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- result of the localStorage write, known only after it runs
     setDraftStashed(savePendingNotes(notes));
   }, [notes, settled, accountId]);
 
@@ -1388,8 +1383,11 @@ export default function TryPage() {
     // The sample never reaches the route — see `runSample`. Decided after the
     // length rule, which the sample passes, and before the clears below, which
     // are for a run about to replace what is on screen with a real pack.
-    if (asked === null && isSampleNotes(typed, pastedSample.current)) {
-      await runSample();
+    // Any locale's sample counts, pasted from another page or re-spaced by a
+    // phone; the pack comes in the language the model would have answered in.
+    const pastedLocale = asked === null ? sampleNotesLocale(typed) : null;
+    if (pastedLocale !== null) {
+      await runSample(samplePackLocale(pastedLocale, locale));
       return;
     }
     setError(null);
@@ -1841,7 +1839,7 @@ export default function TryPage() {
    * After the last card, the panel under the cards says what this was and
    * asks for their notes; the real demo is still theirs to spend.
    */
-  async function runSample() {
+  async function runSample(packLocale: Locale = locale) {
     track("demo_sample", { locale });
     attempted.current = true;
     setError(null);
@@ -1879,7 +1877,7 @@ export default function TryPage() {
       // who arrives from an ad and never presses this button should not pay
       // 7 KB of prose for it on first paint.
       const { demoPack } = await import("@/lib/demo-pack");
-      const pack = await demoPack(locale);
+      const pack = await demoPack(packLocale);
       await pause(SAMPLE_TITLE_MS);
       if (signal.aborted) return;
       setTitle(pack.title);

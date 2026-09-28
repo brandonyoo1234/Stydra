@@ -48,7 +48,7 @@
  * that invitation is one the cap will honour. See `stopped` below.
  */
 import { anthropicFetch, AI_DEADLINE_MS, AI_GENERATE_MODEL } from "@/lib/ai-error";
-import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
+import { coerceLocale, languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon-quota";
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
 import { adminClient } from "@/lib/supabase-admin";
@@ -67,6 +67,9 @@ import {
 import { relayTextDeltas } from "@/lib/sse-relay";
 import { logAnthropicUsage } from "@/lib/ai-usage";
 import { STOPPED_LINE, isKeptItem } from "@/lib/pack-stream";
+import { matchSampleNotes, samplePackLocale } from "@/lib/sample-match";
+import type { Locale } from "@/lib/i18n/config";
+import { demoPack } from "@/lib/demo-pack";
 
 const DEMO_SYSTEM = `You are an elite study coach. From the student's source material, produce a SHORT demo study pack: a title and exactly 6 flashcards.
 
@@ -365,6 +368,35 @@ async function logRefusal(status: string, capId: string | null): Promise<void> {
   }
 }
 
+/** How many cards a demo is — DEMO_SYSTEM's "exactly 6", and the page's DEMO_CARDS. */
+const SAMPLE_CARDS = 6;
+
+/**
+ * The demo for the sample notes, without the model: the title line and six
+ * card lines of the pack lib/demo-packs already holds for those paragraphs, in
+ * the JSONL the page reads a real run in (see `emit` in the stream below).
+ *
+ * The page answers its own "Use sample notes" button from the same pack and
+ * never calls this route for it. What reaches here is the same text arriving
+ * another way — pasted with a phone's line breaks, copied from another
+ * locale's page, sent by a bundle older than the page's matcher — and each of
+ * those was a full generation of paragraphs we wrote, answered by a deck we
+ * already had. It spends nothing, so it claims nothing: no demo row, no cap
+ * cookie, and the visitor's one demo is still theirs for their own notes.
+ *
+ * In the language the model would have written: see samplePackLocale.
+ */
+export async function samplePackBody(notesLocale: Locale, pageLanguage: unknown): Promise<string> {
+  const pack = await demoPack(samplePackLocale(notesLocale, coerceLocale(pageLanguage)));
+  const lines = [
+    JSON.stringify({ t: "title", title: pack.title }),
+    ...pack.flashcards
+      .slice(0, SAMPLE_CARDS)
+      .map((card) => JSON.stringify({ t: "card", question: card.question, answer: card.answer })),
+  ];
+  return lines.join("\n") + "\n";
+}
+
 /** Attach the freshly minted cap cookie, when there is one to attach. */
 function withCookie(response: Response, setCookie: string | null): Response {
   if (setCookie) response.headers.append("set-cookie", setCookie);
@@ -418,6 +450,19 @@ export async function POST(request: Request) {
           { error: "Add a bit more material — a paragraph or two works best.", code: "demo_too_short" },
           { status: 400 },
         );
+      }
+      // The sample notes, however they were pasted, are answered from the
+      // pack we already hold — before the cap, because nothing is spent.
+      // Exact after normalisation and confirmed against the real text, so a
+      // one-word change is the visitor's own notes and goes on to the model.
+      const sampleLocale = await matchSampleNotes(raw);
+      if (sampleLocale) {
+        return new Response(await samplePackBody(sampleLocale, body?.language), {
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+          },
+        });
       }
       // Not `raw.slice(0, TRY_MAX_CHARS)`: a head-only cut made the prompt's
       // "spread the cards across the WHOLE material" a lie about the input, and
