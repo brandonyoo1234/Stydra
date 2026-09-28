@@ -67,6 +67,14 @@ const STUB_PACK = {
 
 type Post = (req: Request) => Promise<Response>;
 let POST: Post;
+let buildGenerateRequest: (input: {
+  notes?: string;
+  topic?: string;
+  plan: string | null;
+  firstPack: boolean;
+  language: unknown;
+  stream: boolean;
+}) => string;
 
 before(async () => {
   server = createServer((req, res) => {
@@ -115,7 +123,9 @@ before(async () => {
     throw new Error(`test: blocked request to ${url}`);
   }) as typeof fetch;
 
-  POST = (await import("../app/api/generate/route")).POST as Post;
+  const route = await import("../app/api/generate/route");
+  POST = route.POST as Post;
+  buildGenerateRequest = route.buildGenerateRequest;
 });
 
 after(() => {
@@ -250,6 +260,91 @@ test("one word changed is the student's own notes: the model runs and the pack i
       assert.equal(r.model, 1, `${label}: the model was not called once`);
       assert.ok(r.rest.includes("POST /rest/v1/api_usage"), `${label}: the pack was not charged`);
     }
+  }
+});
+
+/**
+ * One word in the middle of the text changed. The test above changes the first
+ * run of three letters, which in a spaced script is the first word but in
+ * Japanese or Chinese is a whole clause, and at the very start of the text is
+ * a prefix that a matcher comparing only the ends would still catch. So this
+ * one edits mid-text: one word where words are spaced, one character where
+ * they are not.
+ */
+function oneWordInTheMiddle(text: string, locale: Locale): string {
+  const spaced = !(locale === "ja" || locale === "zh");
+  const re = spaced ? /(?<=\s)\p{L}{4,}(?=[\s,.;:])/gu : /\p{L}/gu;
+  re.lastIndex = Math.floor(text.length / 2);
+  const m = re.exec(text);
+  assert.ok(m, `${locale}: no word in the second half of the sample to change`);
+  const swap = spaced ? "banana" : m[0] === "水" ? "火" : "水";
+  return text.slice(0, m.index) + swap + text.slice(m.index + m[0].length);
+}
+
+test("one word changed in the middle is the student's own notes too, in English as in Japanese and Chinese", async () => {
+  for (const locale of ["en", "fr", "ja", "zh"] as Locale[]) {
+    const text = await sampleText(locale);
+    const edited = oneWordInTheMiddle(text, locale);
+    assert.notEqual(edited, text);
+    for (const stream of [true, false]) {
+      const label = `${locale} sample with one word changed mid-text (stream ${stream})`;
+      const r = await generate({ notes: edited, stream, language: locale });
+      assert.equal(r.res.status, 200, label);
+      assert.equal(r.model, 1, `${label}: the model was not called once`);
+      assert.ok(r.rest.includes("POST /rest/v1/api_usage"), `${label}: the pack was not charged`);
+    }
+  }
+});
+
+test("the sample with the student's own paragraph added, or with one of its own left out, is the student's notes: one model call, charged", async () => {
+  // A matcher that asked whether the notes contain the sample, or start or
+  // end with it, would hand these students our pack for notes they wrote.
+  const own = "My teacher added that the Calvin cycle stops within seconds in the dark, because it runs on the ATP and NADPH the light reactions make.";
+  for (const locale of ["en", "ko"] as Locale[]) {
+    const text = await sampleText(locale);
+    const paragraphs = text.split(/\n\s*\n/);
+    assert.ok(paragraphs.length > 1, `${locale}: the sample is one paragraph, so leaving one out proves nothing`);
+    const variants: Record<string, string> = {
+      "a paragraph appended": `${text}\n\n${own}`,
+      "a paragraph prepended": `${own}\n\n${text}`,
+      "its last paragraph left out": paragraphs.slice(0, -1).join("\n\n"),
+    };
+    for (const [how, notes] of Object.entries(variants)) {
+      for (const stream of [true, false]) {
+        const label = `${locale} sample with ${how} (stream ${stream})`;
+        const r = await generate({ notes, stream, language: locale });
+        assert.equal(r.res.status, 200, `${label}: ${r.res.status} ${r.text.slice(0, 200)}`);
+        assert.equal(r.model, 1, `${label}: the model was called ${r.model} times, not once`);
+        assert.ok(r.rest.includes("POST /rest/v1/api_usage"), `${label}: the pack was not charged`);
+        assert.notEqual(r.res.headers.get("X-First-Pack"), null, `${label}: answered without the first-pack header a real run sends`);
+      }
+    }
+  }
+});
+
+test("the sample streams its lines in the order the stream contract asks the model for", async () => {
+  // /upload reads the sample's stream with the same handler as a real pack's,
+  // and its hold-place, "building" steps and Start studying bar are written
+  // for the contract's order. The order is read off the contract's example
+  // objects, so if the contract is reordered this fails until the sample is.
+  const contract = [
+    ...(
+      JSON.parse(buildGenerateRequest({ notes: "x", plan: "free", firstPack: true, language: "en", stream: true })) as {
+        system: { text: string }[];
+      }
+    ).system[0].text.matchAll(/\{"t":"(\w+)"/g),
+  ].map((m) => m[1]);
+  assert.deepEqual(new Set(contract), new Set(["title", "step", "concept", "card"]), "the contract no longer names the four kinds");
+  for (const locale of LOCALES) {
+    const r = await generate({ notes: await sampleText(locale), stream: true, language: locale });
+    const lines = r.text.split("\n");
+    assert.equal(lines.pop(), "", `${locale}: the stream does not end its last line`);
+    const kinds = lines.map((line) => (JSON.parse(line) as { t: string }).t);
+    const runs = kinds.filter((t, i) => i === 0 || kinds[i - 1] !== t);
+    assert.deepEqual(runs, contract, `${locale}: the sample's lines come in another order than the contract's`);
+    const want = await demoPack(locale);
+    assert.equal(kinds.filter((t) => t === "card").length, want.flashcards.length, `${locale}: not every card`);
+    assert.equal(kinds.filter((t) => t === "concept").length, want.key_concepts.length, `${locale}: not every concept`);
   }
 });
 
