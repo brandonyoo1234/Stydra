@@ -4,7 +4,7 @@
  *
  * The first Intl object a page constructs pays for the runtime's locale data.
  * On the landing page that was `new Intl.NumberFormat("en-US")`, built to print
- * the "40" in the pricing note: 90–94 ms of a 4×-throttled phone's main thread,
+ * the "25" in the pricing note (Pro's count, `PLAN_CARDS.pro`): 90–94 ms of a 4×-throttled phone's main thread,
  * measured inside the render that hydrates the page. lib/i18n/format.ts now
  * answers small whole numbers and English plural forms without building
  * anything, which is only allowed because it is exact — so this file holds it to
@@ -24,6 +24,11 @@ import { PLAN_CARDS } from "../lib/plan";
  * from an earlier call would make "nothing was built" pass for the wrong
  * reason. So this also counts `.format` / `.select` on anything that exists —
  * the fast path calls neither.
+ *
+ * The locale-sensitive methods on the built-ins are counted too. They build
+ * their formatter inside the engine, never through the global `Intl`, so a
+ * shortcut that answered with `value.toLocaleString(...)` would pay for the
+ * same locale data while the two proxies above saw nothing.
  */
 function countIntl(run: () => void): { built: string[]; used: string[] } {
   const built: string[] = [];
@@ -53,6 +58,26 @@ function countIntl(run: () => void): { built: string[]; used: string[] } {
       return (prSelect.value as (n: number) => string).call(this, n);
     },
   });
+  const localeMethods: [object, string, string][] = [
+    [Number.prototype, "toLocaleString", "Number.toLocaleString"],
+    [BigInt.prototype, "toLocaleString", "BigInt.toLocaleString"],
+    [Array.prototype, "toLocaleString", "Array.toLocaleString"],
+    [Date.prototype, "toLocaleString", "Date.toLocaleString"],
+    [Date.prototype, "toLocaleDateString", "Date.toLocaleDateString"],
+    [Date.prototype, "toLocaleTimeString", "Date.toLocaleTimeString"],
+    [String.prototype, "localeCompare", "String.localeCompare"],
+  ];
+  const saved = localeMethods.map(([proto, key]) => Object.getOwnPropertyDescriptor(proto, key)!);
+  localeMethods.forEach(([proto, key, name], i) => {
+    const real = saved[i].value as (...a: unknown[]) => unknown;
+    Object.defineProperty(proto, key, {
+      ...saved[i],
+      value(this: unknown, ...args: unknown[]) {
+        built.push(name);
+        return real.apply(this, args);
+      },
+    });
+  });
   (Intl as { NumberFormat: unknown }).NumberFormat = watch(RealNF, "NumberFormat");
   (Intl as { PluralRules: unknown }).PluralRules = watch(RealPR, "PluralRules");
   try {
@@ -62,6 +87,7 @@ function countIntl(run: () => void): { built: string[]; used: string[] } {
     (Intl as { PluralRules: unknown }).PluralRules = RealPR;
     Object.defineProperty(RealNF.prototype, "format", nfFormat);
     Object.defineProperty(RealPR.prototype, "select", prSelect);
+    localeMethods.forEach(([proto, key], i) => Object.defineProperty(proto, key, saved[i]));
   }
   return { built, used };
 }
@@ -90,6 +116,25 @@ test("the counter above is not vacuous: a number that needs Intl still reaches i
   });
   assert.ok(seen.used.includes("NumberFormat.format"), JSON.stringify(seen));
   assert.ok(seen.used.includes("PluralRules.select"), JSON.stringify(seen));
+  // And a built-in's own locale method, which never touches the global Intl.
+  const direct = countIntl(() => {
+    (7).toLocaleString("en-US");
+    new Date(0).toLocaleDateString("en-US");
+    "a".localeCompare("b", "en");
+  });
+  assert.deepEqual(
+    direct.built,
+    ["Number.toLocaleString", "Date.toLocaleDateString", "String.localeCompare"],
+    JSON.stringify(direct),
+  );
+});
+
+test("a small count in every locale builds nothing, however it would be formatted", () => {
+  // The pricing note is English, but formatNumber's shortcut is for all ten.
+  const seen = countIntl(() => {
+    for (const l of LOCALES) for (const n of [0, 1, 25, 999]) formatNumber(l, n);
+  });
+  assert.deepEqual(seen, { built: [], used: [] });
 });
 
 test("every locale prints 0–999 exactly as its own Intl does", () => {

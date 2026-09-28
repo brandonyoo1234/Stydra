@@ -109,7 +109,11 @@ test("onboarding with a ?next= that is not a page fetches nothing for it and sti
   for (const next of NOT_PAGES) {
     const { router, calls } = fakeRouter();
     let loads = 0;
-    const warmed = createWarmer(online)(router, onboardingWarmTargets(next, () => { loads++; }));
+    const targets = onboardingWarmTargets(next, () => { loads++; });
+    // The list itself drops the page, not only the warmer that reads it: the
+    // warmer's own isPagePath check would hide a list that still carried it.
+    assert.deepEqual(targets.map((t) => ("href" in t ? t.href : t.chunk)), ["tutor-chrome"], `the list for ?next=${next}`);
+    const warmed = createWarmer(online)(router, targets);
     assert.deepEqual(calls, [], `onboarding asked the router to prefetch for ?next=${next}`);
     assert.deepEqual(warmed, ["tutor-chrome"], `?next=${next}`);
     assert.equal(loads, 1, `the tutor chrome was not loaded for ?next=${next}`);
