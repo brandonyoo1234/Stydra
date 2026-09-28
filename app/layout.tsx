@@ -59,6 +59,12 @@ const notoSinhala = Noto_Sans_Sinhala({
   subsets: ["sinhala"],
   weight: ["400", "500", "600", "700"],
   preload: false,
+  // With `swap`, the first layout happens before Noto arrives. Without a named
+  // fallback, every Sinhala run then asks the OS for a font. That lookup cost
+  // /si about 650 ms of first layout at 4x CPU. This is the face the lookup
+  // returned on Apple platforms. See lib/i18n/sinhala-fonts.ts, whose test
+  // holds this literal to SINHALA_SYSTEM_FAMILY. next/font needs the literal.
+  fallback: ["Sinhala Sangam MN"],
 });
 
 const notoDevanagari = Noto_Sans_Devanagari({

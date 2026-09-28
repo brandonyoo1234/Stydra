@@ -22,6 +22,7 @@ import {
   type Dictionary,
   type Locale,
 } from "@/lib/i18n";
+import { SINHALA_FALLBACK_ATTR, sinhalaLandingFontCss } from "@/lib/i18n/sinhala-fonts";
 
 /**
  * The landing page, server-rendered, in one language.
@@ -447,7 +448,14 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
     // running scripts sees `lang="en"` on <html> and needs to be told here, at
     // the element, what language these words are (WCAG 3.1.2 covers the same
     // ground for a screen reader).
-    <div lang={tag}>
+    <div lang={tag} {...(locale === "si" ? { [SINHALA_FALLBACK_ATTR]: "" } : {})}>
+      {locale === "si" && (
+        // Names the system Sinhala face so that layout does not ask the OS
+        // for a font on every text run. That lookup was about a second of
+        // first layout on a phone-speed CPU. It is the same face the lookup
+        // returned, so the glyphs do not change. See lib/i18n/sinhala-fonts.ts.
+        <style dangerouslySetInnerHTML={{ __html: sinhalaLandingFontCss() }} />
+      )}
       <script
         type="application/ld+json"
         // Escaping `<` for the same reason app/page.tsx does: dictionary copy is
