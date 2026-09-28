@@ -10,7 +10,7 @@ import ko from "./dictionaries/ko";
 import pt from "./dictionaries/pt";
 import si from "./dictionaries/si";
 import zh from "./dictionaries/zh";
-import { FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR } from "./first-paint";
+import { FP_GLOBAL, FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR } from "./first-paint";
 
 /**
  * The script that writes the reader's language into /auth's prerendered form
@@ -149,6 +149,10 @@ function inlineJson(value: unknown): string {
  * Written in ES5 by hand, like pre-hydration.ts, because it ships as source
  * and nothing transpiles it. The whole body is in a try, so a failure leaves
  * the English, which is the page as it was.
+ *
+ * Every write is recorded with what was there before, and `settle`, left on
+ * `window[FP_GLOBAL]`, puts the English back if the page turns out not to be
+ * in the language written. `settleFirstPaint` in ./first-paint.ts says when.
  */
 export function authFirstPaintScript(table: Record<string, Array<string | null>>): string {
   const T = inlineJson(table);
@@ -157,6 +161,7 @@ export function authFirstPaintScript(table: Record<string, Array<string | null>>
   const ph = JSON.stringify(FP_PLACEHOLDER_ATTR);
   const sp = JSON.stringify(FP_SPLIT_ATTR);
   const fa = JSON.stringify(FP_FONT_ATTR);
+  const G = JSON.stringify(FP_GLOBAL);
   const F = inlineJson(Object.keys(FONT_WAIT));
   // Without the capture group: the text parts only, which are the spans.
   const cut = new RegExp(FP_SPLIT_PATTERN.source.replace(/^\(|\)$/g, "")).toString();
@@ -164,18 +169,30 @@ export function authFirstPaintScript(table: Record<string, Array<string | null>>
     "(function(){try{",
     `var T=${T},K=${K},d=document,g=d.documentElement.getAttribute("data-lang");`,
     "if(!Object.prototype.hasOwnProperty.call(T,g))return;",
-    "var r=T[g],m={},i,j,n,e,v,p,s,c;",
+    "var r=T[g],m={},W=[],i,j,n,e,v,p,s,c;",
+    // put(element, attribute, or null for the text, word): writes it and
+    // records [element, attribute, what was there, what was written].
+    "function put(e,a,v){var o=a?e.getAttribute(a):e.textContent;if(o===v)return;W.push([e,a,o,v]);if(a)e.setAttribute(a,v);else e.textContent=v;}",
+    // settle(language): the page is in that language. For any other than the
+    // one written, what was there goes back wherever the script's word still
+    // is. Text goes back into the element's one text node, which is React's
+    // own after hydration; a textContent write would swap in a node React
+    // does not know, and its later updates would miss the screen.
+    `window[${G}]={settle:function(l){var x=W,k,q,o,f;W=[];if(l===g)return;`,
+    "for(k=x.length-1;k>=0;k--){q=x[k];o=q[1]?q[0].getAttribute(q[1]):q[0].textContent;if(o!==q[3])continue;",
+    "if(q[1]){if(q[2]===null)q[0].removeAttribute(q[1]);else q[0].setAttribute(q[1],q[2]);continue;}",
+    "f=q[0].firstChild;if(f&&f===q[0].lastChild&&f.nodeType===3)f.nodeValue=q[2];else q[0].textContent=q[2];}}};",
     "for(i=0;i<K.length;i++)if(typeof r[i]===\"string\")m[K[i]]=r[i];",
     `n=d.querySelectorAll("["+${t}+"]");`,
-    `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${t})];if(typeof v==="string")e.textContent=v;}`,
+    `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${t})];if(typeof v==="string")put(e,null,v);}`,
     `n=d.querySelectorAll("["+${ph}+"]");`,
-    `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${ph})];if(typeof v==="string")e.setAttribute("placeholder",v);}`,
+    `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${ph})];if(typeof v==="string")put(e,"placeholder",v);}`,
     `n=d.querySelectorAll("["+${sp}+"]");`,
     `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${sp})];if(typeof v!=="string")continue;`,
     `p=v.split(${cut});s=[];c=e.children;`,
     'for(j=0;j<c.length;j++)if(c[j].tagName==="SPAN")s.push(c[j]);',
     // A different number of parts means a different sentence shape: leave it.
-    "if(s.length===p.length)for(j=0;j<s.length;j++)s[j].textContent=p[j];}",
+    "if(s.length===p.length)for(j=0;j<s.length;j++)put(s[j],null,p[j]);}",
     // The web font waits for `load`; see FP_FONT_ATTR.
     `for(i=0;i<${F}.length;i++)if(${F}[i]===g){e=d.documentElement;e.setAttribute(${fa},"");`,
     `window.addEventListener("load",function(){e.removeAttribute(${fa});});}`,

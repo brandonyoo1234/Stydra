@@ -32,7 +32,7 @@ import { parse } from "acorn";
 import { createElement, Suspense, type ComponentType, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { AUTH_FIRST_PAINT_KEYS, FP_FONT_ATTR, authFirstPaintRow, authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable } from "../lib/i18n/first-paint-script";
-import { FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR, fpPart, fpPlaceholder, fpText } from "../lib/i18n/first-paint";
+import { FP_GLOBAL, FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR, fpPart, fpPlaceholder, fpText } from "../lib/i18n/first-paint";
 import { DEFAULT_LOCALE, LOCALES, loadDictionary, translate, type Locale } from "../lib/i18n";
 
 /**
@@ -150,9 +150,11 @@ function fakeDocument(els: El[], lang: string | null) {
   };
 }
 
-async function run(lang: string | null): Promise<El[]> {
+type Settle = { settle(locale: string): void };
+
+async function run(lang: string | null, window: Record<string, unknown> = {}): Promise<El[]> {
   const els = elements(await html);
-  vm.runInNewContext(authFirstPaintScript(await table), { document: fakeDocument(els, lang), window: { addEventListener() {} } });
+  vm.runInNewContext(authFirstPaintScript(await table), { document: fakeDocument(els, lang), window: Object.assign(window, { addEventListener() {} }) });
   return els;
 }
 
@@ -260,8 +262,81 @@ test("a translation holding markup or a line separator stays inside the script, 
   assert.doesNotThrow(() => parse(script, { ecmaVersion: 5 }));
   // The reader gets the characters, not markup.
   const label = new El("label", { [FP_TEXT_ATTR]: "auth.email" });
-  vm.runInNewContext(script, { document: fakeDocument([label], "si") });
+  vm.runInNewContext(script, { document: fakeDocument([label], "si"), window: {} });
   assert.equal(label.textContent, nasty);
+});
+
+/** What a reader sees and hears of each element: its text, placeholder and label. */
+const shown = (els: El[]) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("placeholder"), e.getAttribute("aria-label")]);
+
+test("a reader whose dictionary never arrives gets the whole page back in English", async () => {
+  // A stale deploy's chunk 404s, the provider falls back to English, and
+  // React changes nothing, because hydration took the page to be English
+  // already. On main the script's Sinhala stayed under an English page.
+  const english = shown(elements(await html));
+  for (const lang of LOCALES.filter((l) => l !== DEFAULT_LOCALE)) {
+    const window: Record<string, unknown> = {};
+    const els = await run(lang, window);
+    assert.notDeepEqual(shown(els), english, `${lang}: the script wrote nothing, so this test proves nothing`);
+    (window[FP_GLOBAL] as Settle).settle(DEFAULT_LOCALE);
+    assert.deepEqual(shown(els), english, `${lang}: words stayed after the page settled in English`);
+  }
+});
+
+test("a reader whose dictionary arrives keeps their words", async () => {
+  await loadDictionary("si");
+  const window: Record<string, unknown> = {};
+  const els = await run("si", window);
+  const written = shown(els);
+  (window[FP_GLOBAL] as Settle).settle("si");
+  assert.deepEqual(shown(els), written);
+  // And the record is gone: a later settle in another language is React's
+  // business, not the script's.
+  (window[FP_GLOBAL] as Settle).settle(DEFAULT_LOCALE);
+  assert.deepEqual(shown(els), written);
+});
+
+test("settling leaves alone what React has written since", async () => {
+  const window: Record<string, unknown> = {};
+  const els = await run("si", window);
+  const [email] = marked(els, FP_PLACEHOLDER_ATTR);
+  const [label] = marked(els, FP_TEXT_ATTR);
+  email.setAttribute("placeholder", "written by React");
+  label.textContent = "written by React";
+  (window[FP_GLOBAL] as Settle).settle(DEFAULT_LOCALE);
+  assert.equal(email.getAttribute("placeholder"), "written by React");
+  assert.equal(label.textContent, "written by React");
+});
+
+test("settling puts English text back into React's own text node", () => {
+  // After hydration the element's text node is React's. Replacing it would
+  // leave React updating a node that is no longer on screen: a reader who
+  // then picked Korean would keep reading English.
+  const node = { nodeType: 3, nodeValue: "Email" };
+  const label = {
+    tagName: "LABEL",
+    firstChild: node as unknown,
+    lastChild: node as unknown,
+    getAttribute: (n: string) => (n === FP_TEXT_ATTR ? "auth.email" : null),
+    get textContent() {
+      return node.nodeValue;
+    },
+    set textContent(v: string) {
+      node.nodeValue = v;
+    },
+  };
+  const window: Record<string, unknown> = {};
+  const doc = { documentElement: new El("html", { "data-lang": "si" }), querySelectorAll: (s: string) => (s === `[${FP_TEXT_ATTR}]` ? [label] : []) };
+  vm.runInNewContext(authFirstPaintScript({ si: AUTH_FIRST_PAINT_KEYS.map(() => "ඊමේල්") }), { document: doc, window });
+  assert.equal(node.nodeValue, "ඊමේල්");
+  // What the replaced node would look like: textContent must not be used.
+  Object.defineProperty(label, "textContent", {
+    get: () => node.nodeValue,
+    set: () => assert.fail("settle replaced the text node"),
+  });
+  (window[FP_GLOBAL] as Settle).settle(DEFAULT_LOCALE);
+  assert.equal(label.firstChild, node);
+  assert.equal(node.nodeValue, "Email");
 });
 
 test("a translation whose links come in another order than English's stays English", () => {
@@ -357,6 +432,13 @@ test("every mark tells React to keep the words it finds", () => {
   assert.doesNotMatch(src, /data-fp/);
   const spans = src.match(/<span key=\{i\}[^>]*>/g) ?? [];
   assert.ok(spans.length === 1 && spans[0].includes("{...fpPart()}"), "the terms sentence's text parts do not keep their words");
+});
+
+test("the page settles the script's words once the provider is ready", () => {
+  // The browser run with the Sinhala chunk failed is what shows the page
+  // English again; this keeps the call from being dropped quietly.
+  const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
+  assert.match(src, /if \(ready\) settleFirstPaint\(locale\);\s*\}, \[ready, locale\]\);/);
 });
 
 test("the page cuts the terms sentence where the script does", () => {

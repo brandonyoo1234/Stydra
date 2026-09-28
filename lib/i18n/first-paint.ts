@@ -32,6 +32,9 @@ export const FP_PLACEHOLDER_ATTR = "data-fp-ph";
  */
 export const FP_SPLIT_ATTR = "data-fp-split";
 
+/** Where the script leaves its `settle`, on `window`. See `settleFirstPaint`. */
+export const FP_GLOBAL = "__stydraFirstPaint";
+
 type Mark = { suppressHydrationWarning: true } & Record<string, string | true>;
 
 /** Spread onto an element whose only child is `t(key)`. */
@@ -55,6 +58,28 @@ export function fpSplit(key: string): Record<string, string> {
 /** Spread onto each `<span>` text part inside an `fpSplit` element. */
 export function fpPart(): { suppressHydrationWarning: true } {
   return { suppressHydrationWarning: true };
+}
+
+/**
+ * Once the provider knows the page's language, puts back the English the
+ * script replaced, unless that language is the one the script wrote.
+ *
+ * Needed when the reader's dictionary never arrives. A stale deploy's chunk
+ * 404s, the provider falls back to English, and React has nothing to change,
+ * because hydration took the page to say "Email" already. So the words the
+ * script wrote stayed Sinhala for good, inside an English page: a language
+ * button saying English, an English line under the form. Only what still
+ * holds the script's word is put back, so anything React has written since is
+ * left alone.
+ *
+ * When the language is the one the script wrote, React has just written the
+ * same words, and this only drops the script's record of them.
+ */
+export function settleFirstPaint(locale: string): void {
+  try {
+    const api = (window as unknown as Record<string, { settle?: (l: string) => void } | undefined>)[FP_GLOBAL];
+    api?.settle?.(locale);
+  } catch {}
 }
 
 /**

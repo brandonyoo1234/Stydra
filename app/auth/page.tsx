@@ -42,7 +42,7 @@ import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
 import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
 import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
-import { fpPart, fpPlaceholder, fpSplit, fpText } from "@/lib/i18n/first-paint";
+import { fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -130,6 +130,13 @@ const DEMO_CARDS = 6;
  * is a flash of the wrong layout, which is worse than the blank it fixes.
  */
 function AuthChrome({ children }: { children: React.ReactNode }) {
+  const { locale, ready } = useI18n();
+  // Once the page's language is known, the first-paint script's words go back
+  // to English if that is what the page turned out to be in: a reader whose
+  // dictionary never arrived. See settleFirstPaint.
+  useEffect(() => {
+    if (ready) settleFirstPaint(locale);
+  }, [ready, locale]);
   return (
     <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
       <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
