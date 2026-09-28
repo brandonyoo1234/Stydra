@@ -39,7 +39,7 @@ import zh from "../lib/i18n/dictionaries/zh";
 
 const DICTS: Record<Locale, Dictionary> = { de, en, es, fr, hi, ja, ko, pt, si, zh };
 
-/** Every control that opens the customer portal, by the key its label comes from. */
+/** Every control that opens the billing portal, by the key its label comes from. */
 const BUTTONS = {
   "settings.manageBilling": (d: Dictionary) => d.settings.manageBilling,
   "profile.manageSub": (d: Dictionary) => d.profile.manageSub,
@@ -57,7 +57,7 @@ const DIRECTIONS = {
 // spelling of one letter, which compare unequal as strings.
 const nfc = (s: string) => s.normalize("NFC");
 
-test("every button that opens the customer portal carries the same label", () => {
+test("every button that opens the billing portal carries the same label", () => {
   for (const locale of LOCALES) {
     const d = DICTS[locale];
     const labels = new Map<string, string[]>();

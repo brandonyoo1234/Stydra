@@ -156,8 +156,9 @@ export function checkTopic(value: unknown): NextResponse | null {
 }
 
 /**
- * The tutor replays the user's whole library as context on every turn, so its
- * budget has to hold 30 packs' worth of trimmed cards, not one pack's.
+ * The tutor sends the packs a question is about as context on every turn — up
+ * to `TUTOR_PACKS` of them (lib/card-context.ts), ranked and trimmed — so its
+ * budget has to hold that many packs' worth of cards, not one pack's.
  */
 export const MAX_TUTOR_CONTEXT_CHARS = 150_000;
 
