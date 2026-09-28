@@ -16,6 +16,19 @@ cannot open.
 > for the first year with LAUNCH30). **Still yours in Lemon Squeezy: 2b, the tax form (the first
 > sale is not paid out without it), and 5, cancelling sub 2483027.**
 
+> **2026-09-28, later: you reported the rest done** (the tax form 2b, sub 2483027, and
+> the in-Instagram "open in Chrome/Safari" device test). **Decided for you: Max
+> keeps unlimited cards per pack; there is no clamp.** Max is sold on "Unlimited
+> flashcards per pack", so capping it at 40 would break that claim on a
+> $39.99 plan. Live Max packs already stop by themselves at 34–41 cards, because
+> the material and `max_tokens` 8000 bound them. Every Max pack measured
+> (w29–w31) ended cleanly, at roughly $0.10–0.15 each, and the /terms
+> fair-use line covers abuse. The real problem at high counts is cards that ask
+> two things, and w32's one-question rule addresses that directly.
+> Revisit only if a Max pack is seen truncating (`[generate] answer hit
+> max_tokens` in the Vercel logs), or if Max generation spend passes about
+> $5 per subscriber per month.
+
 **Three logins cover everything on this page.** You do not need any others, and
 I never need your password for any of them:
 
