@@ -19,6 +19,7 @@ import {
 const PAGE = withoutComments(src("app/pack/[id]/page.tsx"));
 const WRAPPER = withoutComments(src("app/loading-wrapper.tsx"));
 const HOLD = withoutComments(src("lib/nav-prefetch.ts"));
+const CHROME = withoutComments(src("app/ai-tutor-chrome.tsx"));
 
 /** Every opening <Link …> tag in `source`, `>` inside braces stepped over. */
 function links(source: string): string[] {
@@ -330,6 +331,24 @@ test("the pack's Quiz and tutor buttons wait for the pack's reads too", () => {
   const buttons = links(PAGE).filter((l) => /\bhref=\{?[`"]\/(quiz|voice-tutor)\b/.test(l));
   assert.equal(buttons.length, 2, `the pack page's quiz and tutor links changed:\n${buttons.join("\n")}`);
   for (const link of buttons) assert.match(link, /\bprefetch=\{heldPrefetch\}/, link);
+});
+
+test("the desktop tutor panel's mic waits for the pack's reads too", () => {
+  // The panel beside a desktop pack draws its /voice-tutor link from the first
+  // paint, so with Next's default it prefetched the tutor's route inside the
+  // same wait the tabs and the pack's own tutor button already hold for.
+  // Every Link in the tutor chrome is one to decide about: it is on screen on
+  // every signed-in page, a pack included.
+  const found = links(CHROME);
+  assert.equal(found.length, 1, `the tutor chrome's links changed:\n${found.join("\n")}`);
+  assert.match(found[0], /\bhref="\/voice-tutor"/, found[0]);
+  assert.match(found[0], /\bprefetch=\{prefetch\}/, found[0]);
+  // Declared in the panel that draws the link, from the address the tabs read.
+  const at = CHROME.indexOf("function AISidebar(");
+  assert.ok(at > 0, "AISidebar was renamed or moved");
+  const body = block(CHROME, CHROME.indexOf("{", closeParen(CHROME, CHROME.indexOf("(", at))));
+  assert.match(body, /const prefetch = useNavPrefetch\(usePathname\(\)\);/);
+  assert.ok(body.includes('<Link href="/voice-tutor" prefetch={prefetch}'), "the mic is no longer drawn by AISidebar");
 });
 
 test("the pack page tells the nav when its load ends, and takes it back on the way out", () => {

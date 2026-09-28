@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { packIdFrom } from "@/lib/pack-id";
 import { loadSupabase, loadAuthHeaders } from "@/lib/supabase-lazy";
 import { sharedGetUser } from "@/lib/shared-user";
+import { useNavPrefetch } from "@/lib/nav-prefetch";
 import { S } from "@/lib/theme-tokens";
 import { Icon } from "@/components/Icon";
 import { useI18n } from "@/app/language-provider";
@@ -628,6 +629,12 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
   } = tutor;
   // Collapsed, the list isn't rendered at all, so there is nothing to follow.
   const bottomRef = useScrollAnchor(messages, !collapsed);
+  // The mic in this header is on screen from the first paint on a desktop pack,
+  // and by default it prefetched /voice-tutor inside the pack's own reads. It
+  // waits for them the way the bottom nav's tabs and the pack's own tutor
+  // button do: held, not switched off, so the tutor is still instant once the
+  // pack is up. Off a pack it is Next's default. See lib/nav-prefetch.ts.
+  const prefetch = useNavPrefetch(usePathname());
 
   return (
     <div className="fixed top-0 right-0 h-full z-30 flex-col transition-all duration-slow hidden md:flex safe-top safe-right"
@@ -679,7 +686,7 @@ function AISidebar({ tutor, collapsed, setCollapsed }: {
                 </p>
               )}
             </div>
-            <Link href="/voice-tutor" aria-label={t("nav.voiceTutor")} title={t("nav.voiceTutor")}
+            <Link href="/voice-tutor" prefetch={prefetch} aria-label={t("nav.voiceTutor")} title={t("nav.voiceTutor")}
               className="btn-ghost h-7 w-7 flex items-center justify-center text-sm shrink-0">
               <Icon name="mic" size={16} />
             </Link>
