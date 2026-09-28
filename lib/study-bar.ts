@@ -1,0 +1,64 @@
+/**
+ * When the "Start studying" bar at the foot of /upload shows.
+ *
+ * The pack is saved while the student is reading it, and on a phone they are
+ * reading the cards: w23 brings the first card on screen, so by the time the
+ * pack is done the ready banner — the only place "Start studying" was, bar a
+ * copy after the last card — is three to five screens above them. Measured at
+ * 390×844 before this bar: "Start studying" came on screen never, in either
+ * stream order, unless the student scrolled for it.
+ *
+ * So the copy after the last card is sticky: it rides the bottom of the screen
+ * (above the tab bar) until the student scrolls down to where it sits, and there
+ * it is simply the last thing on the page, under the last card rather than over
+ * it. Two cases take it off the screen while it is riding:
+ *
+ *   - the ready banner's own "Start studying" is on screen above it — the same
+ *     button twice in one glance reads as two different things;
+ *   - a field has focus: the student opened a card to fix it, the keyboard is
+ *     up, and a bar pinned to the bottom sits on what they are typing.
+ *
+ * Only after the save: the page renders it for a saved pack and nothing else,
+ * so a pack that failed to save never offers to study cards that are not there.
+ */
+
+/** Riding the bottom of the screen, rather than sitting where it would in the page. */
+export function isStuck(barTop: number, naturalTop: number): boolean {
+  return barTop < naturalTop - 1;
+}
+
+/** Input types that bring up a keyboard or a picker over the bottom of the screen. */
+const NO_KEYBOARD = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "file", "image", "color", "hidden"]);
+
+export function isTyping(el: { tagName: string; isContentEditable?: boolean; type?: string } | null): boolean {
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName.toUpperCase();
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  return tag === "INPUT" && !NO_KEYBOARD.has((el.type || "text").toLowerCase());
+}
+
+export type BarAsk = {
+  /** Riding the bottom of the screen. */
+  stuck: boolean;
+  /** The ready banner's own Start studying is on screen, above the bar. */
+  twinOnScreen: boolean;
+  /** A field has focus. */
+  typing: boolean;
+};
+
+export function barHides(at: BarAsk): boolean {
+  return at.stuck && (at.twinOnScreen || at.typing);
+}
+
+/**
+ * Pixels the tab bar covers at the foot of the screen, from its top edge; 0 when
+ * there is no tab bar (signed out, or a screen wide enough for the sidebar).
+ * Measured rather than assumed: the bar is 4rem of links plus its own padding
+ * for the home indicator, and a guess at that sum left the bar's top pixel
+ * under the tab bar.
+ */
+export function navCovers(navTop: number | null, viewport: number): number {
+  if (navTop === null || !Number.isFinite(navTop)) return 0;
+  return Math.max(0, Math.round(viewport - navTop));
+}

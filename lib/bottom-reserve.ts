@@ -81,3 +81,15 @@ export function holdBottomReserve(name: string, el: HTMLElement): () => void {
     release();
   };
 }
+
+/**
+ * Pixels held right now, all claims together — for a bar that rides the foot
+ * of the page (components/StartStudyingBar.tsx) and has to sit above the fixed
+ * ones rather than under them. Read here rather than off the body's style, so
+ * this module stays the one place the property is spoken for.
+ */
+export function bottomReserved(): number {
+  let total = 0;
+  for (const px of held.values()) total += px;
+  return total;
+}

@@ -59,6 +59,7 @@ import { saveSourceText } from "@/lib/pack-source";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { StartStudyingBar } from "@/components/StartStudyingBar";
 import { HOLD_ATTR, HOLD_CARD, HOLD_ROW } from "@/lib/hold-place";
 import { useHoldPlace } from "@/lib/use-hold-place";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
@@ -1768,6 +1769,8 @@ function UploadForm() {
   // The row being read stays on its pixel while the pack is written above it
   // and while the banners swap at the end — lib/hold-place.ts.
   useHoldPlace({ showing: hasContent || streaming, streaming, saved });
+  // The ready banner's own Start studying, which the bar at the foot steps aside for.
+  const startStudying = useRef<HTMLAnchorElement>(null);
 
   /**
    * Both length rules, before the press instead of after it.
@@ -2425,7 +2428,7 @@ function UploadForm() {
                       parameter afterwards. The overview is where somebody
                       returning to a pack lands; the person who just watched
                       this one being written already knows what is in it. */}
-                  <Link href={`/pack/${packId}?study=1`}
+                  <Link ref={startStudying} href={`/pack/${packId}?study=1`}
                     className="btn-glow px-5 py-2.5 text-sm">
                     {t("pack.startStudying")}
                   </Link>
@@ -2743,14 +2746,16 @@ function UploadForm() {
               </div>
             </section>
 
-            {/* Bottom CTA */}
-            {packId && (
-              <div className="mt-12 flex flex-wrap gap-3">
-                <Link href={`/pack/${packId}?study=1`}
-                  className="btn-glow px-5 py-2.5 text-sm">
-                  {t("pack.startStudying")}
-                </Link>
-              </div>
+            {/* Bottom CTA. On the screen wherever the student has scrolled
+                once the pack is saved — they have just watched it being
+                written, and by then they are reading cards three to five
+                screens below the ready banner's own button. Measured at
+                390×844 before this: on screen never, in either stream order,
+                unless they went looking. See components/StartStudyingBar.tsx.
+                `packId` is set by the save and nothing else, so a pack that
+                did not save never offers to study it. */}
+            {packId && !streaming && (
+              <StartStudyingBar href={`/pack/${packId}?study=1`} label={t("pack.startStudying")} twin={startStudying} />
             )}
           </>
         )}
