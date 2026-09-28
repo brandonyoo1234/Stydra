@@ -198,7 +198,6 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // it with at the moment of the write and nothing about it survives into an
   // account. It holds the string "1" and says nothing about who pressed.
   "stydra-demo-spent": "DEVICE",
-  "stydra-sample-notes": "DEVICE",
   "stydra-upgrade-started": "DEVICE",
   // The funnel log's visitor id. The browser's by definition: it exists to
   // join a page view to the sign-up that may follow it, so scoping it to an

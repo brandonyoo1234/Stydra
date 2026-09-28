@@ -175,7 +175,10 @@ test("signup writes the pack in the language it was asked in", () => {
   // Awaited before the insert, not resolved into it: `insert({ title: (await
   // demoPack(locale)).title, … })` would fetch the chunk four times.
   const insert = page.slice(page.indexOf("const pack = await demoPack"));
-  assert.match(insert, /title: pack\.title/, "the insert writes the pack that was resolved");
+  assert.match(insert, /insertDemoPack\(supabase, userId, pack\)/, "the insert writes the pack that was resolved");
+  // The insert is shared with /upload's sample press (lib/open-demo-pack.ts).
+  const shared = withoutComments(src("lib/open-demo-pack.ts"));
+  assert.match(shared, /title: pack\.title/, "the shared insert writes some other title than the pack's");
   assert.doesNotMatch(page, /DEMO_PACK/, "a fixed pack is still named on the signup screen");
   const onboarding = withoutComments(src("app/onboarding/page.tsx"));
   assert.match(onboarding, /<DemoPackOffer userId=\{userId\} \/>/, "signup stopped offering it");

@@ -702,9 +702,11 @@ test("the form a subject is compared against is the one the student arrived on, 
   // Copied as the mount runs — the first render — so a later move is a move.
   assert.ok(effect.slice(1).trimStart().startsWith("const arrival: CarryScreen = { ...carryScreen.current };"),
     "the arrival is read after something else has run");
-  // The only writes to it are the sample prefill's, which is the arrival too.
+  // Nothing writes to it. (The sample prefill used to, from a sessionStorage
+  // handoff nothing had written since onboarding stopped; it was removed when
+  // the sample notes stopped being a generation — tests/try-sample-free.test.ts.)
   const writes = [...effect.matchAll(/\barrival\.(\w+)\s*=[^=]/g)].map((m) => m[1]);
-  assert.deepEqual(writes, ["notes", "mode"]);
+  assert.deepEqual(writes, []);
 
   // Every field `movedSince` compares, from state, on every change to it.
   const fields = "mode, topicOpen, topic, notes, files: docFiles.length, youtube: youtubeUrl";

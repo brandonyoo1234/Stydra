@@ -15,8 +15,10 @@ import {
   settleCarriedTopic,
   type CarryScreen,
 } from "@/lib/pending-topic";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { sampleNotesLocale, samplePackLocale } from "@/lib/sample-match";
+import { openSamplePack, samplePackHref } from "@/lib/open-demo-pack";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
@@ -222,6 +224,7 @@ export default function UploadPage() {
 function UploadForm() {
   const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
+  const router = useRouter();
   const searchParams = useSearchParams();
   /**
    * What the visitor said they were bringing, if a link said so.
@@ -1008,18 +1011,6 @@ function UploadForm() {
         setWallAtTop(true);
       }
     }).catch(carry.lookupFailed);
-    // Pre-fill sample notes when arriving from onboarding's "try a sample" path.
-    try {
-      const sample = sessionStorage.getItem("stydra-sample-notes");
-      if (sample) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot sessionStorage handoff from onboarding
-        setNotes(sample);
-        setMode("text");
-        arrival.notes = sample;
-        arrival.mode = "text";
-        sessionStorage.removeItem("stydra-sample-notes");
-      }
-    } catch {}
   }, []);
 
 
@@ -1297,6 +1288,17 @@ function UploadForm() {
     // app most likely to be a purchase was the one least able to be credited.
     if (uid && uid !== userId) setUserId(uid);
     if (session?.user?.email) setUserEmail(session.user.email);
+    // The sample notes already have their pack. Opened from lib/demo-packs, or
+    // the copy this account holds, instead of a full generation of paragraphs
+    // we wrote — and ahead of the meter, because it spends nothing
+    // (lib/sample-match.ts, lib/open-demo-pack.ts).
+    const pastedSample = !fromTopic && mode === "text" && uid ? sampleNotesLocale(notes) : null;
+    if (uid && pastedSample !== null) {
+      const sampleId = await openSamplePack(supabase, uid, samplePackLocale(pastedSample, locale));
+      if (sampleId === null) setError(t("onboarding.demoFailed"));
+      else router.push(samplePackHref(sampleId));
+      return;
+    }
     if (uid) {
       // Read again rather than trusting the meter drawn on mount: a pack
       // generated in another tab, or half an hour of pasting, and the number

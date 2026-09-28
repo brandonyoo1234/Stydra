@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { useI18n } from "@/app/language-provider";
 import { demoPack } from "@/lib/demo-pack";
 import { useSingleFlight } from "@/lib/single-flight";
+import { insertDemoPack } from "@/lib/open-demo-pack";
 
 /**
  * "Study a ready-made pack" — one tap from nothing to flipping real cards.
@@ -52,20 +53,9 @@ export function DemoPackOffer({ userId }: { userId: string | null }) {
       // written in English is written in English for good. Resolving it inside
       // the insert object would also fetch the chunk once per field.
       const pack = await demoPack(locale);
-      const { data, error: insErr } = await supabase
-        .from("packs")
-        .insert({
-          user_id: userId,
-          title: pack.title,
-          study_guide: pack.study_guide,
-          key_concepts: pack.key_concepts,
-          flashcards: pack.flashcards,
-        })
-        // The id, which is the whole of what the push below needs. A bare
-        // select asks for the row, so the pack this line just wrote comes
-        // straight back down again — usually to a phone.
-        .select("id")
-        .single();
+      // The insert itself is lib/open-demo-pack.ts, shared with /upload's
+      // sample-notes press so the sample row is written one way everywhere.
+      const { data, error: insErr } = await insertDemoPack(supabase, userId, pack);
       if (insErr || !data) {
         // Not insErr.message: PostgREST's text is English whatever the reader
         // speaks, and it names our columns and our policies.

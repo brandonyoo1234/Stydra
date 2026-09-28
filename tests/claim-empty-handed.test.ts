@@ -187,7 +187,8 @@ test("the empty form they land on is not the whole of what they're offered", () 
   assert.ok(notice, "the carry-lost notice is gone");
   assert.match(notice[1], /<DemoPackOffer /, "the notice explains and offers nothing");
   const offer = withoutComments(src("components/DemoPackOffer.tsx"));
-  assert.match(offer, /from\("packs"\)\s*\.insert\(/, "the offer no longer writes a pack");
+  assert.match(offer, /insertDemoPack\(/, "the offer no longer writes a pack");
+  assert.match(withoutComments(src("lib/open-demo-pack.ts")), /from\("packs"\)\s*\.insert\(/, "the shared insert no longer writes a pack");
   // Anything may follow the id, for the reason given in the test above: which
   // pack the offer opens is this file's claim, and what the link carries —
   // `?study=1` to deal the deck, `?sample=1` so the pack screen knows the deck
