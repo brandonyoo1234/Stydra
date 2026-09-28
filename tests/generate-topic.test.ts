@@ -310,6 +310,21 @@ test("everything but the prompt is the same request", () => {
   }
 });
 
+test("a streamed topic pack arrives in the stream contract's order: title, steps, concepts, cards", () => {
+  // The kinds of line the system block asks for, in the order it asks for
+  // them — read off the example objects, not the sentences around them, so a
+  // reworded contract still passes and a reordered one does not. /upload's
+  // stream handler, the save at the end and the "building" steps on screen
+  // all expect this order; the comparison above only proves the topic pack
+  // and the notes pack share whatever order the contract has.
+  const order = (system: string) => [...system.matchAll(/\{"t":"(\w+)"/g)].map((m) => m[1]);
+  for (const language of ["en", "hi"]) {
+    const topicOrder = order(build({ topic: TOPIC, ...COMMON, language }).system[0].text);
+    assert.deepEqual(topicOrder, ["title", "step", "concept", "card"], "the topic pack is asked for its lines in another order");
+    assert.deepEqual(order(build({ notes: NOTES, ...COMMON, language }).system[0].text), topicOrder);
+  }
+});
+
 /**
  * A whole school subject, in the languages where one is two characters long.
  * The floor was three and refused every one of these with `topic_length`.

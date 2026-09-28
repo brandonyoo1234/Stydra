@@ -73,8 +73,8 @@ export function formatNumber(
   // formatter, it is a shortcut around *building* one: the first Intl object a
   // page constructs pays for the runtime's locale data, and on the landing page
   // that was `new Intl.NumberFormat("en-US")` for the "25 cards" in the pricing
-  // note (Pro's count, `PLAN_CARDS.pro`) — 90–94 ms of a 4×-throttled phone's main thread, inside the render
-  // that hydrates the page, to print two digits.
+  // note (Pro's count, `PLAN_CARDS.pro`) — 90–94 ms of a 4×-throttled phone's
+  // main thread, inside the render that hydrates the page, to print two digits.
   //
   // Exact, not approximate: below a thousand there is no grouping separator to
   // place, and all ten locales default to Latin digits (Hindi and Sinhala
