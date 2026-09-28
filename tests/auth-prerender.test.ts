@@ -143,7 +143,9 @@ test("the open-in-your-browser line is in the HTML, marked, hidden by its own ru
   const markup = await html;
   // lib/webview-prepaint.ts: drawn by the HTML so Instagram's browser shows it
   // with the form, instead of hydration drawing it as the last, largest paint.
-  const strip = /<div role="region" aria-label="growth\.webview\.heading" class="[^"]*" data-webview-prepaint="">/.exec(markup);
+  // data-fp-label: the first-paint script names the region in the reader's
+  // language (lib/i18n/first-paint.ts, tests/auth-first-paint.test.ts).
+  const strip = /<div role="region" aria-label="growth\.webview\.heading" class="[^"]*" data-webview-prepaint="" data-fp-label="growth\.webview\.heading">/.exec(markup);
   assert.ok(strip, "the line is not in the static HTML, or is not marked as the HTML's copy");
   const at = strip.index;
   outsideClientRendering(markup, strip[0]);

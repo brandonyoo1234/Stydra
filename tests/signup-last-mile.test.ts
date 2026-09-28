@@ -380,7 +380,9 @@ test("/auth asks the same question the route guards ask", () => {
   // the file and the assertions below stop being about the effect.
   const end = auth.indexOf("}, [asks, router, redirect, sessionAttempt]);");
   assert.notEqual(end, -1, "the session effect moved");
-  const effect = auth.slice(auth.indexOf("useEffect(() => {"), end);
+  // The last effect opened before that deps line: slicing from the file's
+  // first one (now the first-paint settle) would take in the whole form.
+  const effect = auth.slice(auth.lastIndexOf("useEffect(() => {", end), end);
   assert.notEqual(effect.length, 0, "the session effect moved");
   assert.doesNotMatch(effect, /getSession/, "the redirect trusts localStorage over the server");
 });
@@ -392,7 +394,9 @@ test("the signed-in redirect honours ?redirect= and cannot be pointed off-site",
   // sign-in page hand a signed-in student to somebody else's site.
   const end = auth.indexOf("}, [asks, router, redirect, sessionAttempt]);");
   assert.notEqual(end, -1, "the session effect moved");
-  const effect = auth.slice(auth.indexOf("useEffect(() => {"), end);
+  // The last effect opened before that deps line: slicing from the file's
+  // first one (now the first-paint settle) would take in the whole form.
+  const effect = auth.slice(auth.lastIndexOf("useEffect(() => {", end), end);
   assert.notEqual(effect.length, 0, "the session effect moved");
   assert.doesNotMatch(effect, /searchParams/, "the effect reads the unvetted parameter");
   assert.match(auth, /const redirect = safeInternalPath\(searchParams\.get\("redirect"\)\)/);
