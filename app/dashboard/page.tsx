@@ -272,10 +272,14 @@ export default function Dashboard() {
     async function loadAll() {
       // Through sharedGetUser, not the client's own getUser: the language
       // provider mounts in the same commit and asks the same question with the
-      // same token, and a Home tap from /pack follows an answer that page
-      // already has. Each direct call was one more GET /auth/v1/user on the
-      // phone's slowest leg. A failed answer is never kept, so the signed-out
-      // and outage branches below see exactly what getUser returned.
+      // same token, so a hard load of /dashboard sends one GET /auth/v1/user
+      // where it sent two. A Home tap from /pack is spared its request only
+      // within SHARED_USER_KEEP_MS (10 s) of the pack page's answer; a student
+      // who studied first gets a fresh check, as before, and that is on
+      // purpose: getUser is the one read that notices a session revoked on
+      // the server, and a kept answer must not hide that for longer. A failed
+      // answer is never kept, so the signed-out and outage branches below see
+      // exactly what getUser returned.
       const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       if (!userData.user) {
