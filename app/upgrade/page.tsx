@@ -25,7 +25,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
 import { isSessionOutage } from "@/lib/supabase-errors";
-import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { useCheckoutPlanRefresh } from "@/app/upgrade/use-checkout-plan";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { track } from "@/lib/pixel-boot";
 import { Icon } from "@/components/Icon";
@@ -126,7 +126,9 @@ export default function UpgradePage() {
   const [billing, setBilling] = useState<Billing>(YEARLY_AVAILABLE ? "yearly" : "monthly");
   // Someone who pays in the checkout tab comes back to this one: the card
   // flips to "your current plan" instead of keeping a live buy button up.
-  usePlanRefresh(userId, plan, setPlan);
+  // Through useCheckoutPlanRefresh, so the hook's own first read — which can
+  // beat this page's — is not taken for the purchase while `plan` is null.
+  useCheckoutPlanRefresh(userId, plan, setPlan);
 
   useEffect(() => {
     let alive = true;

@@ -10,7 +10,7 @@ import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { sharedGetUser } from "@/lib/shared-user";
-import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { useCheckoutPlanRefresh } from "@/app/upgrade/use-checkout-plan";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { matchingPacks } from "@/lib/pack-search";
 import { readStudyPacks, type StudyPack } from "@/lib/study-packs";
@@ -204,7 +204,9 @@ export default function Dashboard() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   // Somebody who pays in the checkout tab and comes back to this one: the
   // nudge goes away, instead of asking a subscriber to subscribe.
-  usePlanRefresh(userId, plan, setPlan);
+  // Through useCheckoutPlanRefresh, so the hook's own first read — which can
+  // beat this page's — is not taken for the purchase while `plan` is null.
+  useCheckoutPlanRefresh(userId, plan, setPlan);
 
   useEffect(() => {
     // This effect ran once per mount until the Retry below gave it a dep, and a

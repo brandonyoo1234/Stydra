@@ -251,7 +251,9 @@ test("every screen that shows a plan is told when it changes", () => {
   for (const file of tsxFiles(join(ROOT, "app")).concat(tsxFiles(join(ROOT, "components")))) {
     const src = readFileSync(file, "utf8");
     if (!/\[\s*plan\s*,\s*setPlan\s*\]\s*=\s*useState/.test(src)) continue;
-    if (!src.includes("usePlanRefresh(")) missing.push(relative(ROOT, file));
+    // useCheckoutPlanRefresh (app/upgrade/use-checkout-plan.ts) is this hook
+    // with an unread plan handed over as Free; tests/checkout-plan-refresh runs it.
+    if (!/\b(usePlanRefresh|useCheckoutPlanRefresh)\(/.test(src)) missing.push(relative(ROOT, file));
   }
   // A ninth screen holding its own plan without this is the whole bug back
   // again, on that screen only, which is exactly how it hid the first time.
