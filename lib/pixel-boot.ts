@@ -478,12 +478,30 @@ export function preHydrationPixelScript(): string {
     "var s=U(v);if(s===null)return false;s=s.toLowerCase();var k='&'+s.replace(/[?#;]/g,'&');",
     "for(var i=0;i<Y.length;i++){if(s.indexOf(Y[i])!==-1||k.indexOf('&'+Y[i].slice(1,-1)+'=')!==-1)return false;}return true;};",
     // Whether the page as it stands right now is one the pixel may speak
-    // from: `track`'s three gates — `pixelMaySee` on the path, lowercased as
+    // from: `track`'s three gates — `pixelMaySee` on the path, read as
     // `redactPath` reads it, and `Q` on the query and fragment and on the
     // referrer — asked of `location` and `document` at the moment of asking.
     // Anything unreadable is a no. For the queue below.
-    "var J=function(){try{var p=(location.pathname||'').toLowerCase();",
-    "for(var i=0;i<Y.length;i++){if(p.indexOf(Y[i])===0)return false;}",
+    //
+    // The path half is `idPrefix` from lib/route-form.ts, transcribed, because
+    // that is what `pixelMaySee` asks: a prefix found as written and
+    // lowercased, or along the route the path passes through when it is split
+    // on its literal separators (a run of `/` or `\`) with each segment's ASCII
+    // escapes decoded once, or when it is decoded once first and then split —
+    // dot segments resolved as they come, the head of the route checked after
+    // every segment. `M` is the one-pass ASCII decode, `O` the walk. The plain
+    // match alone let `/%2Fpack%2F123`, `//pack/123` and `/x/../pack/123` send
+    // a queued view with the id in its `dl`. tests/pixel-boot.test.ts replays
+    // a queued view from every spelling in the redaction's corpus and wants
+    // `pixelMaySee`'s answer.
+    "var M=function(s){return s.replace(/%([0-7][0-9a-f])/gi,function(m,h){return String.fromCharCode(parseInt(h,16));});},",
+    "O=function(g){var d=0,r=[],i,j;for(i=0;i<Y.length;i++){j=Y[i].split('/').length-1;if(j>d)d=j;}",
+    "for(i=0;i<g.length;i++){var s=g[i].toLowerCase(),e=s===''||s==='.'||s==='..';",
+    "if(s==='..')r.pop();else if(!e)r.push(s);if(i>0&&i===g.length-1&&e)r.push('');",
+    "var h='/'+r.slice(0,d).join('/');for(j=0;j<Y.length;j++){if(h.indexOf(Y[j])===0)return true;}}return false;},",
+    "J=function(){try{var p=location.pathname||'',l=p.toLowerCase(),S=/[\\\\/]+/;",
+    "for(var i=0;i<Y.length;i++){if(l.indexOf(Y[i])===0)return false;}",
+    "if(O(p.split(S).map(M))||O(M(p).split(S)))return false;",
     "return Q((location.search||'')+(location.hash||''))&&Q(document.referrer||'');}catch(e){return false;}};",
     // The one place the library is requested, and only once — whichever of
     // `load`, idle, a tap, a conversion or Accept gets here first. `async`

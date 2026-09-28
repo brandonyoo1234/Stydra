@@ -39,6 +39,7 @@ import {
 } from "../lib/pixel-boot";
 import { CAPI_EVENTS, hashEmail, hashId } from "../lib/capi";
 import { CONSENT_COOKIE, FUNNEL_EVENTS, ID_BEARING, redactPath, REGION_COOKIE } from "../lib/funnel";
+import { floorForms, NEAR_MISSES, spellings } from "./route-spellings";
 import { block, src, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -929,6 +930,45 @@ test("a view queued on a clean page still goes when the page is still clean", ()
     assert.deepEqual(sent(replay(moved)), [["trackSingle", TEST_PIXEL, "PageView"]],
       `${spelled(path, at)} lost its view to a move onto a page that names nobody`);
   }
+});
+
+test("the head script's gate on the path and pixelMaySee give one answer for every spelling", () => {
+  // `track` refuses the pixel on a path `pixelMaySee` refuses, and
+  // `pixelMaySee` reads the path through `idPrefix`, the router's way and
+  // decoded as well as as written. The head script's queue asks its own copy
+  // of that rule (`J`) as each queued call leaves, and once held only the
+  // plain lowercase match: a view queued on /try and replayed after the
+  // address became `/%2Fpack%2F123` or `//pack/123` went out with the id in
+  // its `dl`. Here the real script queues its view on a clean /try, the
+  // address moves to each path of the redaction's own corpus, and the view
+  // must leave exactly when `pixelMaySee` would let `track` send from there.
+  const id = "9d1e4c0a-1111-4111-8111-111111111111";
+  const corpus = [
+    ...ID_BEARING.flatMap((prefix) => [...spellings(prefix, id), ...spellings(prefix, "123"), ...floorForms(prefix)]),
+    // The addresses w29's review found going out with an id.
+    "/pack/123%2F..%2F..%2Ftry", "/pack/..%2F123", "/share/abcdef%2F..%2F..%2Fdashboard", "/pack/123/../../try",
+    "/invite/tok%2F..%2F..", "/pack/123%2f%2e%2e%2f%2e%2e", "/quiz/9/..%2F..%2F..", "/pack/26026%5C..%5C..%5Ctry",
+    "/%2Fpack%2F123", "/pack%2F123", "/%2FPACK%2F123", "/pack/123",
+    ...NEAR_MISSES,
+    // The plain forms: every page the pixel reports, and the signed-in ones
+    // it is parked on.
+    ...PIXEL_PAGE_VIEW_PATHS, "/upload", "/dashboard", "/notes", "/upgrade", "/claim", "/onboarding", "/try/",
+  ];
+  let refused = 0;
+  let allowed = 0;
+  for (const path of corpus) {
+    const page = runScript("/try");
+    assert.equal(page.calls.filter(isPageView).length, 1, "/try queued no view, so this read nothing");
+    (page.sandbox.location as Record<string, unknown>).pathname = path;
+    const left = sent(replay(page)).length === 1;
+    assert.equal(left, pixelMaySee(path),
+      `the head script ${left ? "sent" : "held"} a view from ${JSON.stringify(path)}, where pixelMaySee says ${pixelMaySee(path)}`);
+    if (left) allowed++;
+    else refused++;
+  }
+  // Both answers must be exercised, or a gate that always says one thing passes.
+  assert.ok(refused > 400, `only ${refused} paths were refused — the corpus lost its spellings`);
+  assert.ok(allowed > 30, `only ${allowed} paths were allowed — the corpus lost its near misses`);
 });
 
 test("a conversion queued before the library is held to the page it leaves from, too", () => {
