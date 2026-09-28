@@ -9,6 +9,7 @@ import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } f
 import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
+import { sharedGetUser } from "@/lib/shared-user";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { matchingPacks } from "@/lib/pack-search";
@@ -269,7 +270,13 @@ export default function Dashboard() {
     }
 
     async function loadAll() {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Through sharedGetUser, not the client's own getUser: the language
+      // provider mounts in the same commit and asks the same question with the
+      // same token, and a Home tap from /pack follows an answer that page
+      // already has. Each direct call was one more GET /auth/v1/user on the
+      // phone's slowest leg. A failed answer is never kept, so the signed-out
+      // and outage branches below see exactly what getUser returned.
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       if (!userData.user) {
         // Used to return with `loading` still true, so a session read that
