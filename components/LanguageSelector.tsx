@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "@/app/language-provider";
 import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
 import { useDropdownKeys } from "@/lib/use-dropdown-keys";
+import { fpLabel, languageButtonLabel } from "@/lib/i18n/first-paint";
 
 /** A small globe mark — signals "language" without relying on flag emojis. */
 function GlobeIcon() {
@@ -24,9 +25,16 @@ function GlobeIcon() {
 export default function LanguageSelector({
   variant = "compact",
   align = "end",
+  firstPaint = false,
 }: {
   variant?: "compact" | "full";
   align?: "start" | "end";
+  /**
+   * Marks the button's name for the first-paint script, on a page that runs
+   * one (/auth; see lib/i18n/first-paint.ts), so a Sinhala reader's screen
+   * reader does not announce "Language: English" until hydration.
+   */
+  firstPaint?: boolean;
 }) {
   const { locale, setLocale, t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -54,7 +62,8 @@ export default function LanguageSelector({
         // The compact variant is a globe and a caret, so with just the word
         // "Language" here there was nothing to say which language the site was
         // already in — the one thing someone reaching for this control needs.
-        aria-label={`${t("nav.language")}: ${LOCALE_NAMES[locale]}`}
+        aria-label={languageButtonLabel(t("nav.language"), LOCALE_NAMES[locale])}
+        {...(firstPaint ? fpLabel("nav.language") : {})}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}

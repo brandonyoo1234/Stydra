@@ -7,7 +7,9 @@
  * marked elements right after the form is parsed. This pins the pieces that
  * a type check cannot see:
  *
- *  - Every translated word the prerendered form shows is marked, and the
+ *  - Every translated word the prerendered page shows is marked: the form,
+ *    the language button's name, the in-app browser line under the form
+ *    (the page's largest text), and the page's `lang`. And the
  *    table has exactly the marked keys. One render has no provider, so `t()`
  *    answers with its key, and an unmarked word shows up as a key left in the
  *    markup. The other is the English HTML production serves.
@@ -31,9 +33,9 @@ import vm from "node:vm";
 import { parse } from "acorn";
 import { createElement, Suspense, type ComponentType, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { AUTH_FIRST_PAINT_KEYS, FP_FONT_ATTR, authFirstPaintRow, authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable } from "../lib/i18n/first-paint-script";
-import { FP_GLOBAL, FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR, fpPart, fpPlaceholder, fpText } from "../lib/i18n/first-paint";
-import { DEFAULT_LOCALE, LOCALES, loadDictionary, translate, type Locale } from "../lib/i18n";
+import { AUTH_FIRST_PAINT_KEYS, FP_FONT_ATTR, authFirstPaintRow, authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable, authFirstPaintWord } from "../lib/i18n/first-paint-script";
+import { FP_GLOBAL, FP_LABEL_ATTR, FP_LANG_ATTR, FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR, fpLabel, fpLang, fpPart, fpPlaceholder, fpText } from "../lib/i18n/first-paint";
+import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, loadDictionary, translate, type Locale } from "../lib/i18n";
 
 /**
  * The page's HTML. `english` wraps it in the real provider, which renders in
@@ -160,34 +162,36 @@ async function run(lang: string | null, window: Record<string, unknown> = {}): P
 
 const marked = (els: El[], attr: string) => els.filter((e) => e.getAttribute(attr) !== null);
 
+/** What the page shows for `key` in `locale`: the dictionary's string, filled in as the page fills it. */
+const word = (locale: Locale, key: string) => authFirstPaintWord(key, translate(locale, key), locale);
+
 test("every mark names the word its element shows", async () => {
   const els = elements(await html);
   const text = marked(els, FP_TEXT_ATTR);
   assert.ok(text.length >= 10);
-  for (const e of text) assert.equal(e.textContent.trim(), translate(DEFAULT_LOCALE, e.getAttribute(FP_TEXT_ATTR)!), `<${e.tagName.toLowerCase()}> shows another word than its mark`);
-  for (const e of marked(els, FP_PLACEHOLDER_ATTR)) assert.equal(e.getAttribute("placeholder"), translate(DEFAULT_LOCALE, e.getAttribute(FP_PLACEHOLDER_ATTR)!));
+  for (const e of text) assert.equal(e.textContent.trim(), word(DEFAULT_LOCALE, e.getAttribute(FP_TEXT_ATTR)!), `<${e.tagName.toLowerCase()}> shows another word than its mark`);
+  for (const e of marked(els, FP_PLACEHOLDER_ATTR)) assert.equal(e.getAttribute("placeholder"), word(DEFAULT_LOCALE, e.getAttribute(FP_PLACEHOLDER_ATTR)!));
+  const labels = marked(els, FP_LABEL_ATTR);
+  // The language button, the in-app browser line and its dismiss button.
+  assert.equal(labels.length, 3);
+  for (const e of labels) assert.equal(e.getAttribute("aria-label"), word(DEFAULT_LOCALE, e.getAttribute(FP_LABEL_ATTR)!), `<${e.tagName.toLowerCase()}>'s name is another word than its mark`);
+  // The in-app browser line's sentence, with the host filled in, and its button.
+  for (const k of ["growth.webview.short", "growth.webview.copyLink"]) assert.equal(text.filter((e) => e.getAttribute(FP_TEXT_ATTR) === k).length, 1, `${k} is not marked once`);
   const [split] = marked(els, FP_SPLIT_ATTR);
   assert.ok(split, "the terms sentence is not marked");
   assert.ok(split.children.every((c) => c.tagName === "SPAN" || c.tagName === "A"), "the terms sentence is not only spans and links");
   assert.equal(split.children.filter((c) => c.tagName === "A").length, 2);
 });
 
-/** The form, the line under it and the wait line: everything the page draws in the HTML. */
-function formRegion(markup: string): El[] {
-  // The in-app browser line is BrowserHint's own and is not inside these.
-  const start = markup.indexOf('<div data-auth-prepaint="form">');
-  const hint = markup.indexOf("data-webview-prepaint", start);
-  const wait = markup.indexOf('<div data-auth-prepaint="wait">');
-  assert.ok(start >= 0 && hint > start && wait > hint);
-  return elements(markup.slice(start, hint) + "</div>" + markup.slice(wait));
-}
-
-test("every translated word in the prerendered form is marked, and the table has exactly those keys", async () => {
-  const markup = await keysHtml;
-  const region = formRegion(markup);
+test("every translated word in the prerendered page is marked, and the table has exactly those keys", async () => {
+  // The whole page: the language button above the form, the form, and the
+  // in-app browser line under it, which is the largest text on the screen.
+  const region = elements(await keysHtml);
   const keys = new Set<string>();
   const unmarked: string[] = [];
-  const isKey = (s: string) => /^(auth|common|growth)\.[\w.]+$/.test(s.trim());
+  const isKey = (s: string) => /^(auth|common|growth|nav)\.[\w.]+$/.test(s.trim());
+  // A name that starts with a key: the language button's is "nav.language: English".
+  const namesKey = (s: string) => /^(auth|common|growth|nav)\.[\w.]+/.test(s.trim());
   const splitKey = new Map<El, string>();
   for (const e of region) {
     const k = e.getAttribute(FP_SPLIT_ATTR);
@@ -203,14 +207,18 @@ test("every translated word in the prerendered form is marked, and the table has
     if (ph) keys.add(ph);
     const placeholder = e.getAttribute("placeholder");
     if (placeholder && isKey(placeholder) && !ph) unmarked.push(`placeholder ${placeholder}`);
+    const la = e.getAttribute(FP_LABEL_ATTR);
+    if (la) keys.add(la);
+    const name = e.getAttribute("aria-label");
+    if (name && namesKey(name) && !la) unmarked.push(`aria-label ${name}`);
     if (!k && !splitKey.has(e) && isKey(e.text)) unmarked.push(e.text.trim());
     for (const c of e.children) if (c.tagName === "#TEXT" && isKey(c.text) && !k) unmarked.push(c.text.trim());
   }
   assert.deepEqual(unmarked, [], "words the first-paint script cannot reach");
   // With keys for words the terms sentence has no {terms}, so no links: its
   // links' marks come from the English render.
-  for (const e of formRegion(await html)) {
-    const k = e.getAttribute(FP_TEXT_ATTR) ?? e.getAttribute(FP_PLACEHOLDER_ATTR) ?? e.getAttribute(FP_SPLIT_ATTR);
+  for (const e of elements(await html)) {
+    const k = e.getAttribute(FP_TEXT_ATTR) ?? e.getAttribute(FP_PLACEHOLDER_ATTR) ?? e.getAttribute(FP_SPLIT_ATTR) ?? e.getAttribute(FP_LABEL_ATTR);
     if (k) keys.add(k);
   }
   assert.deepEqual([...keys].sort(), [...AUTH_FIRST_PAINT_KEYS].sort());
@@ -229,9 +237,14 @@ test("the script leaves each locale's words, exactly as its dictionary says them
   await Promise.all(LOCALES.map((l) => loadDictionary(l)));
   for (const locale of LOCALES) {
     const els = await run(locale);
-    const expect = (key: string) => translate(locale as Locale, key);
+    const expect = (key: string) => word(locale as Locale, key);
     for (const e of marked(els, FP_TEXT_ATTR)) assert.equal(e.textContent.trim(), expect(e.getAttribute(FP_TEXT_ATTR)!), `${locale}`);
     for (const e of marked(els, FP_PLACEHOLDER_ATTR)) assert.equal(e.getAttribute("placeholder"), expect(e.getAttribute(FP_PLACEHOLDER_ATTR)!), `${locale}`);
+    for (const e of marked(els, FP_LABEL_ATTR)) assert.equal(e.getAttribute("aria-label"), expect(e.getAttribute(FP_LABEL_ATTR)!), `${locale}`);
+    // The page's language, for a screen reader's voice and the fallback font.
+    const langs = marked(els, FP_LANG_ATTR);
+    assert.equal(langs.length, 1);
+    assert.equal(langs[0].getAttribute("lang"), locale === DEFAULT_LOCALE ? null : locale, `${locale}'s page language`);
     const [split] = marked(els, FP_SPLIT_ATTR);
     const sentence = split.children.map((c) => (c.tagName === "A" ? `[${c.textContent}]` : c.textContent)).join("");
     const want = translate(locale as Locale, "auth.agree")
@@ -266,8 +279,8 @@ test("a translation holding markup or a line separator stays inside the script, 
   assert.equal(label.textContent, nasty);
 });
 
-/** What a reader sees and hears of each element: its text, placeholder and label. */
-const shown = (els: El[]) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("placeholder"), e.getAttribute("aria-label")]);
+/** What a reader sees and hears of each element: its text, placeholder, label and language. */
+const shown = (els: El[]) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("placeholder"), e.getAttribute("aria-label"), e.getAttribute("lang")]);
 
 test("a reader whose dictionary never arrives gets the whole page back in English", async () => {
   // A stale deploy's chunk 404s, the provider falls back to English, and
@@ -342,15 +355,31 @@ test("settling puts English text back into React's own text node", () => {
 test("a translation whose links come in another order than English's stays English", () => {
   const english = { auth: { agree: "By signing up you accept our {terms} and {privacy}.", email: "Email" } };
   const at = (row: Array<string | null>, key: string) => row[(AUTH_FIRST_PAINT_KEYS as readonly string[]).indexOf(key)];
-  const flipped = authFirstPaintRow({ auth: { agree: "Mit {privacy} und {terms}.", email: { one: "E-Mail" } } }, english);
+  const flipped = authFirstPaintRow({ auth: { agree: "Mit {privacy} und {terms}.", email: { one: "E-Mail" } } }, english, "de");
   // The links are fixed in English's order: the reader would read "Terms"
   // where their sentence says privacy.
   assert.equal(at(flipped, "auth.agree"), null);
   // Not a plain string, or missing: leave the English.
   assert.equal(at(flipped, "auth.email"), null);
   assert.equal(at(flipped, "auth.password"), null);
-  const same = authFirstPaintRow({ auth: { agree: "Con {terms} y {privacy}." } }, english);
+  const same = authFirstPaintRow({ auth: { agree: "Con {terms} y {privacy}." } }, english, "es");
   assert.equal(at(same, "auth.agree"), "Con {terms} y {privacy}.");
+});
+
+test("a string the page fills in is filled in the table, or stays English", () => {
+  const at = (row: Array<string | null>, key: string) => row[(AUTH_FIRST_PAINT_KEYS as readonly string[]).indexOf(key)];
+  const row = authFirstPaintRow(
+    { nav: { language: "Idioma" }, growth: { webview: { short: "Abre {host} en tu navegador." } } },
+    { growth: { webview: { short: "Open {host} in your browser." } } },
+    "es",
+  );
+  // The language button's name says which language the page is in, in the
+  // same words React renders once the dictionary is there.
+  assert.equal(at(row, "nav.language"), `Idioma: ${LOCALE_NAMES.es}`);
+  assert.match(at(row, "growth.webview.short") ?? "", /^Abre [\w.-]+ en tu navegador\.$/);
+  // A placeholder the page does not fill would be read out as "{name}".
+  const unfilled = authFirstPaintRow({ growth: { webview: { short: "Abre {name} ya." } } }, {}, "es");
+  assert.equal(at(unfilled, "growth.webview.short"), null);
 });
 
 test("the layout puts the script after the page", async () => {
@@ -427,6 +456,14 @@ test("every mark tells React to keep the words it finds", () => {
   assert.equal(fpText("auth.email").suppressHydrationWarning, true);
   assert.equal(fpPlaceholder("auth.email").suppressHydrationWarning, true);
   assert.equal(fpPart().suppressHydrationWarning, true);
+  assert.equal(fpLabel("nav.language").suppressHydrationWarning, true);
+  assert.equal(fpLang().suppressHydrationWarning, true);
+  // The language button and the in-app browser line mark through them too.
+  for (const file of ["components/LanguageSelector.tsx", "components/BrowserHint.tsx"]) {
+    const other = readFileSync(join(__dirname, "..", file), "utf8");
+    assert.doesNotMatch(other, /data-fp/, `${file} writes a mark by hand`);
+    assert.match(other, /fpLabel\(/, `${file} marks no name`);
+  }
   // The page marks through the helpers only, which carry the flag.
   const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
   assert.doesNotMatch(src, /data-fp/);

@@ -32,6 +32,15 @@ export const FP_PLACEHOLDER_ATTR = "data-fp-ph";
  */
 export const FP_SPLIT_ATTR = "data-fp-split";
 
+/** The element's `aria-label` is this key's string. */
+export const FP_LABEL_ATTR = "data-fp-label";
+/**
+ * The element's `lang` is the reader's language. The HTML says `en` from
+ * `<body>` down, so until hydration a Sinhala or Korean form was read aloud,
+ * and its fallback font chosen, as English.
+ */
+export const FP_LANG_ATTR = "data-fp-lang";
+
 /** Where the script leaves its `settle`, on `window`. See `settleFirstPaint`. */
 export const FP_GLOBAL = "__stydraFirstPaint";
 
@@ -58,6 +67,30 @@ export function fpSplit(key: string): Record<string, string> {
 /** Spread onto each `<span>` text part inside an `fpSplit` element. */
 export function fpPart(): { suppressHydrationWarning: true } {
   return { suppressHydrationWarning: true };
+}
+
+/** Spread onto an element whose `aria-label` is `t(key)`. */
+export function fpLabel(key: string): Mark {
+  return { [FP_LABEL_ATTR]: key, suppressHydrationWarning: true };
+}
+
+/**
+ * Spread onto the element whose `lang` the script sets to the reader's. The
+ * element also renders `lang={ready ? locale : undefined}`, so once the
+ * provider knows the page's language React writes that one there, English
+ * included.
+ */
+export function fpLang(): Mark {
+  return { [FP_LANG_ATTR]: "", suppressHydrationWarning: true };
+}
+
+/**
+ * The language button's accessible name. One function for the button and the
+ * script's table, so the name read out at first paint is the one React
+ * renders once the reader's words have loaded.
+ */
+export function languageButtonLabel(word: string, languageName: string): string {
+  return `${word}: ${languageName}`;
 }
 
 /**

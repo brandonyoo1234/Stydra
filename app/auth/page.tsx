@@ -42,7 +42,7 @@ import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
 import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
 import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
-import { fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
+import { fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -137,8 +137,18 @@ function AuthChrome({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (ready) settleFirstPaint(locale);
   }, [ready, locale]);
+  // `lang` here rather than on <main>: it covers the language button's name as
+  // well as the form and the line under it. The HTML says `en` from <body>
+  // down until the provider is ready, so the first-paint script sets the
+  // reader's language here (fpLang), and React writes the page's once it
+  // knows it.
   return (
-    <div className="min-h-screen font-sans relative" style={{ background: "var(--bg)", color: "var(--text)" }}>
+    <div
+      className="min-h-screen font-sans relative"
+      style={{ background: "var(--bg)", color: "var(--text)" }}
+      lang={ready ? locale : undefined}
+      {...fpLang()}
+    >
       <nav className="relative mx-auto flex max-w-md items-center justify-between px-6 py-6">
         {/* The mark is 40px, so the link is too. `.tap` makes it 52.
             Not prefetched: it is in view from the first paint, and a Link in
@@ -150,7 +160,7 @@ function AuthChrome({ children }: { children: React.ReactNode }) {
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight font-display">Stydra</span>
         </Link>
-        <LanguageSelector />
+        <LanguageSelector firstPaint />
       </nav>
 
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-md px-6 pb-24">

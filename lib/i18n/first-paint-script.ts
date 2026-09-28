@@ -1,4 +1,5 @@
-import { DEFAULT_LOCALE, LOCALES, type Locale } from "./config";
+import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, type Locale } from "./config";
+import { SITE_ORIGIN } from "../public-pages";
 import type { Dictionary } from "./index";
 import de from "./dictionaries/de";
 import en from "./dictionaries/en";
@@ -10,7 +11,16 @@ import ko from "./dictionaries/ko";
 import pt from "./dictionaries/pt";
 import si from "./dictionaries/si";
 import zh from "./dictionaries/zh";
-import { FP_GLOBAL, FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR } from "./first-paint";
+import {
+  FP_GLOBAL,
+  FP_LABEL_ATTR,
+  FP_LANG_ATTR,
+  FP_PLACEHOLDER_ATTR,
+  FP_SPLIT_ATTR,
+  FP_SPLIT_PATTERN,
+  FP_TEXT_ATTR,
+  languageButtonLabel,
+} from "./first-paint";
 
 /**
  * The script that writes the reader's language into /auth's prerendered form
@@ -36,6 +46,11 @@ const DICTIONARIES: Record<Locale, Dictionary> = { en, es, fr, pt, de, hi, zh, j
  *
  * It costs bytes for every reader, English included: each key's string in
  * nine languages.
+ *
+ * The last five are outside the form: the language button's name, and the
+ * line under the form for a reader in an app's browser. That line is the
+ * largest text on the first screen, so it was the page's LCP, in English for
+ * every reader until hydration.
  */
 export const AUTH_FIRST_PAINT_KEYS = [
   "auth.createAccount",
@@ -53,7 +68,35 @@ export const AUTH_FIRST_PAINT_KEYS = [
   "auth.privacyPolicy",
   "auth.haveAccount",
   "common.loading",
+  "nav.language",
+  "growth.webview.heading",
+  "growth.webview.short",
+  "growth.webview.copyLink",
+  "common.dismiss",
 ] as const;
+
+type Key = (typeof AUTH_FIRST_PAINT_KEYS)[number];
+
+/** The host the in-app browser line names, as components/BrowserHint.tsx fills it. */
+const SITE_HOST = new URL(SITE_ORIGIN).host;
+
+/**
+ * Keys whose element shows more than the dictionary's string: the page fills
+ * it in, so the table holds it filled in the same way.
+ */
+const FORMAT: Partial<Record<Key, (value: string, locale: Locale) => string>> = {
+  "growth.webview.short": (value) => value.replace(/\{host\}/g, SITE_HOST),
+  "nav.language": (value, locale) => languageButtonLabel(value, LOCALE_NAMES[locale]),
+};
+
+/**
+ * What the page shows for `key` in `locale`, given the dictionary's `value`.
+ * The same thing the table holds, so tests can hold the page to it.
+ */
+export function authFirstPaintWord(key: string, value: string, locale: Locale): string {
+  const format = FORMAT[key as Key];
+  return format ? format(value, locale) : value;
+}
 
 /** Reads a key from one dictionary, and nothing else. No English fallback. */
 function lookup(dictionary: unknown, key: string): unknown {
@@ -76,14 +119,18 @@ function placeholderOrder(s: string): string {
  *  - a split sentence's placeholders are in a different order from English's.
  *    The links are fixed in the English order, so it would put the wrong link
  *    text in the reader's order.
+ *  - a string the page fills in still has a `{placeholder}` after filling:
+ *    the translation names one the page does not send.
  */
-export function authFirstPaintRow(dictionary: unknown, english: unknown): Array<string | null> {
+export function authFirstPaintRow(dictionary: unknown, english: unknown, locale: Locale): Array<string | null> {
   return AUTH_FIRST_PAINT_KEYS.map((key) => {
     const value = lookup(dictionary, key);
     if (typeof value !== "string") return null;
     const source = lookup(english, key);
     if (typeof source === "string" && placeholderOrder(value) !== placeholderOrder(source)) return null;
-    return value;
+    if (!FORMAT[key]) return value;
+    const word = authFirstPaintWord(key, value, locale);
+    return /\{\w+\}/.test(word) ? null : word;
   });
 }
 
@@ -92,7 +139,7 @@ export function authFirstPaintTable(): Record<string, Array<string | null>> {
   const table: Record<string, Array<string | null>> = {};
   for (const locale of LOCALES) {
     if (locale === DEFAULT_LOCALE) continue;
-    table[locale] = authFirstPaintRow(DICTIONARIES[locale], DICTIONARIES[DEFAULT_LOCALE]);
+    table[locale] = authFirstPaintRow(DICTIONARIES[locale], DICTIONARIES[DEFAULT_LOCALE], locale);
   }
   return table;
 }
@@ -159,6 +206,8 @@ export function authFirstPaintScript(table: Record<string, Array<string | null>>
   const K = inlineJson(AUTH_FIRST_PAINT_KEYS);
   const t = JSON.stringify(FP_TEXT_ATTR);
   const ph = JSON.stringify(FP_PLACEHOLDER_ATTR);
+  const la = JSON.stringify(FP_LABEL_ATTR);
+  const lg = JSON.stringify(FP_LANG_ATTR);
   const sp = JSON.stringify(FP_SPLIT_ATTR);
   const fa = JSON.stringify(FP_FONT_ATTR);
   const G = JSON.stringify(FP_GLOBAL);
@@ -187,6 +236,10 @@ export function authFirstPaintScript(table: Record<string, Array<string | null>>
     `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${t})];if(typeof v==="string")put(e,null,v);}`,
     `n=d.querySelectorAll("["+${ph}+"]");`,
     `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${ph})];if(typeof v==="string")put(e,"placeholder",v);}`,
+    `n=d.querySelectorAll("["+${la}+"]");`,
+    `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${la})];if(typeof v==="string")put(e,"aria-label",v);}`,
+    `n=d.querySelectorAll("["+${lg}+"]");`,
+    "for(i=0;i<n.length;i++)put(n[i],\"lang\",g);",
     `n=d.querySelectorAll("["+${sp}+"]");`,
     `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${sp})];if(typeof v!=="string")continue;`,
     `p=v.split(${cut});s=[];c=e.children;`,

@@ -15,6 +15,7 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { urlWithLangParam } from "@/lib/i18n/config";
 import { HINT_PREPAINT_ATTR, HINT_PREPAINT_CSS } from "@/lib/webview-prepaint";
+import { fpLabel, fpText } from "@/lib/i18n/first-paint";
 import { loadAuthHeaders } from "@/lib/supabase-lazy";
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
@@ -231,6 +232,11 @@ export function BrowserHint({
     : t(returning ? "growth.webview.returnBody"
       : detailed ? "growth.webview.body"
       : "growth.webview.short", { host: SITE_HOST });
+  // The prerendered line under /auth's form, marked for the first-paint
+  // script (lib/i18n/first-paint.ts): it is the largest text on that screen,
+  // and it was English for every reader until hydration. Only while `early`,
+  // which is only the HTML.
+  const fp = early && variant === "line";
   const copyLabel = copied === "ok"
     ? t("pack.copied")
     : copied === "failed"
@@ -307,6 +313,7 @@ export function BrowserHint({
       className={embedded ? "mt-3 pt-3" : `panel mx-auto ${detailed ? "mb-4" : "mt-8"} max-w-3xl px-4 py-3`}
       style={embedded ? { borderTop: `1px solid ${S.border}` } : undefined}
       {...(early ? { [HINT_PREPAINT_ATTR]: "" } : {})}
+      {...(fp ? fpLabel("growth.webview.heading") : {})}
     >
       {/* Inside the strip, so the rule that hides it can't be missing
           wherever it is drawn, and leaves with the mark. */}
@@ -379,7 +386,11 @@ export function BrowserHint({
                   {heading}
                 </p>
               )}
-              <p className={`${detailed ? "mt-1" : ""} text-sm leading-snug`} style={{ color: S.prose }}>
+              <p
+                className={`${detailed ? "mt-1" : ""} text-sm leading-snug`}
+                style={{ color: S.prose }}
+                {...(fp ? fpText("growth.webview.short") : {})}
+              >
                 {body}
               </p>
               {/* The easy route first — each of these webviews has a menu item
@@ -404,6 +415,7 @@ export function BrowserHint({
             <button
               onClick={dismiss}
               aria-label={t("common.dismiss")}
+              {...(fp ? fpLabel("common.dismiss") : {})}
               className="relative tap tap-tall btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
             >
               <Icon name="x" size={16} weight={2} />
@@ -425,6 +437,7 @@ export function BrowserHint({
           <button
             onClick={() => void copyLink()}
             className="btn-glow mt-3 min-h-11 w-full sm:w-auto px-3 py-1.5 text-xs"
+            {...(fp ? fpText("growth.webview.copyLink") : {})}
           >
             {copyLabel}
           </button>
