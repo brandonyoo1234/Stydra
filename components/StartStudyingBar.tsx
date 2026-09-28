@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { S } from "@/lib/theme-tokens";
 import { bottomReserved } from "@/lib/bottom-reserve";
-import { barHides, isStuck, isTyping, navCovers } from "@/lib/study-bar";
+import { barLook } from "@/lib/study-bar";
 
 /**
  * "Start studying", on the screen wherever the student has scrolled once the
@@ -29,14 +29,16 @@ export function StartStudyingBar({ href, label, twin }: { href: string; label: s
       const el = bar.current;
       const end = foot.current;
       if (!el || !end) return;
-      const box = el.getBoundingClientRect();
-      const stuck = isStuck(box.top, end.getBoundingClientRect().top - box.height);
-      const t = twin.current?.getBoundingClientRect();
-      const twinOnScreen = !!t && t.height > 0 && t.bottom > 0 && t.top < box.top;
-      const hidden = barHides({ stuck, twinOnScreen, typing: isTyping(document.activeElement as HTMLElement | null) });
       const nav = document.querySelector<HTMLElement>("nav.bottom-nav");
-      const below = navCovers(nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : null, window.innerHeight)
-        + bottomReserved();
+      const { stuck, hidden, below } = barLook({
+        bar: el.getBoundingClientRect(),
+        foot: end.getBoundingClientRect(),
+        twin: twin.current?.getBoundingClientRect() ?? null,
+        nav: nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null,
+        viewport: window.innerHeight,
+        reserve: bottomReserved(),
+        focused: document.activeElement as HTMLElement | null,
+      });
       setLook((was) => (was.stuck === stuck && was.hidden === hidden && was.below === below ? was : { stuck, hidden, below }));
     };
     // Focus leaving a field lands on <body> only after the event.

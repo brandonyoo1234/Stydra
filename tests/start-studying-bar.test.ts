@@ -11,7 +11,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { barHides, isStuck, isTyping, navCovers } from "../lib/study-bar";
+import { barHides, barLook, isStuck, isTyping, navCovers, type BarScene } from "../lib/study-bar";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -61,6 +61,67 @@ test("it rides above the tab bar and the consent strip, by what they measure", (
   assert.equal(navCovers(900, 844), 0, "a tab bar below the screen covers nothing");
 });
 
+// ── Everything the bar decides, from what it measures ─────────────────────
+
+/** Arm A at 390×844, en, measured mid-pack after the save: the bar riding the tab bar. */
+function scene(over: Partial<BarScene> = {}): BarScene {
+  return {
+    bar: { top: 709, bottom: 779, height: 70 },
+    foot: { top: 5379, bottom: 5379, height: 0 },
+    twin: { top: -7284, bottom: -7244, height: 40 },
+    nav: { top: 779, bottom: 844, height: 65 },
+    viewport: 844,
+    reserve: 0,
+    focused: { tagName: "BODY" },
+    ...over,
+  };
+}
+
+test("mid-pack after the save, with the ready banner screens above, Start studying is on the screen", () => {
+  const look = barLook(scene());
+  assert.equal(look.stuck, true, "the bar is not riding the screen");
+  assert.equal(look.hidden, false, "the bar hid for a twin seven thousand pixels above the screen");
+});
+
+test("it steps aside only for a twin the student can see above it", () => {
+  // The ready banner's button on the screen, above the bar: one of the two.
+  assert.equal(barLook(scene({ twin: { top: 200, bottom: 240, height: 40 } })).hidden, true);
+  // Cut by the top of the screen, still seen.
+  assert.equal(barLook(scene({ twin: { top: -20, bottom: 20, height: 40 } })).hidden, true);
+  // Gone off the top by a pixel: not seen.
+  assert.equal(barLook(scene({ twin: { top: -40, bottom: 0, height: 40 } })).hidden, false);
+  // Under the bar or below the screen, where the bar would be the one seen.
+  assert.equal(barLook(scene({ twin: { top: 720, bottom: 760, height: 40 } })).hidden, false);
+  assert.equal(barLook(scene({ twin: { top: 1200, bottom: 1240, height: 40 } })).hidden, false);
+  // No twin, or one not drawn.
+  assert.equal(barLook(scene({ twin: null })).hidden, false);
+  assert.equal(barLook(scene({ twin: { top: 200, bottom: 200, height: 0 } })).hidden, false);
+});
+
+test("a field with focus takes it off the screen while it rides, and only then", () => {
+  assert.equal(barLook(scene({ focused: { tagName: "TEXTAREA" } })).hidden, true);
+  assert.equal(barLook(scene({ focused: { tagName: "BUTTON" } })).hidden, false);
+  assert.equal(barLook(scene({ focused: null })).hidden, false);
+});
+
+test("it rides above the tab bar and the reserve the fixed bars hold, by what they measure", () => {
+  assert.equal(barLook(scene()).below, 65, "the bar rides under the tab bar");
+  assert.equal(barLook(scene({ reserve: 48 })).below, 113, "the bar rides under the consent strip");
+  assert.equal(barLook(scene({ nav: null, reserve: 48 })).below, 48);
+  assert.equal(barLook(scene({ nav: null })).below, 0);
+  // 320×568, the tab bar measured the same 65 px.
+  assert.equal(barLook(scene({ viewport: 568, nav: { top: 503, bottom: 568, height: 65 } })).below, 65);
+});
+
+test("at the foot of the page it sits under the last card, whatever else is true", () => {
+  const foot = { bar: { top: 637, bottom: 707, height: 70 }, foot: { top: 707, bottom: 707, height: 0 } };
+  for (const over of [{}, { twin: { top: 200, bottom: 240, height: 40 } }, { focused: { tagName: "TEXTAREA" } }]) {
+    const look = barLook(scene({ ...foot, ...over }));
+    assert.equal(look.stuck, false);
+    assert.equal(look.hidden, false);
+  }
+});
+
 // ── The component and the page ─────────────────────────────────────────────
 
 const BAR = withoutComments(src("components/StartStudyingBar.tsx"));
@@ -69,10 +130,23 @@ const PAGE = withoutComments(src("app/upload/page.tsx"));
 test("the bar is sticky to the bottom, above what is fixed there, and hides only by the rule", () => {
   assert.match(BAR, /className="sticky [^"]*"/, "the bar no longer rides the screen");
   assert.match(BAR, /bottom: `\$\{look\.below\}px`/);
-  // Above the consent strip too, by the reserve the strip holds.
-  assert.match(BAR, /\+ bottomReserved\(\);/);
   assert.match(BAR, /visibility: look\.hidden \? "hidden" : undefined/);
-  assert.match(BAR, /const hidden = barHides\(\{ stuck, twinOnScreen, typing: isTyping\(document\.activeElement as HTMLElement \| null\) \}\);/);
+  // What it decides is barLook's, above; what it hands barLook is the real thing.
+  const gather = /const \{ stuck, hidden, below \} = barLook\(\{([\s\S]*?)\}\);/.exec(BAR);
+  assert.ok(gather, "the bar decides something outside barLook");
+  for (const line of [
+    "bar: el.getBoundingClientRect(),",
+    "foot: end.getBoundingClientRect(),",
+    "twin: twin.current?.getBoundingClientRect() ?? null,",
+    'nav: nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null,',
+    "viewport: window.innerHeight,",
+    "reserve: bottomReserved(),",
+    "focused: document.activeElement as HTMLElement | null,",
+  ]) {
+    assert.ok(gather[1].includes(line), `the bar no longer measures ${line}`);
+  }
+  assert.match(BAR, /const nav = document\.querySelector<HTMLElement>\("nav\.bottom-nav"\);/);
+  assert.match(BAR, /setLook\(\(was\) => \(was\.stuck === stuck && was\.hidden === hidden && was\.below === below \? was : \{ stuck, hidden, below \}\)\);/);
   // Measured before paint, and again when the screen, keyboard or focus changes.
   assert.match(BAR, /useLayoutEffect\(/);
   for (const on of [/window\.addEventListener\("scroll", update/, /window\.visualViewport\?\.addEventListener\("resize", update\)/, /document\.addEventListener\("focusin", update\)/, /document\.addEventListener\("focusout", later\)/]) {

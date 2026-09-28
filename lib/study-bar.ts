@@ -62,3 +62,42 @@ export function navCovers(navTop: number | null, viewport: number): number {
   if (navTop === null || !Number.isFinite(navTop)) return 0;
   return Math.max(0, Math.round(viewport - navTop));
 }
+
+export type Rect = { top: number; bottom: number; height: number };
+
+/** What the bar measures, each time the screen, the keyboard or the focus changes. */
+export type BarScene = {
+  /** The bar itself, where it is drawn now. */
+  bar: Rect;
+  /** The marker right after the bar: where the bar's bottom would be in the page. */
+  foot: Rect;
+  /** The ready banner's own Start studying, if it is in the page. */
+  twin: Rect | null;
+  /** The tab bar, if one is showing. */
+  nav: Rect | null;
+  /** The viewport's height. */
+  viewport: number;
+  /** Pixels the fixed bars hold at the foot of the page (lib/bottom-reserve.ts). */
+  reserve: number;
+  /** The focused element. */
+  focused: Parameters<typeof isTyping>[0];
+};
+
+export type BarLook = { stuck: boolean; hidden: boolean; below: number };
+
+/**
+ * All of the bar's decisions from one set of measurements, so each of them is
+ * tested with numbers rather than trusted to the component: riding or not,
+ * hidden or not, and how far above the screen's foot it rides.
+ *
+ * The twin counts as on the screen only when some of it is between the top of
+ * the screen and the bar's own top — the bar covers anything below that.
+ */
+export function barLook(s: BarScene): BarLook {
+  const stuck = isStuck(s.bar.top, s.foot.top - s.bar.height);
+  const t = s.twin;
+  const twinOnScreen = !!t && t.height > 0 && t.bottom > 0 && t.top < s.bar.top;
+  const hidden = barHides({ stuck, twinOnScreen, typing: isTyping(s.focused) });
+  const below = navCovers(s.nav ? s.nav.top : null, s.viewport) + s.reserve;
+  return { stuck, hidden, below };
+}
