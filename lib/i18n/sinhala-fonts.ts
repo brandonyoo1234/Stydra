@@ -38,6 +38,13 @@
 export const SINHALA_SYSTEM_FAMILY = "Sinhala Sangam MN";
 
 /**
+ * The system face's two files, as local() matches them: full name first, then
+ * the PostScript name, which is what local() matches on some platforms.
+ */
+export const SINHALA_SYSTEM_REGULAR = [SINHALA_SYSTEM_FAMILY, "SinhalaSangamMN"];
+export const SINHALA_SYSTEM_BOLD = [`${SINHALA_SYSTEM_FAMILY} Bold`, "SinhalaSangamMN-Bold"];
+
+/**
  * The family the landing page names, so that it can pick the bold face the
  * way the OS lookup did.
  *
@@ -103,11 +110,72 @@ export function sinhalaLandingFontCss(): string {
   const reader = `html${OWN_STACK_LANGS.map((l) => `:not([data-lang="${l}"])`).join("")}`;
   const scope = `${reader} [${SINHALA_FALLBACK_ATTR}]`;
   return [
-    // Full name first, then the PostScript name, which is what local() matches
-    // on some platforms.
-    face(`100 ${SINHALA_BOLD_FROM - 1}`, [SINHALA_SYSTEM_FAMILY, "SinhalaSangamMN"]),
-    face(`${SINHALA_BOLD_FROM} 900`, [`${SINHALA_SYSTEM_FAMILY} Bold`, "SinhalaSangamMN-Bold"]),
+    face(`100 ${SINHALA_BOLD_FROM - 1}`, SINHALA_SYSTEM_REGULAR),
+    face(`${SINHALA_BOLD_FROM} 900`, SINHALA_SYSTEM_BOLD),
     `${scope}{font-family:${LANDING_BODY_STACK}}`,
     `${scope} .font-display{font-family:${LANDING_DISPLAY_STACK}}`,
   ].join("\n");
+}
+
+/**
+ * What a Sinhala reader's text is drawn in until Noto Sans Sinhala arrives:
+ * the system face, resized to take the room Noto will.
+ *
+ * Noto's Sinhala is about 40% wider than the system face's at the same font
+ * size. With the plain system name as the fallback, every paragraph on /si
+ * rewrapped onto more lines when the 130 KB Noto file landed, 10 to 12 seconds
+ * into a Slow 4G load, and pushed everything under it down the page: a single
+ * layout shift of 0.14 on a 375 px screen, far past the 0.1 "good" line.
+ * With this face the median over six paired Slow 4G loads fell to 0.009
+ * (0.117 to 0.017 at 390 px over ten).
+ *
+ * next/font's own answer to this is a metric-adjusted fallback, but only over
+ * Arial or Times New Roman, neither of which has Sinhala, and it drops it when
+ * a `fallback` is named. So app/layout.tsx names this family instead, and
+ * globals.css defines it: the same system files the fallback always used, with
+ * size-adjust set so a line of Sinhala takes the width it will take in Noto,
+ * and the ascent and descent set to Noto's so line boxes keep their height.
+ */
+export const SINHALA_FALLBACK_FAMILY = "Stydra Sinhala Fallback";
+
+/**
+ * Noto Sans Sinhala's vertical metrics, as next/font's own table gives them
+ * (next/dist/server/capsize-font-metrics.json, `notoSansSinhala`; the test
+ * reads that file).
+ */
+export const NOTO_SINHALA_METRICS = { ascent: 1011, descent: -293, lineGap: 0, unitsPerEm: 1000 } as const;
+
+/**
+ * How much wider /si's Sinhala text is in Noto than in the system face, per
+ * weight range. Measured 2026-09-28 in Chrome on macOS with canvas
+ * measureText over every Sinhala run in the prerendered /si page (5,558
+ * characters, shaped): Noto at 400, 500, 600 and 700 against the system face
+ * each range is drawn with, the regular file below SINHALA_BOLD_FROM and the
+ * bold one from it. next/font's table has no Sinhala average (its xWidthAvg is
+ * Latin), so the width had to be measured on the script itself.
+ */
+export const SINHALA_FALLBACK_SCALE: readonly { weights: [number, number]; scale: number }[] = [
+  { weights: [100, SINHALA_BOLD_FROM - 1], scale: 335109.94 / 239649.97 },
+  { weights: [SINHALA_BOLD_FROM, 599], scale: 338793.59 / 240293.22 },
+  { weights: [600, 699], scale: 342887.13 / 240293.22 },
+  { weights: [700, 900], scale: 347594.59 / 240293.22 },
+];
+
+/**
+ * The @font-face rules for SINHALA_FALLBACK_FAMILY, one per line. globals.css
+ * carries them verbatim; tests/sinhala-fonts.test.ts holds the two together.
+ * The overrides are divided by the scale because size-adjust scales them too.
+ */
+export function sinhalaFallbackFaceCss(): string {
+  const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
+  const { ascent, descent, lineGap, unitsPerEm } = NOTO_SINHALA_METRICS;
+  return SINHALA_FALLBACK_SCALE.map(({ weights: [lo, hi], scale }) => {
+    const src = lo < SINHALA_BOLD_FROM ? SINHALA_SYSTEM_REGULAR : SINHALA_SYSTEM_BOLD;
+    return (
+      `@font-face { font-family: "${SINHALA_FALLBACK_FAMILY}"; src: ${src.map((n) => `local("${n}")`).join(", ")}; ` +
+      `font-weight: ${lo} ${hi}; size-adjust: ${pct(scale)}; ` +
+      `ascent-override: ${pct(ascent / unitsPerEm / scale)}; descent-override: ${pct(-descent / unitsPerEm / scale)}; ` +
+      `line-gap-override: ${pct(lineGap / unitsPerEm / scale)}; unicode-range: ${SINHALA_UNICODE_RANGE}; }`
+    );
+  }).join("\n");
 }

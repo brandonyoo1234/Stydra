@@ -62,9 +62,13 @@ const notoSinhala = Noto_Sans_Sinhala({
   // With `swap`, the first layout happens before Noto arrives. Without a named
   // fallback, every Sinhala run then asks the OS for a font. That lookup cost
   // /si about 650 ms of first layout at 4x CPU. This is the face the lookup
-  // returned on Apple platforms. See lib/i18n/sinhala-fonts.ts, whose test
-  // holds this literal to SINHALA_SYSTEM_FAMILY. next/font needs the literal.
-  fallback: ["Sinhala Sangam MN"],
+  // returned on Apple platforms. The first name is that face resized to Noto's
+  // width (globals.css), so the page does not rewrap when Noto lands; the
+  // second is the plain face, for a browser whose local() does not find the
+  // system files by the names the first one gives. See
+  // lib/i18n/sinhala-fonts.ts, whose test holds these literals to
+  // SINHALA_FALLBACK_FAMILY and SINHALA_SYSTEM_FAMILY. next/font needs literals.
+  fallback: ["Stydra Sinhala Fallback", "Sinhala Sangam MN"],
 });
 
 const notoDevanagari = Noto_Sans_Devanagari({
