@@ -98,6 +98,19 @@ test("it steps aside only for a twin the student can see above it", () => {
   assert.equal(barLook(scene({ twin: { top: 200, bottom: 200, height: 0 } })).hidden, false);
 });
 
+test("a sliver of the twin is not the twin: the bar stays until half of it can be seen", () => {
+  // One pixel left under the top of the screen.
+  assert.equal(barLook(scene({ twin: { top: -39, bottom: 1, height: 40 } })).hidden, false, "a 1 px sliver at the top hid the bar");
+  // One pixel peeking over the bar's top edge (the bar's top is 709).
+  assert.equal(barLook(scene({ twin: { top: 708, bottom: 748, height: 40 } })).hidden, false, "a 1 px sliver above the bar hid it");
+  // Just short of half, at either edge: still the bar.
+  assert.equal(barLook(scene({ twin: { top: -21, bottom: 19, height: 40 } })).hidden, false);
+  assert.equal(barLook(scene({ twin: { top: 690, bottom: 730, height: 40 } })).hidden, false);
+  // Half, at either edge: the twin is the one seen.
+  assert.equal(barLook(scene({ twin: { top: -20, bottom: 20, height: 40 } })).hidden, true);
+  assert.equal(barLook(scene({ twin: { top: 689, bottom: 729, height: 40 } })).hidden, true);
+});
+
 test("a field with focus takes it off the screen while it rides, and only then", () => {
   assert.equal(barLook(scene({ focused: { tagName: "TEXTAREA" } })).hidden, true);
   assert.equal(barLook(scene({ focused: { tagName: "BUTTON" } })).hidden, false);

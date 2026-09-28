@@ -90,13 +90,20 @@ export type BarLook = { stuck: boolean; hidden: boolean; below: number };
  * tested with numbers rather than trusted to the component: riding or not,
  * hidden or not, and how far above the screen's foot it rides.
  *
- * The twin counts as on the screen only when some of it is between the top of
- * the screen and the bar's own top — the bar covers anything below that.
+ * The twin counts as on the screen only when enough of it is between the top of
+ * the screen and the bar's own top — the bar covers anything below that — to
+ * be read and pressed: `TWIN_SEEN` of its height. "Any of it" used to be the
+ * rule, and a one-pixel sliver of the banner's button under the status bar, or
+ * peeking over the bar's top edge, hid the only Start studying anyone could
+ * actually see.
  */
+export const TWIN_SEEN = 0.5;
+
 export function barLook(s: BarScene): BarLook {
   const stuck = isStuck(s.bar.top, s.foot.top - s.bar.height);
   const t = s.twin;
-  const twinOnScreen = !!t && t.height > 0 && t.bottom > 0 && t.top < s.bar.top;
+  const seen = t ? Math.min(t.bottom, s.bar.top) - Math.max(t.top, 0) : 0;
+  const twinOnScreen = !!t && t.height > 0 && seen >= t.height * TWIN_SEEN;
   const hidden = barHides({ stuck, twinOnScreen, typing: isTyping(s.focused) });
   const below = navCovers(s.nav ? s.nav.top : null, s.viewport) + s.reserve;
   return { stuck, hidden, below };
