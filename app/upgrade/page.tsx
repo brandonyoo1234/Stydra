@@ -20,7 +20,8 @@ import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { CheckoutLink, CopyCheckoutLink } from "@/components/CheckoutLink";
 import { CopyEmail } from "@/components/CopyEmail";
-import { SUPPORT_EMAIL, TRUST_LINK } from "./tap-sizes";
+import { SUPPORT_EMAIL } from "./tap-sizes";
+import { TrustLine } from "./trust-line";
 import LoadFailed from "@/components/LoadFailed";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -392,15 +393,11 @@ export default function UpgradePage() {
   // whichever way the store is set — "calculated at checkout" says where the
   // final number appears without claiming which direction it moves.
   // TRUST_LINK and SUPPORT_EMAIL (./tap-sizes) make these three links 44px
-  // tall to a thumb without moving a word.
-  const trustLine = t("upgrade.paymentTrust").split(/(\{terms\}|\{privacy\})/).map((part, i) =>
-    part === "{terms}" ? (
-      <Link key={i} href="/terms" className={TRUST_LINK} style={{ color: S.muted }}>{t("auth.termsOfService")}</Link>
-    ) : part === "{privacy}" ? (
-      <Link key={i} href="/privacy" className={TRUST_LINK} style={{ color: S.muted }}>{t("auth.privacyPolicy")}</Link>
-    ) : (
-      <span key={i}>{part}</span>
-    ),
+  // tall to a thumb without moving a word; ./trust-line keeps each link's words
+  // answering for that link where the sentence wraps Terms over Privacy.
+  const trustLine = (
+    <TrustLine parts={t("upgrade.paymentTrust").split(/(\{terms\}|\{privacy\})/)}
+      terms={t("auth.termsOfService")} privacy={t("auth.privacyPolicy")} color={S.muted} />
   );
 
   // The two answers that belong directly under a buy button: what happens if
