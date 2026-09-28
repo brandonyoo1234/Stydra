@@ -17,7 +17,16 @@
  * The fix is `content-visibility: auto` on that line: the browser skips its
  * layout until it nears the screen, so the file is fetched then, not with the
  * first paint. `contain-intrinsic-block-size` keeps its box while skipped so
- * nothing moves when it is drawn. This test reads the page's JSX and fails
+ * nothing moves when it is drawn.
+ *
+ * And the element must leave its glyphs room. `content-visibility: auto`
+ * brings paint containment, which clips everything the element draws to its
+ * padding box, and the ∫ rises above its 20 px line: w31's first version cut
+ * its top curl off (the reviewer's pixel diff: rows 45–49 of the card at
+ * 390 px wide, the curl on main, background on the branch). So the element
+ * carries padding for its ink and takes the same amount back with a negative
+ * margin, which leaves its footprint exactly where it was: the w31 fix's
+ * card crops at 390 px are byte-identical to main's. This test reads the page's JSX and fails
  * when a text in the latin-ext range is rendered outside such an element, and
  * when an English string the page shows carries one (a dictionary string has
  * no element of its own to defer, so it would fetch the file on every load).
@@ -111,7 +120,42 @@ test("every latin-ext text on / waits for its screen, and keeps its box while it
       /^"auto \d/,
       `${FILE}:${line}: a skipped element with no intrinsic size is 0 px tall, and the page jumps when it is drawn`,
     );
+    assertInkRoom(s, `${FILE}:${line}`);
   }
+});
+
+/**
+ * Padding for the glyphs to draw into, on every side, taken back by an equal
+ * negative margin. Any other longhand beside the pair could undo either half,
+ * so there may be none.
+ */
+function assertInkRoom(s: Record<string, string>, where: string) {
+  const pad = /^"(\d*\.?\d+)rem"$/.exec(s.padding ?? "");
+  assert.ok(
+    pad && Number(pad[1]) >= 0.25,
+    `${where}: content-visibility: auto clips paint to the padding box, and a glyph taller than its line ` +
+      "(the ∫) loses its top — give the element padding: \"0.5rem\" for its ink",
+  );
+  assert.equal(
+    s.margin,
+    `"-${pad[1]}rem"`,
+    `${where}: the ink padding must be taken back by an equal negative margin, or the line's footprint grows and everything below it moves`,
+  );
+  const stray = Object.keys(s).filter((k) => /^(padding|margin)./.test(k));
+  assert.deepEqual(stray, [], `${where}: a longhand beside the padding/margin pair changes one side of it`);
+}
+
+test("the ink-room rule refuses a deferred line that would clip or move", () => {
+  const ok = { contentVisibility: '"auto"', containIntrinsicBlockSize: '"auto 1.25rem"', padding: '"0.5rem"', margin: '"-0.5rem"' };
+  assert.doesNotThrow(() => assertInkRoom(ok, "ok"));
+  // w31's first version: no room, so the ∫ was clipped at the line box.
+  const bare = Object.fromEntries(Object.entries(ok).filter(([k]) => k !== "padding" && k !== "margin"));
+  assert.throws(() => assertInkRoom(bare, "bare"), /clips paint/);
+  // Room, but the line's footprint grows by it.
+  assert.throws(() => assertInkRoom({ ...ok, margin: '"0"' }, "grows"), /equal negative margin/);
+  assert.throws(() => assertInkRoom({ ...ok, margin: '"-0.25rem"' }, "uneven"), /equal negative margin/);
+  // A longhand that puts one side back.
+  assert.throws(() => assertInkRoom({ ...ok, marginBottom: "0" }, "side"), /longhand/);
 });
 
 test("no English string / shows carries a latin-ext character", () => {

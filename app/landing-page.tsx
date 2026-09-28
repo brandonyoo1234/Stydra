@@ -895,11 +895,24 @@ export default function Home() {
                     on Slow 4G and Start answers a tap ~230 ms sooner (w31,
                     median of 10 pairs). Skipped, the line keeps its box (one
                     1.25rem line), so nothing around it moves and a jump to
-                    /#pricing lands where it did; drawn, it is the same
-                    glyphs. tests/landing-latin-ext-deferred.test.ts. */}
+                    /#pricing lands where it did.
+                    The padding and the equal negative margin are ink room,
+                    not spacing: content-visibility: auto paints only inside
+                    the element's padding box, and the ∫ rises above its
+                    20 px line, so without them its top curl was cut off (a
+                    bare hook, on every locale). They add nothing to the
+                    line's footprint: the margin takes back what the padding
+                    adds, on every side.
+                    tests/landing-latin-ext-deferred.test.ts. */}
                 <p
                   className="mono text-sm"
-                  style={{ color: S.text, contentVisibility: "auto", containIntrinsicBlockSize: "auto 1.25rem" }}
+                  style={{
+                    color: S.text,
+                    contentVisibility: "auto",
+                    containIntrinsicBlockSize: "auto 1.25rem",
+                    padding: "0.5rem",
+                    margin: "-0.5rem",
+                  }}
                 >
                   ∫ 2x · eˣ² dx = ?
                 </p>
