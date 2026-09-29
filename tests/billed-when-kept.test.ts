@@ -409,8 +409,22 @@ test("the route undoes the pack on the relay's answer, and asks it the shared qu
   assert.match(route, /relayTextDeltas\(\s*upstream,[\s\S]*?isKeptItem,/, "the route stopped asking the shared question");
   const guard = /if \(!(\w+)\) await voidRateLimit/.exec(route);
   assert.ok(guard, "the streaming path stopped taking back the pack it never delivered");
+  // PREMISE CHANGED (w33): every card now passes lib/card-repair between the
+  // relay and the student, and a card about the pack itself is dropped there.
+  // So what the student was sent is what the repair emitted, not what the relay
+  // read — a pack whose only card was dropped reached them as no pack — and the
+  // guard may stand on the repair's `kept`, provided the repair is the relay's
+  // `emit` and applies the same `isKeptItem` (tests/card-repair.test.ts). What
+  // still fails is a guard on anything else.
+  const fromRepair = new RegExp(
+    `const ${guard[1]} = (\\w+)\\.kept;`,
+  ).exec(route);
+  const repairFed =
+    fromRepair !== null &&
+    new RegExp(`const ${fromRepair[1]} = createCardRepairStream\\(`).test(route) &&
+    new RegExp(`relayTextDeltas\\(\\s*upstream,\\s*\\(text\\) => ${fromRepair[1]}\\.push\\(text\\),`).test(route);
   assert.ok(
-    relayFields(route).includes(guard[1]),
+    relayFields(route).includes(guard[1]) || repairFed,
     "the undo is decided on something other than what the relay read",
   );
   assert.doesNotMatch(

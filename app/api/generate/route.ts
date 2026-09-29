@@ -40,6 +40,7 @@ import { UNTITLED_PACK } from "@/lib/pack-name";
 import { hitCeiling, parseModelJson, proseText } from "@/lib/model-json";
 import { STOPPED_LINE, STOPPED_T, TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from "@/lib/pack-stream";
 import { relayTextDeltas } from "@/lib/sse-relay";
+import { createCardRepairStream, repairCards } from "@/lib/card-repair";
 import { logAnthropicUsage } from "@/lib/ai-usage";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
@@ -335,7 +336,12 @@ async function samplePackResponse(
   pageLanguage: unknown,
   stream: boolean,
 ): Promise<Response> {
-  const pack = await demoPack(samplePackLocale(notesLocale, coerceLocale(pageLanguage)));
+  const demo = await demoPack(samplePackLocale(notesLocale, coerceLocale(pageLanguage)));
+  // Through the same repair as a generated pack, so no path out of this route
+  // carries a card that did not pass it. Every locale's sample is written one
+  // ask to a card and comes out unchanged — tests/card-repair.test.ts holds
+  // that — so this costs the sample nothing and guards the next edit to it.
+  const pack = { ...demo, flashcards: repairCards(demo.flashcards) };
   if (!stream) return Response.json(pack, { headers: { "X-First-Pack": "0" } });
   const items: GenItem[] = [
     { t: "title", title: pack.title },
@@ -505,19 +511,38 @@ export async function POST(request: Request) {
           // was sent before it, so a pack they got part of stays a pack. What
           // it decides is the log below, since a relay that hung up itself
           // reports `finished` false exactly as a provider that went away does.
+          //
+          // Every card goes through lib/card-repair on its way to the student:
+          // a second ask trimmed off its question, a card about the pack rather
+          // than the subject dropped. It sits between the relay and `enqueue`,
+          // so the screen shows and saves the repaired card and nothing else —
+          // /upload and /notes both save the items this stream carried. That is
+          // also why `kept` is the repair's and not the relay's: a pack whose
+          // only card was dropped reached the student as no pack, and is not
+          // billed as one. The relay still parses with `isKeptItem` for its
+          // count of objects nobody could read.
           let lost = false;
-          const { kept, ceiling, finished, upstreamError, usage, model } = await relayTextDeltas(
+          const repair = createCardRepairStream((line) => {
+            try {
+              controller.enqueue(encoder.encode(line));
+            } catch (error) {
+              lost = true;
+              throw error;
+            }
+          });
+          const { ceiling, finished, upstreamError, usage, model } = await relayTextDeltas(
             upstream,
-            (text) => {
-              try {
-                controller.enqueue(encoder.encode(text));
-              } catch (error) {
-                lost = true;
-                throw error;
-              }
-            },
+            (text) => repair.push(text),
             isKeptItem,
           );
+          // A card whose brace never closed stays behind, as it always did on
+          // the screen; `cutOff` says the stream was cut rather than counting it.
+          try {
+            repair.flush({ cutOff: ceiling || !finished });
+          } catch {
+            // Cancelled since the relay's last write. Nobody left to send to.
+          }
+          const kept = repair.kept;
           // The most expensive call this app makes, and until now the only one
           // whose cost was estimated rather than read. A pack's input is
           // whatever the student pasted, which is the single number the
@@ -669,7 +694,12 @@ export async function POST(request: Request) {
     // pack quotes its terms with a bare `"`, and here one of those is the whole
     // pack rather than one card. No `cutOff` — a reply that hit the ceiling
     // returned above.
-    const pack = coercePack(parseModelJson(jsonSlice), UNTITLED_PACK);
+    //
+    // Then the card repair the stream runs, before the empty check, so a pack
+    // whose only card was about the pack itself is refused as empty here as it
+    // is on the streaming path.
+    const coerced = coercePack(parseModelJson(jsonSlice), UNTITLED_PACK);
+    const pack = { ...coerced, flashcards: repairCards(coerced.flashcards) };
 
     // Nothing survived: the model answered with something that isn't a pack.
     // The student doesn't pay a pack for that — but the generation ran, so the
