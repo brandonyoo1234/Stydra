@@ -199,6 +199,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // account. It holds the string "1" and says nothing about who pressed.
   "stydra-demo-spent": "DEVICE",
   "stydra-upgrade-started": "DEVICE",
+  // The plan the tab left for the checkout with, beside the mark above and
+  // for the same trip (lib/use-plan-refresh.ts). The same owner as the mark:
+  // tab-scoped sessionStorage, read only while the mark stands, dropped when
+  // the purchase lands and ignored after the mark's hour. It holds a time and
+  // a plan name, and nothing that says whose.
+  "stydra-upgrade-from": "DEVICE",
   // The funnel log's visitor id. The browser's by definition: it exists to
   // join a page view to the sign-up that may follow it, so scoping it to an
   // account would key it to the thing it was invented to observe the creation

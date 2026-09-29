@@ -4,15 +4,89 @@ import { useEffect, useRef } from "react";
 
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { readPlan } from "@/lib/profile";
+import { planRank } from "@/lib/plan";
+import { writtenWithin } from "@/lib/dates";
 import {
+  MARK_TTL_MS,
   clearUpgradeStarted,
   isBillingHref,
   isStale,
   markUpgradeStarted,
   scheduleReads,
   shouldStartSchedule,
+  upgradeStartedAt,
   type MarkMemory,
 } from "@/lib/plan-refresh";
+
+/**
+ * The plan the student had when they left for checkout, stored beside the
+ * mark as `"<written at> <plan>"`. Tab-scoped like the mark, for the same
+ * reason: it describes this tab's trip to the checkout and no other.
+ *
+ * Why it exists: while the mark stands, a read only counts as the purchase
+ * landing when it shows a plan above this one. It used to count when it merely
+ * differed from the plan the screen was holding, and seven screens hold `null`
+ * until their own read answers (pack, notes, deepdive, podcast, voice-tutor) or
+ * a "free" that is only a starting value (settings, profile). Back from the
+ * checkout on one of those, on a fresh page, the hook's first read raced the
+ * webhook: its "free" was taken for the purchase, the mark was cleared, the
+ * polling stopped, and the Pro that landed seconds later never reached the
+ * screen. A Pro student buying Max lost it the same way on the first "pro".
+ */
+export const UPGRADE_FROM_KEY = "stydra-upgrade-from";
+
+/**
+ * How far before the mark a record can have been written and still belong to
+ * it. The hook's capture listener writes the record and the mark together, and
+ * the buy link's own press handler re-marks a few milliseconds later with a
+ * newer time; a record from an earlier checkout is at least that checkout's
+ * wait older than the mark, and is ignored.
+ */
+const RECORD_SLACK_MS = 60_000;
+
+/** The recorded plan for the standing mark, or null when there is none. Never throws. */
+function leftWith(now: number = Date.now()): string | null {
+  const markAt = upgradeStartedAt(now);
+  if (markAt === null) return null;
+  let raw: string | null = null;
+  try {
+    raw = sessionStorage.getItem(UPGRADE_FROM_KEY);
+  } catch {
+    return null;
+  }
+  const [at, plan] = (raw ?? "").trim().split(" ");
+  if (!plan || !writtenWithin(at, MARK_TTL_MS, now)) return null;
+  if (Number(at) < markAt - RECORD_SLACK_MS) return null;
+  return plan;
+}
+
+/** Record the plan the student is leaving with. Never throws. */
+function recordLeftWith(plan: string, now: number = Date.now()): void {
+  try {
+    sessionStorage.setItem(UPGRADE_FROM_KEY, `${now} ${plan}`);
+  } catch {
+    /* Private mode. Without a record, a read is measured against Free. */
+  }
+}
+
+/** Forget the record. Never throws. */
+function clearLeftWith(): void {
+  try {
+    sessionStorage.removeItem(UPGRADE_FROM_KEY);
+  } catch {
+    /* Private mode, or no storage at all. There was nothing to forget. */
+  }
+}
+
+/**
+ * The presses whose record has already been written. The root layout's
+ * wrapper mounts this hook beside the page's own, so one press reaches two or
+ * more capture listeners, and the wrapper's plan is a starting "free" while
+ * the page's is what it read. The first listener a press reaches writes the
+ * record; every later one for the same press only raises it, so the record is
+ * the highest plan any screen in the tab knew, whichever listened first.
+ */
+const recordedPresses = new WeakSet<object>();
 
 /**
  * Keep a screen's `plan` honest across tab switches, and especially across a
@@ -86,6 +160,19 @@ export function usePlanRefresh(
       const next = await readPlan(await loadSupabase(), id);
       if (cancelled || next === null) return false;
       lastReadAt = Date.now();
+      if (upgradeStartedAt() !== null) {
+        // Back from a checkout. Only a plan above the one the student left
+        // with is the purchase. Anything else is the screen learning a plan
+        // they already had: it is told, and the wait carries on.
+        if (planRank(next) <= planRank(leftWith() ?? "free")) {
+          if (next !== planRef.current) onPlanRef.current(next);
+          return false;
+        }
+        clearUpgradeStarted();
+        clearLeftWith();
+        if (next !== planRef.current) onPlanRef.current(next);
+        return true;
+      }
       if (next === planRef.current) return false;
       // The purchase landed, and this is the only moment anything in the
       // browser knows it did. That is what ends the mark — not the schedule
@@ -102,6 +189,10 @@ export function usePlanRefresh(
 
     function onVisible(): void {
       if (document.visibilityState !== "visible") return;
+      // A mark nobody recorded a plan for (/?upgraded=1 writes one on arrival,
+      // and the buy button that is not a link writes one on its way out) gets
+      // the plan this screen knows now, which is the best there is.
+      if (upgradeStartedAt() !== null && leftWith() === null) recordLeftWith(planRef.current ?? "free");
       // Once per mark, per instance — and every instance gets its turn.
       if (shouldStartSchedule(memory)) {
         stopSchedule?.();
@@ -119,7 +210,16 @@ export function usePlanRefresh(
     function onClick(e: MouseEvent): void {
       const target = e.target;
       if (!(target instanceof Element)) return;
-      if (isBillingHref(target.closest("a")?.getAttribute("href"))) markUpgradeStarted();
+      if (!isBillingHref(target.closest("a")?.getAttribute("href"))) return;
+      const now = Date.now();
+      const known = planRef.current ?? "free";
+      if (!recordedPresses.has(e)) {
+        recordedPresses.add(e);
+        recordLeftWith(known, now);
+      } else if (planRank(known) > planRank(leftWith(now))) {
+        recordLeftWith(known, now);
+      }
+      markUpgradeStarted(now);
     }
 
     document.addEventListener("visibilitychange", onVisible);
