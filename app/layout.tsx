@@ -63,7 +63,8 @@ const notoSinhala = Noto_Sans_Sinhala({
   // fallback, every Sinhala run then asks the OS for a font. That lookup cost
   // /si about 650 ms of first layout at 4x CPU. This is the face the lookup
   // returned on Apple platforms. The first name is that face resized to Noto's
-  // width (globals.css), so the page does not rewrap when Noto lands; the
+  // width (globals.css), so the page does not rewrap when Noto lands (on
+  // macOS and iOS only: Android has no such face, and is unchanged); the
   // second is the plain face, for a browser whose local() does not find the
   // system files by the names the first one gives. See
   // lib/i18n/sinhala-fonts.ts, whose test holds these literals to

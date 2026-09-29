@@ -129,6 +129,15 @@ export function sinhalaLandingFontCss(): string {
  * With this face the median over six paired Slow 4G loads fell to 0.009
  * (0.117 to 0.017 at 390 px over ten).
  *
+ * Those numbers are macOS only. Every run was desktop Chrome on macOS, and the
+ * six at 0.009 sent an Android user agent, which changes no font lookup: the
+ * faces below are local() copies of Sinhala Sangam MN, which ships on macOS
+ * and iOS and nowhere else. The iOS figure is measured on macOS's copy of the
+ * same files, not in WebKit. On Android, and anywhere else without that font,
+ * every name here matches nothing, the text falls through to what it fell
+ * through to before, and whatever shift Noto's arrival causes there is
+ * unchanged and was not measured.
+ *
  * next/font's own answer to this is a metric-adjusted fallback, but only over
  * Arial or Times New Roman, neither of which has Sinhala, and it drops it when
  * a `fallback` is named. So app/layout.tsx names this family instead, and
