@@ -3,11 +3,12 @@
  *
  * supabase-js deletes the stored session when a refresh fails with any status
  * it won't retry, and it retries only the ones it calls infrastructure (502,
- * 503, 504, Cloudflare's 52x and 530). A 500 is not on that list, so one 500
- * from the auth server signed a student out. lib/refresh-fetch.ts is the fetch
- * the app's client uses, and it shows the SDK a 503 instead. This file holds it
- * to that and to nothing wider: every other request and every 4xx pass through
- * as they came. tests/shell-session.test.ts runs a real client against a
+ * 503, 504, Cloudflare's 52x and 530). A 500 is not on that list, and neither
+ * is a 429, so one 500 or one rate limit from the auth server signed a student
+ * out. lib/refresh-fetch.ts is the fetch the app's client uses, and it shows
+ * the SDK a 503 instead. This file holds it to that and to nothing wider: every
+ * other request and every other 4xx pass through as they came.
+ * tests/refresh-rate-limit.test.ts runs the 429 through a real client. tests/shell-session.test.ts runs a real client against a
  * stand-in GoTrue to show what that does to the shell's verdict.
  */
 import { test } from "node:test";
@@ -37,8 +38,8 @@ test("the refresh is the token endpoint with the refresh grant, and nothing else
   }
 });
 
-test("every 5xx a refresh can answer is one the installed SDK retries, and every 4xx is left alone", async () => {
-  for (let status = 500; status <= 599; status++) {
+test("every 5xx and the 429 a refresh can answer are ones the installed SDK retries, and every other 4xx is left alone", async () => {
+  for (const status of [429, ...Array.from({ length: 100 }, (_, k) => 500 + k)]) {
     const shown = refreshStatus(status);
     let thrown: unknown;
     try {
@@ -49,7 +50,8 @@ test("every 5xx a refresh can answer is one the installed SDK retries, and every
     assert.ok(isAuthRetryableFetchError(thrown), `a refresh that answered ${status} reaches the SDK as ${shown}, which it doesn't retry`);
     if (SDK_RETRIES.has(status)) assert.equal(shown, status, `${status} is retried already and keeps its own status`);
   }
-  for (let status = 400; status <= 499; status++) assert.equal(refreshStatus(status), status);
+  assert.equal(refreshStatus(429), 503, "a rate-limited refresh is not shown to the SDK as a 503");
+  for (let status = 400; status <= 499; status++) if (status !== 429) assert.equal(refreshStatus(status), status);
   for (const status of [200, 201, 204, 301, 304]) assert.equal(refreshStatus(status), status);
 });
 
@@ -73,18 +75,18 @@ function answering(status: number, body = '{"code":500,"msg":"boom"}') {
   return { base, asked };
 }
 
-test("a refresh that failed with a 500 reaches the SDK as a 503, with the server's body and headers", async () => {
-  const { base, asked } = answering(500);
+for (const [failed, body] of [[500, '{"code":500,"msg":"boom"}'], [429, '{"code":429,"msg":"Request rate limit reached"}']] as const) test(`a refresh that failed with a ${failed} reaches the SDK as a 503, with the server's body and headers`, async () => {
+  const { base, asked } = answering(failed, body);
   const wrapped = keepSessionThroughServerErrors(base);
   const init = { method: "POST", body: "{}" };
   const res = await wrapped(REFRESH, init);
   assert.equal(res.status, 503);
-  assert.equal(await res.text(), '{"code":500,"msg":"boom"}');
+  assert.equal(await res.text(), body);
   assert.equal(res.headers.get("x-trace"), "t1");
   assert.deepEqual(asked, [[REFRESH, init]], "the request went out once, as it was made");
 
   for (const input of [new URL(REFRESH), new Request(REFRESH, { method: "POST" })]) {
-    assert.equal((await keepSessionThroughServerErrors(answering(500).base)(input)).status, 503, `a ${input.constructor.name} is a refresh too`);
+    assert.equal((await keepSessionThroughServerErrors(answering(failed).base)(input)).status, 503, `a ${input.constructor.name} is a refresh too`);
   }
 });
 
@@ -97,7 +99,11 @@ test("everything else passes through untouched: other requests, other statuses",
   await same("https://abc.supabase.co/auth/v1/token?grant_type=password", 500);
   await same("https://abc.supabase.co/rest/v1/profiles?select=plan", 500);
   await same("https://abc.supabase.co/auth/v1/user", 500);
-  for (const status of [200, 400, 401, 403, 429, 502, 504]) await same(REFRESH, status);
+  // A 429 anywhere but the refresh is the limit the caller has to be told about.
+  await same("https://abc.supabase.co/auth/v1/token?grant_type=password", 429);
+  await same("https://abc.supabase.co/auth/v1/otp", 429);
+  await same("https://abc.supabase.co/rest/v1/profiles?select=plan", 429);
+  for (const status of [200, 400, 401, 403, 502, 504]) await same(REFRESH, status);
 });
 
 test("with no fetch handed to it, it uses whatever fetch is when the request goes out", async (t) => {

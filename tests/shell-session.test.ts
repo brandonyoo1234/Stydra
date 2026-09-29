@@ -23,8 +23,8 @@
  *    server refusing the token;
  *  - the one failure that is an answer is the SDK deleting the stored session
  *    during the read, which it does when a refresh fails in a way it won't
- *    retry. A 4xx is that. A 5xx is not any more: lib/refresh-fetch.ts shows
- *    the SDK a 503 for one, which it retries;
+ *    retry. A 400 or 401 is that. A 5xx or a 429 is not any more:
+ *    lib/refresh-fetch.ts shows the SDK a 503 for one, which it retries;
  *  - everything else is null, and null moves nobody.
  *
  * The refusals and deletions below come from a real supabase-js client talking
@@ -190,7 +190,6 @@ test("an expired session that refreshes reads as in", async () => {
 for (const [label, answer, status] of [
   ["refuses the refresh token (400)", { status: 400, body: "gotrue" }, 400],
   ["refuses it with a 401", { status: 401, body: "gotrue" }, 401],
-  ["rate-limits the refresh (429)", { status: 429, body: "gotrue" }, 429],
 ] as const) {
   test(`an expired session whose auth server ${label} reads as out`, async (t) => {
     // supabase-js prints the refusal it is about to report; the report is what
@@ -220,11 +219,15 @@ for (const [label, answer, status] of [
  * signed-in student to /auth with their session deleted. lib/refresh-fetch.ts
  * now shows the SDK a 503 for it, which it retries, so the student stays signed
  * in and the retry that works lets them back in.
+ *
+ * PREMISE CHANGED (w33): the 429 row went the same way. A rate limit is the
+ * server declining the request, not the token, and it used to read as "out".
  */
 for (const [label, answer] of [
   ["fails the refresh with a 500", { status: 500, body: "gotrue" }],
   ["answers the refresh with a proxy's HTML 500", { status: 500, body: "html" }],
   ["answers the refresh with a 501", { status: 501, body: "gotrue" }],
+  ["rate-limits the refresh (429)", { status: 429, body: "gotrue" }],
 ] as const) {
   test(`an expired session whose auth server ${label} is retried, and reads as in when the retry works`, async (t) => {
     t.mock.method(console, "error", () => {});
@@ -233,7 +236,7 @@ for (const [label, answer] of [
     tokenCalls = 0;
     const b = browser("expired");
     const r = await readShellSession(async () => b.client, b.hint);
-    assert.equal(tokenCalls, 2, "the SDK asked again after the 5xx");
+    assert.equal(tokenCalls, 2, "the SDK asked again after the failure");
     assert.equal(b.store.has(KEY), true, "the session is still stored");
     assert.equal(r.verdict, "in");
     assert.equal(r.user?.id, USER.id);
