@@ -12,8 +12,12 @@ Run all four before calling a change done:
 npx tsc --noEmit               # 0 errors
 npm run build                  # ✓ Compiled, 86/86 static pages
 npx eslint app components lib scripts tests
-npm test                       # ℹ fail 0
+STYDRA_GATE=1 npm test         # ℹ fail 0, after the build
 ```
+
+`STYDRA_GATE=1` (or any `CI`) is what makes the one test that reads the build,
+/auth's first-chunk check, fail when `.next` is missing or older than the
+source; without it that test skips and prints a `✖ not run:` line instead.
 
 **ESLint's baseline is silence.** It exits 0 and prints nothing — no errors and
 no warnings. So anything it prints is something this change introduced, warnings

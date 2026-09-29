@@ -14,9 +14,17 @@
  *
  * This reads the real build, so it is a check on the build this tree just
  * made: it runs when .next/server/app/auth.html is newer than every source it
- * could have been built from, and says it skipped otherwise. `npm run build`
- * comes before `npm test` in the checks. The pieces it reads the build with
- * are tested here on documents written by hand, so they run every time.
+ * could have been built from. The pieces it reads the build with are tested
+ * here on documents written by hand, so they run every time.
+ *
+ * When the build is missing or older than the source, what happens depends on
+ * who is asking. The gate (`STYDRA_GATE=1 npm test` after `npm run build`, the
+ * fourth line of AGENTS.md's checks, or any CI) FAILS: it used to skip, and
+ * the gate's own summary, `grep -E "^(✖|ℹ (pass|fail))"`, prints neither a
+ * skip nor its reason, so a gate run before the build read "fail 0" over a
+ * check that never ran. Anywhere else (one file at a time, mid-edit, with no
+ * build yet) it still skips, and says so on stderr in a line that starts
+ * with ✖, which that grep keeps.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -197,9 +205,43 @@ function newestSource(): number {
   return newest;
 }
 
+/** Why the build cannot be read as evidence about this tree, or null when it can. */
+function unreadableBuild(): string | null {
+  if (!existsSync(BUILT)) return "there is no build of /auth";
+  if (statSync(BUILT).mtimeMs < newestSource()) return "the build of /auth is older than the source";
+  return null;
+}
+
+/** The gate, or CI: somewhere a skip would be read as a pass. */
+function isGate(env: Record<string, string | undefined> = process.env): boolean {
+  const on = (v: string | undefined) => v !== undefined && v !== "" && v !== "0" && v.toLowerCase() !== "false";
+  return env.STYDRA_GATE === "1" || on(env.CI);
+}
+
+/** The line a skip leaves on stderr: it starts with ✖ so the gate's grep keeps it. */
+function skipLine(why: string): string {
+  return `✖ not run: the built /auth's first-chunk check (tests/auth-streaming-headroom.test.ts): ${why}. ` +
+    "Run `npm run build`, then `STYDRA_GATE=1 npm test`.\n";
+}
+
+test("a missing or stale build fails the gate and leaves a line the gate's grep keeps anywhere else", () => {
+  for (const env of [{ STYDRA_GATE: "1" }, { CI: "true" }, { CI: "1" }]) assert.equal(isGate(env), true, JSON.stringify(env));
+  for (const env of [{}, { STYDRA_GATE: "0" }, { CI: "false" }, { CI: "0" }, { CI: "" }]) assert.equal(isGate(env), false, JSON.stringify(env));
+  const line = skipLine("there is no build of /auth");
+  assert.match(line, /^(✖|ℹ (pass|fail))/, "the gate's grep would hide the skip");
+  assert.equal(line.trimEnd().split("\n").length, 1, "one line");
+  // The gate AGENTS.md names is the one that makes this fail rather than skip.
+  const agents = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+  assert.match(agents, /^STYDRA_GATE=1 npm test\b/m, "AGENTS.md's checks no longer run the tests as the gate");
+});
+
 test("the built /auth sends its email field inline, inside React's first chunk", (t) => {
-  if (!existsSync(BUILT)) return t.skip("no build: run `npm run build` first");
-  if (statSync(BUILT).mtimeMs < newestSource()) return t.skip("the build is older than the source; run `npm run build` first");
+  const why = unreadableBuild();
+  if (why !== null) {
+    if (isGate()) assert.fail(`${why}: the gate runs \`npm run build\` before \`STYDRA_GATE=1 npm test\`, and this check reads that build`);
+    process.stderr.write(skipLine(why));
+    return t.skip(`${why}; run \`npm run build\` first`);
+  }
   const html = readFileSync(BUILT, "utf8");
   const r = read(html);
   const where = placement(r);
