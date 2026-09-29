@@ -239,6 +239,32 @@ test("every screen that parses a pack stream flushes it", () => {
   // renamed and this needs to follow it.
   assert.ok(callers.length > 0, "no caller of createJsonObjectStream found");
   for (const [path, text] of callers) {
+    // PREMISE CHANGED (w33): lib/card-repair.ts wraps the parser for the route
+    // and hands `flush` on to whoever holds the wrapper (`flush: (opts) =>
+    // scan.flush(opts)`). A wrapper cannot flush for its caller — it does not
+    // know when the stream ends — so for a forwarder the flush is owed by every
+    // file that calls its factory instead, and that is what is checked.
+    const forward = /flush: \((\w+)\) => \w+\.flush\(\1\)/.exec(text);
+    if (forward) {
+      // The factory is the exported function the forwarder sits in: the last
+      // one declared above it.
+      const above = [...text.slice(0, forward.index).matchAll(/export function (\w+)\(/g)];
+      const factories = above.length > 0 ? [above[above.length - 1][1]] : [];
+      assert.ok(factories.length > 0, `${path} forwards flush but no factory of it was found`);
+      for (const name of factories) {
+        const users = sources()
+          .map(([p, t]) => [p, withoutComments(t)] as const)
+          .filter(([p, t]) => p !== path && new RegExp(`(?<!function )${name}\\(`).test(t));
+        for (const [userPath, userText] of users) {
+          assert.match(
+            userText,
+            /\.flush\((?:\{[^}]*\})?\)/,
+            `${userPath} holds a ${name} but never flushes it, so a cut-off pack's last object is dropped`,
+          );
+        }
+      }
+      continue;
+    }
     // PREMISE CHANGED (w22): lib/sse-relay.ts passes flush whether the stream
     // was cut (`flush({ cutOff })`), so an options object counts as a call.
     assert.match(
