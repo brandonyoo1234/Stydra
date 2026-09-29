@@ -8095,3 +8095,272 @@ A 40 × 1.15 = 46 FAIL** · 6 end ≤ 81,208 PASS.
      free move off home; `lib/input-limits.ts:160`; the one-cancel-label
      test title; the one-idea rule; the refresh 429; the /quiz and
      SharePackView logos.
+
+## Session 42 — w32, the w31 leftovers closed (a /dashboard sign-out that is run, not read; /upgrade's links at 44 px; the Pro a student just paid for watched past the first read), /auth fully English when a language file fails and its last English lines local at first paint, the form pinned in /auth's first chunk, /si still for Sinhala readers on Apple fonts; the one-question card rule did NOT ship
+
+Gate at `e6e1257`: tsc 0 · eslint silent · **6322 pass / 0 fail** (Session
+41: 6282; +40) · build **86/86**, unchanged, so AGENTS.md is untouched. 14
+commits landed, cherry-picked oldest first in the order leftovers →
+fonts-auth → one-question onto `d863c77` (Session 41's owner-items commit),
+with no conflicts (leftovers and one-question did not both touch
+`app/upload/page.tsx` after all):
+- `million/w32-leftovers` (7): f389990, 28b1972, c55b09e, bc071bd,
+  74f7492, 7dad21b, 790de6a (from 8360b50, 6424f3d, 88ad290, e716af3,
+  ac23da5, feeb645, then the review fix 1468a83).
+- `million/w32-fonts-auth` (6): 1eaddae, 8083a3c, 08d2e55, 5856d64,
+  ad48476, 0a6956c (from 1f629c4, 7765ba0, 25e2c80, 8f656d8, 960b1e7, then
+  the review fix 21d6257). **5856d64's message still says "0.141 → 0.009
+  (Android UA)"; that is wrong and 0a6956c says so** — the runs were macOS
+  Chrome with an Android user agent, and the fix is a `local()` alias of
+  Apple's Sinhala Sangam MN. History was not rewritten.
+- `million/w32-one-question` (1): e6e1257 (from 7d76552) — **tests only; no
+  guidance or contract change exists on the branch** (see (a2)).
+
+No dictionary key changed, so HANDOFF-CONVERSION.md's 1,585 still matches
+en.ts. `tests/generate-notes-body.test.ts` and `app/api/generate/route.ts`
+are unchanged.
+
+**Deploy.** `d863c77..e6e1257` pushed at ~15:45 UTC on 2026-09-29. Vercel
+built `dpl_6oN3vzM4tHpEgAo8pLHYzh9wk95i` (stydra-85uonrjsh), created 15:45:22
+UTC, Ready, aliased to stydra.xyz and www. No next/font retry. By curl only:
+`/api/health/ai` `{"ok":true}`; `POST /api/handoff` with no token **401**;
+`/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/continue` all 200;
+`/upgrade` still shows 149.99 (1 match); the served `/auth?mode=signup`
+carries the Sinhala first-paint label and /si's CSS carries "Stydra Sinhala
+Fallback". `npm run indexnow` ran once; its URL list printed and no error,
+but the status line was cut off by a `tail`, so the 200 is not on record. No
+contract landed, so no /api/generate log read was owed; the route was never
+called on production.
+
+**Every before/after read of w32 starts from about 15:50 UTC on 2026-09-29.**
+Evidence is under `scratchpad/w32/{one-question,review-oq,fonts-auth,rv-fonts,rev-fa,leftovers,leftovers-fix,integrate}/`
+in session 702f05cf-0188-4dbd-a1ac-d85849340870.
+
+### (a) What shipped, before → after
+
+1. **/dashboard sign-out, run rather than read** (f389990). A null session
+   → `/auth?redirect=%2Fdashboard`; a 401 keeps "Try again". Deleting the
+   redirect line fails 3 of the 5 new cases.
+2. **The Start studying bar and the two holds, run** (28b1972, c55b09e).
+   `twinOnScreen` no longer counts a 1 px sliver of the banner's own
+   button; `SETTLE_MS` (the place held 3 s after the stream) and the desktop
+   mic waiting for the pack run through `tests/hook-host`, not a source scan.
+3. **/upgrade's Terms, Privacy and support-email links at 44 px** (bc071bd,
+   790de6a). Production build, fake Supabase:
+   - 390/320 en: support email 180×28 → **180×47–48**, Terms 95×15–16 →
+     **95×45**, Privacy 79–80×15–16 → **78–79×45**; 320 si: 180×48 / 67×45 /
+     113×45. No element moved; page height unchanged (2384 at 390, 2647 at
+     320).
+   - **The review blocked the first cut:** where the sentence wraps between
+     the links (de/fr at 320), Privacy's padding lay over Terms' words and
+     35–69% of taps on "Nutzungsbedingungen" opened Privacy (50% on
+     "Conditions d'utilisation"). 790de6a lifts each link's words to z-index
+     1 over both paddings: 40/40 points open the right link in all ten
+     locales at 320, 360, 390 and 1280; full-page screenshots pixel-identical
+     to main's in all forty.
+   - /quiz and SharePackView logos were measured already ≥ 44 px in hit area
+     (118×48, 122×52); no change.
+4. **The Pro a student just paid for is watched past the first read on
+   /upgrade and the dashboard** (74f7492). On main they handed
+   `usePlanRefresh` `plan = null`, so the first post-checkout "free" read
+   counted as the purchase and polling stopped before the webhook's Pro
+   landed (reproduced with the real hook and supabase-js on a stub).
+   `useCheckoutPlanRefresh` floors null to "free": the Pro that lands 2 s
+   later is reported once and the mark cleared.
+5. **Stale comments** (7dad21b): `lib/input-limits.ts:160` now says
+   TUTOR_PACKS (12) packs, the cancel-label test says "billing portal".
+   Housekeeping: `node_modules/node_modules` was a self-symlink and is gone;
+   nothing in `scripts/` or package.json uses `pkill`.
+6. **/auth ends fully English when si/ko/hi fails to load** (1eaddae).
+   Forced chunk failure: main ended mixed (a Hindi form under an English
+   button and hint); the branch ends English everywhere — lang, form,
+   placeholders, button, BrowserHint.
+7. **/auth's last English lines local at first paint** (8083a3c, ad48476):
+   the BrowserHint sentence (the /auth LCP), its buttons and region name,
+   the LanguageSelector aria-label and the `lang` attribute, which held
+   English until hydration (~8 s). 0 hydration messages for en/si/ko/hi in
+   dev and in 48 production loads, with a positive control that catches
+   one. Cost: /auth HTML **+5,986 B raw (+1,539 gzipped)** for every reader.
+   Paired Slow 4G (reviewer, n=4): en emailVisible +5.5 / +17 ms (iOS /
+   Android UA), ko **−103 / −107.5**, si +10 / +33.5 (noise, not a win).
+8. **The form pinned in /auth's first 12,800-byte chunk** (08d2e55). A test
+   reads the real `.next/server/app/auth.html` and fails if `id="email"`
+   leaves React's first progressive chunk (the w25 regression). Headroom is
+   now **1,267 B** (main 1,492); the reviewer's 1,400-byte padding mutant
+   outlined the form and failed it.
+9. **/si still for Sinhala readers, on Apple fonts only** (5856d64,
+   0a6956c). "Stydra Sinhala Fallback" draws Sinhala Sangam MN at Noto's
+   width (size-adjust 139.83–144.65% by weight) until Noto arrives. /si CLS
+   for si readers, macOS Chrome: **0.1167 → 0.0171** (iOS UA, 10 pairs),
+   0.1409 → 0.0086 with an Android UA — **but that is still macOS's font**;
+   on a real Android phone the alias matches nothing and the page is as on
+   main. en readers unchanged (0.0003–0.0004). A test now fails if a
+   `local()` names another face or the comment claims an Android win.
+10. **Sample guard tests** (e6e1257): the sample plus an appended or
+    prepended paragraph, or minus its last one, makes exactly 1 model call
+    (en/ko, streamed and not); the sample stream's line order follows the
+    contract in all 10 locales; a mid-text one-word edit in en/fr/ja/zh
+    makes 1 call. Closes Session 41 (d)5's guard notes.
+- **Not done in w32:** P1-1 (Android and ko font aliases) shipped nothing,
+  on purpose — no Android font environment to show a cost, and a ko alias
+  won nothing back (emailVisible ~2221 → ~2300).
+
+**Measured on the merged tree.** Local production build of `e6e1257` on
+:3633 (CDP :9933). Kill switch before Chrome, every Supabase request faked,
+/api/generate answered only by an in-page replay of **w30's recorded arm A**
+stream (no contract landed), /api/try intercepted; 0 requests reached
+either route.
+- **/upload topic walk** (first card in DOM / save / Start studying on
+  screen after save / first visible card at the swap), IG UA:
+  - A-photo-1, 390 en: 32.52 s (recorded 32.51) / 66.72 s / **+118 ms** /
+    482 → 482.
+  - A-wwi-1, 390 en: 44.84 s (recorded 44.81) / 75.56 s / **+263 ms** /
+    505 → 505.
+  - A-photo-1, 320 si: 32.52 s / 66.64 s / **+209 ms** / 184 → 184.
+  - All three: 0 yanks, 1 pack insert (25/21/25 cards), 0 console errors,
+    the last card not covered, the bar hidden while typing.
+- **Hard /dashboard load, Slow 4G:** 1 `auth/v1/user` in 2/2; null session →
+  `/auth?redirect=%2Fdashboard` 2/2; 401 → "couldn't load… Try again" 2/2.
+- **/auth?mode=signup, Slow 4G, first label drawn (not hydrated)**, iOS /
+  Android IG UA: en "Email" 2037 / 2029 ms; si 2283 / 2188; ko 2095 / 2083
+  (Android: in 1 of 3 runs "Email" showed at 2346 and became "이메일" at
+  2767, both before hydration; 2 reruns clean); hi 2085 / 2112. Hydrated
+  ~8.4 s. **0 hydration warnings** in all 8 (only the harness's blocked
+  `/api/events`).
+- **Signup on the fake:** en and si, normal and Slow 4G, all → `/onboarding`.
+- **/upgrade:** without the yearly env (local default) 19.99 ×3 and 39.99
+  ×2; built with a dummy `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY` it shows 149.99
+  and 39.99 like production (19.99 appears on the monthly toggle, not in the
+  yearly-first HTML, on both). The local build was rebuilt clean after.
+- All servers and Chromes stopped; 3633/9933/3673 free.
+
+### (a2) First own pack, the one-question card rule: NOT SHIPPED
+
+Arms: A = main; R = A + one rule line ("one card asks one thing"); ER = R
+with the 2 contract order lines swapped (cards before concepts). Body diffs
+verified: A→R adds only the rule line, R→ER only swaps the order lines, all
+7 bodies; bodies-A is byte-identical to w31's A. **`SHIP-BAR.txt`** written
+12:43:51Z (sha ecac774e…69de), `evaluate.py` **frozen** 12:44:12Z (sha
+a1afb39b…b7cf), both before the haiku probe (12:44:27Z) and re-verified
+after. claude-sonnet-4-6, stream, 33 packs in 11 rotating triples, all 200 +
+end_turn, no stalls or re-runs.
+
+| pack | A steps/concepts/cards/2q/firstCard/end | R | ER |
+|---|---|---|---|
+| wwi-1 | 8/12/25/4/39862/79619 | 7/12/25/1/37787/76955 | 8/12/26/6/35513/91728 |
+| photo-1 | 7/13/25/6/35000/66471 | 7/13/25/2/37886/60347 | 9/12/26/1/30196/67901 |
+| chem-1 | 8/12/25/3/34904/68521 | 9/12/25/1/34774/62915 | 8/12/26/2/24188/64683 |
+| gwang-1 | 7/12/25/1/52718/87451 | 9/12/25/0/64931/98302 | 7/12/25/0/39206/97140 |
+| wwi-2 | 8/12/25/2/45570/82870 | 7/12/26/3/39460/70305 | 7/12/26/3/26007/75643 |
+| photo-2 | 8/12/25/4/33382/62335 | 8/13/25/5/41484/67227 | 7/12/25/2/25335/55477 |
+| chem-2 | 9/12/25/3/38044/66943 | 8/12/25/0/33128/62511 | 8/12/25/2/23450/61012 |
+| gwang-2 | 8/12/26/0/56756/92859 | 8/12/25/0/57058/89251 | 8/12/26/0/39279/85364 |
+| wwi-pro | 8/12/26/4/42454/73074 | 7/12/25/3/40590/73183 | 8/12/25/1/31369/70784 |
+| wwi-max | 9/12/31/4/48204/97298 | 8/12/35/3/47558/107092 | 7/12/37/1/29291/95326 |
+| notes | 7/12/26/3/37235/72585 | 8/12/26/4/37391/71835 | 9/12/25/3/28902/81287 |
+
+| arm | two-q (regex) | two-part (reviewer, blind) | exam-wrong (blind) | free firstCard median | free end median | spend |
+|---|---|---|---|---|---|---|
+| A | 34 / 284 | 45 | 3 | 38,953 | 74,070 | $0.7217 |
+| R | 22 / 287 | 31 (0.69× A) | 5 | 38,673 | 68,766 | $0.7119 |
+| ER | 21 / 292 | 27 (0.60× A) | 3 | 28,101.5 | 71,772 | $0.7216 |
+
+- **R1 FAILS: 22 > 0.5 × 34 = 17.** The reviewer's blind hand count agrees
+  (31 > 22.5), so it is not a regex artefact. R2–R4, R6 pass.
+- **ER E1 FAILS: 28,101.5 > 38,673 − 12,000 = 26,673** (−10.6 s, bar
+  −12 s); E2–E6 pass; ER could ship only on top of R anyway.
+- **R was the least accurate arm** (reviewer's blind grades, all 33 graded
+  before the key was opened): 5 exam-wrong vs A's 3.
+- The rule stopped every double-"?" card (A 1 → 0) but ~8% of R's cards
+  still say "What was X, and why did it matter?", the very pattern the rule
+  names. A prompt sentence will not halve it.
+- **Decision: SHIP NOTHING.** `route.ts` is main's byte for byte (sha
+  8183c6fa…366d); only the harness-independent tests (a)10 landed.
+- **Spent: $2.1553** of a $3.50 cap (34 ledger entries incl. the probe).
+  The integrator made no live Anthropic call.
+
+### (b) Unverified
+
+- **Everything is headless desktop Chrome on macOS** — no WebKit, no real
+  Android. The /si CLS win exists only where Sinhala Sangam MN exists
+  (macOS/iOS); Android CLS is unmeasured and unchanged. The "iOS" figure is
+  macOS's copy of the font, not WebKit.
+- **About 0.017 CLS remains on /si for si readers** (7 of 10 runs, ~2.7 s,
+  h1.font-display / section / div.mt-7); cause not isolated (suspect: the
+  Latin display face's swap rewrapping the Sinhala h1's spaces).
+- **ko on an Android UA flashed "Email" for ~420 ms before "이메일"** in 1 of
+  3 integrator runs (both before hydration); not reproduced in 2 reruns.
+- The one-question hand read of flagged cards is the implementer's and not
+  blind; the reviewer's blind counts are in the table. n=1 for notes, Pro
+  and Max per arm.
+- The post-run `/api/health/ai` probe of the one-question run has no
+  artifact; the integrator's own curl above is `{"ok":true}`.
+- The IndexNow status line (see Deploy).
+
+### (c) Still open
+
+**Owner items**, Session 41's list in the same order (the owner reported 2,
+7 and 12 done on 2026-09-28; recorded in OWNER-DO-THIS.md by `d863c77`):
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**.
+2. ~~The 2-minute device test of the handoff press~~ — **reported done
+   2026-09-28**.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. ~~The Lemon Squeezy seller tax form (W-8BEN/W-9)~~ — **reported done
+   2026-09-28** (sub 2483027 cancelled too).
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+12. ~~Decide the Max card clamp~~ — **decided 2026-09-28: unlimited, as
+    sold**; revisit on a `max_tokens` truncation or > $5/sub/month.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30, w31 and w32 after a week (about 2026-10-03)**,
+   read-only SQL with hashed ids. Add w32 at 15:50 UTC on 09-29: /auth
+   signups by `language` si/ko/hi; post-checkout plan landings on /upgrade
+   and the dashboard.
+2. **Two-question cards need a repair step, not a sentence.** Four orders
+   and one rule have now failed a bar. Build a validator/repair on the
+   stream (split or drop a card that asks two things; the regex undercounts
+   — the reviewer found 45/31/27 vs 34/22/21, missing "what is Δn and how…"
+   and Korean "그리고 그 이유는" joins) under a fresh pre-registered bar,
+   then ER + repair (ER already −10.6 s). Pre-register the grade line as a
+   **total** (R's "mean + 0.5 per pack" allowed 5.5 extra wrong over 11
+   packs, looser than the brief's 1). Grade w29's 32 sealed blind packs.
+   A cards-first retry needs a guard for self-referential cards (ER's JP01
+   C25 said it "should not appear in a valid pack"). Any shared-guidance
+   edit changes `tests/generate-notes-body.test.ts`'s full-body hash — the
+   brief must allow its deliberate regeneration. The rule's ~360 chars also
+   push the en notes system block past Anthropic's cache minimum (1,046
+   cache tokens written vs 0) and would stale the comment above
+   `cardCountInstruction`.
+3. **Android for Sinhala:** measure on a real Android font set (no Sinhala
+   Sangam MN; system Noto Sans Sinhala) before any Android alias.
+4. **/auth headroom is 1,267 B.** The next ~1.3 KB before the form trips
+   the new test. The test `t.skip()`s when `.next` is missing or older than
+   the sources, and the gate's grep hides skips — make it fail under a gate
+   env var, or print the skip where the grep shows it.
+5. **Left non-blocking by w32's reviewers:**
+   - **usePlanRefresh:** settings, pack, notes, profile, deepdive, podcast
+     and voice-tutor still hand it null, so a return from checkout there can
+     still take the first "free" read for the purchase. Fix in
+     `lib/use-plan-refresh.ts` (ignore null → free while the checkout mark
+     is set). Pro → Max on a fresh page still counts the first "pro" read.
+   - **The refresh 429 still signs a student out:** `lib/refresh-fetch.ts:52`
+     rewrites only 5xx to 503.
+   - The ~0.017 residual /si shift (b).
+   - `tests/checkout-plan-refresh.test.ts` takes ~4 s on real timers.
+6. Carried from Session 41 (d)5–6, minus what landed:
+   - **Landing:** the deferral test is an AST scan and cannot see ink; Geist
+     Mono latin (23 KB) is the next font cost on `/`'s first screen.
+   - **en.ts in the shared chunk** (dynamic `t()` keys defeat extraction).
+   - Finish-line: arm B with an untouched reader scrolls 0 → 5,139 and
+     writes the steps unseen (decide before any cards-first order ships).
+   - The one-idea rule.
