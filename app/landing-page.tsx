@@ -3,7 +3,7 @@
 import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { addressCarriesSignIn, authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
@@ -39,6 +39,34 @@ const SignedInHome = dynamic(() => import("./signed-in-home"), { ssr: false });
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 const LINE = `1px solid ${S.border}`;
+/**
+ * The phone's own monospace for every `.mono` and `font-mono` on this page,
+ * set once on the page's root so nothing under it reaches Geist Mono.
+ *
+ * Why: Chrome fetches a web font the moment it lays out a character the face
+ * covers, anywhere in the tree, on screen or not. `/` lays out mono text at
+ * first render (the preview's title bar on the first screen, then the How
+ * numerals and the toolkit counts below it), so Geist Mono's latin file (23 KB,
+ * fetched at the highest priority) shared Slow 4G's pipe with the scripts the
+ * Start button waits for. `preload: false` in app/layout.tsx did not stop
+ * that; it only stopped the head from asking earlier. A face the device
+ * already has costs no bytes and cannot swap, so the text is drawn once.
+ *
+ * Every face here is fixed-pitch at about Geist Mono's 0.6em advance (Menlo
+ * 0.602, SF Mono, Liberation Mono and Courier New 0.6; Consolas is the narrow
+ * one at 0.55), and every mono line on this page has its height set by a
+ * utility, so trading Geist Mono for the device's face moves no box. Other
+ * pages keep Geist Mono: this overrides the token only under this root.
+ *
+ * Menlo leads because it is named: Apple devices resolve it straight away.
+ * With `ui-monospace` first, first paint came a paired median 44 ms after
+ * main's in the w33 pairs (10 pairs; the system alias is looked up at first
+ * layout); with Menlo first, 4 ms (6 pairs, noise).
+ * `ui-monospace` stays second for any Apple device without Menlo. The
+ * rest serve Windows, Linux and Android, which skip the Apple names.
+ * tests/landing-system-mono.test.ts.
+ */
+const SYSTEM_MONO = 'Menlo, ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", "Courier New", monospace';
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 type TFn = (key: string, vars?: Record<string, string | number>) => string;
@@ -612,7 +640,11 @@ export default function Home() {
   // returning user is signed in. It stays in the HTML either way, which is the
   // whole point: crawlers read the DOM, not the stylesheet.
   return (
-    <div data-anon-home className="min-h-screen font-sans overflow-x-clip" style={{ background: S.bg, color: S.text }}>
+    <div
+      data-anon-home
+      className="min-h-screen font-sans overflow-x-clip"
+      style={{ background: S.bg, color: S.text, "--font-mono": SYSTEM_MONO } as CSSProperties}
+    >
       <nav
         className="sticky top-0 z-50 safe-top"
         style={{
@@ -893,7 +925,10 @@ export default function Home() {
                     the Start button waits for, for a line four screens down.
                     Deferred, the last of those scripts lands ~330 ms sooner
                     on Slow 4G and Start answers a tap ~230 ms sooner (w31,
-                    median of 10 pairs). Skipped, the line keeps its box (one
+                    median of 10 pairs). Since w33 the line is drawn in the
+                    device's own mono (SYSTEM_MONO above), which fetches
+                    nothing, so the deferral now guards the day a web font
+                    comes back to it. Skipped, the line keeps its box (one
                     1.25rem line), so nothing around it moves and a jump to
                     /#pricing lands where it did.
                     The padding and the equal negative margin are ink room,
