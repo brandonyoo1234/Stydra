@@ -496,8 +496,13 @@ const ko: Dictionary = {
     dueStreakSub: "{streak}일 연속 기록을 이어 가려면 이것만 끝내면 됩니다 — 약 {mins}분 걸려요.",
     dueNoStreakSub: "오늘 분량을 끝내고 새 연속 기록을 시작하세요.",
     firstPackSub: "필기를 붙여 넣으면 Stydra가 플래시카드와 가이드, 퀴즈로 바꿔 줍니다.",
-    aheadStreakSub: "지금은 복습할 것이 없습니다. 내일 다시 오거나, 새 팩으로 앞서 나가 보세요.",
+    aheadStreakSub: "지금은 복습할 것이 없습니다. 그동안 새 팩으로 앞서 나가 보세요.",
     aheadNoStreakSub: "복습할 것이 없습니다. 오늘 아무 팩이나 공부해 연속 기록에 불을 켜세요.",
+    // w34 home-next-review: the all-clear screen names the next review day
+    // and count, and puts that day in a calendar — `comeBack` in
+    // app/signed-in-home.tsx.
+    nextReviewOn: { other: "다음 복습: {day} · 카드 {count}장" },
+    calendarReviewTitle: { other: "Stydra 복습: 카드 {count}장" },
     keepStreakHeading: "{streak}일 연속 기록을 이어가세요",
     keepStreakSub: "복습할 것은 없지만, 아무 팩이나 몇 분만 공부하면 연속 기록이 이어집니다.",
     keepStreakCta: "그래도 공부하기",

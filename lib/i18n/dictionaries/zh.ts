@@ -461,8 +461,13 @@ const zh: Dictionary = {
     dueStreakSub: "复习它们以保持你的 {streak} 天连续记录——大约需要 {mins} 分钟。",
     dueNoStreakSub: "清空今天的队列，开启新的连续记录。",
     firstPackSub: "粘贴你的笔记，看着 Stydra 把它们变成抽认卡、一份指南和一个测验。",
-    aheadStreakSub: "现在没有待办。明天再来——或用一个新学习包提前准备。",
+    aheadStreakSub: "现在没有待办——这段时间可以用一个新学习包提前准备。",
     aheadNoStreakSub: "没有待办。今天学任何学习包来点燃你的连续记录。",
+    // w34 home-next-review: the all-clear screen names the next review day
+    // and count, and puts that day in a calendar — `comeBack` in
+    // app/signed-in-home.tsx.
+    nextReviewOn: { other: "下次复习：{day} · {count} 张卡" },
+    calendarReviewTitle: { other: "Stydra 复习：{count} 张卡" },
     keepStreakHeading: "保持你 {streak} 天的连续记录",
     keepStreakSub: "没有待办，但在任何学习包上花几分钟就能延续你的连续记录。",
     keepStreakCta: "仍然学习",

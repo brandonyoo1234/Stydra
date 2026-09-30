@@ -462,8 +462,13 @@ const ja: Dictionary = {
     dueStreakSub: "{streak}日連続を保つために片付けましょう——約{mins}分かかります。",
     dueNoStreakSub: "今日のキューを片付けて、新しい連続記録を始めましょう。",
     firstPackSub: "ノートを貼り付ければ、Stydra がフラッシュカード、ガイド、クイズに変えます。",
-    aheadStreakSub: "今は予定がありません。明日また来るか——新しいパックで先に進みましょう。",
+    aheadStreakSub: "今は予定がありません——その間に新しいパックで先に進みましょう。",
     aheadNoStreakSub: "予定はありません。連続記録に火を灯すため、今日どれかのパックを学びましょう。",
+    // w34 home-next-review: the all-clear screen names the next review day
+    // and count, and puts that day in a calendar — `comeBack` in
+    // app/signed-in-home.tsx.
+    nextReviewOn: { other: "次の復習：{day} · {count}枚" },
+    calendarReviewTitle: { other: "Stydra の復習：{count}枚" },
     keepStreakHeading: "{streak}日の連続記録を守りましょう",
     keepStreakSub: "予定はありませんが、どれかのパックを数分学べば連続記録は途切れません。",
     keepStreakCta: "それでも学習する",

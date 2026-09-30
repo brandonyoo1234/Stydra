@@ -1,6 +1,7 @@
 import { dateFromKey, dayKey } from "./dates";
 import { formatDate } from "./i18n/format";
 import type { Locale } from "./i18n/config";
+import { studyableCards, type QueuePack } from "./review-queue";
 
 /**
  * When the next batch of cards comes back, and how many of them there are.
@@ -49,7 +50,52 @@ export function nextReview(
   rows: readonly { card_index: number; next_review?: string | null }[],
   today: string,
 ): ScheduledReview | null {
-  const byCard = new Map<number, string>();
+  return soonest(rows, (row) => row.card_index, today);
+}
+
+/**
+ * The same question asked across a whole library, for the signed-in home.
+ *
+ * `nextReview` is handed one pack's rows by a screen standing on that pack, so
+ * `card_index` names a card. The home reads `card_progress` for every pack at
+ * once, where card 0 of one deck and card 0 of the next are two cards — keyed
+ * by index alone they would be counted as one, and the count would read low
+ * for exactly the student with the most decks.
+ *
+ * And only rows the review screen would deal. A `card_progress` row outlives
+ * the pack it was written for — lib/pack-delete.ts cleans the child tables
+ * best-effort — and can point past the end of a deck that was edited shorter,
+ * or at a card edited to nothing. `dueCardsByPack` in lib/review-queue.ts
+ * drops all three before it counts anything due, and the home's heading is
+ * drawn from that count. A stale overdue row that this kept would fold into
+ * *today* (see above) and print "next review: today" under a heading that
+ * has just said nothing is due, on the one screen that sets the next visit.
+ * So the same three rules, through the same `studyableCards` the review
+ * session is dealt from.
+ */
+export function nextReviewAcross(
+  packs: readonly QueuePack[],
+  rows: readonly { pack_id: number; card_index: number; next_review?: string | null }[],
+  today: string,
+): ScheduledReview | null {
+  const dealt = new Map<number, Set<number>>();
+  for (const pack of packs) {
+    if (!dealt.has(pack.id)) dealt.set(pack.id, new Set(studyableCards(pack).map((c) => c.cardIndex)));
+  }
+  return soonest(
+    rows.filter((row) => dealt.get(row.pack_id)?.has(row.card_index) ?? false),
+    (row) => `${row.pack_id}:${row.card_index}`,
+    today,
+  );
+}
+
+/** The fold both of the above are: one day per card, then the earliest. */
+function soonest<R extends { next_review?: string | null }, K>(
+  rows: readonly R[],
+  cardOf: (row: R) => K,
+  today: string,
+): ScheduledReview | null {
+  const byCard = new Map<K, string>();
   for (const row of rows) {
     const stored = dayKey(row.next_review);
     // "" is a row with nothing readable in the column. A card that has never
@@ -58,8 +104,9 @@ export function nextReview(
     // nothing will ever offer.
     if (stored === "") continue;
     const day = stored < today ? today : stored;
-    const seen = byCard.get(row.card_index);
-    if (seen === undefined || day < seen) byCard.set(row.card_index, day);
+    const card = cardOf(row);
+    const seen = byCard.get(card);
+    if (seen === undefined || day < seen) byCard.set(card, day);
   }
   if (byCard.size === 0) return null;
 

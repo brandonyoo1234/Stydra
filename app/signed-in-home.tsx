@@ -48,6 +48,10 @@ import { nearestExam, type ExamRow, type NextExam } from "@/lib/exam-countdown";
 import { ExamPill } from "@/components/ExamPill";
 import { storedCardCount } from "@/lib/pack-shape";
 import { buildReviewQueue, scheduledToday, type QueuePack, type QueueProgress } from "@/lib/review-queue";
+import { nextReviewAcross, reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
+import { googleCalendarUrl } from "@/lib/calendar-link";
+import { SITE_ORIGIN } from "@/lib/public-pages";
+import { isInAppBrowser } from "@/lib/webview";
 import { Icon } from "@/components/Icon";
 import { GearSix } from "@phosphor-icons/react";
 
@@ -145,6 +149,24 @@ export default function SignedInHome({
    * shrinks to nothing when the student is finished.
    */
   const [scheduledCount, setScheduledCount] = useState(0);
+  /**
+   * The soonest day any card comes back, and how many come back on it — or
+   * null when nothing is scheduled or the reads it is counted over came back
+   * short.
+   *
+   * The all-clear sentence used to say "Come back tomorrow" whatever the
+   * schedule said. A student whose every card was rated good last night has
+   * nothing until next week; told tomorrow, they come back to an empty queue
+   * and learn the app says things that are not so — and a student told no day
+   * at all has no reason to come back on one. The rows are the ones the review
+   * count below is already built from, so naming the day costs no request.
+   */
+  const [nextUp, setNextUp] = useState<ScheduledReview | null>(null);
+  // Asked once, of the detector BrowserHint and the session summary ask. Inside
+  // an app's browser Google signs nobody in, so "Add to calendar" is a link to
+  // a login page there, and components/SessionNextSteps.tsx leaves it out for
+  // that reason; this screen leaves it out on the same test.
+  const [inApp] = useState(() => typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent));
   const [reviewedToday, setReviewedToday] = useState(0);
   /**
    * The packs this student made, or `null` for a library nobody managed to
@@ -366,6 +388,17 @@ export default function SignedInHome({
         // the student had just finished and the day could not be closed while a
         // single card in the library was still unopened. See `scheduledToday`.
         setScheduledCount(scheduledToday(packsRes.rows as QueuePack[], progressRes.rows, localDateKey()));
+        // Over every pack the review screen deals from, and only when both reads
+        // reached their end: the soonest card is not reliably in a prefix of
+        // `card_progress`, and a short `packs` read drops the rows of every
+        // pack it missed — either way the day named would be a later one than
+        // the schedule holds, and "come back on the 9th" to a student with
+        // cards on the 4th is the promise this replaces, broken the other way.
+        setNextUp(
+          !packsRes.error && packsRes.complete && progressRes.complete
+            ? nextReviewAcross(packsRes.rows as QueuePack[], progressRes.rows, localDateKey())
+            : null,
+        );
         // The same reading of the same column as the streak below. These two
         // lines took it two different ways for months: the streak sliced and
         // the heatmap did not, so a timestamp column would have drawn a
@@ -470,6 +503,32 @@ export default function SignedInHome({
     !loadFailed && dueCount === 0 && !studiedToday && atRiskStreak === null && streak === 0
       ? newestPack
       : null;
+  /**
+   * The day to come back, on the all-clear screen only — the same branch that
+   * draws "All clear — you're ahead" below, and nowhere else.
+   *
+   * Not with cards due (the button is the day) and not under the streak
+   * heading, whose one instruction is to study now. And a day after today, or
+   * nothing: the heading above has just said nothing is due, so a line saying
+   * the next review is today would contradict it in the same breath.
+   * `nextReviewAcross` drops the rows that could produce that, and this is the
+   * belt for a schedule this screen cannot see.
+   */
+  const comeBack: ScheduledReview | null =
+    !loadFailed && dueCount === 0 && atRiskStreak === null && !(packsCount === 0 && !lapsedPack)
+      && nextUp && nextUp.day > localDateKey()
+      ? nextUp
+      : null;
+  // Where the event sends them back to, days later and quite possibly on the
+  // other device: the canonical origin, and the daily review rather than one
+  // pack, because the count it names is across every pack.
+  const comeBackCalendar = comeBack
+    ? googleCalendarUrl({
+        title: t("home.calendarReviewTitle", { count: comeBack.count }),
+        day: comeBack.day,
+        details: `${SITE_ORIGIN}/review`,
+      })
+    : null;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("home.goodMorning") : hour < 18 ? t("home.goodAfternoon") : t("home.goodEvening");
   // Not `locale === "si" ? "si-LK" : "en-US"`, which is what this was: nine
@@ -785,6 +844,26 @@ export default function SignedInHome({
                             ? t("home.aheadStreakSub")
                             : t("home.aheadNoStreakSub")}
                   </p>
+                  {/* The day, said out loud — see `comeBack`. The sentence
+                      above no longer says "tomorrow", because it is not always
+                      true; this line is what says when, and the link beside it
+                      is the one reminder this app can put on any phone. Not
+                      drawn in the in-app browsers, for SessionNextSteps'
+                      reason. NewTabLink, because it is the only thing in this
+                      app allowed to open a tab. */}
+                  {comeBack && (
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                      <p className="tnum flex items-center gap-2" style={{ color: S.text }}>
+                        <Icon name="calendar" size={16} style={{ color: S.primary }} />
+                        {t("home.nextReviewOn", { count: comeBack.count, day: reviewDayLabel(locale, comeBack.day) })}
+                      </p>
+                      {comeBackCalendar && !inApp && (
+                        <NewTabLink href={comeBackCalendar} className="relative tap flex items-center gap-1.5 underline" style={{ color: S.primary }}>
+                          <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
+                        </NewTabLink>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
               <div className="mt-6 flex flex-wrap gap-3">

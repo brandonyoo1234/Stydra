@@ -657,8 +657,13 @@ const en = {
     dueStreakSub: "Clear them to keep your {streak}-day streak alive — it takes about {mins} minutes.",
     dueNoStreakSub: "Clear today’s queue and start a new streak.",
     firstPackSub: "Paste your notes and watch Stydra turn them into flashcards, a guide and a quiz.",
-    aheadStreakSub: "Nothing due right now. Come back tomorrow — or get ahead with a new pack.",
+    aheadStreakSub: "Nothing due right now — get ahead with a new pack in the meantime.",
     aheadNoStreakSub: "Nothing due. Study any pack today to light your streak.",
+    // w34 home-next-review: the all-clear screen names the next review day
+    // and count, and puts that day in a calendar — `comeBack` in
+    // app/signed-in-home.tsx.
+    nextReviewOn: { one: "Next review: {day} · {count} card", other: "Next review: {day} · {count} cards" },
+    calendarReviewTitle: { one: "Stydra review: {count} card", other: "Stydra review: {count} cards" },
     // Shown instead of "all clear" when there is a streak and today has no
     // session in it yet. Not "your streak ends today" — a grace day may still
     // be unspent, and a heading that turns out to be untrue tomorrow teaches a

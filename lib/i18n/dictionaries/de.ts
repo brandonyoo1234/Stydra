@@ -478,8 +478,13 @@ const de: Dictionary = {
     dueStreakSub: "Arbeite sie ab, um deine {streak}-Tage-Serie zu halten — es dauert etwa {mins} Minuten.",
     dueNoStreakSub: "Leere die heutige Warteschlange und starte eine neue Serie.",
     firstPackSub: "Füge deine Notizen ein und sieh zu, wie Stydra sie in Karteikarten, einen Leitfaden und ein Quiz verwandelt.",
-    aheadStreakSub: "Gerade nichts fällig. Komm morgen wieder — oder leg mit einem neuen Paket vor.",
+    aheadStreakSub: "Gerade nichts fällig — leg in der Zwischenzeit mit einem neuen Paket vor.",
     aheadNoStreakSub: "Nichts fällig. Lerne heute ein beliebiges Paket, um deine Serie zu entfachen.",
+    // w34 home-next-review: the all-clear screen names the next review day
+    // and count, and puts that day in a calendar — `comeBack` in
+    // app/signed-in-home.tsx.
+    nextReviewOn: { one: "Nächste Wiederholung: {day} · {count} Karte", other: "Nächste Wiederholung: {day} · {count} Karten" },
+    calendarReviewTitle: { one: "Stydra-Wiederholung: {count} Karte", other: "Stydra-Wiederholung: {count} Karten" },
     keepStreakHeading: "Halte deine {streak}-Tage-Serie am Leben",
     keepStreakSub: "Nichts ist fällig, aber ein paar Minuten in einem beliebigen Paket halten deine Serie am Leben.",
     keepStreakCta: "Trotzdem lernen",

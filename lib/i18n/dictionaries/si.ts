@@ -481,8 +481,13 @@ const si: Dictionary = {
     dueStreakSub: "ඔබේ දින {streak}ක අඛණ්ඩ පෙළ රැකගැනීමට ඒවා ඉවත් කරන්න — එයට මිනිත්තු {mins}ක් පමණ ගතවේ.",
     dueNoStreakSub: "අද පෝලිම ඉවත් කර නව අඛණ්ඩ පෙළක් පටන් ගන්න.",
     firstPackSub: "ඔබේ සටහන් අලවා Stydra ඒවා ෆ්ලෑෂ්කාඩ්, මාර්ගෝපදේශයක් සහ ප්‍රශ්නාවලියක් බවට පත් කරනු බලන්න.",
-    aheadStreakSub: "දැන් නියමිත කිසිවක් නැත. හෙට නැවත එන්න — නැතහොත් නව පැකේජයකින් ඉදිරියට යන්න.",
+    aheadStreakSub: "දැන් නියමිත කිසිවක් නැත — ඒ අතරතුර නව පැකේජයකින් ඉදිරියට යන්න.",
     aheadNoStreakSub: "නියමිත කිසිවක් නැත. ඔබේ අඛණ්ඩ පෙළ දැල්වීමට අද ඕනෑම පැකේජයක් අධ්‍යයනය කරන්න.",
+    // w34 home-next-review: the all-clear screen names the next review day
+    // and count, and puts that day in a calendar — `comeBack` in
+    // app/signed-in-home.tsx.
+    nextReviewOn: { one: "ඊළඟ පුනරීක්ෂණය: {day} · කාඩ්පත් {count}ක්", other: "ඊළඟ පුනරීක්ෂණය: {day} · කාඩ්පත් {count}ක්" },
+    calendarReviewTitle: { one: "Stydra පුනරීක්ෂණය: කාඩ්පත් {count}ක්", other: "Stydra පුනරීක්ෂණය: කාඩ්පත් {count}ක්" },
     keepStreakHeading: "ඔබේ දින {streak} අඛණ්ඩ පෙළ රැක ගන්න",
     keepStreakSub: "නියමිත කිසිවක් නැත, නමුත් ඕනෑම පැකේජයක මිනිත්තු කිහිපයක් ඔබේ අඛණ්ඩ පෙළ රැක දෙයි.",
     keepStreakCta: "කෙසේ වෙතත් අධ්‍යයනය කරන්න",

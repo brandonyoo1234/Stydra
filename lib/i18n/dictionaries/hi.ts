@@ -475,8 +475,13 @@ const hi: Dictionary = {
     dueStreakSub: "अपनी {streak}-दिन की स्ट्रीक बनाए रखने के लिए इन्हें निपटाएँ — इसमें करीब {mins} मिनट लगते हैं।",
     dueNoStreakSub: "आज की कतार खाली करें और एक नई स्ट्रीक शुरू करें।",
     firstPackSub: "अपने नोट्स पेस्ट करें और देखें Stydra उन्हें फ़्लैशकार्ड, एक गाइड और एक क्विज़ में बदल देता है।",
-    aheadStreakSub: "अभी कुछ बकाया नहीं। कल फिर आएँ — या एक नए पैक से आगे बढ़ें।",
+    aheadStreakSub: "अभी कुछ बकाया नहीं — तब तक एक नए पैक से आगे बढ़ें।",
     aheadNoStreakSub: "कुछ बकाया नहीं। अपनी स्ट्रीक जलाने के लिए आज कोई भी पैक पढ़ें।",
+    // w34 home-next-review: the all-clear screen names the next review day
+    // and count, and puts that day in a calendar — `comeBack` in
+    // app/signed-in-home.tsx.
+    nextReviewOn: { one: "अगली समीक्षा: {day} · {count} कार्ड", other: "अगली समीक्षा: {day} · {count} कार्ड" },
+    calendarReviewTitle: { one: "Stydra समीक्षा: {count} कार्ड", other: "Stydra समीक्षा: {count} कार्ड" },
     keepStreakHeading: "अपनी {streak} दिन की स्ट्रीक बनाए रखें",
     keepStreakSub: "कुछ भी बकाया नहीं है, लेकिन किसी भी पैक पर कुछ मिनट आपकी स्ट्रीक बचाए रखते हैं।",
     keepStreakCta: "फिर भी पढ़ें",
