@@ -42,6 +42,10 @@ const zh: Dictionary = {
     backHome: "返回首页",
     error: "出了点问题。请重试。",
     timedOut: "响应时间过长。请检查网络连接后重试。",
+    // w34 yearly-offer: the year, one line under the in-app upgrade buttons
+    // (components/YearlyAlt.tsx). {price} is lib/plan.ts's yearly price in this
+    // file's own price notation; {percent} is what it saves against 12 months.
+    orYearly: "或 {price}/年——省 {percent}%",
   },
   nudge: {
     heading: { other: "你已经建了 {count} 个卡包 — 状态正好" },

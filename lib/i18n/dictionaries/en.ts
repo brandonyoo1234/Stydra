@@ -100,6 +100,10 @@ const en = {
     // landing footer and from the one-row footer under /try, which is
     // where the advert's own traffic lands.
     privacyChoices: "Your privacy choices",
+    // w34 yearly-offer: the year, one line under the in-app upgrade buttons
+    // (components/YearlyAlt.tsx). {price} is lib/plan.ts's yearly price in this
+    // file's own price notation; {percent} is what it saves against 12 months.
+    orYearly: "or {price}/year — save {percent}%",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {

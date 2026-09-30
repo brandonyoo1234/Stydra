@@ -47,6 +47,10 @@ const ko: Dictionary = {
     usedThisMonth: "이번 달 {used}/{quota}",
     opensNewTab: "(새 탭에서 열립니다)",
     privacyChoices: "개인정보 선택",
+    // w34 yearly-offer: the year, one line under the in-app upgrade buttons
+    // (components/YearlyAlt.tsx). {price} is lib/plan.ts's yearly price in this
+    // file's own price notation; {percent} is what it saves against 12 months.
+    orYearly: "또는 {price}/년 — {percent}% 절약",
   },
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {

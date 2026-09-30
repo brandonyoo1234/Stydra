@@ -45,6 +45,10 @@ const si: Dictionary = {
     backHome: "මුල් පිටුවට",
     error: "යම් දෝෂයක් ඇති විය. නැවත උත්සාහ කරන්න.",
     timedOut: "පිළිතුරු ලැබීමට වැඩි වේලාවක් ගත විය. ඔබේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+    // w34 yearly-offer: the year, one line under the in-app upgrade buttons
+    // (components/YearlyAlt.tsx). {price} is lib/plan.ts's yearly price in this
+    // file's own price notation; {percent} is what it saves against 12 months.
+    orYearly: "නැතහොත් {price}/වසරට — {percent}% ක් ඉතිරියි",
   },
   nudge: {
     heading: {

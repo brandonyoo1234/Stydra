@@ -4,6 +4,7 @@ import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { lastFreePackShows, nudgeTimingConfigured } from "@/lib/upgrade-nudge";
@@ -78,6 +79,13 @@ export default function LastFreePack({ plan, used, quota, userId, email }: Props
           {first ? t("nudge.ctaFirst", { first }) : t("nudge.cta")}
         </CheckoutLink>
       </p>
+      {/* The year, on its own line under the sentence, and nothing at all
+          unless a yearly variant is configured. `mt-5`: the link in the
+          sentence grows 12px below the line it ends on and this grows 8px
+          up, so the two regions meet. Its 16px down is the trust block's 8px
+          margin and the top of its first sentence, which is plain text. */}
+      <YearlyAlt surface={SURFACE} userId={userId} email={email}
+        className="mt-5 relative tap tap-tall-under block w-fit text-sm underline underline-offset-4" />
       {/* A sibling of the sentence, not part of it: the trust block is three
           paragraphs of its own, and a `<div>` inside a `<p>` closes the `<p>`
           in every browser's parser. */}

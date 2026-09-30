@@ -42,6 +42,10 @@ const ja: Dictionary = {
     backHome: "ホームへ戻る",
     error: "問題が発生しました。もう一度お試しください。",
     timedOut: "応答に時間がかかりすぎました。接続を確認して、もう一度お試しください。",
+    // w34 yearly-offer: the year, one line under the in-app upgrade buttons
+    // (components/YearlyAlt.tsx). {price} is lib/plan.ts's yearly price in this
+    // file's own price notation; {percent} is what it saves against 12 months.
+    orYearly: "または {price}/年——{percent}% お得",
   },
   nudge: {
     heading: { other: "すでに {count} 個のパックを作成 — いい流れです" },

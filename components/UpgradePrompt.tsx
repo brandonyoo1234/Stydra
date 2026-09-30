@@ -4,6 +4,7 @@ import Link from "next/link";
 import { managePlanUrl } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
 import { S } from "@/lib/theme-tokens";
@@ -140,6 +141,15 @@ export function UpgradePrompt({
           {t("common.whatProIncludes")}
         </Link>
       </div>
+      {/* The year, under the row, and nothing at all unless a yearly variant
+          is configured. Outside the row, because inside it the row's 16px
+          gap leaves this line 40px to a thumb. `mt-6` is the reach of the
+          lowest thing above it — "What Pro includes" wrapped under the button
+          grows 16px down — plus this one's 8px up, so the two regions meet
+          and neither takes the other's. Its 16px down lands in the trust
+          block's margin and first sentence, which has nothing to press. */}
+      <YearlyAlt surface={SURFACE} userId={userId} email={email}
+        className="mt-6 relative tap tap-tall-under block w-fit text-sm underline underline-offset-4" />
       {/* Under the buttons rather than beside them. These two appear the
           instant a quota refuses the work somebody is in the middle of, which
           is the furthest they will ever be from having read /upgrade — and the

@@ -45,6 +45,10 @@ const hi: Dictionary = {
     backHome: "होम पर वापस",
     error: "कुछ गड़बड़ हो गई। कृपया फिर से कोशिश करें।",
     timedOut: "जवाब आने में बहुत ज़्यादा समय लग गया। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
+    // w34 yearly-offer: the year, one line under the in-app upgrade buttons
+    // (components/YearlyAlt.tsx). {price} is lib/plan.ts's yearly price in this
+    // file's own price notation; {percent} is what it saves against 12 months.
+    orYearly: "या {price}/साल — {percent}% की बचत",
   },
   nudge: {
     heading: { one: "आपने {count} पैक बना लिया — आप लय में हैं", other: "आपने {count} पैक बना लिए — आप लय में हैं" },

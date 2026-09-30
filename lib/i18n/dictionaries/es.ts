@@ -45,6 +45,10 @@ const es: Dictionary = {
     backHome: "Volver al inicio",
     error: "Algo salió mal. Inténtalo de nuevo.",
     timedOut: "Ha tardado demasiado en responder. Comprueba tu conexión e inténtalo de nuevo.",
+    // w34 yearly-offer: the year, one line under the in-app upgrade buttons
+    // (components/YearlyAlt.tsx). {price} is lib/plan.ts's yearly price in this
+    // file's own price notation; {percent} is what it saves against 12 months.
+    orYearly: "o {price}/año — ahorra un {percent}%",
   },
   nudge: {
     heading: {

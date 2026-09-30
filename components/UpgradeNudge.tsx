@@ -9,6 +9,7 @@ import { nudgeApplies, nudgeShows, nudgeThreshold } from "@/lib/upgrade-nudge";
 import { PLAN_CARDS } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
@@ -215,6 +216,12 @@ export default function UpgradeNudge({
               {t("nudge.later")}
             </button>
           </div>
+          {/* The year, under the buy button's row, and nothing at all unless
+              a yearly variant is configured. `mt-5`: both controls above grow
+              12px down and this grows 8px up, so the regions meet. The 16px
+              it grows down is the trust block's own 16px margin. */}
+          <YearlyAlt surface={SURFACE} userId={userId} email={email}
+            className="mt-5 relative tap tap-tall-under block w-fit text-sm underline underline-offset-4" />
           {/* The card is on the home screen, which is where somebody who has
               never opened /upgrade buys from. The refund, the processor and
               the discount are that page's answers to the three things asked

@@ -243,11 +243,25 @@ test("every surface that offers a price reports having offered it", () => {
   // sell, so it was the obvious candidate for "counts it another way", and it
   // does not: it fires the same `upgrade_shown` from the same hook as the rest.
   // An exclusion written here would be a hole nothing else in this suite closes.
-  const offenders = sources()
+  //
+  // One case is not an exclusion but the same rule one level up: a component
+  // that only draws a second checkout inside a host's offer
+  // (components/YearlyAlt.tsx, the year under the month). Its offer is on the
+  // host's render, which the host already counts, and a second `upgrade_shown`
+  // there would count one offer twice. So it passes only when it is drawn
+  // somewhere, and every file that draws it counts.
+  const code = sources().map(([path, text]) => [path, withoutComments(text)] as const);
+  const countedByEveryHost = (path: string) => {
+    const name = /^components\/(\w+)\.tsx$/.exec(path)?.[1];
+    if (!name) return false;
+    const hosts = code.filter(([p, c]) => p !== path && new RegExp(`<${name}\\b`).test(c));
+    return hosts.length > 0 && hosts.every(([, c]) => fired(c).includes("upgrade_shown"));
+  };
+  const offenders = code
     .filter(([path]) => path.startsWith("app/") || path.startsWith("components/"))
-    .map(([path, text]) => [path, withoutComments(text)] as const)
-    .filter(([, code]) => code.includes("<CheckoutLink"))
-    .filter(([, code]) => !fired(code).includes("upgrade_shown"))
+    .filter(([, c]) => c.includes("<CheckoutLink"))
+    .filter(([, c]) => !fired(c).includes("upgrade_shown"))
+    .filter(([path]) => !countedByEveryHost(path))
     .map(([path]) => path);
   assert.deepEqual(offenders, [], "these put a price on the screen and count nothing");
 });
