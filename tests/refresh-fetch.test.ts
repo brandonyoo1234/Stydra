@@ -115,7 +115,8 @@ test("with no fetch handed to it, it uses whatever fetch is when the request goe
 test("the app's browser client is built with it", () => {
   const code = withoutComments(readFileSync(join(process.cwd(), "lib/supabase.ts"), "utf8"));
   const call = /createClient\(([\s\S]*?)\);/.exec(code)?.[1] ?? "";
-  assert.match(call, /global:\s*\{\s*fetch:\s*keepSessionThroughServerErrors\(\)\s*\}/,
+  // Directly, or inside lib/supabase-deadline.ts's withDeadline.
+  assert.match(call, /global:\s*\{\s*fetch:\s*(?:withDeadline\(\s*)?keepSessionThroughServerErrors\(\)\s*\)?\s*\}/,
     "lib/supabase.ts's createClient no longer passes the refresh fetch");
   assert.equal([...code.matchAll(/createClient\(/g)].length, 1, "one browser client, as lib/supabase.ts says");
 });
