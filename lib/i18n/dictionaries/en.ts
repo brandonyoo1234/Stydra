@@ -1855,6 +1855,9 @@ const en = {
     demoBridgeTitle: "Your cards are saved. Now the full pack.",
     demoBridgeBody: "A pack built from your notes also gets a study guide and key concepts — and the quiz already runs on the cards you have. Paste or upload the same notes and Stydra builds you a full pack.",
     demoBridgeCta: "Build a full pack",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "Second look",
   },
 
   // Live lecture capture hardening (auto-reconnect, transcript autosave).

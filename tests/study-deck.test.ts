@@ -184,7 +184,8 @@ test("the pack's bar, its rated count and the end of the session are one call", 
   assert.match(PACK, /const deck = deckProgress\(rated, total\);/);
   assert.match(PACK, /width: `\$\{deck\.percent\}%`/);
   assert.match(PACK, /t\("pack\.rated", \{ done: deck\.done, total \}\)/);
-  assert.match(PACK, /const allDone = deck\.left === 0;/);
+  // The end is the deal's: every card rated and every second look taken.
+  assert.match(PACK, /const allDone = dealOver\(deal, total\);/);
   // One call, so the three of them cannot be given different arguments.
   assert.equal((PACK.match(/deckProgress\(/g) ?? []).length, 1);
 });
@@ -209,7 +210,9 @@ test("no screen keeps its own tally of how a student rated", () => {
 });
 
 test("a rating is recorded by replacing what the card had, not by adding to a set", () => {
-  assert.match(PACK, /const after = rateInDeck\(rated, current, ease\);\s*setRated\(after\);/);
+  assert.match(PACK, /const \{ next, gradeFrom \} = rateInDeal\(deal, ease, total, /);
+  assert.match(PACK, /setDeal\(next\);/);
+  assert.match(src("lib/study-deck.ts"), /const rated = rateInDeck\(deal\.rated, deal\.current, ease\);/);
   assert.doesNotMatch(PACK, /new Set\(prev\)/);
   // And the summary's three numbers are counted off the same record.
   assert.match(PACK, /const tally = deckTally\(rated\);/);
@@ -305,6 +308,7 @@ test("a rating never lands on a rated card while an unrated one remains", () => 
 });
 
 test("the pack screen moves on by that rule, and not by position", () => {
-  assert.match(PACK, /setCurrent\(nextUnrated\(after, current, total\)\);/);
+  // The deal moves on through the pass with `nextUnrated`, as it always did.
+  assert.match(src("lib/study-deck.ts"), /\? nextUnrated\(rated, deal\.current, total\)/);
   assert.doesNotMatch(PACK, /if \(current < total - 1\) setCurrent\(\(c\) => c \+ 1\);/);
 });

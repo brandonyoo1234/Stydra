@@ -1408,6 +1408,9 @@ const hi: Dictionary = {
     demoBridgeBody: "आपके नोट्स से बने पैक में स्टडी गाइड और मुख्य अवधारणाएँ भी मिलती हैं — और क्विज़ अभी आपके इन्हीं कार्ड्स पर चलती है। वही नोट्स पेस्ट या अपलोड कीजिए और Stydra आपके लिए एक पूरा पैक बना देगा।",
     demoBridgeCta: "एक पूरा पैक बनाएँ",
     dueForReview: "{count} समीक्षा के लिए बकाया",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "दोबारा एक नज़र",
   },
 
   // लाइव लेक्चर रिकॉर्डिंग (ऑटो-रीकनेक्ट, ट्रांसक्रिप्ट ऑटोसेव)।

@@ -1420,6 +1420,9 @@ const si: Dictionary = {
     demoBridgeBody: "ඔබේ සටහන් වලින් සාදන පැකේජයකට ඉගෙනුම් මාර්ගෝපදේශයක් සහ ප්‍රධාන සංකල්ප ද ලැබේ — ප්‍රශ්නෝත්තරයද ඔබ ළඟ ඇති කාඩ්පත් මතම දැනටමත් ක්‍රියා කරයි. එම සටහන්ම අලවන්න හෝ උඩුගත කරන්න, Stydra ඔබට සම්පූර්ණ පැකේජයක් සාදයි.",
     demoBridgeCta: "සම්පූර්ණ පැකේජයක් සාදන්න",
     dueForReview: "පුනරීක්ෂණයට {count}ක් නියමිත",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "නැවත බැලීම",
   },
 
   // Live lecture capture (auto-reconnect, transcript autosave).

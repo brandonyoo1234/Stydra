@@ -343,6 +343,8 @@ test("the pack screen hands gradeCard the date the card already has", () => {
     assert.equal(args[4], "dayKey(existing?.next_review)",
       "the same row's next_review is the fifth argument, or a card studied before it is due climbs the ladder");
   }
-  assert.match(code, /const existing = progressForCard\(cardProgress, cardIndex\);/,
+  // Or, for a correction made with Prev, that card's row as the study deal
+  // found it — see lib/study-deck.ts.
+  assert.match(code, /const existing = from === undefined \? progressForCard\(cardProgress, cardIndex\) : from \?\? undefined;/,
     "`existing` is the rated card's own row");
 });

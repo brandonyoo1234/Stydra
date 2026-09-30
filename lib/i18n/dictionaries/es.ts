@@ -1415,6 +1415,9 @@ const es: Dictionary = {
     demoBridgeBody: "Un pack creado a partir de tus apuntes suma además una guía de estudio y los conceptos clave — y el cuestionario ya funciona con las tarjetas que tienes. Pega o sube esos mismos apuntes y Stydra te crea un pack completo.",
     demoBridgeCta: "Crear un pack completo",
     dueForReview: "{count} pendientes de repaso",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "Segundo vistazo",
   },
 
   // Captura de clase en directo (reconexión automática, autoguardado).

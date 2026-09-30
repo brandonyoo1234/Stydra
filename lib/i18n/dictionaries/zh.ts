@@ -1368,6 +1368,9 @@ const zh: Dictionary = {
     demoBridgeBody: "用你的笔记生成的学习包还会附上学习指南和核心概念——测验现在就跑在你已有的卡片上。粘贴或上传同一份笔记，Stydra 就为你生成一个完整学习包。",
     demoBridgeCta: "生成一个完整学习包",
     dueForReview: "{count} 张待复习",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "再看一遍",
   },
 
   // 实时课堂录音（自动重连、转录自动保存）。

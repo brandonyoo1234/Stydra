@@ -107,3 +107,110 @@ export function nextUnrated(rated: RatedCards, from: number, total: number): num
   }
   return from;
 }
+
+/*
+ * ── The deal: one pass, then a second look at what the student missed ──
+ *
+ * The first session on a pack happens here, and for most students it is the
+ * only one. It used to walk each card once and stop, so a card rated Hard was
+ * never seen again that day: the student left with exactly the cards they did
+ * not know un-practised, and the next sight of them was days away in a review
+ * they had to come back for.
+ *
+ * So once every card carries a rating, the deal goes round once more for the
+ * cards that stand at Hard — each once, in deck order — before the summary.
+ * The pass is the pack; the second look is a lap of it. That is why `rated`
+ * still ends the pass on its own, why the bar and "6/6 rated" are unchanged,
+ * and why the summary's three numbers are the first ratings: a card missed and
+ * then recovered was still a card the student did not know.
+ *
+ * Two different sources for a grade, on purpose:
+ *
+ * - A second look is a real rating, graded from the card's live progress — the
+ *   Hard the student just gave it — so a recovered card is scheduled from its
+ *   Hard state rather than as if the miss never happened.
+ * - Changing your mind with Prev in the pass is a correction, not a second
+ *   rating. It grades from what the card was when this deal first rated it, so
+ *   Hard then Easy writes what Easy alone would have written. Graded from the
+ *   Hard it replaced, the first press compounded into the interval.
+ */
+
+/** A deal in progress. `P` is the screen's progress row for a card. */
+export type Deal<P> = {
+  /** The pass: each card's rating, a correction replacing it. The tally. */
+  readonly rated: RatedCards;
+  /** Second looks taken, and how each went. Never counted in the tally. */
+  readonly looked: RatedCards;
+  /** The card on screen. */
+  readonly current: number;
+  /**
+   * Each card's progress as this deal found it, taken when the pass first
+   * rated it — `null` for a card with no row yet. What a correction grades
+   * from.
+   */
+  readonly bases: ReadonlyMap<number, P | null>;
+};
+
+export function newDeal<P>(): Deal<P> {
+  return { rated: NOTHING_RATED, looked: NOTHING_RATED, current: 0, bases: new Map() };
+}
+
+/**
+ * The second looks still owed: cards the pass rated Hard, in deck order, not
+ * yet looked at again. Empty while the pass is still going — the lap starts
+ * only once every card has a first rating, so a correction can still take a
+ * card off it.
+ */
+export function secondLooksLeft(deal: Pick<Deal<unknown>, "rated" | "looked">, total: number): number[] {
+  if (deckProgress(deal.rated, total).left > 0) return [];
+  const owed: number[] = [];
+  for (let i = 0; i < total; i++) {
+    if (deal.rated.get(i) === "hard" && !deal.looked.has(i)) owed.push(i);
+  }
+  return owed;
+}
+
+/** Is the card on screen a second look? Then Prev and Next have nowhere to go. */
+export function onSecondLook(deal: Pick<Deal<unknown>, "rated" | "looked">, total: number): boolean {
+  return secondLooksLeft(deal, total).length > 0;
+}
+
+/** Nothing left: every card rated, every second look taken. The summary. */
+export function dealOver(deal: Pick<Deal<unknown>, "rated" | "looked">, total: number): boolean {
+  return deckProgress(deal.rated, total).left === 0 && secondLooksLeft(deal, total).length === 0;
+}
+
+/**
+ * Rate the card on screen. `live` is its progress as the screen holds it now.
+ *
+ * Answers the deal after the rating, and what the rating grades from:
+ * `undefined` for the card's live progress (a first rating, a second look), or
+ * the base this deal recorded for it (a correction) — `null` there meaning the
+ * card had no row when the deal found it.
+ */
+export function rateInDeal<P>(
+  deal: Deal<P>,
+  ease: Ease,
+  total: number,
+  live: P | undefined,
+): { next: Deal<P>; gradeFrom: P | null | undefined } {
+  if (onSecondLook(deal, total)) {
+    // A Hard here does not queue the card again: `looked` has it now, and
+    // `secondLooksLeft` only ever offers a card `looked` does not.
+    const looked = rateInDeck(deal.looked, deal.current, ease);
+    const owed = secondLooksLeft({ rated: deal.rated, looked }, total);
+    return { next: { ...deal, looked, current: owed[0] ?? deal.current }, gradeFrom: undefined };
+  }
+  const correction = deal.rated.has(deal.current);
+  const bases = correction ? deal.bases : new Map(deal.bases).set(deal.current, live ?? null);
+  const rated = rateInDeck(deal.rated, deal.current, ease);
+  // On through the pass by the rule it always had; at its end, to the first
+  // second look, or nowhere when there is none and the summary takes over.
+  const current = deckProgress(rated, total).left > 0
+    ? nextUnrated(rated, deal.current, total)
+    : secondLooksLeft({ rated, looked: deal.looked }, total)[0] ?? deal.current;
+  return {
+    next: { rated, looked: deal.looked, current, bases },
+    gradeFrom: correction ? deal.bases.get(deal.current) : undefined,
+  };
+}

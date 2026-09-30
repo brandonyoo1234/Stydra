@@ -43,7 +43,7 @@ import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/li
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersBadge, membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
-import { NOTHING_RATED, deckProgress, deckTally, nextUnrated, rateInDeck, type RatedCards } from "@/lib/study-deck";
+import { dealOver, deckProgress, deckTally, newDeal, onSecondLook, rateInDeal, type Deal } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
@@ -411,18 +411,20 @@ function FlashcardItem({
           card stops being a flashcard at all. */}
       <button type="button" onClick={() => setFlipped((p) => !p)} aria-expanded={flipped}
         className="w-full [perspective:1000px] text-left">
-        <div className={`transition-transform duration-base ease-out relative grid min-h-48 w-full rounded-xl [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+        {/* The same column, shrink and break as the study card's — a long
+            unbroken answer here took the whole pack page sideways. */}
+        <div className={`transition-transform duration-base ease-out relative grid min-h-48 w-full rounded-xl grid-cols-[minmax(0,1fr)] [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
           style={{ border: `1px solid ${S.border}` }}>
-          <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
+          <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
             style={{ background: S.surface }}>
             <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
-            <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
+            <p className="text-base font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}>{question}</p>
             <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
           </div>
-          <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
-            <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
+            <p className="text-base leading-relaxed wrap-anywhere" style={{ color: S.text }}>{answer}</p>
             {/* The invitation goes with the buttons it is inviting a press on.
                 Left standing over a half-card it read "Rate how well you knew
                 this" above nothing to press. */}
@@ -456,7 +458,7 @@ function FlashcardItem({
 /* ── Study Mode (full-screen overlay) ─────────────────────────── */
 function StudyMode({
   flashcards: initialFlashcards,
-  cardProgress: initialProgress,
+  cardProgress: liveProgress,
   onRate,
   onExit,
   modeLabel,
@@ -466,8 +468,14 @@ function StudyMode({
   nextSteps,
 }: {
   flashcards: Flashcard[];
+  /** Each card's progress as the page holds it now — see `rateInDeal`. */
   cardProgress: CardProgress[];
-  onRate: (index: number, ease: Ease) => void;
+  /**
+   * `from` is what the rating grades from when it is not the card's live
+   * progress: a correction made with Prev grades from the card as this deal
+   * found it. See lib/study-deck.ts.
+   */
+  onRate: (index: number, ease: Ease, from?: CardProgress | null) => void;
   onExit: () => void;
   modeLabel: string;
   /**
@@ -516,24 +524,29 @@ function StudyMode({
   // Snapshot the deck at mount — prevents cards disappearing mid-session
   // when the parent recomputes filtered arrays after a rating update.
   const [flashcards] = useState<Flashcard[]>(initialFlashcards);
-  const [sessionProgress, setSessionProgress] = useState<CardProgress[]>(initialProgress);
+  const [sessionProgress, setSessionProgress] = useState<CardProgress[]>(liveProgress);
 
-  const [current, setCurrent] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  // One record of what this session has rated. The bar, the count in the
-  // header, the three numbers on the summary and the end of the session are
-  // all counted off it — see lib/study-deck.ts for what they used to say.
-  const [rated, setRated] = useState<RatedCards>(NOTHING_RATED);
+  // One record of what this session has rated, where it stands and what it
+  // still owes a second look. The bar, the count in the header, the three
+  // numbers on the summary and the end of the session are all counted off
+  // `rated` — see lib/study-deck.ts for what they used to say.
+  const [deal, setDeal] = useState<Deal<CardProgress>>(newDeal);
+  const { rated, current } = deal;
 
   const total = flashcards.length;
+  // The lap after the pass: the cards rated Hard, each shown once more. It
+  // goes one way — Prev would land on a card the lap is not asking about, and
+  // a rating there would count as a look at the wrong card.
+  const secondLook = onSecondLook(deal, total);
 
   const goNext = useCallback(() => {
-    if (current < total - 1) { setCurrent((c) => c + 1); setFlipped(false); }
-  }, [current, total]);
+    if (!secondLook && current < total - 1) { setDeal((d) => ({ ...d, current: d.current + 1 })); setFlipped(false); }
+  }, [current, total, secondLook]);
 
   const goPrev = useCallback(() => {
-    if (current > 0) { setCurrent((c) => c - 1); setFlipped(false); }
-  }, [current]);
+    if (!secondLook && current > 0) { setDeal((d) => ({ ...d, current: d.current - 1 })); setFlipped(false); }
+  }, [current, secondLook]);
 
   const deck = deckProgress(rated, total);
 
@@ -550,24 +563,27 @@ function StudyMode({
     // updater below, which run when React gets to them, not when the student
     // did something.
     if (deck.done === 0) backGuard.arm();
-    onRate(current, ease);
+    // On to the next card still to rate, wrapping round, so a card skipped with
+    // Next comes back instead of leaving the session at 9 / 10 on its last
+    // card; then once more through the cards rated Hard; then, with nothing
+    // left, it stays put and the summary takes over. And what the rating
+    // grades from: a correction with Prev from the card as this deal found it,
+    // everything else from its progress now. See `rateInDeal`.
+    const { next, gradeFrom } = rateInDeal(deal, ease, total, liveProgress.find((p) => p.card_index === current));
+    onRate(current, ease, gradeFrom);
     // Keep session progress in sync so the "Last rated" label updates
     setSessionProgress((prev) => {
       const filtered = prev.filter((p) => p.card_index !== current);
       return [...filtered, { card_index: current, ease, review_count: 1 }];
     });
-    const after = rateInDeck(rated, current, ease);
-    setRated(after);
+    setDeal(next);
     setFlipped(false);
-    // On to the next card still to rate, wrapping round, so a card skipped with
-    // Next comes back instead of leaving the session at 9 / 10 on its last
-    // card. With nothing left it stays put and the summary takes over.
-    setCurrent(nextUnrated(after, current, total));
-  }, [current, total, onRate, deck.done, backGuard, rated]);
+  }, [current, total, onRate, deck.done, backGuard, deal, liveProgress]);
 
-  // Nothing left to rate, so the summary is what's on screen — there is no
-  // card under it and no question the student has just answered.
-  const allDone = deck.left === 0;
+  // Nothing left to rate and no second look owed, so the summary is what's on
+  // screen — there is no card under it and no question the student has just
+  // answered.
+  const allDone = dealOver(deal, total);
 
   // Exit used to unmount the overlay and draw nothing on the way out.
   //
@@ -648,9 +664,10 @@ function StudyMode({
     // A new run has rated nothing yet, so there is nothing for Back to stop on
     // until its own first card pushes a guard of its own.
     backGuard.release();
-    setCurrent(0);
+    // A new deal, so a correction in it grades from the cards as they stand
+    // now — after the last run's ratings, not before them.
+    setDeal(newDeal());
     setFlipped(false);
-    setRated(NOTHING_RATED);
     setPaused(false);
   }
 
@@ -668,7 +685,10 @@ function StudyMode({
         <button onClick={exit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
-          <span className="text-sm font-medium" style={{ color: S.muted }}>{current + 1} / {total}</span>
+          {/* On the summary the deck is behind the student: the last card
+              on screen was a second look from the middle of it, and "4 / 6"
+              over "6/6 rated" reads as a session that stopped early. */}
+          <span className="text-sm font-medium" style={{ color: S.muted }}>{allDone ? total : current + 1} / {total}</span>
         </div>
         <span className="text-xs" style={{ color: S.muted }}>{t("pack.rated", { done: deck.done, total })}</span>
       </div>
@@ -810,18 +830,28 @@ function StudyMode({
           <>
             <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
               className="w-full max-w-xl [perspective:1200px] text-left">
-              <div className={`transition-transform duration-base ease-out relative grid min-h-56 w-full rounded-xl sm:min-h-72 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
+              {/* One column no wider than the card, faces that may shrink
+                  to it and words that break inside it: a 200-character URL
+                  used to size the column to itself and push the card off a
+                  phone's edge. */}
+              <div className={`transition-transform duration-base ease-out relative grid min-h-56 w-full rounded-xl sm:min-h-72 grid-cols-[minmax(0,1fr)] [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}
                 style={{ border: `1px solid ${S.border}` }}>
-                <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-5 sm:p-8 [backface-visibility:hidden]"
+                <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-5 sm:p-8 [backface-visibility:hidden]"
                   style={{ background: S.surface }}>
-                  <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
-                  <p className="text-base sm:text-xl font-medium leading-relaxed text-center" style={{ color: S.text }}>{card.question}</p>
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
+                    {secondLook && <span className="label" style={{ color: "#F87171" }}>{t("pack.secondLook")}</span>}
+                  </span>
+                  <p className="text-base sm:text-xl font-medium leading-relaxed text-center wrap-anywhere" style={{ color: S.text }}>{card.question}</p>
                   <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.tapToFlip")}</span>
                 </div>
-                <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+                <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
-                  <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
-                  <p className="text-base sm:text-xl leading-relaxed text-center" style={{ color: S.text }}>{card.answer}</p>
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
+                    {secondLook && <span className="label" style={{ color: "#F87171" }}>{t("pack.secondLook")}</span>}
+                  </span>
+                  <p className="text-base sm:text-xl leading-relaxed text-center wrap-anywhere" style={{ color: S.text }}>{card.answer}</p>
                   <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.rateHowWell")}</span>
                 </div>
               </div>
@@ -857,14 +887,14 @@ function StudyMode({
               </div>
             ) : (
               <div className="flex items-center gap-6 w-full max-w-xl justify-between">
-                <button onClick={goPrev} disabled={current === 0}
+                <button onClick={goPrev} disabled={secondLook || current === 0}
                   className="relative tap btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.prev")}</button>
                 {lastRated && (
                   <span className="text-xs" style={{ color: S.muted }}>
                     {t("pack.last")} <span style={{ color: lastRated.color }}>{t(lastRated.key)}</span>
                   </span>
                 )}
-                <button onClick={goNext} disabled={current === total - 1}
+                <button onClick={goNext} disabled={secondLook || current === total - 1}
                   className="relative tap btn-ghost px-5 py-2.5 text-sm disabled:opacity-30">{t("pack.nextArrow")}</button>
               </div>
             )}
@@ -2091,7 +2121,7 @@ function PackScreen({ id }: { id: string }) {
   }, [sampleOwned, userId, shownPackId]);
 
   // ── Rate card ───────────────────────────────────────────────────
-  async function rateCard(cardIndex: number, ease: Ease) {
+  async function rateCard(cardIndex: number, ease: Ease, from?: CardProgress | null) {
     if (!pack) return;
     // Not a silent return. The caller is a student who has just pressed a
     // rating button, and saying nothing is what let a whole session run to
@@ -2119,7 +2149,13 @@ function PackScreen({ id }: { id: string }) {
     // sighting of a contested card a coin toss between "tomorrow" and "in a
     // month". `progressForCard` answers with the row db/one-row-per-key.sql
     // keeps, which is the one claiming the least progress.
-    const existing = progressForCard(cardProgress, cardIndex);
+    //
+    // Unless the study deal hands over `from`: a rating changed with Prev in
+    // the same deal grades from the card as that deal found it — `null` for a
+    // card with no row then — so Hard then Easy writes what Easy alone would
+    // have, not an interval grown from the Hard it replaced. See
+    // lib/study-deck.ts.
+    const existing = from === undefined ? progressForCard(cardProgress, cardIndex) : from ?? undefined;
     // `examDate` only ever shortens the interval (`clampToExam`), so a pack
     // with no date set, or one whose exam read failed and left it null, is
     // scheduled exactly as before.
@@ -3027,7 +3063,7 @@ function PackScreen({ id }: { id: string }) {
         <StudyMode
           flashcards={studyDeal.pairs.map((p) => p.card)}
           cardProgress={remapProgress(studyDeal.pairs)}
-          onRate={(sessionIdx, ease) => rateCard(studyDeal.pairs[sessionIdx].idx, ease)}
+          onRate={(sessionIdx, ease, from) => rateCard(studyDeal.pairs[sessionIdx].idx, ease, from)}
           onExit={() => setStudyDeal(null)}
           modeLabel={studyDeal.kind === "unrated"
             ? t("pack.notStudiedLabel")
@@ -3055,7 +3091,7 @@ function PackScreen({ id }: { id: string }) {
         <StudyMode
           flashcards={weakSpotsPairs.map((p) => p.card)}
           cardProgress={remapProgress(weakSpotsPairs)}
-          onRate={(sessionIdx, ease) => rateCard(weakSpotsPairs[sessionIdx].idx, ease)}
+          onRate={(sessionIdx, ease, from) => rateCard(weakSpotsPairs[sessionIdx].idx, ease, from)}
           onExit={() => setWeakSpotsMode(false)}
           modeLabel={t("pack.weakSpotsLabel", { count: weakSpotsPairs.length })}
           nextSteps={nextSteps}
@@ -3068,7 +3104,7 @@ function PackScreen({ id }: { id: string }) {
         <StudyMode
           flashcards={duePairs.map((p) => p.card)}
           cardProgress={remapProgress(duePairs)}
-          onRate={(sessionIdx, ease) => rateCard(duePairs[sessionIdx].idx, ease)}
+          onRate={(sessionIdx, ease, from) => rateCard(duePairs[sessionIdx].idx, ease, from)}
           onExit={() => setDueMode(false)}
           modeLabel={t("pack.dueTodayLabel", { count: duePairs.length })}
           nextSteps={nextSteps}

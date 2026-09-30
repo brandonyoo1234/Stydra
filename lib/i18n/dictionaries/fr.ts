@@ -1418,6 +1418,9 @@ const fr: Dictionary = {
     demoBridgeBody: "Un pack créé à partir de vos notes reçoit en plus un guide de révision et les concepts clés — et le quiz tourne déjà sur les cartes que vous avez. Collez ou importez ces mêmes notes et Stydra vous crée un pack complet.",
     demoBridgeCta: "Créer un pack complet",
     dueForReview: "{count} à réviser",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "Deuxième regard",
   },
 
   // Capture de cours en direct (reconnexion auto, sauvegarde du transcript).

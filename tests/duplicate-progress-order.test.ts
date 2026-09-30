@@ -376,7 +376,9 @@ test("the pack screen asks the question rather than taking the first row", () =>
   assert.doesNotMatch(PACK, /cardProgress\.find\(/, "a first-row answer is back on the pack screen");
   assert.equal([...PACK.matchAll(/progressForCard\(cardProgress,/g)].length, 3,
     "all three asks go through the shared rule");
-  assert.match(PACK, /const existing = progressForCard\(cardProgress, cardIndex\);/,
+  // (Unless a correction in the study deal hands over the row the deal
+  // found — which that deal read through this same rule.)
+  assert.match(PACK, /const existing = from === undefined \? progressForCard\(cardProgress, cardIndex\) : from \?\? undefined;/,
     "including the one the interval is graded from");
 
   // And nowhere else either. `.find` over the rows a read handed back is the

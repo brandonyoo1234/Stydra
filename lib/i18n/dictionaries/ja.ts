@@ -1370,6 +1370,9 @@ const ja: Dictionary = {
     demoBridgeBody: "自分のノートから作ったパックには、学習ガイドと重要概念もつきます——クイズは今あるカードですでに動いています。同じノートを貼り付けるかアップロードすれば、Stydra がフルパックをひとつ作ります。",
     demoBridgeCta: "フルパックを作る",
     dueForReview: "{count}枚が復習待ち",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "もう一度",
   },
 
   // ライブ講義の録音（自動再接続、文字起こしの自動保存）。

@@ -1417,6 +1417,9 @@ const de: Dictionary = {
     demoBridgeBody: "Ein Paket aus deinen Notizen bekommt zusätzlich einen Lernleitfaden und Kernkonzepte — und das Quiz läuft schon mit den Karten, die du hast. Füge dieselben Notizen ein oder lade sie hoch, und Stydra baut dir ein vollständiges Paket.",
     demoBridgeCta: "Ein vollständiges Paket erstellen",
     dueForReview: "{count} zum Wiederholen",
+    // w34 pack-study: the tag on a card dealt again, once, after the
+    // last unrated card because it was rated Hard in this deal.
+    secondLook: "Zweiter Blick",
   },
 
   // Live-Vorlesungsaufnahme (automatische Neuverbindung, Transkript-Autosave).
