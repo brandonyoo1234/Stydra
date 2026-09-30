@@ -198,14 +198,28 @@ test("the grading route reads its answer through readGrade", () => {
 test("a reply with no grade in it gives the month's count back", () => {
   // Two ways to have nothing — the API failed, or what it sent isn't a grade —
   // and both cost the student one of their monthly gradings if this drifts.
+  //
+  // PREMISE CHANGED, deliberately (w34): this used to count three
+  // `refundRateLimit` calls. The count still comes back on all three endings;
+  // what changed is how. A reply that isn't a grade is one the provider wrote
+  // and billed, so it is voided — off the student's count, still on the burst
+  // and fair-use meters — and the bad status and the throw fork on whether the
+  // provider may have billed us. A refund past that point took the attempt off
+  // every meter, and an answer that never parses is an answer that can be
+  // asked for again, forever. See lib/ai-billed.ts and tests/ai-void.test.ts.
   const route = withoutComments(src("app/api/grade/route.ts"));
-  const refunds = [...route.matchAll(/refundRateLimit\(user\.id, "grade"\)/g)];
-  assert.equal(refunds.length, 3, "one refund per way of getting nothing: bad status, no grade, throw");
+  const handbacks = [...route.matchAll(/(?:refund|void)RateLimit\(user\.id, "grade"\)/g)];
+  assert.equal(handbacks.length, 5, "one handback per way of getting nothing: bad status (forked), no grade, throw (forked)");
   const guard = route.indexOf("if (!grade)");
   assert.notEqual(guard, -1, "the route no longer has one place where an ungradeable reply is handled");
   assert.ok(
-    route.indexOf('refundRateLimit(user.id, "grade")', guard) < route.indexOf("return", guard),
-    "the refund is behind a return — a reply with no grade in it still bills",
+    route.indexOf('voidRateLimit(user.id, "grade")', guard) < route.indexOf("return", guard),
+    "the handback is behind a return — a reply with no grade in it still bills",
+  );
+  assert.ok(
+    route.indexOf('refundRateLimit(user.id, "grade")', guard) === -1 ||
+      route.indexOf('refundRateLimit(user.id, "grade")', guard) > route.indexOf("return", guard),
+    "a reply the provider wrote is refunded — that takes it off the burst and fair-use meters",
   );
 });
 

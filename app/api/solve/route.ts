@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceSolveQuota, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, enforceSolveQuota, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { contentLanguageName, languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { MAX_IMAGE_BYTES } from "@/lib/vision-extract";
 import {
@@ -123,6 +124,7 @@ export async function POST(req: Request) {
   // hands it back.
   const limited = await enforceRateLimit(req, user.id, "solve");
   if (limited) return limited;
+  let billed = false;
   try {
     const headers = {
       "Content-Type": "application/json",
@@ -219,29 +221,40 @@ ${MATH_FORMAT}${langNote ? `\n\n${langNote}` : ""}`,
     // them for our upstream's bad half-hour is the wrong end of that trade.
     //
     // The hint is still read first, so a request where both failed answers with
-    // the hint's code, as it always did, and is refunded once, because it
+    // the hint's code, as it always did, and is handed back once, because it
     // returns there.
+    //
+    // Handed back by voiding rather than refunding as soon as either call may
+    // have been billed — it answered, or it timed out with the answer possibly
+    // written. The student gets the attempt back either way; a void leaves it
+    // on the burst and fair-use meters, because a photo that makes the model
+    // write something useless writes it again on every retry. So a refused
+    // hint beside a solution the provider wrote in full is voided too: the
+    // solution was paid for. Only a request where neither call produced
+    // anything is refunded outright. See lib/ai-billed.ts.
+    billed = mayHaveBilled(hintResponse) || mayHaveBilled(solutionResponse);
     if (!hintResponse.ok) {
-      await refundRateLimit(user.id, "solve");
+      if (billed) await voidRateLimit(user.id, "solve");
+      else await refundRateLimit(user.id, "solve");
       return aiUpstreamFailure("solve/hint", hintResponse);
     }
 
     const hint = readProse(await hintResponse.json());
     const hintText = hint.text;
     if (!hintText) {
-      await refundRateLimit(user.id, "solve");
+      await voidRateLimit(user.id, "solve");
       return aiEmptyResponse("solve/hint");
     }
 
     if (!solutionResponse.ok) {
-      await refundRateLimit(user.id, "solve");
+      await voidRateLimit(user.id, "solve");
       return aiUpstreamFailure("solve/solution", solutionResponse);
     }
 
     const solution = readProse(await solutionResponse.json());
     const solutionText = solution.text;
     if (!solutionText) {
-      await refundRateLimit(user.id, "solve");
+      await voidRateLimit(user.id, "solve");
       return aiEmptyResponse("solve/solution");
     }
 
@@ -262,7 +275,8 @@ ${MATH_FORMAT}${langNote ? `\n\n${langNote}` : ""}`,
     });
   } catch (err) {
     console.error("[solve] unexpected error:", err);
-    await refundRateLimit(user.id, "solve");
+    if (billed) await voidRateLimit(user.id, "solve");
+    else await refundRateLimit(user.id, "solve");
     return NextResponse.json(
       { error: "Unexpected server error. Please try again.", code: "server_error" },
       { status: 500 },

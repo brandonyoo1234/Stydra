@@ -10,14 +10,23 @@
  * That moves the failure paths, which is what most of this file is about. A
  * failed hint used to return before the solution existed; now the solution has
  * already been sent, so the route has two replies in hand and five ways to
- * leave with an error. Each of them has to refund the solve exactly once — none
- * and a free account loses one of its five to our outage, two and it is handed
- * back an attempt it never made — and none of them may say anything the
+ * leave with an error. Each of them has to hand the solve back exactly once —
+ * none and a free account loses one of its five to our outage, two and it is
+ * handed back an attempt it never made — and none of them may say anything the
  * provider said about our account.
+ *
+ * PREMISE CHANGED, deliberately (w34): "handed back" used to mean refunded — the
+ * usage row deleted — on every one of those exits. It now means voided (the row
+ * renamed `solve:void`, off the plan quota but still on the burst cap and the
+ * fair-use meter) whenever either call may have been billed: a 2xx, whatever is
+ * wrong with its text, or the 504 of a call that never came back
+ * (lib/ai-billed.ts). A refund is left for the exit where both calls were
+ * refused before writing anything. The student's quota gets the attempt back
+ * either way, which is what "exactly once" protects.
  *
  * Run against the real handler, a stub Supabase and a stub Anthropic, so
  * "together" is two calls in flight at once rather than a reading of the
- * source, and "refunded once" is a count of DELETEs.
+ * source, "refunded" is a count of DELETEs and "voided" a count of PATCHes.
  */
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -74,9 +83,10 @@ let sent: ("hint" | "solution")[] = [];
 let inFlight = 0;
 /** The most Anthropic calls that were open at the same moment. */
 let mostAtOnce = 0;
-/** Usage rows written and deleted: the charge, and its refunds. */
+/** Usage rows written, deleted and renamed: the charge, its refunds and its voids. */
 let charges = 0;
 let refunds = 0;
+let voids = 0;
 
 let server: Server;
 const realFetch = globalThis.fetch;
@@ -130,7 +140,11 @@ before(async () => {
         refunds++;
         return json(204, []);
       }
-      // The refund's lookup of the row it hands back.
+      if (method === "PATCH") {
+        voids++;
+        return json(204, []);
+      }
+      // The handback's lookup of the row it hands back.
       return json(200, [{ id: 42 }]);
     }
     return json(200, []);
@@ -160,6 +174,7 @@ beforeEach(() => {
   mostAtOnce = 0;
   charges = 0;
   refunds = 0;
+  voids = 0;
 });
 
 /** One solve of a one-pixel photo, the route's logging kept off the test output. */
@@ -203,7 +218,7 @@ test("the hint and the solution are asked for at the same time", async () => {
   assert.equal(body.solutionTruncated, false);
   sentTogether("a solve that worked");
   assert.equal(charges, 1, "the solve was not metered, so nothing below is testing a refund");
-  assert.equal(refunds, 0, "a solve that worked was handed back");
+  assert.equal(refunds + voids, 0, "a solve that worked was handed back");
 });
 
 /**
@@ -211,16 +226,21 @@ test("the hint and the solution are asked for at the same time", async () => {
  * when both fail the hint's reason is the one the student gets — which is what
  * they got when the hint failing was the only failure there could be.
  */
-const FAILURES: { what: string; hint: Reply; solution: Reply; status: number; code: string }[] = [
-  { what: "the hint is refused on billing", hint: refusedOnBilling, solution: said(SOLUTION), status: 502, code: "ai_unavailable" },
-  { what: "the hint comes back empty", hint: said(""), solution: said(SOLUTION), status: 502, code: "ai_empty" },
-  { what: "the hint's connection drops", hint: "drop", solution: said(SOLUTION), status: 504, code: "ai_timeout" },
-  { what: "the hint is unreadable", hint: { status: 200, body: "<html>gateway</html>" }, solution: said(SOLUTION), status: 500, code: "server_error" },
-  { what: "the solution is overloaded", hint: said(HINT), solution: overloaded, status: 503, code: "ai_busy" },
-  { what: "the solution is refused on billing", hint: said(HINT), solution: refusedOnBilling, status: 502, code: "ai_unavailable" },
-  { what: "the solution comes back empty", hint: said(HINT), solution: said(""), status: 502, code: "ai_empty" },
-  { what: "both fail", hint: broken, solution: overloaded, status: 502, code: "ai_unavailable" },
-  { what: "the hint is empty and the solution failed", hint: said(""), solution: broken, status: 502, code: "ai_empty" },
+type Handback = "void" | "refund";
+const FAILURES: { what: string; hint: Reply; solution: Reply; status: number; code: string; handback: Handback }[] = [
+  // The solution was written, so the solve was paid for: voided.
+  { what: "the hint is refused on billing", hint: refusedOnBilling, solution: said(SOLUTION), status: 502, code: "ai_unavailable", handback: "void" },
+  { what: "the hint comes back empty", hint: said(""), solution: said(SOLUTION), status: 502, code: "ai_empty", handback: "void" },
+  { what: "the hint's connection drops", hint: "drop", solution: said(SOLUTION), status: 504, code: "ai_timeout", handback: "void" },
+  { what: "the hint is unreadable", hint: { status: 200, body: "<html>gateway</html>" }, solution: said(SOLUTION), status: 500, code: "server_error", handback: "void" },
+  // The hint was written, so the same.
+  { what: "the solution is overloaded", hint: said(HINT), solution: overloaded, status: 503, code: "ai_busy", handback: "void" },
+  { what: "the solution is refused on billing", hint: said(HINT), solution: refusedOnBilling, status: 502, code: "ai_unavailable", handback: "void" },
+  { what: "the solution comes back empty", hint: said(HINT), solution: said(""), status: 502, code: "ai_empty", handback: "void" },
+  // Neither call was answered: nothing was spent, and all of it comes back.
+  { what: "both fail", hint: broken, solution: overloaded, status: 502, code: "ai_unavailable", handback: "refund" },
+  // An empty 200 is still an answer we paid for.
+  { what: "the hint is empty and the solution failed", hint: said(""), solution: broken, status: 502, code: "ai_empty", handback: "void" },
 ];
 
 for (const failure of FAILURES) {
@@ -231,8 +251,14 @@ for (const failure of FAILURES) {
     assert.equal(body.code, failure.code, `${failure.what}: ${text}`);
     assert.equal(body.hint, undefined, "an error carried half an answer");
     sentTogether(failure.what);
-    assert.equal(charges, 1, "the solve was not metered, so this refund count means nothing");
-    assert.equal(refunds, 1, `${failure.what}: refunded ${refunds} times — once is the only right number`);
+    assert.equal(charges, 1, "the solve was not metered, so this handback count means nothing");
+    assert.equal(
+      refunds + voids,
+      1,
+      `${failure.what}: handed back ${refunds + voids} times (${refunds} refunded, ${voids} voided) — once is the only right number`,
+    );
+    const got: Handback = voids === 1 ? "void" : "refund";
+    assert.equal(got, failure.handback, `${failure.what}: expected a ${failure.handback}, got a ${got}`);
     for (const secret of NEVER) {
       assert.ok(!text.toLowerCase().includes(secret.toLowerCase()), `leaked "${secret}" in: ${text}`);
     }

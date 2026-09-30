@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkText, checkCards, MAX_CARD_TEXT_CHARS, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
@@ -79,6 +80,7 @@ export async function POST(req: Request) {
   // provider's body is not the JSON its content type claims, mid-incident —
   // leaves the platform to answer 500 and the attempt spent on nothing. See
   // tests/escaped-throw.test.ts.
+  let billed = false;
   try {
     const response = await anthropicFetch("quiz-explain", {
       method: "POST",
@@ -113,11 +115,19 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
       }),
     }, AI_DEADLINE_MS);
 
+    // Whether the provider may have charged us for this call: it answered, or
+    // it timed out with the answer possibly written. Past this line every
+    // ending that hands the attempt back voids it rather than refunding it —
+    // the tokens are gone, and a refund would take the attempt off the burst
+    // and fair-use meters too. See lib/ai-billed.ts.
+    billed = mayHaveBilled(response);
+
     // Without this check an upstream failure returns 200 with an empty string,
     // and the quiz silently shows no explanation at all — the user reads that as
     // the feature being broken rather than as something to retry.
     if (!response.ok) {
-      await refundRateLimit(user.id, "quiz-explain");
+      if (billed) await voidRateLimit(user.id, "quiz-explain");
+      else await refundRateLimit(user.id, "quiz-explain");
       return aiUpstreamFailure("quiz-explain", response);
     }
 
@@ -126,13 +136,14 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
     // explanation of their wrong answer that stops mid-word.
     const { text: explanation, truncated } = readProse(await response.json());
     if (!explanation) {
-      await refundRateLimit(user.id, "quiz-explain");
+      await voidRateLimit(user.id, "quiz-explain");
       return aiEmptyResponse("quiz-explain");
     }
     return NextResponse.json({ explanation, truncated });
   } catch (err) {
     console.error("[quiz-explain]", err);
-    await refundRateLimit(user.id, "quiz-explain");
+    if (billed) await voidRateLimit(user.id, "quiz-explain");
+    else await refundRateLimit(user.id, "quiz-explain");
     return NextResponse.json(
       { error: "Server error", code: "server_error" },
       { status: 500 }

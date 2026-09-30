@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkText, MAX_MESSAGE_CHARS, MAX_CARD_TEXT_CHARS } from "@/lib/input-limits";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import {
@@ -64,6 +65,7 @@ Student's answer: ${userAnswer}
 
 Grade the student's answer.`;
 
+  let billed = false;
   try {
     const response = await anthropicFetch("grade", {
       method: "POST",
@@ -81,13 +83,21 @@ Grade the student's answer.`;
       }),
     }, AI_DEADLINE_MS);
 
+    // Whether the provider may have charged us for this call: it answered, or
+    // it timed out with the answer possibly written. Past this line every
+    // ending that hands the attempt back voids it rather than refunding it —
+    // the tokens are gone, and a refund would take the attempt off the burst
+    // and fair-use meters too. See lib/ai-billed.ts.
+    billed = mayHaveBilled(response);
+
     // No `!response.ok` branch on purpose: the fallback below is the same
     // answer either way, and a student mid-session is better served by
     // "self-check this one" than by an error. The refund isn't optional
     // though — an upstream failure got them nothing.
     if (!response.ok) {
       console.error(`[grade] anthropic ${response.status}`);
-      await refundRateLimit(user.id, "grade");
+      if (billed) await voidRateLimit(user.id, "grade");
+      else await refundRateLimit(user.id, "grade");
       return selfCheck();
     }
 
@@ -98,12 +108,13 @@ Grade the student's answer.`;
     const grade = readGrade(await response.json());
     if (!grade) {
       console.error("[grade] the model's verdict wasn't one of the three");
-      await refundRateLimit(user.id, "grade");
+      await voidRateLimit(user.id, "grade");
       return selfCheck();
     }
     return NextResponse.json(grade);
   } catch {
-    await refundRateLimit(user.id, "grade");
+    if (billed) await voidRateLimit(user.id, "grade");
+    else await refundRateLimit(user.id, "grade");
     return selfCheck();
   }
 }

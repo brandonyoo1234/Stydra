@@ -276,12 +276,22 @@ test("the quiz that didn't fit is handed back before it is explained", () => {
   // Counted before the model call, so every ending that returns no quiz has to
   // give the attempt back — a student who is told to use a smaller deck and is
   // charged for being told has paid for the sentence.
+  //
+  // PREMISE CHANGED, deliberately (w34): this used to require
+  // `refundRateLimit(`. The quiz still comes off the student's count here. But
+  // a refund deletes the row from the burst and fair-use meters as well, and
+  // this is exactly the ending that repeats: the same deck is cut in the same
+  // place every time, so refunding it made a deck that never fits an
+  // unmetered loop over a full 3000-token answer. `voidRateLimit` gives the
+  // quiz back and keeps the spend counted; a refund here is the hole reopening.
+  // See lib/ai-billed.ts and tests/ai-void.test.ts.
   const code = withoutComments(src(ROUTE));
   const failed = branchWhose(code, /if \(!answer\.ok\)/);
   const ceiling = branchWhose(failed, /reason === "truncated"/);
-  assert.match(failed, /refundRateLimit\(/, "the quiz route stopped refunding a failed generation");
+  assert.match(failed, /voidRateLimit\(/, "the quiz route stopped handing back a failed generation");
+  assert.doesNotMatch(failed, /refundRateLimit\(/, "the quiz route refunds an answer the provider billed");
   assert.ok(
-    failed.indexOf("refundRateLimit(") < failed.indexOf(ceiling),
+    failed.indexOf("voidRateLimit(") < failed.indexOf(ceiling),
     "the ceiling ending returns before the attempt is handed back",
   );
 });

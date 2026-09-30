@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { coerceTitle } from "@/lib/pack-shape";
 import {
@@ -150,6 +151,7 @@ Put the correct answer first in "options" and set "correct" to 0; the options ar
   // after the quiz has been counted: this covers the read that has to happen
   // before there is anything to parse. The parse itself is `readQuizAnswer`,
   // which never throws. See tests/escaped-throw.test.ts.
+  let billed = false;
   try {
     const response = await anthropicFetch("quiz", {
       method: "POST",
@@ -167,10 +169,18 @@ Put the correct answer first in "options" and set "correct" to 0; the options ar
       }),
     }, AI_DEADLINE_MS);
 
+    // Whether the provider may have charged us for this call: it answered, or
+    // it timed out with the answer possibly written. Past this line every
+    // ending that hands the attempt back voids it rather than refunding it —
+    // the tokens are gone, and a refund would take the attempt off the burst
+    // and fair-use meters too. See lib/ai-billed.ts.
+    billed = mayHaveBilled(response);
+
     // The fallback below only rescues a bad parse. Without this the route reads
     // content[0].text off an error body and throws before reaching it.
     if (!response.ok) {
-      await refundRateLimit(user.id, "quiz");
+      if (billed) await voidRateLimit(user.id, "quiz");
+      else await refundRateLimit(user.id, "quiz");
       return aiUpstreamFailure("quiz", response);
     }
 
@@ -180,9 +190,12 @@ Put the correct answer first in "options" and set "correct" to 0; the options ar
     // counted against a cap the student can hit before the model was called,
     // and nothing generated is nothing charged. (It was once a 200 with
     // `{ questions: [] }`, which the quiz screen shows as "couldn't generate"
-    // — accurate, and billed.)
+    // — accurate, and billed.) Voided, not refunded: the student gets the quiz
+    // back, and the attempt stays on the burst and fair-use meters, because the
+    // model did write us an answer — and a deck that is cut at the ceiling is
+    // cut in the same place on every retry.
     if (!answer.ok) {
-      await refundRateLimit(user.id, "quiz");
+      await voidRateLimit(user.id, "quiz");
       // The ceiling gets its own sentence because it is the only one the
       // student can do anything about, and because `ai_empty`'s advice — try
       // again, it usually works on a second go — is the one thing that cannot
@@ -217,7 +230,8 @@ Put the correct answer first in "options" and set "correct" to 0; the options ar
     return NextResponse.json({ questions: answer.questions.map((q) => shuffleOptions(q)) });
   } catch (err) {
     console.error("[quiz]", err);
-    await refundRateLimit(user.id, "quiz");
+    if (billed) await voidRateLimit(user.id, "quiz");
+    else await refundRateLimit(user.id, "quiz");
     return NextResponse.json(
       { error: "Server error", code: "server_error" },
       { status: 500 }

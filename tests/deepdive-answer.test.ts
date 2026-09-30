@@ -235,14 +235,23 @@ test("the deep dive route reads its answer through readDeepDive", () => {
 });
 
 test("every way of having no article gives the month's count back", () => {
-  // Three refusals, one refund, and the refund has to be on the path all three
-  // take. A student who got nothing must not be charged for it — the count is
-  // the whole cost of the feature.
+  // Three refusals, one handback, and the handback has to be on the path all
+  // three take. A student who got nothing must not be charged for it — the
+  // count is the whole cost of the feature.
+  //
+  // PREMISE CHANGED, deliberately (w34): this used to find
+  // `refundRateLimit(user.id, "deepdive")` here. The student's side of the rule
+  // has not moved — the article comes off their month either way. What moved
+  // is the burst and fair-use meters: every one of these three endings is an
+  // answer the provider wrote and billed, and a refund deleted the row from
+  // those too, so a topic that is always cut off was an unmetered loop over a
+  // full-length article. `voidRateLimit` gives the count back and keeps the
+  // spend counted. See lib/ai-billed.ts and tests/ai-void.test.ts.
   const route = withoutComments(src("app/api/deepdive/route.ts"));
   const guard = route.indexOf("if (!answer.ok)");
   assert.notEqual(guard, -1, "the route no longer has one place where a failed reading is handled");
-  const refund = route.indexOf("refundRateLimit(user.id, \"deepdive\")", guard);
-  assert.notEqual(refund, -1, "no refund inside the failure branch");
+  const refund = route.indexOf("voidRateLimit(user.id, \"deepdive\")", guard);
+  assert.notEqual(refund, -1, "no handback inside the failure branch");
   assert.ok(
     refund < route.indexOf("return", guard),
     "the refund is behind a return — some failures still bill",

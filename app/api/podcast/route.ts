@@ -7,7 +7,9 @@ import {
   enforcePlanFeature,
   enforcePodcastQuota,
   refundRateLimit,
+  voidRateLimit,
 } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkText, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { coerceTitle } from "@/lib/pack-shape";
 import {
@@ -66,6 +68,7 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, userId, "podcast");
   if (limited) return limited;
 
+  let billed = false;
   try {
     // Generate script with Claude
     const scriptResponse = await anthropicFetch(
@@ -106,11 +109,19 @@ ${notes}${langNote ? `\n\n${langNote}` : ""}`,
       AI_DEADLINE_MS,
     );
 
+    // Whether the provider may have charged us for this call: it answered, or
+    // it timed out with the answer possibly written. Past this line every
+    // ending that hands the attempt back voids it rather than refunding it —
+    // the tokens are gone, and a refund would take the attempt off the burst
+    // and fair-use meters too. See lib/ai-billed.ts.
+    billed = mayHaveBilled(scriptResponse);
+
     // Without these the route reads content[0].text off an error body and throws
     // a TypeError, so an expired key or a busy upstream reached the student as a
     // 500 with a stack instead of something to act on.
     if (!scriptResponse.ok) {
-      await refundRateLimit(userId, "podcast");
+      if (billed) await voidRateLimit(userId, "podcast");
+      else await refundRateLimit(userId, "podcast");
       return aiUpstreamFailure("podcast", scriptResponse);
     }
 
@@ -119,7 +130,7 @@ ${notes}${langNote ? `\n\n${langNote}` : ""}`,
     // audio broke rather than like the script did.
     const { text: script, truncated } = readProse(await scriptResponse.json());
     if (!script) {
-      await refundRateLimit(userId, "podcast");
+      await voidRateLimit(userId, "podcast");
       return aiEmptyResponse("podcast");
     }
 
@@ -128,7 +139,8 @@ ${notes}${langNote ? `\n\n${langNote}` : ""}`,
     return NextResponse.json({ script, truncated });
   } catch (error) {
     console.error("[podcast] unexpected error:", error);
-    await refundRateLimit(userId, "podcast");
+    if (billed) await voidRateLimit(userId, "podcast");
+    else await refundRateLimit(userId, "podcast");
     return NextResponse.json(
       {
         error: "Something went wrong building your recap.",

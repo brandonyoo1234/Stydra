@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforcePlanFeature, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, enforcePlanFeature, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkText, MAX_TOPICS_CHARS } from "@/lib/input-limits";
 import { coerceTitle } from "@/lib/pack-shape";
 import {
@@ -58,6 +59,7 @@ export async function POST(req: Request) {
   // throw here — the provider's body is not the JSON its content type claims,
   // mid-incident — leaves the platform to answer 500 and the count spent on
   // nothing. See tests/escaped-throw.test.ts.
+  let billed = false;
   try {
     const response = await anthropicFetch("deepdive", {
       method: "POST",
@@ -96,10 +98,18 @@ Return ONLY the article in this exact JSON format, nothing else:
       }),
     }, AI_DEADLINE_MS);
 
+    // Whether the provider may have charged us for this call: it answered, or
+    // it timed out with the answer possibly written. Past this line every
+    // ending that hands the attempt back voids it rather than refunding it —
+    // the tokens are gone, and a refund would take the attempt off the burst
+    // and fair-use meters too. See lib/ai-billed.ts.
+    billed = mayHaveBilled(response);
+
     // The fallback below only rescues a bad parse. Without this the route reads
     // content[0].text off an error body and throws before reaching it.
     if (!response.ok) {
-      await refundRateLimit(user.id, "deepdive");
+      if (billed) await voidRateLimit(user.id, "deepdive");
+      else await refundRateLimit(user.id, "deepdive");
       return aiUpstreamFailure("deepdive", response);
     }
 
@@ -114,7 +124,7 @@ Return ONLY the article in this exact JSON format, nothing else:
     if (!answer.ok) {
       // Nothing to keep in any of the three cases — half an article isn't one —
       // so the month's count goes back before anything else.
-      await refundRateLimit(user.id, "deepdive");
+      await voidRateLimit(user.id, "deepdive");
       if (answer.reason === "truncated") {
         console.error("[deepdive] the article hit max_tokens before it closed");
         return NextResponse.json(
@@ -131,7 +141,8 @@ Return ONLY the article in this exact JSON format, nothing else:
     return NextResponse.json({ title: answer.title, content: answer.content });
   } catch (err) {
     console.error("[deepdive]", err);
-    await refundRateLimit(user.id, "deepdive");
+    if (billed) await voidRateLimit(user.id, "deepdive");
+    else await refundRateLimit(user.id, "deepdive");
     return NextResponse.json(
       { error: "Server error", code: "server_error" },
       { status: 500 }

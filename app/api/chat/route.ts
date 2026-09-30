@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, enforceChatQuota, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, enforceChatQuota, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkText, checkCards, MAX_MESSAGE_CHARS, MAX_HISTORY_TURNS, MAX_TUTOR_CONTEXT_CHARS } from "@/lib/input-limits";
 import { cardsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
 import {
@@ -187,6 +188,7 @@ export async function POST(req: Request) {
   // provider's body is not the JSON its content type claims, mid-incident —
   // leaves the platform to answer 500 and the turn spent on nothing. See
   // tests/escaped-throw.test.ts.
+  let billed = false;
   try {
     const response = await anthropicFetch("chat", {
       method: "POST",
@@ -247,8 +249,16 @@ ${packsContext}${[
       }),
     }, AI_DEADLINE_MS);
 
+    // Whether the provider may have charged us for this call: it answered, or
+    // it timed out with the answer possibly written. Past this line every
+    // ending that hands the attempt back voids it rather than refunding it —
+    // the tokens are gone, and a refund would take the attempt off the burst
+    // and fair-use meters too. See lib/ai-billed.ts.
+    billed = mayHaveBilled(response);
+
     if (!response.ok) {
-      await refundRateLimit(user.id, "chat");
+      if (billed) await voidRateLimit(user.id, "chat");
+      else await refundRateLimit(user.id, "chat");
       return aiUpstreamFailure("chat", response);
     }
 
@@ -257,13 +267,14 @@ ${packsContext}${[
     // sheet says it stops early; see errors.partialAnswer.
     const { text, truncated } = readProse(await response.json());
     if (!text) {
-      await refundRateLimit(user.id, "chat");
+      await voidRateLimit(user.id, "chat");
       return aiEmptyResponse("chat");
     }
     return NextResponse.json({ reply: text, truncated });
   } catch (err) {
     console.error("[chat]", err);
-    await refundRateLimit(user.id, "chat");
+    if (billed) await voidRateLimit(user.id, "chat");
+    else await refundRateLimit(user.id, "chat");
     return NextResponse.json(
       { error: "Server error", code: "server_error" },
       { status: 500 }

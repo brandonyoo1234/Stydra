@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { checkCards, requestCount, MAX_PACK_TEXT_CHARS } from "@/lib/input-limits";
 import { STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
@@ -93,6 +94,7 @@ export async function POST(req: Request) {
   const limited = await enforceRateLimit(req, user.id, "study-plan");
   if (limited) return limited;
 
+  let billed = false;
   try {
 
     const response = await anthropicFetch("study-plan", {
@@ -136,8 +138,16 @@ Be specific about which types of cards to focus on each day and how long to stud
       }),
     }, AI_DEADLINE_MS);
 
+    // Whether the provider may have charged us for this call: it answered, or
+    // it timed out with the answer possibly written. Past this line every
+    // ending that hands the attempt back voids it rather than refunding it —
+    // the tokens are gone, and a refund would take the attempt off the burst
+    // and fair-use meters too. See lib/ai-billed.ts.
+    billed = mayHaveBilled(response);
+
     if (!response.ok) {
-      await refundRateLimit(user.id, "study-plan");
+      if (billed) await voidRateLimit(user.id, "study-plan");
+      else await refundRateLimit(user.id, "study-plan");
       return aiUpstreamFailure("study-plan", response);
     }
 
@@ -146,13 +156,14 @@ Be specific about which types of cards to focus on each day and how long to stud
     // screen saying it stops early.
     const { text: plan, truncated } = readProse(await response.json());
     if (!plan) {
-      await refundRateLimit(user.id, "study-plan");
+      await voidRateLimit(user.id, "study-plan");
       return aiEmptyResponse("study-plan");
     }
     return NextResponse.json({ plan, truncated });
   } catch (err) {
     console.error("[study-plan]", err);
-    await refundRateLimit(user.id, "study-plan");
+    if (billed) await voidRateLimit(user.id, "study-plan");
+    else await refundRateLimit(user.id, "study-plan");
     return NextResponse.json(
       { error: "Server error", code: "server_error" },
       { status: 500 }

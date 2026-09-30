@@ -1,0 +1,329 @@
+/**
+ * A model answer we paid for is not free to ask for again.
+ *
+ * Every AI route below counts the attempt before it calls the model, and hands
+ * it back when the student gets nothing. There are two ways to hand it back
+ * (lib/rate-limit.ts): `refundRateLimit` deletes the api_usage row, and with it
+ * the attempt's place on the plan quota, the per-minute burst cap and the
+ * month's fair-use ceiling; `voidRateLimit` moves it to `<route>:void`, which
+ * takes it off the quota and leaves it on the other two.
+ *
+ * A refund is honest while nothing was spent: the provider refused us, or was
+ * down, and wrote nothing. Once it has answered, the tokens are gone whatever
+ * the answer said — cut off at `max_tokens`, empty, not the JSON asked for —
+ * and those endings are the caller's to steer: the same deck is cut in the same
+ * place every time. A refund there left no row at all, so a caller looping on
+ * a deck that always truncates paid a full answer per try and never met the
+ * burst cap or the fair-use ceiling. The same goes for a call that timed out:
+ * the provider may well have written the answer we stopped waiting for.
+ *
+ * Driven end to end: each route's own POST, a local server standing in for
+ * Supabase that records every write to api_usage, and a fetch stub standing in
+ * for the provider. Nothing leaves the process. The student-facing half — the
+ * status and code each ending answers with — is pinned alongside, because the
+ * change is in the bookkeeping and must not show.
+ */
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { mayHaveBilled, PROVIDER_TIMED_OUT } from "../lib/ai-billed";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+
+const STUDENT = "7b7b7b7b-7b7b-4b7b-8b7b-7b7b7b7b7b7b";
+
+/** What the provider stub answers with, per test. */
+type Provider = "ok" | "empty" | "truncated" | "notjson" | "500" | "timeout";
+let provider: Provider = "ok";
+/** The solve route sends two calls; this answers the second one, when set. */
+let secondProvider: Provider | null = null;
+let calls = 0;
+
+/** Every write to api_usage past the insert that counted the attempt. */
+let writes: { method: string; body: string }[] = [];
+let server: Server;
+const realFetch = globalThis.fetch;
+
+const card = { question: "What is osmosis?", answer: "Water moving across a membrane toward more solute." };
+
+/** The text a well-formed answer carries, per route. */
+const GOOD: Record<string, string> = {
+  quiz: JSON.stringify({
+    questions: [{ question: "Q?", words: 1, options: ["a", "b", "c", "d"], correct: 0 }],
+  }),
+  grade: JSON.stringify({ verdict: "correct", feedback: "You named the membrane." }),
+  deepdive: JSON.stringify({ title: "Osmosis", content: "## Osmosis\n\nWater moves." }),
+};
+
+function answerFor(route: string, kind: Provider): Response {
+  const body = (text: string, stop: string) => ({
+    model: "claude-haiku-4-5-20251001",
+    stop_reason: stop,
+    usage: { input_tokens: 100, output_tokens: 50 },
+    content: text ? [{ type: "text", text }] : [],
+  });
+  switch (kind) {
+    case "ok":
+      return Response.json(body(GOOD[route] ?? "A plain answer.", "end_turn"));
+    case "empty":
+      return Response.json(body("", "end_turn"));
+    case "truncated":
+      return Response.json(body('{"questions":[{"question":"Q?","options":["a","b"', "max_tokens"));
+    case "notjson":
+      return new Response("<html>gateway</html>", { status: 200, headers: { "content-type": "application/json" } });
+    case "500":
+      return Response.json({ type: "error", error: { type: "api_error", message: "Internal" } }, { status: 500 });
+    case "timeout":
+      // What a deadline or a dropped socket looks like from here: the fetch
+      // rejects, and anthropicFetch turns that into its 504.
+      throw new Error("socket hang up");
+  }
+}
+
+before(async () => {
+  server = createServer((req, res) => {
+    const url = req.url ?? "";
+    const method = req.method ?? "GET";
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const json = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+        res.writeHead(status, { "Content-Type": "application/json", ...headers });
+        res.end(JSON.stringify(body));
+      };
+      if (url.startsWith("/auth/v1/user")) {
+        return json(200, { id: STUDENT, email: "void@school.test", aud: "authenticated" });
+      }
+      if (url.startsWith("/rest/v1/profiles")) return json(200, [{ plan: "max" }]);
+      if (url.startsWith("/rest/v1/api_usage")) {
+        if (method === "HEAD") return json(200, [], { "Content-Range": "0-0/1" });
+        if (method === "POST") return json(201, []);
+        if (method === "PATCH" || method === "DELETE") {
+          writes.push({ method, body: raw });
+          return json(204, []);
+        }
+        return json(200, [{ id: 42 }]);
+      }
+      return json(200, []);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
+  process.env.ANTHROPIC_API_KEY = "test-anthropic-key";
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.startsWith("http://127.0.0.1:")) return realFetch(input, init);
+    if (url.startsWith("https://api.anthropic.com/")) {
+      calls++;
+      const kind = calls > 1 && secondProvider ? secondProvider : provider;
+      return answerFor(currentRoute, kind);
+    }
+    throw new Error(`test: blocked request to ${url}`);
+  }) as typeof fetch;
+});
+
+after(() => {
+  globalThis.fetch = realFetch;
+  server.closeAllConnections();
+  server.close();
+});
+
+let currentRoute = "";
+
+/** A request body each route accepts and would call the model on. */
+const BODIES: Record<string, Record<string, unknown>> = {
+  quiz: { flashcards: `Q: ${card.question}\nA: ${card.answer}`, title: "Osmosis" },
+  grade: { question: card.question, correctAnswer: card.answer, userAnswer: "Water moves." },
+  deepdive: { topics: "Osmosis", title: "Osmosis" },
+  "quiz-explain": {
+    question: card.question,
+    chosenAnswer: "Salt moves.",
+    correctAnswer: card.answer,
+    flashcards: [card],
+  },
+  "study-plan": { flashcards: [card], packTitle: "Osmosis", totalCards: 1, daysLeft: 3 },
+  podcast: { notes: "Osmosis is water moving across a membrane.", title: "Osmosis" },
+  chat: { message: "What is osmosis?", packs: [], history: [] },
+  solve: { imageBase64: "iVBORw0KGgo=", mimeType: "image/png" },
+};
+
+type Post = (req: Request) => Promise<Response>;
+const handlers: Record<string, Post> = {};
+async function handler(route: string): Promise<Post> {
+  if (!handlers[route]) {
+    const mod = (await import(`../app/api/${route}/route`)) as { POST: Post };
+    handlers[route] = mod.POST;
+  }
+  return handlers[route];
+}
+
+/** One request to `route` against `kind`, and what it did to the meter. */
+async function ask(route: string, kind: Provider, second: Provider | null = null) {
+  const POST = await handler(route);
+  currentRoute = route;
+  provider = kind;
+  secondProvider = second;
+  calls = 0;
+  writes = [];
+  const quiet = { error: console.error, log: console.log, warn: console.warn };
+  console.error = () => {};
+  console.log = () => {};
+  console.warn = () => {};
+  try {
+    const res = await POST(
+      new Request(`https://stydra.test/api/${route}`, {
+        method: "POST",
+        headers: { authorization: "Bearer header.payload.signature", "content-type": "application/json" },
+        body: JSON.stringify(BODIES[route]),
+      }),
+    );
+    const payload = (await res.json().catch(() => null)) as { code?: string } | null;
+    const voided = writes.filter((w) => w.method === "PATCH" && w.body.includes(`"${route}:void"`)).length;
+    const refunded = writes.filter((w) => w.method === "DELETE").length;
+    return { status: res.status, code: payload?.code, voided, refunded, model: calls };
+  } finally {
+    console.error = quiet.error;
+    console.log = quiet.log;
+    console.warn = quiet.warn;
+  }
+}
+
+const ROUTES = Object.keys(BODIES);
+
+// ── The helper ────────────────────────────────────────────────────────────
+
+test("a call that answered or timed out may have been billed; a refused one was not", () => {
+  assert.equal(mayHaveBilled(new Response("{}", { status: 200 })), true);
+  assert.equal(mayHaveBilled(new Response("x", { status: PROVIDER_TIMED_OUT })), true);
+  for (const status of [400, 401, 403, 404, 429, 500, 503, 529]) {
+    assert.equal(mayHaveBilled(new Response("x", { status })), false, `status ${status}`);
+  }
+});
+
+test("the timeout it recognises is the one anthropicFetch reports", async () => {
+  // Read off the running code rather than restated, so the two cannot drift: a
+  // deadline moved to another status would otherwise be refunded again.
+  const { anthropicFetch } = await import("../lib/ai-error");
+  const quiet = console.error;
+  console.error = () => {};
+  const saved = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new Error("socket hang up");
+  }) as typeof fetch;
+  try {
+    const res = await anthropicFetch("quiz", { method: "POST", body: "{}" }, 1000);
+    assert.equal(res.status, PROVIDER_TIMED_OUT);
+  } finally {
+    globalThis.fetch = saved;
+    console.error = quiet;
+  }
+});
+
+// ── Every route, every ending ─────────────────────────────────────────────
+
+for (const route of ROUTES) {
+  test(`${route}: a delivered answer keeps the attempt counted`, async () => {
+    const r = await ask(route, "ok");
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.voided, r.refunded], [0, 0], "a success handed the attempt back");
+  });
+
+  test(`${route}: an empty answer the provider billed is voided, not refunded`, async () => {
+    const r = await ask(route, "empty");
+    assert.equal(r.voided, 1, "no <route>:void row — the attempt vanished from the burst and fair-use meters");
+    assert.equal(r.refunded, 0, "the row was deleted after the provider had answered");
+  });
+
+  test(`${route}: a 2xx body that is not JSON is voided, not refunded`, async () => {
+    const r = await ask(route, "notjson");
+    assert.equal(r.voided, 1);
+    assert.equal(r.refunded, 0);
+  });
+
+  test(`${route}: a provider 500 wrote nothing, so the whole attempt comes back`, async () => {
+    const r = await ask(route, "500");
+    assert.deepEqual([r.voided, r.refunded], [0, 1]);
+  });
+
+  test(`${route}: a timeout may have been billed, so it is voided`, async () => {
+    const r = await ask(route, "timeout");
+    assert.deepEqual([r.voided, r.refunded], [1, 0]);
+  });
+}
+
+test("the three structured routes void an answer that was cut off at the ceiling", async () => {
+  for (const route of ["quiz", "deepdive", "grade"]) {
+    const r = await ask(route, "truncated");
+    assert.deepEqual([r.voided, r.refunded], [1, 0], route);
+  }
+});
+
+test("solve: a failed hint with a delivered solution was still billed", async () => {
+  // Both calls leave before either is read. A hint the provider refused sits
+  // beside a solution it wrote in full, and that one was paid for.
+  const r = await ask("solve", "500", "ok");
+  assert.equal(r.model, 2);
+  assert.deepEqual([r.voided, r.refunded], [1, 0]);
+});
+
+test("solve: a hint that answered and a solution that failed was billed too", async () => {
+  const r = await ask("solve", "ok", "500");
+  assert.deepEqual([r.voided, r.refunded], [1, 0]);
+});
+
+// ── What the student sees does not move ───────────────────────────────────
+
+test("every ending answers the student exactly as it did before", async () => {
+  // The change is bookkeeping. These are the statuses and codes each route
+  // answered with on main for the same provider replies.
+  const expect: [string, Provider, number, string | undefined][] = [
+    ["quiz", "truncated", 502, "answer_truncated"],
+    ["quiz", "empty", 502, "ai_empty"],
+    ["quiz", "500", 502, "ai_unavailable"],
+    ["quiz", "timeout", 504, "ai_timeout"],
+    ["quiz", "notjson", 500, "server_error"],
+    ["deepdive", "truncated", 502, "answer_truncated"],
+    ["deepdive", "empty", 502, "ai_empty"],
+    ["chat", "empty", 502, "ai_empty"],
+    ["chat", "timeout", 504, "ai_timeout"],
+    ["solve", "notjson", 500, "server_error"],
+    ["podcast", "500", 502, "ai_unavailable"],
+  ];
+  for (const [route, kind, status, code] of expect) {
+    const r = await ask(route, kind);
+    assert.deepEqual([r.status, r.code], [status, code], `${route} on ${kind}`);
+  }
+  // Grading never errors at a student mid-session: every failure is the
+  // self-check fallback, a 200.
+  for (const kind of ["empty", "truncated", "500", "timeout", "notjson"] as Provider[]) {
+    assert.equal((await ask("grade", kind)).status, 200, `grade on ${kind}`);
+  }
+});
+
+// ── The shape of the rule, for the next route written ─────────────────────
+
+test("past the line that knows whether we were billed, a refund is only ever the else of that fork", () => {
+  // The behaviour above covers the endings these routes have today. This is the
+  // one a new ending will be written into: once `billed` is set, a bare
+  // `refundRateLimit` is the hole reopening, whatever the branch is for.
+  for (const route of ROUTES) {
+    const code = withoutComments(src(`app/api/${route}/route.ts`));
+    const set = code.indexOf("billed = mayHaveBilled(");
+    assert.ok(set > 0, `${route} stopped recording whether the provider billed us`);
+    const after = code.slice(set);
+    for (const m of after.matchAll(/await refundRateLimit\(/g)) {
+      const head = after.slice(Math.max(0, m.index - 80), m.index);
+      assert.match(
+        head,
+        /if \(billed\) await voidRateLimit\([^)]*\);\s*else\s*$/,
+        `${route} refunds past the point the provider may have billed us`,
+      );
+    }
+  }
+});
