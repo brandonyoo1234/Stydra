@@ -519,24 +519,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
       */}
       <main id="main" tabIndex={-1}>
         <header className="mx-auto max-w-3xl px-5 pt-14 pb-6 sm:px-6">
-          {/*
-            Sinhala's eyebrow sits on the edge of one line at 390 px, the
-            commonest iPhone width (a 350 px box): 347.75 px in Geist, but
-            351.31 px until Geist arrives, because its fallback's space is
-            ~0.6 px wider and the line has seven. So it drew on two lines, then
-            snapped to one when Geist landed (~2.7 s on Slow 4G), and pulled the
-            h1, subtitle, buttons and the next section up 18 px — the 0.016
-            layout shift w32 left on /si. Measured in macOS Chrome with an iOS
-            UA; not measured on Android, where these widths are not these.
-
-            Tightening the spaces by 0.06em (0.72 px each, 5 px on the line)
-            puts both states inside the box (346.3 / 342.7 px). word-spacing,
-            not letter-spacing: any letter-spacing turns off the ligatures that
-            join Sinhala conjuncts.
-          */}
-          <p className="label" style={locale === "si" ? { wordSpacing: "-0.06em" } : undefined}>
-            {L.hero.eyebrow}
-          </p>
+          <p className="label">{L.hero.eyebrow}</p>
           <h1
             className="font-display mt-3 text-3xl font-bold leading-tight text-balance sm:text-5xl"
             style={{ color: S.text }}
