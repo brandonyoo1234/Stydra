@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { useI18n } from "@/app/language-provider";
 import { Icon } from "@/components/Icon";
-import { authHint } from "@/lib/auth-hint";
+import { authHint, readerBeforeAsking, readerNow, subscribeAuthHint } from "@/lib/auth-hint";
 import { showsBottomNav } from "@/lib/bottom-nav";
-import { ownsScreen } from "@/lib/owns-screen";
 import { holdBottomReserve } from "@/lib/bottom-reserve";
 import {
   canOfferInstall,
+  FIRST_SESSION_EVENT,
   firstSessionDone,
   clearStashedInstallEvent,
   installDismissed,
   isIOSAgent,
+  offersInstallOn,
   onInstallOffer,
   rememberInstallDismissed,
   requestInstall,
@@ -62,41 +63,59 @@ export function InstallPrompt() {
   const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    function arm(): (() => void) | undefined {
+      const offerable = canOfferInstall({
+        dismissed: installDismissed(),
+        standalone:
+          window.matchMedia("(display-mode: standalone)").matches ||
+          // iOS Safari exposes standalone on navigator
+          (navigator as unknown as { standalone?: boolean }).standalone === true,
+        width: window.innerWidth,
+      });
+      if (!offerable) return;
+
+      const ios = isIOSAgent(navigator.userAgent);
+      setIsIOS(ios);
+
+      if (ios) {
+        // No install event on iOS — show instructions after a short delay
+        const t = setTimeout(() => setShow(true), 2500);
+        return () => clearTimeout(t);
+      }
+
+      // Almost always already caught: this component mounts a second into the
+      // page and the event arrives in the first hundred milliseconds.
+      return onInstallOffer((e) => {
+        if (installDismissed()) return; // dismissed after mount, in another tab
+        setInstallEvent(e);
+        setShow(true);
+      });
+    }
+
     // Before the capture rules, because it is the cheapest and the newest:
     // the head script still stashes the event for a student who has not
     // studied yet — `beforeinstallprompt` fires once, early, and an event not
     // caught then is gone for that page load — but nothing draws a banner from
     // it until there is a session behind them. So the two agree about what is
     // worth catching, and this side alone decides when to ask.
-    if (!firstSessionDone()) return;
+    if (firstSessionDone()) return arm();
 
-    const offerable = canOfferInstall({
-      dismissed: installDismissed(),
-      standalone:
-        window.matchMedia("(display-mode: standalone)").matches ||
-        // iOS Safari exposes standalone on navigator
-        (navigator as unknown as { standalone?: boolean }).standalone === true,
-      width: window.innerWidth,
-    });
-    if (!offerable) return;
-
-    const ios = isIOSAgent(navigator.userAgent);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot user-agent check; navigator does not exist on the server
-    setIsIOS(ios);
-
-    if (ios) {
-      // No install event on iOS — show instructions after a short delay
-      const t = setTimeout(() => setShow(true), 2500);
-      return () => clearTimeout(t);
-    }
-
-    // Almost always already caught: this component mounts a second into the
-    // page and the event arrives in the first hundred milliseconds.
-    return onInstallOffer((e) => {
-      if (installDismissed()) return; // dismissed after mount, in another tab
-      setInstallEvent(e);
-      setShow(true);
-    });
+    // Not yet — but this banner is mounted on the very screen the first card
+    // is rated on, and that rating is the best moment there will be to ask.
+    // Reading the flag once at mount meant never hearing it get set: the
+    // student finished studying with the offer stashed and nothing drawn, and
+    // was asked on some later load if at all. lib/install-boot.ts announces
+    // the flag the moment it flips.
+    let disarm: (() => void) | undefined;
+    const onFirstSession = () => {
+      window.removeEventListener(FIRST_SESSION_EVENT, onFirstSession);
+      if (firstSessionDone()) disarm = arm();
+    };
+    window.addEventListener(FIRST_SESSION_EVENT, onFirstSession);
+    return () => {
+      window.removeEventListener(FIRST_SESSION_EVENT, onFirstSession);
+      disarm?.();
+    };
   }, []);
 
   // The same two questions components/ConsentStrip.tsx asks, for the same
@@ -114,17 +133,21 @@ export function InstallPrompt() {
     return () => narrow.removeEventListener("change", sync);
   }, [pathname]);
 
+  // Whether the session in this browser is signed in, kept current by the same
+  // `storage` subscription app/error.tsx reads it through — /continue signs a
+  // student in on this very page and says so that way.
+  const signedIn = useSyncExternalStore(subscribeAuthHint, readerNow, readerBeforeAsking) === true;
+
   // An offer is not the same thing as a place to make it. /auth and
   // /onboarding are one decision each and this banner is a second one beside
   // it — on the username screen it drew an Install button next to Continue.
-  // See lib/owns-screen.ts.
   // "/" and "/try" are not in `OWNS_SCREEN` and must not be: `ownsScreen` also
   // gates the sidebar, and the signed-in home lives at "/", so adding them
-  // there would strip the navigation off the home screen. Named here instead.
-  // Both are screens built around a single conversion — the landing page's
-  // sign-up and /try's "Save my cards" — and a banner offering a second thing
-  // to press is the one thing they cannot afford.
-  const visible = show && !ownsScreen(pathname) && !["/", "/try"].includes(pathname ?? "");
+  // there would strip the navigation off the home screen. `offersInstallOn`
+  // names them instead, and tells "/" the landing page from "/" the home a
+  // returning student lands on — the first is a sign-up with no room for a
+  // second thing to press, the second is where the offer belongs.
+  const visible = show && offersInstallOn(pathname, signedIn);
 
   // Above the `return null` below, so the hook order is the same on every
   // render; `barRef.current` is null on the renders that draw nothing.

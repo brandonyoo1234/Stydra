@@ -472,6 +472,108 @@ test("every screen that rates a card marks the session done", () => {
   }
 });
 
+// ── The first session, heard on the page it happens in ─────────────────────
+//
+// Read through the namespace rather than the import list above so that, on a
+// tree without them, these fail one by one instead of taking the file down.
+
+/** Storage that answers like a browser's, and a window that records what it is told. */
+function studyDevice(stored: string | null = null) {
+  const store = new Map<string, string>();
+  if (stored !== null) store.set(FIRST_SESSION_KEY, stored);
+  const w = fakeWindow();
+  const heard: string[] = [];
+  w.win.dispatchEvent = (e: Event) => {
+    heard.push(e.type);
+    return true;
+  };
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  };
+  return { heard, run: (fn: () => void) => withGlobal("localStorage", storage, () => withWindow(w.win, fn)) };
+}
+
+test("the first rated card is announced once, on the page it was rated on", () => {
+  // The defect: the banner read the flag when it mounted, before any card was
+  // rated, and nothing told it the flag had since been set. The student who
+  // had just finished studying was not asked until a later page load.
+  assert.equal(installBoot.FIRST_SESSION_EVENT, "stydra:firstsession");
+  const d = studyDevice();
+  d.run(() => {
+    markFirstSessionDone();
+    markFirstSessionDone(); // every rating calls it; the second is not news
+    markFirstSessionDone();
+  });
+  assert.deepEqual(d.heard, ["stydra:firstsession"]);
+});
+
+test("a device that has studied before announces nothing", () => {
+  const d = studyDevice("1");
+  d.run(() => markFirstSessionDone());
+  assert.deepEqual(d.heard, [], "the banner already read this flag when it mounted");
+});
+
+test("storage that will not take the flag announces nothing", () => {
+  // The banner would re-read `firstSessionDone()` on the event and find no —
+  // an announcement with nothing behind it.
+  const w = fakeWindow();
+  const heard: string[] = [];
+  w.win.dispatchEvent = (e: Event) => void heard.push(e.type);
+  withGlobal("localStorage", {
+    getItem: () => null,
+    setItem() { throw new Error("quota"); },
+  }, () => withWindow(w.win, () => assert.doesNotThrow(() => markFirstSessionDone())));
+  assert.deepEqual(heard, []);
+});
+
+test("the banner listens for the first session, and asks again when it lands", () => {
+  const body = withoutComments(src("components/InstallPrompt.tsx"))
+    .replace(/import\s*\{[^}]*\}\s*from\s*"@\/lib\/install-boot";/, "");
+  assert.match(body, /addEventListener\(\s*FIRST_SESSION_EVENT\b/, "nothing hears the first session");
+  assert.match(body, /removeEventListener\(\s*FIRST_SESSION_EVENT\b/, "the listener outlives the banner");
+});
+
+test("the signed-in home is a place to offer the install; the landing page and /try are not", () => {
+  const on = installBoot.offersInstallOn;
+  assert.equal(typeof on, "function");
+  // "/" is two pages at one address.
+  assert.equal(on("/", true), true, "the home a returning student lands on");
+  assert.equal(on("/", false), false, "the landing page's one job is the sign-up");
+  // /try is built around "Save my cards" whoever is looking.
+  assert.equal(on("/try", false), false);
+  assert.equal(on("/try", true), false);
+  // The screens that own themselves stay owned, signed in or not.
+  for (const path of ["/auth", "/onboarding"]) {
+    assert.equal(on(path, true), false, path);
+    assert.equal(on(path, false), false, path);
+  }
+  assert.equal(on("/pack/12", true), true);
+  assert.equal(on("/dashboard", true), true);
+  assert.equal(on(null, true), true);
+});
+
+test("the banner decides where it may appear by the shared rule, not a list of its own", () => {
+  const body = withoutComments(src("components/InstallPrompt.tsx"));
+  assert.match(body, /\boffersInstallOn\(/, "InstallPrompt does not ask offersInstallOn");
+  assert.doesNotMatch(body, /\[\s*"\/"\s*,\s*"\/try"\s*\]/, "\"/\" is hidden for everyone again");
+});
+
+test("a student carried out of the in-app browser counts as having studied there", () => {
+  // /continue is where the IG webview hands a signed-in student to a real
+  // browser. The flag lives in the webview's storage, which the real browser
+  // does not share, so without this the student arrives as brand new and is
+  // not offered the install — in the one browser that can install it.
+  const code = withoutComments(src("app/continue/page.tsx"));
+  assert.match(code, /import\s*\{[^}]*\bmarkFirstSessionDone\b[^}]*\}\s*from\s*"@\/lib\/install-boot"/);
+  const at = code.indexOf("function SignedIn(");
+  assert.ok(at > 0, "no SignedIn component on /continue");
+  const signedIn = code.slice(at);
+  assert.match(signedIn, /markFirstSessionDone\(\)/, "SignedIn does not mark the session");
+  // And only there: the expired and other-account screens are not a session here.
+  assert.equal(code.slice(0, at).includes("markFirstSessionDone()"), false);
+});
+
 test("only Apple's phones and tablets take the instructions branch", () => {
   for (const ua of ["iPhone", "iPad", "iPod touch", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4)"]) {
     assert.equal(isIOSAgent(ua), true, ua);
@@ -541,9 +643,10 @@ test("the module exports nothing the two callers do not use", () => {
   // here is either read by the head script's callers or by the component, and
   // a leftover from an earlier draft is a second way to do the same thing.
   assert.deepEqual(Object.keys(installBoot).sort(), [
-    "FIRST_SESSION_KEY", "INSTALL_DISMISS_KEY", "INSTALL_READY_EVENT", "INSTALL_STASH",
-    "MOBILE_MAX_WIDTH", "canOfferInstall", "clearStashedInstallEvent", "firstSessionDone",
-    "installDismissed", "isIOSAgent", "markFirstSessionDone", "onInstallOffer",
+    "FIRST_SESSION_EVENT", "FIRST_SESSION_KEY", "INSTALL_DISMISS_KEY", "INSTALL_READY_EVENT",
+    "INSTALL_STASH", "MOBILE_MAX_WIDTH", "canOfferInstall", "clearStashedInstallEvent",
+    "firstSessionDone", "installDismissed", "isIOSAgent", "markFirstSessionDone",
+    "offersInstallOn", "onInstallOffer",
     "preHydrationInstallScript", "readStashedInstallEvent", "rememberInstallDismissed",
     "requestInstall",
   ]);

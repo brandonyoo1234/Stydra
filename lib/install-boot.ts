@@ -19,6 +19,7 @@
  */
 
 import { isInAppBrowser } from "@/lib/webview";
+import { ownsScreen } from "@/lib/owns-screen";
 
 /** A `beforeinstallprompt` event. Not in lib.dom.d.ts — it is Chromium-only. */
 export type BeforeInstallPromptEvent = Event & {
@@ -190,11 +191,47 @@ export function firstSessionDone(): boolean {
  * every caller to work out which rating was the first one.
  */
 export function markFirstSessionDone(): void {
+  let fresh: boolean;
   try {
+    fresh = !localStorage.getItem(FIRST_SESSION_KEY);
     localStorage.setItem(FIRST_SESSION_KEY, "1");
   } catch {
     /* private mode — the banner stays away, which is the harmless way to be wrong */
+    return;
   }
+  // Said out loud once, on the rating that set the flag. The banner mounts
+  // long before a first card is rated, read the flag then, found nothing, and
+  // had no reason to look again — so the student who had just finished
+  // studying, the one moment the question makes sense, was not asked until
+  // some later page load. Only the transition is news: this runs on every
+  // rating, and card forty is not.
+  if (!fresh || typeof window === "undefined") return;
+  try {
+    window.dispatchEvent(new Event(FIRST_SESSION_EVENT));
+  } catch {
+    /* the flag is written, so the next page load asks instead */
+  }
+}
+
+/** Fired on `window` when this device's first session is marked, for a banner already mounted. */
+export const FIRST_SESSION_EVENT = "stydra:firstsession";
+
+/**
+ * Whether this screen is a place to make the offer at all.
+ *
+ * /auth and /onboarding own the screen (lib/owns-screen.ts). /try is built
+ * around one conversion, "Save my cards", and a second thing to press is the
+ * one thing it cannot afford. "/" is two pages at one address: for a visitor
+ * it is the landing page and its sign-up, the same case as /try, but for a
+ * signed-in student it is the home they come back to — the screen a returning
+ * student lands on, and the likeliest place for the question to make sense.
+ * It used to be excluded for both.
+ */
+export function offersInstallOn(pathname: string | null, signedIn: boolean): boolean {
+  if (ownsScreen(pathname)) return false;
+  if (pathname === "/try") return false;
+  if (pathname === "/" && !signedIn) return false;
+  return true;
 }
 
 type Stash = { [INSTALL_STASH]?: BeforeInstallPromptEvent };

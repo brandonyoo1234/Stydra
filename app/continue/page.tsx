@@ -11,7 +11,7 @@ import { NewTabLink } from "@/components/NewTabLink";
 import { Icon } from "@/components/Icon";
 import { useI18n } from "@/app/language-provider";
 import { googleCalendarUrl } from "@/lib/calendar-link";
-import { isIOSAgent } from "@/lib/install-boot";
+import { isIOSAgent, markFirstSessionDone } from "@/lib/install-boot";
 import { isInAppBrowser } from "@/lib/webview";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { signInHref } from "@/lib/safe-path";
@@ -178,6 +178,14 @@ function SignedIn({ userId, next, day }: { userId: string; next: string; day: st
         (navigator as unknown as { standalone?: boolean }).standalone === true
       ),
   );
+  // The install banner waits for a session on this device, and the one that
+  // led here happened in the in-app browser, whose storage this browser does
+  // not share — so a student who studied there and pressed across arrived as
+  // brand new, and was not offered the install in the one browser of the two
+  // that can do it. Carrying the account across is carrying the session.
+  useEffect(() => {
+    markFirstSessionDone();
+  }, []);
   // The event opens the pack's study screen, as the session's own calendar
   // link does: the press is days away, and it is for studying.
   const back = /^\/pack\/[^/?#]+$/.test(next) ? `${SITE_ORIGIN}${next}?study=1` : `${SITE_ORIGIN}${next}`;
