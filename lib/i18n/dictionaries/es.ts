@@ -431,6 +431,12 @@ const es: Dictionary = {
     notesLabel: "Tus apuntes",
     notesPlaceholder: "Pega aquí tus apuntes de clase, extractos de libros o material de estudio…",
     restoreNotes: "Recuperar mis apuntes",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "Recuperamos tus apuntes de la última vez.",
+    clearRestored: "Borrar",
+    makeTopicInstead: "Mejor crea un pack sobre «{topic}»",
+    useFirstChars: { one: "Usar el primer {count} carácter", other: "Usar los primeros {count} caracteres" },
     generateBtn: "Generar pack de estudio →",
     extracting: "Extrayendo texto…",
     extractText: "Obtener el texto →",
@@ -1449,7 +1455,8 @@ const es: Dictionary = {
     mixedTypes: "Sube un documento o fotos — no ambos a la vez.",
     ignoredExtra: "Solo se leerá {kept}: un documento a la vez. No se leerá: {names}. Súbelos por separado.",
     ignoredKind: "No se leerá: {names}. Esta pantalla admite un PDF, .pptx, .docx o una foto.",
-    tooMany: "Hasta {n} fotos a la vez.",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "Se leerán las primeras {n} fotos. Aún sin leer: {names}. Súbelas después: su texto se añadirá debajo de este.",
     unsupported: "Archivo no compatible. Sube un PDF, .pptx, .docx o una foto ({formats}).",
     failed: "No pudimos leer ese archivo.",
     tooBig: "Ese archivo ocupa {size} y el límite de subida es {limit}. Divídelo en archivos más pequeños —un capítulo o una clase en cada uno— y además obtendrás mejores tarjetas.",
@@ -1535,6 +1542,8 @@ const es: Dictionary = {
         other: "Añade {count} caracteres más — uno o dos párrafos funcionan mejor.",
       },
       willTrim: "La demo lee hasta {limit} caracteres: el principio, parte del medio y el final. Crea una cuenta gratis para usarlo todo.",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "Mejor crea 6 tarjetas sobre «{topic}»",
       pasteTooLong: "Eso es más de lo que la demo puede leer de una vez. Recórtalo a unos {limit} caracteres — una sección o una clase — y vuelve a pulsar.",
       pasteIsFile: "Eso es un archivo, no texto. Si es una foto de tus apuntes, usa el botón de foto de abajo; si no, pega las palabras que contiene.",
       errEmpty: "Pega primero algunos apuntes.",

@@ -431,6 +431,12 @@ const pt: Dictionary = {
     notesLabel: "Suas anotações",
     notesPlaceholder: "Cole aqui suas anotações de aula, trechos de livros ou material de estudo…",
     restoreNotes: "Restaurar minhas anotações",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "Recuperamos suas anotações da última vez.",
+    clearRestored: "Limpar",
+    makeTopicInstead: "Criar um pacote sobre “{topic}” em vez disso",
+    useFirstChars: { one: "Usar o primeiro {count} caractere", other: "Usar os primeiros {count} caracteres" },
     generateBtn: "Gerar pacote de estudo →",
     extracting: "Extraindo texto…",
     extractText: "Obter o texto →",
@@ -1449,7 +1455,8 @@ const pt: Dictionary = {
     mixedTypes: "Envie um documento, ou fotos — não os dois ao mesmo tempo.",
     ignoredExtra: "Só {kept} será lido — um documento de cada vez. Não lido: {names}. Envie esses separadamente.",
     ignoredKind: "Não lido: {names}. Esta tela aceita um PDF, .pptx, .docx ou uma foto.",
-    tooMany: "Até {n} fotos por vez.",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "As primeiras {n} fotos serão lidas. Ainda não lidas: {names}. Envie essas em seguida — o texto delas entra embaixo deste.",
     unsupported: "Arquivo não suportado. Envie um PDF, .pptx, .docx ou uma foto ({formats}).",
     failed: "Não conseguimos ler esse arquivo.",
     tooBig: "Esse arquivo tem {size} e o limite de envio é {limit}. Divida em arquivos menores — um capítulo ou uma aula em cada — e os cartões ainda saem melhores.",
@@ -1535,6 +1542,8 @@ const pt: Dictionary = {
         other: "Adicione mais {count} caracteres — um ou dois parágrafos funcionam melhor.",
       },
       willTrim: "A demo lê até {limit} caracteres: o início, parte do meio e o final. Crie uma conta gratuita para usar tudo.",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "Criar 6 flashcards sobre “{topic}” em vez disso",
       pasteTooLong: "Isso é mais do que a demo consegue ler de uma vez. Reduza para cerca de {limit} caracteres — uma seção ou uma aula — e aperte de novo.",
       pasteIsFile: "Isso é um arquivo, não texto. Se for uma foto das suas anotações, use o botão de foto abaixo — senão, cole as palavras dele.",
       errEmpty: "Cole algumas anotações primeiro.",

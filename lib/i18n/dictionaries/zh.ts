@@ -420,6 +420,12 @@ const zh: Dictionary = {
     notesLabel: "你的笔记",
     notesPlaceholder: "在此粘贴你的课堂笔记、教科书摘录或学习材料…",
     restoreNotes: "恢复我的笔记",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "已恢复你上次的笔记。",
+    clearRestored: "清除",
+    makeTopicInstead: "改为以「{topic}」为主题生成学习包",
+    useFirstChars: { other: "只用前 {count} 个字符" },
     generateBtn: "生成学习包 →",
     extracting: "正在提取文本…",
     extractText: "获取文本 →",
@@ -1396,7 +1402,8 @@ const zh: Dictionary = {
     mixedTypes: "上传一个文档，或者照片——不要同时上传两种。",
     ignoredExtra: "只会读取 {kept}——一次一个文档。未读取：{names}。请分开上传这些文件。",
     ignoredKind: "未读取：{names}。此页面接受 PDF、.pptx、.docx 或照片。",
-    tooMany: "一次最多 {n} 张照片。",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "将读取前 {n} 张照片。尚未读取：{names}。接着再添加它们——文字会接在这批下面。",
     unsupported: "不支持这个文件。请上传 PDF、.pptx、.docx 或照片（{formats}）。",
     failed: "读不了这个文件。",
     tooBig: "该文件为 {size}，上传上限是 {limit}。请拆成更小的文件——每份一章或一节课——生成的卡片也会更好。",
@@ -1479,6 +1486,8 @@ const zh: Dictionary = {
       tooShort: "再多加一点内容——一两段效果最好。",
       needMore: { other: "再输入 {count} 个字符——一两段效果最好。" },
       willTrim: "演示最多读取 {limit} 个字符：开头、中间的一部分和结尾。创建免费账户即可使用全部内容。",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "改为生成 6 张关于「{topic}」的抽认卡",
       pasteTooLong: "这超出了演示一次能读取的量。请缩减到 {limit} 个字符左右——一个章节或一节课——再按一次。",
       pasteIsFile: "这是文件，不是文本。如果是笔记的照片，请用下面的照片按钮——否则请把里面的文字粘贴进来。",
       errEmpty: "请先粘贴一些笔记。",

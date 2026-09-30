@@ -431,6 +431,12 @@ const fr: Dictionary = {
     notesLabel: "Vos notes",
     notesPlaceholder: "Collez ici vos notes de cours, extraits de manuel ou support de révision…",
     restoreNotes: "Restaurer mes notes",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "Vos notes de la dernière fois ont été restaurées.",
+    clearRestored: "Effacer",
+    makeTopicInstead: "Créer plutôt un pack sur « {topic} »",
+    useFirstChars: { one: "Garder le premier caractère ({count})", other: "Garder les {count} premiers caractères" },
     generateBtn: "Générer le pack de révision →",
     extracting: "Extraction du texte…",
     extractText: "Récupérer le texte →",
@@ -1452,7 +1458,8 @@ const fr: Dictionary = {
     mixedTypes: "Importez un document, ou des photos — pas les deux à la fois.",
     ignoredExtra: "Seul {kept} sera lu — un document à la fois. Non lu : {names}. Importez-les séparément.",
     ignoredKind: "Non lu : {names}. Cet écran accepte un PDF, .pptx, .docx ou une photo.",
-    tooMany: "Jusqu’à {n} photos à la fois.",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "Les {n} premières photos seront lues. Pas encore lues : {names}. Ajoutez-les ensuite — leur texte viendra à la suite.",
     unsupported: "Fichier non pris en charge. Importez un PDF, .pptx, .docx ou une photo ({formats}).",
     failed: "Impossible de lire ce fichier.",
     tooBig: "Ce fichier fait {size} et les envois sont limités à {limit}. Découpez-le en fichiers plus petits — un chapitre ou un cours chacun — vous aurez de meilleures cartes en prime.",
@@ -1538,6 +1545,8 @@ const fr: Dictionary = {
         other: "Ajoutez {count} caractères de plus — un ou deux paragraphes suffisent.",
       },
       willTrim: "La démo lit jusqu’à {limit} caractères : le début, une partie du milieu et la fin. Créez un compte gratuit pour tout utiliser.",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "Créer plutôt 6 cartes sur « {topic} »",
       pasteTooLong: "C’est plus que ce que la démo peut lire en une fois. Réduisez à environ {limit} caractères — une section ou un cours — puis réessayez.",
       pasteIsFile: "C’est un fichier, pas du texte. S’il s’agit d’une photo de vos notes, utilisez le bouton photo ci-dessous ; sinon, collez les mots qu’il contient.",
       errEmpty: "Collez d’abord quelques notes.",

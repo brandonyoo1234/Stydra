@@ -451,6 +451,12 @@ const ko: Dictionary = {
     notesLabel: "내 필기",
     notesPlaceholder: "강의 필기, 교재 발췌, 학습 자료를 여기에 붙여 넣으세요…",
     restoreNotes: "내 노트 되돌리기",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "지난번 노트를 복원했어요.",
+    clearRestored: "지우기",
+    makeTopicInstead: "대신 “{topic}” 주제로 팩 만들기",
+    useFirstChars: { other: "처음 {count}자만 사용하기" },
     generateBtn: "학습 팩 생성 →",
     extracting: "텍스트를 추출하는 중…",
     extractText: "텍스트 가져오기 →",
@@ -1541,7 +1547,8 @@ const ko: Dictionary = {
     mixedTypes: "문서 하나나 사진 중 하나만 올려 주세요 — 둘을 한꺼번에 올릴 수는 없습니다.",
     ignoredExtra: "{kept}만 읽습니다 — 문서는 한 번에 하나씩. 읽지 않음: {names}. 이 파일들은 따로 올려 주세요.",
     ignoredKind: "읽지 않음: {names}. 이 화면은 PDF, .pptx, .docx 또는 사진을 받습니다.",
-    tooMany: "한 번에 사진 {n}장까지 올릴 수 있습니다.",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "처음 {n}장의 사진을 읽습니다. 아직 읽지 않음: {names}. 이어서 추가하면 그 텍스트가 이 아래에 붙습니다.",
     unsupported: "지원하지 않는 파일입니다. PDF, .pptx, .docx 또는 사진({formats})을 올려 주세요.",
     failed: "그 파일을 읽지 못했습니다.",
     tooBig: "그 파일은 {size}이고 업로드 한도는 {limit}입니다. 장이나 강의 단위로 나눠 올리면 카드도 더 좋아집니다.",
@@ -1630,6 +1637,8 @@ const ko: Dictionary = {
         other: "{count}자 더 입력해 주세요 — 한두 문단이면 충분합니다.",
       },
       willTrim: "데모는 최대 {limit}자를 읽습니다. 앞부분, 중간 일부, 끝부분이에요. 무료 계정을 만들면 전부 쓸 수 있어요.",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "대신 “{topic}” 주제로 카드 6장 만들기",
       pasteTooLong: "데모가 한 번에 읽을 수 있는 양을 넘었어요. {limit}자 정도로 — 한 단원이나 한 강의 분량으로 — 줄이고 다시 눌러 주세요.",
       pasteIsFile: "이건 파일이고 텍스트가 아니에요. 필기 사진이라면 아래 사진 버튼을 쓰세요 — 아니라면 안의 글을 붙여 넣으세요.",
       errEmpty: "먼저 필기를 붙여 넣어 주세요.",

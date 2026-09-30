@@ -137,6 +137,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // and /upload to a second account on the same tab. Written behind the sign-in
   // gate, per tab, taken as it is read (lib/checkout-draft.ts).
   "stydra-checkout-draft": "PER_USER",
+  // What a signed-in student has typed into /upload and not yet made a pack
+  // of, kept so a reload, the dashboard and back, or a dropped tab doesn't
+  // empty the box (lib/upload-draft.ts). A student's own notes, so scoped for
+  // the shared-computer reason: unscoped, the next account to open /upload on
+  // the school computer finds somebody else's notes in its box.
+  "stydra-upload-draft": "PER_USER",
   // The VAPID public key this browser's push subscription was created against.
   // One student's own state and scoped for the sharpest form of the
   // shared-computer reason: a subscription belongs to the browser, but the

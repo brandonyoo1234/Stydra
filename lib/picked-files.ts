@@ -31,7 +31,11 @@ import { normalizeImageMime } from "./image-mime";
 
 /** Why a file the student picked is not going to be read. */
 export type IgnoredWhy =
-  /** A second (or third) document. This screen reads one at a time. */
+  /**
+   * More than this screen reads at once: a second (or third) document, or a
+   * photo past the photo limit. Which of the two is told by the chosen files —
+   * an extra is always the same kind as what was chosen.
+   */
   | "extra"
   /** Neither a document nor a photo — nothing this screen can read at all. */
   | "kind";
@@ -41,10 +45,17 @@ export type Ignored<F extends PickedFile> = { file: F; why: IgnoredWhy };
 /**
  * A selection this screen refuses whole, named by why rather than by sentence.
  *
- * These three were already refusals before this module existed and they stay
+ * These two were already refusals before this module existed and they stay
  * refusals: nothing is taken, so there is nothing for a notice to sit beside.
+ *
+ * A third, "tooManyPhotos", is gone. Seven pages of a chapter photographed in
+ * one go used to be refused whole — "Up to 5 photos at a time" and nothing
+ * read — so the student had to pick the selection again, a page at a time,
+ * from a camera roll. Now the first five are read and the other two are named
+ * as extras, which is the rule three decks in one drag already had: read what
+ * the screen can, and say which ones it left.
  */
-export type Refusal = "mixed" | "unsupported" | "tooManyPhotos";
+export type Refusal = "mixed" | "unsupported";
 
 export type PickedOutcome<F extends PickedFile> =
   | { ok: false; reason: Refusal }
@@ -82,10 +93,12 @@ export function sortPicked<F extends PickedFile>(
   // with nothing readable in it has no kind at all.
   if (docs.length > 0 && photos.length > 0) return { ok: false, reason: "mixed" };
   if (docs.length === 0 && photos.length === 0) return { ok: false, reason: "unsupported" };
-  if (photos.length > maxPhotos) return { ok: false, reason: "tooManyPhotos" };
 
   // Merging several documents would have to happen server-side; take the first.
-  const chosen = docs.length > 0 ? [docs[0]] : photos;
+  // Photos past the limit are the same case in the plural: the first ones
+  // picked are read, the rest are named, and the student can add them next —
+  // /upload appends a second extraction to the first.
+  const chosen = docs.length > 0 ? [docs[0]] : photos.slice(0, maxPhotos);
   const keep = new Set<F>(chosen);
 
   // Walked in the order the student picked them, so the notice names files in
@@ -93,7 +106,7 @@ export function sortPicked<F extends PickedFile>(
   const ignored: Ignored<F>[] = [];
   for (const file of picked) {
     if (keep.has(file)) continue;
-    ignored.push({ file, why: isDoc(file) ? "extra" : "kind" });
+    ignored.push({ file, why: isDoc(file) || isPhoto(file) ? "extra" : "kind" });
   }
 
   return { ok: true, chosen, ignored };

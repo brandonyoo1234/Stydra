@@ -31,7 +31,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
-  notesHint, canGenerate, nearingNotesLimit,
+  notesHint, canGenerate, nearingNotesLimit, looksLikeTopic, cutAtBoundary,
   NOTES_MIN_CHARS, MAX_NOTES_CHARS, NOTES_HEADROOM_CHARS,
 } from "../lib/notes-limits";
 import { MAX_EXTRACTED_CHARS } from "../lib/input-limits";
@@ -134,6 +134,14 @@ test("the box can be filled past the ceiling by the app itself", () => {
   const page = withoutComments(src(PAGE));
   const fills = page.match(/setNotes\(r\.data\.text\)/g) ?? [];
   assert.equal(fills.length, 2, "the file and transcript paths that fill this box moved");
+  // And the file path adds a second batch under the first (w34) — which is how
+  // two extractions can overfill it between them — unless the box holds only
+  // the sample notes, which are ours and are replaced.
+  assert.match(
+    page,
+    /if \(notesRef\.current\.trim\(\) && sampleNotesLocale\(notesRef\.current\) === null\) \{\s*setNotes\(`\$\{notesRef\.current\.trimEnd\(\)\}\\n\\n\$\{r\.data\.text\}`\);/,
+    "a second batch of photos replaces the first instead of going under it",
+  );
   assert.match(page, /setMode\("text"\)/, "extraction no longer lands the student on the box it filled");
 });
 
@@ -437,4 +445,108 @@ test("no locale was left with the English sentence, here either", async () => {
       );
     }
   }
+});
+
+// ── A subject in the notes box (w34, upload-notes-box) ─────────────────────
+//
+// "cell respiration" typed into the notes box on /upload was answered with
+// "Add 184 more characters" and nothing else — a true sentence, and no use to a
+// student who has no notes to add, on a screen that can already build a pack
+// from a subject. /try said the same with "Add 59 more characters". Both now
+// offer the topic path, with the student's own words in the button. What
+// decides it is `looksLikeTopic`, and it has to say no to a short note as
+// firmly as it says yes to a subject: an offer to turn three lines of notes
+// into "a pack on <three lines>" is the wrong screen answering.
+
+test("a subject typed into the notes box reads as a topic", () => {
+  for (const typed of [
+    "cell respiration",
+    "the french revolution",
+    "  Photosynthesis  ",
+    "光合作用",
+    "細胞呼吸とは",
+    "세포 호흡",
+    "AI and 化学",
+  ]) {
+    assert.equal(looksLikeTopic(typed), true, `"${typed}" is a subject`);
+  }
+});
+
+test("a short note is not mistaken for a subject", () => {
+  const cases: [string, string][] = [
+    ["a 3-line paste", "Mitochondria make ATP.\nGlycolysis happens in the cytoplasm.\nThe Krebs cycle is in the matrix."],
+    // Short enough to pass every other rule: only the line break says it is
+    // two things rather than the name of one, and a pack on "a\nb" is neither.
+    ["two subjects on two lines", "cell respiration\nphotosynthesis"],
+    ["a 201-character line", "x".repeat(201)],
+    ["a 20-word sentence", "The French revolution began in 1789 when the Estates General met and the third estate declared itself a national assembly."],
+    ["nothing", "   "],
+    ["one character", "a"],
+    ["a long Japanese sentence", "細胞呼吸はミトコンドリアで行われ、グルコースを分解してエネルギーを取り出し、その過程で二酸化炭素と水が生じる反応である。"],
+  ];
+  for (const [what, typed] of cases) {
+    assert.equal(looksLikeTopic(typed), false, `${what} was offered as a topic`);
+  }
+  // And whatever it says yes to is something the topic path accepts and the
+  // notes path refuses — otherwise the offer sits beside a working button.
+  for (const typed of ["cell respiration", "the french revolution", "光合作用"]) {
+    assert.equal(canGenerate(typed), false, `"${typed}" can already generate as notes`);
+    assert.equal(notesHint(typed)?.kind, "short");
+  }
+});
+
+test("a paste far over the ceiling can be cut to one that generates, on a break", () => {
+  const para = (i: number) =>
+    `Lecture ${i}. The cell membrane controls what enters and leaves the cell, and transport proteins move ions against a gradient. ` +
+    `Diffusion needs no energy! Does osmosis? Water follows the solute.`;
+  let big = "";
+  for (let i = 0; big.length < 250_000; i++) big += para(i) + (i % 3 === 2 ? "\n\n" : " ");
+  assert.ok(big.length >= 250_000);
+  assert.equal(canGenerate(big), false, "the fixture is over the ceiling to begin with");
+
+  const cut = cutAtBoundary(big, MAX_NOTES_CHARS);
+  assert.ok(cut.length <= MAX_NOTES_CHARS, `cut to ${cut.length}`);
+  assert.ok(cut.length >= MAX_NOTES_CHARS / 2, `cut away more than half: ${cut.length}`);
+  assert.ok(big.startsWith(cut), "the cut is the start of what was there, nothing rewritten");
+  assert.match(cut.slice(-1), /\S/, "ends on text, not on whitespace");
+  assert.match(big.charAt(cut.length), /\s/, "ends where a word does, not inside one");
+  assert.match(cut, /[.!?]$/, "a paste made of sentences ends on one");
+  assert.equal(canGenerate(cut), true, "what the button leaves is a pack the button can make");
+  assert.equal(notesHint(cut), null, "and the box has nothing left to say about it");
+});
+
+test("the cut never leaves text over the ceiling, whatever the text", () => {
+  // No whitespace at all, and an astral character straddling the limit: the
+  // fallback is a hard cut, and a hard cut must not split a surrogate pair.
+  assert.equal(cutAtBoundary("x".repeat(90_000), MAX_NOTES_CHARS).length, MAX_NOTES_CHARS);
+  const astral = "a".repeat(9) + "😀" + "b".repeat(10);
+  const hard = cutAtBoundary(astral, 10);
+  assert.equal(hard, "a".repeat(9));
+  // Under the ceiling it is left exactly as it was.
+  assert.equal(cutAtBoundary("short notes", MAX_NOTES_CHARS), "short notes");
+});
+
+test("both screens offer the topic path through looksLikeTopic, beside the too-short sentence", () => {
+  const upload = withoutComments(src(PAGE));
+  const offer = upload.indexOf('t("upload.makeTopicInstead"');
+  assert.ok(offer > 0, "/upload no longer renders the topic offer");
+  const guard = upload.lastIndexOf('hint?.kind === "short" && looksLikeTopic(notes)', offer);
+  assert.ok(guard > 0 && offer - guard < 800, "/upload's offer is not drawn under a short hint that looksLikeTopic");
+  assert.match(upload, /setTopicOpen\(true\)/);
+  assert.match(upload, /cutAtBoundary\(notes, MAX_NOTES_CHARS\)/, "/upload's over-the-ceiling cut is not wired");
+  assert.match(upload, /hint\?\.kind === "long"/);
+
+  const tryPage = withoutComments(src("app/try/page.tsx"));
+  const needMore = tryPage.indexOf('t("growth.try.needMore"');
+  assert.ok(needMore > 0);
+  const decided = tryPage.indexOf("looksLikeTopic(typed)", needMore);
+  assert.ok(decided > 0 && decided - needMore < 600, "/try's too-short branch does not decide the offer with looksLikeTopic");
+  assert.ok(tryPage.includes('t("growth.try.makeTopicInstead"'), "/try no longer renders the topic offer");
+  // Under its own sentence only: a notice about a pasted file or a failed run
+  // is about something else, and the box may no longer hold the words.
+  assert.match(
+    tryPage,
+    /topicOffer !== null && error\.text === topicOffer\.under && !topicOpen/,
+    "/try's offer is drawn under a notice it was not made for",
+  );
 });

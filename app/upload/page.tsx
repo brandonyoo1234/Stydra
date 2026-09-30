@@ -7,6 +7,7 @@ import { readStashedPack } from "@/lib/pending-pack";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import { clearCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft } from "@/lib/checkout-draft";
+import { clearUploadDraft, readUploadDraft, restorableDraft, saveUploadDraft } from "@/lib/upload-draft";
 import { afterMountRead, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
 import { arrivalWall, freeCapReached } from "@/lib/free-cap";
 import {
@@ -41,6 +42,9 @@ import {
   TOPIC_MAX_CHARS,
   TOPIC_MIN_CHARS,
   topicFits,
+  cutAtBoundary,
+  looksLikeTopic,
+  MAX_NOTES_CHARS,
 } from "@/lib/notes-limits";
 import { cutShortTail, isStillCutShort } from "@/lib/extraction-tail";
 import { readApi, apiErrorMessage, type ApiResult } from "@/lib/api-response";
@@ -385,6 +389,9 @@ function UploadForm() {
     searchParams.get("draft") === "try" ? readPendingNotes() : null,
   );
   const [notes, setNotes] = useState(draftCarried ?? "");
+  // For the mount effect, which runs once and reads it after the account is:
+  // notes carried in from /try outrank a draft left here (lib/upload-draft.ts).
+  const carriedFromTry = useRef(draftCarried !== null);
   // Spent once a pack built from it has saved — not on being shown. A reload,
   // a failed generation, or a back-and-forth to the pack page would otherwise
   // find the box empty again. Leaving it after the save would refill this box
@@ -565,6 +572,34 @@ function UploadForm() {
    */
   const notesRef = useRef(notes);
   useEffect(() => { notesRef.current = notes; }, [notes]);
+  /**
+   * The draft put back from an earlier visit, as it was put back. What draws
+   * "Restored your notes" and its Clear. See lib/upload-draft.ts.
+   *
+   * Drawn only while the form still holds exactly that: the first edit, an
+   * extraction or a topic started from it makes the box what they are writing
+   * now, and a Clear beside it would throw that away too. Derived rather than
+   * switched off in each of those handlers, so a new way to change the box
+   * can't leave the line up by forgetting to.
+   */
+  const [restoredForm, setRestoredForm] = useState<{ notes: string; topic: string } | null>(null);
+  const restored = restoredForm !== null && restoredForm.notes === notes && restoredForm.topic === topic;
+  /**
+   * Whether the form's text has been spent on a saved pack, so the autosave
+   * stops. The notes stay on screen under the pack they built, and saving them
+   * again would bring them back into an empty box on the next visit — a pack
+   * the student already has, offered to be made twice. A ref, not state: a
+   * debounced write already queued reads it when it fires, which may be before
+   * the render that carries `saved`. "New pack" turns it back on.
+   */
+  const draftSpent = useRef(false);
+  /**
+   * A topic started from the offer under a short paste. The press opens topic
+   * mode with the text in it and asks for the start; the effect after
+   * `handleGenerate` below makes it, once the render with topic mode open is
+   * the one `handleGenerate` runs.
+   */
+  const topicOfferStart = useRef(false);
   /**
    * The last extraction came back with less material than a pack needs.
    *
@@ -973,6 +1008,27 @@ function UploadForm() {
           setNotes((typed) => typed || draft.text);
         }
       }
+      // What they left in this form the last time, if nothing newer filled it:
+      // notes carried from /try, a subject from onboarding and a checkout draft
+      // all win, and so does anything typed while the account was read. Never
+      // the sample notes — lib/upload-draft.ts doesn't keep them.
+      const left = restorableDraft({
+        draft: readUploadDraft(uid),
+        carriedFromTry: carriedFromTry.current,
+        // Whether onboarding's subject landed on this screen — not the
+        // ?draft=topic mark: a reload of that address finds the stash already
+        // taken, and what they typed after it is this draft.
+        topicArrival: carriedTopic !== null,
+        fromCheckout: draft !== null,
+        notesNow: carryScreen.current.notes,
+        topicNow: carryScreen.current.topic,
+      });
+      if (left !== null) {
+        if (left.notes) setNotes((typed) => typed || left.notes);
+        if (left.topic) setTopic((typed) => typed || left.topic);
+        if (left.topicOpen && left.topic) setTopicOpen(true);
+        setRestoredForm({ notes: left.notes, topic: left.topic });
+      }
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
       void ownsAnyPack(supabase, uid).then(setOwnsPack);
@@ -1017,6 +1073,35 @@ function UploadForm() {
   }, []);
 
 
+  // The form, kept on the device as it is typed (lib/upload-draft.ts): half a
+  // second after the last keystroke, and at once when the page is hidden or
+  // left — a phone can drop a backgrounded tab without another event, and a
+  // move to the dashboard unmounts this screen. Only once the account is known,
+  // since the draft is theirs; and not once it has become a pack.
+  const draftNow = useRef({ uid: userId, notes, topic, topicOpen });
+  useEffect(() => {
+    draftNow.current = { uid: userId, notes, topic, topicOpen };
+    if (!userId) return;
+    const id = window.setTimeout(() => {
+      if (!draftSpent.current) saveUploadDraft(userId, { notes, topic, topicOpen });
+    }, 500);
+    return () => window.clearTimeout(id);
+  }, [userId, notes, topic, topicOpen]);
+  useEffect(() => {
+    const flush = () => {
+      const now = draftNow.current;
+      if (now.uid && !draftSpent.current) saveUploadDraft(now.uid, now);
+    };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
+  }, []);
+
   /** Validate a drop/browse selection before it becomes state. */
   async function acceptFiles(list: FileList | null) {
     const picked = Array.from(list ?? []);
@@ -1031,8 +1116,7 @@ function UploadForm() {
       setIgnored([]);
       setError(
         sorted.reason === "mixed" ? t("uploads.mixedTypes")
-          : sorted.reason === "tooManyPhotos" ? t("uploads.tooMany", { n: MAX_PHOTOS })
-            : t("uploads.unsupported", { formats: imageFormats(locale) }),
+          : t("uploads.unsupported", { formats: imageFormats(locale) }),
       );
       return;
     }
@@ -1165,8 +1249,19 @@ function UploadForm() {
       // Before the write, because this is the write it is the undo for. Empty
       // is null rather than "": an undo that puts an empty box back is a button
       // that throws the extraction away, which is what Clear is for.
+      //
+      // Added under what is there rather than over it. Five photos is one
+      // batch, and a chapter is often more: the second batch used to replace
+      // the first, so the box only ever held the last five pages. And a photo
+      // of the diagram belongs under the lecture it came from. Restore still
+      // puts the box back as it was before this read. The sample notes are
+      // ours, not the student's, and are replaced as before.
       setReplacedNotes(notesRef.current.trim() ? notesRef.current : null);
-      setNotes(r.data.text);
+      if (notesRef.current.trim() && sampleNotesLocale(notesRef.current) === null) {
+        setNotes(`${notesRef.current.trimEnd()}\n\n${r.data.text}`);
+      } else {
+        setNotes(r.data.text);
+      }
       setThinExtract(tooLittleMaterial(r.data.text));
       // The model stopped before the file did. Said here rather than swallowed:
       // the box below is about to fill with text that ends mid-sentence, and
@@ -1259,6 +1354,17 @@ function UploadForm() {
     if (turn === "start") void handleGenerate();
     else if (turn === "focus") topicGenerateButton.current?.focus();
   }, [topicCarry, error, handleGenerate, mode, topicOpen, topic]);
+
+  // The offer under a short paste ("Make a pack on “cell respiration”
+  // instead"), started once topic mode is open with the text in it. Declared
+  // after `useSingleFlight` for the reason above: that is what points
+  // `handleGenerate` at this render. The press is the student's; this only
+  // waits one render for the form to hold what they pressed.
+  useEffect(() => {
+    if (!topicOfferStart.current || !topicOpen || !topic) return;
+    topicOfferStart.current = false;
+    void handleGenerate();
+  }, [topicOpen, topic, handleGenerate]);
 
   async function runGenerate() {
     // Any run is the start a carried subject was waiting for. The subject is
@@ -1540,6 +1646,8 @@ function UploadForm() {
             setSaved(true);
             if (draftCarried && !fromTopic) clearPendingNotes();
             clearCheckoutDraft(uid);
+            draftSpent.current = true;
+            clearUploadDraft(uid);
             // The row and the screen agree, so nothing is owed yet. Without this
             // the first render after a generation finds content that matches no
             // stamp at all and writes the pack straight back over itself.
@@ -1748,6 +1856,8 @@ function UploadForm() {
         trackFirstPack(uid);
         if (draftCarried && !builtFromTopic.current) clearPendingNotes();
         clearCheckoutDraft(uid);
+        draftSpent.current = true;
+        clearUploadDraft(uid);
         written.current = stamp(row);
         // Same as the first save path: the notes are still in the box, and
         // this is the row they belong to — unless the pack came from a topic,
@@ -2015,6 +2125,26 @@ function UploadForm() {
               </div>
             )}
 
+            {/* What an earlier visit left in this form, put back — and said,
+                because a box that fills itself is otherwise a mystery, and
+                the student may not want it. Clear empties the form and the
+                copy kept on the device. See lib/upload-draft.ts. */}
+            {mode === "text" && restored && (
+              <p role="status" className="mb-3 flex flex-wrap items-center gap-x-3 text-sm" style={{ color: S.muted }}>
+                <span>{t("upload.restoredNotes")}</span>
+                <button type="button"
+                  onClick={() => {
+                    setNotes(""); setTopic(""); setTopicOpen(false);
+                    setReplacedNotes(null); setRestoredForm(null);
+                    clearUploadDraft(userId);
+                  }}
+                  className="tap relative text-sm underline underline-offset-4"
+                  style={{ color: S.primary }}>
+                  {t("upload.clearRestored")}
+                </button>
+              </p>
+            )}
+
             {/* The topic entry, in the notes box's place. One line, because a
                 topic is a phrase ("AP Biology: cellular respiration") and not
                 a page; a visible label, because the tab above still says
@@ -2104,6 +2234,43 @@ function UploadForm() {
                     {t("upload.generateBtn")}
                   </button>
                 </div>
+                {/* A subject typed into the notes box. "Add 184 more
+                    characters" is true and no use to somebody with no notes,
+                    and this screen can already build a pack from a subject —
+                    so the one press that does is offered under the sentence,
+                    with their words in it. Their text stays in this box, for
+                    "I have something to paste after all" to give back. See
+                    `looksLikeTopic` in lib/notes-limits.ts. */}
+                {hint?.kind === "short" && looksLikeTopic(notes) && (
+                  <button type="button" disabled={streaming}
+                    onClick={() => {
+                      topicOfferStart.current = true;
+                      setTopic(notes.trim());
+                      setTopicOpen(true);
+                      clearForNewInput();
+                    }}
+                    className="tap relative mt-2 block text-left text-sm underline underline-offset-4 disabled:opacity-60"
+                    style={{ color: S.primary }}>
+                    {t("upload.makeTopicInstead", { topic: notes.trim() })}
+                  </button>
+                )}
+                {/* Over the ceiling, usually because an extraction filled the
+                    box with a whole deck. Cutting seventy thousand characters
+                    by hand in a textarea on a phone is not an instruction
+                    anyone follows, so the cut is offered: the first part that
+                    fits, ending where a paragraph or sentence does. The
+                    button above the box puts the whole text back. */}
+                {hint?.kind === "long" && (
+                  <button type="button"
+                    onClick={() => {
+                      setReplacedNotes(notes);
+                      setNotes(cutAtBoundary(notes, MAX_NOTES_CHARS));
+                    }}
+                    className="tap relative mt-2 block text-left text-sm underline underline-offset-4"
+                    style={{ color: S.primary }}>
+                    {t("upload.useFirstChars", { count: MAX_NOTES_CHARS })}
+                  </button>
+                )}
               </>
             )}
 
@@ -2190,7 +2357,12 @@ function UploadForm() {
                               sentence is handed the vars it has a place for and
                               no others: only the extra-documents line names the
                               one being read. */}
-                          {why === "extra"
+                          {why === "extra" && uploadFileKind(docFiles) === "photos"
+                            ? t("uploads.ignoredExtraPhotos", {
+                              names: formatList(locale, names, "conjunction"),
+                              n: MAX_PHOTOS,
+                            })
+                            : why === "extra"
                             ? t("uploads.ignoredExtra", {
                               names: formatList(locale, names, "conjunction"),
                               kept: docFiles[0]?.name ?? "",
@@ -2639,6 +2811,8 @@ function UploadForm() {
                   setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
                   // Back to the notes box, which is where every pack starts.
                   setTopic(""); setTopicOpen(false);
+                  // An empty form, kept as it is typed from here on.
+                  setRestoredForm(null); draftSpent.current = false; clearUploadDraft(userId);
                 }}
                 className="btn-ghost px-4 py-2 text-sm shrink-0">
                 {asking && confirmNew ? t("upload.newPackConfirm") : t("dashboard.newPack")}

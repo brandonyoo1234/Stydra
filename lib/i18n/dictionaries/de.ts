@@ -431,6 +431,12 @@ const de: Dictionary = {
     notesLabel: "Deine Notizen",
     notesPlaceholder: "Füge hier deine Vorlesungsnotizen, Buchauszüge oder dein Lernmaterial ein…",
     restoreNotes: "Meine Notizen zurückholen",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "Deine Notizen vom letzten Mal sind wieder da.",
+    clearRestored: "Löschen",
+    makeTopicInstead: "Stattdessen ein Lernpaket zu „{topic}“ erstellen",
+    useFirstChars: { one: "Das erste {count} Zeichen verwenden", other: "Die ersten {count} Zeichen verwenden" },
     generateBtn: "Lernpaket generieren →",
     extracting: "Text wird extrahiert…",
     extractText: "Text übernehmen →",
@@ -1451,7 +1457,8 @@ const de: Dictionary = {
     mixedTypes: "Lade ein Dokument hoch oder Fotos — nicht beides gleichzeitig.",
     ignoredExtra: "Es wird nur {kept} gelesen — ein Dokument auf einmal. Nicht gelesen: {names}. Lade diese einzeln hoch.",
     ignoredKind: "Nicht gelesen: {names}. Dieser Bildschirm nimmt ein PDF, .pptx, .docx oder ein Foto.",
-    tooMany: "Bis zu {n} Fotos auf einmal.",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "Die ersten {n} Fotos werden gelesen. Noch nicht gelesen: {names}. Füge sie als Nächstes hinzu — ihr Text kommt unter diesen.",
     unsupported: "Nicht unterstützte Datei. Lade ein PDF, .pptx, .docx oder ein Foto ({formats}) hoch.",
     failed: "Diese Datei konnte nicht gelesen werden.",
     tooBig: "Diese Datei ist {size} groß, Uploads sind auf {limit} begrenzt. Teile sie in kleinere Dateien auf — je ein Kapitel oder eine Vorlesung — dann werden die Karten auch besser.",
@@ -1537,6 +1544,8 @@ const de: Dictionary = {
         other: "Füge noch {count} Zeichen hinzu — ein bis zwei Absätze funktionieren am besten.",
       },
       willTrim: "Die Demo liest bis zu {limit} Zeichen: den Anfang, einen Teil der Mitte und das Ende. Erstelle ein kostenloses Konto, um alles zu nutzen.",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "Stattdessen 6 Karteikarten zu „{topic}“ erstellen",
       pasteTooLong: "Das ist mehr, als die Demo auf einmal lesen kann. Kürze es auf etwa {limit} Zeichen — ein Abschnitt oder eine Vorlesung — und drücke noch einmal.",
       pasteIsFile: "Das ist eine Datei, kein Text. Wenn es ein Foto deiner Notizen ist, nimm den Foto-Button darunter — sonst füge die Wörter daraus ein.",
       errEmpty: "Füg zuerst ein paar Notizen ein.",

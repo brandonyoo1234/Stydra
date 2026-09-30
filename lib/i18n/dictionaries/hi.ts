@@ -428,6 +428,12 @@ const hi: Dictionary = {
     notesLabel: "आपके नोट्स",
     notesPlaceholder: "अपने लेक्चर नोट्स, किताब के अंश, या अध्ययन सामग्री यहाँ पेस्ट करें…",
     restoreNotes: "मेरे नोट्स वापस लाएँ",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "पिछली बार के आपके नोट्स वापस आ गए हैं।",
+    clearRestored: "साफ़ करें",
+    makeTopicInstead: "इसके बजाय “{topic}” पर पैक बनाएँ",
+    useFirstChars: { one: "पहला {count} अक्षर इस्तेमाल करें", other: "पहले {count} अक्षर इस्तेमाल करें" },
     generateBtn: "अध्ययन पैक जनरेट करें →",
     extracting: "टेक्स्ट निकाला जा रहा है…",
     extractText: "टेक्स्ट लाएँ →",
@@ -1442,7 +1448,8 @@ const hi: Dictionary = {
     mixedTypes: "एक दस्तावेज़ अपलोड करें, या फ़ोटो — दोनों एक साथ नहीं।",
     ignoredExtra: "सिर्फ़ {kept} पढ़ा जाएगा — एक बार में एक ही दस्तावेज़। नहीं पढ़ा गया: {names}। इन्हें अलग से अपलोड करें।",
     ignoredKind: "नहीं पढ़ा गया: {names}। यह स्क्रीन PDF, .pptx, .docx या फ़ोटो लेती है।",
-    tooMany: "एक बार में {n} फ़ोटो तक।",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "पहली {n} फ़ोटो पढ़ी जाएँगी। अभी नहीं पढ़ी गईं: {names}। इन्हें इसके बाद जोड़ें — इनका टेक्स्ट इसके नीचे जुड़ जाएगा।",
     unsupported: "यह फ़ाइल समर्थित नहीं है। PDF, .pptx, .docx या फ़ोटो ({formats}) अपलोड करें।",
     failed: "वह फ़ाइल पढ़ी नहीं जा सकी।",
     tooBig: "वह फ़ाइल {size} की है और अपलोड की सीमा {limit} है। इसे छोटी फ़ाइलों में बाँटें — हर एक में एक अध्याय या एक लेक्चर — और कार्ड भी बेहतर बनेंगे।",
@@ -1528,6 +1535,8 @@ const hi: Dictionary = {
         other: "{count} और अक्षर जोड़िए — एक-दो पैराग्राफ़ सबसे अच्छे रहते हैं।",
       },
       willTrim: "डेमो ज़्यादा से ज़्यादा {limit} अक्षर पढ़ता है: शुरुआत, बीच का कुछ हिस्सा और अंत। पूरी सामग्री के लिए मुफ़्त खाता बनाइए।",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "इसके बजाय “{topic}” पर 6 कार्ड बनाएँ",
       pasteTooLong: "डेमो एक बार में इतना नहीं पढ़ सकता। इसे लगभग {limit} अक्षरों तक छोटा कीजिए — एक सेक्शन या एक व्याख्यान — और फिर दबाइए।",
       pasteIsFile: "यह एक फ़ाइल है, टेक्स्ट नहीं। अगर यह आपके नोट्स की फ़ोटो है, तो नीचे दिए फ़ोटो बटन का इस्तेमाल कीजिए — वरना इसके शब्द पेस्ट कीजिए।",
       errEmpty: "पहले कुछ नोट्स पेस्ट कीजिए।",

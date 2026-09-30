@@ -20,16 +20,19 @@
  * disappeared without a word, and the property forbids one existing.
  *
  * The reasons are pinned to what they claim, too. "extra" says *this screen
- * reads one document at a time*, so it may only ever be a document, and it can
- * only appear when a document was chosen. "kind" says *this screen cannot read
- * that at all*, so it may only be a file that is neither document nor photo.
- * Getting those backwards is a sentence about the wrong file — it would send a
- * student off to upload a .txt "separately", which will fail the same way.
+ * reads that many at a time*, so it may only ever be the same kind as what was
+ * chosen: a second document beside a document, or a photo past the limit
+ * beside photos. "kind" says *this screen cannot read that at all*, so it may
+ * only be a file that is neither document nor photo. Getting those backwards is
+ * a sentence about the wrong file — it would send a student off to upload a
+ * .txt "separately", which will fail the same way.
  *
- * And the three whole-selection refusals stay refusals, matched to the exact
+ * And the two whole-selection refusals stay refusals, matched to the exact
  * condition each names rather than to whichever one the checks happen to reach
- * first: a mixed drag, a selection with nothing readable in it, and more photos
- * than the route will take.
+ * first: a mixed drag, and a selection with nothing readable in it. A third,
+ * more photos than the route takes, used to refuse the whole selection; since
+ * w34 the first five are read and the rest are named as extras, like the second
+ * and third deck in a drag always were.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -97,10 +100,10 @@ type Picked = PickedFile & { at: number };
  * A selection, sometimes photo-heavy on purpose.
  *
  * A uniform draw over the shapes almost never gets past five photos in one
- * selection, so the "up to 5 photos" refusal would have been asserted about a
+ * selection, so the photos-past-the-limit case would have been asserted about a
  * case the corpus never built — which is how a guard passes for free. A camera
- * roll multi-select is the ordinary way that refusal is reached in real use, so
- * the corpus builds one.
+ * roll multi-select is the ordinary way it is reached in real use, so the
+ * corpus builds one.
  */
 function selection(next: () => number): Picked[] {
   const cameraRoll = next() < 0.25;
@@ -128,7 +131,8 @@ test("a file the student picked is either read or named, never dropped in silenc
   let accepted = 0;
   let withExtra = 0;
   let withKind = 0;
-  const refused = { mixed: 0, unsupported: 0, tooManyPhotos: 0 };
+  let withExtraPhotos = 0;
+  const refused = { mixed: 0, unsupported: 0 };
 
   for (let i = 0; i < 400; i++) {
     const picked = selection(next);
@@ -145,11 +149,9 @@ test("a file the student picked is either read or named, never dropped in silenc
       // an answer to a question the student didn't ask.
       if (out.reason === "mixed") {
         assert.ok(docs.length > 0 && photos.length > 0, `deck ${i}: mixed without both kinds`);
-      } else if (out.reason === "unsupported") {
-        assert.equal(docs.length + photos.length, 0, `deck ${i}: unsupported with something readable`);
       } else {
-        assert.ok(photos.length > MAX_PHOTOS, `deck ${i}: too many photos with ${photos.length}`);
-        assert.equal(docs.length, 0, `deck ${i}: counted photos in a selection holding a document`);
+        assert.equal(out.reason, "unsupported", `deck ${i}: refused for ${String(out.reason)}`);
+        assert.equal(docs.length + photos.length, 0, `deck ${i}: unsupported with something readable`);
       }
       continue;
     }
@@ -173,8 +175,13 @@ test("a file the student picked is either read or named, never dropped in silenc
       assert.equal(out.chosen.length, 1, `deck ${i}: chose ${out.chosen.length} documents`);
       assert.equal(out.chosen[0].at, docs[0].at, `deck ${i}: chose a document other than the first`);
     } else {
-      assert.deepEqual(out.chosen.map((f) => f.at), photos.map((f) => f.at), `deck ${i}: dropped a photo`);
-      assert.ok(out.chosen.length <= MAX_PHOTOS, `deck ${i}: chose ${out.chosen.length} photos`);
+      // The first photos picked, as many as the route takes — never a later
+      // photo in place of an earlier one.
+      assert.deepEqual(
+        out.chosen.map((f) => f.at),
+        photos.slice(0, MAX_PHOTOS).map((f) => f.at),
+        `deck ${i}: chose other than the first ${MAX_PHOTOS} photos`,
+      );
     }
 
     // Each reason is about the file it is attached to.
@@ -183,8 +190,15 @@ test("a file the student picked is either read or named, never dropped in silenc
     if (extra.length > 0) withExtra++;
     if (kind.length > 0) withKind++;
     for (const f of extra) {
-      assert.equal(kindOf(f), "doc", `deck ${i}: ${f.name} called an extra document`);
-      assert.ok(chosenKinds.has("doc"), `deck ${i}: an extra document beside a photo selection`);
+      assert.ok(chosenKinds.has(kindOf(f)), `deck ${i}: ${f.name} called an extra beside a selection of another kind`);
+    }
+    if (chosenKinds.has("photo")) {
+      if (extra.length > 0) withExtraPhotos++;
+      assert.deepEqual(
+        extra.map((f) => f.at),
+        photos.slice(MAX_PHOTOS).map((f) => f.at),
+        `deck ${i}: a photo past the limit went unnamed`,
+      );
     }
     for (const f of kind) {
       assert.equal(kindOf(f), "neither", `deck ${i}: ${f.name} called unreadable`);
@@ -211,7 +225,17 @@ test("a file the student picked is either read or named, never dropped in silenc
   assert.ok(withKind >= 25, `only ${withKind} selections carried an unreadable file`);
   assert.ok(refused.mixed >= 25, `only ${refused.mixed} mixed refusals`);
   assert.ok(refused.unsupported >= 5, `only ${refused.unsupported} unsupported refusals`);
-  assert.ok(refused.tooManyPhotos >= 3, `only ${refused.tooManyPhotos} too-many-photos refusals`);
+  assert.ok(withExtraPhotos >= 3, `only ${withExtraPhotos} selections went past the photo limit`);
+});
+
+test("seven pages photographed at once: the first five are read and the other two are named", () => {
+  const picked = Array.from({ length: 7 }, (_, i) => ({ name: `page${i + 1}.jpg`, type: "image/jpeg" }));
+  const out = sortPicked(picked, MAX_PHOTOS);
+  assert.ok(out !== null && out.ok, "seven photos were refused whole");
+  assert.deepEqual(out.chosen.map((f) => f.name), ["page1.jpg", "page2.jpg", "page3.jpg", "page4.jpg", "page5.jpg"]);
+  assert.deepEqual(ignoredFor(out.ignored, "extra").map((f) => f.name), ["page6.jpg", "page7.jpg"]);
+  assert.deepEqual(ignoredFor(out.ignored, "kind"), []);
+  assert.deepEqual([...out.chosen, ...out.ignored.map((g) => g.file)], picked, "a page went missing");
 });
 
 test("three weeks of slides dropped at once says which two aren't being read", () => {

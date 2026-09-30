@@ -421,6 +421,12 @@ const ja: Dictionary = {
     notesLabel: "あなたのノート",
     notesPlaceholder: "講義ノート、教科書の抜粋、学習教材をここに貼り付けてください…",
     restoreNotes: "元のメモに戻す",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "前回のメモを復元しました。",
+    clearRestored: "クリア",
+    makeTopicInstead: "代わりに「{topic}」でパックを作る",
+    useFirstChars: { other: "最初の{count}文字を使う" },
     generateBtn: "学習パックを生成 →",
     extracting: "テキストを抽出中…",
     extractText: "テキストを取り込む →",
@@ -1398,7 +1404,8 @@ const ja: Dictionary = {
     mixedTypes: "書類か写真のどちらかをアップロードしてください——同時にはできません。",
     ignoredExtra: "読み込むのは {kept} だけです——書類は一度に一つまで。未読み込み：{names}。これらは別々にアップロードしてください。",
     ignoredKind: "未読み込み：{names}。この画面が扱えるのは PDF、.pptx、.docx、写真です。",
-    tooMany: "一度に写真は {n} 枚までです。",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "最初の{n}枚の写真を読み込みます。まだ読み込んでいない写真：{names}。続けて追加すると、その文字はこの下に足されます。",
     unsupported: "対応していないファイルです。PDF、.pptx、.docx、または写真（{formats}）をアップロードしてください。",
     failed: "そのファイルを読み取れませんでした。",
     tooBig: "そのファイルは {size} で、アップロードの上限は {limit} です。章や講義ごとに小さく分けると、カードの出来もよくなります。",
@@ -1481,6 +1488,8 @@ const ja: Dictionary = {
       tooShort: "もう少し内容を足してください——1〜2段落がちょうどいいです。",
       needMore: { other: "あと{count}文字入力してください——1〜2段落がちょうどいいです。" },
       willTrim: "デモは最大{limit}文字を読みます。冒頭・中盤の一部・末尾です。すべてを使うには無料アカウントを作成してください。",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "代わりに「{topic}」で6枚のカードを作る",
       pasteTooLong: "デモが一度に読める量を超えています。{limit}文字くらいまで——ひとつの節か一回分の講義まで——減らして、もう一度押してください。",
       pasteIsFile: "これはファイルで、テキストではありません。ノートの写真なら下の写真ボタンを使ってください——そうでなければ中の文字を貼り付けてください。",
       errEmpty: "まずノートを貼り付けてください。",

@@ -182,12 +182,15 @@ test("the corpus reaches every counted key in every locale", () => {
   // which has no count), so its zero form is unreachable too. English's `one`
   // is "Keep this card", so a stop after the first card doesn't offer to keep
   // "these 1 cards"; zh, ja and ko read "1" off their one form, which is right
-  // for them.
+  // for them. Then 2026-10-01: upload.useFirstChars, the button under an
+  // over-long box that trims it to what a pack takes. Its count is
+  // MAX_NOTES_CHARS, so only its `other` form is ever drawn; the zero and one
+  // forms are read here anyway, and zh, ja and ko have only `other`.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 56, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 57, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

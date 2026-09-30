@@ -431,6 +431,12 @@ const si: Dictionary = {
     notesLabel: "ඔබේ සටහන්",
     notesPlaceholder: "ඔබේ දේශන සටහන්, පෙළපොත් උපුටා ගැනීම්, හෝ අධ්‍යයන ද්‍රව්‍ය මෙහි අලවන්න…",
     restoreNotes: "මගේ සටහන් ආපසු ගන්න",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "ඔබේ පසුගිය සටහන් නැවත ලබා දුන්නා.",
+    clearRestored: "හිස් කරන්න",
+    makeTopicInstead: "ඒ වෙනුවට “{topic}” ගැන පැකේජයක් සාදන්න",
+    useFirstChars: { one: "පළමු අකුර {count} භාවිත කරන්න", other: "පළමු අකුරු {count} භාවිත කරන්න" },
     generateBtn: "අධ්‍යයන පැකේජය සාදන්න →",
     extracting: "පෙළ උපුටා ගනිමින්…",
     extractText: "පෙළ ලබා ගන්න →",
@@ -1454,7 +1460,8 @@ const si: Dictionary = {
     mixedTypes: "එක් ලේඛනයක්, නැතහොත් ඡායාරූප උඩුගත කරන්න — දෙකම එකවර නොවේ.",
     ignoredExtra: "කියවෙන්නේ {kept} පමණයි — වරකට එක් ලේඛනයක්. නොකියවූ: {names}. ඒවා වෙන වෙනම උඩුගත කරන්න.",
     ignoredKind: "නොකියවූ: {names}. මෙම තිරය PDF, .pptx, .docx හෝ ඡායාරූපයක් භාර ගනී.",
-    tooMany: "එකවර ඡායාරූප {n}ක් දක්වා.",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "පළමු ඡායාරූප {n} කියවනු ලැබේ. තවම නොකියවූ: {names}. ඒවා ඊළඟට එකතු කරන්න — ඒවායේ පෙළ මෙයට පහළින් එකතු වේ.",
     unsupported: "සහාය නොදක්වන ගොනුවක්. PDF, .pptx, .docx, හෝ ඡායාරූපයක් ({formats}) උඩුගත කරන්න.",
     failed: "එම ගොනුව කියවිය නොහැකි විය.",
     tooBig: "එම ගොනුව {size} ක් වන අතර උඩුගත කිරීමේ සීමාව {limit} කි. පරිච්ඡේදයක් හෝ දේශනයක් බැගින් කුඩා ගොනු වලට බෙදන්න — කාඩ්පත් ද වඩා හොඳ වේවි.",
@@ -1540,6 +1547,8 @@ const si: Dictionary = {
         other: "තව අකුරු {count}ක් එකතු කරන්න — ඡේද එකක් හෝ දෙකක් හොඳින් ක්‍රියා කරයි.",
       },
       willTrim: "ආදර්ශනය කියවන්නේ උපරිම අකුරු {limit} ක් පමණි: ආරම්භය, මැද කොටසක් සහ අවසානය. සියල්ල භාවිත කිරීමට නොමිලේ ගිණුමක් සාදන්න.",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "ඒ වෙනුවට “{topic}” ගැන කාඩ්පත් 6ක් සාදන්න",
       pasteTooLong: "මෙය ආදර්ශනයට එක වර කියවිය හැකි ප්‍රමාණයට වඩා වැඩියි. අකුරු {limit}ක් පමණට — එක් කොටසක් හෝ එක් දේශනයක් — කෙටි කර නැවත ඔබන්න.",
       pasteIsFile: "එය ගොනුවක්, පෙළක් නොවේ. එය ඔබේ සටහන්වල ඡායාරූපයක් නම් පහත ඡායාරූප බොත්තම භාවිතා කරන්න — නැතිනම් එහි ඇති වචන අලවන්න.",
       errEmpty: "පළමුව සටහන් ටිකක් අලවන්න.",

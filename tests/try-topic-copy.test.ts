@@ -299,6 +299,7 @@ function topicModeLines(locale: Locale): Record<string, string | undefined> {
     "growth.try.uploadNudgeCta": g?.uploadNudgeCta,
     "growth.try.topicSignedInNotice": g?.topicSignedInNotice,
     "growth.try.topicAgain": g?.topicAgain,
+    "growth.try.makeTopicInstead": g?.makeTopicInstead,
     "uploads.topicLabel": u?.topicLabel,
     "uploads.topicPlaceholder": u?.topicPlaceholder,
     "uploads.topicCaveat": u?.topicCaveat,

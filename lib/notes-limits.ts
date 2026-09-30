@@ -228,3 +228,112 @@ export function topicFits(topic: string): boolean {
   const typed = topic.trim();
   return typed.length >= TOPIC_MIN_CHARS && typed.length <= TOPIC_MAX_CHARS;
 }
+
+/**
+ * The longest thing that still reads as the name of a subject rather than a
+ * sentence about one. "the causes of the french revolution" is six; a course
+ * title with its exam board is ten or eleven. Past a dozen it is a line of
+ * notes, and offering to build a topic pack out of it would answer a question
+ * nobody asked.
+ */
+export const TOPIC_MAX_WORDS = 12;
+
+/** Han and Kana: scripts written without spaces between words. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+/**
+ * Words in `text`, counting a run of Chinese or Japanese sensibly.
+ *
+ * Split on whitespace, which is right for every alphabetic script the app
+ * ships and for Korean, which spaces its words. Chinese and Japanese don't, so
+ * a whole sentence in either is one whitespace "word" and would pass any word
+ * limit. Those characters are counted at two to a word instead — the usual
+ * length of a Chinese word, and close enough for Japanese — so "光合作用" is two
+ * words and a twenty-four-character sentence is twelve.
+ */
+function wordCount(text: string): number {
+  let words = 0;
+  for (const token of text.split(/\s+/)) {
+    if (!token) continue;
+    let unspaced = 0;
+    let rest = "";
+    for (const ch of token) {
+      if (UNSPACED.test(ch)) unspaced++;
+      else rest += ch;
+    }
+    words += Math.ceil(unspaced / 2) + (/[\p{L}\p{N}]/u.test(rest) || unspaced === 0 ? 1 : 0);
+  }
+  return words;
+}
+
+/**
+ * Whether what is in the notes box is the name of a subject, typed into the
+ * wrong box.
+ *
+ * /upload's paste box and /try's both answer "cell respiration" with "add 184
+ * more characters" under a locked button. That sentence is true and useless to
+ * the student who typed it: they have no notes, they named what they want to
+ * study, and both screens can already build a pack from exactly that — behind a
+ * link they did not look for. So the screens offer it, and this is the rule for
+ * when.
+ *
+ * All of it has to hold, and each part is a reason the offer would be wrong
+ * otherwise:
+ *  - one line — a paste with line breaks in it is the start of notes;
+ *  - `topicFits` — the route would refuse the topic, so offering it is a
+ *    button that fails;
+ *  - under the notes floor — over it, Generate already takes the press and
+ *    the text is notes by the screen's own rule;
+ *  - at most TOPIC_MAX_WORDS words — a sentence under the floor is a short
+ *    note, not a subject.
+ */
+export function looksLikeTopic(text: string): boolean {
+  const typed = text.trim();
+  if (!typed || /[\r\n]/.test(typed)) return false;
+  if (!topicFits(typed)) return false;
+  if (materialChars(typed) >= NOTES_MIN_CHARS) return false;
+  return wordCount(typed) <= TOPIC_MAX_WORDS;
+}
+
+/**
+ * The longest start of `text` that is at most `max` characters and ends where
+ * the text itself breaks.
+ *
+ * For the box that is over the ceiling — usually because an extraction filled
+ * it with a whole deck. "That's 70,041 characters too many" is an instruction
+ * to delete seventy thousand characters by hand in a textarea on a phone; the
+ * first 80,000 is a pack, and the button that takes it has to cut somewhere a
+ * reader would. So, in order of preference: the last paragraph break, the last
+ * sentence end, the last space. Each is only taken if it keeps at least half
+ * of what fits, so one early blank line cannot cut a deck down to its title
+ * page. Only a text with none of those (one 100k-character word) is cut at
+ * `max` itself, and never through the middle of a surrogate pair.
+ *
+ * The result is trimmed at the end, so what it ends on is the last word before
+ * the break rather than the break.
+ */
+export function cutAtBoundary(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max + 1);
+  const floor = Math.floor(max / 2);
+  const lastMatch = (re: RegExp): number => {
+    let at = -1;
+    for (const m of head.matchAll(re)) {
+      const end = (m.index ?? 0) + m[1].length;
+      if (end <= max) at = end;
+    }
+    return at;
+  };
+  const cuts = [
+    lastMatch(/(\S)\s*\n\s*\n/g),
+    lastMatch(/([.!?。！？](?:["'”’)\]]*))(?=\s)/gu),
+    lastMatch(/(\S)(?=\s)/g),
+  ];
+  for (const at of cuts) {
+    if (at >= floor) return text.slice(0, at).trimEnd();
+  }
+  let end = max;
+  const code = text.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  return text.slice(0, end);
+}

@@ -90,7 +90,7 @@ import {
 } from "@/lib/demo-limits";
 // The browser's half of the topic rule, from the module the route's
 // `checkTopic` reads too: the box refuses what the route would, on one number.
-import { TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
+import { looksLikeTopic, TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { prefersReducedMotion, scrollBehavior } from "@/lib/reduced-motion";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
@@ -635,6 +635,23 @@ export default function TryPage() {
    */
   const [topicOpen, setTopicOpen] = useState(false);
   const [topic, setTopic] = useState("");
+  /**
+   * A subject typed into the notes box, offered back as a topic under the
+   * "add N more characters" it was answered with.
+   *
+   * Drawn only while that sentence (`under`) is the notice on screen. The
+   * notice goes the moment the box is edited (`noticeSurvivingEdit`), and an
+   * offer quoting words that are no longer in the box would be the
+   * stale-number defect over again; any other notice — a paste that was a
+   * file, a failed run — is about something else, and the offer isn't drawn
+   * under it.
+   */
+  const [topicOffer, setTopicOffer] = useState<{ topic: string; under: string } | null>(null);
+  /**
+   * The offer was taken: start the topic press once topic mode is open with
+   * the subject in it. See the effect after `generate` below.
+   */
+  const topicOfferStart = useRef(false);
   /**
    * The photo path: whether a page is being read right now, and whether the
    * reading stopped at the model's ceiling.
@@ -1192,6 +1209,17 @@ export default function TryPage() {
   const generate = useSingleFlight(runGenerate);
   const sample = useSingleFlight(runSample);
 
+  // "Make 6 cards on “the french revolution” instead", once pressed: the same
+  // run the topic button makes, started on the render where topic mode is
+  // open with the subject in it. After `useSingleFlight` because effects run
+  // in the order they are declared, and that one is what points `generate` at
+  // this render's form. The press was the visitor's; this waits one render.
+  useEffect(() => {
+    if (!topicOfferStart.current || !topicOpen || !topic) return;
+    topicOfferStart.current = false;
+    void generate();
+  }, [topicOpen, topic, generate]);
+
   /**
    * The signed-in half of "keep this pack": save it here, now, to the account
    * already in this browser.
@@ -1372,6 +1400,12 @@ export default function TryPage() {
         // A count of what is in the box right now, and true of nothing else.
         aboutNotes: true,
       });
+      // And when what is in the box is the name of a subject rather than a
+      // short note, the way to cards from it — see `looksLikeTopic`. Only
+      // offered: the notes stay as typed, and nothing runs until they press.
+      setTopicOffer(looksLikeTopic(typed)
+        ? { topic: typed.trim(), under: t("growth.try.needMore", { count: demoCharsToGo(typed) }) }
+        : null);
       // Clears too: this branch returns before the reset below, so a visitor
       // who hit an outage and then trimmed their notes would keep the signup
       // button underneath a message telling them to write more.
@@ -2506,6 +2540,22 @@ export default function TryPage() {
             }}
           >
             <p>{error.text}</p>
+            {topicOffer !== null && error.text === topicOffer.under && !topicOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  topicOfferStart.current = true;
+                  setTopic(topicOffer.topic);
+                  setTopicOpen(true);
+                  setError(noticeSurvivingEdit);
+                }}
+                disabled={streaming}
+                className="mt-2 flex min-h-11 items-center text-left text-sm font-semibold underline underline-offset-4 disabled:opacity-60 disabled:cursor-not-allowed"
+                style={{ color: S.primary }}
+              >
+                {t("growth.try.makeTopicInstead", { topic: topicOffer.topic })}
+              </button>
+            )}
             {/*
               Withheld when a pack survived, because the panel under the cards
               is already making this offer with better words and the right

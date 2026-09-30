@@ -604,6 +604,12 @@ const en = {
     // untouched — the moment they edit it, putting the old notes back would be
     // the same silent loss in the other direction.
     restoreNotes: "Put my notes back",
+    // upload-notes-box (w34): a draft put back into the form, the topic offer
+    // under a short paste, and the cut for a paste over the ceiling.
+    restoredNotes: "Restored your notes from last time.",
+    clearRestored: "Clear",
+    makeTopicInstead: "Make a pack on “{topic}” instead",
+    useFirstChars: { one: "Use the first {count} character", other: "Use the first {count} characters" },
     generateBtn: "Generate study pack →",
     extracting: "Extracting text…",
     // Says what the press does. It used to say "Extract & generate pack →" and
@@ -1919,7 +1925,8 @@ const en = {
     mixedTypes: "Upload one document, or photos — not both at once.",
     ignoredExtra: "Only {kept} will be read — one document at a time. Not read: {names}. Upload those separately.",
     ignoredKind: "Not read: {names}. This screen takes a PDF, .pptx, .docx or a photo.",
-    tooMany: "Up to {n} photos at a time.",
+    // upload-notes-box (w34): photos past the limit are read next, not refused.
+    ignoredExtraPhotos: "Reading the first {n} photos. Not read yet: {names}. Add those next — their text goes under this batch.",
     unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, or a photo ({formats}).",
     failed: "Couldn’t read that file.",
     tooBig: "That file is {size} and uploads are capped at {limit}. Split it into smaller files — a chapter or a lecture each — and you’ll get better cards anyway.",
@@ -2052,6 +2059,8 @@ const en = {
         other: "Add {count} more characters — a paragraph or two works best.",
       },
       willTrim: "The demo reads up to {limit} characters: the start, part of the middle, and the end. Create a free account to use all of it.",
+      // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
+      makeTopicInstead: "Make 6 cards on “{topic}” instead",
       // The 413. `errors.tooLarge` is uploader copy and says to split the
       // file, which lands here under a textarea with no file in it.
       pasteTooLong: "That’s more than the demo can read in one go. Trim it to about {limit} characters — one section or one lecture — and press again.",
