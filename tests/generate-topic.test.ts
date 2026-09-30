@@ -310,18 +310,44 @@ test("everything but the prompt is the same request", () => {
   }
 });
 
-test("a streamed topic pack arrives in the stream contract's order: title, steps, concepts, cards", () => {
+test("a streamed topic pack arrives in the stream contract's order: title, steps, cards, concepts", () => {
   // The kinds of line the system block asks for, in the order it asks for
   // them — read off the example objects, not the sentences around them, so a
   // reworded contract still passes and a reordered one does not. /upload's
   // stream handler, the save at the end and the "building" steps on screen
   // all expect this order; the comparison above only proves the topic pack
   // and the notes pack share whatever order the contract has.
+  //
+  // PREMISE CHANGED (w33): the order was title, steps, concepts, cards. The
+  // one-question rule shipped with cards ahead of concepts (w32's arm ER), so
+  // the student's first card arrives before the 8-12 concepts are written
+  // rather than after them. The sample follows the same contract
+  // (tests/generate-sample-free.test.ts reads its order off it).
   const order = (system: string) => [...system.matchAll(/\{"t":"(\w+)"/g)].map((m) => m[1]);
   for (const language of ["en", "hi"]) {
     const topicOrder = order(build({ topic: TOPIC, ...COMMON, language }).system[0].text);
-    assert.deepEqual(topicOrder, ["title", "step", "concept", "card"], "the topic pack is asked for its lines in another order");
+    assert.deepEqual(topicOrder, ["title", "step", "card", "concept"], "the topic pack is asked for its lines in another order");
     assert.deepEqual(order(build({ notes: NOTES, ...COMMON, language }).system[0].text), topicOrder);
+  }
+});
+
+test("the streaming banner names the kind of line arriving now, in the contract's order", () => {
+  // /upload and /notes say "Writing your flashcards…" or "Pulling out the key
+  // concepts…" by asking which kinds have arrived, newest first. When the
+  // contract put cards last, "any card yet" was the newest; with concepts
+  // after the cards it says flashcards through the whole concept phase. So
+  // the ternary has to test the kinds in the contract's order, reversed.
+  const contract = [...build({ notes: NOTES, ...COMMON, language: "en" }).system[0].text.matchAll(/\{"t":"(\w+)"/g)]
+    .map((m) => m[1])
+    .filter((t) => t !== "title");
+  const kind: Record<string, string> = { studyGuide: "step", keyConcepts: "concept", flashcards: "card" };
+  for (const page of ["app/upload/page.tsx", "app/notes/page.tsx"]) {
+    const text = withoutComments(src(page));
+    const at = text.indexOf('t("upload.streamReading")');
+    assert.ok(at > 0, `${page} has no streaming banner`);
+    const banner = text.slice(Math.max(0, at - 600), at);
+    const asked = [...banner.matchAll(/(studyGuide|keyConcepts|flashcards)\.length > 0\s*\?/g)].map((m) => kind[m[1]]);
+    assert.deepEqual(asked, [...contract].reverse(), `${page}'s banner asks for the kinds in another order than the stream brings them`);
   }
 });
 

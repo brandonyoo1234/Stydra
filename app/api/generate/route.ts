@@ -58,6 +58,7 @@ key_concepts (8-12 terms):
 
 flashcards (the count is given with the source material — build exactly that many):
 - Each card tests exactly ONE idea. Never staple two concepts into one card.
+- Each card asks exactly ONE question, with at most one question mark. Never join a second ask onto it ("What was X, and why did it matter?", "…, and how did Y respond?", "Name X and explain Y"): the student can rate a card only once, so make the second half its own card or drop it. "How does X differ from Y?" and "Why does X happen?" are one question each.
 - No two cards may ask for the same answer. A second card on an idea must test a different angle (cause, consequence, comparison, application), not restate the first.
 - Favor understanding over recall: ask "why," "how," "what happens if," "how does X differ from Y," "predict the result of…" Around a third can be direct definition/fact cards for foundational vocab; the rest should make the student reason.
 - Answers are self-contained and correct — no "see above," no hedging.
@@ -91,8 +92,8 @@ Emit the study pack as a STREAM of newline-delimited JSON objects (JSONL): exact
 Emit the objects in EXACTLY this order:
 1. First the title:        {"t":"title","title":"Short clean topic name (2-5 words)"}
 2. Then each study step:   {"t":"step","step":1,"heading":"Concise heading","content":"2-4 sentences that teach this step."}
-3. Then each key concept:  {"t":"concept","term":"Term","definition":"Precise plain-language definition."}
-4. Then each flashcard:    {"t":"card","question":"A single specific retrieval question?","answer":"A tight correct answer."}
+3. Then each flashcard:    {"t":"card","question":"A single specific retrieval question?","answer":"A tight correct answer."}
+4. Then each key concept:  {"t":"concept","term":"Term","definition":"Precise plain-language definition."}
 
 Do not pretty-print. Keep every object on a single line. Start streaming immediately with the title line.`;
 
@@ -214,21 +215,33 @@ const TOPIC_GUIDANCE = `${TEACHING_GUIDANCE.slice(0, TEACHING_GUIDANCE.lastIndex
  * Deliberately not part of the system prompt. That block carries
  * `cache_control: ephemeral`, and Anthropic does not cache a prefix shorter
  * than 1,024 tokens (more on some models). Measured 2026-09-24 with the
- * provider's own token count for AI_GENERATE_MODEL: TEACHING_GUIDANCE is 2,958
- * characters and the stream contract after it 953, which comes to 951 tokens
- * (939 with the non-stream contract). That is under the minimum, and an English
- * pack's usage shows no cache write. A non-English generation appends a
- * language instruction of about 425 characters and reaches 1,041, which is over
- * it: a probe against the real model wrote 1,042 tokens to the cache and read
- * them back on the next call. So a non-English pack now forms one cache entry
- * per language, and `cache_read` on every `[usage]` line this route writes is
- * where that shows. See lib/ai-usage.ts.
+ * provider's own token count for AI_GENERATE_MODEL: TEACHING_GUIDANCE was then
+ * 2,958 characters and the stream contract after it 953, which came to 951
+ * tokens — under the minimum, so an English notes pack wrote nothing to the
+ * cache. The one-question line (w33) made the guidance 3,318 characters, and
+ * the English notes block now passes it: the w32 live run of this exact
+ * prompt wrote 1,046 tokens to the cache on a notes pack, against 0 before.
+ * The topic block was already past it and grew from 1,363 cached tokens to
+ * 1,457; a non-English block appends a language instruction of about 425
+ * characters on top of either (Korean topic: 1,453 → 1,547). So every pack
+ * now forms a cache entry — one per guidance per language — and `cache_read`
+ * on every `[usage]` line this route writes is where a hit shows. See
+ * lib/ai-usage.ts.
+ *
+ * What that costs, at Sonnet 4.6's $3/M input, 1.25× for a cache write and
+ * 0.1× for a read, from the same run's usage fields: an English notes pack
+ * used to send its 2,856 input tokens uncached ($0.0086). It now sends 1,904
+ * uncached plus 1,046 written to the cache ($0.0096, +$0.0011) when nothing
+ * is cached yet, and 1,904 plus 1,046 read back ($0.0060, −$0.0025) when a
+ * pack was built from the same block in the last five minutes. A topic pack's
+ * rule costs its 94 extra tokens: +$0.00035 on a write, +$0.00003 on a read.
+ * Against the $0.05–0.10 of output every pack spends, none of it moves the
+ * price of a pack.
  *
  * Either way the marker stays. If nothing caches, it costs nothing; if
- * something does, it is already asking for it. The 2026-09 audit put the whole
- * saving at under $0.002 a pack, which is not worth padding a prompt to reach
- * or trimming one to avoid. The count stays out because the block is now past
- * the minimum for some packs, and a plan-varying sentence in it would make
+ * something does, it is already asking for it. That is not worth padding a
+ * prompt to reach or trimming one to avoid. The count stays out because the
+ * block is past the minimum, and a plan-varying sentence in it would make
  * three cache entries per language instead of one. The user turn isn't cached
  * either way.
  *
@@ -346,8 +359,8 @@ async function samplePackResponse(
   const items: GenItem[] = [
     { t: "title", title: pack.title },
     ...pack.study_guide.map((s): GenItem => ({ t: "step", step: s.step, heading: s.heading, content: s.content })),
-    ...pack.key_concepts.map((c): GenItem => ({ t: "concept", term: c.term, definition: c.definition })),
     ...pack.flashcards.map((c): GenItem => ({ t: "card", question: c.question, answer: c.answer })),
+    ...pack.key_concepts.map((c): GenItem => ({ t: "concept", term: c.term, definition: c.definition })),
   ];
   return new Response(items.map((item) => JSON.stringify(item)).join("\n") + "\n", {
     headers: {

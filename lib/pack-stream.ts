@@ -2,7 +2,7 @@
  * The lines in a generated pack's stream that aren't part of the pack.
  *
  * /api/generate streams JSONL: one object per line, title then steps then
- * concepts then cards, and the client renders each as it lands. Nothing in that
+ * cards then concepts, and the client renders each as it lands. Nothing in that
  * stream says how it ended, because a stream that ends is just a stream that
  * ended — which is fine when the model finished, and silent when it didn't. A
  * `max_tokens` stop leaves the last line unterminated, lib/jsonl-stream drops
@@ -52,8 +52,9 @@ export const STOPPED_T = "stopped";
  * thing a read that threw is: the pack that arrived is kept, and the student is
  * offered the rest again. Sent as a line rather than by erroring the response,
  * because an errored stream drops whatever it had queued and not yet sent — the
- * last cards to arrive — and because whether a proxy passes an error on as a
- * broken body is not something this app gets to decide.
+ * last lines to arrive, the concepts and the cards before them — and because
+ * whether a proxy passes an error on as a broken body is not something this
+ * app gets to decide.
  *
  * Appended the same way and recovered the same way as TRUNCATED_LINE, so the
  * same wreckage tests hold it.

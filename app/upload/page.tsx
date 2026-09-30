@@ -2318,10 +2318,13 @@ function UploadForm() {
                   style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold" style={{ color: S.text }}>
-                    {flashcards.length > 0
-                      ? t("upload.streamCards")
-                      : keyConcepts.length > 0
-                        ? t("upload.streamConcepts")
+                    {/* The latest kind to arrive, in the stream contract's
+                        order (title, steps, cards, concepts), so the concepts
+                        written after the cards are not called flashcards. */}
+                    {keyConcepts.length > 0
+                      ? t("upload.streamConcepts")
+                      : flashcards.length > 0
+                        ? t("upload.streamCards")
                         : studyGuide.length > 0
                           ? t("upload.streamGuide")
                           : runIsTopic
