@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
-import { getAuthHeaders, supabase } from "@/lib/supabase";
 import { useSingleFlight } from "@/lib/single-flight";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -25,6 +24,18 @@ import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
 import { track } from "@/lib/pixel-boot";
+import { hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSaveIntent } from "./save-intent";
+
+/**
+ * lib/supabase, when it is needed and not before.
+ *
+ * Nothing on this page needs it to draw the cards: they arrive in the HTML
+ * (see `InitialPack`). A static import put the Supabase client in the chunk
+ * that has to download and run before the page is interactive, on the screen
+ * most first visits arrive at — a link in a group chat, opened in Instagram's
+ * or WhatsApp's browser on a slow phone.
+ */
+const loadSupabase = () => import("@/lib/supabase");
 const LINE = `1px solid ${S.border}`;
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -83,6 +94,16 @@ type Pack = {
   keyConcepts?: KeyConcept[];
 };
 
+/**
+ * What the server page read, drawn before anything else runs.
+ *
+ * The title and the cards and nothing more: this is in the HTML of a link
+ * anybody can open, so it carries what /api/share hands a reader it could not
+ * identify, minus the pack id, which only the owner's panel uses. No owner, no
+ * guide, no concepts. See app/share/[share_id]/page.tsx.
+ */
+export type InitialPack = { title: string; flashcards: Flashcard[] };
+
 function FlashcardItem({ question, answer }: Flashcard) {
   const { t } = useI18n();
   const [flipped, setFlipped] = useState(false);
@@ -127,16 +148,29 @@ function FlashcardItem({ question, answer }: Flashcard) {
  * that row. So the panel above the cards is the one place the page splits on
  * who is reading: a signed-in reader gets Save, which lands them on the study
  * screen with the copy; a signed-out reader gets the two ways into an account,
- * both of which bring them back here to press it. Until `savePack` existed,
+ * both of which bring them back here and finish the save for them (see
+ * ./save-intent.ts). Until `savePack` existed,
  * signing in bought a wall of read-only flip cards and an empty dashboard the
  * moment the tab closed, so Save is the end of the loop, not an extra.
  */
-export default function SharePackView({ share_id }: { share_id: string }) {
+export default function SharePackView({
+  share_id,
+  initialPack = null,
+}: {
+  share_id: string;
+  initialPack?: InitialPack | null;
+}) {
   const leaveSignal = useLeaveSignal();
   const { t } = useI18n();
   const router = useRouter();
-  const [pack, setPack] = useState<Pack | null>(null);
+  // The server's read, until the route's answer replaces it. `id` is absent
+  // until then, and so is everything that depends on who is reading.
+  const [pack, setPack] = useState<(Omit<Pack, "id"> & { id?: number }) | null>(initialPack);
   const [loading, setLoading] = useState(true);
+  // Whether the pack on screen is the route's. Until it is, `signedIn` is at
+  // most a guess from a stored token and the guide and concepts Save copies
+  // have not arrived, so the panel draws no door and no Save.
+  const [answered, setAnswered] = useState(false);
   // Distinct from "no pack": the link may be perfectly good and the server
   // merely unreachable. Shared links are how people meet this app, and telling
   // a first-time visitor their friend's pack doesn't exist because of a 504 is
@@ -213,6 +247,28 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // already-encoded `redirect=` cannot swallow these two.
   const signUpHref = `${signupPath(backHere)}&${SHARE_SIGNUP_TAG}`;
   const logInHref = signInHref(backHere);
+  // The Save panel's two doors, and only those: they are the ones pressed by a
+  // reader who asked for this pack. See ./save-intent.ts.
+  const saveSignUpHref = `${signupPath(withSaveIntent(backHere))}&${SHARE_SIGNUP_TAG}`;
+  const saveLogInHref = signInHref(withSaveIntent(backHere));
+
+  /**
+   * `?save=1`, read once from the address this page was opened at and then
+   * taken off it. Taken off at once, not after the save — see
+   * `withoutSaveIntent` for the forwarded link and the reload it would
+   * otherwise save from. The native `replaceState` rather than
+   * `router.replace`: the router would fetch this page's server render again
+   * to change nothing but the query, and Next keeps its own state in step with
+   * the native call (01-app/01-getting-started/04-linking-and-navigating.md).
+   */
+  const saveIntent = useRef<boolean | null>(null);
+  const autoSaveRan = useRef(false);
+  useEffect(() => {
+    if (saveIntent.current !== null) return;
+    const { pathname, search, hash } = window.location;
+    saveIntent.current = hasSaveIntent(search);
+    if (saveIntent.current) window.history.replaceState(null, "", `${pathname}${withoutSaveIntent(search)}${hash}`);
+  }, []);
 
   useEffect(() => {
     // Belt to the `key={share_id}` on the page that renders this: with the key,
@@ -228,6 +284,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
         // Packs are owner-only under RLS, so shared reads go through the API,
         // which returns the cards to anyone holding the link. The session
         // still goes along: it is how the route knows who is reading.
+        const { getAuthHeaders } = await loadSupabase();
         const headers = await getAuthHeaders();
         if (!alive) return;
         // A first guess, from the same session read that decides what we
@@ -275,12 +332,16 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           // the owner's screen draws it — the deck is the owner's, positions
           // included.
           setPack({ ...p, flashcards: coerceStoredCards(p.flashcards) });
+          setAnswered(true);
         }
         // 404 is the only failure that really means "no such pack". Everything
         // else — 5xx, an HTML gateway error, an unparseable 200 — is us. That
         // includes a 401: nothing this route sends any more is one, so a 401
         // is something between here and it, not an answer about the pack.
         else if (!r.ok && r.status !== 404) setLoadError(true);
+        // The narrower case the server page could not see: unshared between
+        // its read and this one. The cards it drew go, and the page says so.
+        else setPack(null);
       } catch {
         if (!alive) return;
         setLoadError(true);
@@ -323,6 +384,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
     setSaveError(null);
     setSavingPack(true);
     try {
+      const { supabase } = await loadSupabase();
       const { data: sessionData } = await supabase.auth.getSession();
       const userId = sessionData.session?.user?.id;
       if (!userId) {
@@ -377,6 +439,14 @@ export default function SharePackView({ share_id }: { share_id: string }) {
   // after the first, which is long enough for a double tap on a phone.
   const savePack = useSingleFlight(runSavePack);
 
+  // The save the reader asked for before they had an account, run once the
+  // route has said who they are. See `wantsAutoSave` for every condition.
+  useEffect(() => {
+    if (!wantsAutoSave({ intent: saveIntent.current === true, answered, signedIn, ownPack, ran: autoSaveRan.current })) return;
+    autoSaveRan.current = true;
+    void savePack();
+  }, [answered, signedIn, ownPack, savePack]);
+
   /**
    * Forward this pack, in whatever way the device in this reader's hand has.
    *
@@ -408,9 +478,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
    * student a keystroke. Telling them it worked when it didn't costs them the
    * share — they paste something else into the chat and never find out.
    */
-  // One name for the pack, read by the heading and by the sheet. `pack` is
-  // null until the route answers and the button below is not drawn until it
-  // isn't, so the fallback is only ever what the heading would have shown.
+  // One name for the pack, read by the heading and by the sheet. The button
+  // below is not drawn while `pack` is null, so the fallback is only ever what
+  // the heading would have shown.
   const packTitle = packName(pack?.title, t("upload.untitledPack"));
 
   async function shareLink() {
@@ -446,7 +516,7 @@ export default function SharePackView({ share_id }: { share_id: string }) {
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-        {loading && <p className="text-sm" style={{ color: S.muted }}>{t("share.loadingPack")}</p>}
+        {loading && !pack && <p className="text-sm" style={{ color: S.muted }}>{t("share.loadingPack")}</p>}
 
         {!loading && !pack && loadError && (
           <div className="text-center mt-16">
@@ -470,7 +540,9 @@ export default function SharePackView({ share_id }: { share_id: string }) {
           </div>
         )}
 
-        {!loading && pack && (
+        {/* From the first paint when the server read the pack, replaced when
+            the route answers. */}
+        {pack && (
           <>
             <div className="flex items-start justify-between">
               <div>
@@ -556,16 +628,27 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                 </p>
                 {/* A copy is a row in somebody's library, so a reader the
                     route could not verify is offered the account first. Both
-                    doors come back here, where the same panel then reads Save.
-                    `=== false`, not `!signedIn`: null is a load still settling,
-                    and it never reaches this branch anyway — `pack` and the
-                    answer land together. */}
-                {signedIn === false ? (
+                    doors come back here with the save asked for, and the page
+                    runs it (`wantsAutoSave`). `=== false`, not `!signedIn`:
+                    null is a load still settling, and it never gets past
+                    `!answered` — the route's pack and its answer land
+                    together. */}
+                {!answered ? (
+                  // The cards are the server's; who is reading is not known
+                  // yet. A failed load says so under them, with the retry the
+                  // full-screen error offers.
+                  loadError ? (
+                    <button onClick={() => window.location.reload()}
+                      className="btn-ghost px-4 py-2 text-sm shrink-0">
+                      {t("common.retry")}
+                    </button>
+                  ) : null
+                ) : signedIn === false ? (
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    <Link href={signUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
+                    <Link href={saveSignUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
                       {t("share.createFreeAccount")}
                     </Link>
-                    <Link href={logInHref} className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
+                    <Link href={saveLogInHref} className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
                       {t("share.logIn")}
                     </Link>
                   </div>
@@ -580,6 +663,11 @@ export default function SharePackView({ share_id }: { share_id: string }) {
                   </Link>
                 )}
               </div>
+              {!answered && loadError && (
+                <p role="alert" className="mt-3 text-sm" style={{ color: S.prose }}>
+                  {t("share.loadError")}
+                </p>
+              )}
               {saveError && (
                 // Nothing moves focus when this appears, and the button it
                 // belongs to goes back to reading "Save to my packs" — without

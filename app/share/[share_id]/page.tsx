@@ -5,6 +5,7 @@ import { readSharedPack } from "@/lib/shared-pack";
 import { canonicalUrl } from "@/lib/public-pages";
 import { listedDescription, listedShare, sharePath } from "@/lib/public-library";
 import { packName } from "@/lib/pack-name";
+import { coerceStoredCards } from "@/lib/pack-shape";
 import SharePackView from "./SharePackView";
 
 /**
@@ -165,6 +166,24 @@ export default async function Page({
   // — a pack unshared between this render and the view's own load — but a
   // crawler, a link checker or a preview bot is told the truth in the status.
   // "unavailable" is not "missing": the view loads and offers a retry.
-  if ((await readShare(share_id)).status === "missing") notFound();
-  return <SharePackView key={share_id} share_id={share_id} />;
+  const share = await readShare(share_id);
+  if (share.status === "missing") notFound();
+  // The cards at first paint. This read was already made — for the 404 above
+  // and for the metadata — and the page threw it away and drew a spinner while
+  // the browser fetched lib/supabase and then asked /api/share for the same
+  // row. On a slow phone in a chat app's browser that was most of ten seconds
+  // of "Loading pack…" on the page a classmate was sent to read.
+  //
+  // The title and the cards, spelled field by field, and nothing else. This is
+  // HTML anybody holding the link can read: no pack id, no owner, no guide or
+  // concepts — the guide and concepts reach only a reader /api/share verified,
+  // and the view still makes that request, which is what counts the open and
+  // decides who is reading. `coerceStoredCards` again so the prop is the
+  // two-field card shape whatever the reader grows. "unavailable" draws nothing
+  // here and the view loads as it always has.
+  const initialPack =
+    share.status === "ok"
+      ? { title: share.pack.title, flashcards: coerceStoredCards(share.pack.flashcards) }
+      : null;
+  return <SharePackView key={share_id} share_id={share_id} initialPack={initialPack} />;
 }

@@ -1,0 +1,197 @@
+/**
+ * A shared pack is readable at first paint, and Save finishes itself after
+ * the reader makes an account.
+ *
+ * Before this, /share/[id] answered with a spinner. The server page had already
+ * read the pack (for the 404 and the preview) and threw it away; the browser
+ * then downloaded lib/supabase, asked /api/share for the same row, and only
+ * then drew a card. Measured on Slow 4G that was about ten seconds of "Loading
+ * pack…" on the page a classmate's link opens. And a signed-out reader who
+ * pressed Save was sent through /auth and back to the same Save button, which
+ * they then had to find and press a second time.
+ *
+ * What this file holds:
+ *
+ *  - The page hands the view the title and the cards, spelled field by field,
+ *    and nothing else: that HTML is readable by anyone holding the link, so no
+ *    pack id, owner, guide or concepts.
+ *  - The view draws that pack from its first render — checked by rendering it.
+ *  - SharePackView does not import lib/supabase statically.
+ *  - The rule for finishing the save (`wantsAutoSave`), as a truth table, and
+ *    the helpers that carry `?save=1` there and take it off again.
+ *  - Only the Save panel's two doors carry the intent. The nav's sign-up and
+ *    the lapsed-session push stay plain.
+ *  - The page runs the save once: the guard is set before the call, and the
+ *    intent comes off the address as soon as it is read.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createElement, type ComponentType } from "react";
+import { renderToString } from "react-dom/server";
+import { withoutComments } from "./strip-comments";
+import { signupPath } from "../lib/auth-intent";
+import { signInHref } from "../lib/safe-path";
+import {
+  SAVE_INTENT_PARAM,
+  hasSaveIntent,
+  wantsAutoSave,
+  withSaveIntent,
+  withoutSaveIntent,
+} from "../app/share/[share_id]/save-intent";
+
+const DIR = join(__dirname, "..", "app", "share", "[share_id]");
+const pageSource = withoutComments(readFileSync(join(DIR, "page.tsx"), "utf8"));
+const viewSource = withoutComments(readFileSync(join(DIR, "SharePackView.tsx"), "utf8"));
+
+/** The text of the object literal assigned to `initialPack` in page.tsx. */
+function initialPackLiteral(): string {
+  const start = pageSource.indexOf("const initialPack");
+  assert.ok(start >= 0, "page.tsx builds an initialPack for the view");
+  const end = pageSource.indexOf(";", start);
+  return pageSource.slice(start, end);
+}
+
+test("the page passes the view the pack it already read", () => {
+  assert.match(pageSource, /<SharePackView\s+key=\{share_id\}\s+share_id=\{share_id\}\s+initialPack=\{initialPack\}\s*\/>/,
+    "keyed on the share id as before, with the server's pack");
+  assert.match(pageSource, /if \(share\.status === "missing"\) notFound\(\);/, "a dead link is still a 404");
+  const literal = initialPackLiteral();
+  assert.match(literal, /share\.status === "ok"/, "only a pack that was read");
+  assert.match(literal, /:\s*null\s*$/, "and nothing otherwise, so the view loads as it always has");
+});
+
+test("the HTML carries the title and the cards and nothing else", () => {
+  const literal = initialPackLiteral();
+  const objects = literal.match(/\{[^{}]*\}/g) ?? [];
+  assert.equal(objects.length, 1, `one object literal, spelled out: ${literal}`);
+  const keys = objects[0]
+    .slice(1, -1)
+    .split(",")
+    .map((part) => part.split(":")[0].trim())
+    .filter(Boolean);
+  assert.deepEqual(keys, ["title", "flashcards"], "exactly the two fields");
+  assert.doesNotMatch(literal, /\.\.\./, "no spread: a spread is every field the reader grows");
+  for (const leak of ["id", "user_id", "userId", "ownerId", "owner", "studyGuide", "keyConcepts", "study_guide", "key_concepts"]) {
+    assert.doesNotMatch(objects[0], new RegExp(`\\b${leak}\\b`), `${leak} is not in the first-paint pack`);
+  }
+  assert.match(literal, /coerceStoredCards\(share\.pack\.flashcards\)/, "cards in the two-field card shape");
+});
+
+test("the view types its first-paint pack as the same two fields", () => {
+  assert.match(viewSource, /export type InitialPack = \{ title: string; flashcards: Flashcard\[\] \};/);
+  assert.match(viewSource, /const \[pack, setPack\] = useState<.*>\(initialPack\);/, "the pack state starts at the server's pack");
+});
+
+test("SharePackView has no static import of lib/supabase", () => {
+  assert.doesNotMatch(viewSource, /^\s*import[^;]*from\s+["']@\/lib\/supabase["']/m,
+    "a static import puts the Supabase client in the chunk the first card waits for");
+  assert.match(viewSource, /import\(\s*["']@\/lib\/supabase["']\s*\)/, "loaded when it is needed");
+});
+
+test("the pack is drawn without waiting for the route, and the spinner only when there is none", () => {
+  assert.match(viewSource, /\{pack && \(/);
+  assert.doesNotMatch(viewSource, /\{!loading && pack && \(/, "the pack branch no longer waits on `loading`");
+  assert.match(viewSource, /\{loading && !pack && /, "no spinner over cards that are already there");
+});
+
+test("the server's pack is on the page the first render draws", async () => {
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+  const View = (await import("../app/share/[share_id]/SharePackView")).default as ComponentType<{
+    share_id: string;
+    initialPack?: { title: string; flashcards: { question: string; answer: string }[] } | null;
+  }>;
+  const router = { push() {}, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} };
+  const render = (initialPack: { title: string; flashcards: { question: string; answer: string }[] } | null) =>
+    renderToString(
+      createElement(AppRouterContext.Provider, { value: router as never },
+        createElement(View, { share_id: "abc123def456", initialPack })),
+    );
+  const html = render({
+    title: "Cell biology basics",
+    flashcards: [
+      { question: "What does the mitochondrion make?", answer: "ATP" },
+      { question: "Where is DNA kept?", answer: "The nucleus" },
+    ],
+  });
+  assert.match(html, /Cell biology basics/);
+  assert.match(html, /What does the mitochondrion make\?/, "the first card is in the HTML");
+  assert.doesNotMatch(html, /share\.loadingPack/, "and no spinner under it");
+  // No door and no Save until the route has said who is reading.
+  assert.doesNotMatch(html, /save%3D1|save=1/, "the save panel's doors wait for the route");
+
+  const empty = render(null);
+  assert.match(empty, /share\.loadingPack/, "without a server pack the view loads as before");
+});
+
+test("wantsAutoSave: only a signed-in reader who asked, on someone else's pack, once", () => {
+  const base = { intent: true, answered: true, signedIn: true as boolean | null, ownPack: false, ran: false };
+  assert.equal(wantsAutoSave(base), true);
+  // Every other combination of the five inputs is a no.
+  for (const intent of [true, false])
+    for (const answered of [true, false])
+      for (const signedIn of [true, false, null] as const)
+        for (const ownPack of [true, false])
+          for (const ran of [true, false]) {
+            const s = { intent, answered, signedIn, ownPack, ran };
+            const expected = intent && answered && signedIn === true && !ownPack && !ran;
+            assert.equal(wantsAutoSave(s), expected, JSON.stringify(s));
+          }
+  assert.equal(wantsAutoSave({ ...base, ownPack: true }), false, "never your own pack");
+  assert.equal(wantsAutoSave({ ...base, signedIn: false }), false, "never signed out");
+  assert.equal(wantsAutoSave({ ...base, signedIn: null }), false, "never on a reader nobody verified");
+  assert.equal(wantsAutoSave({ ...base, ran: true }), false, "never twice");
+  assert.equal(wantsAutoSave({ ...base, answered: false }), false, "never before the route answers");
+  assert.equal(wantsAutoSave({ ...base, intent: false }), false, "never without being asked");
+});
+
+test("the save intent goes on the way back and comes off the address", () => {
+  assert.equal(SAVE_INTENT_PARAM, "save");
+  assert.equal(withSaveIntent("/share/abc"), "/share/abc?save=1");
+  assert.equal(withSaveIntent("/share/abc?utm_source=x"), "/share/abc?utm_source=x&save=1");
+  assert.equal(hasSaveIntent("?save=1"), true);
+  assert.equal(hasSaveIntent("?utm_source=x&save=1"), true);
+  assert.equal(hasSaveIntent(""), false);
+  assert.equal(hasSaveIntent("?save=0"), false);
+  assert.equal(hasSaveIntent("?saved=1"), false);
+  assert.equal(withoutSaveIntent("?save=1"), "");
+  assert.equal(withoutSaveIntent("?utm_source=x&save=1"), "?utm_source=x");
+  assert.equal(withoutSaveIntent("?save=1&utm_source=x"), "?utm_source=x");
+  assert.equal(withoutSaveIntent(""), "");
+
+  // Through /auth and back: the redirect the auth page follows keeps it.
+  const back = withSaveIntent("/share/abc123def456");
+  for (const href of [signupPath(back), signInHref(back)]) {
+    const redirect = new URL(href, "https://stydra.xyz").searchParams.get("redirect");
+    assert.equal(redirect, "/share/abc123def456?save=1", href);
+  }
+});
+
+test("only the save panel's two doors carry the intent", () => {
+  assert.match(viewSource, /const saveSignUpHref = `\$\{signupPath\(withSaveIntent\(backHere\)\)\}&\$\{SHARE_SIGNUP_TAG\}`;/);
+  assert.match(viewSource, /const saveLogInHref = signInHref\(withSaveIntent\(backHere\)\);/);
+  assert.match(viewSource, /const signUpHref = `\$\{signupPath\(backHere\)\}&\$\{SHARE_SIGNUP_TAG\}`;/, "the nav's is plain");
+  assert.match(viewSource, /const logInHref = signInHref\(backHere\);/);
+  assert.equal(viewSource.match(/withSaveIntent\(/g)?.length, 2, "two uses, both in the panel's pair");
+  assert.match(viewSource, /href=\{signedIn \? "\/dashboard" : signUpHref\}/, "the nav's sign-up asks for nothing");
+  assert.match(viewSource, /router\.push\(logInHref\)/, "a lapsed session is sent to sign in without the intent");
+  assert.equal(viewSource.match(/href=\{saveSignUpHref\}/g)?.length, 1);
+  assert.equal(viewSource.match(/href=\{saveLogInHref\}/g)?.length, 1);
+});
+
+test("the page runs the save once, and takes the intent off the address when it reads it", () => {
+  const effect = viewSource.slice(viewSource.indexOf("wantsAutoSave({"));
+  const guard = effect.indexOf("autoSaveRan.current = true");
+  const call = effect.indexOf("savePack()");
+  assert.ok(guard > 0 && call > guard, "the guard is set before the save starts");
+  assert.match(effect, /intent: saveIntent\.current === true/);
+  assert.match(effect, /ran: autoSaveRan\.current/);
+  assert.ok(
+    viewSource.indexOf("const savePack = useSingleFlight(runSavePack)") < viewSource.indexOf("wantsAutoSave({"),
+    "the effect calls the single-flight save, declared above it",
+  );
+  assert.match(viewSource, /saveIntent\.current = hasSaveIntent\(search\);/);
+  assert.match(viewSource, /window\.history\.replaceState\(null, "", `\$\{pathname\}\$\{withoutSaveIntent\(search\)\}\$\{hash\}`\)/,
+    "stripped at once, so a reload or a forwarded link does not save again");
+});

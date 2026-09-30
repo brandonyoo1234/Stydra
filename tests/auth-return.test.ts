@@ -169,8 +169,12 @@ test("the shared pack sends the classmate back to the pack", () => {
   // is that no exit spells its own destination a third time. Three of them
   // carried the pack and the fourth was the loudest, which is what a second
   // copy of a destination buys.
+  //
+  // Eight since the save panel's pair became its own two strings: the same
+  // builders on the same `backHere`, with the save intent added
+  // (app/share/[share_id]/save-intent.ts) — four definitions and four uses.
   assert.equal(
-    source.match(/signUpHref|logInHref/g)?.length, 6,
+    source.match(/[sS]ignUpHref|[lL]ogInHref/g)?.length, 8,
     "one of the ways off this page names its own destination again",
   );
   assert.match(source, /href=\{signedIn \? "\/dashboard" : signUpHref\}/, "the nav's button dropped the pack again");

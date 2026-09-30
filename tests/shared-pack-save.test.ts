@@ -35,9 +35,13 @@ const ROOT = join(import.meta.dirname, "..");
 const VIEW = "app/share/[share_id]/SharePackView.tsx";
 const code = readFileSync(join(ROOT, VIEW), "utf8");
 
-/** The JSX shown once the pack has loaded — to every reader, signed in or not. */
+/**
+ * The JSX shown once there is a pack — to every reader, signed in or not. From
+ * the first paint when the server read it (tests/share-page.test.ts), so the
+ * branch no longer waits on `loading`.
+ */
 function packBranch(): string {
-  const start = code.indexOf("{!loading && pack && (");
+  const start = code.indexOf("{pack && (");
   const end = code.indexOf("</main>");
   assert.ok(start > 0 && end > start, "the pack branch moved");
   return code.slice(start, end);
@@ -46,7 +50,7 @@ function packBranch(): string {
 /** The save panel's arm for a reader the route reported signed out. */
 function signedOutPanel(): string {
   const branch = packBranch();
-  const start = branch.indexOf("{signedIn === false ? (");
+  const start = branch.indexOf("signedIn === false ? (");
   const end = branch.indexOf(") : savedId === null ? (");
   assert.ok(start > 0 && end > start, "the signed-out arm of the save panel moved");
   return branch.slice(start, end);
@@ -72,7 +76,7 @@ function saveBody(): string {
 test("the cards are drawn for a reader without an account", () => {
   // The branch that draws the pack asks only whether there is one. A guard on
   // `signedIn` here is the sign-in wall back, one condition at a time.
-  assert.doesNotMatch(code, /\{!loading && pack && signedIn/, "the pack is drawn only for a signed-in reader");
+  assert.doesNotMatch(code, /\{(!loading && )?pack && signedIn/, "the pack is drawn only for a signed-in reader");
   assert.match(packBranch(), /pack\.flashcards\.map\(/);
   // And there is no second screen waiting for the old 401 to come back.
   assert.doesNotMatch(withoutComments(code), /requiresAuth/, "the view still expects a sign-in gate from the route");
@@ -87,7 +91,7 @@ test("only a reader the route reports signed out is offered an account", () => {
   // the two apart.
   const rest = packBranch().replace(signedOutPanel(), "");
   assert.doesNotMatch(rest, /href="\/auth/, "a signed-in reader is being sent to the sign-in page");
-  assert.doesNotMatch(rest, /signUpHref|logInHref/, "a sign-in link sits outside the signed-out arm");
+  assert.doesNotMatch(rest, /[sS]ignUpHref|[lL]ogInHref/, "a sign-in link sits outside the signed-out arm");
   assert.doesNotMatch(
     rest,
     /t\("share\.signUpFree"\)/,
@@ -109,8 +113,12 @@ test("the save panel sends a signed-out reader to sign in and back", () => {
   // "Log in" opened a page headed Create your account and a classmate who
   // already had an account was told their own email was taken. The rule is
   // tests/auth-label-matches-intent.test.ts.
+  //
+  // The save panel's pair, which also asks the page to finish the save on the
+  // way back (app/share/[share_id]/save-intent.ts). The nav's pair does not;
+  // tests/share-page.test.ts holds that line.
   assert.deepEqual(
-    hrefs, ["href={signUpHref}", "href={logInHref}"],
+    hrefs, ["href={saveSignUpHref}", "href={saveLogInHref}"],
     "a button leads somewhere other than sign-in-and-come-back, or offers the wrong one of /auth's two jobs",
   );
   assert.match(arm, /t\("share\.createFreeAccount"\)/);
