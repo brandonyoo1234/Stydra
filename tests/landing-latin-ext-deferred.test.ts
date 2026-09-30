@@ -14,6 +14,12 @@
  * pairs, from 9111 to 8865 ms (paired median −229 ms; the last pre-hydration
  * script's median 8655 → 8320 ms, every b1 run under every main run).
  *
+ * (w33 moved every mono text on `/` to the device's own monospace, which
+ * fetches nothing; see SYSTEM_MONO in app/landing-page.tsx. The deferral and
+ * this test stay: they are what keeps a web font's latin-ext file off the
+ * first load if one ever draws that line again, and the no-latin-ext rule
+ * for English strings still holds for Geist and Bricolage.)
+ *
  * The fix is `content-visibility: auto` on that line: the browser skips its
  * layout until it nears the screen, so the file is fetched then, not with the
  * first paint. `contain-intrinsic-block-size` keeps its box while skipped so
@@ -37,22 +43,7 @@ import ts from "typescript";
 
 import { src } from "./source-scan";
 import en from "../lib/i18n/dictionaries/en";
-
-/**
- * Geist Mono's latin-ext face as next/font writes it into the build's CSS.
- * Characters that are in its latin face too (U+304, U+308, U+329, U+2020)
- * are left out: those are served by the file the first screen already needs.
- */
-const LATIN_EXT: [number, number][] = [
-  [0x100, 0x2ba], [0x2bd, 0x2c5], [0x2c7, 0x2cc], [0x2ce, 0x2d7], [0x2dd, 0x2ff],
-  [0x1d00, 0x1dbf], [0x1e00, 0x1e9f], [0x1ef2, 0x1eff],
-  [0x20a0, 0x20ab], [0x20ad, 0x20c0], [0x2113, 0x2113], [0x2c60, 0x2c7f], [0xa720, 0xa7ff],
-];
-const latinExt = (s: string) =>
-  [...s].filter((c) => {
-    const p = c.codePointAt(0)!;
-    return LATIN_EXT.some(([a, b]) => p >= a && p <= b);
-  });
+import { latinExt } from "./latin-ext";
 
 const FILE = "app/landing-page.tsx";
 
