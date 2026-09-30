@@ -343,6 +343,12 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   // sits under is built, saved and open, and the cap it names is the one the
   // generator already applied.
   { file: "app/upload/page.tsx", withholds: null },
+  // The live-notes screen asks lib/free-cap.ts, as /upload does, whether a free
+  // account arrives with the month's packs already spent, and draws the offer
+  // above the recorder when it has. It withholds nothing: the same free pack
+  // allowance the server's generate quota counts, said before the press
+  // instead of after it, and hidden again the moment the plan reads paid.
+  { file: "app/notes/page.tsx", withholds: null },
   // Added when /pack stopped being the one screen in the funnel with no price
   // on it. Every claimed ad signup is landed here (app/claim/page.tsx →
   // `landingFor`), and the only paid affordance used to be a padlock pill on

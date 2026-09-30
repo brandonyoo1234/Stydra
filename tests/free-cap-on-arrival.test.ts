@@ -139,3 +139,113 @@ test("Generate still asks for itself, against a count it reads at the press", ()
     "the press-time check went, leaving a stale arrival read as the only one",
   );
 });
+
+/* ------------------------------------------------------------------ *
+ * /notes: the same wall, on the screen where the work is a lecture.
+ *
+ * It read the plan and the month's count on mount, drew "3 of 3" on the meter
+ * and said nothing else. A free student at the cap recorded or pasted a
+ * lecture, pressed Generate, and met the wall only then — under the
+ * transcript, at y≈946 on a 390×844 screen, below the fold.
+ * ------------------------------------------------------------------ */
+
+const NOTES = withoutComments(src("app/notes/page.tsx"));
+
+/** The body of the `.then(` callback on the mount's allowance read. */
+const NOTES_MOUNT_READ = (() => {
+  const at = NOTES.indexOf('readAllowance(supabase, id, "generate", PLAN_PACK_QUOTA).then(');
+  assert.ok(at > 0, "/notes' mount allowance read moved");
+  return block(NOTES, NOTES.indexOf("{", NOTES.indexOf("=>", at)));
+})();
+
+test("/notes puts the wall up from the same read that draws its meter", () => {
+  const meter = NOTES_MOUNT_READ.indexOf("setUsage(allowance);");
+  const check = NOTES_MOUNT_READ.indexOf("const capped = arrivalWall(userPlan, allowance, backFromCheckout);");
+  assert.ok(meter > 0, "the meter no longer comes from the mount's read");
+  assert.ok(check > meter, "the arrival check is gone, or runs before the read it answers from");
+  // The same sentence and the same offer the press raises, through the one
+  // writer both halves go through, in the language chosen by the time the
+  // read answers — and then put at the top.
+  assert.match(
+    NOTES_MOUNT_READ,
+    /if \(capped !== null\) \{\s*const t = tRef\.current;\s*say\(t\("upload\.errQuotaFree", \{ quota: capped \}\), "free"\);\s*setWallAtTop\(true\);\s*\}/,
+    "the arrival check doesn't raise the free wall, or raises it below the fold",
+  );
+  assert.match(NOTES, /const tRef = useRef\(t\);\s*useEffect\(\(\) => \{ tRef\.current = t; \}, \[t\]\);/);
+});
+
+test("/notes asks whether this is the tab back from a checkout without spending the mark", () => {
+  // usePlanRefresh waits on the same sessionStorage mark for a paid plan to
+  // land; a screen that took it would stop that wait on the one tab a student
+  // who has just paid is looking at.
+  const effect = NOTES.indexOf("supabase.auth.getSession().then(");
+  const back = NOTES.indexOf(
+    "const backFromCheckout = upgradeStartedAt() !== null || arrivedFromCheckout(window.location.search);",
+  );
+  assert.ok(back > 0, "the checkout-return check is gone or reads something else");
+  assert.ok(back < effect, "the checkout-return check runs after the await it has to precede");
+  assert.doesNotMatch(NOTES, /\btakeUpgradeStarted\b/, "/notes consumes the upgrade mark");
+  assert.doesNotMatch(NOTES, /\bclearUpgradeStarted\b/, "/notes clears the upgrade mark");
+});
+
+test("reading the mark leaves it where usePlanRefresh can still find it", async () => {
+  const { markUpgradeStarted, upgradeStartedAt, UPGRADE_KEY } = await import("../lib/plan-refresh");
+  const store = new Map<string, string>();
+  const g = globalThis as { sessionStorage?: unknown };
+  const had = Object.prototype.hasOwnProperty.call(g, "sessionStorage");
+  const before = g.sessionStorage;
+  g.sessionStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  try {
+    const now = Date.now();
+    markUpgradeStarted(now);
+    assert.notEqual(upgradeStartedAt(now + 1000), null, "a fresh mark doesn't read as a checkout");
+    assert.ok(store.has(UPGRADE_KEY), "reading the mark removed it");
+    assert.notEqual(upgradeStartedAt(now + 2000), null, "the second read found nothing");
+  } finally {
+    if (had) g.sessionStorage = before;
+    else delete g.sessionStorage;
+  }
+});
+
+test("/notes draws the arrival wall above the recorder and the transcript, the press's beside Generate", () => {
+  const meter = NOTES.indexOf("<UsageMeter used={usage.used}");
+  const top = NOTES.indexOf('{wallAtTop && plan === "free" && <div className="mt-4">{freeWall}</div>}');
+  const recorder = NOTES.indexOf("onClick={startRecording}");
+  const box = NOTES.indexOf('id="notes-transcript"');
+  const bottom = NOTES.indexOf("{!wallAtTop && freeWall}");
+  const generate = NOTES.indexOf("onClick={generateFromTranscript}");
+  assert.ok(meter > 0 && top > meter, "the arrival wall isn't under the meter");
+  assert.ok(recorder > top && box > top, "the arrival wall is below the recorder or the transcript box");
+  assert.ok(bottom > box && generate > bottom, "the press's wall isn't beside Generate any more");
+  // One definition, so `upgrade_shown` still has one source on this screen.
+  assert.equal([...NOTES.matchAll(/<UpgradePrompt /g)].length, 1, "the wall is written twice");
+  assert.match(NOTES, /const freeWall = \(\s*<>\s*(?:\{\s*\}\s*)?\{error && quota && \(/);
+  // Every write puts it back beside the button; only the arrival check lifts it.
+  const say = block(NOTES, NOTES.indexOf("{", NOTES.indexOf("function say(")));
+  assert.match(say, /setError\(message\);\s*setQuota\(kind\);\s*setWallAtTop\(false\);/);
+  assert.equal(
+    [...NOTES.matchAll(/setWallAtTop\(true\)/g)].length,
+    1,
+    "something other than the arrival check raises the wall at the top",
+  );
+});
+
+test("/notes' Start recording doesn't take the free wall down", () => {
+  // A student at the cap may still record — the draft keeps the lecture — but
+  // the wall has to stay in front of them while they do, not come back fifty
+  // minutes later as the answer to Generate.
+  const body = block(NOTES, NOTES.indexOf("{", NOTES.indexOf("function startRecording(")));
+  assert.match(body, /if \(quota !== "free"\) say\(null\);/);
+  assert.equal([...body.matchAll(/say\(null\)/g)].length, 1, "Start recording clears the wall on another path");
+});
+
+test("/notes' Generate still asks for itself, against a count it reads at the press", () => {
+  assert.ok(
+    NOTES.includes('if (userPlan === "free" && allowance.used >= allowance.quota)'),
+    "the press-time check went, leaving a stale arrival read as the only one",
+  );
+});

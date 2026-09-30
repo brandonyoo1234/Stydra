@@ -30,6 +30,8 @@ import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_PACK_QUOTA } from "@/lib/plan";
+import { arrivalWall } from "@/lib/free-cap";
+import { arrivedFromCheckout, upgradeStartedAt } from "@/lib/plan-refresh";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import LastFreePack from "@/components/LastFreePack";
@@ -135,6 +137,23 @@ export default function LiveNotesPage() {
    */
   const [quota, setQuota] = useState<"free" | null>(null);
   /**
+   * Where the free wall stands: at the top, under the meter, when the mount
+   * raised it; beside the Generate button when a press did.
+   *
+   * A free student at 3 of 3 used to open this screen, record or paste a
+   * lecture, press Generate, and only then meet the wall — under the
+   * transcript, below the fold at 390×844. The server was always going to
+   * refuse that pack. So the mount says it first, where it is seen before
+   * anything is typed; a press answers where the press was. `say` puts it
+   * back at the button on every write, so only the arrival check raises it
+   * at the top. The same pair of states on /upload, for the same reason.
+   */
+  const [wallAtTop, setWallAtTop] = useState(false);
+  // The mount's sentence in the language chosen by the time its read answers,
+  // not the one the first render had — the dictionary can land in between.
+  const tRef = useRef(t);
+  useEffect(() => { tRef.current = t; }, [t]);
+  /**
    * The autosave is not keeping up, so this tab is the only copy.
    *
    * Its own state rather than a sentence in `error`: `error` is what stopped
@@ -188,6 +207,12 @@ export default function LiveNotesPage() {
       setSupported(false);
     }
     let cancelled = false;
+    // Back from a checkout opened from this tab, or from one that finished.
+    // Read here, before any await, and read only: `upgradeStartedAt` leaves
+    // the mark where it is, because usePlanRefresh is waiting on the same mark
+    // for the plan to turn — taking it would stop that wait on the one tab a
+    // student who has just paid is looking at.
+    const backFromCheckout = upgradeStartedAt() !== null || arrivedFromCheckout(window.location.search);
     // A lecture is 50 minutes of unrepeatable audio; a refresh or a crashed tab
     // must not take it with it. `getSession` reads the session out of storage —
     // `getUser` would put a network round-trip in front of the restore, and a
@@ -220,6 +245,18 @@ export default function LiveNotesPage() {
         }
         setUsage(allowance);
         setPlan(userPlan);
+        // Already at the cap: the wall is the first thing on the screen, not
+        // the answer to a Generate press after a lecture was recorded or
+        // pasted for a pack the server was always going to refuse. The same
+        // sentence in the same box the press raises — and the press still
+        // re-reads and checks for itself. Not on the page back from a
+        // checkout, which may have been paid: see lib/free-cap.ts.
+        const capped = arrivalWall(userPlan, allowance, backFromCheckout);
+        if (capped !== null) {
+          const t = tRef.current;
+          say(t("upload.errQuotaFree", { quota: capped }), "free");
+          setWallAtTop(true);
+        }
       });
     }).catch((e) => {
       // A draft that can't be restored is bad enough without an unhandled
@@ -270,6 +307,9 @@ export default function LiveNotesPage() {
   function say(message: string | null, kind: "free" | null = null) {
     setError(message);
     setQuota(kind);
+    // Every write answers beside the button that caused it; only the arrival
+    // check, straight after this, moves the wall to the top. See `wallAtTop`.
+    setWallAtTop(false);
   }
 
   /**
@@ -457,7 +497,12 @@ export default function LiveNotesPage() {
     wantRecordingRef.current = true;
     lastResultAtRef.current = Date.now();
     setRecording(true);
-    say(null);
+    // Not the free wall. A student at the cap can still record — the draft
+    // keeps the lecture — but the wall is the one thing that has to stay in
+    // front of them while they do, or it goes the moment they press the
+    // button it was there to be read before, and comes back after fifty
+    // minutes as the answer to Generate.
+    if (quota !== "free") say(null);
     setRestored(false);
     setReconnecting(false);
 
@@ -883,6 +928,37 @@ export default function LiveNotesPage() {
   const hint = notesHint(transcript);
   const nearing = nearingNotesLimit(transcript);
 
+  /**
+   * The free wall, written once and drawn in one of two places (`wallAtTop`):
+   * under the meter when the mount found the month already spent, beside
+   * Generate when a press did. One definition, so `upgrade_shown` keeps one
+   * source on this screen and the two places cannot drift apart.
+   */
+  const freeWall = (
+    <>
+      {/* Two boxes, and `say` above is what decides between them. A
+          spent quota is amber and `status`, like the truncation notice
+          on /upload: nothing failed, there is nothing to retry, and the
+          only thing left to do is the thing the buttons do. It was red
+          with `role="alert"` on the sentence, which dressed a checkout
+          offer as a crash and had a screen reader announce it as one.
+
+          Only when a quota is what refused. A sentence that ends in
+          "upgrade to Pro" and has nothing to press is the refusal
+          twice. See components/UpgradePrompt.tsx. */}
+      {error && quota && (
+        <div className="rounded-xl px-4 py-3 mb-4"
+          style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
+          <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
+          {/* Still the only `upgrade_shown` on this screen — the event
+              is how often the wall is reached, so re-dressing the box
+              must not move it. */}
+          <UpgradePrompt kind={quota} userId={userIdRef.current} email={userEmailRef.current} />
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-6 py-6">
@@ -912,6 +988,12 @@ export default function LiveNotesPage() {
                 userId={userId} email={userEmailRef.current} />
             </div>
           )}
+          {/* The month already spent, said before the recorder and the
+              transcript rather than after them. Only while the plan still
+              reads free: a purchase in another tab turns it through
+              usePlanRefresh, and a wall selling Pro to someone who has just
+              bought it is the wall inviting a second payment. */}
+          {wallAtTop && plan === "free" && <div className="mt-4">{freeWall}</div>}
         </div>
 
         {!supported && (
@@ -1072,26 +1154,9 @@ export default function LiveNotesPage() {
               </div>
             )}
 
-            {/* Two boxes, and `say` above is what decides between them. A
-                spent quota is amber and `status`, like the truncation notice
-                on /upload: nothing failed, there is nothing to retry, and the
-                only thing left to do is the thing the buttons do. It was red
-                with `role="alert"` on the sentence, which dressed a checkout
-                offer as a crash and had a screen reader announce it as one.
-
-                Only when a quota is what refused. A sentence that ends in
-                "upgrade to Pro" and has nothing to press is the refusal
-                twice. See components/UpgradePrompt.tsx. */}
-            {error && quota && (
-              <div className="rounded-xl px-4 py-3 mb-4"
-                style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-                <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
-                {/* Still the only `upgrade_shown` on this screen — the event
-                    is how often the wall is reached, so re-dressing the box
-                    must not move it. */}
-                <UpgradePrompt kind={quota} userId={userIdRef.current} email={userEmailRef.current} />
-              </div>
-            )}
+            {/* The free wall's place when a press raised it: beside the
+                button that was pressed. See `freeWall` and `wallAtTop`. */}
+            {!wallAtTop && freeWall}
             {error && !quota && (
               <div className="rounded-xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>

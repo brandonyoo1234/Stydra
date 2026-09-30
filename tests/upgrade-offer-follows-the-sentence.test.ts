@@ -320,7 +320,9 @@ const SITES: Site[] = (() => {
 test("the corpus of writes holds the shapes the rule is about", () => {
   assert.ok(SITES.length >= 8, `only ${SITES.length} writes lifted`);
   assert.ok(SITES.some((s) => s.message === null), "some write clears the box");
-  assert.ok(SITES.filter((s) => s.quotaRefusal).length === 2, "two writes are the quota refusal");
+  // Three: the press's own check, the route's answer, and the mount's arrival
+  // check (tests/free-cap-on-arrival.test.ts) — all three the same sentence.
+  assert.ok(SITES.filter((s) => s.quotaRefusal).length === 3, "three writes are the quota refusal");
   assert.ok(
     SITES.filter((s) => s.message !== null && !s.quotaRefusal).length >= 4,
     "and several are refusals no payment lifts"
