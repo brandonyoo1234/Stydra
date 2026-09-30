@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { readSharedPack } from "@/lib/shared-pack";
 import { clampToWidth } from "@/lib/display-width";
 import { packName } from "@/lib/pack-name";
+import { needsScriptFallback } from "@/lib/og-script";
 
 /**
  * Dynamic link-preview image for a shared pack (1200×630). This is the picture
@@ -66,8 +67,17 @@ export default async function Image({ params }: { params: Promise<{ share_id: st
   // classmate got the generic "make your own" pitch for a link that opens a
   // real deck of forty cards. An untitled pack is named, not dropped:
   // lib/pack-name.ts, the same name /try and /upload give one at birth.
+  //
+  // A name the card cannot draw is not drawn either. This renderer has no
+  // shaping engine and no fonts of our own, so a Sinhala title came out as a
+  // row of boxes, a Hindi one with its vowel signs on the wrong side of their
+  // letters, and an Arabic one threw and left the link with no picture at all
+  // — lib/og-script.ts has the render that showed it. That pack gets the
+  // pitch headline and keeps its real card count; the name still travels in
+  // the preview's title line, which the reader's own phone shapes.
   const pack = result.status === "ok" ? result.pack : null;
-  const headline = pack ? packName(pack.title) : "Turn any notes into a study pack";
+  const name = pack ? packName(pack.title) : null;
+  const headline = name && !needsScriptFallback(name) ? name : "Turn any notes into a study pack";
   const clamped = clampToWidth(headline, HEADLINE_COLUMNS);
   const meta = pack
     ? `${pack.cardCount} flashcard${pack.cardCount === 1 ? "" : "s"} · quiz · spaced repetition`
