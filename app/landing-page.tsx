@@ -53,20 +53,30 @@ const LINE = `1px solid ${S.border}`;
  * already has costs no bytes and cannot swap, so the text is drawn once.
  *
  * Every face here is fixed-pitch at about Geist Mono's 0.6em advance (Menlo
- * 0.602, SF Mono, Liberation Mono and Courier New 0.6; Consolas is the narrow
- * one at 0.55), and every mono line on this page has its height set by a
- * utility, so trading Geist Mono for the device's face moves no box. Other
- * pages keep Geist Mono: this overrides the token only under this root.
+ * 0.602, SF Mono and Liberation Mono 0.6; Consolas is the narrow one at 0.55),
+ * and every mono line on this page has its height set by a utility, so trading
+ * Geist Mono for the device's face should move no box. Measured on macOS
+ * Chrome only; Windows, Linux and Android are read off their font configs,
+ * not seen on a device. Other pages keep Geist Mono: this overrides the token
+ * only under this root.
+ *
+ * No "Courier New" (or "Courier"): Android's fonts.xml aliases both to
+ * serif-monospace, which is Cutive Mono, a typewriter serif. Android has none
+ * of the names before it, so it would stop there and draw every mono line on
+ * this page in a typewriter face. Without it Android falls to the generic
+ * `monospace`, Droid Sans Mono. Windows stops at Consolas, Linux at
+ * Liberation Mono or the generic.
  *
  * Menlo leads because it is named: Apple devices resolve it straight away.
  * With `ui-monospace` first, first paint came a paired median 44 ms after
  * main's in the w33 pairs (10 pairs; the system alias is looked up at first
  * layout); with Menlo first, 4 ms (6 pairs, noise).
  * `ui-monospace` stays second for any Apple device without Menlo. The
- * rest serve Windows, Linux and Android, which skip the Apple names.
+ * rest serve Windows and Linux; Android matches none of them and takes the
+ * generic `monospace`.
  * tests/landing-system-mono.test.ts.
  */
-const SYSTEM_MONO = 'Menlo, ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", "Courier New", monospace';
+const SYSTEM_MONO = 'Menlo, ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace';
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 type TFn = (key: string, vars?: Record<string, string | number>) => string;

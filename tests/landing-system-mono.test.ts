@@ -73,3 +73,26 @@ test("nothing under the root asks for Geist Mono by name", () => {
     assert.match(code, /\b(mono|font-mono)\b/, `${f} writes no mono text any more — drop it from this list`);
   }
 });
+
+/**
+ * Android's platform font config (AOSP frameworks/base/data/fonts/fonts.xml)
+ * aliases these names to `serif-monospace`, which is Cutive Mono, a typewriter
+ * serif. Android ships none of the Apple, Windows or Linux names in
+ * SYSTEM_MONO, so the first of these in the stack is the face it draws, and it
+ * never reaches the generic `monospace` (Droid Sans Mono). Read off the
+ * config, not seen on a device.
+ */
+const ANDROID_SERIF_MONO = ["courier", "courier new", "serif-monospace", "cutive mono"];
+
+test("SYSTEM_MONO names nothing Android draws as a typewriter serif", () => {
+  const sf = ts.createSourceFile(FILE, src(FILE), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const stack = systemMono(sf);
+  assert.ok(stack, `${FILE} no longer declares SYSTEM_MONO as a string`);
+  const families = stack.split(",").map((f) => f.trim().replace(/^["']|["']$/g, "").toLowerCase());
+  for (const f of families) {
+    assert.ok(
+      !ANDROID_SERIF_MONO.includes(f),
+      `SYSTEM_MONO names "${f}", which Android's fonts.xml aliases to Cutive Mono: every mono line on / would draw in a typewriter serif there`,
+    );
+  }
+});
