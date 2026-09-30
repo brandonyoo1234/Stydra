@@ -40,7 +40,11 @@ const NOTES = [
 const LANGS: unknown[] = ["en", "es", "fr", "pt", "de", "hi", "zh", "ja", "ko", "si", undefined, 42, "xx"];
 const PLANS: (string | null)[] = ["free", "pro", "max", null, "weird"];
 
-const NOTES_BODIES_SHA256 = "7dc942b60764d8f80b82b9b8814fa38107453ef4219646d08c0d6cbdd1e9cf05";
+// Regenerated on purpose in w33: the one-question line in TEACHING_GUIDANCE
+// and the stream contract's cards-before-concepts order are the only
+// difference (undoing those three lines on all 780 bodies gives back the
+// previous hash, 7dc942b6…cf05).
+const NOTES_BODIES_SHA256 = "9e03f2da3bb448ed680667ecf094e65cdcdda1a84a8561c220f24accae4614b3";
 
 function notesBodies(): { key: string; body: string }[] {
   const cases: { key: string; body: string }[] = [];
