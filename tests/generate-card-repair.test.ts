@@ -25,6 +25,8 @@ import { POST } from "../app/api/generate/route";
 import { createJsonObjectStream } from "../lib/jsonl-stream";
 import { coerceCard, type Flashcard } from "../lib/pack-shape";
 import { isMetaCard, repairCards } from "../lib/card-repair";
+import { src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
 
 type Fixture = {
   deltas: string[];
@@ -268,6 +270,25 @@ test("a pack asked for whole gets the same repaired cards", async () => {
   assert.equal(status, 200);
   const pack = JSON.parse(text) as { flashcards: Flashcard[] };
   assert.deepEqual(pack.flashcards, FIXTURE.offline.cards);
+});
+
+test("the sample pack goes through the same repair on its way out", () => {
+  // Read off the source, because no behaviour can show it today: every
+  // locale's sample is written one ask to a card (tests/card-repair.test.ts
+  // holds that), so the repair returns it unchanged and a sample that skipped
+  // it would stream the same bytes. The next edit to a sample is what this is
+  // for — a two-part card written into one would otherwise reach every new
+  // student's first pack untouched.
+  const text = withoutComments(src("app/api/generate/route.ts"));
+  const start = text.indexOf("async function samplePackResponse(");
+  assert.ok(start >= 0, "the sample pack's response moved");
+  const body = text.slice(start, text.indexOf("\nexport async function POST(", start));
+  const m = /const (\w+) = \{ \.\.\.(\w+), flashcards: repairCards\(\2\.flashcards\) \};/.exec(body);
+  assert.ok(m, "the sample pack's cards no longer pass the repair");
+  const [, repaired, raw] = m;
+  assert.match(body, new RegExp(`Response\\.json\\(${repaired},`), "the whole sample is answered with other cards than the repaired ones");
+  assert.match(body, new RegExp(`\\.\\.\\.${repaired}\\.flashcards\\.map\\(`), "the streamed sample carries other cards than the repaired ones");
+  assert.doesNotMatch(body, new RegExp(`\\b${raw}\\.flashcards\\.map\\(`), "the streamed sample carries the unrepaired cards");
 });
 
 test("a whole pack whose only card was about the pack is refused as empty", async () => {
