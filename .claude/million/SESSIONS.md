@@ -8364,3 +8364,228 @@ end_turn, no stalls or re-runs.
    - Finish-line: arm B with an untouched reader scrolls 0 → 5,139 and
      writes the steps unseen (decide before any cards-first order ships).
    - The one-idea rule.
+
+## Session 43 — w33, the two-question card repaired on the stream and cards before concepts (ER + repair SHIPPED under a frozen offline bar), a rate-limited refresh no longer signs a student out, the plan a student bought reaches every screen (webview Pro → Max included), the gate fails instead of skipping /auth's chunk check, and `/`'s first screen no longer fetches Geist Mono
+
+Gate at `4447332`: tsc 0 · eslint silent · **6380 pass / 0 fail / 0
+skipped** (Session 42: 6322; +58), run as `STYDRA_GATE=1 npm test` after the
+build · build **86/86**, unchanged. **AGENTS.md changed** (b047c91..4d86052):
+the fourth check is now `STYDRA_GATE=1 npm test  # ℹ fail 0, after the build`.
+15 commits landed, cherry-picked oldest first in the order hardening →
+landing → repair onto `a3dfa02`, no conflicts, nothing held back (every
+blocking review finding was fixed on its branch: webview Pro → Max by
+8731928, the /si eyebrow by 531f202, Courier New by 4dae2a1):
+- `million/w33-hardening` (5): b047c91, 688a13d, 4d86052, 2c7bac5, 6851115
+  (from 287525a, 65e69db, 4a69488, 856896b, then the review fix 8731928).
+- `million/w33-landing` (5): 29c74b4, cc19630, 8f8f1c1, 1c34466, c24279b
+  (from 7f324ad, 32a468b, 0363ea6, then the review fixes 531f202, 4dae2a1).
+  8f8f1c1 is reverted by 1c34466: /si's hero is net main's.
+- `million/w33-repair` (5): 11bb376 (C1), 7a4565c (C2), b662efa (C3),
+  b1f0d8b (C3b, the notes-body hash), 4447332 (C4) (from 1748609, d03eb8c,
+  fef3f6c, 587dd7f, 1b35dc0).
+
+No dictionary key changed, so HANDOFF-CONVERSION.md's 1,585 still matches
+en.ts. **`app/api/generate/route.ts` changed** (the repair on the stream and
+the ER contract); `tests/generate-notes-body.test.ts`'s pinned hash was
+regenerated on purpose, 7dc942b6…cf05 → 9e03f2da…14b3 (b1f0d8b shows that
+removing the rule line and swapping the two order lines back on all 780
+bodies gives the old hash).
+
+**Deploy.** `a3dfa02..4447332` pushed ~18:04 UTC on 2026-09-30. Vercel built
+`dpl_5aqvTxqpErrcWVtR3oaEK2fLHKJv` (stydra-kq946nywq), created 18:04:57 UTC,
+Ready ~18:06, aliased to stydra.xyz and www. No next/font retry. By curl
+only: `/api/health/ai` `{"ok":true}`; `POST /api/handoff` with no token
+**401**; `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/continue` all
+200; `/upgrade` still shows 149.99 (1 match). `npm run indexnow`: **200,
+23 URLs submitted** — it ran **twice** (the first run's status line was cut
+by a `tail`, so it was re-run to put the 200 on record). /api/generate and
+/api/try were never called on production. Runtime log read: see (b).
+
+**Every before/after read of w33 starts from about 18:06 UTC on 2026-09-30.**
+Evidence is under `scratchpad/w33/{hardening,landing,repair,review,integrate}/`
+in session 99b44381-3efb-4d36-84ea-895e82825df3.
+
+### (a) What shipped, before → after
+
+1. **A 429 on the token refresh no longer signs a student out** (b047c91).
+   `lib/refresh-fetch.ts` shows supabase-js a 503 for a refresh 429 (with or
+   without Retry-After), as for a 5xx: the SDK backs off, keeps the session,
+   and the next read refreshes. 400/401 `invalid_grant` still signs out; a
+   429 on any other request passes through. Real client vs a stand-in
+   GoTrue; mutants: 429 not rewritten fails 6 cases, 401 rewritten fails 4.
+2. **The plan a student bought reaches every screen** (688a13d, 6851115).
+   `usePlanRefresh` records the plan the tab left with beside the checkout
+   mark, and while the mark stands only a higher plan counts — settings,
+   profile, pack, notes, deepdive, podcast and voice-tutor no longer take
+   their null/"free" first read (or a Pro's first "pro", buying Max) for the
+   purchase. **Review blocked the first cut:** in a webview the press,
+   checkout and `/?upgraded=1` are one tab, home re-marked on arrival, and a
+   checkout > 1 min left the "pro" record too old, so Max never showed.
+   `markArrivedFromCheckout` carries the standing record onto the new mark;
+   tested with a 3-minute webview Pro → Max trip, and the abandoned-checkout
+   rule (which had no test) now has one; the reviewer's M3 slack mutant is
+   killed.
+3. **The gate fails, not skips, /auth's first-chunk check** (4d86052). Under
+   `STYDRA_GATE=1` or CI a missing/stale `.next` fails with its reason;
+   elsewhere it skips and prints one `✖ not run:` line the summary grep
+   keeps. This gate ran 0 skipped.
+4. **Post-checkout tests on a mocked clock** (2c7bac5):
+   `tests/checkout-plan-refresh.test.ts` **~5.1 s → ~1.1 s**, same three
+   cases, still fails on the null-floor and one-read mutants.
+5. **`/`'s first screen no longer fetches Geist Mono** (29c74b4, c24279b).
+   The landing root points `--font-mono` at device monospaces (~0.6em
+   advance, no box moves). IG iOS UA, 390×844, Slow 4G, 4× CPU, 6 pairs:
+   Start hydrated **8971 → 8528 ms (paired −461.5 ms, 5/6)** (reviewer:
+   −537 ms, 8/8); LCP −12 ms; CLS 0.0026 → 0.0026; Geist Mono fetched
+   **6/6 → 0/6**; first-screen bytes ~449 → ~426 KB. **Review blocked
+   "Courier New"** (AOSP aliases it to Cutive Mono, a typewriter serif);
+   dropped, and a test fails on any serif-monospace alias. Windows, Linux
+   and Android glyphs are read off font configs, not seen.
+6. **The deferral checks read ink, not JSX** (cc19630):
+   `tests/landing-deferral-built.test.ts` reads the built `index.html`;
+   `npx tsx scripts/landing-ink.ts` (after a build, not in the gate) watches
+   Chrome's `contentvisibilityautostatechange` and pixel-matches each
+   deferred piece. Three built mutants, all caught.
+7. **/si eyebrow: shipped and taken back, net zero** (8f8f1c1, 1c34466). The
+   −0.06em word-spacing took 390 px si CLS 0.0171 → 0.0011 (6/6), but the
+   reviewer showed it moved the jump to 375 px (0.0086 → **0.0311**, 2/2 +
+   reviewer 4/4) and 384 px. Reverted; `tests/si-hero-eyebrow.test.ts` fails
+   any spacing nudge. The 0.017 at 390 px is still open.
+
+**Measured on the merged tree.** Local production build of `4447332` on
+:3733 (CDP :9983, fallback :3773). Kill switch before Chrome, every
+Supabase request faked, /api/generate answered only by an in-page replay of
+a **fresh capture of the merged route** (the real `route.ts` POST, stub
+Anthropic fed w32's recorded ER-wwi-1 deltas at their recorded times, fake
+Supabase): its 46 lines are byte-identical to the repair branch's capture
+(title, 8 steps, 25 cards, 12 concepts; ER order), shifted +1.15 s by the
+stub's cold start. 0 requests reached /api/generate or /api/try.
+- **/upload topic walk, ER-wwi-1, 390 en, IG UA:** first card in DOM
+  **36.78 s** (branch walk 35.62 s, main's A 40.28 s; same +1.15 s offset),
+  save 92.78 s, Start studying on screen **+236 ms** after save, first
+  visible card at the swap 435 → 435, **0 yanks**, 1 pack insert (8/12/25),
+  0 console errors, last card not covered, bar hidden while typing; the
+  saved card texts are the repaired ones (no "…, and why…" left).
+- **Hard /dashboard load:** 1 `auth/v1/user`, 0 writes, 0 console errors.
+- **Signup on the fake:** → `/onboarding` (hydrated 1,548 ms), 0 writes
+  besides the auth call.
+- **/ en and /si:** 0 hydration warnings, 0 console errors (only the
+  harness's blocked `/api/events`).
+- **/upgrade** (built with a dummy `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`, as
+  production): 149.99 and 39.99 yearly-first; the Monthly toggle shows 19.99
+  and 39.99. The local build was rebuilt clean after (86/86).
+- All servers and Chromes stopped; 3733/9983 free.
+
+### (a2) First own pack: two-question repair + ER, SHIPPED
+
+ER = w32's one-question rule line + cards before concepts (title → step →
+card → concept) + `lib/card-repair.ts` on every card before it is sent and
+saved (a second ask trimmed off the question, answer byte for byte; a META
+card dropped). `SHIP-BAR.txt` (sha 008f00cb…), `evaluate.py` (480dcc4d…),
+`lib/card-repair.ts` and `scripts/card-repair-eval.ts` frozen 2026-09-29
+16:13:32Z **before any w32 ER card was opened or replayed**; the repair was
+built on the dev set only (w31 A/E, w32 A/R, 1,155 cards). Held-out = w32's
+recorded A and ER streams (11 packs each), replayed offline. A **separate**
+blind grader marked all 22 packs / 576 raw cards mixed under random ids
+(grades.json sha de9a4169…, written 15:42:03Z 09-30): two-part 48,
+exam-wrong 9, confusing 5, 1 dropcheck (DS2D: meta).
+
+| line | bar | result |
+|---|---|---|
+| B1 two-part | ER ≤ 0.5 × A | **PASS** ER 1 vs 0.5 × 47 = 23.5 |
+| B2 exam-wrong | ER ≤ A + 1 | **PASS** 2 vs 7 + 1 |
+| B3 confusing on trimmed | ≤ 5% | **PASS** 0 of 26 trimmed (untouched: A 1, ER 4) |
+| B4 cards/pack | median ≥ 0.9 × A | **PASS** 25 vs 22.5 |
+| B5a free first card | ≤ A − 8,000 ms, 8/8 carded | **PASS** 28,101.5 vs 38,953 − 8,000 = 30,953; 8/8 |
+| B5b repair cost | ≤ 5 ms/card | **PASS** worst 0.3495 ms/card (ER-wwi-1) |
+| B6 nothing else lost | drops all META | **PASS** 1 drop, judged meta |
+
+- Regex two-question count, raw → shown: A 34 → 34; ER 21 → **0** (26
+  trims over 11 packs, 1 drop).
+- **DECISION: SHIP ER (C1+C2+C3), plus C4** (the sample pack held behind
+  the repair — the one mutant nothing killed, equivalent today).
+- **(d)6 of the brief decided by measurement:** `lib/hold-place` is
+  unchanged; the card being read stays still while the concepts land above
+  it (0 yanks, 435 → 435 above).
+- Cache: the rule takes the en notes system block past the 1,024-token
+  minimum — +$0.0011/pack cold, −$0.0025 warm (b662efa).
+- **Spent: $0.** Every measurement is an offline replay; no live Anthropic
+  call by the implementer, the grader, the reviewer or the integrator.
+
+### (b) Unverified
+
+- **Everything is headless desktop Chrome on macOS** — no WebKit, no real
+  Android. `/`'s mono on Windows/Linux/Android is read off font configs.
+- **The webview Pro → Max path is tested, not seen on a device.**
+- **About 0.017 CLS remains on /si for si readers at 390 px** (the eyebrow
+  wraps 2 → 1 lines as Geist, then Noto, land; any spacing value moves the
+  flip to another width).
+- The grader's read was thin (~3 min for 576 cards); B1's margin is wide
+  (1 vs 23.5), B2's is not (2 vs 8).
+- ER in production is unmeasured: the first real packs on the new route
+  start ~18:06 UTC 09-30. Runtime log read for /api/generate, first 30 min
+  after Ready, 18:05–18:37 UTC,
+  15 production requests, 12 of them the integrator's curls; **0
+  /api/generate requests, 0 errors or warnings, no 5xx** — no traffic reached
+  the new route, so it is unproven in production.
+- IndexNow was submitted twice (see Deploy).
+
+### (c) Still open
+
+**Owner items**, Session 42's list in the same order, unchanged:
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**.
+2. ~~The 2-minute device test of the handoff press~~ — **reported done
+   2026-09-28**.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. ~~The Lemon Squeezy seller tax form (W-8BEN/W-9)~~ — **reported done
+   2026-09-28** (sub 2483027 cancelled too).
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+12. ~~Decide the Max card clamp~~ — **decided 2026-09-28: unlimited, as
+    sold**; revisit on a `max_tokens` truncation or > $5/sub/month.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w33 after a week (about 2026-10-03)**, read-only
+   SQL with hashed ids. Add w33 at 18:06 UTC on 09-30: own-pack first-card
+   latency and cards per pack on ER; packs voided as META-only; Max
+   `max_tokens` truncations (cards now come before concepts, so a ceiling
+   hit now costs concepts, not cards — owner item 12's revisit trigger);
+   refresh-429 sign-outs; post-checkout plan landings off /upgrade.
+2. **Left non-blocking by the repair review:**
+   - The META regex is over-broad: ko 이 카드 / 카드뮴 / 팩토리, en "this card
+     game", "out of scope" on a real subject.
+   - Over-trim: "In which city?" style follow-ups lose a needed ask.
+   - es/fr/pt/de/hi/si single-"?" joins ("…, y por qué…?") are not trimmed.
+   - `repair.kept` is set before emit (a one-item edge).
+   - ER has more confusing flags on untouched stems (4 vs A 1): watch.
+   - The sample test pins by source regex, not behaviour.
+   - Grade w29's 32 sealed blind packs (Session 42 (d)2, still undone).
+3. **Left non-blocking by the hardening review:**
+   - No-record Pro → Max on the desktop new-tab/button path
+     (wrapper-first ordering untested).
+   - The checkout mark lingers up to 1 h, adding a profile read per
+     navigation while it stands.
+   - `stydra-upgrade-from` is device-scoped, so it crosses accounts on a
+     shared device.
+   - A long docstring line in `lib/refresh-fetch.ts`.
+4. **Landing:** the /si 0.017 residual needs the hero made independent of
+   the eyebrow's line count, measured across 360–430 px; consider moving
+   `scripts/landing-ink.ts` into the gate; `node_modules/node_modules`
+   self-symlink reappeared (created 2026-10-01 00:22 local) — find what
+   makes it.
+5. **Android for Sinhala:** measure on a real Android font set before any
+   Android alias.
+6. Carried from Session 42 (d)6, minus what landed:
+   - **en.ts in the shared chunk** (dynamic `t()` keys defeat extraction).
+   - Finish-line: arm B with an untouched reader scrolls 0 → 5,139 and
+     writes the steps unseen (decide before any cards-first order ships).
+   - The one-idea rule.
