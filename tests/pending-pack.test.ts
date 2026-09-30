@@ -399,7 +399,7 @@ test("the confirmation email comes back to where the pack is claimed", () => {
   // account without the username the friends list and shared packs are keyed on.
   assert.match(
     auth,
-    /emailRedirectTo: `\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`/,
+    /emailRedirectTo: withReadersLanguage\(`\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`, locale, ready\)/,
   );
   // And the pack's own destination is the one value that must survive that
   // detour untouched: /claim saves the pack before it hands the visitor on to

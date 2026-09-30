@@ -25,6 +25,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { languageForEmptyProfile, withReadersLanguage } from "../lib/i18n/account-language";
 
 /** A `--` comment is never a statement; the SQL here is read for statements. */
 const withoutSqlComments = (sql: string) => sql.replace(/^\s*--.*$/gm, "");
@@ -116,8 +117,10 @@ test("an absent language is filled in, and never adopted over the reader's own",
   assert.ok(adopt > 0, "the provider no longer adopts a cross-device preference");
   assert.ok(fill < adopt, "the provider adopts the stored value before checking it is one");
   const body = PROVIDER.slice(fill, adopt);
-  assert.match(body, /saveProfile\([^)]*language:\s*chosen/,
-    "the provider reads an empty language without writing back what this browser is reading");
+  // `answer`, which is `chosen` unless this device knew nothing and the signup
+  // did — the precedence is languageForEmptyProfile's, tested below.
+  assert.match(body, /saveProfile\([^)]*language:\s*answer\b/,
+    "the provider reads an empty language without writing back the language it settled on");
 });
 
 test("signing up says what language it was done in", () => {
@@ -137,4 +140,91 @@ test("English is reached by an absence, not by a claim", () => {
   // column really holds now.
   assert.match(QUEUE, /language\?:\s*string\s*\|\s*null/,
     "ReminderProfile.language no longer admits the NULL the column can hold");
+});
+
+/*
+ * The next device.
+ *
+ * Paid traffic signs up in Sinhala inside the Instagram webview and opens the
+ * confirmation email in the Gmail app, which hands the link to Chrome: empty
+ * storage, an English phone. Before this, the link carried no language, the
+ * page came up English, and the provider wrote that English into the empty
+ * column — the one the reminder mail reads — for good. Measured on a local
+ * build against a fake GoTrue: `redirect_to` was `/onboarding` bare, and a
+ * signed-in account with `user_metadata.language = "si"` and a NULL row got an
+ * English dashboard and `PATCH profiles {language: "en"}`.
+ */
+
+const AUTH = withoutComments(src("app/auth/page.tsx"));
+
+test("an empty profile adopts the signup's language on a device that knows nothing", () => {
+  assert.equal(
+    languageForEmptyProfile({ asked: null, stored: null, signedUpIn: "si", reading: "en" }),
+    "si",
+    "the browser's guess outranked the language the account was made in",
+  );
+});
+
+test("a link that names a language still wins over the signup", () => {
+  assert.equal(languageForEmptyProfile({ asked: "ko", stored: "es", signedUpIn: "si", reading: "en" }), "ko");
+});
+
+test("this device's own stored choice wins over the signup", () => {
+  // A pick from the menu here is the later word from the same person.
+  assert.equal(languageForEmptyProfile({ asked: null, stored: "es", signedUpIn: "si", reading: "en" }), "es");
+});
+
+test("with nothing from the signup, the page's own language is what gets written", () => {
+  // A Google signup has none of our metadata; an old one may hold a dropped locale.
+  for (const signedUpIn of [undefined, null, "", "xx", 42, { language: "si" }]) {
+    assert.equal(languageForEmptyProfile({ asked: null, stored: null, signedUpIn, reading: "hi" }), "hi",
+      `metadata ${JSON.stringify(signedUpIn)} was taken for a language`);
+  }
+});
+
+test("the provider asks the signup, and keeps this device's storage apart from its guess", () => {
+  const fill = PROVIDER.indexOf("if (!isLocale(remote))");
+  const adopt = PROVIDER.indexOf("if (remote !== chosen");
+  const body = PROVIDER.slice(fill, adopt);
+  const call = /languageForEmptyProfile\(\{([\s\S]*?)\}\);/.exec(body);
+  assert.ok(call, "the empty-profile branch no longer asks languageForEmptyProfile");
+  assert.match(call[1], /signedUpIn:[^\n]*user_metadata[^\n]*\.language,/, "the signup's metadata is not what it is asked about");
+  // `stored` has to be storage alone. Passing `chosen` there would hand it the
+  // browser's guess dressed as this person's choice, and the signup would
+  // never be reached.
+  assert.match(call[1], /^\s*stored,$/m, "the provider passes something other than storage as the stored choice");
+  assert.match(call[1], /reading:\s*chosen/);
+  const saved = PROVIDER.slice(PROVIDER.indexOf("if (isLocale(saved))"), PROVIDER.indexOf("} else if (typeof navigator"));
+  assert.match(saved, /stored = saved;/, "the provider no longer remembers what storage said");
+  assert.doesNotMatch(PROVIDER, /stored = (?!saved;)/, "something other than storage is written into `stored`");
+  // The page turns before the row is written, and the turn is remembered here.
+  const turn = body.indexOf("adoptLocale(answer)");
+  const write = body.indexOf("saveProfile(");
+  assert.ok(turn > 0, "the signup's language is written down but the page never turns to it");
+  assert.ok(turn < write, "the row is written before the page turns");
+  assert.match(body.slice(turn, write), /localStorage\.setItem\(STORAGE_KEY, answer\)/,
+    "the next load on this device paints the phone's language again before the sync turns it");
+});
+
+test("the emailed links say the language the form was read in", () => {
+  // Both links Supabase sends open a fresh page, often in another browser.
+  const reset = /resetPasswordForEmail\([^,]+,\s*\{\s*redirectTo:\s*([^\n]*)\n/.exec(AUTH);
+  assert.ok(reset, "the reset call moved");
+  assert.match(reset[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\/reset-password`, locale, ready\),$/,
+    "the password-reset link carries no language");
+  const confirm = /emailRedirectTo:\s*([^\n]*)\n/.exec(AUTH);
+  assert.ok(confirm, "the signup call no longer sets emailRedirectTo");
+  assert.match(confirm[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`, locale, ready\),$/,
+    "the confirmation link carries no language");
+  assert.match(AUTH, /function AuthForm\(\) \{\s*const \{ locale, ready, t \} = useI18n\(\);/,
+    "the form reads `ready` from somewhere other than the provider");
+});
+
+test("a link gets the reader's language only once the page knows it", () => {
+  assert.equal(withReadersLanguage("https://stydra.xyz/onboarding", "si", true), "https://stydra.xyz/onboarding?lang=si");
+  assert.equal(withReadersLanguage("https://stydra.xyz/claim?x=1", "ko", true), "https://stydra.xyz/claim?x=1&lang=ko");
+  assert.equal(withReadersLanguage("https://stydra.xyz/reset-password?lang=en", "si", true), "https://stydra.xyz/reset-password?lang=si");
+  // Before the first dictionary loads, `locale` is the English placeholder.
+  // `lang=en` would outrank everything on the far side; bare is today's link.
+  assert.equal(withReadersLanguage("https://stydra.xyz/onboarding", "en", false), "https://stydra.xyz/onboarding");
 });

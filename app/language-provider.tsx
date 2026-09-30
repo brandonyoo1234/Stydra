@@ -18,6 +18,7 @@ import {
   urlWithoutLangParam,
   type Locale,
 } from "@/lib/i18n";
+import { languageForEmptyProfile } from "@/lib/i18n/account-language";
 
 type I18nCtx = {
   locale: Locale;
@@ -74,6 +75,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let chosen: Locale = DEFAULT_LOCALE;
+    // What this device's own storage said, kept apart from `chosen`, which
+    // folds it together with the browser's guess. The two are the same answer
+    // on the first paint and different evidence afterwards: when the profile
+    // turns out to be empty, a stored choice is this person's word and the
+    // browser's language is only the phone's. See languageForEmptyProfile.
+    let stored: Locale | null = null;
     // A link that names a language wins over both. The order here has to match
     // the pre-hydration script in lib/i18n/pre-hydration.ts exactly: where they
     // disagree, the page paints in one language and hydrates into another.
@@ -89,6 +96,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (isLocale(saved)) {
           chosen = saved;
+          stored = saved;
         } else if (typeof navigator !== "undefined") {
           chosen = detectLocale(navigator.language);
         }
@@ -155,12 +163,37 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         // then fills it in, and the retention email in
         // app/api/cron/reminders/route.ts is what reads it afterwards.
         //
-        // `chosen`, not `got`: the same rule `setLocale` writes down below —
+        // What was asked for, not `got`: the same rule `setLocale` writes down below —
         // what the reader asked for is their preference whether or not its
         // dictionary chunk arrived, and storing the English we fell back to
         // would make the fallback permanent and cross-device.
+        //
+        // Except when this device knows nothing and the account does. The
+        // signup wrote its language into user metadata (app/auth/page.tsx),
+        // and the confirmation email is routinely opened somewhere else — the
+        // Gmail app hands it to a browser with empty storage and an English
+        // phone. `chosen` there is a guess about the phone, and writing it
+        // down made the guess permanent: a Sinhala signup's next screen came
+        // up English and so did every reminder after it. With no `?lang=` and
+        // nothing stored here, the signup is the better evidence, so the page
+        // turns to it and it is what gets written.
         if (!isLocale(remote)) {
-          if (!cancelled && !picked.current) await saveProfile(supabase, userData.user.id, { language: chosen });
+          const answer = languageForEmptyProfile({
+            asked,
+            stored,
+            signedUpIn: (userData.user.user_metadata as { language?: unknown } | undefined)?.language,
+            reading: chosen,
+          });
+          if (answer !== chosen) {
+            const gotRemote = await adoptLocale(answer);
+            // Asked again on this side of the chunk, as the adopt below does.
+            if (cancelled || picked.current) return;
+            setLocaleState(gotRemote);
+            try {
+              localStorage.setItem(STORAGE_KEY, answer);
+            } catch {}
+          }
+          if (!cancelled && !picked.current) await saveProfile(supabase, userData.user.id, { language: answer });
           return;
         }
         if (remote !== chosen && !picked.current) {

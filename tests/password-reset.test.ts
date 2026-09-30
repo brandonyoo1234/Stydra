@@ -51,7 +51,8 @@ test("both reset links land somewhere that doesn't ask for the old password", ()
     const code = src(file);
     assert.match(
       code,
-      /resetPasswordForEmail\([\s\S]{0,600}?redirectTo: `\$\{window\.location\.origin\}\/reset-password`/,
+      // /auth wraps it in withReadersLanguage, which only appends ?lang=.
+      /resetPasswordForEmail\([\s\S]{0,600}?redirectTo: (?:withReadersLanguage\()?`\$\{window\.location\.origin\}\/reset-password`/,
       `${file} sends the reset link somewhere else`,
     );
     assert.doesNotMatch(

@@ -43,6 +43,7 @@ import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
 import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
 import { fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
+import { withReadersLanguage } from "@/lib/i18n/account-language";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -193,7 +194,7 @@ function AuthQuery({ onRead }: { onRead: (query: string) => void }) {
 }
 
 function AuthForm() {
-  const { locale, t } = useI18n();
+  const { locale, ready, t } = useI18n();
   /**
    * The signup hop was the one screen in the funnel that reported nothing.
    *
@@ -529,7 +530,7 @@ function AuthForm() {
     try {
       const supabase = await loadSupabase();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: withReadersLanguage(`${window.location.origin}/reset-password`, locale, ready),
       });
       if (resetError) throw resetError;
       setMessage(t("auth.resetSent"));
@@ -599,7 +600,7 @@ function AuthForm() {
         // pack they came for sat unclaimed in localStorage until it expired.
         // The one place in the funnel where we had already spent the tokens.
         options: {
-          emailRedirectTo: `${window.location.origin}${signupDestination(redirect)}`,
+          emailRedirectTo: withReadersLanguage(`${window.location.origin}${signupDestination(redirect)}`, locale, ready),
           // The advert that brought them, carried in Supabase user metadata.
           // This is the one store that survives the hop this funnel has in the
           // middle of it: the confirmation email can be opened on a different

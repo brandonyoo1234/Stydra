@@ -32,6 +32,7 @@ import { readOwnedAndShared } from "../lib/study-packs";
 import { coerceStoredPacks } from "../lib/pack-shape";
 import { PLAN_CHAT_QUOTA } from "../lib/plan";
 import { DEFAULT_LOCALE, STORAGE_KEY, detectLocale, isLocale, localeFromSearch, urlWithoutLangParam } from "../lib/i18n";
+import { languageForEmptyProfile } from "../lib/i18n/account-language";
 
 /* ------------------------------------------------------------- the data */
 
@@ -60,9 +61,13 @@ type Sent = { method: string; path: string; body: unknown };
 
 /**
  * A real client over a stub `fetch`. `language` is what the reader's profile
- * row holds (undefined: no row). Every request is logged.
+ * row holds (undefined: no row); `signedUpIn` is the `user_metadata.language`
+ * the signup form wrote. Every request is logged.
  */
-function world({ signedIn = true, language }: { signedIn?: boolean; language?: string | null } = {}) {
+function world({ signedIn = true, language, signedUpIn }: {
+  signedIn?: boolean; language?: string | null; signedUpIn?: string;
+} = {}) {
+  const user = signedUpIn === undefined ? USER : { ...USER, user_metadata: { language: signedUpIn } };
   const sent: Sent[] = [];
   let pending = 0;
   let lastActivity = Date.now();
@@ -76,7 +81,7 @@ function world({ signedIn = true, language }: { signedIn?: boolean; language?: s
     lastActivity = Date.now();
     try {
       await sleep(15);
-      if (url.pathname === "/auth/v1/user") return json(200, USER);
+      if (url.pathname === "/auth/v1/user") return json(200, user);
       const table = url.pathname.replace("/rest/v1/", "");
       if (table === "profiles" && method === "GET") {
         return json(200, language === undefined ? [] : [{ user_id: USER.id, plan: "free", language }]);
@@ -90,7 +95,7 @@ function world({ signedIn = true, language }: { signedIn?: boolean; language?: s
   };
   const session = JSON.stringify({
     access_token: "header.payload.signature", refresh_token: "refresh", token_type: "bearer",
-    expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: USER,
+    expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user,
   });
   const client = createClient(HOST, "anon-key", {
     auth: {
@@ -164,6 +169,7 @@ const MOUNT_NAMES = [
   "localeFromSearch", "localStorage", "STORAGE_KEY", "isLocale", "navigator", "detectLocale",
   "addressCarriesSignIn", "adoptLocale", "setLocaleState", "setReady", "picked", "authHint",
   "loadSupabase", "sharedGetUser", "readProfile", "saveProfile", "DEFAULT_LOCALE", "window",
+  "languageForEmptyProfile",
 ];
 const PICK_NAMES = [
   "picked", "localStorage", "STORAGE_KEY", "urlWithoutLangParam", "window", "setLocaleState",
@@ -202,7 +208,7 @@ function provider(client: unknown, { hint = "in", search = "", stored = "en" }: 
     picked: { current: false },
     authHint: () => hint,
     loadSupabase: async () => { p.loads++; return client; },
-    sharedGetUser, readProfile, saveProfile, urlWithoutLangParam,
+    sharedGetUser, readProfile, saveProfile, urlWithoutLangParam, languageForEmptyProfile,
     window: {
       location: { search, href: `https://stydra.test/pack/1${search}` },
       history: { state: null, replaceState: () => {} },
@@ -279,6 +285,29 @@ test("a signed-in reader with no language on their row has this browser's writte
   const writes = w.profileWrites();
   assert.equal(writes.length, 1, `writes: ${JSON.stringify(writes)}`);
   assert.deepEqual(writes[0].body, { language: "si" });
+});
+
+test("a reader who signed up in Sinhala and opens the link on an English phone gets Sinhala, and it is written down", async () => {
+  // The confirmation email opened in another browser: nothing stored here,
+  // the phone says en-US, the row is empty, the signup said "si".
+  const w = world({ language: null, signedUpIn: "si" });
+  const p = provider(w.client, { stored: null });
+  p.mount();
+  await w.settle();
+  assert.equal(p.locales.at(-1), "si", `the page settled on ${p.locales.at(-1)}`);
+  assert.equal(p.storage.held.get(STORAGE_KEY), "si", "the next load on this device paints English again");
+  const writes = w.profileWrites();
+  assert.equal(writes.length, 1, `writes: ${JSON.stringify(writes)}`);
+  assert.deepEqual(writes[0].body, { language: "si" }, "the phone's English went into the empty column");
+});
+
+test("the same reader's own choice on this device still beats the signup", async () => {
+  const w = world({ language: null, signedUpIn: "si" });
+  const p = provider(w.client, { stored: "es" });
+  p.mount();
+  await w.settle();
+  assert.deepEqual(p.locales, ["es"]);
+  assert.deepEqual(w.profileWrites().map((r) => r.body), [{ language: "es" }]);
 });
 
 test("a signed-out visitor's language comes from storage, with no auth request and no auth SDK", async () => {
