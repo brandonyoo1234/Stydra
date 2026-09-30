@@ -95,7 +95,9 @@ test("both study screens pass the dates to the session", () => {
     assert.match(code, /examDates=\{examDates\}/,
       `${rel} reads the dates and has to hand them to <ReviewSession>, or the clamp stops at the read`);
   }
-  assert.match(src("components/ReviewSession.tsx"), /gradeCard\(\s*ease, card\.reviewCount, new Date\(\), examDates\?\.get\(card\.packId\) \?\? null,\s*\)/,
+  // Through `gradeQueuedCard`, which is `gradeCard` with the card's own due
+  // date added (tests/weak-spots-due.test.ts); the exam date goes in unchanged.
+  assert.match(src("components/ReviewSession.tsx"), /gradeQueuedCard\(\s*card, ease, new Date\(\), examDates\?\.get\(card\.packId\) \?\? null,\s*\)/,
     "the session's write is where the clamp is applied — see lib/spaced-repetition.ts");
 });
 

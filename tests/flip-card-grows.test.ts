@@ -103,6 +103,9 @@ test("the floor that keeps today's cards looking the same", () => {
   const pack = FILES.find(([rel]) => rel === "app/pack/[id]/page.tsx")![1];
   assert.match(pack, /grid min-h-48 w-full/);
   assert.match(pack, /grid min-h-56 w-full rounded-xl sm:min-h-72/);
-  assert.match(FILES.find(([rel]) => rel === "components/ReviewSession.tsx")![1], /grid min-h-72 w-full rounded-xl sm:min-h-80/);
+  // The review's floor is 18rem (min-h-72) where the screen has room, and 40%
+  // of a short one — on 375x667 the fixed 18rem put the rating row under the
+  // bottom nav. See tests/review-screen.test.ts.
+  assert.match(FILES.find(([rel]) => rel === "components/ReviewSession.tsx")![1], /grid min-h-\[min\(18rem,40svh\)\] w-full min-w-0 grid-cols-\[minmax\(0,1fr\)\] rounded-xl sm:min-h-80/);
   assert.match(FILES.find(([rel]) => rel === "components/ExamplePack.tsx")![1], /grid min-h-52 w-full/);
 });

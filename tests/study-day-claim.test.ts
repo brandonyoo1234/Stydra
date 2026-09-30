@@ -159,7 +159,9 @@ test("the session summary asks the same question of the same write", () => {
   // summary that told the student their streak was safe.
   assert.match(
     SESSION,
-    /logStudySession\(supabase, userId\)\.then\(\(recorded\) => \{\s*raise\(recorded \? "dayRecorded" : "dayMissed"\);/,
+    // Held in the session's in-flight set on the way (`trackSave`), so "Back to
+    // dashboard" waits for it — tests/review-screen.test.ts.
+    /trackSave\(saves\.current, logStudySession\(supabase, userId\)\)\.then\(\(recorded\) => \{\s*raise\(recorded \? "dayRecorded" : "dayMissed"\);/,
     "the review session logs the day without waiting to hear whether it took",
   );
   // Both arms, and each from one place. The success arm is what makes "we have

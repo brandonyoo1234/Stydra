@@ -128,10 +128,11 @@ export function getNextReviewDate(
  * sitting comes back tomorrow, not in three days — the easy came before it was
  * due.
  *
- * Only the pack screen passes `currentDue`. components/ReviewSession.tsx deals
- * due and new cards, where the rule changes nothing, but it also runs
- * /weak-spots, whose cards were rated hard and are due tomorrow — so wiring it
- * there changes that screen too, and is its own decision.
+ * The pack screen passes `currentDue`, and so does components/ReviewSession.tsx,
+ * through `gradeQueuedCard` in lib/review-queue.ts. On /review the rule changes
+ * nothing — its cards are due today or earlier, or new. It matters on
+ * /weak-spots, the other screen the session runs, whose cards were rated hard
+ * and are usually due tomorrow: an easy there now holds the rung and the date.
  *
  * `review_count` is never shown to anyone, so it is free to mean precisely what
  * the scheduler needs it to mean: consecutive successful recalls. Rows written

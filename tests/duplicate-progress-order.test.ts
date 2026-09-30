@@ -75,8 +75,9 @@ type Row = {
  * Every `card_progress` select in the app, as its list of columns.
  *
  * Taken from the source rather than written down here, because the shapes are
- * half the problem: no read selects all four columns, /weak-spots never sees a
- * date and the profile's mastery count sees neither a date nor a count. A rule
+ * half the problem: most reads select only some of the columns, and the
+ * profile's mastery count sees neither a date nor a count. (/weak-spots used to
+ * see no date either; it reads `next_review` now, to grade with it.) A rule
  * about "the soonest date" has to hold for the screens that cannot see one, and
  * a screen that changes its select has to bring its new shape into this corpus
  * rather than out of it.
@@ -163,7 +164,10 @@ function duplicates(rnd: () => number): Case {
 
 const corpus = (() => {
   const rnd = rng(20260818);
-  return Array.from({ length: 240 }, () => duplicates(rnd));
+  // 320 rather than 240 since /weak-spots began selecting `next_review`: one
+  // fewer date-blind read to draw shapes from, so more cases to keep the
+  // coverage floors in the last test of this file where they were.
+  return Array.from({ length: 320 }, () => duplicates(rnd));
 })();
 
 /** The rows for one card, in the order they arrived. */

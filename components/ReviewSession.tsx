@@ -1,11 +1,11 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
-import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from "react";
-import { gradeCard, type Ease } from "@/lib/spaced-repetition";
+import { useState, useEffect, useCallback, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
+import type { Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
 import { trackFirstStudy } from "@/lib/first-study";
-import type { QueuedCard } from "@/lib/review-queue";
+import { gradeQueuedCard, type QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -14,6 +14,12 @@ import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { Confetti } from "@/components/Confetti";
 import { PushAsk } from "@/components/PushAsk";
 import { BrowserHint } from "@/components/BrowserHint";
+import { NewTabLink } from "@/components/NewTabLink";
+import { googleCalendarUrl } from "@/lib/calendar-link";
+import { SITE_ORIGIN } from "@/lib/public-pages";
+import { isInAppBrowser } from "@/lib/webview";
+import { offersIosHomeScreen } from "@/lib/ios-home-screen";
+import { EXIT_WAIT_MS, settleWithin, trackSave } from "@/lib/pending-saves";
 import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
@@ -182,6 +188,39 @@ export function ReviewSession({
   // the same `session`, but they cannot both get past this.
   const ratedAt = useRef(-1);
 
+  /**
+   * Every write a rating has sent and not yet heard back from.
+   *
+   * The card moves before its write lands, so the last rating of a session is
+   * still in flight when the summary appears — and "Back to dashboard" is a
+   * full navigation, which cancels it (and on the insert path, never sends the
+   * POST at all). `leave` waits on these, capped; see lib/pending-saves.ts.
+   */
+  const saves = useRef(new Set<Promise<unknown>>());
+  const [leaving, setLeaving] = useState(false);
+  const leave = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      // A new tab or window leaves this page alive, so its writes finish anyway.
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (saves.current.size === 0) return;
+      e.preventDefault();
+      if (leaving) return;
+      setLeaving(true);
+      void settleWithin(saves.current, EXIT_WAIT_MS).then(() => {
+        window.location.assign("/dashboard");
+      });
+    },
+    [leaving],
+  );
+
+  // The rating row, which a flip puts under the thumb. See the row itself.
+  const ratingRow = useRef<HTMLDivElement>(null);
+
+  // Asked once, in lazy initializers, because neither answer changes while the
+  // page is open and both are only drawn on the summary. See the summary.
+  const [inApp] = useState(() => typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent));
+  const [iosHint] = useState(offersIosHomeScreen);
+
   const total = cards.length;
   const { current, flipped, finished } = session;
   const card = cards[current];
@@ -223,7 +262,7 @@ export function ReviewSession({
       // Both arms raise. The success one is not decoration: without it the
       // summary has no way to tell an answer of "recorded" apart from no answer
       // at all, and it was reading the second as the first.
-      logStudySession(supabase, userId).then((recorded) => {
+      trackSave(saves.current, logStudySession(supabase, userId)).then((recorded) => {
         raise(recorded ? "dayRecorded" : "dayMissed");
       });
       // A rated card is a session, and the install banner waits for one before
@@ -233,9 +272,11 @@ export function ReviewSession({
 
       // The exam only ever shortens the interval (`clampToExam`), so a pack
       // with no date on it — or a load that couldn't read the dates — is
-      // scheduled exactly as it was before.
-      const { reviewCount, nextReview } = gradeCard(
-        ease, card.reviewCount, new Date(), examDates?.get(card.packId) ?? null,
+      // scheduled exactly as it was before. The card's own due date goes in
+      // too: /weak-spots deals cards that are not due yet, and an Easy on one
+      // holds its rung rather than climbing (see `gradeQueuedCard`).
+      const { reviewCount, nextReview } = gradeQueuedCard(
+        card, ease, new Date(), examDates?.get(card.packId) ?? null,
       );
 
       // The session carries on either way — interrupting a review over a
@@ -250,14 +291,14 @@ export function ReviewSession({
       // every pack at once, so it is exactly the place where that flag goes
       // stale under an open pack page in another tab. See `saveCardRating`.
       const failed = () => raise("writeFailed");
-      saveCardRating(supabase, {
+      trackSave(saves.current, saveCardRating(supabase, {
         userId,
         packId: card.packId,
         cardIndex: card.cardIndex,
         ease,
         reviewCount,
         nextReview,
-      }).then(({ error, created }) => {
+      })).then(({ error, created }) => {
         // Sticky, and only ever set. Clearing it on the next card that saved
         // said "saved" about a card that wasn't — and the student walks away
         // believing a schedule that lost one.
@@ -278,6 +319,14 @@ export function ReviewSession({
     },
     [userId, card, session, current, total, raise, examDates]
   );
+
+  // Showing the answer swaps Show answer for the three ratings. The row is
+  // sticky on a phone, so this is the fallback: with the row scrolled out
+  // above, or a browser without sticky, it brings the ratings back into view.
+  // `nearest` does nothing when the row is already showing.
+  useEffect(() => {
+    if (flipped) ratingRow.current?.scrollIntoView({ block: "nearest" });
+  }, [flipped]);
 
   useEffect(() => {
     if (finished || total === 0) return;
@@ -382,6 +431,16 @@ export function ReviewSession({
   // Overdue folds into today the same way the pack screen's does — a card the
   // scheduler wanted yesterday is waiting now, not last Tuesday.
   const upcoming = soonestReview(landed, localDateKey());
+  // "Add to calendar" for that day. This screen draws from every pack, so the
+  // event is named for the app rather than one of them — the title /continue
+  // gives it — and it links back to the review, not to a pack.
+  const calendarUrl = upcoming
+    ? googleCalendarUrl({
+        title: t("pack.calendarReviewTitle", { pack: "Stydra" }),
+        day: upcoming.day,
+        details: `${SITE_ORIGIN}/review`,
+      })
+    : null;
 
   if (finished) {
     return (
@@ -452,6 +511,18 @@ export function ReviewSession({
               {t("pack.nextReviewCards", { count: upcoming.count, date: reviewDayLabel(locale, upcoming.day) })}
             </p>
           )}
+          {/* The day, somewhere that will remind them of it. Not inside an
+              app's browser: Google signs nobody in there, so it is a link to a
+              login page — the strip below carries the day to a real browser,
+              which offers it there instead (`reviewDay`). NewTabLink for the
+              reason components/SessionNextSteps.tsx gives. */}
+          {calendarUrl && !inApp && (
+            <p className="mt-2 flex justify-center">
+              <NewTabLink href={calendarUrl} className="relative tap inline-flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+                {t("pack.addReviewToCalendar")}
+              </NewTabLink>
+            </p>
+          )}
           {/* The way back, for a session finished inside Instagram's browser:
               the date above is a day this student can only keep in a browser
               that keeps them signed in, and this panel ended on "Back to
@@ -462,10 +533,19 @@ export function ReviewSession({
               margin, so outside an app's browser nothing on this panel moves.
               It only lends the strip a left edge in a centred panel. */}
           <div className="mx-auto max-w-sm text-left">
-            <BrowserHint variant="return" compact embedded />
+            <BrowserHint variant="return" compact embedded next="/dashboard" reviewDay={upcoming?.day ?? null} />
           </div>
           <PushAsk userId={userId} className="mt-6 justify-center" />
-          <a href="/dashboard" className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
+          {/* iOS delivers push only to a Home Screen app, so on an iPhone in
+              Safari this is the first step of the reminder above. */}
+          {iosHint && (
+            <p className="mt-3 text-xs" style={{ color: S.muted }}>
+              {t("pwa.getTheApp")} — {t("pwa.iosHint")}
+            </p>
+          )}
+          {/* Waits for the ratings still in flight before it goes — see
+              `leave`. A plain link otherwise, so a new tab still works. */}
+          <a href="/dashboard" onClick={leave} aria-busy={leaving || undefined} className="btn-glow mt-7 inline-flex items-center justify-center px-5 py-2.5 text-sm">
             {t("review.backToDashboardArrow")}
           </a>
         </div>
@@ -478,8 +558,8 @@ export function ReviewSession({
       {banner}
       {/* Header + progress */}
       <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <div>
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <h1 className="font-display text-2xl sm:text-3xl font-bold">{title}</h1>
             <p className="text-xs mt-0.5 flex flex-wrap items-center gap-2" style={{ color: S.muted }}>
               <span>{t("review.from")} <span style={{ color: S.accent }}>{card.packTitle}</span></span>
@@ -494,7 +574,7 @@ export function ReviewSession({
               )}
             </p>
           </div>
-          <span className="mono text-sm" style={{ color: S.muted }}>{current + 1} / {total}</span>
+          <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{current + 1} / {total}</span>
         </div>
         <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
           <div className="h-1.5 rounded-full"
@@ -508,15 +588,15 @@ export function ReviewSession({
       {/* Both faces stay mounted for the 3D flip, so without aria-hidden a
           screen reader reads the answer straight after the question and the
           card stops being a flashcard at all. */}
-      <button type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full [perspective:1200px] text-left">
-        <div className={`transition-transform duration-base ease-out relative grid min-h-72 w-full rounded-xl sm:min-h-80 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
-          <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [backface-visibility:hidden]"
+      <button type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full min-w-0 [perspective:1200px] text-left">
+        <div className={`transition-transform duration-base ease-out relative grid min-h-[min(18rem,40svh)] w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl sm:min-h-80 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
+          <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <span className="label" style={{ color: S.primary }}>{t("review.question")}</span>
             <p className="text-xl sm:text-2xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
             <span className="text-xs" style={{ color: S.muted }}>{t("review.flipHint")}</span>
           </div>
-          <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [backface-visibility:hidden] [transform:rotateY(180deg)]"
+          <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="label" style={{ color: S.primary }}>{t("review.answer")}</span>
             <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}>{card.answer}</p>
@@ -533,8 +613,18 @@ export function ReviewSession({
           button into "Hard 1", and the shortcut they document belongs in
           aria-keyshortcuts, which announces it without spelling it into the
           name. Drawn only where there is a keyboard, by `key-hint`. Same as
-          the pack screen's ratings. */}
-      <div className="mt-6">
+          the pack screen's ratings.
+
+          Sticky on a phone, pinned above the bottom nav: that bar is h-14,
+          0.5rem of padding and a 1px border over the safe-area inset, drawn
+          over the bottom of the screen — where Show answer and then the three
+          ratings sat on a 375x667 phone, so every card was a tap and a scroll.
+          From md up there is no bar and the row sits where it always did. The
+          page's background, so the card's text does not show through; the
+          negative margin takes it to the page's edges. */}
+      <div ref={ratingRow}
+        className="mt-6 max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))] max-md:z-10 max-md:-mx-4 max-md:px-4 max-md:py-3"
+        style={{ background: S.bg }}>
         {flipped ? (
           <div className="flex gap-3">
             <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">

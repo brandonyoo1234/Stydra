@@ -124,8 +124,13 @@ test("nothing on the summary offers to fetch the queue again", () => {
   // were done. A slot could be handed one; a boolean cannot.
   assert.match(REVIEW, /queueIncomplete\?: boolean;/,
     "the incomplete-queue fact is no longer a value the page renders");
+  //
+  // The one click handler the summary may carry is "Back to dashboard"'s
+  // `leave`, which waits for the last ratings to land and then leaves — it
+  // navigates away, it fetches nothing (tests/review-screen.test.ts).
+  const summary = FINISHED.replace('<a href="/dashboard" onClick={leave}', '<a href="/dashboard"');
   for (const control of ["onRetry", "onClick", "LoadFailed"]) {
-    assert.ok(!FINISHED.includes(control), `the summary draws a ${control} over the panel it is qualifying`);
+    assert.ok(!summary.includes(control), `the summary draws a ${control} over the panel it is qualifying`);
   }
 });
 

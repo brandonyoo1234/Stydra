@@ -1,6 +1,6 @@
 import { dayKey } from "@/lib/dates";
 import { coerceStoredCards } from "@/lib/pack-shape";
-import type { Ease } from "@/lib/spaced-repetition";
+import { gradeCard, type Ease } from "@/lib/spaced-repetition";
 
 /**
  * How many never-seen cards one daily review will introduce.
@@ -63,7 +63,31 @@ export type QueuedCard = {
   answer: string;
   reviewCount: number;
   isNew: boolean;
+  /**
+   * The row's `next_review` when the queue was built, or null for a card with
+   * no row. `gradeQueuedCard` hands it to `gradeCard` as `currentDue`, which is
+   * what holds a success on a card that is not due yet — /weak-spots deals
+   * exactly those. Optional only so a hand-written card (the dev preview on
+   * /review) need not spell it; absent reads as null, which is what every
+   * screen did before it was carried.
+   */
+  nextReview?: string | null;
 };
+
+/**
+ * Grade a card from a review session: `gradeCard` with the card's own due date.
+ *
+ * The pack screen always passed `currentDue`; the session did not, and the
+ * session is what runs /weak-spots, whose cards were last rated Hard and are
+ * usually due tomorrow. Without the date an Easy ten minutes after a Hard
+ * climbed a rung and went three days out — the re-read the third rule in
+ * `gradeCard` exists to hold. For /review nothing changes: its due cards are
+ * due today or earlier and its new cards have no date, and `gradeCard` only
+ * holds a date later than today.
+ */
+export function gradeQueuedCard(card: QueuedCard, ease: Ease, now: Date, examDate: string | null) {
+  return gradeCard(ease, card.reviewCount, now, examDate, card.nextReview ?? null);
+}
 
 /**
  * Is a card due on `today`, a local YYYY-MM-DD key?
@@ -94,7 +118,7 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 }
 
 /** The columns a duplicate is decided on. Both optional: each screen selects
- *  the ones its own question needs, and none of them selects all four. */
+ *  the ones its own question needs, and most select only some of them. */
 type ProgressColumns = { review_count?: number | null; next_review?: string | null };
 
 /**
@@ -151,7 +175,17 @@ export function compareProgressRows<T extends ProgressColumns>(a: T, b: T): numb
   if (bySoonest !== 0) return bySoonest;
   const byLeastProgress = ascending(claimedProgress(a), claimedProgress(b), false);
   if (byLeastProgress !== 0) return byLeastProgress;
-  return ascending(JSON.stringify(a), JSON.stringify(b), true);
+  return ascending(rowText(a), rowText(b), true);
+}
+
+/**
+ * A row's contents as one string, for the last tiebreak. `JSON.stringify`
+ * writes NaN and null alike, so two rows differing only there tied and the
+ * read order picked between them; the replacer spells the number out.
+ */
+function rowText(row: ProgressColumns): string {
+  return JSON.stringify(row, (_key, v: unknown) =>
+    typeof v === "number" && !Number.isFinite(v) ? `#${String(v)}` : v);
 }
 
 /**
@@ -279,6 +313,7 @@ function cardsForRows(
       answer: card.answer,
       reviewCount: row.review_count ?? 0,
       isNew: false,
+      nextReview: dayKey(row.next_review) || null,
     });
   }
   const ordered = new Map<number, QueuedCard[]>();
@@ -524,6 +559,7 @@ export function buildReviewQueue(
           answer: card.answer,
           reviewCount: 0,
           isNew: true,
+          nextReview: null,
         });
       });
     }

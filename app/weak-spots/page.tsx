@@ -24,10 +24,14 @@ type Pack = { id: number; title: string; flashcards: Flashcard[] };
 // once per weak card, and it buys `ratedCardsByPack` deciding what a weak card
 // is for this screen and for the dashboard button that opens it. The narrowing
 // stays on the server: no reason to fetch every rating to throw two thirds away.
+// `next_review` rides along into the queue so the session grades with it: these
+// cards were rated hard and are usually due tomorrow, and an Easy on one now is
+// the early success `gradeCard` holds rather than climbs (see `gradeQueuedCard`).
 type CardProgress = {
   pack_id: number;
   card_index: number;
   review_count: number;
+  next_review: string | null;
   ease: Ease | null;
 };
 
@@ -79,7 +83,7 @@ export default function WeakSpotsPage() {
         readStudyPacks(supabase, userData.user.id),
         fetchAllRows<CardProgress>(() =>
           supabase.from("card_progress")
-            .select("pack_id, card_index, review_count, ease")
+            .select("pack_id, card_index, review_count, next_review, ease")
             .eq("user_id", userData.user.id)
             .eq("ease", "hard"), "id",
         ),
