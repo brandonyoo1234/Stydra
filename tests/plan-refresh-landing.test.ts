@@ -38,7 +38,7 @@ import {
   tabReturn,
 } from "./plan-refresh-stub";
 import { MARK_TTL_MS, markUpgradeStarted, upgradeStartedAt } from "../lib/plan-refresh";
-import { usePlanRefresh } from "../lib/use-plan-refresh";
+import { markArrivedFromCheckout, usePlanRefresh } from "../lib/use-plan-refresh";
 
 before(installPlanStub);
 after(removePlanStub);
@@ -48,8 +48,10 @@ const CHECKOUT = "https://stydra.lemonsqueezy.com/checkout/buy/abc?checkout[cust
 /** A screen that holds its plan in state, starting at `initial`, the way the pages do. */
 function screen(initial: string | null) {
   const told: string[] = [];
+  let own: (plan: string) => void = () => {};
   const host = hookHost((p: { userId: string | null }) => {
     const [plan, setPlan] = useState<string | null>(initial);
+    own = setPlan;
     usePlanRefresh(p.userId, plan, (next) => {
       told.push(next);
       setPlan(next);
@@ -61,6 +63,11 @@ function screen(initial: string | null) {
     told,
     /** What the screen shows now, after any state the hook set. */
     shows: () => host.flush(),
+    /** The screen's own read of the plan, not the hook's: settings and profile make one. */
+    learns: (plan: string) => {
+      own(plan);
+      host.flush();
+    },
     unmount: () => host.unmount(),
   };
 }
@@ -238,6 +245,73 @@ test("a mark written by a buy button that is not a link records the plan the ope
   db.plan = "max";
   await advance(t, 2_000);
   assert.equal(page.shows(), "max");
+  assert.equal(upgradeStartedAt(), null);
+  page.unmount();
+});
+
+test("Pro → Max in a webview: the /?upgraded=1 arrival after a long checkout keeps the Pro the press recorded", async (t) => {
+  mockClock(t);
+  freshTab("pro");
+  // In an in-app browser the buy link is a same-tab anchor, so the press, the
+  // checkout and Lemon Squeezy's confirmation button all happen in this tab.
+  const wrapper = screen("free");
+  const page = screen("pro");
+  await settle();
+  press(CHECKOUT);
+  wrapper.unmount();
+  page.unmount();
+
+  // Three minutes at the checkout: longer than any slack between a press and
+  // its own re-mark.
+  await advance(t, 180_000, 60_000);
+
+  // Back at /?upgraded=1. Home writes the arrival mark before the hook looks;
+  // the root layout's wrapper starts at "free" before its read, and home is
+  // handed "free" on an arrival.
+  markArrivedFromCheckout();
+  const shell = screen("free");
+  const home = screen("free");
+  await advance(t, 0);
+  assert.notEqual(upgradeStartedAt(), null, "the Pro the student already had was taken for the Max they bought");
+  assert.equal(home.shows(), "pro");
+
+  db.plan = "max";
+  await advance(t, 30_000);
+  assert.equal(home.shows(), "max", "the Max bought in the webview never reached the screen");
+  assert.equal(shell.shows(), "max");
+  assert.equal(upgradeStartedAt(), null);
+  shell.unmount();
+  home.unmount();
+});
+
+test("a plan recorded for an earlier checkout is not the plan a later one left with", async (t) => {
+  mockClock(t);
+  freshTab("free");
+  // On Free, a buy link opens the checkout in a new tab; this screen stays
+  // mounted, waits out its schedule on Free, and the checkout is abandoned.
+  // The mark and the Free it recorded stand for the rest of the hour.
+  const page = screen("free");
+  await settle();
+  press(CHECKOUT);
+  await advance(t, 60_000);
+  assert.notEqual(upgradeStartedAt(), null);
+
+  // Pro is bought on another device, and this screen learns it from its own
+  // read of the profile, the way settings and profile do.
+  db.plan = "pro";
+  page.learns("pro");
+  await advance(t, 4 * 60_000, 60_000);
+
+  // Then CheckoutLink's button form, which writes a new mark itself and has no
+  // anchor for the press listener to see. Back on the tab:
+  markUpgradeStarted();
+  tabReturn();
+  await advance(t, 0);
+  assert.notEqual(upgradeStartedAt(), null, "the Pro was measured against the abandoned checkout's Free");
+
+  db.plan = "max";
+  await advance(t, 30_000);
+  assert.equal(page.shows(), "max", "the Max never reached the screen");
   assert.equal(upgradeStartedAt(), null);
   page.unmount();
 });

@@ -27,8 +27,8 @@ import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
-import { usePlanRefresh } from "@/lib/use-plan-refresh";
-import { arrivedFromCheckout, markUpgradeStarted, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
+import { markArrivedFromCheckout, usePlanRefresh } from "@/lib/use-plan-refresh";
+import { arrivedFromCheckout, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
 /**
@@ -119,7 +119,7 @@ export default function SignedInHome({
   // on a buy button would have. That is the whole wait; there is no loop here.
   useEffect(() => {
     if (!fromCheckout) return;
-    markUpgradeStarted();
+    markArrivedFromCheckout();
     try {
       const once = urlWithoutUpgradedParam(window.location.href);
       if (once) window.history.replaceState(window.history.state, "", once);

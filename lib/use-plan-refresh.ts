@@ -69,6 +69,31 @@ function recordLeftWith(plan: string, now: number = Date.now()): void {
   }
 }
 
+/**
+ * Mark a return from a finished checkout: Lemon Squeezy's confirmation button,
+ * `/?upgraded=1`. Never throws.
+ *
+ * The arrival writes a fresh mark, so the hour it waits for the webhook starts
+ * now rather than at a press that may be most of an hour old. What it must not
+ * do is lose the plan that press recorded. In an in-app browser the buy link is
+ * a same-tab anchor, so the press, the checkout and the arrival are one trip in
+ * one tab, and the record belongs to it; but any checkout slower than
+ * `RECORD_SLACK_MS` leaves that record older than the new mark allows, it is
+ * dropped, and the mount check re-records whatever the screens start at — the
+ * wrapper's "free", home's "free" on an arrival. A Pro student buying Max then
+ * had their first "pro" taken for the purchase and never saw the Max.
+ *
+ * So the record standing for the mark this arrival ends is carried onto the
+ * new one, re-stamped. With no standing mark (the checkout opened in a new
+ * tab, whose storage starts empty) there is nothing to carry, and the mount
+ * check records the open screen's plan as before.
+ */
+export function markArrivedFromCheckout(now: number = Date.now()): void {
+  const plan = leftWith(now);
+  markUpgradeStarted(now);
+  if (plan !== null) recordLeftWith(plan, now);
+}
+
 /** Forget the record. Never throws. */
 function clearLeftWith(): void {
   try {
@@ -189,8 +214,8 @@ export function usePlanRefresh(
 
     function onVisible(): void {
       if (document.visibilityState !== "visible") return;
-      // A mark nobody recorded a plan for (/?upgraded=1 writes one on arrival,
-      // and the buy button that is not a link writes one on its way out) gets
+      // A mark nobody recorded a plan for (/?upgraded=1 in a tab the checkout
+      // opened, and the buy button that is not a link on its way out) gets
       // the plan this screen knows now, which is the best there is.
       if (upgradeStartedAt() !== null && leftWith() === null) recordLeftWith(planRef.current ?? "free");
       // Once per mark, per instance — and every instance gets its turn.

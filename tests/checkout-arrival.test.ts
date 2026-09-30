@@ -108,7 +108,7 @@ test("the arrival writes the mark the hook starts its schedule from", () => {
 test("home writes the mark before the hook's mount check, and waits with no loop of its own", () => {
   // Effects run in the order they are declared. The same effect after the
   // hook would write the mark a moment after the hook had looked for it.
-  const effect = HOME.indexOf("markUpgradeStarted()");
+  const effect = HOME.indexOf("markArrivedFromCheckout()");
   const hook = HOME.indexOf("usePlanRefresh(");
   assert.ok(effect > 0, "home no longer writes the mark on arrival");
   assert.ok(hook > effect, "the mark is written after usePlanRefresh has already looked for one");
