@@ -24,7 +24,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { START, flipCard, rateCard, sessionProgress, type SessionState } from "../lib/review-session";
+import {
+  START, flipCard, onSecondLook, rateCard, retired, sessionCounter, sessionProgress, sessionStep,
+  type SessionState,
+} from "../lib/review-session";
+import type { Ease } from "../lib/spaced-repetition";
 import { ratingKey } from "../lib/keyboard";
 import { blockEnd, tag, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -130,23 +134,29 @@ test("a finished session has no card left to turn over", () => {
 });
 
 test("a session opens on the first card, face down and nothing rated", () => {
-  assert.deepEqual(START, { current: 0, flipped: false, finished: false, rated: 0, easy: 0, hard: 0 });
+  assert.deepEqual(START, {
+    current: 0, flipped: false, finished: false, rated: 0, easy: 0, hard: 0,
+    again: [], lap: false, looks: 0,
+  });
 });
 
 // ── the two numbers under the card ────────────────────────────────────
 
 /**
  * Every state a session passes through, in order, from the first card face
- * down to the summary. Ratings alternate so `easy` and `rated` diverge.
+ * down to the summary. Ratings alternate so `easy` and `rated` diverge — and
+ * so every other card is a Hard, which takes the walk through the second-look
+ * lap on its way to the end (answered Hard again there, which must not matter).
  */
 function walk(total: number): SessionState[] {
   const states: SessionState[] = [START];
   let s = START;
-  for (let i = 0; i < total; i++) {
+  for (let i = 0; !s.finished; i++) {
+    assert.ok(i < total * 2, `a session of ${total} is still going after ${i} ratings`);
     s = flipCard(s);
     states.push(s);
     const next = rateCard(s, i % 2 === 0 ? "easy" : "hard", total);
-    assert.ok(next, `card ${i} of ${total} refused a rating`);
+    assert.ok(next, `rating ${i} of ${total} was refused`);
     s = next;
     states.push(s);
   }
@@ -162,18 +172,30 @@ test("the two numbers under the card always add up to the session", () => {
 
   let mid = 0;
   let ended = 0;
+  let laps = 0;
   for (const total of totals) {
+    let bar = -1;
     for (const state of walk(total)) {
       const { done, left, percent } = sessionProgress(state, total);
-      assert.equal(done + left, total, `${JSON.stringify(state)} of ${total}`);
+      const at = `${JSON.stringify(state)} of ${total}`;
+      // What is left is the rest of the pass and the second looks owed: the
+      // session is the pass plus one more step for every Hard in it.
+      const owed = state.again.length - state.looks;
+      assert.equal(left, total - state.rated + owed, at);
+      assert.equal(done + state.looks + left, total + state.again.length, at);
       // The line under the card and the panel at the end are the same count.
-      assert.equal(done, state.rated, `${JSON.stringify(state)} of ${total}`);
-      assert.equal(percent, (done / total) * 100);
+      assert.equal(done, state.rated, at);
+      assert.equal(percent, ((done + state.looks) / (total + state.again.length)) * 100, at);
+      // A Hard adds a step; it must not take the bar back.
+      assert.ok(percent >= bar, `the bar went back from ${bar} to ${percent}: ${at}`);
+      bar = percent;
+      if (state.lap && !state.finished) laps++;
       if (state.finished) ended++;
       else mid++;
     }
   }
   assert.ok(mid > 0 && ended > 0, `${mid} mid-session, ${ended} finished`);
+  assert.ok(laps > 0, "none of these walks reached a second look");
 });
 
 test("the card on screen has not been done yet", () => {
@@ -430,9 +452,147 @@ test("the daily review does not wait for the network before moving on", () => {
 });
 
 test("the press that lands inside the same batch is turned away too", () => {
-  assert.match(RATE, /if \(!next \|\| ratedAt\.current === current\) return;/);
-  assert.match(RATE, /ratedAt\.current = current;/);
+  // Keyed on the step, not the card's index: see the second look, below.
+  assert.match(RATE, /if \(!next \|\| ratedAt\.current === step\) return;/);
+  assert.match(RATE, /ratedAt\.current = step;/);
   assert.match(REVIEW, /const ratedAt = useRef\(-1\);/);
+  assert.match(REVIEW, /const step = sessionStep\(session\);/);
+});
+
+// ── the second look ───────────────────────────────────────────────────
+//
+// A card rated Forgot on /review or in the mistake journal used to leave with
+// the rest: the last rating set `finished`, the summary celebrated, and the
+// card was gone until tomorrow. The pack's study screen had been dealing such
+// a card once more since w34 (tests/study-deck-second-look.test.ts), so the
+// two study surfaces disagreed about what a miss is worth.
+
+/** Flip and rate, in order; the queue index each rating was given to. */
+function play(eases: readonly Ease[], total: number): { end: SessionState; dealt: number[]; second: boolean[] } {
+  let s = START;
+  const dealt: number[] = [];
+  const second: boolean[] = [];
+  for (const ease of eases) {
+    dealt.push(s.current);
+    second.push(onSecondLook(s));
+    const next = rateCard(flipCard(s), ease, total);
+    assert.ok(next, `rating ${dealt.length} (${ease}) was refused`);
+    s = next;
+  }
+  return { end: s, dealt, second };
+}
+
+test("a card rated Forgot comes back once before the summary", () => {
+  const pass = play(["hard", "easy", "hard"], 3);
+  // This is the defect: `finished` was true here, with two misses unseen.
+  assert.equal(pass.end.finished, false, "the session ended on the last card of the pass");
+  assert.equal(onSecondLook(pass.end), true);
+  assert.equal(pass.end.current, 0, "the first miss is the first second look");
+  assert.equal(pass.end.flipped, false, "it arrives face down");
+
+  const all = play(["hard", "easy", "hard", "easy", "easy"], 3);
+  assert.deepEqual(all.dealt, [0, 1, 2, 0, 2], "the misses, in queue order, after the pass");
+  assert.deepEqual(all.second, [false, false, false, true, true]);
+  assert.equal(all.end.finished, true);
+  assert.equal(onSecondLook(all.end), false, "the summary is not a second look");
+});
+
+test("a session with nothing rated Forgot ends where it always did", () => {
+  const { end, dealt } = play(["easy", "medium", "easy"], 3);
+  assert.equal(end.finished, true);
+  assert.deepEqual(dealt, [0, 1, 2]);
+  assert.equal(end.current, 2);
+});
+
+test("Forgot on the second look does not deal the card a third time", () => {
+  const { end, dealt } = play(["hard", "easy", "hard", "hard", "hard"], 3);
+  assert.deepEqual(dealt, [0, 1, 2, 0, 2]);
+  assert.equal(end.finished, true);
+  assert.equal(rateCard({ ...end, flipped: true }, "hard", 3), null, "and nothing is left to rate");
+  // The one-card session, where the lap is the same index straight away.
+  const one = play(["hard", "hard"], 1);
+  assert.deepEqual(one.dealt, [0, 0]);
+  assert.equal(one.end.finished, true);
+});
+
+test("the summary's numbers are the first pass, whatever the second look said", () => {
+  const pass = play(["hard", "easy", "hard"], 3).end;
+  for (const looks of [["easy", "easy"], ["hard", "hard"], ["medium", "easy"]] as const) {
+    const { end } = play(["hard", "easy", "hard", ...looks], 3);
+    assert.equal(end.rated, 3, `${looks}`);
+    assert.equal(end.easy, 1, `${looks}`);
+    assert.equal(end.hard, 2, `${looks}`);
+    // The mistake journal's "retired" — an Easy on a second look writes
+    // nothing, so the card is still on the list and must not be counted off it.
+    assert.equal(retired(end), retired(pass), `${looks}`);
+    assert.equal(retired(end), 1, `${looks}`);
+  }
+});
+
+test("a second look still needs an answer on screen before it takes a rating", () => {
+  const lap = play(["hard", "hard"], 2).end;
+  assert.equal(onSecondLook(lap), true);
+  assert.equal(rateCard(lap, "easy", 2), null, "face down");
+  const first = rateCard(flipCard(lap), "easy", 2);
+  assert.ok(first);
+  assert.equal(first.current, 1);
+  // The double press: the same rating again, against the state the first made.
+  assert.equal(rateCard(first, "easy", 2), null);
+});
+
+test("every rating of a session is its own step, the same card's second one included", () => {
+  // The component's in-batch guard is keyed on this. Keyed on the card's index
+  // it refused the second look of a one-card session outright — index 0 both
+  // times — and the student was left on a card no button would answer.
+  for (const total of [1, 2, 3, 20]) {
+    const steps = walk(total).filter((s) => s.flipped).map(sessionStep);
+    assert.equal(new Set(steps).size, steps.length, `${total}: ${steps}`);
+  }
+  const one = play(["hard"], 1).end;
+  assert.equal(one.current, 0);
+  assert.notEqual(sessionStep(one), sessionStep(START));
+});
+
+test("a Forgot is still to do, and the bar says so", () => {
+  // Three cards, the first one missed: after its rating two of the pass are
+  // left and so is the look it now owes.
+  const s = play(["hard"], 3).end;
+  assert.deepEqual(sessionProgress(s, 3), { done: 1, left: 3, percent: 25 });
+  // On the lap: the pass is done, one look is owed, and the bar is not full.
+  const lap = play(["hard", "easy", "easy"], 3).end;
+  assert.deepEqual(sessionProgress(lap, 3), { done: 3, left: 1, percent: 75 });
+  assert.deepEqual(sessionProgress(play(["hard", "easy", "easy", "hard"], 3).end, 3), { done: 3, left: 0, percent: 100 });
+});
+
+test("the count beside the title is the second looks during the lap, not a place in a pass gone by", () => {
+  assert.deepEqual(sessionCounter(START, 8), { at: 1, of: 8 });
+  assert.deepEqual(sessionCounter(play(["easy", "hard"], 8).end, 8), { at: 3, of: 8 });
+  const lap = play(["hard", "easy", "hard"], 3).end;
+  assert.deepEqual(sessionCounter(lap, 3), { at: 1, of: 2 });
+  assert.deepEqual(sessionCounter(play(["hard", "easy", "hard", "easy"], 3).end, 3), { at: 2, of: 2 });
+});
+
+test("a second look writes nothing: not the card, not the day, not today's count", () => {
+  // Its ease would overwrite the Forgot and take the card out of the mistake
+  // journal seconds after the miss; its date would not move under the
+  // early-review rule anyway. The card moves first, as on any rating.
+  const stop = RATE.indexOf("if (secondLook) return;");
+  assert.ok(stop > 0, "rate() has no early return for a second look");
+  assert.ok(RATE.indexOf("setSession(next);") < stop, "the card has to move before the return");
+  assert.ok(RATE.indexOf("if (next.finished) setConfetti(true);") < stop, "the last second look ends the session");
+  for (const write of ["incrementReviewedToday(", "logStudySession(supabase", "markFirstSessionDone(", "gradeQueuedCard(", "saveCardRating(supabase", "setLanded("]) {
+    const at = RATE.indexOf(write);
+    assert.ok(at > stop, `${write} runs before the second-look return`);
+  }
+  assert.match(REVIEW, /const secondLook = onSecondLook\(session\);/);
+});
+
+test("the card on a second look says so, in the words the pack screen uses", () => {
+  const code = withoutComments(MIDSESSION);
+  assert.match(code, /\{secondLook \? \(\s*<span[^>]*>\s*\{t\("pack\.secondLook"\)\}\s*<\/span>\s*\) : card\.isNew && \(/);
+  assert.match(code, /\{counter\.at\} \/ \{counter\.of\}/);
+  assert.match(REVIEW, /const counter = sessionCounter\(session, total\);/);
+  assert.doesNotMatch(code, /\{current \+ 1\} \/ \{total\}/);
 });
 
 test("a rating that never saved is recorded rather than shrugged off", () => {

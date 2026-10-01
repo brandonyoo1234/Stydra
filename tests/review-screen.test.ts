@@ -87,7 +87,7 @@ test("a long unbroken string cannot widen the card", () => {
 });
 
 test("the counter never wraps mid-number", () => {
-  const counter = /<span[^>]*>\{current \+ 1\} \/ \{total\}<\/span>/.exec(CODE);
+  const counter = /<span[^>]*>\{counter\.at\} \/ \{counter\.of\}<\/span>/.exec(CODE);
   assert.ok(counter, "the counter moved");
   assert.match(counter[0], /whitespace-nowrap/);
   assert.match(counter[0], /\btnum\b|tabular-nums/);

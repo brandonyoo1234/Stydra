@@ -24,7 +24,7 @@ import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, flipCard, rateCard, sessionProgress, type SessionState } from "@/lib/review-session";
+import { START, flipCard, onSecondLook, rateCard, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 import { Icon, type IconName } from "@/components/Icon";
 
@@ -181,11 +181,12 @@ export function ReviewSession({
   const dayKnown = raised.dayRecorded || raised.dayMissed;
   const dayRecorded = raised.dayRecorded;
 
-  // The card whose rating is already on its way. Turning the card back over is
+  // The step whose rating is already on its way. Turning the card back over is
   // the real guard against a second press — `rateCard` won't rate a face-down
   // card — and React flushes a keydown before delivering the next one, so this
   // is the belt to that pair of braces: two presses inside a single batch see
-  // the same `session`, but they cannot both get past this.
+  // the same `session`, but they cannot both get past this. A step, not the
+  // card's index: a second look deals an index twice (`sessionStep`).
   const ratedAt = useRef(-1);
 
   /**
@@ -222,6 +223,10 @@ export function ReviewSession({
   const card = cards[current];
   // The card on screen is still to do — see `sessionProgress`.
   const { left, percent } = sessionProgress(session, total);
+  // A card rated Forgot, back once before the summary. See lib/review-session.ts.
+  const secondLook = onSecondLook(session);
+  const step = sessionStep(session);
+  const counter = sessionCounter(session, total);
 
   // The summary replaces the three rating buttons, and the last of those is
   // what the student just pressed — so focus was destroyed with it and landed
@@ -237,14 +242,23 @@ export function ReviewSession({
       // this card's rating is already in flight. Either way the press is the
       // tail of a double-tap, and honouring it would write the card twice and
       // step straight over the one after it.
-      if (!next || ratedAt.current === current) return;
-      ratedAt.current = current;
+      if (!next || ratedAt.current === step) return;
+      ratedAt.current = step;
 
       // The card moves now; the write follows it. Awaiting the write here is
       // what used to hold a rated card on screen for the length of a slow
       // round trip, with its answer still showing and its buttons still live.
       setSession(next);
       if (next.finished) setConfetti(true);
+
+      // A second look moves the card and nothing else. Its first rating, a
+      // moment ago, already wrote the schedule, the day and the count; under
+      // the early-review rule this one would move neither the date nor the
+      // rung, and writing its ease would turn the Forgot into a Got it — which
+      // takes the card out of the mistake journal (`.eq("ease", "hard")`)
+      // seconds after the miss that put it there. So no write, no `landed`
+      // row, nothing added to today's count.
+      if (secondLook) return;
 
       // Everything from here is persistence, and the dev-only `?mock` preview
       // has no account to persist to. Moving through the cards is not something
@@ -313,7 +327,7 @@ export function ReviewSession({
         }
       }, failed);
     },
-    [userId, card, session, current, total, raise, examDates]
+    [userId, card, session, current, step, secondLook, total, raise, examDates]
   );
 
   // Showing the answer swaps Show answer for the three ratings. The row is
@@ -562,7 +576,16 @@ export function ReviewSession({
               {/* Said out loud, because otherwise the three rating buttons ask
                   how well you remembered something nobody has shown you yet,
                   and getting it wrong looks like your own failure. */}
-              {card.isNew && (
+              {/* In its place on a second look, never beside it: the card was
+                  new a minute ago and has been answered since, and one pill is
+                  what this line was measured with on a 320 px phone. The red
+                  the pack screen gives the same words. */}
+              {secondLook ? (
+                <span className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                  style={{ background: "color-mix(in srgb, #F87171 12%, transparent)", border: "1px solid #F87171", color: "#F87171" }}>
+                  {t("pack.secondLook")}
+                </span>
+              ) : card.isNew && (
                 <span className="rounded-full px-2 py-0.5 text-[11px] font-medium"
                   style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                   {t("review.newCard")}
@@ -570,7 +593,7 @@ export function ReviewSession({
               )}
             </p>
           </div>
-          <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{current + 1} / {total}</span>
+          <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{counter.at} / {counter.of}</span>
         </div>
         <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
           <div className="h-1.5 rounded-full"

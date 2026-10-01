@@ -14,6 +14,17 @@
  * `flipped` itself the guard: a rating is only accepted while an answer is on
  * screen, and rating turns the card back over. That is `rateCard` returning
  * `null` below — not an error, just a press with nothing to apply it to.
+ *
+ * The second look lives here too. A card rated Forgot used to leave with the
+ * rest: the last rating ended the session, the summary celebrated, and the one
+ * card the student had just said they did not know was gone until tomorrow.
+ * The pack's study screen deals such a card once more before its summary
+ * (lib/study-deck.ts); this is the same lap for the daily review and the
+ * mistake journal, which share this state. After the last card of the pass,
+ * each card rated Hard comes back once, in queue order, and a Hard on that
+ * second look does not bring it back a third time. The tallies below are the
+ * first pass and stay that way — a second look is the student checking
+ * themselves, and nothing about it is counted, scheduled or written.
  */
 
 import type { Ease } from "@/lib/spaced-repetition";
@@ -30,6 +41,15 @@ export type SessionState = {
   easy: number;
   /** How many were "hard" again — the ones still in the mistake journal. */
   hard: number;
+  /**
+   * Queue indexes rated Hard on the first pass, in the order they were dealt:
+   * the cards the second-look lap shows again.
+   */
+  again: readonly number[];
+  /** Has the first pass ended and the lap begun? Then `current` is one of `again`. */
+  lap: boolean;
+  /** Second looks taken so far. `again[looks]` is the one on screen during the lap. */
+  looks: number;
 };
 
 export const START: SessionState = {
@@ -39,6 +59,9 @@ export const START: SessionState = {
   rated: 0,
   easy: 0,
   hard: 0,
+  again: [],
+  lap: false,
+  looks: 0,
 };
 
 /** Turn the card over. A finished session has no card to turn. */
@@ -51,21 +74,69 @@ export function flipCard(s: SessionState): SessionState {
  * Apply a rating, or return `null` if there is nothing to rate — the answer
  * isn't showing (so this is the second half of a double-press), the session is
  * already over, or the queue is empty.
+ *
+ * On the first pass a rating is counted and a Hard is remembered. The rating
+ * of the last card either ends the session or, when anything was rated Hard,
+ * starts the lap on the first of those. During the lap a rating only moves on:
+ * `ease` is not read, which is what stops a second Hard from dealing the card
+ * a third time, and what keeps `rated`, `easy` and `hard` — the summary's
+ * numbers, and through `retired` the mistake journal's — the first pass's.
  */
 export function rateCard(s: SessionState, ease: Ease, total: number): SessionState | null {
   if (s.finished || !s.flipped) return null;
   // Covers the empty queue too: card 0 of 0 is already past the end.
   if (s.current >= total) return null;
 
+  if (s.lap) {
+    const looks = s.looks + 1;
+    const next = s.again[looks];
+    return next === undefined
+      ? { ...s, flipped: false, finished: true, looks }
+      : { ...s, flipped: false, current: next, looks };
+  }
+
+  const again = ease === "hard" ? [...s.again, s.current] : s.again;
   const last = s.current === total - 1;
+  const lap = last && again.length > 0;
   return {
-    current: last ? s.current : s.current + 1,
+    current: lap ? again[0] : last ? s.current : s.current + 1,
     flipped: false,
-    finished: last,
+    finished: last && !lap,
     rated: s.rated + 1,
     easy: s.easy + (ease === "easy" ? 1 : 0),
     hard: s.hard + (ease === "hard" ? 1 : 0),
+    again,
+    lap,
+    looks: 0,
   };
+}
+
+/** Is the card on screen a second look? The label above it, and no write under it. */
+export function onSecondLook(s: SessionState): boolean {
+  return s.lap && !s.finished;
+}
+
+/**
+ * How many ratings this session has taken, second looks included.
+ *
+ * The component keeps the step whose rating is already on its way, so two
+ * presses inside one batch cannot both be honoured. That used to be the card's
+ * index, which was unique while every card was dealt once. A second look deals
+ * an index again — in a one-card session the very next card is the same index —
+ * and a guard keyed on it would refuse the rating and leave the student on a
+ * card that cannot be answered.
+ */
+export function sessionStep(s: SessionState): number {
+  return s.rated + s.looks;
+}
+
+/**
+ * The "n / m" beside the title: the card's place in the pass, or during the
+ * lap its place among the second looks — "1 / 2" beside a Second look label,
+ * rather than a number from a pass that has already gone by once.
+ */
+export function sessionCounter(s: SessionState, total: number): { at: number; of: number } {
+  return onSecondLook(s) ? { at: s.looks + 1, of: s.again.length } : { at: s.current + 1, of: total };
 }
 
 /**
@@ -108,22 +179,33 @@ export function retired(s: SessionState): number {
  * read "0 übrig" with a card in front of them. Making the sentence true in its
  * shortest reading is the fix; the qualifier is gone from the other five.
  *
- * `done + left === total`, at every point in a session, and `done` is the same
- * number as `rated` — the summary screen's "reviewed" — which is what stops the
- * line under the card and the panel at the end from disagreeing.
+ * `done` is the same number as `rated` — the summary screen's "reviewed" —
+ * which is what stops the line under the card and the panel at the end from
+ * disagreeing. `left` is every card still to be put in front of the student:
+ * the rest of the pass and the second looks owed so far. So a Forgot does not
+ * bring `left` down — the card is coming back — and the bar counts those extra
+ * steps on both sides, `(rated + looks) / (total + again)`. It only ever moves
+ * forward (a Hard adds one to each half of a fraction below one) and it is
+ * full exactly when nothing is left, lap included.
  */
 export function sessionProgress(s: SessionState, total: number): {
   /** Cards rated and gone. */
   done: number;
-  /** Cards still to rate, counting the one on screen. */
+  /** Cards still to answer: the one on screen, the rest of the pass, the second looks owed. */
   left: number;
   /** 0–100. Full only when there is nothing left. */
   percent: number;
 } {
-  // `current` stops on the last card rather than stepping past it, so a
-  // finished session is the one state where position doesn't say how many are
-  // behind you. Clamped to the queue: a pack that lost cards while the session
-  // was open would otherwise count past its own end and render "-2 left".
-  const done = Math.min(s.finished ? total : s.current, total);
-  return { done, left: total - done, percent: total > 0 ? (done / total) * 100 : 0 };
+  // `current` stops on the last card rather than stepping past it, and during
+  // the lap it points back into the pass, so those are the two states where
+  // position doesn't say how many are behind you. Clamped to the queue: a pack
+  // that lost cards while the session was open would otherwise count past its
+  // own end and render "-2 left".
+  const done = Math.min(s.finished || s.lap ? total : s.current, total);
+  const owed = s.finished ? 0 : Math.max(s.again.length - s.looks, 0);
+  const left = total - done + owed;
+  // Every step the session has dealt or knows it will: the pass, and one more
+  // for each Hard so far.
+  const steps = total + s.again.length;
+  return { done, left, percent: steps > 0 ? ((steps - left) / steps) * 100 : 0 };
 }
