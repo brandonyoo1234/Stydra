@@ -15,7 +15,7 @@ import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline"
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
-import { speak as speakText, stopSpeaking, loadVoices, canResume, type SpeakOutcome } from "@/lib/speech";
+import { speak as speakText, stopSpeaking, loadVoices, canResume, speechPrecheck, type SpeakOutcome } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readProfile } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
@@ -54,6 +54,11 @@ const RECAP_QUOTA = PLAN_PODCAST_QUOTA.max;
  */
 type Pack = { id: number; title: string; created_at: string } & CountedPack;
 
+/** Whether this browser has a speech engine at all — the test `speak()` opens with. */
+function hasSpeechEngine(): boolean {
+  return typeof window !== "undefined" && !!window.speechSynthesis;
+}
+
 export default function PodcastPage() {
   const leaveSignal = useLeaveSignal();
   const { locale, t } = useI18n();
@@ -89,6 +94,35 @@ export default function PodcastPage() {
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
   const [script, setScript] = useState<string | null>(null);
   const [scriptTruncated, setScriptTruncated] = useState(false);
+  // The language the script on screen was written in, as a speech tag — null
+  // for a recap kept from before the store wrote one down, which is read in
+  // the interface language as it always was. Kept beside the script because ▶
+  // and ↩ start the narration again from here, long after the request or the
+  // store that knew the language has gone out of scope.
+  const [scriptLang, setScriptLang] = useState<string | null>(null);
+  // What this device can say, once it has been asked: whether there is a
+  // speech engine at all, and the voices it enumerated. Null until the answer
+  // is in, and nothing below treats null as a verdict.
+  //
+  // It used to be asked on mount and thrown away. The first use of the answer
+  // was inside `speak`, which runs after the recap has been written and
+  // counted — so a student whose phone has no voice for their language spent
+  // one of seven to be told it could not be read aloud, and a student on the
+  // wall was sold Max for a feature this device cannot play.
+  const [device, setDevice] = useState<{ engine: boolean; voices: SpeechSynthesisVoice[] } | null>(null);
+  const voiceBlock = device ? speechPrecheck(device.engine, device.voices, speechLang(locale)) : null;
+  // Said before there is a script, so not `podcast.noVoice`: that one ends
+  // "the script below is the full recap", and here nothing is below.
+  const voiceNote = voiceBlock === "no-voice" ? t("podcast.noVoiceHere")
+    : voiceBlock === "unsupported" ? t("podcast.noAudio")
+    : null;
+  /**
+   * The rows will not write a recap: the month is spent, or this device could
+   * not read one aloud. Either way the press would be refused before anything
+   * is requested, so the control says so instead of being pressed to find out.
+   * "Listen again" is not gated on this — see `listenAgain`.
+   */
+  const closed = spent || voiceBlock !== null;
   // The recaps this account has already been charged for, by pack — see
   // lib/podcast-store.ts. `script` above is the one on screen and is dropped
   // by a reload, by "Choose another pack" and by the next generate; this is
@@ -130,7 +164,12 @@ export default function PodcastPage() {
   // The script comes back in the student's language, so it has to be read by a
   // voice that speaks it. speak() returns why it couldn't rather than handing
   // Sinhala text to an English engine, which produces noise, not an accent.
-  async function speak(text: string) {
+  //
+  // `lang` is the language the script was written in, which is not always the
+  // one the interface is in now: a recap kept from last week is replayed under
+  // whatever the student has switched to since. Without one — a recap stored
+  // before the language was — it falls back to the interface's.
+  async function speak(text: string, lang?: string | null) {
     setProgress(0);
     setPlaybackStarted(false);
     // A fresh attempt, so the last one's verdict comes off: the transport is
@@ -149,7 +188,7 @@ export default function PodcastPage() {
     // the one exit where nobody is left to clear either flag.
     try {
       const outcome = await speakText(text, {
-        lang: speechLang(locale),
+        lang: lang || speechLang(locale),
         // Same reason as the request above it: the recap is spoken from after
         // an await, and a narration that starts once the student has left the
         // page has no Stop button anywhere on screen to end it.
@@ -185,11 +224,15 @@ export default function PodcastPage() {
     }
   }
 
-  // Warm up the voice list so the first play picks the good voice, and
-  // stop any narration when leaving the page.
+  // Ask the device what it can say — which also warms the voice list, so the
+  // first play picks the good voice — and stop any narration when leaving the
+  // page. The answer is kept this time: see `device`.
   useEffect(() => {
-    loadVoices();
-    return () => stopSpeaking();
+    let alive = true;
+    loadVoices().then((voices) => {
+      if (alive) setDevice({ engine: hasSpeechEngine(), voices });
+    });
+    return () => { alive = false; stopSpeaking(); };
   }, []);
 
   useEffect(() => {
@@ -307,6 +350,14 @@ export default function PodcastPage() {
     // A count that can't be answered is not a month with nothing used: it goes
     // to the server, which meters this route with the service role and has the
     // last word. See lib/usage-month.ts.
+    //
+    // The device is asked again for the same reason, and before the count is:
+    // the answer taken on mount can still be "not enumerated yet", and this
+    // press is the last moment at which finding out costs nothing. Started
+    // here and awaited below, so on the browsers that take their 1.2 seconds
+    // over it the two waits overlap instead of adding up.
+    const lang = speechLang(locale);
+    const asked = loadVoices();
     let used = podcastsUsed;
     if (userId) {
       const { used: fresh, error: usageError } = await countThisMonth(supabase, userId, "podcast");
@@ -328,6 +379,13 @@ export default function PodcastPage() {
       setError(t("errors.quotaPodcast", { quota: RECAP_QUOTA }));
       return;
     }
+    // No voice for this language, or no engine: nothing is requested, so
+    // nothing is counted against the month. The sentence is the one the picker
+    // draws from `device`, which this has just brought up to date — said once,
+    // by the screen, rather than a second time as an error.
+    const found = { engine: hasSpeechEngine(), voices: await asked };
+    setDevice(found);
+    if (speechPrecheck(found.engine, found.voices, lang)) return;
 
     setSelectedPack(pack);
     setGenerating(true);
@@ -371,12 +429,16 @@ export default function PodcastPage() {
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
       setScript(data.script);
+      // The language it was asked for in, taken before the request went out —
+      // not `locale` read again here, which is whatever the interface is by
+      // the time the answer lands.
+      setScriptLang(lang);
       // Written down the moment it exists, before anything is read aloud: this
       // request has been counted against the month, and until this line the
       // only copy of what it bought was the `setScript` above. Kept in state
       // from what the store hands back, so the picker offers it again in this
       // visit even on a browser that refused the write.
-      const kept = saveRecap(userId, pack.id, { script: data.script, truncated: data.truncated });
+      const kept = saveRecap(userId, pack.id, { script: data.script, truncated: data.truncated, lang });
       if (kept) setRecaps((prev) => ({ ...prev, [pack.id]: kept }));
       // Next to the player, never in `speak`. A script cut by the ceiling is
       // read aloud and then simply stops, with no sign-off — which sounds like
@@ -387,7 +449,7 @@ export default function PodcastPage() {
       // number we don't have is a number we still don't have. One more than
       // nothing is not one.
       setPodcastsUsed((prev) => (prev === null ? null : prev + 1));
-      speak(data.script);
+      speak(data.script, lang);
     } catch (err) {
       console.error("[podcast] script request failed:", err);
       setError(userMessage(err, t("common.error")));
@@ -413,7 +475,7 @@ export default function PodcastPage() {
       window.speechSynthesis.resume();
       setPlaying(true);
     } else if (script) {
-      speak(script);
+      speak(script, scriptLang);
     }
   }
   function pauseScript() {
@@ -432,6 +494,7 @@ export default function PodcastPage() {
     stopScript();
     setSelectedPack(null);
     setScript(null);
+    setScriptLang(null);
     setScriptTruncated(false);
     setProgress(0);
     setError(null);
@@ -444,7 +507,10 @@ export default function PodcastPage() {
    * what it does to get one: no usage count, no pack read, no request, and the
    * meter is not touched, because nothing was spent. It is also not gated on
    * `spent` — the month running out is a reason not to write another recap, not
-   * a reason to take away the seven already written.
+   * a reason to take away the seven already written. Nor on the device check
+   * above: that one is about the language the interface is in, and a kept
+   * recap is read in the language it was written in, which `speak` judges for
+   * itself.
    */
   function listenAgain(pack: Pack) {
     const kept = recaps[pack.id];
@@ -453,8 +519,9 @@ export default function PodcastPage() {
     setSelectedPack(pack);
     setScript(kept.script);
     setScriptTruncated(kept.truncated);
+    setScriptLang(kept.lang ?? null);
     setError(null);
-    speak(kept.script);
+    speak(kept.script, kept.lang);
   }
 
   /**
@@ -520,6 +587,7 @@ export default function PodcastPage() {
           userId={userId}
           email={email}
           description={t("podcast.wallDesc")}
+          note={voiceNote}
         />
       ) : (
         <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
@@ -546,6 +614,19 @@ export default function PodcastPage() {
                   style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
                   <p className="text-sm" style={{ color: "#F87171" }}>
                     {t("errors.quotaPodcast", { quota: RECAP_QUOTA })}
+                  </p>
+                </div>
+              )}
+
+              {/* Before the press rather than after it. Same box as the spent
+                  month, because it is the same kind of sentence: why the rows
+                  below will not write a recap. Not drawn over a spent month —
+                  one reason at a time, and that one is the nearer. */}
+              {voiceNote && !spent && (
+                <div className="rounded-lg p-4 mb-4"
+                  style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
+                  <p role="status" className="text-sm" style={{ color: "#F87171" }}>
+                    {voiceNote}
                   </p>
                 </div>
               )}
@@ -588,8 +669,8 @@ export default function PodcastPage() {
                           className="btn-glow px-4 py-2 text-sm">
                           {t("podcast.listenAgain")}
                         </button>
-                        <button onClick={() => !spent && generateScript(pack)}
-                          disabled={spent}
+                        <button onClick={() => !closed && generateScript(pack)}
+                          disabled={closed}
                           className="btn-ghost px-4 py-2 text-sm disabled:opacity-40 disabled:cursor-not-allowed">
                           {t("podcast.newRecap")}
                         </button>
@@ -598,11 +679,11 @@ export default function PodcastPage() {
                   );
                   return (
                     <button key={pack.id}
-                      onClick={() => !spent && generateScript(pack)}
-                      disabled={spent}
+                      onClick={() => !closed && generateScript(pack)}
+                      disabled={closed}
                       className="flex w-full items-center gap-3 py-4 text-left transition disabled:opacity-40 disabled:cursor-not-allowed"
                       style={{ borderColor: S.border }}
-                      onMouseEnter={(e) => { if (!spent) e.currentTarget.style.borderColor = S.primary; }}
+                      onMouseEnter={(e) => { if (!closed) e.currentTarget.style.borderColor = S.primary; }}
                       onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
                       {about}
                     </button>

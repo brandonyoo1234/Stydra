@@ -851,6 +851,9 @@ const zh: Dictionary = {
     // this device: replay it for nothing, or spend one of the month's on another.
     listenAgain: "再听一遍",
     newRecap: "生成新回顾",
+    // podcast-voice-precheck-lang — the same verdict as noVoice, said before a
+    // recap is written or Max is bought, when there is no script below yet.
+    noVoiceHere: "你的浏览器没有这门语言的语音，因此无法在这里朗读回顾。需要换用带有这种语音的浏览器或设备。",
   },
   notes: {
     myPacks: "我的学习包",

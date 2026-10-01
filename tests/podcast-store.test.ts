@@ -192,6 +192,37 @@ test("storage that refuses is the screen as it was: nothing restored, nothing th
   assert.deepEqual(readRecaps(USER, [PACK]), {});
 });
 
+test("a recap remembers the language it was written in", () => {
+  const kept = saveRecap(USER, PACK, { script: SCRIPT, lang: "ko-KR" }, 5);
+  assert.equal(kept?.lang, "ko-KR");
+  assert.equal(JSON.parse(storage.store.get(KEY)!).lang, "ko-KR");
+  assert.deepEqual(readRecaps(USER, [PACK])[PACK], { script: SCRIPT, truncated: false, savedAt: 5, lang: "ko-KR" });
+});
+
+test("a recap written before there was a language still reads, and has none", () => {
+  storage.store.set(KEY, JSON.stringify({ script: SCRIPT, truncated: true, savedAt: 5 }));
+  const got = readRecaps(USER, [PACK])[PACK];
+  assert.deepEqual(got, { script: SCRIPT, truncated: true, savedAt: 5 });
+  assert.equal("lang" in got, false);
+});
+
+test("a language that is not a short tag is dropped, and the recap is kept", () => {
+  for (const lang of ["k".repeat(500), "en-" + "x".repeat(500), "en" + "-ab".repeat(166), 7, null, { tag: "ko-KR" }, ["ko-KR"], "", "ko KR", "<script>", "ko-KR\n"]) {
+    storage.store.set(KEY, JSON.stringify({ script: SCRIPT, truncated: false, savedAt: 5, lang }));
+    const got = readRecaps(USER, [PACK])[PACK];
+    assert.equal(got?.script, SCRIPT, `the recap itself survives lang=${JSON.stringify(lang).slice(0, 20)}`);
+    assert.equal(got?.lang, undefined, JSON.stringify(lang).slice(0, 20));
+  }
+  // The shapes that are tags, as browsers and this app spell them.
+  for (const lang of ["ko-KR", "si_LK", "en", "zh-Hans-CN"]) {
+    storage.store.set(KEY, JSON.stringify({ script: SCRIPT, truncated: false, savedAt: 5, lang }));
+    assert.equal(readRecaps(USER, [PACK])[PACK]?.lang, lang);
+  }
+  // And it is not written down either.
+  saveRecap(USER, PACK, { script: SCRIPT, lang: "k".repeat(500) }, 6);
+  assert.deepEqual(Object.keys(JSON.parse(storage.store.get(KEY)!)).sort(), ["savedAt", "script", "truncated"]);
+});
+
 /* ------------------------------------------------------------ the screen */
 
 const PAGE = withoutComments(src("app/podcast/page.tsx"));
@@ -207,7 +238,7 @@ test("the request that is counted writes the recap down, for this account and th
   const body = fn("runGenerateScript");
   const shown = body.indexOf("setScript(data.script)");
   const saved = body.search(/saveRecap\(\s*userId\s*,\s*pack\.id\s*,/);
-  const spoken = body.indexOf("speak(data.script)");
+  const spoken = body.indexOf("speak(data.script, lang)");
   assert.notEqual(shown, -1);
   assert.notEqual(saved, -1, "a successful generate has to call saveRecap(userId, pack.id, …)");
   assert.ok(saved > body.indexOf("/api/podcast"), "saved from the response, not before the request");
@@ -262,7 +293,10 @@ test("Listen again opens the player from what is kept and cannot spend a recap",
   assert.match(body, new RegExp(`if\\s*\\(\\s*!${kept}\\s*\\)\\s*return`), "nothing kept, nothing done");
   assert.deepEqual(body.match(/setScript\([^)]*\)/g), [`setScript(${kept}.script)`]);
   assert.deepEqual(body.match(/setScriptTruncated\([^)]*\)/g), [`setScriptTruncated(${kept}.truncated)`]);
-  assert.deepEqual(body.match(/\bspeak\([^)]*\)/g), [`speak(${kept}.script)`]);
+  // In the language it was written in, which is not always the one the
+  // interface is in now.
+  assert.deepEqual(body.match(/\bspeak\([^)]*\)/g), [`speak(${kept}.script, ${kept}.lang)`]);
+  assert.deepEqual(body.match(/setScriptLang\([^)]*\)/g), [`setScriptLang(${kept}.lang ?? null)`]);
   assert.match(body, /setSelectedPack\(pack\)/);
   assert.ok(body.indexOf("stopScript()") !== -1 && body.indexOf("stopScript()") < body.indexOf("speak("), "the old narration is stopped before the kept one starts");
   for (const spend of ["fetch", "generateScript", "runGenerateScript", "countThisMonth", "setPodcastsUsed", "readPackNotes", "supabase", "/api/"]) {
@@ -274,12 +308,13 @@ test("Listen again opens the player from what is kept and cannot spend a recap",
   assert.notEqual(at, -1);
   const button = PAGE.slice(PAGE.lastIndexOf("<button", at), at);
   assert.match(button, /onClick=\{\(\) => listenAgain\(pack\)\}/);
-  assert.equal(/disabled|spent/.test(button), false, "replaying is not something the quota takes away");
+  assert.equal(/disabled|spent|closed/.test(button), false, "replaying is not something the quota takes away");
   const fresh = PAGE.indexOf('t("podcast.newRecap")');
   assert.notEqual(fresh, -1);
   const freshButton = PAGE.slice(PAGE.lastIndexOf("<button", fresh), fresh);
   assert.match(freshButton, /generateScript\(pack\)/);
-  assert.match(freshButton, /disabled=\{spent\}/);
+  assert.match(freshButton, /disabled=\{closed\}/);
+  assert.match(PAGE, /const closed = spent \|\| voiceBlock !== null;/);
 });
 
 test("going back to the picker keeps the recaps", () => {
@@ -298,4 +333,60 @@ test("both labels exist in every language and are not the English ones left behi
     }
     assert.notEqual(d.listenAgain, d.newRecap, locale);
   }
+});
+
+test("a recap is written down with the language it was asked for in, and replayed in it", () => {
+  const body = fn("runGenerateScript");
+  assert.match(body, /const lang = speechLang\(locale\);/);
+  assert.match(body, /saveRecap\(\s*userId\s*,\s*pack\.id\s*,\s*\{[^}]*\blang\b[^}]*\}\s*\)/);
+  assert.match(body, /setScriptLang\(lang\)/);
+  // ▶ and ↩ after a stop go through playScript, which has no pack to ask.
+  assert.match(fn("playScript"), /speak\(script, scriptLang\)/);
+  // And the page's own speak() prefers what it is handed.
+  assert.match(PAGE, /lang: lang \|\| speechLang\(locale\)/);
+});
+
+test("a device that cannot read the recap aloud is found out before the request that spends one", () => {
+  const body = fn("runGenerateScript");
+  const check = body.search(/if\s*\(\s*speechPrecheck\(found\.engine, found\.voices, lang\)\s*\)\s*return;/);
+  assert.notEqual(check, -1, "runGenerateScript returns when speechPrecheck names a reason");
+  assert.match(body, /const found = \{ engine: hasSpeechEngine\(\), voices: await asked \};/);
+  const asked = body.indexOf("const asked = loadVoices()");
+  assert.ok(asked !== -1 && asked < check);
+  for (const spend of ["/api/podcast", "readPackNotes", "setGenerating(true)"]) {
+    assert.ok(body.indexOf(spend) > check, `${spend} comes after the device check`);
+  }
+  // The mount-time answer is kept, not thrown away, and is what the picker
+  // and the wall are drawn from.
+  assert.match(PAGE, /loadVoices\(\)\.then\(\(voices\) => \{\s*if \(alive\) setDevice\(\{ engine: hasSpeechEngine\(\), voices \}\);/);
+  assert.match(PAGE, /const voiceBlock = device \? speechPrecheck\(device\.engine, device\.voices, speechLang\(locale\)\) : null;/);
+  assert.match(PAGE, /voiceBlock === "no-voice" \? t\("podcast\.noVoiceHere"\)\s*: voiceBlock === "unsupported" \? t\("podcast\.noAudio"\)\s*: null/);
+  assert.match(PAGE, /\{voiceNote && !spent && \(/);
+});
+
+test("the wall says it before Max is bought, and is the wall it was when there is nothing to say", () => {
+  const at = PAGE.indexOf("<UpgradeWall");
+  assert.notEqual(at, -1);
+  assert.match(PAGE.slice(at, PAGE.indexOf("/>", at)), /note=\{voiceNote\}/);
+  const wall = withoutComments(src("components/UpgradeWall.tsx"));
+  assert.match(wall, /note\?: string \| null;/, "the slot is optional");
+  assert.match(wall, /\{note && \(\s*<p role="status" data-wall-note[^>]*>\s*\{note\}\s*<\/p>\s*\)\}/);
+  assert.equal(wall.split("{note}").length - 1, 1, "drawn once, inside the guard");
+  // Above the buttons that spend money, not under them.
+  assert.ok(wall.indexOf("data-wall-note") < wall.indexOf("<CheckoutLink"));
+});
+
+test("the sentence said before a recap exists does not point at a script below, in any language", async () => {
+  const en = getDictionary("en").podcast;
+  assert.equal(/script below|full recap/i.test(en.noVoiceHere), false);
+  const seen = new Set<string>();
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    const d = getDictionary(locale).podcast;
+    assert.ok(d.noVoiceHere.trim(), `${locale}.podcast.noVoiceHere`);
+    assert.notEqual(d.noVoiceHere, d.noVoice, `${locale}: the pre-check sentence is the after-the-fact one`);
+    if (locale !== "en") assert.notEqual(d.noVoiceHere, en.noVoiceHere, `${locale}.podcast.noVoiceHere is still English`);
+    seen.add(d.noVoiceHere);
+  }
+  assert.equal(seen.size, LOCALES.length);
 });

@@ -100,6 +100,33 @@ export function pickBestVoice(
   return best;
 }
 
+/**
+ * Whether `speak()` would refuse this language on this device — asked before
+ * anything is spent on having something to say.
+ *
+ * `speak()` answers the same question, but only once it is holding the text,
+ * and on /podcast the text is a metered model call: a student whose phone has
+ * no Sinhala voice was charged one of the month's recaps to be told it could
+ * not be read aloud, and before that was sold the plan that unlocks it.
+ *
+ * The rule is `speak()`'s own, in the same order, so the two cannot disagree:
+ * no engine is "unsupported"; a list that names voices and none for this
+ * language is "no-voice"; and an empty list is null — the browser has not
+ * enumerated yet, or will not say — because there `speak()` sets `lang` and
+ * lets the engine choose, and a guess must not switch a paid feature off.
+ *
+ * Takes what it judges rather than reading `window`, so it runs in a test.
+ */
+export function speechPrecheck(
+  hasEngine: boolean,
+  voices: readonly SpeechSynthesisVoice[],
+  lang: string,
+): "unsupported" | "no-voice" | null {
+  if (!hasEngine) return "unsupported";
+  if (voices.length === 0) return null;
+  return pickBestVoice([...voices], lang) ? null : "no-voice";
+}
+
 // getVoices() populates asynchronously — on first call it's often empty,
 // which is why naive code falls back to the robotic default. Wait for it.
 export function loadVoices(): Promise<SpeechSynthesisVoice[]> {

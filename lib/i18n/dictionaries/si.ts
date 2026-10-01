@@ -890,6 +890,9 @@ const si: Dictionary = {
     // this device: replay it for nothing, or spend one of the month's on another.
     listenAgain: "නැවත අසන්න",
     newRecap: "නව සාරාංශයක්",
+    // podcast-voice-precheck-lang — the same verdict as noVoice, said before a
+    // recap is written or Max is bought, when there is no script below yet.
+    noVoiceHere: "ඔබේ බ්‍රව්සරයේ මෙම භාෂාවට හඬක් නොමැති නිසා මෙහි සාරාංශයක් හඬින් කියවිය නොහැක. ඒ සඳහා එම හඬ ඇති බ්‍රව්සරයක් හෝ උපාංගයක් අවශ්‍යයි.",
   },
   notes: {
     myPacks: "මගේ පැකේජ",

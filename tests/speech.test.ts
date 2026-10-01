@@ -8,7 +8,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickBestVoice, splitForSpeech } from "../lib/speech";
+import { pickBestVoice, splitForSpeech, speechPrecheck } from "../lib/speech";
 
 /** A voice-shaped object. The real type is a DOM interface we can't construct. */
 function voice(name: string, lang: string, localService = true): SpeechSynthesisVoice {
@@ -119,5 +119,35 @@ test("a recap that opens on an ellipsis is still read with it", () => {
   // Nothing is ever dropped, whatever the mix.
   for (const text of ["…", ".!?", "。。x", "a…b", "…a. …b."]) {
     assert.equal(splitForSpeech(text).join(""), text.replace(/\s+/g, ""));
+  }
+});
+
+/* ------------------------------------------------ before anything is spent */
+
+test("no speech engine is said before a recap is asked for", () => {
+  assert.equal(speechPrecheck(false, VOICES, "en-US"), "unsupported");
+  // Whatever the list says: without an engine there is nothing to hand it to.
+  assert.equal(speechPrecheck(false, [], "en-US"), "unsupported");
+});
+
+test("a device whose voices are all in another language cannot read this one", () => {
+  assert.equal(speechPrecheck(true, [voice("Samantha", "en-US")], "si-LK"), "no-voice");
+  assert.equal(speechPrecheck(true, VOICES, "hi-IN"), "no-voice");
+});
+
+test("an empty list is not a verdict: the engine may not have enumerated yet", () => {
+  // Chrome answers [] until `voiceschanged`. Refusing here would close the
+  // feature on a device that can read the recap perfectly well.
+  assert.equal(speechPrecheck(true, [], "si-LK"), null);
+  assert.equal(speechPrecheck(true, [], "en-US"), null);
+});
+
+test("the pre-check passes exactly the devices speak() would find a voice on", () => {
+  // Same language, other region — pickBestVoice matches on the primary subtag.
+  assert.equal(speechPrecheck(true, [voice("Samantha", "en-US")], "en-GB"), null);
+  // Android reports tags with an underscore.
+  assert.equal(speechPrecheck(true, [voice("සිංහල", "si_LK")], "si-LK"), null);
+  for (const lang of ["en-US", "ja-JP", "pt-BR", "si-LK", "ko-KR"]) {
+    assert.equal(speechPrecheck(true, VOICES, lang) === null, pickBestVoice(VOICES, lang) !== null, lang);
   }
 });

@@ -1191,6 +1191,9 @@ const en = {
     // this device: replay it for nothing, or spend one of the month's on another.
     listenAgain: "Listen again",
     newRecap: "New recap",
+    // podcast-voice-precheck-lang — the same verdict as noVoice, said before a
+    // recap is written or Max is bought, when there is no script below yet.
+    noVoiceHere: "Your browser has no voice for this language, so a recap can’t be read aloud here. It needs a browser or device that has one.",
   },
   notes: {
     myPacks: "My packs",

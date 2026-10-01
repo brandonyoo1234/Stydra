@@ -878,6 +878,9 @@ const hi: Dictionary = {
     // this device: replay it for nothing, or spend one of the month's on another.
     listenAgain: "फिर से सुनें",
     newRecap: "नया सारांश",
+    // podcast-voice-precheck-lang — the same verdict as noVoice, said before a
+    // recap is written or Max is bought, when there is no script below yet.
+    noVoiceHere: "आपके ब्राउज़र में इस भाषा के लिए कोई आवाज़ नहीं है, इसलिए यहाँ रीकैप सुनाया नहीं जा सकता। इसके लिए ऐसा ब्राउज़र या डिवाइस चाहिए जिसमें यह आवाज़ हो।",
   },
   notes: {
     myPacks: "मेरे पैक",

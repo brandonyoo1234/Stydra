@@ -974,6 +974,9 @@ const ko: Dictionary = {
     // this device: replay it for nothing, or spend one of the month's on another.
     listenAgain: "다시 듣기",
     newRecap: "새 요약 만들기",
+    // podcast-voice-precheck-lang — the same verdict as noVoice, said before a
+    // recap is written or Max is bought, when there is no script below yet.
+    noVoiceHere: "이 브라우저에는 이 언어의 음성이 없어 여기서는 요약을 소리로 읽어 줄 수 없습니다. 이 언어의 음성이 있는 브라우저나 기기가 필요합니다.",
   },
   notes: {
     myPacks: "내 팩",

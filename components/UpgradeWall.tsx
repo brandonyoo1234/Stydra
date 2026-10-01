@@ -58,9 +58,16 @@ type Props = {
    */
   userId?: string | null;
   email?: string | null;
+  /**
+   * Something this buyer should know before paying that the description, which
+   * is the same for everyone, cannot say — today, that this device has no
+   * voice to read a Podcast Recap aloud in their language. The screen decides
+   * whether there is one; absent, nothing is drawn and the wall is what it was.
+   */
+  note?: string | null;
 };
 
-export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free", portalUrl, userId, email }: Props) {
+export default function UpgradeWall({ feature, requiredPlan, description, currentPlan = "free", portalUrl, userId, email, note }: Props) {
   const { t } = useI18n();
 
   // This wall used to read the session itself and patch two hrefs when it came
@@ -103,6 +110,11 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
           {t("upgradeWall.isFeature", { feature, plan: requiredPlan === "max" ? "Max" : "Pro" })}
         </h2>
         <p className="mt-3 text-base leading-relaxed max-w-[var(--measure)]" style={{ color: S.prose }}>{description}</p>
+        {note && (
+          <p role="status" data-wall-note className="mt-3 max-w-[var(--measure)] text-sm font-medium leading-relaxed" style={{ color: S.text }}>
+            {note}
+          </p>
+        )}
         <div className="mt-6 pt-6" style={{ borderTop: `1px solid ${S.border}` }}>
           {alreadyPaying ? (
             <div className="space-y-3">

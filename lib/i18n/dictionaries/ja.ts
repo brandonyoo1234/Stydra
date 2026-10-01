@@ -853,6 +853,9 @@ const ja: Dictionary = {
     // this device: replay it for nothing, or spend one of the month's on another.
     listenAgain: "もう一度聞く",
     newRecap: "新しいまとめを作る",
+    // podcast-voice-precheck-lang — the same verdict as noVoice, said before a
+    // recap is written or Max is bought, when there is no script below yet.
+    noVoiceHere: "お使いのブラウザにはこの言語の音声がないため、ここではまとめを読み上げられません。この言語の音声があるブラウザまたは端末が必要です。",
   },
   notes: {
     myPacks: "マイパック",

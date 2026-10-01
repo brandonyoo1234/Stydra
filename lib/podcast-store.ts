@@ -52,7 +52,30 @@ export type StoredRecap = {
   truncated: boolean;
   /** Milliseconds since the epoch, on the browser's clock, when it was made. */
   savedAt: number;
+  /**
+   * The BCP-47 tag of the language the script was written in — `speechLang` of
+   * the interface language the request was made under.
+   *
+   * The script is read by a voice, and the voice was chosen from whatever the
+   * interface language is *now*: a Korean recap replayed after switching to
+   * English was handed to an English engine, which is the noise lib/speech.ts
+   * exists to stop. Absent on every recap written before this field was, and
+   * those are read in the current language as they always were.
+   */
+  lang?: string;
 };
+
+/**
+ * What a language tag looks like, and no more than that: "ko-KR", "si_LK",
+ * "zh-Hans-CN". The value goes to `utterance.lang` and into a voice lookup, so
+ * the check is on shape and size rather than on a list of languages — the list
+ * is lib/i18n's and grows without this file hearing about it.
+ */
+const LANG_TAG = /^[a-z]{2,3}(?:[-_][a-z0-9]{1,8}){0,3}$/i;
+
+function langOf(value: unknown): string | undefined {
+  return typeof value === "string" && LANG_TAG.test(value) ? value : undefined;
+}
 
 /**
  * A stored value, read back as the thing it claims to be — or nothing.
@@ -73,7 +96,12 @@ function coerceRecap(raw: string | null): StoredRecap | null {
   const script = typeof v.script === "string" ? v.script : "";
   const savedAt = typeof v.savedAt === "number" && Number.isFinite(v.savedAt) ? v.savedAt : null;
   if (!script.trim() || script.length > MAX_RECAP_CHARS || savedAt === null) return null;
-  return { script, savedAt, truncated: v.truncated === true };
+  const recap: StoredRecap = { script, savedAt, truncated: v.truncated === true };
+  // A bad tag costs the tag, not the recap: the script is what was paid for,
+  // and without a language it is read as it was before there was one.
+  const lang = langOf(v.lang);
+  if (lang) recap.lang = lang;
+  return recap;
 }
 
 /** The pack a key under the prefix is about, or null if it isn't one. */
@@ -144,7 +172,7 @@ export function readRecaps(
 export function saveRecap(
   userId: string | null | undefined,
   packId: number | null,
-  entry: { script: string; truncated?: boolean },
+  entry: { script: string; truncated?: boolean; lang?: string },
   now: number = Date.now(),
 ): StoredRecap | null {
   if (packId === null || typeof entry.script !== "string" || !entry.script.trim()) return null;
@@ -152,6 +180,10 @@ export function saveRecap(
   // day it hands this the API response, whatever else the route starts
   // returning goes into the shared store with it.
   const recap: StoredRecap = { script: entry.script, truncated: entry.truncated === true, savedAt: now };
+  // Present only when there is one, so a recap saved without a language is
+  // byte for byte what this wrote before the field existed.
+  const lang = langOf(entry.lang);
+  if (lang) recap.lang = lang;
   const key = scopedKey(RECAP_PREFIX + packId, userId);
   if (!key || recap.script.length > MAX_RECAP_CHARS) return recap;
   try {

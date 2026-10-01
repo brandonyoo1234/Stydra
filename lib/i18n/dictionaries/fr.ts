@@ -885,6 +885,9 @@ const fr: Dictionary = {
     // this device: replay it for nothing, or spend one of the month's on another.
     listenAgain: "Réécouter",
     newRecap: "Nouveau résumé",
+    // podcast-voice-precheck-lang — the same verdict as noVoice, said before a
+    // recap is written or Max is bought, when there is no script below yet.
+    noVoiceHere: "Votre navigateur n’a aucune voix pour cette langue, un récapitulatif ne peut donc pas être lu à voix haute ici. Il faut un navigateur ou un appareil qui en a une.",
   },
   notes: {
     myPacks: "Mes packs",
