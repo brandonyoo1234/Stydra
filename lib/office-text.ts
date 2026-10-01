@@ -155,19 +155,249 @@ function decodeEntities(s: string): string {
     .replace(/&amp;/g, "&"); // last, so "&amp;lt;" doesn't become "<"
 }
 
+/*
+ * The scans below replace regular expressions that were correct and quadratic.
+ *
+ * A pattern such as `[ \t]+\n` is tried from every position in turn, and from
+ * each one it reads to the end of the run before finding out there is no
+ * newline there. On a run of N spaces that is N²/2 steps: 80,000 spaces in one
+ * `<w:t>` — a few hundred bytes zipped — held this function for minutes, on a
+ * route any signed-in account can post to, where the platform's timeout is the
+ * only thing that ends it. The same shape was in the tag strip (a part ending
+ * in `<` that never closes), the slide-number strip in speaker notes (a run of
+ * line breaks), the relationship reader and both slide-list patterns.
+ *
+ * Each scan gives exactly the string its pattern gave, on every input, and
+ * moves forward only. tests/office-text-linear.test.ts keeps the old patterns
+ * as the oracle and compares the two on a table of edge cases and on generated
+ * strings, so a change here that alters one character of output goes red.
+ */
+
+/** `s.replace(/[ \t]+\n/g, "\n")`: blanks that sit directly before a newline. */
+export function stripBlanksBeforeNewlines(s: string): string {
+  const out: string[] = [];
+  let from = 0;
+  for (let nl = s.indexOf("\n"); nl !== -1; nl = s.indexOf("\n", nl + 1)) {
+    let end = nl;
+    while (end > from) {
+      const c = s.charCodeAt(end - 1);
+      if (c !== 0x20 && c !== 0x09) break;
+      end--;
+    }
+    out.push(s.slice(from, end));
+    from = nl;
+  }
+  out.push(s.slice(from));
+  return out.join("");
+}
+
+/** `s.replace(/<[^>]+>/g, "")`: every tag, and nothing that isn't closed. */
+export function stripTags(s: string): string {
+  const out: string[] = [];
+  let from = 0;
+  let lt = s.indexOf("<");
+  while (lt !== -1) {
+    const gt = s.indexOf(">", lt + 1);
+    // No `>` left anywhere: nothing from here on is a tag, however many `<`.
+    if (gt === -1) break;
+    if (gt === lt + 1) {
+      // `<>` has nothing between the brackets, and the pattern asks for one
+      // character at least, so both stay as text.
+      lt = s.indexOf("<", lt + 1);
+      continue;
+    }
+    out.push(s.slice(from, lt));
+    from = gt + 1;
+    lt = s.indexOf("<", from);
+  }
+  out.push(s.slice(from));
+  return out.join("");
+}
+
+/** What `\s` matches, by code unit. */
+function isSpace(c: number): boolean {
+  return (
+    (c >= 0x09 && c <= 0x0d) ||
+    c === 0x20 ||
+    c === 0xa0 ||
+    c === 0x1680 ||
+    (c >= 0x2000 && c <= 0x200a) ||
+    c === 0x2028 ||
+    c === 0x2029 ||
+    c === 0x202f ||
+    c === 0x205f ||
+    c === 0x3000 ||
+    c === 0xfeff
+  );
+}
+
+/** Where `^` and `$` see a line end under the `m` flag. */
+function isLineEnd(c: number): boolean {
+  return c === 0x0a || c === 0x0d || c === 0x2028 || c === 0x2029;
+}
+
+function isDigit(c: number): boolean {
+  return c >= 0x30 && c <= 0x39;
+}
+
+/** What `\w` matches — the other side of a `\b` after a tag name. */
+function isWord(c: number): boolean {
+  return (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || c === 0x5f;
+}
+
+/**
+ * `s.replace(/^\s*\d+\s*$/gm, "")`: a line holding a number and nothing else.
+ *
+ * `\s` includes the line breaks, so the pattern's match is not one line: it
+ * starts at a line start, takes whatever whitespace follows (blank lines
+ * included), the digits, and then whitespace up to the last line end it can
+ * stop in front of. That is reproduced here rather than tidied.
+ */
+export function dropNumberOnlyLines(s: string): string {
+  const n = s.length;
+  const out: string[] = [];
+  let from = 0;
+  let p = 0; // a line start
+  while (p < n) {
+    let q = p;
+    while (q < n && isSpace(s.charCodeAt(q))) q++;
+    let d = q;
+    while (d < n && isDigit(s.charCodeAt(d))) d++;
+    let end = -1;
+    if (d > q) {
+      let r = d;
+      while (r < n && isSpace(s.charCodeAt(r))) r++;
+      if (r === n) end = n;
+      else {
+        let e = r - 1;
+        while (e >= d && !isLineEnd(s.charCodeAt(e))) e--;
+        if (e >= d) end = e;
+      }
+    }
+    if (end !== -1) {
+      out.push(s.slice(from, p));
+      from = end;
+      if (end >= n) break;
+      // The match stopped in front of a line end. That position is itself a
+      // line start when the character before it is one too.
+      p = isLineEnd(s.charCodeAt(end - 1)) ? end : end + 1;
+      continue;
+    }
+    // No match from this line start, and none from any line start inside the
+    // whitespace just read — each would read the same whitespace to the same
+    // place. The next candidate is the line after the one `q` is on.
+    let t = q;
+    while (t < n && !isLineEnd(s.charCodeAt(t))) t++;
+    p = t + 1;
+  }
+  out.push(s.slice(from));
+  return out.join("");
+}
+
+/** Every match of `/<Relationship\b[^>]*>/g`, in order. */
+export function relationshipTags(xml: string): string[] {
+  const NAME = "<Relationship";
+  const tags: string[] = [];
+  let i = xml.indexOf(NAME);
+  while (i !== -1) {
+    const after = i + NAME.length;
+    if (after < xml.length && isWord(xml.charCodeAt(after))) {
+      // `<Relationships`, the wrapper.
+      i = xml.indexOf(NAME, i + 1);
+      continue;
+    }
+    const gt = xml.indexOf(">", after);
+    if (gt === -1) break;
+    tags.push(xml.slice(i, gt + 1));
+    i = xml.indexOf(NAME, gt + 1);
+  }
+  return tags;
+}
+
+/** Group 1 of `/<p:sldIdLst\b[^>]*>([\s\S]*?)<\/p:sldIdLst>/`, or undefined. */
+export function slideIdList(xml: string): string | undefined {
+  const NAME = "<p:sldIdLst";
+  let i = xml.indexOf(NAME);
+  while (i !== -1) {
+    const after = i + NAME.length;
+    if (after < xml.length && isWord(xml.charCodeAt(after))) {
+      i = xml.indexOf(NAME, i + 1);
+      continue;
+    }
+    // If either end is missing for this opening tag it is missing for every
+    // later one as well, so there is nothing to go back and retry.
+    const gt = xml.indexOf(">", after);
+    if (gt === -1) return undefined;
+    const close = xml.indexOf("</p:sldIdLst>", gt + 1);
+    return close === -1 ? undefined : xml.slice(gt + 1, close);
+  }
+  return undefined;
+}
+
+/**
+ * Group 1 of every match of `/<p:sldId\b[^>]*\sr:id="([^"]*)"/g`, in order.
+ *
+ * The pattern is greedy, so inside one tag it takes the *last* `r:id="` that
+ * has whitespace before it and a closing quote somewhere after it.
+ */
+export function slideRelIds(list: string): string[] {
+  const NAME = "<p:sldId";
+  const ATTR = 'r:id="';
+  const ids: string[] = [];
+  let i = list.indexOf(NAME);
+  while (i !== -1) {
+    const after = i + NAME.length;
+    if (after < list.length && isWord(list.charCodeAt(after))) {
+      i = list.indexOf(NAME, i + 1);
+      continue;
+    }
+    const gt = list.indexOf(">", after);
+    const bound = gt === -1 ? list.length : gt;
+    const inside = list.slice(after, bound);
+
+    let matchEnd = -1;
+    for (let a = inside.lastIndexOf(ATTR); a > 0; a = inside.lastIndexOf(ATTR, a - 1)) {
+      if (!isSpace(inside.charCodeAt(a - 1))) continue;
+      const valueStart = after + a + ATTR.length;
+      const quote = list.indexOf('"', valueStart);
+      // No closing quote for this one. An earlier `r:id="` still closes — on
+      // this one's own quote — so keep looking backwards.
+      if (quote === -1) continue;
+      ids.push(list.slice(valueStart, quote));
+      matchEnd = quote + 1;
+      break;
+    }
+
+    if (matchEnd !== -1) i = list.indexOf(NAME, matchEnd);
+    // Nothing in this tag, so nothing for any `<p:sldId` nested inside it:
+    // each of those would search a part of the stretch just searched.
+    else i = gt === -1 ? -1 : list.indexOf(NAME, gt + 1);
+  }
+  return ids;
+}
+
+/** `name.replace(/([^/]+)$/, "_rels/$1.rels")`: the part's relationships part. */
+export function relsPartOf(name: string): string {
+  const cut = name.lastIndexOf("/") + 1;
+  // A name ending in `/` (or an empty one) has no last segment to rewrite.
+  if (cut === name.length) return name;
+  return `${name.slice(0, cut)}_rels/${name.slice(cut)}.rels`;
+}
+
 /**
  * Flatten OOXML markup to text. Paragraph and line-break tags become newlines
  * before every other tag is stripped, which is what keeps bullet lists readable.
  */
 function xmlToText(xml: string, paragraphTag: string): string {
-  return decodeEntities(
-    xml
-      .replace(new RegExp(`</${paragraphTag}>`, "g"), "\n")
-      .replace(/<(w|a):br\s*\/>/g, "\n")
-      .replace(/<w:tab\s*\/>/g, "\t")
-      .replace(/<[^>]+>/g, ""),
-  )
-    .replace(/[ \t]+\n/g, "\n")
+  const text = decodeEntities(
+    stripTags(
+      xml
+        .replace(new RegExp(`</${paragraphTag}>`, "g"), "\n")
+        .replace(/<(w|a):br\s*\/>/g, "\n")
+        .replace(/<w:tab\s*\/>/g, "\t"),
+    ),
+  );
+  return stripBlanksBeforeNewlines(text)
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -217,9 +447,9 @@ const NOTES_REL = "/notesSlide";
  * match.
  */
 function notesPartFor(zip: Map<string, () => Buffer>, slideName: string): string | null {
-  const rels = zip.get(slideName.replace(/([^/]+)$/, "_rels/$1.rels"));
+  const rels = zip.get(relsPartOf(slideName));
   if (!rels) return null;
-  for (const [tag] of rels().toString("utf8").matchAll(/<Relationship\b[^>]*>/g)) {
+  for (const tag of relationshipTags(rels().toString("utf8"))) {
     const type = /\bType="([^"]*)"/.exec(tag)?.[1];
     const target = /\bTarget="([^"]*)"/.exec(tag)?.[1];
     if (!type || !target || !type.endsWith(NOTES_REL)) continue;
@@ -265,11 +495,11 @@ function slidesInPresentedOrder(zip: Map<string, () => Buffer>): string[] | null
   const rels = zip.get("ppt/_rels/presentation.xml.rels");
   if (!pres || !rels) return null;
 
-  const list = /<p:sldIdLst\b[^>]*>([\s\S]*?)<\/p:sldIdLst>/.exec(pres().toString("utf8"))?.[1];
+  const list = slideIdList(pres().toString("utf8"));
   if (!list) return null;
 
   const partOfId = new Map<string, string>();
-  for (const [tag] of rels().toString("utf8").matchAll(/<Relationship\b[^>]*>/g)) {
+  for (const tag of relationshipTags(rels().toString("utf8"))) {
     const id = /\bId="([^"]*)"/.exec(tag)?.[1];
     const type = /\bType="([^"]*)"/.exec(tag)?.[1];
     const target = /\bTarget="([^"]*)"/.exec(tag)?.[1];
@@ -281,7 +511,7 @@ function slidesInPresentedOrder(zip: Map<string, () => Buffer>): string[] | null
   }
 
   const ordered: string[] = [];
-  for (const [, rid] of list.matchAll(/<p:sldId\b[^>]*\sr:id="([^"]*)"/g)) {
+  for (const rid of slideRelIds(list)) {
     const part = partOfId.get(decodeEntities(rid));
     // A listed slide whose part is missing from the archive is a hole in the
     // file, not a slide — and counting it would shift every number after it.
@@ -314,10 +544,8 @@ export function extractPptx(buf: Buffer): string {
     const notesName = notesPartFor(zip, name);
     const notes = notesName ? zip.get(notesName) : undefined;
     const notesText = notes
-      ? xmlToText(notes().toString("utf8"), "a:p")
-          // Strip the slide-number placeholder PowerPoint drops into notes.
-          .replace(/^\s*\d+\s*$/gm, "")
-          .trim()
+      ? // Strip the slide-number placeholder PowerPoint drops into notes.
+        dropNumberOnlyLines(xmlToText(notes().toString("utf8"), "a:p")).trim()
       : "";
 
     // Read both before deciding to drop the slide. A slide can be a diagram, a
