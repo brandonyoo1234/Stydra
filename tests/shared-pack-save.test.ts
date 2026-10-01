@@ -106,7 +106,17 @@ test("the save panel sends a signed-out reader to sign in and back", () => {
   // Per link, not per arm. There are two of them, "create an account" and
   // "log in", and a match anywhere in the arm stays green while one of them
   // leads somewhere a signed-out visitor can't go.
-  const arm = signedOutPanel();
+  //
+  // The two links are written once, as `saveDoors`, because the panel lays the
+  // same pair out unseen before the route answers so the cards do not move
+  // when they appear (tests/share-page-live.test.ts). The arm draws that pair.
+  const panel = signedOutPanel();
+  assert.equal(panel.match(/\{saveDoors\}/g)?.length, 1, "the signed-out arm draws the save panel's pair of doors");
+  assert.doesNotMatch(panel, /invisible|aria-hidden/, "the signed-out reader's doors are hidden from them");
+  const from = code.indexOf("const saveDoors = (");
+  const to = code.indexOf("\n  );", from);
+  assert.ok(from > 0 && to > from, "the save panel's doors moved");
+  const arm = code.slice(from, to);
   const hrefs = arm.match(/href=[^\s>]*/g) ?? [];
   // Both come back to this pack, and each asks /auth for the job its own label
   // offers, in the order the two are drawn. Both wore the signup mark once, so

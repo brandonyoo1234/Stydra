@@ -68,3 +68,40 @@ export function wantsAutoSave(s: {
 }): boolean {
   return s.intent && s.answered && s.signedIn === true && s.ownPack === false && !s.ran;
 }
+
+/**
+ * One automatic save per pack per tab, however many times the intent arrives.
+ *
+ * Taking `?save=1` off this page's address was not enough, because this page's
+ * address is not the only place it is written. The door the reader pressed
+ * left `/auth?redirect=…%3Fsave%3D1` in the tab's history, and /auth leaves
+ * itself with a push, so that entry stays. Back from the saved copy is this
+ * page; Back again is /auth, which sees an account and forwards to its
+ * redirect — the intent, intact, for a second time. The page saved again, and
+ * again on every Back after that: copies the reader never asked for, each
+ * landing them on a different empty pack.
+ *
+ * The history that replays the intent belongs to the tab, so the record that
+ * it was honoured does too: `sessionStorage`, which lives exactly as long as
+ * the entries it has to outlast and reaches no other tab. Claimed before the
+ * save starts, and only by a visit that passed every condition in
+ * `wantsAutoSave`, so arriving signed out does not spend it.
+ *
+ * False when the claim cannot be recorded — storage refused, or the write did
+ * not read back. A browser that cannot remember it saved cannot be trusted
+ * not to save twice, and the cost of saying no is the Save button this page
+ * always had.
+ */
+const AUTO_SAVE_CLAIM = "stydra:share-autosave:";
+
+export function claimAutoSave(storage: () => Pick<Storage, "getItem" | "setItem">, shareId: string): boolean {
+  try {
+    const store = storage();
+    const key = `${AUTO_SAVE_CLAIM}${shareId}`;
+    if (store.getItem(key) !== null) return false;
+    store.setItem(key, "1");
+    return store.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}

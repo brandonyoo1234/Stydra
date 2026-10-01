@@ -35,6 +35,7 @@ import { signupPath } from "../lib/auth-intent";
 import { signInHref } from "../lib/safe-path";
 import {
   SAVE_INTENT_PARAM,
+  claimAutoSave,
   hasSaveIntent,
   wantsAutoSave,
   withSaveIntent,
@@ -118,8 +119,17 @@ test("the server's pack is on the page the first render draws", async () => {
   assert.match(html, /Cell biology basics/);
   assert.match(html, /What does the mitochondrion make\?/, "the first card is in the HTML");
   assert.doesNotMatch(html, /share\.loadingPack/, "and no spinner under it");
-  // No door and no Save until the route has said who is reading.
-  assert.doesNotMatch(html, /save%3D1|save=1/, "the save panel's doors wait for the route");
+  // No door and no Save until the route has said who is reading — but the
+  // doors' room is taken from this first frame, so the cards under the panel
+  // do not move when they arrive. The pair is in the HTML exactly once, inside
+  // the one box that is neither shown nor read out.
+  assert.doesNotMatch(html, /share\.saveToMyPacks/, "no Save on a reader nobody verified");
+  const doors = html.match(/<a [^>]*href="[^"]*save%3D1[^"]*"/g) ?? [];
+  assert.equal(doors.length, 2, "the two doors are laid out at first paint");
+  const held = html.match(/<div aria-hidden="true" class="invisible [^"]*">(.*?)<\/div>/);
+  assert.ok(held, "under an invisible, aria-hidden box");
+  assert.equal(held[1].match(/save%3D1/g)?.length, 2, "both of them");
+  assert.equal(html.match(/save%3D1/g)?.length, 2, "and nowhere a reader could press them");
 
   const empty = render(null);
   assert.match(empty, /share\.loadingPack/, "without a server pack the view loads as before");
@@ -191,7 +201,30 @@ test("the page runs the save once, and takes the intent off the address when it 
     viewSource.indexOf("const savePack = useSingleFlight(runSavePack)") < viewSource.indexOf("wantsAutoSave({"),
     "the effect calls the single-flight save, declared above it",
   );
+  // …and once per tab, not once per mount: Back from the copy lands on /auth's
+  // history entry, which still names `?save=1` as the way back, and /auth
+  // forwards a signed-in reader there. The claim is taken after the rule says
+  // yes (a signed-out arrival must not spend it) and before the save.
+  const claim = effect.indexOf("if (!claimAutoSave(() => window.sessionStorage, share_id)) return;");
+  assert.ok(claim > guard && call > claim, "the tab's claim sits between the guard and the save");
+  assert.match(effect, /\}, \[answered, signedIn, ownPack, savePack, share_id\]\);/, "the effect runs again when the route answers");
   assert.match(viewSource, /saveIntent\.current = hasSaveIntent\(search\);/);
   assert.match(viewSource, /window\.history\.replaceState\(null, "", `\$\{pathname\}\$\{withoutSaveIntent\(search\)\}\$\{hash\}`\)/,
     "stripped at once, so a reload or a forwarded link does not save again");
+});
+
+test("claimAutoSave: one save per pack per tab, and none where the tab cannot remember", () => {
+  const map = new Map<string, string>();
+  const store = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+  assert.equal(claimAutoSave(() => store, "abc123def456"), true, "the first arrival");
+  assert.equal(claimAutoSave(() => store, "abc123def456"), false, "Back, Back: the same pack in the same tab");
+  assert.equal(claimAutoSave(() => store, "zzz999zzz999"), true, "another pack is another claim");
+  assert.equal(claimAutoSave(() => store, "zzz999zzz999"), false);
+  assert.equal([...map.keys()].every((k) => k.startsWith("stydra:")), true, "under the app's own prefix");
+
+  // Fails closed. A page that cannot record the save cannot know it is the
+  // first, and the Save button is still there to press.
+  assert.equal(claimAutoSave(() => { throw new Error("SecurityError"); }, "abc"), false, "storage blocked");
+  assert.equal(claimAutoSave(() => ({ getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } }), "abc"), false, "storage full");
+  assert.equal(claimAutoSave(() => ({ getItem: () => null, setItem: () => {} }), "abc"), false, "storage that forgets");
 });

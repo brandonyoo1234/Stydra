@@ -24,7 +24,7 @@ import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
 import { track } from "@/lib/pixel-boot";
-import { hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSaveIntent } from "./save-intent";
+import { claimAutoSave, hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSaveIntent } from "./save-intent";
 
 /**
  * lib/supabase, when it is needed and not before.
@@ -251,6 +251,18 @@ export default function SharePackView({
   // reader who asked for this pack. See ./save-intent.ts.
   const saveSignUpHref = `${signupPath(withSaveIntent(backHere))}&${SHARE_SIGNUP_TAG}`;
   const saveLogInHref = signInHref(withSaveIntent(backHere));
+  // Written once and drawn in two places: where a signed-out reader presses
+  // them, and — unseen — where they are going to be. See the Save panel.
+  const saveDoors = (
+    <>
+      <Link href={saveSignUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
+        {t("share.createFreeAccount")}
+      </Link>
+      <Link href={saveLogInHref} className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
+        {t("share.logIn")}
+      </Link>
+    </>
+  );
 
   /**
    * `?save=1`, read once from the address this page was opened at and then
@@ -440,12 +452,15 @@ export default function SharePackView({
   const savePack = useSingleFlight(runSavePack);
 
   // The save the reader asked for before they had an account, run once the
-  // route has said who they are. See `wantsAutoSave` for every condition.
+  // route has said who they are. See `wantsAutoSave` for every condition, and
+  // `claimAutoSave` for the one that outlives this mount: the intent is still
+  // in the tab's history on /auth's entry, and Back replays it.
   useEffect(() => {
     if (!wantsAutoSave({ intent: saveIntent.current === true, answered, signedIn, ownPack, ran: autoSaveRan.current })) return;
     autoSaveRan.current = true;
+    if (!claimAutoSave(() => window.sessionStorage, share_id)) return;
     void savePack();
-  }, [answered, signedIn, ownPack, savePack]);
+  }, [answered, signedIn, ownPack, savePack, share_id]);
 
   /**
    * Forward this pack, in whatever way the device in this reader's hand has.
@@ -635,22 +650,31 @@ export default function SharePackView({
                     together. */}
                 {!answered ? (
                   // The cards are the server's; who is reading is not known
-                  // yet. A failed load says so under them, with the retry the
-                  // full-screen error offers.
-                  loadError ? (
-                    <button onClick={() => window.location.reload()}
-                      className="btn-ghost px-4 py-2 text-sm shrink-0">
-                      {t("common.retry")}
-                    </button>
-                  ) : null
+                  // yet, so nothing here can be pressed. But the room is
+                  // taken now. The doors are the widest thing this slot ever
+                  // holds, and on a phone they wrap onto a line of their own
+                  // under the sentence: leaving the slot empty until the route
+                  // answered meant they arrived eight seconds into a page the
+                  // reader was already using and pushed every card down under
+                  // their thumb. So the same two links are laid out from the
+                  // first paint, in the reader's own language and at their
+                  // real size, and not shown — `invisible` keeps the box and
+                  // drops them from the tab order and the accessibility tree.
+                  // A failed load puts its retry in the same cell, on top.
+                  <div className="grid shrink-0">
+                    <div aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-wrap gap-2">
+                      {saveDoors}
+                    </div>
+                    {loadError ? (
+                      <button onClick={() => window.location.reload()}
+                        className="btn-ghost col-start-1 row-start-1 place-self-start px-4 py-2 text-sm">
+                        {t("common.retry")}
+                      </button>
+                    ) : null}
+                  </div>
                 ) : signedIn === false ? (
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    <Link href={saveSignUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
-                      {t("share.createFreeAccount")}
-                    </Link>
-                    <Link href={saveLogInHref} className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
-                      {t("share.logIn")}
-                    </Link>
+                    {saveDoors}
                   </div>
                 ) : savedId === null ? (
                   <button onClick={() => void savePack()} disabled={savingPack}
