@@ -26,24 +26,37 @@ import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 const LAYOUT = withoutComments(readFileSync(join(ROOT, "app/invite/[token]/layout.tsx"), "utf8"));
+const READ = withoutComments(readFileSync(join(ROOT, "lib/invite-read.ts"), "utf8"));
 
 test("the invite head reads the invite through the route's own checks", () => {
-  assert.match(LAYOUT, /import \{ GET as readInvite \} from "@\/app\/api\/invite\/\[token\]\/route";/);
-  // No database of its own: a `.from(` here is a second copy of the checks.
-  assert.doesNotMatch(LAYOUT, /\.from\(|adminClient|pack_invites/, "the head reads the invite table itself");
-  // Anonymous, so the answer is what any link holder gets — never a viewer's
-  // standing.
-  assert.doesNotMatch(LAYOUT, /authorization|Bearer/i);
+  // Through lib/invite-read.ts since the page became a server component that
+  // needs the same answer: one read, shared by the head and the page, and that
+  // file is the one place that calls the route's GET.
+  assert.match(LAYOUT, /import \{ readInvite \} from "@\/lib\/invite-read";/);
+  assert.match(READ, /import \{ GET as readInviteRoute \} from "@\/app\/api\/invite\/\[token\]\/route";/);
+  for (const [name, source] of [["the head", LAYOUT], ["the shared read", READ]] as const) {
+    // No database of its own: a `.from(` here is a second copy of the checks.
+    assert.doesNotMatch(source, /\.from\(|adminClient|pack_invites/, `${name} reads the invite table itself`);
+    // Anonymous, so the answer is what any link holder gets — never a viewer's
+    // standing.
+    assert.doesNotMatch(source, /authorization|Bearer/i, name);
+  }
 });
 
 test("the head takes the title and the count out of that answer and nothing else", () => {
   // The route's body grew a card sample for the page. Reaching for it here
   // would put somebody's flashcards into an OpenGraph description, which is
   // the one place the app's output gets cached by strangers, quoted into
-  // replies and forwarded past the invite's expiry. The head's own type is
-  // what stops it — `body` is declared with two optional fields — so the
-  // check is that no third name appears.
-  assert.match(LAYOUT, /let body: \{ title\?: unknown; cardCount\?: unknown \} \| null/);
+  // replies and forwarded past the invite's expiry. The read the head shares
+  // with the page does carry the sample now, so what stops it is that the head
+  // names two fields off that answer and never the third.
+  assert.match(LAYOUT, /packName\(invite\.title\)/);
+  assert.match(LAYOUT, /const count = invite\.cardCount;/);
+  assert.deepEqual(
+    [...new Set([...LAYOUT.matchAll(/\binvite\.(\w+)/g)].map((m) => m[1]))].sort(),
+    ["cardCount", "status", "title"],
+    "the head reads something else off the invitation",
+  );
   assert.doesNotMatch(LAYOUT, /previewCards/, "the unfurl is reading the card sample");
 });
 

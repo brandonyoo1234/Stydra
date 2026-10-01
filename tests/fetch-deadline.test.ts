@@ -672,8 +672,8 @@ test("every request in the app is on a budget somebody chose", async () => {
     ["app/solve/page.tsx", '"/api/solve"', UPLOAD],
     ["app/upload/page.tsx", "routeFor(docFiles[0])", UPLOAD],
     // Reads and small writes. These answer in well under a second or not at all.
-    ["app/invite/[token]/page.tsx", "`/api/invite/${encodeURIComponent(token)}`", PLAIN],
-    ["app/invite/[token]/page.tsx", "`/api/invite/${encodeURIComponent(token)}`", PLAIN],
+    ["app/invite/[token]/InviteView.tsx", "`/api/invite/${encodeURIComponent(token)}`", PLAIN],
+    ["app/invite/[token]/InviteView.tsx", "`/api/invite/${encodeURIComponent(token)}`", PLAIN],
     ["app/leaderboard/page.tsx", '"/api/leaderboard"', PLAIN],
     ["app/pack/[id]/page.tsx", "`/api/pack/${packId}`", PLAIN],
     ["app/pack/[id]/page.tsx", "`/api/pack/${packId}/members`", PLAIN],

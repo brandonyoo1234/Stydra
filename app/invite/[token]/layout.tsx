@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { GET as readInvite } from "@/app/api/invite/[token]/route";
+import { readInvite } from "@/lib/invite-read";
 import { packName } from "@/lib/pack-name";
 import { shareMeta } from "@/lib/public-pages";
 
 /**
- * `/invite/[token]` is a client component, so its metadata lives here.
+ * The head of `/invite/[token]`. The page beside it is a server component now
+ * and reads the same invitation — once between them, see lib/invite-read.ts.
  *
  * An invite link is pasted into a group chat far more often than it is typed,
  * and the preview is what the classmate decides on. It used to be the same
@@ -14,8 +15,8 @@ import { shareMeta } from "@/lib/public-pages";
  * head names the pack and its card count the way a share link's does (see
  * app/share/[share_id]/page.tsx).
  *
- * The invite is read by calling the API route's own GET, not a second copy of
- * its checks. That handler is where a token is validated — the length cap, the
+ * The invite is read through lib/invite-read.ts, which calls the API route's
+ * own GET rather than a second copy of its checks. That handler is where a token is validated — the length cap, the
  * expiry, and that the invite was minted by the pack's owner rather than forged
  * for a pack id somebody picked — and a preview that skipped one of them would
  * announce a stranger's pack title to anyone holding a forged token. Called
@@ -24,8 +25,8 @@ import { shareMeta } from "@/lib/public-pages";
  *
  * Which is now more than it was: the route sends a three-card sample too, so
  * the page can show a classmate what they are being asked to join. The head
- * does not, and `body` below is the whole of why — it names the two fields it
- * reads and nothing here takes `previewCards` off it. An unfurl is rendered by
+ * does not, and the two lines below that read the answer are the whole of why —
+ * they take the title and the count off it and nothing here names the sample. An unfurl is rendered by
  * Facebook, X, KakaoTalk and Discord out of a description they cache, quote and
  * forward, and a card that landed in one would still be travelling after the
  * invite it came from expired. The sample belongs on the page, where the reader
@@ -72,22 +73,15 @@ export async function generateMetadata({
   // that was pasted. Encoded because Next hands `token` back decoded. Computed
   // before the read, because the neutral head needs it too.
   const path = `/invite/${encodeURIComponent(token)}`;
-  let body: { title?: unknown; cardCount?: unknown } | null = null;
-  try {
-    const res = await readInvite(new Request("https://stydra.invalid/api/invite"), {
-      params: Promise.resolve({ token }),
-    });
-    if (res.ok) body = await res.json();
-  } catch (err) {
-    // A preview is never worth a failed page. The route logs its own failures;
-    // this only catches one that escaped it.
-    console.error("[invite-meta] couldn't read the invite:", err instanceof Error ? err.message : err);
-  }
-  if (!body || typeof body.cardCount !== "number") return genericMeta(path);
+  // One read per request, shared with the page (React `cache`). It does not
+  // throw — an answer it could not get is "unavailable" — and anything that is
+  // not a live invitation gets the neutral head, never a guess.
+  const invite = await readInvite(token);
+  if (invite.status !== "ok") return genericMeta(path);
 
   // The root layout appends " · Stydra", so these titles must not say it again.
-  const name = packName(body.title);
-  const count = body.cardCount;
+  const name = packName(invite.title);
+  const count = invite.cardCount;
   const title = `Join “${name}” — ${count} flashcard${count === 1 ? "" : "s"}`;
   const description = `You’ve been invited to study “${name}” together on Stydra. Free to join.`;
   // Through `shareMeta`, not by hand. This block used to state `openGraph` and

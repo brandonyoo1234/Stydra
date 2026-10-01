@@ -198,7 +198,7 @@ test("the support page sends a stranger somewhere that exists", () => {
 });
 
 test("a dead invite link leaves the classmate somewhere they can go", () => {
-  const s = src("app/invite/[token]/page.tsx");
+  const s = src("app/invite/[token]/InviteView.tsx");
   assert.match(s, /href=\{backToAppHref\(signedIn\)\}/, "the failure card still names /dashboard outright");
   assert.doesNotMatch(withoutComments(s), /href="\/dashboard"/);
   assert.match(s, /signedIn \? t\("invite\.goToDashboard"\) : t\("common\.backHome"\)/);

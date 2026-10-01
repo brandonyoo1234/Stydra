@@ -35,7 +35,7 @@ const TRY = withoutComments(src("app/try/page.tsx"));
 const ONBOARDING = withoutComments(src("app/onboarding/page.tsx"));
 const CHECKOUT = withoutComments(src("components/CheckoutLink.tsx"));
 const LANDING = withoutComments(src("app/landing-page.tsx"));
-const INVITE = withoutComments(src("app/invite/[token]/page.tsx"));
+const INVITE = withoutComments(src("app/invite/[token]/InviteView.tsx"));
 const SHARE = withoutComments(src("app/share/[share_id]/SharePackView.tsx"));
 
 /** Every `track("…"` and `useFunnelOnce("…"` in a file, in source order. */

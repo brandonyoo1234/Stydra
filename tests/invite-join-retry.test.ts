@@ -24,7 +24,7 @@ import { block, closeParen, sources } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const PAGE = readFileSync(
-  join(import.meta.dirname, "../app/invite/[token]/page.tsx"),
+  join(import.meta.dirname, "../app/invite/[token]/InviteView.tsx"),
   "utf8",
 );
 
@@ -311,7 +311,13 @@ test("the control that says try again actually runs the load again", () => {
   // press either leaves the old failure over a load in flight, or empties the
   // screen to nothing while it runs.
   assert.match(body, /setErrorKey\(null\)/, "the retry leaves the failure it is replacing on screen");
-  assert.match(body, /setLoading\(true\)/, "the retry blanks the screen instead of showing it is working");
+  // The spinner is no longer a flag somebody has to remember to raise: since
+  // the server started sending the invitation, "loading" is "nothing to draw
+  // yet" — no invitation and no verdict — so clearing the verdict on a screen
+  // that has no invitation IS the spinner. Held by the derivation, and by the
+  // retry marking the reader's own read as not done again.
+  assert.match(CODE, /const loading = !invite && !errorKey;/, "the retry blanks the screen instead of showing it is working");
+  assert.match(body, /setReadDone\(false\)/, "the retry leaves the last read's answer standing as this one's");
 
   // And the load is genuinely re-run: whatever state this handler bumps has to
   // be something the load effect is watching. Without that the button is a

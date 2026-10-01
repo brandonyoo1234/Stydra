@@ -459,7 +459,7 @@ test("the route never sends the two booleans it used to decide this with", async
 
 // ── and the screen draws it ────────────────────────────────────────────────
 
-const PAGE = withoutComments(src("app/invite/[token]/page.tsx"));
+const PAGE = withoutComments(src("app/invite/[token]/InviteView.tsx"));
 
 test("each claim about having the pack is drawn from the value that says so", () => {
   // Not `invite.standing !== "outsider"` and not a truthiness check: the two

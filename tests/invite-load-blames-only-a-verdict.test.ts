@@ -52,7 +52,7 @@ import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const ROUTE_PATH = "app/api/invite/[token]/route.ts";
-const PAGE_PATH = "app/invite/[token]/page.tsx";
+const PAGE_PATH = "app/invite/[token]/InviteView.tsx";
 
 /** Comments stripped: a rule about what the code answers must not be met by
  *  a comment saying it does. */

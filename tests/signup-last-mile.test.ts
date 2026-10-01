@@ -46,7 +46,7 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 const CLAIM = "app/claim/page.tsx";
 const AUTH = "app/auth/page.tsx";
-const INVITE = "app/invite/[token]/page.tsx";
+const INVITE = "app/invite/[token]/InviteView.tsx";
 const TRY = "app/try/page.tsx";
 
 const claim = read(CLAIM);

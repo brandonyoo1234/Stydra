@@ -140,7 +140,7 @@ const NO_ABORT = new Map([
     "removing a classmate, or leaving a pack yourself — the click is the whole point of it, not the screen it was made from",
   ],
   [
-    "app/invite/[token]/page.tsx POST `/api/invite/${encodeURIComponent(token)}`",
+    "app/invite/[token]/InviteView.tsx POST `/api/invite/${encodeURIComponent(token)}`",
     "joining a pack, which then navigates *to* that pack: the navigation is the success case, and it unmounts this screen",
   ],
 ]);

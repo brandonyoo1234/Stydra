@@ -38,6 +38,8 @@ const DELEGATES: Record<string, string> = {
   "app/powerpoint-to-flashcards/page.tsx": "components/UseCasePage.tsx",
   "app/handwritten-notes-to-flashcards/page.tsx": "components/UseCasePage.tsx",
   "app/share/[share_id]/page.tsx": "app/share/[share_id]/SharePackView.tsx",
+  // Split the same way: the server page reads the invitation and the view draws it.
+  "app/invite/[token]/page.tsx": "app/invite/[token]/InviteView.tsx",
   // The nine translated landing pages are metadata shells around one component,
   // the same shape `app/page.tsx` has. Derived from LOCALES so the tenth
   // language cannot arrive without its entry — which would read here as a route

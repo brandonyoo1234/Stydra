@@ -274,7 +274,7 @@ test("a pack with no title still reads as a pack", async () => {
 const META = withoutComments(src("app/share/[share_id]/page.tsx"));
 const OG = withoutComments(src("app/share/[share_id]/opengraph-image.tsx"));
 const VIEW = withoutComments(src("app/share/[share_id]/SharePackView.tsx"));
-const INVITE = withoutComments(src("app/invite/[token]/page.tsx"));
+const INVITE = withoutComments(src("app/invite/[token]/InviteView.tsx"));
 
 test("the preview calls a link dead on the read's answer alone", () => {
   const gone = META.indexOf('const gone = "This study pack isn');
@@ -311,7 +311,7 @@ test("the preview card is drawn for every pack the read returns", () => {
 test("no heading on a shared pack renders a raw title", () => {
   const screens: [string, string][] = [
     ["app/share/[share_id]/SharePackView.tsx", VIEW],
-    ["app/invite/[token]/page.tsx", INVITE],
+    ["app/invite/[token]/InviteView.tsx", INVITE],
   ];
   let headings = 0;
   for (const [rel, body] of screens) {
@@ -340,7 +340,7 @@ test("no heading on a shared pack renders a raw title", () => {
 test("every screen with a locale asks for the name in it", () => {
   for (const [rel, body] of [
     ["app/share/[share_id]/SharePackView.tsx", VIEW],
-    ["app/invite/[token]/page.tsx", INVITE],
+    ["app/invite/[token]/InviteView.tsx", INVITE],
   ] as const) {
     const calls = body.match(/packName\([^)]*\)/g) ?? [];
     assert.ok(calls.length > 0, `${rel} names no pack`);

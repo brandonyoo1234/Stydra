@@ -153,7 +153,7 @@ test("the scan for those links actually finds them", () => {
   assert.ok(total(carries) >= 10, `only ${total(carries)} carrying links found — the scan stopped resolving`);
   // Named, not just counted: these are the three pages the redirect exists for,
   // and a scan that lost one of them would still pass on totals alone.
-  for (const file of ["app/invite/[token]/page.tsx", "app/share/[share_id]/SharePackView.tsx", "app/claim/page.tsx"]) {
+  for (const file of ["app/invite/[token]/InviteView.tsx", "app/share/[share_id]/SharePackView.tsx", "app/claim/page.tsx"]) {
     assert.ok(carries.has(file), `${file} is missing from the walk`);
   }
 });
@@ -181,20 +181,33 @@ test("the shared pack sends the classmate back to the pack", () => {
 });
 
 test("the invite promises the return it actually makes", () => {
-  const source = publicModules().get("app/invite/[token]/page.tsx");
+  const source = publicModules().get("app/invite/[token]/InviteView.tsx");
   assert.ok(source, "the invite is no longer reachable by a signed-out reader");
 
   // Where the signup link puts them: back on the invite, which is the right
   // destination — `/pack/<id>` would be a locked pack for somebody who has
   // still not joined it.
-  const back = /signupPath\(`\/(\w+)\/\$\{encodeURIComponent\(token\)\}`\)/.exec(source);
+  //
+  // With the join intent on it now (app/invite/[token]/join-intent.ts): the
+  // press on "Create a free account" under an invitation is the reader saying
+  // yes to the pack, so the return finishes the join once instead of asking
+  // for the same yes again. tests/invite-first-paint.test.ts holds that rule.
+  const back = /signupPath\(withJoinIntent\(`\/(\w+)\/\$\{encodeURIComponent\(token\)\}`\)\)/.exec(source);
   assert.ok(back, "the invite's signup link no longer carries a destination this test can read");
   assert.equal(back[1], "invite", "the signup link sends the reader somewhere other than back here");
 
-  // And there is a press waiting for them when they land. Joining is a POST
-  // and this screen never makes it on its own — see the note on `joinPack`
-  // about the app claiming things the reader pressed nothing to say.
+  // And there is a press waiting for them when they land, for every arrival
+  // that did not come through one of the two doors under the invitation — the
+  // nav's "Sign in" carries no intent, and neither does a reload. Joining is a
+  // POST and this screen makes it on its own only for an intent the reader's
+  // own press put in the address; see the note on `joinPack` about the app
+  // claiming things the reader pressed nothing to say.
   assert.match(source, /onClick=\{joinPack\}/, "the invite joins without being pressed");
+  assert.match(
+    source,
+    /signInHref\(`\/invite\/\$\{encodeURIComponent\(token\)\}`\)/,
+    "every way to /auth from the invite now asks for a join, including the one that did not say so",
+  );
 
   // So the sentence under the link may not say the pack. It did: "You'll come
   // straight back to this pack once you're in" — and what arrives is this
