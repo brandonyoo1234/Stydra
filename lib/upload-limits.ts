@@ -45,6 +45,11 @@ import { uploadFileKind, type PickedFile } from "@/lib/upload-file-kind";
  * all: /upload reads its text layer in the browser (lib/pdf-in-browser.ts, with
  * the route's own parser) and the wire never sees the file. `readInBrowser` is
  * that decision, and MAX_PDF_UPLOAD_BYTES is the ceiling it has instead.
+ *
+ * A single PowerPoint or Word file goes past it the same way and for the same
+ * reason — the megabytes are its pictures — but by a different road, because
+ * its parser only exists on the server. The browser repacks it without the
+ * pictures (lib/office-slim.ts) and what goes on the wire is the small file.
  */
 
 /** Vercel's documented request-body limit. */
@@ -79,27 +84,34 @@ export const MAX_UPLOAD_BYTES = PLATFORM_LIMIT_BYTES - 256 * 1024;
 export const MAX_PDF_UPLOAD_BYTES = 40 * 1024 * 1024;
 
 /**
- * One PDF on its own — the only selection that can be read without sending it.
+ * One document on its own — the only selection the browser can get the text
+ * out of without sending the file as it stands.
  *
- * On its own because the browser read is one file's text layer. Photos have no
- * text layer to read, an Office file is unzipped by a parser that only exists
- * on the server, and /upload never holds two documents at once anyway (see
- * lib/picked-files.ts), so anything else still goes over the wire whole.
+ * On its own because both ways of doing it work on one file: a PDF's text
+ * layer is read here, and an Office file is repacked here without its pictures
+ * and the small copy is sent (lib/office-slim.ts). Photos have neither — the
+ * picture is the content — and /upload never holds two documents at once
+ * anyway (see lib/picked-files.ts), so anything else still goes over the wire
+ * whole.
  */
-function onePdf(files: readonly PickedFile[]): boolean {
-  return files.length === 1 && uploadFileKind(files) === "pdf";
+function oneDocument(files: readonly PickedFile[]): boolean {
+  if (files.length !== 1) return false;
+  const kind = uploadFileKind(files);
+  return kind === "pdf" || kind === "office";
 }
 
 /**
- * Whether /upload reads this selection itself instead of POSTing it.
+ * Whether /upload handles this selection itself instead of POSTing it whole.
  *
- * Only a PDF the wire cannot carry. One that fits still goes to the route,
- * because the route can do the thing the browser can't: a scan with no text
- * layer is transcribed there by the vision model. Reading every PDF locally
- * would take that away from exactly the files small enough to have it.
+ * Only a document the wire cannot carry. A PDF that fits still goes to the
+ * route, because the route can do the thing the browser can't: a scan with no
+ * text layer is transcribed there by the vision model. Reading every PDF
+ * locally would take that away from exactly the files small enough to have it.
+ * An Office file that fits goes as it is for a plainer reason — there is
+ * nothing to gain from repacking a file that was already going to arrive.
  */
 export function readInBrowser(files: readonly File[]): boolean {
-  return onePdf(files) && files[0].size > MAX_UPLOAD_BYTES;
+  return oneDocument(files) && files[0].size > MAX_UPLOAD_BYTES;
 }
 
 /** Total bytes a multi-file selection will put on the wire. */
@@ -166,7 +178,10 @@ export function formatMb(
  * a single PDF, because that is the selection `readInBrowser` keeps off the
  * wire. It used to be refused here at 4.2 MB with advice to split it, which
  * sent a student with an ordinary 12 MB slide export off to find a PDF editor
- * to do what the browser can do without uploading anything at all.
+ * to do what the browser can do without uploading anything at all. A single
+ * Office file has the same ceiling: what goes on the wire is its slimmed copy,
+ * which lib/office-slim.ts holds to the wire cap itself once the pictures are
+ * out, so the picker only has to stop a file too big to be a document at all.
  *
  * Callers still do the wording, because the copy differs between one document
  * and a batch of photos and all three sentences have to be translatable.
@@ -194,7 +209,7 @@ export function overUploadLimit(files: File[], locale: Locale): OverUploadLimit 
     };
   }
   const total = totalBytes(files);
-  const cap = onePdf(files) ? MAX_PDF_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+  const cap = oneDocument(files) ? MAX_PDF_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
   if (total <= cap) return null;
   return {
     kind: "total",

@@ -23,10 +23,18 @@
  * route would have gone to vision, this says so and names the size a scan has
  * to be under to get there. That is the refusal the student used to get for
  * every big PDF, now reserved for the ones it is true of.
+ *
+ * A PowerPoint or Word file over the cap arrives here too, because this is the
+ * one door /upload has for a selection it will not POST whole, and it is passed
+ * straight on: lib/office-slim.ts repacks it without its pictures and sends the
+ * small copy to the route. So `readPdfInBrowser` now answers for more than its
+ * name says — "the text of one document too big to send".
  */
 import type { ApiResult } from "./api-response";
 import { materialChars } from "./i18n/format";
 import { MAX_EXTRACTED_CHARS } from "./notes-limits";
+import { readOfficeSlimmed } from "./office-slim";
+import { uploadFileKind } from "./upload-file-kind";
 import { MAX_UPLOAD_BYTES, megabytes } from "./upload-limits";
 
 /**
@@ -49,6 +57,9 @@ export type ExtractedText = { text: string; truncated?: boolean };
  * otherwise download it, including the ones pasting notes.
  */
 export async function readPdfInBrowser(file: File): Promise<ApiResult<ExtractedText>> {
+  // Not a PDF at all: a deck or a Word file, which has its own way through.
+  if (uploadFileKind([file]) === "office") return readOfficeSlimmed(file);
+
   // The file itself is read outside the catch below: a file that cannot be
   // read at all is not a PDF with no text in it, and it takes the screen's own
   // "couldn't read that file" instead.

@@ -12,9 +12,12 @@
  * is kept off the wire: its text layer is read in the browser with the parser
  * the route uses, and the answer comes back in the route's shape so /upload
  * does the same four things with it. What this file holds is the boundary of
- * that — one PDF goes past 4.2 MB, a pile of photos or an Office deck still
- * does not — and that the browser read answers the way the route would, with
- * the route's floor, the route's codes and no `next/server` in the bundle.
+ * that — one PDF goes past 4.2 MB, a pile of photos or two documents still do
+ * not — and that the browser read answers the way the route would, with the
+ * route's floor, the route's codes and no `next/server` in the bundle.
+ *
+ * One Office file goes past it too, by its own road: it is repacked without
+ * its pictures and the small copy is sent. tests/office-slim.test.ts is that.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -65,7 +68,7 @@ test("one big PDF gets past the picker, and nothing else does", () => {
   // Everything that still goes over the wire is still held to the wire.
   for (const [what, files] of [
     ["two photos", [photoOf(3 * MB), photoOf(3 * MB)]],
-    ["an Office deck", [deckOf(5 * MB)]],
+    ["two Office decks", [deckOf(3 * MB), deckOf(3 * MB)]],
     ["two PDFs", [pdfOf(3 * MB), pdfOf(3 * MB)]],
   ] as const) {
     const refused = overUploadLimit([...files], "en");
