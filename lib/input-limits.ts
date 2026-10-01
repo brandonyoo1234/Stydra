@@ -78,19 +78,31 @@ export const MAX_HISTORY_TURNS = 20;
  */
 export { MAX_PDF_UPLOAD_BYTES, MAX_EXTRACTED_CHARS };
 
-/** Shared by every extraction route, so they can't drift on the message. */
-export function checkExtracted(text: string): NextResponse | null {
-  if (text.length <= MAX_EXTRACTED_CHARS) return null;
-  return NextResponse.json(
-    {
-      error: `That file has ${enUs(
-        text.length
-      )} characters of text in it — too much for one study pack. Split it into smaller files (a chapter or a lecture each) and you'll get better cards anyway.`,
-      code: "text_too_long",
-      vars: { size: text.length, limit: MAX_EXTRACTED_CHARS },
-    },
-    { status: 413 }
-  );
+/**
+ * What an extraction route answers with: the text, cut to the ceiling when the
+ * file held more, and `truncated` only when it was cut.
+ *
+ * Shared by the routes that read a text layer, so they can't drift on where the
+ * cut falls — and the same cut lib/pdf-in-browser.ts makes for a PDF too big to
+ * send, because which of the two read a file is decided by its size in bytes,
+ * which the student neither sees nor chose. These routes used to refuse here
+ * ("split it into smaller files"), so a 3 MB course reader left an empty box
+ * while a 6 MB copy of the same book left a usable one, and "split the PDF" on
+ * a phone is where a first upload ends.
+ *
+ * This is not the silent truncation `checkText` below rules out. `truncated`
+ * is what a route says when a read stops early, and /upload turns it into the
+ * notice that the text was cut short and the rest belongs in a separate upload.
+ * What lands in the box is still far past MAX_NOTES_CHARS, so the student
+ * chooses what a pack is built from, and /api/generate still refuses rather
+ * than trims — nothing is built from a part of a file without their say.
+ *
+ * A whole read carries no `truncated` key at all, so every file under the
+ * ceiling answers byte for byte what it did before.
+ */
+export function fitExtracted(text: string): { text: string; truncated?: true } {
+  if (text.length <= MAX_EXTRACTED_CHARS) return { text };
+  return { text: text.slice(0, MAX_EXTRACTED_CHARS), truncated: true };
 }
 
 /**

@@ -29,7 +29,7 @@ import { join } from "node:path";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 import { megabytes, formatMb, MAX_UPLOAD_BYTES } from "../lib/upload-limits";
-import { checkText, checkExtracted, MAX_EXTRACTED_CHARS } from "../lib/input-limits";
+import { checkText } from "../lib/input-limits";
 import { pastString } from "./source-scan";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -82,10 +82,6 @@ test("the character-count refusals put numbers in vars, not sentences", async ()
   const long = await checkText("a".repeat(1001), 1000, "notes")!.json();
   assert.equal(typeof long.vars.size, "number");
   assert.equal(typeof long.vars.limit, "number");
-
-  const extracted = await checkExtracted("a".repeat(MAX_EXTRACTED_CHARS + 1))!.json();
-  assert.equal(typeof extracted.vars.size, "number");
-  assert.equal(typeof extracted.vars.limit, "number");
 });
 
 test("the counts are exact, so the message can't refuse a size it just allowed", async () => {

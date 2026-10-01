@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
 import { extractDocx, extractPptx, officeKind, ArchiveTooLargeError } from "@/lib/office-text";
-import { checkExtracted } from "@/lib/input-limits";
+import { fitExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
 import { materialChars } from "@/lib/i18n/format";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -83,9 +83,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const tooMuch = checkExtracted(text);
-    if (tooMuch) return tooMuch;
-
     if (materialChars(text.trim()) < 40) {
       return NextResponse.json(
         {
@@ -97,7 +94,9 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({ text });
+    // A whole course reader is cut to the ceiling and flagged, not refused:
+    // /upload says the read was cut short. See fitExtracted.
+    return NextResponse.json(fitExtracted(text));
   } catch (error) {
     console.error("[extract-doc]", error);
     return NextResponse.json(

@@ -355,7 +355,7 @@ function refundDominates(src: string, depths: number[], at: number): boolean {
  * Every helper that answers "here is the refusal, or null if it's fine".
  *
  * Derived from the return type rather than listed, because the list is the
- * thing that goes stale: `checkText`, `checkCards`, `checkExtracted` and five
+ * thing that goes stale: `checkText`, `checkCards` and five
  * `enforce…` gates all have this shape today, they live in two different lib
  * modules, and the next one will be written by copying one of them.
  *
@@ -385,11 +385,11 @@ const REFUSERS = refusalHelpers();
  * built it — found by the name the route bound it to, so the label is the gate's
  * own name rather than a variable called `bad` or `oversize`.
  *
- * Every spelling, because the tree already has two of them —
- * `if (tooMuch) return tooMuch;` in extract-doc and
- * `return tooMuch ?? NextResponse.json({ text });` in extract-pdf, which is the
- * same `checkExtracted` refusal written as a fallback — and the third is one
- * keystroke from either. A gate that grows a second statement becomes
+ * Every spelling, because the tree has held two of them at once —
+ * `if (tooMuch) return tooMuch;` and
+ * `return tooMuch ?? NextResponse.json({ text });`, the same refusal written
+ * as a fallback (the extraction routes, before they cut long text instead of
+ * refusing it) — and the third is one keystroke from either. A gate that grows a second statement becomes
  * `if (bad) { log(); return bad; }`, and a scan that only knows the one-line
  * form stops seeing it at exactly the moment somebody adds a refund to it.
  */
@@ -524,7 +524,6 @@ test("every failure after the charge hands the attempt back, or says why not", (
     ["extract-doc:server_error", "past the parse, so the time was spent whatever went wrong"],
     ["extract-image:photo_unreadable", "the model read the photo — that is the tokens — and couldn't make it out"],
     ["extract-pdf:pdf_no_text", "the vision call ran over the scan; the pages were transcribed to nothing"],
-    ["extract-doc:checkExtracted", "you can't measure extracted text before extracting it, and extracting is the cost"],
   ]);
 
   const uncovered: string[] = [];
@@ -558,7 +557,7 @@ test("the scan sees a refusal that was built one file away", () => {
   // bad;`, and not one of them contains a status, a code, or the word
   // NextResponse. A scan that reads route text for a literal misses every gate
   // in the app.
-  for (const n of ["enforceRateLimit", "enforcePlanFeature", "checkText", "checkCards", "checkExtracted"]) {
+  for (const n of ["enforceRateLimit", "enforcePlanFeature", "checkText", "checkCards"]) {
     assert.ok(REFUSERS.has(n), `${n} answers a refusal or null and the walk didn't find it`);
   }
   const gates = metered().flatMap((r) => helperExits(r.src));
@@ -570,7 +569,7 @@ test("the scan sees a refusal that was built one file away", () => {
   const ask = (src: string) => helperExits(src).map((e) => e.label);
   assert.deepEqual(ask("const bad = checkText(x); if (bad) return bad;"), ["checkText"]);
   assert.deepEqual(ask("const g = await enforcePlanFeature(r, u, 'tutor'); if (g) return g;"), ["enforcePlanFeature"]);
-  assert.deepEqual(ask("const t = checkExtracted(x); return t ?? NextResponse.json({ x });"), ["checkExtracted"]);
+  assert.deepEqual(ask("const t = checkText(x); return t ?? NextResponse.json({ x });"), ["checkText"]);
   assert.deepEqual(ask("const bad = checkText(x); if (bad) { log(x); return bad; }"), ["checkText"]);
   assert.deepEqual(ask("const bad = checkText(x); if (bad) { log(x); }"), [], "a block that doesn't return it");
   assert.deepEqual(ask("const bad = somethingElse(x); if (bad) return bad;"), []);
@@ -590,9 +589,10 @@ test("no gate is consulted after the counter has moved", () => {
   // from the route — so a gate written tomorrow is in this population without
   // anyone adding it, and the rule is about all of them rather than the three
   // that happen to be plan gates today.
-  const LATE = new Map<string, string>([
-    ["extract-doc:checkExtracted", "the text it measures doesn't exist until the parse it's guarding has run"],
-  ]);
+  // Empty since the extraction routes stopped refusing long text and started
+  // cutting it (`fitExtracted`): that was the one gate that had to run late,
+  // because the text it measured did not exist until the parse had run.
+  const LATE = new Map<string, string>([]);
 
   const late: string[] = [];
   for (const r of metered()) {

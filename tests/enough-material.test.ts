@@ -35,9 +35,9 @@
  * the button never disagree about who is short, and the minimum an empty box
  * states is a promise the countdown never breaks.
  *
- * Ceilings are deliberately not covered. `checkExtracted` in lib/input-limits
+ * Ceilings are deliberately not covered. `fitExtracted` in lib/input-limits
  * is an agreement with a payload cap about a string the server measures, and it
- * tells the student the count — a different question, correctly in code units.
+ * cuts at that count — a different question, correctly in code units.
  * MAX_NOTES_CHARS and TRY_MAX_CHARS are the same kind of agreement, with a
  * route's 413 and with a `slice`.
  */

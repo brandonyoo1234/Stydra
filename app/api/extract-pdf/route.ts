@@ -4,7 +4,7 @@ import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
 import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
 import { type Prose } from "@/lib/model-json";
-import { MAX_PDF_UPLOAD_BYTES, checkExtracted } from "@/lib/input-limits";
+import { MAX_PDF_UPLOAD_BYTES, fitExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
 import { materialChars } from "@/lib/i18n/format";
 
@@ -63,8 +63,10 @@ export async function POST(req: Request) {
     }
 
     if (materialChars(text) >= MIN_USEFUL_CHARS) {
-      const tooMuch = checkExtracted(text);
-      return tooMuch ?? NextResponse.json({ text });
+      // A textbook's worth of text is cut to the ceiling and flagged, not
+      // refused: /upload says the read was cut short, as it does for a PDF it
+      // read in the browser. See fitExtracted.
+      return NextResponse.json(fitExtracted(text));
     }
 
     // --- Scanned PDF fallback: read the pages with vision. ---
