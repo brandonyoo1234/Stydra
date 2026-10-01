@@ -8,6 +8,7 @@ import { loadSupabase } from "@/lib/supabase-lazy";
 import { addressCarriesSignIn, authHint, subscribeAuthHint } from "@/lib/auth-hint";
 import { authEventVerdict, readShellSession, signedInSettle } from "@/lib/shell-session";
 import { S } from "@/lib/theme-tokens";
+import { sinceNavigation, splashTimers } from "@/lib/splash-timer";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Icon, type IconName } from "@/components/Icon";
 import { useI18n } from "@/app/language-provider";
@@ -303,10 +304,16 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const router = useRouter();
   const { locale, t } = useI18n();
   // The splash is a brand moment worth having inside the app, but on a public
-  // page it is pure cost: it holds the content at opacity 0 for 750ms, and a
-  // browser doesn't count opacity-0 content as painted. So it pushes FCP and LCP
-  // out by the full splash duration on exactly the pages where a first-time
-  // visitor from search or an ad decides whether to stay. Start those at "done".
+  // page it is pure cost: it holds the content at opacity 0 until 750ms after
+  // navigation at the earliest, and a browser doesn't count opacity-0 content
+  // as painted. So it pushes FCP and LCP out on exactly the pages where a
+  // first-time visitor from search or an ad decides whether to stay. Start
+  // those at "done".
+  //
+  // Inside the app the logo still shows for at least 750ms from navigation. It
+  // no longer adds 750ms on top of a load that already took longer than that:
+  // the clock starts when the student asked for the page (lib/splash-timer.ts),
+  // not when this wrapper hydrated.
   //
   // Read once as the initial state rather than in an effect: the wrapper doesn't
   // remount on client-side navigation, so the splash only ever runs on a hard
@@ -450,8 +457,10 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   }, [userId]);
 
   useEffect(() => {
-    const exitTimer = skipSplash ? undefined : setTimeout(() => setSplash("exit"), 750);
-    const doneTimer = skipSplash ? undefined : setTimeout(() => setSplash("done"), 1200);
+    // Counted from navigation, not from here: lib/splash-timer.ts has why.
+    const { exitIn, doneIn } = splashTimers(sinceNavigation());
+    const exitTimer = skipSplash ? undefined : setTimeout(() => setSplash("exit"), exitIn);
+    const doneTimer = skipSplash ? undefined : setTimeout(() => setSplash("done"), doneIn);
     // getSession, not getUser. getUser asks the auth server, so a phone that
     // lost signal for a moment answers "no user" — and now that this decides a
     // redirect, that would throw a signed-in student out to the sign-in page

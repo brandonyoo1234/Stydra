@@ -36,6 +36,7 @@ import { PUBLIC_PAGES } from "../lib/public-pages";
 import { LIBRARY_LISTED, LIBRARY_PATH } from "../lib/public-library";
 import { PROTECTED_ROUTES, needsSession } from "../lib/protected-routes";
 import { withoutComments } from "./strip-comments";
+import { splashTimers } from "../lib/splash-timer";
 import { DEFAULT_LOCALE, LOCALES, localeHomePath } from "../lib/i18n/config";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -178,16 +179,22 @@ test("the splash really is the content held at zero", () => {
   // Both timers pinned whole, one assertion each. `skipSplash ? undefined :
   // setTimeout` on its own passes while either one of them arms unconditionally,
   // because the other still matches it.
+  //
+  // The waits are lib/splash-timer.ts's now — 750ms from navigation, then the
+  // 450ms fade — and tests/splash-timer.test.ts holds the arithmetic. What is
+  // pinned here is that the numbers the comments cite are still those, and
+  // that a skipped splash arms neither.
   assert.match(
     code,
-    /const exitTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("exit"\), 750\);/,
-    "the 750ms the comments cite moved, or a skipped splash still arms its exit",
+    /const exitTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("exit"\), exitIn\);/,
+    "a skipped splash still arms its exit, or the exit left the helper's clock",
   );
   assert.match(
     code,
-    /const doneTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("done"\), 1200\);/,
-    "the 1200ms the comments cite moved, or a skipped splash still arms its finish",
+    /const doneTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("done"\), doneIn\);/,
+    "a skipped splash still arms its finish, or the finish left the helper's clock",
   );
+  assert.deepEqual(splashTimers(0), { exitIn: 750, doneIn: 1200 }, "the 750ms and 1200ms the comments cite moved");
   // Skipping starts at the end state rather than racing the timers.
   assert.match(code, /useState<"show" \| "exit" \| "done">\(skipSplash \? "done" : "show"\)/);
 });

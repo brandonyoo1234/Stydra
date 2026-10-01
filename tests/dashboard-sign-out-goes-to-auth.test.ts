@@ -24,6 +24,7 @@ import { world, dashboard } from "./dashboard-harness";
 import { readShellSession, authEventVerdict, signedInSettle } from "../lib/shell-session";
 import { needsSession } from "../lib/protected-routes";
 import { signInHref } from "../lib/safe-path";
+import { sinceNavigation, splashTimers } from "../lib/splash-timer";
 
 const WRAPPER = withoutComments(src("app/loading-wrapper.tsx"));
 
@@ -45,7 +46,7 @@ const MOUNT_NAMES = [
   "skipSplash", "setTimeout", "clearTimeout", "setSplash", "window", "signedInSettle", "setVerified", "setAuth",
   "setUserId", "trackReturnVisit", "readPlan", "setPlan", "console", "setBuiltPack", "builtPackFor",
   "readShellSession", "loadSupabase", "authHint", "authEventVerdict", "readSessionRef", "addressCarriesSignIn",
-  "subscribeAuthHint", "setCollapsed", "setMobileSheetOpen",
+  "subscribeAuthHint", "setCollapsed", "setMobileSheetOpen", "splashTimers", "sinceNavigation",
 ];
 const GATE_NAMES = ["process", "needsSession", "readSessionRef", "setStrangerPack", "signInHref", "window"];
 const NAMES = [...new Set([...MOUNT_NAMES, ...GATE_NAMES])];
@@ -99,7 +100,7 @@ function shell(w: ReturnType<typeof world>, pathname = "/dashboard") {
   const noop = () => {};
   const win = { location: { search: "", hash: "" }, addEventListener: noop, removeEventListener: noop };
   const values: Record<string, unknown> = {
-    skipSplash: true, setTimeout, clearTimeout, setSplash: noop, window: win,
+    skipSplash: true, setTimeout, clearTimeout, setSplash: noop, window: win, splashTimers, sinceNavigation,
     signedInSettle, setVerified: setter("verified"), setAuth: setter("auth"), setUserId: setter("userId"),
     trackReturnVisit: noop, readPlan: async () => "free", setPlan: setter("plan"),
     console: { error: (...a: unknown[]) => { errors.push(a); } },
