@@ -42,6 +42,7 @@ import { STOPPED_LINE, STOPPED_T, TRUNCATED_LINE, TRUNCATED_T, isKeptItem } from
 import { relayTextDeltas } from "@/lib/sse-relay";
 import { createCardRepairStream, repairCards } from "@/lib/card-repair";
 import { logAnthropicUsage } from "@/lib/ai-usage";
+import { mayHaveBilled } from "@/lib/ai-billed";
 
 // Shared pedagogy guidance — the part that makes the output actually teach.
 const TEACHING_GUIDANCE = `You are an elite study coach who builds exam-ready study packs that genuinely teach — the kind that turn a confused student into someone who can explain the material out loud. You apply the science of learning: active recall, atomic concepts, desirable difficulty, and higher-order understanding (not rote memorization).
@@ -492,8 +493,17 @@ export async function POST(request: Request) {
     // Was: the provider's whole raw body forwarded to the browser under
     // `details`, with the provider's status. Both are ours to keep.
     if (!anthropicRes.ok) {
-      // Their pack doesn't exist and no tokens were spent. Not charging for it.
-      await refundRateLimit(user.id, "generate");
+      // Their pack doesn't exist, so it comes off their count either way. What
+      // differs is whether the provider may have written it. A refusal — an
+      // expired key, an overload, a 500 — spent nothing, and the whole attempt
+      // goes back. The 504 `anthropicFetch` reports for a deadline, a dropped
+      // socket or a caller who hung up says nothing of the kind: without
+      // `stream` the provider holds its headers until the whole generation is
+      // written, so closing the connection mid-way always lands here, and a
+      // refund made that a full Sonnet generation per try that met neither the
+      // burst cap nor the fair-use ceiling. lib/ai-billed.ts draws the line.
+      if (mayHaveBilled(anthropicRes)) await voidRateLimit(user.id, "generate");
+      else await refundRateLimit(user.id, "generate");
       return aiUpstreamFailure("generate", anthropicRes);
     }
 
