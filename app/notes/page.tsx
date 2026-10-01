@@ -37,6 +37,8 @@ import UsageMeter from "@/components/UsageMeter";
 import LastFreePack from "@/components/LastFreePack";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { Icon } from "@/components/Icon";
+import { BrowserHint } from "@/components/BrowserHint";
+import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import {
   freshRecognition,
   retireRecognition,
@@ -115,6 +117,29 @@ export default function LiveNotesPage() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [timer, setTimer] = useState(0);
   const [supported, setSupported] = useState(true);
+  /**
+   * The recogniser refused the microphone — `not-allowed` or
+   * `service-not-allowed`, the second being what an app's built-in browser on
+   * an iPhone is expected to answer (not yet watched on a device): the
+   * recogniser exists there, and the webview cannot be given the microphone.
+   *
+   * Its own state rather than a look at the sentence in `error`: the sentence
+   * is whatever language the page was in when the refusal landed, and `error`
+   * is one box shared with every other failure on this screen. It is a fact
+   * about the browser, not about the box, so it outlives the sentence: true
+   * from the refusal until the next press of Start recording asks again. Read
+   * with `inAppBrowser` below, where the sentence's "icon in your browser's
+   * address bar" names something that is not there.
+   */
+  const [micBlocked, setMicBlocked] = useState(false);
+  /**
+   * Instagram's or Facebook's browser, where Live Notes cannot work: Android's
+   * webview has no speech recogniser at all, and iOS's has one that is refused
+   * the microphone.
+   * Until this was read here, "open Stydra in Chrome" was said to a student
+   * with no address bar to do it from, above a button that was switched off.
+   */
+  const inAppBrowser = useInAppBrowser();
   const [reconnecting, setReconnecting] = useState(false);
   const [restored, setRestored] = useState(false);
   /**
@@ -478,6 +503,7 @@ export default function LiveNotesPage() {
       // silently a minute in.
       if (code === "not-allowed" || code === "service-not-allowed") {
         say(t("live.micDenied"));
+        setMicBlocked(true);
         stopRecording();
         return;
       }
@@ -516,6 +542,8 @@ export default function LiveNotesPage() {
     wantRecordingRef.current = true;
     lastResultAtRef.current = Date.now();
     setRecording(true);
+    // Asking again; the recogniser answers afresh. See `micBlocked`.
+    setMicBlocked(false);
     // Not the free wall. A student at the cap can still record — the draft
     // keeps the lecture — but the wall is the one thing that has to stay in
     // front of them while they do, or it goes the moment they press the
@@ -1021,6 +1049,16 @@ export default function LiveNotesPage() {
           {wallAtTop && plan === "free" && <div className="mt-4">{freeWall}</div>}
         </div>
 
+        {/* The way out, above the sentence that asks for it. "Open Stydra in
+            Chrome" is an instruction a student in Instagram's browser cannot
+            follow from here — no address bar, no tabs — and this strip is the
+            press that does it: signed in, and back on this page (it hands on
+            the path it is drawn on). The `return` strip because that is the
+            one with the press; the plain one only copies a link. Under an
+            explicit condition, though the strip checks the browser itself:
+            anywhere else an unsupported browser is a desktop Firefox, which
+            has nothing to be handed out of. */}
+        {!supported && inAppBrowser && <BrowserHint variant="return" />}
         {!supported && (
           <div className="rounded-xl p-6 mb-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p className="font-medium mb-1" style={{ color: "#F87171" }}>{t("notes.notSupported")}</p>
@@ -1188,6 +1226,13 @@ export default function LiveNotesPage() {
                 <p role="alert" className="text-sm" style={{ color: "#F87171" }}>{error}</p>
               </div>
             )}
+            {/* And under the microphone's refusal, for the same reason: the
+                sentence above points at an icon in an address bar, and an
+                app's browser has neither. Safari or Chrome proper keeps the
+                sentence alone, where it is true. On the refusal itself rather
+                than on the box: another sentence taking the box over does not
+                give this browser a microphone. */}
+            {micBlocked && inAppBrowser && <BrowserHint variant="return" />}
 
             {transcript && !recording && (
               <div className="flex gap-3">
