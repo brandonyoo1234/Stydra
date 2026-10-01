@@ -8806,3 +8806,288 @@ beside a trust block that still sells the monthly 30% launch discount.
    finish-line scroll with an untouched reader; the one-idea rule.
 9. `npm run indexnow`: print the status line first so a `tail` cannot cut
    it (two sessions running).
+
+## Session 45 — w35, fifteen funnel fixes from a 12-lens audit: a locale landing's buttons open /try and /auth in its language, a tap before /try has loaded still counts, a generated pack survives a reload or a refused save, a 40 MB Word or PowerPoint file is read without its pictures, a long file is cut short instead of refused, Forgot cards come back once in the daily review, a dropped rating is sent again, an overloaded AI is asked once more, a reminder offer under the next-review day, sign-in when the installed app opens signed out, a timed calendar event with an alert, the year under every Pro button on a pack, share arrivals the funnel table stores, an invite at first paint that finishes the join, and 44 px buttons under a thumb
+
+Gate at `0372e77`: tsc 0 · eslint silent · **6792 pass / 0 fail / 0
+skipped** (Session 44: 6579; +213), run as `STYDRA_GATE=1 npm test` after the
+build, and again on the clean rebuild before the push · build **87/87** (was
+86: `/api/calendar` is a new route), so AGENTS.md now says 87/87. 18 commits
+landed, cherry-picked oldest first onto `e1afad2`, plus two integrator
+commits; nothing held back; origin did not move during the wave. The one
+conflict was `tests/funnel-wiring.test.ts` (invite-first-paint against
+share-arrival; both constants kept). HANDOFF-CONVERSION.md's en.ts key count
+is now **1,598** (Session 44: 1,597).
+- `lang-soft-nav` d3e8254 · `try-early-press` 2374db2, 025267e (review fix) ·
+  `unsaved-pack` e40542f · `office-slim` 979e0db · `extract-truncate` 134f3f4 ·
+  `review-second-look` 2ad9366 · `rating-retry` 331a26e · `ai-retry` e2b46ef ·
+  `home-push-ask` 2f0921e, 1786c16 (review fix) · `standalone-launch` 8709736 ·
+  `calendar-alert` 098f161, 8f71d9d (review fix) · `pack-yearly-secondlook`
+  5ec3fb0 · `share-arrival` fd53cfc · `invite-first-paint` c12b374 ·
+  `tap-targets` 5febd07.
+- Integrator: d6a7bda (AGENTS.md 86 → 87 static pages) and 0372e77 (the
+  /upload notes box starts at `min-h-52` on a phone, see (a)15).
+- `app/api/generate` and `app/api/try` are untouched as files; every AI
+  route's provider call now goes through the one-retry wrapper in
+  `lib/ai-error.ts` (item 8).
+
+**Deploy.** `e1afad2..0372e77` pushed ~15:42 UTC on 2026-10-01.
+`dpl_72F8KMrKpKjudh2YBv8gJwExJDBe` (stydra-njhkzqpf6), created 15:42:36 UTC,
+Ready ~15:44 on the first build (no font failure this time), aliased to
+stydra.xyz. By curl only: `/api/health/ai` `{"ok":true}`; `/`, `/try`,
+`/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade` shows
+149.99 (1 match); `/api/calendar` with no query answers 400, so the new route
+is live. `npm run indexnow` ran **once**, output kept whole this time:
+`IndexNow 200: submitted 23 URLs for stydra.xyz`. /api/generate and /api/try
+were never called on production; no browser touched production.
+
+**Every before/after read of w35 starts from about 15:44 UTC on 2026-10-01.**
+Evidence is under `scratchpad/w35/{<item>,integrate}/` in session
+99b44381-3efb-4d36-84ea-895e82825df3.
+
+### (a) What shipped, before → after
+
+Before = the implementer's local build of main; after = the branch on the
+same harness; "merged" = the integrator's local production build of the
+merged tree on :3797 (fake Supabase :3798, CDP :9797, kill switch before
+Chrome, 0 requests to /api/generate or /api/try in any run, 0 non-local
+requests, 0 hydration warnings in any run).
+
+1. **A locale landing's buttons keep its language** (d3e8254). /si → press
+   the try button (a soft navigation): html lang en, nothing stored, English
+   h1 → **si, stored si, Sinhala h1**; the same for /ko and /hi, try and
+   signup. The destination still paints English for ~3 frames before it
+   turns. Merged: /si → try → /try?lang=si, lang si, stored si, Sinhala h1.
+2. **A tap before /try has loaded** (2374db2, 025267e). A tap on the topic
+   door or the sample at ~2.4 s, before hydration, was lost → it is replayed
+   once the page is live (topic box open; sample 1190 characters and 6
+   cards). Review fix: a Korean or Sinhala visitor gets their own language's
+   sample, not the English one. Merged: chunks held 7 s, topic tapped while
+   not live, `#try-topic` on screen at 7.07 s.
+3. **A generated pack is not lost** (e40542f). A 3-card stream left by
+   reload or navigation, or whose insert was refused, came back as the empty
+   form → the pack is kept on the device per user for 24 h and restored into
+   the same panel. Merged: insert refused → 3 cards, "isn't saved yet",
+   Retry; after a reload still 3 cards and Retry; Retry → inserts [refused,
+   ok] and the key is gone.
+4. **Word and PowerPoint up to 40 MB** (979e0db). A single 6 MB .pptx or
+   .docx was refused at the picker ("split it", limit 4.2 MB) → the browser
+   sends it without its pictures and the extracted text is identical. Tests
+   only (12), no browser.
+5. **A long file is cut short, not refused** (134f3f4). A .docx or text PDF
+   over 400,000 characters answered 413 → 200 with the first 400,000
+   characters and `truncated: true`, 0 `api_usage` rows. This reverses a
+   choice documented in code comments. Route-level tests only.
+6. **Forgot cards come back once in the daily review** (2ad9366), /review
+   and /weak-spots, the rule Session 44 gave the pack overlay; a second look
+   writes nothing. Merged at 320x568: 5 cards, Q0 Forgot → a sixth step "Q0
+   (second look)", then "reviewed 5, locked in 4"; rating row y 435–479.
+7. **A dropped rating is sent again** (331a26e). One failed fetch:
+   1 request and an error → **2 requests, no error** (waits 0.8 s then
+   2.5 s, 3 attempts at most; a refusal such as 401/403 is not retried).
+   Merged: card 0 writes [PATCH refused, PATCH ok], 6 writes for the
+   session, 0 for the second look. Not the persisted outbox: nothing
+   survives a page unload.
+8. **The AI is asked once more** (e2b46ef). A 529 then a 200: 1 provider
+   call and "at capacity" → **2 calls and the answer**, ~1 s later; 429, 503
+   and a dropped connection the same; two failures still fail; 400/401/500
+   are not retried; the caller's deadline is not extended. 37 tests on a
+   stubbed fetch, no live call, no browser. The health probe retries too.
+9. **A reminder offer on the all-clear home** (2f0921e, 1786c16). Under
+   "Next review: …" there is now one "Remind me to review" button. Review
+   fix: at 320 px "Not now" moved the hero's button 14.8 px → the row is
+   pinned. Merged: "Next review: Mon, Oct 5 · 6 cards", one button, 44 px on
+   touch, scrollWidth 390. The press itself was never triggered.
+10. **Sign-in when the installed app opens signed out** (8709736). The
+    home-screen icon opened the sales page → /auth in login mode, with no
+    marketing frame painted. Merged: standalone and signed out → "Welcome
+    back" at 466 ms; a browser tab stays on `/` with the hero.
+11. **A timed calendar event** (098f161, 8f71d9d). The review link was an
+    all-day `dates=20261004/20261005` → fifteen minutes at the hour pressed
+    (clamped to 08–21), and Safari on an iPhone gets `/api/calendar`, an
+    .ics with `VALARM TRIGGER:PT0M`. Review fix: the file is offered only to
+    Safari by name, so NAVER and unnamed webviews keep the Google link.
+    Merged: Android link 20261003T080000/…081500; the route 200
+    text/calendar with DTSTART 20261004T200000; an off-site path → 400.
+12. **The year under every Pro button on a pack** (5ec3fb0), and the
+    locked-tool wall; a second look in the pack overlay no longer overwrites
+    the first rating. Merged: "or $149.99/year — save 37%" at 44 px on
+    /pack/42; 8 cards shown, 6 `card_progress` writes, a second-look Easy
+    left the Hard in place; summary Easy 4 / Forgot 2.
+13. **Share arrivals in rows the table stores** (fd53cfc). An anonymous
+    open of /share wrote 0 events and a Save wrote only `share_saved`, which
+    the live CHECK refuses → `page_view` rows with refusal_code
+    `share_anon` / `share_reader` / `share_gone` / `share_saved` /
+    `share_saved_after_signup`, path `/share/*`, no id in any body. Merged:
+    exactly one `share_anon` row, still one after a reload.
+14. **An invite at first paint** (c12b374). Signed out on Slow 4G the title
+    showed at ~9.5–9.8 s behind a spinner → in the server HTML with the
+    first three cards (2.2 / 1.9 / 2.7 s), no pack id, the Supabase client
+    out of a signed-out reader's scripts (293,794 → 234,491 bytes), and the
+    signup door carries `?join=1` so the return joins once (0 → 1). Merged:
+    title and cards 1–3 (not 4) in the HTML, "Invalid invite" for an unknown
+    token (still status 200), `invite_live` event, 0 joins signed out.
+15. **44 px buttons under a thumb** (5febd07, 0372e77). On touch, visible
+    filled and ghost buttons under 44 px: 91 of 130 at 320x568 and 99 of 130
+    at 390x844 → **11**, all two deliberate exceptions (the tutor's 32 px
+    Close icon, the 40 px "Copy the payment link"). Mouse layouts unchanged.
+    The taller tabs pushed /upload's Generate under the bottom bar at
+    390x844 (778–822 against a bar top of 779); the integrator's `min-h-52`
+    notes box puts it at **730–774**. Merged: scrollWidth 390 on /try,
+    /dashboard, /upgrade and /upload.
+
+**Also on the merged tree:** `/` and `/try` in en and si, 0 hydration
+warnings; signup (si) on the fake → `/onboarding` (208 ms), `redirect_to`
+ends `/onboarding?lang=si`; hard /dashboard load **1** `auth/v1/user`;
+/upgrade yearly-first 149.99 and 39.99, the Monthly toggle 19.99 and 39.99.
+Rebuilt clean after (87/87, no fake URL in `.next/static`); 3797/3798/9797
+free.
+
+### (b) Unverified
+
+- **Two items shipped unreviewed** — the reviewer agent died with a 529 for
+  `invite-first-paint` and `tap-targets`. Each passed its own tests (12 of
+  12 mutants killed on the first), the gate and the merged check; the
+  integrator read both diffs. The integrator's `min-h-52` change has had no
+  second reader either.
+- **Everything is headless desktop Chrome on macOS** — no WebKit, no real
+  Android, no real Instagram webview. Standalone was faked
+  (`navigator.standalone` and matchMedia injected); the 44 px rule is
+  measured under CDP touch emulation.
+- `calendar-alert`: what iOS Safari does with an inline text/calendar
+  answer, whether the alarm survives the import, and the premise that a
+  timed event rings where an all-day one does not, are all unverified on a
+  device. Nine non-English labels are unread by a speaker.
+- `office-slim`, `extract-truncate`, `ai-retry`: tests only. The /upload
+  cut-short notice for a route-truncated file was never rendered.
+- `home-push-ask`: the permission prompt and subscribe were never pressed.
+- `invite-first-paint`: the /auth, confirmation email and onboarding leg of
+  `?join=1` is unrun; the script-size before and after used two harnesses.
+- `share-arrival`, `pack-yearly-secondlook`: that the live `funnel_events`
+  keeps the new rows rests on `page_view` and `initiate_checkout` being in
+  the CHECK and refusal_code being free text; production was not read.
+- `unsaved-pack`: the pagehide flush on iOS Safari and in a webview.
+- `standalone-launch`: an expired token in standalone has only a unit test.
+- /share and /invite counts start at 15:44 UTC 10-01; any query counting
+  `page_view` without a path filter now includes `/share/*` rows.
+- No runtime log was read after Ready.
+
+### (c) Still open
+
+**Owner items**, Session 44's list in the same order, unchanged:
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**.
+2. ~~The 2-minute device test of the handoff press~~ — **reported done
+   2026-09-28**.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. ~~The Lemon Squeezy seller tax form (W-8BEN/W-9)~~ — **reported done
+   2026-09-28** (sub 2483027 cancelled too).
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+12. ~~Decide the Max card clamp~~ — **decided 2026-09-28: unlimited, as
+    sold**; revisit on a `max_tokens` truncation or > $5/sub/month.
+
+New, an owner copy call: the in-app line says "$149.99/year — save 37%"
+beside a trust block that still sells the monthly 30% launch discount. It is
+now under every Pro button on the pack page, and its link carries the launch
+discount code like every other checkout link.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w35 after a week (about 2026-10-03 for w34,
+   10-08 for w35)**, read-only SQL with hashed ids. Session 44's list, plus
+   w35 from 15:44 UTC 10-01: `share_anon` → `share_saved` and
+   `share_saved_after_signup`; `invite_live` → joins; `pack_offer_yearly`
+   and `wall_yearly` checkout opens; push subscriptions from the home;
+   `/api/calendar` hits; `ai_busy` answers per day.
+2. **Review the two unreviewed items and the `min-h-52` change** ((b), first
+   bullet) with mutants; the five from Session 44 (b) are still unreviewed.
+3. **Left non-blocking by the w35 reviews:**
+   - lang-soft-nav: English for ~3 frames before the turn; `data-lang` (the
+     si/hi/ko font rule) lags the words by up to ~0.5 s.
+   - try-early-press: a pre-hydration tap on the photo button is still lost.
+   - unsaved-pack: five surviving page-side mutants (the tests are source
+     text); the form paints before the restore; a carried onboarding topic
+     drops a held pack though the comment says it stays; two tabs can
+     insert a partial duplicate; one key per user.
+   - office-slim: a 48.6 MB deck slims to 41 KB and is still refused at
+     40 MB; a timeout says "Couldn't read that file"; a ZIP64 or renamed
+     .ppt is refused only after the press; a stale "A PDF too big" comment.
+   - extract-truncate: stale comment at `lib/pdf-in-browser.ts:93` ("The
+     route refuses"); no .pptx over-ceiling test; the quadratic regex in
+     `lib/office-text.ts` `xmlToText` on a long run of spaces (pre-existing,
+     reachable by any signed-in account) deserves its own item.
+   - review-second-look: the lap delays the summary where the reminder, the
+     calendar link and the handoff live; the pill adds 29 px to the header;
+     the Android "Get the app" card may overlap the rating row; "1 tough
+     cards"; an English date in the si summary.
+   - rating-retry: no test for the pack id in the stand-down key; a
+     superseded call can write the older rating over the newer local row;
+     the "not saved" line is now ~3.3 s later and a student who leaves
+     inside it never sees it; a 401 or 429 without a PostgREST code is
+     retried.
+   - ai-retry: a reset mid-generation can bill twice; a 429 with a long
+     retry-after is retried at 1 s anyway; route tests now wait a real
+     second each; `solve-calls-together` lost its exact-list assertion.
+   - home-push-ask: "Not now" on the home is permanent and shared with the
+     session summary; the hero is 56 px taller with the offer; the height
+     test passes with PushAsk outside the held row; si `pwa.remindFailed`
+     reads garbled; the IG strip moves the hero 0.35–0.41 at load
+     (pre-existing).
+   - standalone-launch: a blank dark frame for ~2 s before /auth and the
+     offline page when offline; an installer with no account lands on
+     "Welcome back"; a second hold above the outage screen is untested.
+   - calendar-alert: a same-day review books a slot already past; the hour
+     is read at render; /continue on an iPhone still offers only Google;
+     `window.matchMedia` is evaluated before the UA check; `hour=08` is
+     accepted; the .ics title has no pack name.
+   - pack-yearly-secondlook: a refused first Forgot is no longer rescued by
+     the second look; a Max wall, a signed-out reader and a paid account
+     were not driven.
+   - share-arrival: `share_gone` is a floor (a server 404 sends nothing);
+     with sessionStorage refused a reload counts twice; `after_signup` also
+     covers the Log in door; `share_saved` still logs a dropped row until
+     the DDL is widened.
+   - invite-first-paint: a dead invite is still status 200; hydration on
+     Slow 4G is still ~8.5 s.
+   - tap-targets: 14 screens measured (not /quiz, /settings, /onboarding);
+     a non-flex link label sits ~4.6 px high on iOS below 17.4; the 40 px
+     "Copy the payment link".
+4. **Dropped by the w35 planner, still worth doing.** "15 picked, not 16.
+   The candidate list … was cut off partway through the a11y-mobile lens",
+   so nothing after that point, the debt lenses included, was judged.
+   Dropped: /upload first-paint layout; extract-image parallel vision calls
+   (the sequential loop is deliberate); .txt/.md upload; /review "keep
+   going" after the queue; the persisted rating outbox; a yearly line on the
+   landing page; the `rate_month_free` message; YearlyAlt's discounted-price
+   wording (the owner copy call in (c)); share prompt timing and a
+   quiz-result share; the offline error sentence; share links carrying
+   lang; /try first-paint i18n; bottom-nav label truncation. The
+   language-redirect candidate was again not retried — do not without a
+   reproduction.
+5. **Cross-item notes:** review-second-look and pack-yearly-secondlook
+   apply the same "a second look writes nothing" rule on two surfaces and
+   should be reviewed together; calendar-alert's premise is unverified on a
+   device (see (b)).
+6. **Carried from Session 44 (d)3**, all still open except the yearly
+   link's tap target (now 44 px) — upload-notes-box, review-screen,
+   install-offer, notes-arrival-wall, share-og-script, share-page,
+   supabase-deadline.
+7. **Carried from Session 43 (d)2–3**, all still open: the META regex is
+   over-broad (ko 이 카드 / 카드뮴 / 팩토리, en "this card game"); over-trim of
+   "In which city?" follow-ups; es/fr/pt/de/hi/si single-"?" joins; grade
+   w29's 32 sealed blind packs; no-record Pro → Max on the desktop new-tab
+   path; the checkout mark's 1 h linger; `stydra-upgrade-from` crossing
+   accounts on a shared device.
+8. **Landing:** the /si 0.017 residual; `scripts/landing-ink.ts` into the
+   gate; the `node_modules/node_modules` self-symlink.
+9. **Android for Sinhala:** measure on a real Android font set first.
+10. Carried from Session 42 (d)6: **en.ts in the shared chunk**; the
+    finish-line scroll with an untouched reader; the one-idea rule.
