@@ -53,6 +53,7 @@ import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
 import { firstPaymentOf } from "@/lib/launch-price";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
@@ -221,6 +222,13 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
             {first ? t("pack.offer.ctaFirst", { first }) : t("pack.offer.cta", { price })}
           </CheckoutLink>
         </p>
+        {/* The year, on a line of its own under the sentence that sells the
+            month: the owner's call was to lead with it, and this screen sold
+            the month alone. Nothing is drawn with no yearly variant set. A
+            44px box of its own rather than a grown tap region, 8px under the
+            link above so that link's region (6px) does not reach into it. */}
+        <YearlyAlt surface={SURFACE} userId={userId} email={email}
+          className="mt-2 flex min-h-11 w-fit items-center text-sm underline underline-offset-4" />
         {/* The short promise alone, not the full CheckoutTrust block. This
             branch is deliberately quiet — one muted line under a pack that is
             already good — and four lines of processor-and-tax small print
@@ -320,6 +328,11 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
           {t("pack.offer.compare")}
         </Link>
       </div>
+      {/* The year, under the row and above the trust block — see the quiet
+          branch above. Outside the row so a wrapped "Compare plans" is still
+          the row's last line, and 8px clear of that link's tap region. */}
+      <YearlyAlt surface={SURFACE} userId={userId} email={email}
+        className="mt-2 flex min-h-11 w-fit items-center text-sm underline underline-offset-4" />
       {/* Directly under the button row, never under "Compare plans": the capped
           panel draws a padlocked tile per missing card and can already be
           taller than a phone screen, so anything below the fold is not on the
@@ -569,13 +582,19 @@ function StudyMode({
     // left, it stays put and the summary takes over. And what the rating
     // grades from: a correction with Prev from the card as this deal found it,
     // everything else from its progress now. See `rateInDeal`.
-    const { next, gradeFrom } = rateInDeal(deal, ease, total, liveProgress.find((p) => p.card_index === current));
-    onRate(current, ease, gradeFrom);
-    // Keep session progress in sync so the "Last rated" label updates
-    setSessionProgress((prev) => {
-      const filtered = prev.filter((p) => p.card_index !== current);
-      return [...filtered, { card_index: current, ease, review_count: 1 }];
-    });
+    const { next, gradeFrom, secondLook: practice } = rateInDeal(deal, ease, total, liveProgress.find((p) => p.card_index === current));
+    // A second look only moves the deal on. Its press is not saved and not
+    // shown as the card's rating: an Easy here used to overwrite the Forgot
+    // from a minute before, which took the card out of the mistake journal
+    // and the weak spots and raised the pack's mastery. See lib/study-deck.ts.
+    if (!practice) {
+      onRate(current, ease, gradeFrom);
+      // Keep session progress in sync so the "Last rated" label updates
+      setSessionProgress((prev) => {
+        const filtered = prev.filter((p) => p.card_index !== current);
+        return [...filtered, { card_index: current, ease, review_count: 1 }];
+      });
+    }
     setDeal(next);
     setFlipped(false);
   }, [current, total, onRate, deck.done, backGuard, deal, liveProgress]);

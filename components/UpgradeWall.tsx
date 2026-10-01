@@ -7,6 +7,7 @@ import { managePlanUrl } from "@/lib/checkout";
 import { planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
 import { Icon } from "@/components/Icon";
@@ -139,6 +140,15 @@ export default function UpgradeWall({ feature, requiredPlan, description, curren
                       trust block below, which is already under this button. */}
                   {first ? t("upgradeWall.upgradeProFirst", { first }) : t("upgradeWall.upgradePro")}
                 </CheckoutLink>
+              )}
+              {/* The year, under the Pro button and only there: there is no
+                  yearly Max. Drawn only with a yearly variant configured, so
+                  the wall is otherwise what it was. A 44px box of its own;
+                  the stack's `space-y-3` sets the gap, which is why this
+                  passes no margin. */}
+              {requiredPlan === "pro" && (
+                <YearlyAlt surface={SURFACE} userId={userId ?? null} email={email}
+                  className="mx-auto flex min-h-11 w-fit items-center text-sm underline underline-offset-4" />
               )}
               {/* Max appears only on a wall that asks for Max — the podcast
                   one. A Pro wall used to offer it underneath as a ghost

@@ -124,11 +124,15 @@ export function nextUnrated(rated: RatedCards, from: number, total: number): num
  * and why the summary's three numbers are the first ratings: a card missed and
  * then recovered was still a card the student did not know.
  *
- * Two different sources for a grade, on purpose:
+ * What each press writes, on purpose:
  *
- * - A second look is a real rating, graded from the card's live progress — the
- *   Hard the student just gave it — so a recovered card is scheduled from its
- *   Hard state rather than as if the miss never happened.
+ * - A second look writes nothing. It is practice, and the deal marks it
+ *   (`secondLook`) so the screen can tell. It used to be a real rating, and an
+ *   Easy there replaced the row's Hard seconds after the miss: the card left
+ *   the mistake journal and the weak spots, and the pack's mastery went up, on
+ *   the strength of an answer the student had been shown a minute earlier. The
+ *   miss is what the pass found and it is what stays on the row; the scheduler
+ *   brings the card back tomorrow either way.
  * - Changing your mind with Prev in the pass is a correction, not a second
  *   rating. It grades from what the card was when this deal first rated it, so
  *   Hard then Easy writes what Easy alone would have written. Graded from the
@@ -184,22 +188,25 @@ export function dealOver(deal: Pick<Deal<unknown>, "rated" | "looked">, total: n
  * Rate the card on screen. `live` is its progress as the screen holds it now.
  *
  * Answers the deal after the rating, and what the rating grades from:
- * `undefined` for the card's live progress (a first rating, a second look), or
- * the base this deal recorded for it (a correction) — `null` there meaning the
- * card had no row when the deal found it.
+ * `undefined` for the card's live progress (a first rating), or the base this
+ * deal recorded for it (a correction) — `null` there meaning the card had no
+ * row when the deal found it.
+ *
+ * `secondLook` says the press was a second look, which is not a rating to
+ * save: the caller moves the deal on and writes nothing. See the note above.
  */
 export function rateInDeal<P>(
   deal: Deal<P>,
   ease: Ease,
   total: number,
   live: P | undefined,
-): { next: Deal<P>; gradeFrom: P | null | undefined } {
+): { next: Deal<P>; gradeFrom: P | null | undefined; secondLook: boolean } {
   if (onSecondLook(deal, total)) {
     // A Hard here does not queue the card again: `looked` has it now, and
     // `secondLooksLeft` only ever offers a card `looked` does not.
     const looked = rateInDeck(deal.looked, deal.current, ease);
     const owed = secondLooksLeft({ rated: deal.rated, looked }, total);
-    return { next: { ...deal, looked, current: owed[0] ?? deal.current }, gradeFrom: undefined };
+    return { next: { ...deal, looked, current: owed[0] ?? deal.current }, gradeFrom: undefined, secondLook: true };
   }
   const correction = deal.rated.has(deal.current);
   const bases = correction ? deal.bases : new Map(deal.bases).set(deal.current, live ?? null);
@@ -212,5 +219,6 @@ export function rateInDeal<P>(
   return {
     next: { rated, looked: deal.looked, current, bases },
     gradeFrom: correction ? deal.bases.get(deal.current) : undefined,
+    secondLook: false,
   };
 }

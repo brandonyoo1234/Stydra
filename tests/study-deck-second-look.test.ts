@@ -4,9 +4,14 @@
  * A card rated Hard used to be gone until its next due date. The student who
  * pressed Hard on it a minute ago was shown the summary instead of the card,
  * which is the one moment a second try is cheapest. Now every card rated Hard
- * in this deal is dealt once more after the pass, tagged "Second look": a real
- * rating that reaches the scheduler, graded from the card as it stands, and
+ * in this deal is dealt once more after the pass, tagged "Second look", and
  * never counted in the summary, which keeps what the pass said.
+ *
+ * w34 shipped that look as a real rating, and it erased the miss: Forgot, then
+ * Easy on the second look, left the row `easy` — out of the mistake journal
+ * and the weak spots, and counted toward mastery, seconds after the student
+ * got it wrong. Since w35 the deal marks a second look and the page saves
+ * nothing for it: the row keeps what the pass said.
  *
  * And a slip corrected with Prev used to compound. Hard, Prev, Easy graded the
  * Easy from the Hard it replaced, so the card came out on a shorter interval
@@ -148,16 +153,37 @@ test("a card skipped with Next and rated later is a first rating, not a correcti
   assert.equal(rateInDeal(deal, "easy", 3, undefined).gradeFrom, undefined);
 });
 
-test("a second look grades from the card's live progress", () => {
+test("a second look is marked as one, and a first rating is not", () => {
   const hard: P = { card_index: 0, ease: "hard", review_count: 0, next_review: "2026-10-02" };
-  let deal = rateInDeal(newDeal<P>(), "hard", 1, undefined).next;
+  const first = rateInDeal(newDeal<P>(), "hard", 1, undefined);
+  assert.equal(first.secondLook, false);
+  let deal = first.next;
   assert.equal(onSecondLook(deal, 1), true);
   const look = rateInDeal(deal, "easy", 1, hard);
+  assert.equal(look.secondLook, true, "the second look is not marked, so the page would save it over the miss");
   assert.equal(look.gradeFrom, undefined);
   deal = look.next;
   assert.equal(dealOver(deal, 1), true);
   // Not counted: the pass said Hard and the summary still does.
   assert.deepEqual(deckTally(deal.rated), { hard: 1, medium: 0, easy: 0 });
+});
+
+test("every press says whether it was a second look: the pass and its corrections never, the lap always", () => {
+  let deal = newDeal<P>();
+  const marks: boolean[] = [];
+  const press = (ease: Ease) => { const r = rateInDeal(deal, ease, 3, undefined); marks.push(r.secondLook); deal = r.next; };
+  press("hard");                  // card 0
+  deal = { ...deal, current: 0 }; // Prev
+  press("hard");                  // a correction, still the pass
+  press("easy");                  // card 1
+  press("hard");                  // card 2 — the pass ends
+  press("easy");                  // second look at 0
+  press("hard");                  // second look at 2
+  assert.deepEqual(marks, [false, false, false, false, true, true]);
+  assert.equal(dealOver(deal, 3), true);
+  // The pass's word is the one that stands, whatever the lap said.
+  assert.deepEqual(deckTally(deal.rated), { hard: 2, medium: 0, easy: 1 });
+  assert.equal(deal.rated.get(0), "hard");
 });
 
 test("the deal leaves the screen's state alone", () => {
@@ -200,4 +226,44 @@ test("both card grids keep a long word inside the card", () => {
   const text = [...PACK.matchAll(/className="col-start-1 row-start-1 [^"]*backface-visibility[^"]*"[\s\S]*?<p className="([^"]*)"/g)].map((m) => m[1]);
   assert.equal(text.length, 4);
   for (const p of text) assert.match(p, /\bwrap-anywhere\b/, p);
+});
+
+test("the overlay saves nothing for a second look: no rating, no local ease, only the next card", () => {
+  const from = PACK.indexOf("const handleRate = useCallback((ease: Ease) => {");
+  const to = PACK.indexOf("}, [current, total, onRate, deck.done, backGuard, deal, liveProgress]);", from);
+  assert.ok(from >= 0 && to > from, "handleRate moved");
+  const body = PACK.slice(from, to);
+  // The deal's own mark, read off the same call that moves the deal.
+  assert.match(body, /const \{ next, gradeFrom, secondLook: practice \} = rateInDeal\(/);
+  const guard = body.indexOf("if (!practice) {");
+  assert.ok(guard >= 0, "a second look is not told apart from a rating");
+  // The save and the "Last rated" label are both behind the mark, and are the
+  // only save and the only label write in the handler.
+  const close = body.indexOf("\n    }\n", guard);
+  assert.ok(close > guard, "the guard's end moved");
+  const guarded = body.slice(guard, close);
+  assert.ok(guarded.includes("onRate(current, ease, gradeFrom);"), "the save is not behind the second-look mark");
+  assert.ok(guarded.includes("setSessionProgress("), "the Last-rated label still takes the second look's ease");
+  assert.equal(body.split("onRate(").length - 1, 1, "the handler saves from a second place");
+  assert.equal(body.split("setSessionProgress(").length - 1, 1, "the handler writes the label from a second place");
+  // The deal moves on either way, after the guard.
+  const rest = body.slice(close);
+  assert.ok(rest.includes("setDeal(next);") && rest.includes("setFlipped(false);"), "a second look no longer moves the deal on");
+  assert.ok(!guarded.includes("setDeal("), "the deal only moves on for a saved rating");
+});
+
+test("everything a rating writes is inside rateCard, so skipping it skips all of it", () => {
+  // What the overlay's guard rests on: the row, the page's own copy of it, the
+  // first-study event, the day's count and the study log are all written by
+  // rateCard and by nothing in the overlay.
+  const from = PACK.indexOf("async function rateCard(");
+  const to = PACK.indexOf("\n  }\n", from);
+  const rate = PACK.slice(from, to);
+  for (const write of ["saveCardRating(", "setCardProgress(", "trackFirstStudy(", "incrementReviewedToday(", "logStudySession(", "markFirstSessionDone("]) {
+    assert.ok(rate.includes(write), `rateCard no longer makes the ${write} write`);
+  }
+  const overlay = PACK.slice(PACK.indexOf("function StudyMode("), PACK.indexOf("const allDone = dealOver(deal, total);"));
+  for (const write of ["saveCardRating(", "setCardProgress(", "trackFirstStudy(", "incrementReviewedToday(", "logStudySession("]) {
+    assert.ok(!overlay.includes(write), `the overlay makes the ${write} write itself, past the second-look guard`);
+  }
 });

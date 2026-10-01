@@ -52,7 +52,7 @@ test("configured, each host's line is one yearly Pro checkout labelled <surface>
   const ctx = new English({ locale: "en", setLocale: () => {}, t, ready: true });
   const host = hookHost(YearlyAlt, ctx);
 
-  for (const surface of ["quota_prompt", "last_free_pack", "nudge"]) {
+  for (const surface of ["quota_prompt", "last_free_pack", "nudge", "pack_offer", "wall"]) {
     const out = host.render({ surface, userId: "u-1", email: "s@example.test", className: "mt-5" });
     assert.ok(out, `${surface}: nothing drawn with a yearly variant configured`);
     const links = [...elements(out)].filter((e) => e.type === CheckoutLink);

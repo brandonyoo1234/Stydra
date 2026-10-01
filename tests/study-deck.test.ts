@@ -210,7 +210,7 @@ test("no screen keeps its own tally of how a student rated", () => {
 });
 
 test("a rating is recorded by replacing what the card had, not by adding to a set", () => {
-  assert.match(PACK, /const \{ next, gradeFrom \} = rateInDeal\(deal, ease, total, /);
+  assert.match(PACK, /const \{ next, gradeFrom, secondLook: practice \} = rateInDeal\(deal, ease, total, /);
   assert.match(PACK, /setDeal\(next\);/);
   assert.match(src("lib/study-deck.ts"), /const rated = rateInDeck\(deal\.rated, deal\.current, ease\);/);
   assert.doesNotMatch(PACK, /new Set\(prev\)/);

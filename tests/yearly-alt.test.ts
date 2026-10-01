@@ -13,6 +13,11 @@
  * surface plus `_yearly`. With no yearly variant configured it draws nothing,
  * and the hosts are what they were.
  *
+ * w35 adds the two places w34 left out, both of which a student meets right
+ * after studying: the pack page's Pro panel (app/pack/[id]/page.tsx `ProOffer`,
+ * in both of its shapes) and the locked-tool wall (components/UpgradeWall) —
+ * under its Pro button only, because there is no yearly Max.
+ *
  * This file runs with the variable unset — the state of every deploy until the
  * owner sets it. tests/yearly-alt-on.test.ts is the other state, in its own
  * process, because the variable is read once when lib/checkout.ts loads.
@@ -194,4 +199,124 @@ test("the year answers a 44px thumb and takes no part of the button above it", (
       assert.ok(gap >= reach + up, `${rel}: ${marker} reaches ${reach}px down and the year ${up}px up across a ${gap}px gap`);
     }
   }
+});
+
+// ── w35: the pack page's Pro panel and the locked-tool wall ────────────────
+
+/** Every `<YearlyAlt …/>` in a file, in order: where it is and its opening tag. */
+function yearlyTags(code: string): { at: number; open: string }[] {
+  const out: { at: number; open: string }[] = [];
+  for (let at = code.indexOf("<YearlyAlt"); at >= 0; at = code.indexOf("<YearlyAlt", at + 1)) {
+    out.push({ at, open: code.slice(at, tagEnd(code, at)) });
+  }
+  return out;
+}
+const classOf = (open: string) => /className="([^"]*)"/.exec(open)?.[1] ?? "";
+
+const PACK_REL = "app/pack/[id]/page.tsx";
+const WALL_REL = "components/UpgradeWall.tsx";
+
+/** The pack page's `ProOffer`, from its declaration to the next top-level one. */
+function proOffer(): string {
+  const code = withoutComments(src(PACK_REL));
+  const from = code.indexOf("function ProOffer(");
+  assert.ok(from >= 0, "the pack page has no ProOffer");
+  const to = code.indexOf("\ntype Pack = {", from);
+  assert.ok(to > from, "ProOffer's end moved");
+  return code.slice(from, to);
+}
+
+test("the pack page's Pro offer draws the year under both of its Pro buttons", () => {
+  const page = withoutComments(src(PACK_REL));
+  assert.match(page, /const SURFACE = "pack_offer";/, "the pack offer's surface label moved");
+  assert.match(page, /import \{ YearlyAlt \} from "@\/components\/YearlyAlt";/, "the pack page does not import YearlyAlt");
+
+  const offer = proOffer();
+  // Every Pro checkout this page draws is inside ProOffer, so "both" is all.
+  const buys = [...offer.matchAll(/<CheckoutLink plan="pro"/g)].map((m) => m.index);
+  assert.equal(buys.length, 2, "ProOffer no longer has exactly two Pro buttons");
+  assert.equal([...page.matchAll(/<CheckoutLink plan="pro"/g)].length, 2, "a Pro button was added outside ProOffer, with no year under it");
+  const years = yearlyTags(offer);
+  assert.equal(years.length, 2, `ProOffer draws the year ${years.length} times for two Pro buttons`);
+
+  // One year per branch, after that branch's button and before the next one.
+  const ends = [buys[1], offer.length];
+  years.forEach(({ at, open }, k) => {
+    assert.ok(at > buys[k] && at < ends[k], `Pro button ${k + 1} has no year under it`);
+    assert.match(open, /\bsurface=\{SURFACE\}/, `the year is not labelled with the pack offer's surface: ${open}`);
+    assert.match(open, /\buserId=\{userId\}/, `the year does not carry the buyer: ${open}`);
+    assert.match(open, /\bemail=\{email\}/, `the year does not carry the buyer's email: ${open}`);
+    assert.match(open, /\/>$/, `YearlyAlt wraps something, so the panel changes shape with no year: ${open}`);
+    // Not inside the monthly link.
+    const closed = offer.indexOf("</CheckoutLink>", buys[k]);
+    assert.ok(closed > 0 && closed < at, `year ${k + 1} is inside the monthly link`);
+  });
+  // The quiet line: after its sentence closes, above the refund promise.
+  const promise = offer.indexOf('t("upgrade.trustShort")');
+  assert.ok(offer.indexOf("</p>", buys[0]) < years[0].at && years[0].at < promise, "the quiet line's year is not between the sentence and the refund promise");
+  // The panel: after the button row closes, above the trust block.
+  const compare = offer.indexOf('t("pack.offer.compare")');
+  const rowEnd = offer.indexOf("</div>", compare);
+  const trust = offer.indexOf("<CheckoutTrust");
+  assert.ok(compare > buys[1] && rowEnd < years[1].at && years[1].at < trust, "the panel's year is not between the button row and the trust block");
+  // The monthly buttons are still monthly.
+  for (const at of buys) assert.doesNotMatch(offer.slice(at, tagEnd(offer, at)), /billing=/, "a monthly button's period was changed");
+});
+
+test("the locked-tool wall draws the year under Pro and never under Max", () => {
+  const code = withoutComments(src(WALL_REL));
+  assert.match(code, /const SURFACE = "wall";/, "the wall's surface label moved");
+  assert.match(code, /import \{ YearlyAlt \} from "@\/components\/YearlyAlt";/, "the wall does not import YearlyAlt");
+  const years = yearlyTags(code);
+  assert.equal(years.length, 1, `the wall draws the year ${years.length} times`);
+  const [{ at, open }] = years;
+  assert.match(open, /\bsurface=\{SURFACE\}/, `the year is not labelled as the wall: ${open}`);
+  assert.match(open, /\buserId=\{userId \?\? null\}/, `the year does not carry the buyer: ${open}`);
+  assert.match(open, /\bemail=\{email\}/, `the year does not carry the buyer's email: ${open}`);
+  assert.match(open, /\/>$/, `YearlyAlt wraps something: ${open}`);
+
+  const pro = code.indexOf('<CheckoutLink plan="pro"');
+  const max = code.indexOf('<CheckoutLink plan="max"');
+  const trust = code.indexOf("<CheckoutTrust");
+  assert.ok(pro >= 0 && max > pro && trust > max, "the wall's buttons moved");
+  assert.ok(code.indexOf("</CheckoutLink>", pro) < at && at < max, "the year is not between the Pro button and the Max one");
+  // Its own guard, the nearest one above it, is the Pro wall's: a Max wall has
+  // no yearly plan to offer, and a yearly Pro link there would undersell it.
+  const guards = [...code.slice(0, at).matchAll(/\{requiredPlan === "(pro|max)" && \(/g)];
+  assert.equal(guards.at(-1)?.[1], "pro", "the year is not behind the Pro wall's guard");
+  assert.ok((guards.at(-1)?.index ?? 0) > code.indexOf("</CheckoutLink>", pro), "the year shares the Pro button's guard instead of having its own after it");
+  assert.equal(code.slice(guards.at(-1)!.index + guards.at(-1)![0].length, at).trim(), "", "something stands between the Pro guard and the year it guards");
+  // And never in the branch for somebody already paying.
+  const paying = code.indexOf("{alreadyPaying ? (");
+  const buying = code.indexOf(") : (", paying);
+  assert.ok(paying >= 0 && buying > paying && at > buying, "the year is offered to somebody already paying");
+});
+
+test("the pack page's and the wall's year is a 44px box of its own, clear of the taps above it", () => {
+  const offer = proOffer();
+  const wall = withoutComments(src(WALL_REL));
+  const tags = [...yearlyTags(offer).map((y) => ({ ...y, rel: PACK_REL })), ...yearlyTags(wall).map((y) => ({ ...y, rel: WALL_REL }))];
+  assert.equal(tags.length, 3);
+  for (const { open, rel } of tags) {
+    const cls = classOf(open);
+    // A real box, not a grown region: 44px tall whatever the line wraps to,
+    // and only as wide as its words.
+    for (const need of ["flex", "min-h-11", "items-center", "w-fit"]) assert.ok(has(cls, need), `${rel}: the year's link lacks \`${need}\`: ${cls}`);
+    assert.ok(/(?<![\w:-])text-(xs|sm|base)(?![\w-])/.test(cls), `${rel}: no text size in ${cls}`);
+    assert.ok(!has(cls, "tap"), `${rel}: the year grows a tap region on top of its 44px box: ${cls}`);
+  }
+  // ProOffer: the links above each year carry `.tap`, which reaches down out
+  // of their box; the year's margin has to be at least that reach.
+  const [, reach] = sides("tap");
+  const years = yearlyTags(offer);
+  const above = ['t("pack.offer.ctaFirst"', 't("pack.offer.compare")'];
+  years.forEach(({ open }, k) => {
+    const gap = SP * parseFloat(/(?<![\w:-])mt-([\d.]+)(?![\w-])/.exec(classOf(open))?.[1] ?? "0");
+    assert.ok(gap >= reach, `${above[k]} reaches ${reach}px down into a ${gap}px gap above the year`);
+  });
+  // The wall: the stack's own spacing is the gap, and the button above has no
+  // grown region to reach across it.
+  assert.match(wall, /<div className="space-y-3">\s*\{requiredPlan === "pro" && \(\s*<CheckoutLink plan="pro"/, "the wall's Pro button left the spaced stack");
+  const proAt = wall.indexOf('<CheckoutLink plan="pro"');
+  assert.ok(!has(classOf(wall.slice(proAt, tagEnd(wall, proAt))), "tap"), "the wall's Pro button now grows a tap region toward the year");
 });
