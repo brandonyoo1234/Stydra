@@ -27,6 +27,13 @@
  * burns a real person's demo. There's no exploit in it either — to move the
  * counter back you have to make requests that cost us nothing to begin with.
  *
+ * A call that never came back is not one of those. `anthropicFetch` reports a
+ * deadline, and a caller who hung up, as a 504, and neither says whether the
+ * provider wrote the answer we stopped waiting for — while hanging up is
+ * something any script can do on every request. That attempt is released, as
+ * below, never refunded: `mayHaveBilled` in lib/ai-billed.ts is the fork, the
+ * one /api/generate and /api/try/photo already stand on.
+ *
  * A stream that opened and then delivered no card is the one case that is
  * neither: it cost tokens, so it cannot be refunded, and it gave the visitor
  * nothing, so charging their one lifetime demo for it means the retry they are
@@ -48,6 +55,7 @@
  * that invitation is one the cap will honour. See `stopped` below.
  */
 import { anthropicFetch, AI_DEADLINE_MS, AI_GENERATE_MODEL } from "@/lib/ai-error";
+import { mayHaveBilled } from "@/lib/ai-billed";
 import { coerceLocale, languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { claimDemo, clientIp, hashIp, refundDemo, releaseDemo } from "@/lib/anon-quota";
 import { anonIdentity, capIdForLog } from "@/lib/anon-cookie";
@@ -495,6 +503,9 @@ export async function POST(request: Request) {
     return withCookie(refuse(claim), identity.setCookie);
   }
 
+  // Whether the provider has been sent this request. Read by the catch.
+  let asked = false;
+
   try {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) {
@@ -505,6 +516,7 @@ export async function POST(request: Request) {
       ), identity.setCookie);
     }
 
+    asked = true;
     const anthropicRes = await anthropicFetch("try", {
       method: "POST",
       signal: request.signal,
@@ -516,21 +528,40 @@ export async function POST(request: Request) {
       body: buildTryRequest(input),
       // Always streams, so the deadline only has to cover reaching the model.
       // A visitor who has waited 45 seconds on a public demo without seeing a
-      // single character has already left; the refund below is the point.
+      // single character has already left; getting their demo back is the point.
     }, AI_DEADLINE_MS, { until: "headers" });
 
-    // Upstream refused before generating: no tokens billed, so no demo spent.
-    // A stream that starts and then dies is a different case and stays counted.
+    // No stream to hand back, and two different reasons for it.
+    //
+    // Upstream refused before generating — an expired key, an overload, a
+    // request it would not take: no tokens billed, so no demo spent, and the
+    // row is deleted.
+    //
+    // Or the call never came back (504), or it came back 2xx with no body to
+    // read. The provider may have written and billed that answer, and a caller
+    // produces the first at will by dropping the socket, so deleting the row
+    // made this an unmetered model call: neither the hourly nor the daily
+    // ceiling on the address ever saw it, nor the day's global one. Released
+    // instead — the visitor's id comes off the row so their own retry is not
+    // refused as "demo used", and the row stays on every spend ceiling.
+    //
+    // A stream that starts and then dies is a third case and is settled below.
     if (!anthropicRes.ok || !anthropicRes.body) {
-      // The refund comes first, so a body that is slow to arrive can never cost
-      // the visitor their demo. Then the body goes in the log line with the
-      // status. On 2026-09-24 production AI was down for about five hours, and
-      // all this line recorded was `400`. The reason, an empty credit balance,
-      // was in the body, and the body was never logged. Nothing after this
-      // branch reads the body, and what the visitor gets back is unchanged.
-      await refundDemo(claim.attemptId);
+      // The handback comes first, so a body that is slow to arrive can never
+      // cost the visitor their demo. Then the body goes in the log line with
+      // the status. On 2026-09-24 production AI was down for about five hours,
+      // and all this line recorded was `400`. The reason, an empty credit
+      // balance, was in the body, and the body was never logged. Nothing after
+      // this branch reads the body, and what the visitor gets back is unchanged.
+      const billed = mayHaveBilled(anthropicRes);
+      if (billed) {
+        await releaseDemo(claim.attemptId, identity.id);
+      } else {
+        await refundDemo(claim.attemptId);
+      }
       const detail = await anthropicRes.text().catch(() => "<unreadable body>");
-      console.error("[try] anthropic refused:", anthropicRes.status, detail.slice(0, 500));
+      console.error("[try] anthropic refused:", anthropicRes.status, detail.slice(0, 500),
+        billed ? "(attempt kept: the call may have been billed)" : "(attempt refunded)");
       return withCookie(Response.json(
         { error: "Generation failed — please try again.", code: "ai_unavailable" },
         { status: 502 },
@@ -664,9 +695,20 @@ export async function POST(request: Request) {
       },
     }), identity.setCookie);
   } catch (error) {
-    // Reached before the stream is handed back, so nothing was generated.
+    // Reached before the stream is handed back, so the visitor got nothing.
+    // Whether anything was *spent* turns on which side of the provider call
+    // the throw came from: before it, nothing was, and the attempt goes back
+    // whole; after it, a request went out that may have been answered and
+    // billed, so the row stays on the ceilings and only the visitor's own
+    // retry is given back. `anthropicFetch` reports its own failures as a
+    // status rather than throwing, so the second half is a throw on the way
+    // from a provider answer to the stream — rare, and never free.
     console.error("[try]", error);
-    await refundDemo(claim.attemptId);
+    if (asked) {
+      await releaseDemo(claim.attemptId, identity.id);
+    } else {
+      await refundDemo(claim.attemptId);
+    }
     return withCookie(Response.json(
       { error: "Something went wrong — please try again.", code: "server_error" },
       { status: 500 }
