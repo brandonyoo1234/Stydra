@@ -24,7 +24,7 @@
  * pure function of the URL and can be cached by anyone.
  */
 import { createHash } from "node:crypto";
-import { EARLIEST_HOUR, LATEST_HOUR, eventTimes } from "./calendar-link";
+import { EARLIEST_HOUR, LATEST_HOUR, calendarReturnPath, eventTimes } from "./calendar-link";
 import { LOCALES, type Locale } from "./i18n/config";
 import type { Dictionary } from "./i18n/dictionaries/en";
 import en from "./i18n/dictionaries/en";
@@ -39,7 +39,6 @@ import ko from "./i18n/dictionaries/ko";
 import si from "./i18n/dictionaries/si";
 import { dayKey } from "./dates";
 import { SITE_NAME, SITE_ORIGIN } from "./public-pages";
-import { safeInternalPath } from "./safe-path";
 
 const DICTIONARIES: Record<Locale, Dictionary> = { en, es, fr, pt, de, hi, zh, ja, ko, si };
 
@@ -56,9 +55,6 @@ const TITLES = {
 
 /** Every parameter the route reads. Anything else in the query is a 400. */
 const PARAMS = ["date", "hour", "title", "path", "lang"] as const;
-
-/** Longer than any path this app links to, and short enough to fold in three lines. */
-const MAX_PATH = 200;
 
 /** The file's name in a download sheet, for the browsers that show one. */
 export const CALENDAR_FILENAME = "stydra-review.ics";
@@ -83,16 +79,13 @@ function realDay(value: string): string | null {
 /**
  * The page the event sends them back to, as a whole URL on this site.
  *
- * `safeInternalPath` first: it is what refuses `//evil.com` and `/\evil.com`,
- * which a browser reads as another host. Then stricter than a redirect needs,
- * because this value is printed into a file: printable ASCII with no space and
- * no backslash, so there is nothing in it for a calendar to read as a second
- * line, and the parsed result has to still be on our origin.
+ * `calendarReturnPath` (lib/calendar-link.ts) is the check, shared with the
+ * screens so that a link they draw is one this answers; and the parsed result
+ * has to still be on our origin.
  */
 function returnUrl(value: string): string | null {
-  const path = safeInternalPath(value);
-  if (!path || path !== value || path.length > MAX_PATH) return null;
-  if (!/^[\x21-\x7E]+$/.test(path) || path.includes("\\")) return null;
+  const path = calendarReturnPath(value);
+  if (!path) return null;
   try {
     const url = new URL(`${SITE_ORIGIN}${path}`);
     return url.origin === SITE_ORIGIN ? url.href : null;

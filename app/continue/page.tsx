@@ -10,7 +10,7 @@ import { PushAsk } from "@/components/PushAsk";
 import { NewTabLink } from "@/components/NewTabLink";
 import { Icon } from "@/components/Icon";
 import { useI18n } from "@/app/language-provider";
-import { googleCalendarUrl } from "@/lib/calendar-link";
+import { browserOffersCalendarFile, reviewCalendarLink } from "@/lib/calendar-link";
 import { isIOSAgent, markFirstSessionDone } from "@/lib/install-boot";
 import { isInAppBrowser } from "@/lib/webview";
 import { SITE_ORIGIN } from "@/lib/public-pages";
@@ -164,7 +164,7 @@ export default function ContinuePage() {
  * server render.
  */
 function SignedIn({ userId, next, day }: { userId: string; next: string; day: string | null }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   // The same question components/SessionNextSteps asks, the same way: the
   // home-screen line is for iOS in a real browser tab, and untrue anywhere
   // else, including the app already installed.
@@ -191,9 +191,19 @@ function SignedIn({ userId, next, day }: { userId: string; next: string; day: st
   }, []);
   // The event opens the pack's study screen, as the session's own calendar
   // link does: the press is days away, and it is for studying.
-  const back = /^\/pack\/[^/?#]+$/.test(next) ? `${SITE_ORIGIN}${next}?study=1` : `${SITE_ORIGIN}${next}`;
-  const reviewUrl = day
-    ? googleCalendarUrl({ title: t("pack.calendarReviewTitle", { pack: "Stydra" }), day, details: back })
+  const back = /^\/pack\/[^/?#]+$/.test(next) ? `${next}?study=1` : next;
+  // Safari on an iPhone gets the calendar file, with its alarm, and everything
+  // else Google's page (`reviewCalendarLink`). This is the screen that needs
+  // it most: the student who lands here just left Instagram's browser for
+  // Safari, and on that phone Google's page is a sign-in. Decided in a lazy
+  // initialiser — this component mounts in the browser only — so the row is
+  // drawn once, at the height it keeps.
+  const [appleFile] = useState(browserOffersCalendarFile);
+  const review = day
+    ? reviewCalendarLink(
+        { title: t("pack.calendarReviewTitle", { pack: "Stydra" }), day, path: back, origin: SITE_ORIGIN, locale },
+        appleFile,
+      )
     : null;
 
   return (
@@ -211,9 +221,21 @@ function SignedIn({ userId, next, day }: { userId: string; next: string; day: st
         </p>
       )}
 
-      {reviewUrl && (
+      {/* A plain anchor in this tab for the file: Safari answers it with its
+          own "Add to Calendar" sheet over this page, and a new tab would be a
+          blank one left behind it. 44px tall, as on the pack's summary. */}
+      {review?.kind === "file" && (
+        <a
+          href={review.href}
+          className="relative tap mt-4 flex min-h-11 items-center gap-1.5 text-sm underline"
+          style={{ color: S.primary }}
+        >
+          <Icon name="plus" size={14} /> {t("pack.addReviewToAppleCalendar")}
+        </a>
+      )}
+      {review?.kind === "google" && (
         <NewTabLink
-          href={reviewUrl}
+          href={review.href}
           className="relative tap mt-4 flex items-center gap-1.5 text-sm underline"
           style={{ color: S.primary }}
         >

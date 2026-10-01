@@ -19,7 +19,7 @@
  * It is imported by the screens, so nothing here may import a dictionary. The
  * file Apple's calendar reads is written in lib/calendar-ics.ts, for the route.
  */
-import { dayAfterKey, dayKey } from "./dates";
+import { dayAfterKey, dayKey, localDateKey } from "./dates";
 import { isIOSAgent } from "./install-boot";
 import { safeInternalPath } from "./safe-path";
 import { isInAppBrowser } from "./webview";
@@ -50,6 +50,31 @@ export const EVENT_MINUTES = 15;
  */
 export function reviewHour(now: Date): number {
   return Math.min(LATEST_HOUR, Math.max(EARLIEST_HOUR, now.getHours()));
+}
+
+/**
+ * The day and the hour a review event starts at, never earlier than now.
+ *
+ * `reviewHour` is the hour the student is on the screen, which is right for a
+ * day that has not come: four days on, at the hour they studied today. It is
+ * wrong for today. The daily review folds what is overdue into today, so a
+ * session finished at 14:37 with a card still waiting wrote an event for
+ * 14:00 — thirty-seven minutes ago, with an alarm that had already not rung.
+ *
+ * So today's event starts at the next hour, inside the same waking day; and
+ * once the last one (21:00) has gone, it is tomorrow's, at the hour
+ * `reviewHour` gives. Still the hour and never the minute, so the link stays
+ * one string from 14:00 to 14:59.
+ *
+ * Only today is moved. A day already behind the clock is not a slot that
+ * slipped — it is a date this app should not have been handed, and moving it
+ * here would hide that.
+ */
+export function reviewSlot(day: string, now: Date): { day: string; hour: number } {
+  if (day !== localDateKey(now)) return { day, hour: reviewHour(now) };
+  const next = Math.max(EARLIEST_HOUR, now.getHours() + 1);
+  if (next <= LATEST_HOUR) return { day, hour: next };
+  return { day: dayAfterKey(day) || day, hour: reviewHour(now) };
 }
 
 const two = (n: number) => String(n).padStart(2, "0");
@@ -115,7 +140,8 @@ export function googleCalendarUrl(
   const end = dayAfterKey(start);
   if (start === "" || end === "") return null;
   const plain = (key: string) => key.replaceAll("-", "");
-  const timed = eventTimes(start, reviewHour(now));
+  const slot = reviewSlot(start, now);
+  const timed = eventTimes(slot.day, slot.hour);
   const dates = event.allDay ? `${plain(start)}/${plain(end)}` : `${timed.start}/${timed.end}`;
   const query = [
     "action=TEMPLATE",
@@ -138,7 +164,8 @@ export function googleCalendarUrl(
  * route (app/api/calendar/route.ts) accepts nothing else, so the answer can be
  * cached and cannot be made to say something this app did not write.
  *
- * `null` on the same terms as the Google link, and for a path that is not ours.
+ * `null` on the same terms as the Google link, and for a path the route would
+ * refuse (`calendarReturnPath`) — so a link this builds is a link that answers.
  */
 export function calendarFileHref(
   event: {
@@ -152,16 +179,96 @@ export function calendarFileHref(
   now: Date = new Date(),
 ): string | null {
   const date = dayKey(event.day);
-  const path = safeInternalPath(event.path);
+  const path = calendarReturnPath(event.path);
   if (date === "" || dayAfterKey(date) === "" || !path) return null;
+  const slot = reviewSlot(date, now);
   const query = new URLSearchParams({
-    date,
-    hour: String(reviewHour(now)),
+    date: slot.day,
+    hour: String(slot.hour),
     title: "review",
     path,
     lang: event.locale,
   });
   return `/api/calendar?${query.toString()}`;
+}
+
+/** Longer than any path this app links to, and short enough to fold in three lines. */
+const MAX_PATH = 200;
+
+/**
+ * A path the calendar file may send somebody back to, or `null`.
+ *
+ * `safeInternalPath` first: it is what refuses `//evil.com` and `/\evil.com`,
+ * which a browser reads as another host. Then stricter than a redirect needs,
+ * because the route prints this value into a file: unchanged by the check,
+ * printable ASCII with no space and no backslash, so there is nothing in it
+ * for a calendar to read as a second line.
+ *
+ * Here and not in lib/calendar-ics.ts because both ends ask it: the route, of
+ * a query a stranger may have written; and the screens, before they offer the
+ * file — /continue's path arrives in a handoff, and a link to a 400 on the
+ * one phone with no other reminder is worse than the Google link it replaced.
+ */
+export function calendarReturnPath(value: string): string | null {
+  const path = safeInternalPath(value);
+  if (!path || path !== value || path.length > MAX_PATH) return null;
+  if (!/^[\x21-\x7E]+$/.test(path) || path.includes("\\")) return null;
+  return path;
+}
+
+/**
+ * The review as the link this browser can use: the calendar file where
+ * `file` says the browser turns one into an event, Google's page anywhere
+ * else — and Google's page too when the file cannot be built for this path,
+ * so there is always the link there was.
+ *
+ * One place, because the choice was made on one screen of four: the pack's
+ * summary gave an iPhone the file with its alarm, and /continue and the daily
+ * review's summary gave the same phone a Google sign-in. /continue is where a
+ * student lands after leaving Instagram's browser for Safari, with no push.
+ *
+ * `file` is `browserOffersCalendarFile()`, read once in a lazy initialiser.
+ * `kind` tells the screen which label to draw and whether to open a tab: the
+ * file is a plain anchor in this tab (Safari draws its sheet over the page; a
+ * new tab would be a blank one left behind it).
+ */
+export function reviewCalendarLink(
+  event: {
+    /** Event title for Google, already translated. The file writes its own. */
+    title: string;
+    /** Local YYYY-MM-DD key the event sits on. */
+    day: string;
+    /** Where the event sends them back to: a rooted path on this site. */
+    path: string;
+    /** This site's origin, which the Google link's details put before `path`. */
+    origin: string;
+    /** The language the file's title is written in. */
+    locale: string;
+  },
+  file: boolean,
+  now: Date = new Date(),
+): { href: string; kind: "file" | "google" } | null {
+  const fileHref = file ? calendarFileHref({ day: event.day, path: event.path, locale: event.locale }, now) : null;
+  if (fileHref) return { href: fileHref, kind: "file" };
+  const google = googleCalendarUrl({ title: event.title, day: event.day, details: `${event.origin}${event.path}` }, now);
+  return google ? { href: google, kind: "google" } : null;
+}
+
+/**
+ * `offersCalendarFile`, asked of the browser this is running in; `false` on
+ * the server. For `useState(browserOffersCalendarFile)`: decided before first
+ * paint, so the row is drawn once, as the link it is going to stay.
+ *
+ * Safari says it is the installed app through `navigator.standalone`, the
+ * rest through the media query.
+ */
+export function browserOffersCalendarFile(): boolean {
+  if (typeof navigator === "undefined" || typeof window === "undefined") return false;
+  return offersCalendarFile(
+    navigator.userAgent,
+    window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true,
+  );
 }
 
 /**

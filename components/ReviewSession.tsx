@@ -15,7 +15,7 @@ import { Confetti } from "@/components/Confetti";
 import { PushAsk } from "@/components/PushAsk";
 import { BrowserHint } from "@/components/BrowserHint";
 import { NewTabLink } from "@/components/NewTabLink";
-import { googleCalendarUrl } from "@/lib/calendar-link";
+import { browserOffersCalendarFile, reviewCalendarLink } from "@/lib/calendar-link";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { isInAppBrowser } from "@/lib/webview";
 import { offersIosHomeScreen } from "@/lib/ios-home-screen";
@@ -216,6 +216,10 @@ export function ReviewSession({
   // Asked once, in lazy initializers, because neither answer changes while the
   // page is open and both are only drawn on the summary. See the summary.
   const [inApp] = useState(() => typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent));
+  // Whether this browser turns a calendar file into an event — Safari on an
+  // iPhone or iPad, in a tab. Read once, the same way, and used only on the
+  // summary, which no server render ever draws.
+  const [appleFile] = useState(browserOffersCalendarFile);
   const [iosHint] = useState(offersIosHomeScreen);
 
   const total = cards.length;
@@ -444,12 +448,19 @@ export function ReviewSession({
   // "Add to calendar" for that day. This screen draws from every pack, so the
   // event is named for the app rather than one of them — the title /continue
   // gives it — and it links back to the review, not to a pack.
-  const calendarUrl = upcoming
-    ? googleCalendarUrl({
-        title: t("pack.calendarReviewTitle", { pack: "Stydra" }),
-        day: upcoming.day,
-        details: `${SITE_ORIGIN}/review`,
-      })
+  // Safari on an iPhone gets the calendar file with its alarm; everything else
+  // Google's page (`reviewCalendarLink`).
+  const calendar = upcoming
+    ? reviewCalendarLink(
+        {
+          title: t("pack.calendarReviewTitle", { pack: "Stydra" }),
+          day: upcoming.day,
+          path: "/review",
+          origin: SITE_ORIGIN,
+          locale,
+        },
+        appleFile,
+      )
     : null;
 
   if (finished) {
@@ -530,11 +541,21 @@ export function ReviewSession({
               login page — the strip below carries the day to a real browser,
               which offers it there instead (`reviewDay`). NewTabLink for the
               reason components/SessionNextSteps.tsx gives. */}
-          {calendarUrl && !inApp && (
+          {calendar && !inApp && (
             <p className="mt-2 flex justify-center">
-              <NewTabLink href={calendarUrl} className="relative tap inline-flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
-                {t("pack.addReviewToCalendar")}
-              </NewTabLink>
+              {calendar.kind === "file" ? (
+                // A plain anchor in this tab: Safari draws its own "Add to
+                // Calendar" sheet over the page, and a new tab would be a
+                // blank one left behind it. 44px tall, decided before the
+                // summary is ever drawn (`appleFile`).
+                <a href={calendar.href} className="relative tap inline-flex min-h-11 items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+                  {t("pack.addReviewToAppleCalendar")}
+                </a>
+              ) : (
+                <NewTabLink href={calendar.href} className="relative tap inline-flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+                  {t("pack.addReviewToCalendar")}
+                </NewTabLink>
+              )}
             </p>
           )}
           {/* The way back, for a session finished inside Instagram's browser:

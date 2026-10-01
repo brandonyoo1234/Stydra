@@ -7,7 +7,7 @@ import { BrowserHint } from "@/components/BrowserHint";
 import { Icon } from "@/components/Icon";
 import { NewTabLink } from "@/components/NewTabLink";
 import { PushAsk } from "@/components/PushAsk";
-import { calendarFileHref, googleCalendarUrl, offersCalendarFile } from "@/lib/calendar-link";
+import { browserOffersCalendarFile, googleCalendarUrl, reviewCalendarLink } from "@/lib/calendar-link";
 import { isIOSAgent } from "@/lib/install-boot";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
@@ -106,28 +106,24 @@ export function SessionNextSteps({
   // an alarm already on the event. `offersCalendarFile` says which browsers and
   // why not the rest. A lazy initializer for the reason `iosHint` gives, so the
   // row is drawn once, as the link it is going to stay.
-  const [appleFile] = useState(
-    () =>
-      typeof navigator !== "undefined" &&
-      offersCalendarFile(
-        navigator.userAgent,
-        window.matchMedia("(display-mode: standalone)").matches ||
-          (navigator as unknown as { standalone?: boolean }).standalone === true,
-      ),
-  );
+  const [appleFile] = useState(browserOffersCalendarFile);
 
   // Where the calendar event sends them back to: the canonical origin rather
   // than `window.location.origin`, because the press happens days later and
   // quite possibly on the other device — and `?study=1` so it opens the deck
   // rather than a page about the deck.
-  const back = `${SITE_ORIGIN}/pack/${packId}?study=1`;
-  // The same destination for the calendar file, as the path the route checks
-  // and puts this site's origin in front of itself.
-  const reviewFile =
-    next && appleFile ? calendarFileHref({ day: next.day, path: `/pack/${packId}?study=1`, locale }) : null;
+  const backPath = `/pack/${packId}?study=1`;
+  const back = `${SITE_ORIGIN}${backPath}`;
   const name = packTitle.trim() || "Stydra";
-  const reviewUrl = next
-    ? googleCalendarUrl({ title: t("pack.calendarReviewTitle", { pack: name }), day: next.day, details: back })
+  // The file where the browser reads one, Google's page everywhere else — the
+  // one decision /continue and the daily review's summary make too
+  // (`reviewCalendarLink`). The file takes the path, which the route checks and
+  // puts this site's origin in front of itself.
+  const review = next
+    ? reviewCalendarLink(
+        { title: t("pack.calendarReviewTitle", { pack: name }), day: next.day, path: backPath, origin: SITE_ORIGIN, locale },
+        appleFile,
+      )
     : null;
   const examUrl = examDate
     ? // The whole day: an exam is a date, not fifteen minutes at the hour
@@ -224,7 +220,7 @@ export function SessionNextSteps({
       </div>
       )}
 
-      {!sample && !inApp && (reviewUrl || examUrl) && (
+      {!sample && !inApp && (review || examUrl) && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
           {/* NewTabLink, not a bare anchor: it is the only thing in this app
               allowed to open a tab, and it drops `_blank` inside the in-app
@@ -237,13 +233,13 @@ export function SessionNextSteps({
               on that phone it is the one reminder this screen can set; the
               height is decided before first paint (`appleFile`), so nothing
               below it moves. */}
-          {reviewFile && (
-            <a href={reviewFile} className="relative tap flex min-h-11 items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+          {review?.kind === "file" && (
+            <a href={review.href} className="relative tap flex min-h-11 items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
               <Icon name="plus" size={14} /> {t("pack.addReviewToAppleCalendar")}
             </a>
           )}
-          {reviewUrl && !reviewFile && (
-            <NewTabLink href={reviewUrl} className="relative tap flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+          {review?.kind === "google" && (
+            <NewTabLink href={review.href} className="relative tap flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
               <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
             </NewTabLink>
           )}

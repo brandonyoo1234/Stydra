@@ -192,7 +192,7 @@ test("the block sits under the buttons and over the price", () => {
 
 test("the calendar event points back into a study session", () => {
   assert.match(
-    BLOCK, /\$\{SITE_ORIGIN\}\/pack\/\$\{packId\}\?study=1/,
+    BLOCK, /const backPath = `\/pack\/\$\{packId\}\?study=1`;\s*const back = `\$\{SITE_ORIGIN\}\$\{backPath\}`;/,
     "the event links to a page about the pack rather than to the session",
   );
   assert.match(
@@ -357,7 +357,7 @@ test("inside an app's browser the calendar links give way; everywhere else they 
   // browser the row is drawn on exactly what it was drawn on before.
   for (const link of ['t("pack.addReviewToCalendar")', 't("pack.addExamToCalendar")']) {
     const heads = guardsAt(CODE, CODE.indexOf(link)).map((h) => h.replace(/\s+/g, " ").trim());
-    assert.ok(heads.some((h) => h.startsWith("!sample && !inApp && (reviewUrl || examUrl) && ( <div ")),
+    assert.ok(heads.some((h) => h.startsWith("!sample && !inApp && (review || examUrl) && ( <div ")),
       `${link} is not drawn on the calendar row's gate: ${heads.join(" | ")}`);
   }
   // And only the calendar row asks. The exam date feeds the study plan and the

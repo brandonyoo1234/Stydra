@@ -17,13 +17,14 @@ import { join } from "node:path";
 import {
   EARLIEST_HOUR,
   LATEST_HOUR,
+  browserOffersCalendarFile,
   calendarFileHref,
   eventTimes,
   googleCalendarUrl,
   offersCalendarFile,
   reviewHour,
 } from "../lib/calendar-link";
-import { closeParen, guardsAt, tag } from "./source-scan";
+import { guardsAt, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const read = (rel: string) => withoutComments(readFileSync(join(import.meta.dirname, "..", rel), "utf8"));
@@ -98,11 +99,16 @@ test("an exam stays the whole day", () => {
 });
 
 test("no screen asks for a whole-day review", () => {
-  // The four callers get the time through the builder; the only `allDay` in
-  // the app is the exam's.
-  for (const rel of ["app/signed-in-home.tsx", "app/continue/page.tsx", "components/ReviewSession.tsx"]) {
+  // The four callers get the time through the builder — /continue and the
+  // daily review through `reviewCalendarLink`, which calls it — and the only
+  // `allDay` in the app is the exam's.
+  for (const [rel, builder] of [
+    ["app/signed-in-home.tsx", /googleCalendarUrl\(/],
+    ["app/continue/page.tsx", /reviewCalendarLink\(/],
+    ["components/ReviewSession.tsx", /reviewCalendarLink\(/],
+  ] as const) {
     const code = read(rel);
-    assert.match(code, /googleCalendarUrl\(/, `${rel} no longer builds the link`);
+    assert.match(code, builder, `${rel} no longer builds the link`);
     assert.doesNotMatch(code, /allDay/, `${rel} asks for an all-day review`);
   }
   assert.equal(BLOCK.split("allDay").length - 1, 1, "the pack summary's review is all-day");
@@ -177,51 +183,61 @@ test("Safari on an iPhone or iPad gets the file; an app's browser and everything
 
 // ── the screen ────────────────────────────────────────────────────────
 
-/** The block's own question, lifted out and run: the initializer of `appleFile`. */
+/** `browserOffersCalendarFile`, run in a browser that says it is `userAgent`. */
 function appleFileFor(userAgent: string, standalone = false): boolean {
-  const from = BLOCK.indexOf("const [appleFile] = useState(");
-  assert.ok(from >= 0, "the block no longer decides the link in a lazy initializer, so the row can change after paint");
-  const open = from + "const [appleFile] = useState".length;
-  const init = BLOCK.slice(open + 1, closeParen(BLOCK, open) - 1)
-    .replace(" as unknown as { standalone?: boolean }", "")
-    .replace(/,\s*$/, "");
+  const before = {
+    navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),
+    window: Object.getOwnPropertyDescriptor(globalThis, "window"),
+  };
   // Safari says it is the installed app through `navigator.standalone`, not
   // the media query — the one the iOS line under this row reads too.
-  return new Function("navigator", "window", "offersCalendarFile", `return (${init})();`)(
-    { userAgent, standalone },
-    { matchMedia: () => ({ matches: false }) },
-    offersCalendarFile,
-  ) as boolean;
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent, standalone }, configurable: true });
+  Object.defineProperty(globalThis, "window", { value: { matchMedia: () => ({ matches: false }) }, configurable: true });
+  try {
+    return browserOffersCalendarFile();
+  } finally {
+    for (const key of ["navigator", "window"] as const) {
+      const was = before[key];
+      if (was) Object.defineProperty(globalThis, key, was);
+      else delete (globalThis as Record<string, unknown>)[key];
+    }
+  }
 }
 
 test("the summary decides the link before first paint, from the browser it is in", () => {
+  assert.match(
+    BLOCK,
+    /const \[appleFile\] = useState\(browserOffersCalendarFile\);/,
+    "the block no longer decides the link in a lazy initializer, so the row can change after paint",
+  );
   assert.equal(appleFileFor(SAFARI_IOS), true);
   assert.equal(appleFileFor(SAFARI_IOS, true), false);
   assert.equal(appleFileFor(INSTAGRAM_IOS), false);
 });
 
 test("on the phones that get the file, it replaces the Google review link in the same row", () => {
+  assert.match(BLOCK, /const backPath = `\/pack\/\$\{packId\}\?study=1`;/, "the file does not open the deck");
   assert.match(
     BLOCK,
-    /const reviewFile =\s*next && appleFile \? calendarFileHref\(\{ day: next\.day, path: `\/pack\/\$\{packId\}\?study=1`, locale \}\) : null;/,
-    "the file is not for the day the block names, or does not open the deck",
+    /const review = next\s*\? reviewCalendarLink\(\s*\{[\s\S]{0,160}?day: next\.day, path: backPath, origin: SITE_ORIGIN, locale \},\s*appleFile,\s*\)\s*: null;/,
+    "the file is not for the day the block names, or is offered to a browser that cannot read it",
   );
   const label = BLOCK.indexOf('t("pack.addReviewToAppleCalendar")');
   assert.ok(label >= 0, "the block never offers the file");
   const heads = guardsAt(BLOCK, label).map((h) => h.replace(/\s+/g, " ").trim());
-  assert.ok(heads.some((h) => h.startsWith("reviewFile && (")), `the file's link is drawn without a file: ${heads.join(" | ")}`);
+  assert.ok(heads.some((h) => h.startsWith('review?.kind === "file" && (')), `the file's link is drawn without a file: ${heads.join(" | ")}`);
   // Inside the calendar row, so the sample and the in-app browsers that hide
   // that row hide this with it.
-  assert.ok(heads.some((h) => h.startsWith("!sample && !inApp && (reviewUrl || examUrl) && (")), heads.join(" | "));
+  assert.ok(heads.some((h) => h.startsWith("!sample && !inApp && (review || examUrl) && (")), heads.join(" | "));
   // One or the other, never both.
   const google = guardsAt(BLOCK, BLOCK.indexOf('t("pack.addReviewToCalendar")')).map((h) => h.replace(/\s+/g, " ").trim());
-  assert.ok(google.some((h) => h.startsWith("reviewUrl && !reviewFile && (")),
+  assert.ok(google.some((h) => h.startsWith('review?.kind === "google" && (')),
     `both review links are drawn at once: ${google.join(" | ")}`);
 });
 
 test("the file's link is a 44px target that opens in this tab", () => {
   const anchor = tag(BLOCK, BLOCK.lastIndexOf("<a ", BLOCK.indexOf('t("pack.addReviewToAppleCalendar")')));
-  assert.match(anchor, /href=\{reviewFile\}/);
+  assert.match(anchor, /href=\{review\.href\}/);
   assert.match(anchor, /\bmin-h-11\b/, "the one reminder this phone can set is a 20px line for a thumb");
   // A new tab for a file is a blank tab left behind the sheet.
   assert.doesNotMatch(anchor, /target=/);

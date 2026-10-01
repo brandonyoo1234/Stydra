@@ -103,14 +103,16 @@ test("the way back is told the next review day", () => {
 
 test("the summary offers the next review day to a calendar, outside an app's browser", () => {
   const body = completion();
-  assert.match(CODE, /import \{ googleCalendarUrl \} from "@\/lib\/calendar-link";/);
-  assert.match(CODE, /googleCalendarUrl\(\{\s*title: t\("pack\.calendarReviewTitle"/);
+  // Through `reviewCalendarLink`, which hands Safari on an iPhone the calendar
+  // file and everyone else Google's page (tests/calendar.test.ts).
+  assert.match(CODE, /import \{ browserOffersCalendarFile, reviewCalendarLink \} from "@\/lib\/calendar-link";/);
+  assert.match(CODE, /reviewCalendarLink\(\s*\{\s*title: t\("pack\.calendarReviewTitle"/);
   const link = body.indexOf('t("pack.addReviewToCalendar")');
   assert.ok(link >= 0, "no calendar link on the review's summary");
   // Drawn behind the same in-app check the pack's summary uses.
   const guard = body.lastIndexOf("!inApp", link);
-  assert.ok(guard >= 0 && link - guard < 400, "the calendar link is drawn inside an app's browser");
-  assert.match(body, /<NewTabLink href=\{calendarUrl\}/);
+  assert.ok(guard >= 0 && link - guard < 800, "the calendar link is drawn inside an app's browser");
+  assert.match(body, /<NewTabLink href=\{calendar\.href\}/);
 });
 
 test("iOS Safari, not installed, is told how to add the app to its home screen", () => {
