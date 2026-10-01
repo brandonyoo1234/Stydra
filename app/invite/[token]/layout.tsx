@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { authFirstPaintStyle, inviteFirstPaintScript, inviteFirstPaintTable } from "@/lib/i18n/first-paint-script";
 import { readInvite } from "@/lib/invite-read";
 import { packName } from "@/lib/pack-name";
 import { shareMeta } from "@/lib/public-pages";
+import { inviteCounts } from "./invite-counts";
 
 /**
  * The head of `/invite/[token]`. The page beside it is a server component now
@@ -107,6 +110,47 @@ export async function generateMetadata({
   };
 }
 
-export default function InviteLayout({ children }: { children: React.ReactNode }) {
-  return children;
+/**
+ * The page, and after it the script that writes the reader's stored language
+ * into the invitation before the JavaScript arrives.
+ *
+ * The HTML is English for everyone — it is what a chat app's preview fetcher
+ * reads, and nobody on the server knows who is reading. A classmate whose
+ * browser has Sinhala, Korean or Hindi stored read that English from first
+ * paint until their dictionary had loaded, seven seconds later on a slow
+ * phone, and then watched every label change. lib/i18n/first-paint.ts is the
+ * mechanism /auth already uses; InviteView.tsx marks the words.
+ *
+ * The table is this invitation's: three of its sentences carry a number, so
+ * they are filled here, per language, from the same read the page draws
+ * (`readInvite` is cached per request) and the same count
+ * (./invite-counts.ts). A dead link has no numbers and gets the same table
+ * without those three. A read that failed draws a spinner and no words, so it
+ * gets no script.
+ *
+ * After the page, so the words exist when the script runs, and in its own
+ * Suspense boundary so its bytes are not in the HTML's shell; app/auth/
+ * layout.tsx says what that costs. The style is /auth's: a Sinhala or Hindi
+ * reader's web font waits for `load` here too.
+ */
+export default async function InviteLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ token: string }>;
+}) {
+  const { token } = await params;
+  const invite = await readInvite(token);
+  if (invite.status === "unavailable") return children;
+  const table = await inviteFirstPaintTable(invite.status === "ok" ? inviteCounts(invite).byKey : {});
+  return (
+    <>
+      {children}
+      <Suspense fallback={null}>
+        <style dangerouslySetInnerHTML={{ __html: authFirstPaintStyle() }} />
+        <script dangerouslySetInnerHTML={{ __html: inviteFirstPaintScript(table) }} />
+      </Suspense>
+    </>
+  );
 }

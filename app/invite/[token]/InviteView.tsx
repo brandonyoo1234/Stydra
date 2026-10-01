@@ -21,7 +21,9 @@ import { useFunnelOnce } from "@/lib/use-funnel";
 import { useSingleFlight } from "@/lib/single-flight";
 import { addressCarriesSignIn, authHint, readerBeforeAsking, subscribeAuthHint } from "@/lib/auth-hint";
 import { keepsInvitation, needsOwnRead, startFrom, type InviteInitial } from "./first-paint";
-import { claimAutoJoin, hasJoinIntent, wantsAutoJoin, withJoinIntent, withoutJoinIntent } from "./join-intent";
+import { claimAutoJoin, hasJoinIntent, releaseAutoJoin, wantsAutoJoin, withJoinIntent, withoutJoinIntent } from "./join-intent";
+import { inviteCounts } from "./invite-counts";
+import { fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 
 /**
  * The auth SDK, fetched when a reader with a session needs it and not before.
@@ -126,7 +128,7 @@ type InviteInfo = {
 export default function InviteScreen({ token, initial }: { token: string; initial: InviteInitial }) {
   const leaveSignal = useLeaveSignal();
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { t, locale, ready } = useI18n();
 
   const [invite, setInvite] = useState<InviteInfo | null>(() => startFrom(initial).invite);
   const [joining, setJoining] = useState(false);
@@ -301,14 +303,23 @@ export default function InviteScreen({ token, initial }: { token: string; initia
 
       if (!result.ok) {
         if (result.status === 401) {
-          // The session expired between load and click. Unmarked `signInHref`
-          // and not `signupPath`, and this is the one place on the screen where
-          // that is the right way round: a session that lapsed is evidence of
-          // an account, so the signup form would greet this reader with "Create
+          // The browser held a session the server no longer accepts. `signInHref`
+          // and not `signupPath`: a session that lapsed is evidence of an
+          // account, so the signup form would greet this reader with "Create
           // your account" and then reject their own address as already taken.
-          // A navigation the app performs still may not claim otherwise — see
-          // the note on joinPack. Encoded, as above.
-          router.push(signInHref(`/invite/${encodeURIComponent(token)}`));
+          //
+          // With the join intent on the way back. This request was the join —
+          // the reader pressed "Join pack", or arrived through one of the two
+          // doors that say so — and it was refused for want of a session, not
+          // answered. Without the intent the reader signed in, landed here and
+          // was asked to press Join again. The claim an automatic join made
+          // before this request is given back first, or it would refuse the
+          // return it was made for; see `releaseAutoJoin`. /auth verifies a
+          // session with the server before it forwards one, so a token that is
+          // still refused shows the form and does not come straight back.
+          // Encoded, as above.
+          if (typeof invite.packId === "number") releaseAutoJoin(() => window.sessionStorage, invite.packId);
+          router.push(signInHref(withJoinIntent(`/invite/${encodeURIComponent(token)}`)));
           return;
         }
         // Which of the two states this failure belongs in is not decided here:
@@ -366,11 +377,22 @@ export default function InviteScreen({ token, initial }: { token: string; initia
     void autoJoin();
   }, [answered, reader, standing, packId, autoJoin]);
 
+  // The server's HTML is English, and ./layout.tsx's script has written the
+  // reader's stored language into every element marked `fpText` before this
+  // code arrived. Once the page's language is known, that goes back to English
+  // if English is what the page turned out to be in — a reader whose
+  // dictionary never arrived. See settleFirstPaint.
+  useEffect(() => {
+    if (ready) settleFirstPaint(locale);
+  }, [ready, locale]);
+
   // The heading and whether there is anything to press, both read off the
   // sentence rather than decided here — see lib/invite-join.ts. Deciding it at
   // the point of drawing it is what put "Invalid invite" over a thirty-second
   // deadline of ours.
   const failure = errorKey ? loadFailureView(errorKey) : null;
+  // The failure heading's first-paint mark: the key the sentence chose.
+  const failureMark = failure ? fpText(failure.title) : {};
 
   // The opening of the pack, and what is left behind it. Both derived rather
   // than held: how much of a pack a link holder is shown is the route's
@@ -380,8 +402,12 @@ export default function InviteScreen({ token, initial }: { token: string; initia
   // the sample is what survived being read as cards, so a pack of three cards
   // with one unreadable shows two and has one left, while a body from before
   // this field existed shows none and has all of them.
+  //
+  // Counted in ./invite-counts.ts, which the first-paint table reads too, so
+  // the numbers written before hydration are these.
   const preview = invite?.previewCards ?? [];
-  const restCount = invite ? Math.max(0, invite.cardCount - preview.length) : 0;
+  const counts = invite ? inviteCounts(invite) : null;
+  const restCount = counts?.rest ?? 0;
   // The two panels below that claim the reader already has this pack are drawn
   // for exactly these two answers, and the line selling the rest of it is for
   // everyone else. "Joining gives you the whole pack" reads as a bug to the
@@ -445,7 +471,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
           // here used to land on the homepage, with the invite they were
           // reading about nowhere in sight. No join intent on this one — a
           // press on "Sign in" up here did not say "join".
-          <Link href={signInHref(`/invite/${encodeURIComponent(token)}`)} className={`relative tap text-sm font-medium ${doorsGuess}`} style={{ color: S.accent }}>{t("common.signIn")}</Link>
+          <Link href={signInHref(`/invite/${encodeURIComponent(token)}`)} className={`relative tap text-sm font-medium ${doorsGuess}`} style={{ color: S.accent }} {...fpText("common.signIn")}>{t("common.signIn")}</Link>
         )}
       </nav>
 
@@ -453,7 +479,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
         {errorKey && failure ? (
           <div className="panel mt-16 p-8 text-center sm:p-10">
             <Icon name="link" size={28} weight={2} className="mb-4 mx-auto" style={{ color: S.primary }} />
-            <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }} {...failureMark}>
               {/* "Invalid invite" over "something went wrong" sends someone
                   back to whoever invited them to argue about a link that's
                   fine. The heading has to agree with the sentence under it, so
@@ -465,7 +491,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                 the same screen can be replaced in place by the same sentence a
                 second time, and without a live region a reader hears nothing
                 back from the press. */}
-            <p role="alert" className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t(errorKey)}</p>
+            <p role="alert" className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }} {...fpText(errorKey)}>{t(errorKey)}</p>
             <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
               {/* First, and the primary of the two, whenever the link isn't
                   what went wrong. Everything this screen can fail at except an
@@ -485,7 +511,8 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                   already read, unasked. Outlined once there is a retry above
                   it, so the two controls don't ask for the same press. */}
               <Link href={backToAppHref(signedIn)}
-                className={`${failure.retryable ? "btn-ghost" : "btn-glow"} inline-flex items-center justify-center px-5 py-2.5 text-sm`}>
+                className={`${failure.retryable ? "btn-ghost" : "btn-glow"} inline-flex items-center justify-center px-5 py-2.5 text-sm`}
+                {...(signedIn ? {} : fpText("common.backHome"))}>
                 {signedIn ? t("invite.goToDashboard") : t("common.backHome")}
               </Link>
             </div>
@@ -493,11 +520,14 @@ export default function InviteScreen({ token, initial }: { token: string; initia
         ) : invite ? (
           <div className="mt-8 text-center">
             <Icon name="book" size={28} weight={2} className="mb-4 mx-auto" style={{ color: S.primary }} />
-            <p className="label mb-2">{t("invite.invitedToStudy")}</p>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>
+            <p className="label mb-2" {...fpText("invite.invitedToStudy")}>{t("invite.invitedToStudy")}</p>
+            {/* Marked only when the heading is our word for a pack with no
+                name. A pack's own name is the owner's, in whatever language
+                they wrote it, and nothing rewrites it. */}
+            <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }} {...(counts?.untitled ? fpText("upload.untitledPack") : {})}>
               {packName(invite.title, t("upload.untitledPack"))}
             </h1>
-            <p className="mt-2 text-sm tnum" style={{ color: S.muted }}>
+            <p className="mt-2 text-sm tnum" style={{ color: S.muted }} {...fpText("invite.meta")}>
               {t("invite.meta", { count: invite.cardCount })}
             </p>
 
@@ -524,7 +554,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                 empty panel headed "The first 0 cards". */}
             {preview.length > 0 && (
               <div className="panel rows mt-8 p-5 text-left">
-                <p className="label pb-3">{t("invite.previewCount", { count: preview.length })}</p>
+                <p className="label pb-3" {...fpText("invite.previewCount")}>{t("invite.previewCount", { count: preview.length })}</p>
                 {preview.map((card, index) => (
                   // Keyed by position, like the shared pack view: these cards
                   // are a fixed slice that arrives once and never reorders, so
@@ -540,13 +570,13 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                           answer is shown rather than hidden behind a tap: this
                           is not the study screen, and a card the reader has to
                           work for is not evidence. */}
-                      <span className="label mr-2">{t("pack.answer")}</span>
+                      <span className="label mr-2" {...fpText("pack.answer")}>{t("pack.answer")}</span>
                       {card.answer}
                     </p>
                   </div>
                 ))}
                 {restCount > 0 && (
-                  <p className="pt-3 text-xs tnum" style={{ color: S.muted }}>
+                  <p className="pt-3 text-xs tnum" style={{ color: S.muted }} {...fpText("invite.previewMore")}>
                     {t("invite.previewMore", { count: restCount })}
                   </p>
                 )}
@@ -554,7 +584,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
             )}
 
             {!alreadyIn && (
-              <p className="mx-auto mt-6 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+              <p className="mx-auto mt-6 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }} {...fpText("invite.previewRest")}>
                 {t("invite.previewRest")}
               </p>
             )}
@@ -613,10 +643,10 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                     with `mode=signup`, so the encoded `redirect=` cannot
                     swallow it. */}
                 <Link href={`${signupPath(withJoinIntent(`/invite/${encodeURIComponent(token)}`))}&${INVITE_SIGNUP_TAG}`}
-                  className="btn-glow flex items-center justify-center px-5 py-3 text-sm">
+                  className="btn-glow flex items-center justify-center px-5 py-3 text-sm" {...fpText("invite.joinFree")}>
                   {t("invite.joinFree")}
                 </Link>
-                <p className="text-xs text-center" style={{ color: S.muted }}>
+                <p className="text-xs text-center" style={{ color: S.muted }} {...fpText("invite.redirectNote")}>
                   {t("invite.redirectNote")}
                 </p>
                 {/* The other door, and it has to be visible without being the
@@ -633,7 +663,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                     of the page. */}
                 <p className="text-xs text-center">
                   <Link href={signInHref(withJoinIntent(`/invite/${encodeURIComponent(token)}`))}
-                    className="relative tap underline" style={{ color: S.accent }}>
+                    className="relative tap underline" style={{ color: S.accent }} {...fpText("auth.haveAccount")}>
                     {t("auth.haveAccount")}
                   </Link>
                 </p>

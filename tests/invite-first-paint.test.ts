@@ -228,10 +228,11 @@ test("the two doors under the invitation carry the join intent, and the nav's do
     "the signup door lost its join intent or its attribution tag",
   );
   assert.ok(VIEW.includes("href={signInHref(withJoinIntent(" + INVITE + "))}"), "the 'I have an account' door lost its join intent");
-  // A press on the nav's "Sign in" did not say "join" — and a lapsed session
-  // is sent back to the invite to press again, not to be joined unasked.
-  assert.equal(VIEW.split("signInHref(" + INVITE + ")").length - 1, 2, "a way to /auth that nobody pressed Join on now joins");
-  assert.equal(VIEW.split("withJoinIntent(").length - 1, 2);
+  // A press on the nav's "Sign in" did not say "join", so it is the one bare
+  // way to /auth. A join the server refused for want of a session was asked
+  // for, and carries the intent back: tests/invite-locale-join.test.ts.
+  assert.equal(VIEW.split("signInHref(" + INVITE + ")").length - 1, 1, "a way to /auth that nobody pressed Join on now joins");
+  assert.equal(VIEW.split("withJoinIntent(").length - 1, 3);
 });
 
 test("the intent survives the trip through /auth and is taken off the address it lands on", () => {

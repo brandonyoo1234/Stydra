@@ -1,6 +1,6 @@
 import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, type Locale } from "./config";
 import { SITE_ORIGIN } from "../public-pages";
-import type { Dictionary } from "./index";
+import { loadDictionary, translate, type Dictionary } from "./index";
 import de from "./dictionaries/de";
 import en from "./dictionaries/en";
 import es from "./dictionaries/es";
@@ -202,8 +202,13 @@ function inlineJson(value: unknown): string {
  * in the language written. `settleFirstPaint` in ./first-paint.ts says when.
  */
 export function authFirstPaintScript(table: Record<string, Array<string | null>>): string {
+  return firstPaintScript(table, AUTH_FIRST_PAINT_KEYS);
+}
+
+/** The script for a table whose rows are in the order of `keys`. */
+function firstPaintScript(table: Record<string, Array<string | null>>, keys: readonly string[]): string {
   const T = inlineJson(table);
-  const K = inlineJson(AUTH_FIRST_PAINT_KEYS);
+  const K = inlineJson(keys);
   const t = JSON.stringify(FP_TEXT_ATTR);
   const ph = JSON.stringify(FP_PLACEHOLDER_ATTR);
   const la = JSON.stringify(FP_LABEL_ATTR);
@@ -251,4 +256,93 @@ export function authFirstPaintScript(table: Record<string, Array<string | null>>
     `window.addEventListener("load",function(){e.removeAttribute(${fa});});}`,
     "}catch(x){}})();",
   ].join("");
+}
+
+/* ── /invite/[token] ─────────────────────────────────────────────────── */
+
+/**
+ * Every key the invitation's server HTML marks: the live invitation a
+ * signed-out reader is sent, and the two screens a dead link gets.
+ *
+ * A list of its own, beside /auth's and not added to it: /auth's table is
+ * inlined into /auth's HTML for every reader, and nothing on that page shows
+ * these words. The same script reads either table.
+ *
+ * The page is rendered per request, for nobody in particular, in English: the
+ * unfurl a chat app draws from this HTML stays as it was. A classmate whose
+ * stored language is Sinhala read that English from first paint, about 1.9 s
+ * on Slow 4G, until their dictionary arrived at about 9.5 s.
+ * tests/invite-locale-join.test.ts renders the screen and fails if a
+ * translated word in it is unmarked, or if a marked key is missing here.
+ *
+ * Not here: what only a signed-in reader is shown ("Join pack", "Open pack",
+ * "You already have access"). Those are drawn after hydration, once the route
+ * has said who is reading, and are never in the HTML.
+ */
+export const INVITE_FIRST_PAINT_KEYS = [
+  "common.signIn",
+  "invite.invitedToStudy",
+  "upload.untitledPack",
+  "invite.meta",
+  "invite.previewCount",
+  "pack.answer",
+  "invite.previewMore",
+  "invite.previewRest",
+  "invite.joinFree",
+  "invite.redirectNote",
+  "auth.haveAccount",
+  "invite.invalidTitle",
+  "invite.expiredTitle",
+  "invite.invalidLink",
+  "invite.expiredLink",
+  "common.backHome",
+] as const;
+
+/**
+ * The numbers this invitation's sentences are filled with, by key. The page
+ * and the table read the same object (app/invite/[token]/invite-counts.ts),
+ * so the count written at first paint is the one React renders.
+ */
+export type InviteFirstPaintCounts = Partial<Record<string, number>>;
+
+/**
+ * One locale's strings for one invitation, in the order of
+ * INVITE_FIRST_PAINT_KEYS.
+ *
+ * Through `translate`, the function the page's own `t()` is, so a counted
+ * sentence takes the plural form and the digits React will render in that
+ * language. `translate` reads only dictionaries that have been loaded, which
+ * is why `inviteFirstPaintTable` loads them first.
+ *
+ * An entry is null, and the script leaves the English, when the locale's own
+ * dictionary has no such key (`translate` would answer in English, which is
+ * already there), when a counted sentence was given no count, or when a
+ * `{placeholder}` is left after filling: a raw `{count}` is never printed.
+ */
+export function inviteFirstPaintRow(locale: Locale, counts: InviteFirstPaintCounts): Array<string | null> {
+  return INVITE_FIRST_PAINT_KEYS.map((key) => {
+    const own = lookup(DICTIONARIES[locale], key);
+    if (typeof own !== "string" && !(own && typeof own === "object")) return null;
+    const count = counts[key];
+    const counted = typeof own !== "string" || /\{count\}/.test(own);
+    if (counted && typeof count !== "number") return null;
+    const word = translate(locale, key, counted ? { count: count as number } : undefined);
+    return word === key || /\{\w+\}/.test(word) ? null : word;
+  });
+}
+
+/** Every locale's row for one invitation. English has none. */
+export async function inviteFirstPaintTable(counts: InviteFirstPaintCounts): Promise<Record<string, Array<string | null>>> {
+  await Promise.all(LOCALES.map((locale) => loadDictionary(locale)));
+  const table: Record<string, Array<string | null>> = {};
+  for (const locale of LOCALES) {
+    if (locale === DEFAULT_LOCALE) continue;
+    table[locale] = inviteFirstPaintRow(locale, counts);
+  }
+  return table;
+}
+
+/** The same script as /auth's, reading the invitation's table. */
+export function inviteFirstPaintScript(table: Record<string, Array<string | null>>): string {
+  return firstPaintScript(table, INVITE_FIRST_PAINT_KEYS);
 }

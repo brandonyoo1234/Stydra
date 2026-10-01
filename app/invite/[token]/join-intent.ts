@@ -115,3 +115,22 @@ export function claimAutoJoin(storage: () => Pick<Storage, "getItem" | "setItem"
     return false;
   }
 }
+
+/**
+ * Gives the claim back, for a join that was refused for want of a session.
+ *
+ * The claim is made before the join starts. When the route answers 401 — the
+ * browser held a token the server no longer accepts — no join happened, and
+ * the reader is sent to /auth with the intent on the way back. Left in place,
+ * the claim would refuse that return: the reader signs in, lands on the
+ * invitation, and has to press "Join pack" for a join they have asked for
+ * twice already. Released, the return claims it again and joins once; the
+ * claim made then is what stops Back from replaying it.
+ *
+ * Only for the 401. Any other failure leaves the claim, and the button.
+ */
+export function releaseAutoJoin(storage: () => Pick<Storage, "removeItem">, packId: number): void {
+  try {
+    storage().removeItem(`${AUTO_JOIN_CLAIM}${packId}`);
+  } catch {}
+}
