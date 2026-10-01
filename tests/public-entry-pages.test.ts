@@ -176,24 +176,23 @@ test("every search landing page is in the sitemap it is checked against", () => 
 test("the splash really is the content held at zero", () => {
   const code = withoutComments(wrapper);
   assert.match(code, /opacity: splash === "show" \? 0 : 1/, "the splash no longer hides the content");
-  // Both timers pinned whole, one assertion each. `skipSplash ? undefined :
-  // setTimeout` on its own passes while either one of them arms unconditionally,
-  // because the other still matches it.
+  // Both timers pinned whole, one assertion each, and the one guard in front
+  // of them: a page that started without the splash arms neither.
   //
   // The waits are lib/splash-timer.ts's now — 750ms from navigation, then the
-  // 450ms fade — and tests/splash-timer.test.ts holds the arithmetic. What is
-  // pinned here is that the numbers the comments cite are still those, and
-  // that a skipped splash arms neither.
+  // 450ms fade — and tests/splash-timer.test.ts holds the arithmetic, and runs
+  // the effect. What is pinned here is that the numbers the comments cite are
+  // still those, and that a skipped splash never reaches a timer. The guard
+  // asks what the first render said and not `skipSplash` as it is now: the
+  // pathname moves under a splash that is still up (a signed-out /dashboard is
+  // replaced onto /auth), and an exit that asked again there would never run.
+  assert.match(code, /const \[startedBehindSplash\] = useState\(!skipSplash\);/);
   assert.match(
     code,
-    /const exitTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("exit"\), exitIn\);/,
-    "a skipped splash still arms its exit, or the exit left the helper's clock",
+    /if \(!startedBehindSplash \|\| !wordsSettled\) return;\s*const \{ exitIn, doneIn \} = splashTimers\(sinceNavigation\(\)\);\s*const exitTimer = setTimeout\(\(\) => setSplash\("exit"\), exitIn\);\s*const doneTimer = setTimeout\(\(\) => setSplash\("done"\), doneIn\);/,
+    "a skipped splash still arms a timer, or the timers left the helper's clock",
   );
-  assert.match(
-    code,
-    /const doneTimer = skipSplash \? undefined : setTimeout\(\(\) => setSplash\("done"\), doneIn\);/,
-    "a skipped splash still arms its finish, or the finish left the helper's clock",
-  );
+  assert.equal(code.match(/setSplash\(/g)?.length, 2, "something else moves the splash, past the guard");
   assert.deepEqual(splashTimers(0), { exitIn: 750, doneIn: 1200 }, "the 750ms and 1200ms the comments cite moved");
   // Skipping starts at the end state rather than racing the timers.
   assert.match(code, /useState<"show" \| "exit" \| "done">\(skipSplash \? "done" : "show"\)/);

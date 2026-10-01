@@ -24,6 +24,23 @@
 export const SPLASH_MIN_MS = 750;
 /** The crossfade from the splash to the page. */
 export const SPLASH_FADE_MS = 450;
+/**
+ * How long a hydrated page stays behind the logo waiting for its reader's
+ * language before it is shown in English after all.
+ *
+ * The clock above is not the only thing the splash waits for. The page under
+ * it is English until the reader's dictionary chunk lands, which is after
+ * hydration, and the old 750 ms from hydration happened to cover that on a
+ * good connection. Counting from navigation took the cover away: a Korean
+ * student's dashboard was drawn in English and relabelled a moment later. So
+ * the wrapper holds the exit until the provider says the words are in.
+ *
+ * This is the limit on that hold, counted from hydration, for the request that
+ * never answers. Longer than the 750 ms it replaces, so no connection sees
+ * English sooner than it did; short enough that a dead chunk costs a student
+ * three seconds and not the app.
+ */
+export const SPLASH_WORDS_WAIT_MS = 3000;
 
 export function splashTimers(sinceNavigationMs: number): { exitIn: number; doneIn: number } {
   // A clock that answers NaN, or a negative number, has told us nothing: wait

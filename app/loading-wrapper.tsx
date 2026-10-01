@@ -8,7 +8,7 @@ import { loadSupabase } from "@/lib/supabase-lazy";
 import { addressCarriesSignIn, authHint, subscribeAuthHint } from "@/lib/auth-hint";
 import { authEventVerdict, readShellSession, signedInSettle } from "@/lib/shell-session";
 import { S } from "@/lib/theme-tokens";
-import { sinceNavigation, splashTimers } from "@/lib/splash-timer";
+import { SPLASH_WORDS_WAIT_MS, sinceNavigation, splashTimers } from "@/lib/splash-timer";
 import { ThemePicker } from "@/components/ThemePicker";
 import { Icon, type IconName } from "@/components/Icon";
 import { useI18n } from "@/app/language-provider";
@@ -302,7 +302,7 @@ function showsSplash(pathname: string) {
 export default function LoadingWrapper({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { locale, t } = useI18n();
+  const { locale, t, ready } = useI18n();
   // The splash is a brand moment worth having inside the app, but on a public
   // page it is pure cost: it holds the content at opacity 0 until 750ms after
   // navigation at the earliest, and a browser doesn't count opacity-0 content
@@ -323,6 +323,24 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   const skipSplash = !showsSplash(pathname);
   // Splash phases: "show" (full splash) → "exit" (crossfade out) → "done" (unmounted)
   const [splash, setSplash] = useState<"show" | "exit" | "done">(skipSplash ? "done" : "show");
+  // Whether this document began behind the splash, kept from the first render.
+  // `skipSplash` above follows the pathname, and the pathname moves without a
+  // new document: a signed-out student on /dashboard is replaced onto /auth
+  // while the logo is still up. The effect that takes the splash down asks
+  // this, so that it is still owed its exit on the page they were sent to.
+  const [startedBehindSplash] = useState(!skipSplash);
+  // The page under the splash is server-rendered in English, and every other
+  // language is a code-split dictionary the provider fetches after hydration
+  // (app/language-provider.tsx). `ready` is that fetch having settled, in the
+  // same render that carries the words. Letting go before it showed a Korean
+  // or Sinhala student their dashboard in English and then swapped every label
+  // under their eyes; so the splash holds for the words as well as the clock.
+  //
+  // But not for ever. A chunk request that never answers would otherwise be a
+  // logo that never leaves, and English is a smaller wrong than no app. After
+  // SPLASH_WORDS_WAIT_MS of waiting the page is shown with what it has.
+  const [wordsLate, setWordsLate] = useState(false);
+  const wordsSettled = ready || wordsLate;
   // Three states, not a boolean. "Not signed in" and "haven't asked yet" look
   // identical to `false`, and the difference is the whole gate below: bouncing
   // on the second one would throw every signed-in student out to /auth for the
@@ -358,7 +376,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   // other way, and the browser this exists for cannot — see below.
   const [verified, setVerified] = useState(false);
   // The session read, published by the mount effect so the navigation effect
-  // can start it without re-running the mount effect (and its splash timers).
+  // can start it without re-running the mount effect.
   const readSessionRef = useRef<() => void>(() => {});
   const [collapsed, setCollapsed] = useState(false);
   const [plan, setPlan] = useState("free");
@@ -456,11 +474,29 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     };
   }, [userId]);
 
+  // The give-up on the reader's words. Disarmed the moment they arrive.
   useEffect(() => {
+    if (!startedBehindSplash || ready) return;
+    const lateTimer = setTimeout(() => setWordsLate(true), SPLASH_WORDS_WAIT_MS);
+    return () => clearTimeout(lateTimer);
+  }, [startedBehindSplash, ready]);
+
+  // The splash's exit. Its own effect, and not part of the mount effect below,
+  // because it has to wait for something that happens after mount.
+  // `wordsSettled` only ever goes from false to true, so this arms once.
+  useEffect(() => {
+    if (!startedBehindSplash || !wordsSettled) return;
     // Counted from navigation, not from here: lib/splash-timer.ts has why.
     const { exitIn, doneIn } = splashTimers(sinceNavigation());
-    const exitTimer = skipSplash ? undefined : setTimeout(() => setSplash("exit"), exitIn);
-    const doneTimer = skipSplash ? undefined : setTimeout(() => setSplash("done"), doneIn);
+    const exitTimer = setTimeout(() => setSplash("exit"), exitIn);
+    const doneTimer = setTimeout(() => setSplash("done"), doneIn);
+    return () => {
+      clearTimeout(exitTimer);
+      clearTimeout(doneTimer);
+    };
+  }, [startedBehindSplash, wordsSettled]);
+
+  useEffect(() => {
     // getSession, not getUser. getUser asks the auth server, so a phone that
     // lost signal for a moment answers "no user" — and now that this decides a
     // redirect, that would throw a signed-in student out to the sign-in page
@@ -581,7 +617,7 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       });
     };
     // Handed to the navigation effect below, which has to be able to start this
-    // read without the mount effect re-running and restarting the splash.
+    // read without the mount effect re-running.
     readSessionRef.current = readSession;
     // This wrapper is in the root layout, so every visitor the ad sends to a
     // marketing page was downloading the 58 KB auth chunk to be told they have
@@ -612,16 +648,11 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
     };
     window.addEventListener("open-ai-tutor", handleOpen);
     return () => {
-      clearTimeout(exitTimer);
-      clearTimeout(doneTimer);
       gone = true;
       unsubscribe();
       unwatchHint();
       window.removeEventListener("open-ai-tutor", handleOpen);
     };
-    // skipSplash is derived from the pathname, which can't change without a
-    // remount of this wrapper — reading it once is the intent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // The half of the hint the `storage` event cannot cover: a sign-in in *this*
