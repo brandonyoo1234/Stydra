@@ -1057,8 +1057,11 @@ export default function LiveNotesPage() {
             one with the press; the plain one only copies a link. Under an
             explicit condition, though the strip checks the browser itself:
             anywhere else an unsupported browser is a desktop Firefox, which
-            has nothing to be handed out of. */}
-        {!supported && inAppBrowser && <BrowserHint variant="return" />}
+            has nothing to be handed out of. `required`, because here it is
+            the answer and not a reminder: the strip's × is one flag for every
+            screen, and a student who closed it on the home page would
+            otherwise get the red box below and nothing to press. */}
+        {!supported && inAppBrowser && <BrowserHint variant="return" required />}
         {!supported && (
           <div className="rounded-xl p-6 mb-6" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
             <p className="font-medium mb-1" style={{ color: "#F87171" }}>{t("notes.notSupported")}</p>
@@ -1231,8 +1234,8 @@ export default function LiveNotesPage() {
                 app's browser has neither. Safari or Chrome proper keeps the
                 sentence alone, where it is true. On the refusal itself rather
                 than on the box: another sentence taking the box over does not
-                give this browser a microphone. */}
-            {micBlocked && inAppBrowser && <BrowserHint variant="return" />}
+                give this browser a microphone. `required` as above. */}
+            {micBlocked && inAppBrowser && <BrowserHint variant="return" required />}
 
             {transcript && !recording && (
               <div className="flex gap-3">

@@ -104,6 +104,7 @@ export function BrowserHint({
   variant = "full",
   embedded = false,
   compact = false,
+  required = false,
   prepaint = false,
   next,
   reviewDay,
@@ -134,6 +135,22 @@ export function BrowserHint({
    */
   compact?: boolean;
   /**
+   * The `return` strip where it is the page's answer rather than a reminder,
+   * which today is Live Notes. Inside an app's browser that page cannot
+   * record — no recogniser on Android, no microphone on an iPhone — and it
+   * says so in a red box that names another browser; this strip's press is
+   * the only way there. But the strip's dismissal is one flag for every
+   * screen (lib/webview.ts), so a student who closed it once on the home
+   * page, where it is a suggestion, arrived here to the red box and nothing
+   * to press. So here a dismissal made elsewhere does not count, and there
+   * is no × to make one with: closing the answer would leave the question,
+   * and would take the home page's strip away with it. The page still decides
+   * when to draw it — /notes only does under the reason the recorder cannot
+   * work. Only the `return` strip can be required; with any other variant
+   * this is ignored.
+   */
+  required?: boolean;
+  /**
    * Put the strip in the HTML, hidden, for a stylesheet to show before React
    * can decide — lib/webview-prepaint.ts has why and when. The server render
    * and the hydration pass draw it, marked; once the effect below has run the
@@ -157,7 +174,7 @@ export function BrowserHint({
 } = {}) {
   const { t, locale } = useI18n();
   const inApp = useInAppBrowser();
-  const [dismissed, setDismissed] = useState(false);
+  const [closed, setDismissed] = useState(false);
   const [copied, setCopied] = useState<CopyState>("idle");
   const [href, setHref] = useState("");
   // False until the effect below has run: the server render and the hydration
@@ -174,6 +191,10 @@ export function BrowserHint({
 
   // The signed-in strip keeps its own dismissal — `lib/webview.ts` says why.
   const ownDismissal = variant === "return";
+  // A required strip is not closed by a × pressed on another screen, and has
+  // none of its own. The flag is still read below, and still ignored here.
+  const pinned = required && ownDismissal;
+  const dismissed = closed && !pinned;
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- both reads need a browser; neither exists on the server
@@ -336,13 +357,15 @@ export function BrowserHint({
             <p className="min-w-0 flex-1 text-sm leading-snug" style={{ color: S.prose }}>
               {body}
             </p>
-            <button
-              onClick={dismiss}
-              aria-label={t("common.dismiss")}
-              className="relative tap tap-tall btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
-            >
-              <Icon name="x" size={16} weight={2} />
-            </button>
+            {!pinned && (
+              <button
+                onClick={dismiss}
+                aria-label={t("common.dismiss")}
+                className="relative tap tap-tall btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
+              >
+                <Icon name="x" size={16} weight={2} />
+              </button>
+            )}
           </div>
           {/* The way out, on its own line under the sentence: at 320 wide it
               and the copy do not fit side by side. `relative` for the reason
@@ -412,14 +435,16 @@ export function BrowserHint({
                 </p>
               )}
             </div>
-            <button
-              onClick={dismiss}
-              aria-label={t("common.dismiss")}
-              {...(fp ? fpLabel("common.dismiss") : {})}
-              className="relative tap tap-tall btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
-            >
-              <Icon name="x" size={16} weight={2} />
-            </button>
+            {!pinned && (
+              <button
+                onClick={dismiss}
+                aria-label={t("common.dismiss")}
+                {...(fp ? fpLabel("common.dismiss") : {})}
+                className="relative tap tap-tall btn-ghost h-8 w-8 shrink-0 flex items-center justify-center p-0"
+              >
+                <Icon name="x" size={16} weight={2} />
+              </button>
+            )}
           </div>
           {/* A thumb's height, not the text's: this is the way out of the
               webview, and at `py-1.5 text-xs` it drew 28px under a panel
