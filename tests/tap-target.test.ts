@@ -34,7 +34,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { withoutComments, withoutCssComments } from "./strip-comments";
-import { sources, src, tag, blockEnd } from "./source-scan";
+import { sources, src, tag, blockEnd, skipString } from "./source-scan";
 
 /** WCAG 2.5.8 Target Size (Minimum), AA. */
 const MIN = 24;
@@ -390,4 +390,153 @@ test("the money path's filled buttons are the size a thumb is aimed at", () => {
       "that isn't) — padding alone is measured against `.btn-glow`'s 1.2 line-height, " +
       "not the one `text-*` brings.",
   );
+});
+
+/**
+ * The floor under every other button, on a phone.
+ *
+ * The list above is six files because six files were measured. Everywhere else
+ * a `.btn-glow` or `.btn-ghost` drew whatever its padding added up to against
+ * the sheet's 1.2 line-height: 34.8px for `py-2 text-sm` (the way back to the
+ * dashboard, /upload's three tabs, Study and Recall on a pack), 38.8px for
+ * `py-2.5` (/upload's Generate), 28.4px for `py-1.5 text-xs`. On a 320px touch
+ * screen 91 of the 130 drawn across /, /try, /auth, /upload, /upgrade, a pack,
+ * the review and the signed-in home were under 44.
+ *
+ * One rule in app/globals.css is the floor, and where it sits is the whole of
+ * whether it is safe, so that is what is read here:
+ *
+ *  - inside `@layer components`. `.btn-glow` and `.btn-ghost` are otherwise
+ *    declared outside any layer, and an unlayered rule beats every utility —
+ *    it is why `line-height: 1.2` beats `text-sm`'s 20px. A floor out there
+ *    would beat a caller's own `min-h-*` the same way;
+ *  - inside a coarse-pointer query, so nothing a mouse sees changes size;
+ *  - with no `display` and no `position`, in this rule or any other on the two
+ *    classes. Unlayered, either one would un-hide the `hidden sm:block`
+ *    buttons and unseat the `absolute` ones; layered it would merely be wrong
+ *    for whichever of flex, inline-flex and block the caller asked for;
+ *  - skipping a button with a height of its own. `min-height` outranks
+ *    `height`, so an `h-8 w-8` close button would be stretched to 32 by 44;
+ *  - with no comment inside the block. Lightning CSS has dropped the
+ *    declarations after one in this sheet before, and the build stayed green.
+ */
+type CssRule = { selector: string; body: string; chain: string[]; outer: number; to: number };
+
+/** Every style rule in a comment-free sheet, with the at-rules it sits inside. */
+function cssRules(css: string): CssRule[] {
+  const out: CssRule[] = [];
+  const stack: { prelude: string; open: number }[] = [];
+  let mark = 0;
+  for (let i = 0; i < css.length; i++) {
+    const c = css[i];
+    if (c === '"' || c === "'") { i = skipString(css, i); continue; }
+    if (c === ";") mark = i + 1;
+    else if (c === "{") {
+      stack.push({ prelude: css.slice(mark, i).replace(/\s+/g, " ").trim(), open: i });
+      mark = i + 1;
+    } else if (c === "}") {
+      const top = stack.pop();
+      mark = i + 1;
+      if (!top || top.prelude.startsWith("@")) continue;
+      out.push({
+        selector: top.prelude,
+        body: css.slice(top.open + 1, i),
+        chain: stack.map((s) => s.prelude),
+        outer: (stack[0] ?? top).open,
+        to: i,
+      });
+    }
+  }
+  return out;
+}
+
+const SHEET_FILE = "app/globals.css";
+const SHEET = withoutCssComments(src(SHEET_FILE));
+const BUTTON = /\.btn-(glow|ghost)(?![\w-])/;
+const buttonRules = cssRules(SHEET).filter((r) => BUTTON.test(r.selector));
+const declares = (body: string, prop: string) => new RegExp(`(^|[;\\s])${prop}\\s*:`).test(body);
+const floors = buttonRules.filter((r) => declares(r.body, "min-height"));
+const px = (body: string, prop: string) =>
+  parseFloat(new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*([\\d.]+)px`).exec(body)?.[1] ?? "0");
+/** A selector list's members, the commas inside `:not(…)` left alone. */
+const members = (selector: string) => selector.split(/,(?![^(]*\))/).map((s) => s.trim());
+
+test("under a thumb, both buttons have a 44px floor", () => {
+  assert.equal(floors.length, 1, "app/globals.css should hold exactly one rule giving `.btn-glow` and `.btn-ghost` a min-height");
+  const [floor] = floors;
+  for (const cls of [".btn-glow", ".btn-ghost"]) {
+    assert.ok(members(floor.selector).some((s) => s.startsWith(cls)), `the floor no longer covers ${cls}: ${floor.selector}`);
+  }
+  assert.ok(px(floor.body, "min-height") >= THUMB, `the floor is ${px(floor.body, "min-height")}px, under ${THUMB}`);
+  assert.ok(px(floor.body, "min-width") >= THUMB, "the floor no longer widens a 38px icon button to the same 44");
+  assert.ok(declares(floor.body, "align-content"), "nothing centres a link's label in a box now taller than its padding");
+});
+
+test("the floor is layered, and only for a coarse pointer", () => {
+  assert.ok(floors.length > 0, "no floor to check — see the test above");
+  for (const floor of floors) {
+    assert.ok(
+      floor.chain.includes("@layer components"),
+      `the floor is outside \`@layer components\` (inside: ${floor.chain.join(" > ") || "nothing"}). Unlayered it ` +
+        "beats every utility, a caller's own `min-h-*` included.",
+    );
+    const media = floor.chain.filter((p) => p.startsWith("@media"));
+    assert.ok(
+      media.some((p) => /^@media\s*\(\s*pointer:\s*coarse\s*\)$/.test(p)),
+      `the floor is not behind \`(pointer: coarse)\` alone: ${media.join(" > ") || "no media query"}`,
+    );
+    assert.equal(media.length, 1, `the floor is behind more than the pointer query: ${media.join(" > ")}`);
+  }
+});
+
+test("no rule on the two buttons sets display or position", () => {
+  assert.ok(buttonRules.length >= 4, "the scan has stopped finding `.btn-glow` / `.btn-ghost` rules in app/globals.css");
+  const bad = buttonRules
+    .filter((r) => declares(r.body, "display") || declares(r.body, "position"))
+    .map((r) => `${r.chain.join(" > ") || "(unlayered)"}  ${r.selector}`);
+  assert.deepEqual(
+    bad,
+    [],
+    "These decide `display` or `position` for every button. Callers pick flex, inline-flex, block, `hidden sm:block`, " +
+      "`relative` and `absolute` themselves; outside a layer this would overrule all of them.",
+  );
+});
+
+test("a button with a height of its own keeps it", () => {
+  assert.ok(floors.length > 0, "no floor to check — see the tests above");
+  for (const floor of floors) {
+    for (const part of members(floor.selector)) {
+      assert.match(part, /:not\(.*\[class\*=" h-"\]/, `the floor would stretch an \`h-8 w-8\` button to 32 by 44: ${part}`);
+      assert.match(part, /:not\(.*\[class\^="h-"\]/, `the floor would stretch a button whose class list starts with \`h-\`: ${part}`);
+    }
+  }
+  // And the selector's two attribute tests have to be able to see the height:
+  // a literal ` h-` or a leading `h-` in the class string as written.
+  let sized = 0;
+  for (const [rel, text] of sources()) {
+    for (const m of withoutComments(text).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+      const cls = m[1] ?? m[2];
+      if (!/(?<![\w-])btn-(glow|ghost)(?![\w-])/.test(cls) || !/(?<![\w:-])h-[\d[]/.test(cls)) continue;
+      sized++;
+      assert.match(cls, /(^| )h-[\d[]/, `${rel}: a fixed-height button the floor's \`:not()\` cannot see: ${cls}`);
+    }
+  }
+  assert.ok(sized > 0, "no fixed-height button found — the scan has stopped reading the tree");
+});
+
+test("nothing inside the floor's block can make Lightning CSS drop it", () => {
+  assert.ok(floors.length > 0, "no floor to check — see the tests above");
+  // The one read of the sheet with its comments left in, because a comment is
+  // what is being looked for; no declaration is read out of it. The stripped
+  // sheet keeps its newlines, so a line there is the same line in the file.
+  const raw = src(SHEET_FILE).split("\n");
+  for (const floor of floors) {
+    const first = SHEET.slice(0, floor.outer).split("\n").length;
+    const last = SHEET.slice(0, floor.to).split("\n").length;
+    assert.doesNotMatch(
+      raw.slice(first - 1, last).join("\n"),
+      /\/\*|\*\//,
+      `a comment inside the floor's block (app/globals.css:${first}-${last}); keep it above the \`@layer\``,
+    );
+  }
 });

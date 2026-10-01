@@ -460,6 +460,45 @@ html[data-lang="hi"] .font-display {
   transform: translateY(1px);
 }
 
+/* Under a thumb, both buttons are at least 44px each way.
+   Callers set the padding, and `line-height: 1.2` above undercuts the leading
+   Tailwind pairs with each text size, so `py-2 text-sm` drew 34.8px and
+   `py-1.5 text-xs` 28.4px: the way back to the dashboard, /upload's tabs and
+   its Generate button, Study on a pack. `min-h-11` was added by hand where
+   somebody measured; this is the floor for the places nobody did.
+
+   In the components layer, unlike the rules above. An unlayered rule beats
+   every utility whatever its specificity, so out here a floor would also beat
+   a caller's own `min-h-*`, and a `display` or `position` beside it would
+   un-hide the `hidden sm:block` buttons and unseat the `absolute` ones. The
+   rule declares neither, and the layer is what lets a utility still win.
+
+   `align-content` is what keeps a label in the middle of a box that is now
+   taller than its padding: a link that is a block, or a flex item, would
+   otherwise sit its text at the top. A <button> centres itself, and a flex
+   button already has `items-center`.
+
+   Not the ones with a height of their own — the 28, 32 and 40px icon buttons
+   (`h-7 w-7`, `h-8 w-8`, `h-10 w-10`). `min-height` outranks `height`, so the
+   floor would stretch each into a 32 by 44 slot; the ones on the way out of
+   Instagram's browser carry `.tap-tall` for their hit area instead.
+
+   Only where the pointer is coarse: a mouse keeps every size it had.
+
+   No comment inside the block: Lightning CSS has dropped the declarations
+   after one in this file before. tests/tap-target.test.ts holds the layer, the
+   query, the two missing properties and that. */
+@layer components {
+  @media (pointer: coarse) {
+    .btn-glow:not([class*=" h-"], [class^="h-"]),
+    .btn-ghost:not([class*=" h-"], [class^="h-"]) {
+      min-height: 44px;
+      min-width: 44px;
+      align-content: center;
+    }
+  }
+}
+
 /* ── Surfaces, rows, labels ───────────────────────────────────
    A .panel is a real container: a form, a pack, a question. A list of like
    things is .rows: hairlines between them, no boxes. Never a panel inside a
