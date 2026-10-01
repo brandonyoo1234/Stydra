@@ -179,12 +179,30 @@ export function calendarFileHref(
  *
  * A Mac stays on the Google link as well: there the file lands in Downloads,
  * and a file in Downloads is not an event.
+ *
+ * Those three are lists, and a list only knows the apps somebody wrote down.
+ * NAVER's browser, a bank's, a bare WKWebView with no name at all: none is on
+ * one, and each had the Google link before this function existed. So Safari
+ * has to say it is Safari as well — `SAFARI_ITSELF` — and anything that does
+ * not keeps the link it had.
  */
 export function offersCalendarFile(userAgent: string, standalone: boolean): boolean {
   return (
     isIOSAgent(userAgent) &&
     !standalone &&
     !isInAppBrowser(userAgent) &&
-    !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\//.test(userAgent)
+    !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\//.test(userAgent) &&
+    SAFARI_ITSELF.test(userAgent)
   );
 }
+
+/**
+ * How Safari on an iPhone or iPad ends its user agent, and nothing after it:
+ * `Version/17.5 Mobile/15E148 Safari/604.1`.
+ *
+ * A WKWebView an app left alone stops at `Mobile/15E148`, with neither the
+ * `Version/` nor the `Safari/`. An app that copies Safari's whole string puts
+ * its own name after it — `… Safari/604.1 NAVER(inapp; search; …)` — which is
+ * what the `$` is for.
+ */
+const SAFARI_ITSELF = /\bVersion\/[\d.]+ Mobile\/\w+ Safari\/[\d.]+$/;

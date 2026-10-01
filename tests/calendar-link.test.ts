@@ -147,6 +147,17 @@ const NOT_THE_FILE: [string, string][] = [
   ["Firefox on an iPhone", `${IPHONE} FxiOS/127.0 Mobile/15E148 Safari/605.1.15`],
   ["Edge on an iPhone", `${IPHONE} Version/17.0 EdgiOS/126.0.2592.86 Mobile/15E148 Safari/605.1.15`],
   ["the Google app on an iPhone", `${IPHONE} GSA/323.0.647062479 Mobile/15E148 Safari/604.1`],
+  // Apps on no list of ours. Before the file existed these had the Google
+  // link, which opens; a calendar file in a webview that cannot download is a
+  // blank page. Safari has to say it is Safari, to the end of the string.
+  ["NAVER on an iPhone", `${IPHONE} Mobile/15E148 NAVER(inapp; search; 2000; 12.8.5; 14PRO)`],
+  ["NAVER on an iPhone, wearing Safari's string",
+    `${SAFARI_IOS} NAVER(inapp; search; 2000; 12.8.5; 14PRO)`],
+  ["an app's webview with no name on an iPhone", `${IPHONE} Mobile/15E148`],
+  ["an app's webview with no name on an iPad",
+    "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"],
+  ["an app that names itself after Safari's string", `${SAFARI_IOS} SomeBank/4.2`],
+  ["a browser on an iPhone that ends like Safari without Safari's Version", `${IPHONE} Mobile/15E148 Safari/604.1`],
   ["Chrome on Android",
     "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"],
   ["Safari on a Mac",
