@@ -40,7 +40,7 @@ const STUDENT = "6c6c6c6c-6c6c-4c6c-8c6c-6c6c6c6c6c6c";
  * dropped socket does; `hangup` is the student closing their own connection
  * while the provider is still writing; a number is that status, refused.
  */
-type Provider = "ok" | "timeout" | "hangup" | 500 | 401 | 529;
+type Provider = "ok" | "timeout" | "refused" | "hangup" | 500 | 401 | 529;
 let provider: Provider = "ok";
 let calls = 0;
 /** Every write to api_usage past the insert that counted the attempt. */
@@ -56,6 +56,13 @@ const frame = (obj: unknown) => `event: x\ndata: ${JSON.stringify(obj)}\n\n`;
 
 function answer(init: RequestInit | undefined): Response | Promise<Response> {
   if (provider === "timeout") throw new Error("socket hang up");
+  if (provider === "refused") {
+    // undici's words for a connection the provider's address refused: the
+    // request never left, so there is nothing it could have been billed for.
+    throw new TypeError("fetch failed", {
+      cause: Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }),
+    });
+  }
   if (provider === "hangup") {
     // The generation is under way and no header has come back. It ends only
     // when the caller's signal does, the way undici ends it.
@@ -201,6 +208,14 @@ for (const [label, stream] of MODES) {
     assert.deepEqual([r.status, r.code], [504, "ai_timeout"], "the student is answered as before");
     assert.equal(r.voided, 1, "no generate:void row — the attempt left the burst cap and the fair-use ceiling");
     assert.equal(r.refunded, 0, "the api_usage row was deleted for a generation the provider may have written");
+  });
+
+  test(`${label}: a provider call that never connected is refunded and told as busy`, async () => {
+    const r = await generate("refused", stream);
+    assert.equal(r.model, 2, "the one retry did not run");
+    assert.deepEqual([r.status, r.code], [503, "ai_busy"], "a refused connection was told as notes that took too long");
+    assert.equal(r.voided, 0, "a generation the provider never received stayed on the meters");
+    assert.equal(r.refunded, 1, "the student lost a pack from their month to a connection that never opened");
   });
 
   test(`${label}: a caller who hangs up mid-generation is still on the meters`, async () => {

@@ -35,7 +35,7 @@ import { withoutComments } from "./strip-comments";
 const STUDENT = "7b7b7b7b-7b7b-4b7b-8b7b-7b7b7b7b7b7b";
 
 /** What the provider stub answers with, per test. */
-type Provider = "ok" | "empty" | "truncated" | "notjson" | "500" | "timeout";
+type Provider = "ok" | "empty" | "truncated" | "notjson" | "500" | "timeout" | "refused";
 let provider: Provider = "ok";
 /** The solve route sends two calls; this answers the second one, when set. */
 let secondProvider: Provider | null = null;
@@ -79,7 +79,18 @@ function answerFor(route: string, kind: Provider): Response {
       // What a deadline or a dropped socket looks like from here: the fetch
       // rejects, and anthropicFetch turns that into its 504.
       throw new Error("socket hang up");
+    case "refused":
+      // What undici throws for a connection the provider's address refused:
+      // the request never left, so nothing can have been billed for it.
+      throw unreachable("ECONNREFUSED");
   }
+}
+
+/** `TypeError: fetch failed` with the socket's error on `cause`, as undici throws it. */
+function unreachable(code: string): TypeError {
+  return new TypeError("fetch failed", {
+    cause: Object.assign(new Error(`connect ${code}`), { code }),
+  });
 }
 
 before(async () => {
@@ -225,6 +236,164 @@ test("the timeout it recognises is the one anthropicFetch reports", async () => 
   }
 });
 
+// ── A request that never left is not that timeout ─────────────────────────
+
+/** One `anthropicFetch` against a scripted fetch: the n-th call gets the n-th entry, the last repeats. */
+async function fetchAgainst(...answers: (Error | Response)[]) {
+  const { anthropicFetch } = await import("../lib/ai-error");
+  const quiet = console.error;
+  const logged: string[] = [];
+  console.error = (...args: unknown[]) => {
+    logged.push(args.map(String).join(" "));
+  };
+  const saved = globalThis.fetch;
+  let sent = 0;
+  globalThis.fetch = (async () => {
+    const a = answers[Math.min(sent++, answers.length - 1)];
+    if (a instanceof Error) throw a;
+    return a.clone();
+  }) as typeof fetch;
+  try {
+    const res = await anthropicFetch("quiz", { method: "POST", body: "{}" }, 5000, { retryWaitMs: 1 });
+    return { status: res.status, billed: mayHaveBilled(res), sent, logged, res };
+  } finally {
+    globalThis.fetch = saved;
+    console.error = quiet;
+  }
+}
+
+for (const code of ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"]) {
+  test(`${code} on both attempts never reached the provider: a 503, and not billed`, async () => {
+    const r = await fetchAgainst(unreachable(code));
+    assert.equal(r.sent, 2, "the one retry did not run");
+    assert.equal(r.status, 503, "a request that never left was reported as a timeout");
+    assert.equal(r.billed, false, "the student is charged an attempt the provider never received");
+  });
+}
+
+test("a refused connection is told to the student as busy, not as taking too long", async () => {
+  const { aiUpstreamFailure } = await import("../lib/ai-error");
+  const r = await fetchAgainst(unreachable("ECONNREFUSED"));
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    const out = await aiUpstreamFailure("quiz", r.res);
+    assert.equal(out.status, 503);
+    const sentBody = await out.text();
+    assert.equal((JSON.parse(sentBody) as { code: string }).code, "ai_busy");
+    assert.doesNotMatch(sentBody, /ECONNREFUSED|fetch failed|anthropic/i, "the socket's own words reached the student");
+  } finally {
+    console.error = quiet;
+  }
+  assert.ok(
+    r.logged.some((l) => /never connected/.test(l)),
+    "the server log no longer says which of the two failures this was",
+  );
+});
+
+test("a dual-stack connect refused on every address never connected either", async () => {
+  // `localhost`-style: node tries each address and reports them together.
+  const both = new AggregateError(
+    [Object.assign(new Error("::1"), { code: "ECONNREFUSED" }), Object.assign(new Error("v4"), { code: "ECONNREFUSED" })],
+    "",
+  );
+  const r = await fetchAgainst(new TypeError("fetch failed", { cause: both }));
+  assert.deepEqual([r.status, r.billed], [503, false]);
+});
+
+test("one address that reset among those refused may have been reached, so it is still the 504", async () => {
+  const mixed = Object.assign(
+    new AggregateError(
+      [Object.assign(new Error("::1"), { code: "ECONNREFUSED" }), Object.assign(new Error("v4"), { code: "ECONNRESET" })],
+      "",
+    ),
+    { code: "ECONNREFUSED" },
+  );
+  const r = await fetchAgainst(new TypeError("fetch failed", { cause: mixed }));
+  assert.deepEqual([r.status, r.billed], [PROVIDER_TIMED_OUT, true]);
+});
+
+for (const [label, err] of [
+  ["a socket that hung up", new Error("socket hang up")],
+  ["a reset connection", unreachable("ECONNRESET")],
+  ["a socket undici lost", unreachable("UND_ERR_SOCKET")],
+  ["a fetch that failed without saying how", new TypeError("fetch failed")],
+] as [string, Error][]) {
+  test(`${label} may have delivered the request, so it stays the 504 and stays billed`, async () => {
+    const r = await fetchAgainst(err);
+    assert.deepEqual([r.status, r.billed], [PROVIDER_TIMED_OUT, true]);
+  });
+}
+
+test("a refused connection then an answer is the answer", async () => {
+  const ok = Response.json({ model: "m", content: [], usage: { input_tokens: 1, output_tokens: 1 } });
+  const r = await fetchAgainst(unreachable("ECONNREFUSED"), ok);
+  assert.deepEqual([r.sent, r.status, r.billed], [2, 200, true]);
+});
+
+test("a reset then a refusal is still the 504: the first attempt may have arrived", async () => {
+  const r = await fetchAgainst(unreachable("ECONNRESET"), unreachable("ECONNREFUSED"));
+  assert.deepEqual([r.sent, r.status, r.billed], [2, PROVIDER_TIMED_OUT, true]);
+});
+
+test("a refusal then a reset is the 504 too: the second attempt may have arrived", async () => {
+  const r = await fetchAgainst(unreachable("ECONNREFUSED"), unreachable("ECONNRESET"));
+  assert.deepEqual([r.sent, r.status, r.billed], [2, PROVIDER_TIMED_OUT, true]);
+});
+
+test("an overload then a refused connection billed nothing on either attempt", async () => {
+  const r = await fetchAgainst(new Response("{}", { status: 529 }), unreachable("ECONNREFUSED"));
+  assert.deepEqual([r.sent, r.status, r.billed], [2, 503, false]);
+});
+
+test("our own deadline is the 504 whatever the socket says as it is torn down", async () => {
+  const { anthropicFetch } = await import("../lib/ai-error");
+  const quiet = console.error;
+  console.error = () => {};
+  const saved = globalThis.fetch;
+  // Hangs until the deadline aborts it, then rejects with a never-connected
+  // code — the shape a connect still in progress has when our timer fires.
+  globalThis.fetch = ((_url: string, init: RequestInit) =>
+    new Promise<Response>((_ok, reject) => {
+      init.signal?.addEventListener("abort", () => reject(unreachable("UND_ERR_CONNECT_TIMEOUT")));
+    })) as typeof fetch;
+  try {
+    const res = await anthropicFetch("quiz", { method: "POST", body: "{}" }, 30, { retryWaitMs: 1 });
+    assert.equal(res.status, PROVIDER_TIMED_OUT);
+    assert.equal(mayHaveBilled(res), true);
+    assert.match(await res.text(), /no response within 30ms/);
+  } finally {
+    globalThis.fetch = saved;
+    console.error = quiet;
+  }
+});
+
+test("a caller who left is the 504 as well, whatever the socket says", async () => {
+  const { anthropicFetch } = await import("../lib/ai-error");
+  const quiet = console.error;
+  console.error = () => {};
+  const saved = globalThis.fetch;
+  const leaving = new AbortController();
+  globalThis.fetch = ((_url: string, init: RequestInit) =>
+    new Promise<Response>((_ok, reject) => {
+      init.signal?.addEventListener("abort", () => reject(unreachable("ECONNREFUSED")));
+      setTimeout(() => leaving.abort(), 5);
+    })) as typeof fetch;
+  try {
+    const res = await anthropicFetch(
+      "quiz",
+      { method: "POST", body: "{}", signal: leaving.signal },
+      5000,
+      { retryWaitMs: 1 },
+    );
+    assert.equal(res.status, PROVIDER_TIMED_OUT);
+    assert.equal(mayHaveBilled(res), true);
+  } finally {
+    globalThis.fetch = saved;
+    console.error = quiet;
+  }
+});
+
 // ── Every route, every ending ─────────────────────────────────────────────
 
 for (const route of ROUTES) {
@@ -254,6 +423,12 @@ for (const route of ROUTES) {
   test(`${route}: a timeout may have been billed, so it is voided`, async () => {
     const r = await ask(route, "timeout");
     assert.deepEqual([r.voided, r.refunded], [1, 0]);
+  });
+
+  test(`${route}: a call that never connected cannot have been billed, so the whole attempt comes back`, async () => {
+    const r = await ask(route, "refused");
+    assert.equal(r.voided, 0, "a request the provider never received was kept on the meters as if paid for");
+    assert.equal(r.refunded, 1, "the student lost an attempt to a connection that never opened");
   });
 }
 
@@ -292,6 +467,10 @@ test("every ending answers the student exactly as it did before", async () => {
     ["deepdive", "empty", 502, "ai_empty"],
     ["chat", "empty", 502, "ai_empty"],
     ["chat", "timeout", 504, "ai_timeout"],
+    // The one ending that did move: a connection that never opened used to be
+    // told as that timeout, and is busy now.
+    ["quiz", "refused", 503, "ai_busy"],
+    ["chat", "refused", 503, "ai_busy"],
     ["solve", "notjson", 500, "server_error"],
     ["podcast", "500", 502, "ai_unavailable"],
   ];
@@ -301,7 +480,7 @@ test("every ending answers the student exactly as it did before", async () => {
   }
   // Grading never errors at a student mid-session: every failure is the
   // self-check fallback, a 200.
-  for (const kind of ["empty", "truncated", "500", "timeout", "notjson"] as Provider[]) {
+  for (const kind of ["empty", "truncated", "500", "timeout", "refused", "notjson"] as Provider[]) {
     assert.equal((await ask("grade", kind)).status, 200, `grade on ${kind}`);
   }
 });

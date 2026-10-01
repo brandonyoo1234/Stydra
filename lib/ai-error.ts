@@ -29,6 +29,59 @@ function isCapacity(status: number): boolean {
 const TIMED_OUT = 504;
 
 /**
+ * What `anthropicFetch` answers with when the request never reached the
+ * provider at all. A capacity status on purpose: `aiUpstreamFailure` already
+ * words a 503 as "busy, try again in a minute", which is the true advice for a
+ * DNS or connect blip, and lib/ai-billed.ts already refunds one.
+ */
+const NEVER_CONNECTED = 503;
+
+/**
+ * The failures that happen before a single byte of the request has left: the
+ * name did not resolve (`ENOTFOUND`, and `EAI_AGAIN` for a resolver that did
+ * not answer), the port refused the connection (`ECONNREFUSED`), or undici gave
+ * up waiting for the socket to open (`UND_ERR_CONNECT_TIMEOUT`). The provider
+ * cannot have billed for a request it never received.
+ *
+ * Deliberately short. `ECONNRESET`, `EPIPE`, `UND_ERR_SOCKET`, "socket hang
+ * up" and `ETIMEDOUT` can all arrive on a socket that was open and had the
+ * request on it, and `EHOSTUNREACH` / `ENETUNREACH` can be delivered to an
+ * established connection as well as a new one — none of them says the request
+ * was not received, so none of them is here. Add a code only with the reason
+ * it cannot follow a sent request.
+ */
+const NEVER_CONNECTED_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+function codeOf(e: unknown): string | null {
+  if (typeof e !== "object" || e === null) return null;
+  const code = (e as { code?: unknown }).code;
+  return typeof code === "string" ? code : null;
+}
+
+/**
+ * Whether a thrown `fetch` error is one of the above. undici throws
+ * `TypeError: fetch failed` and puts the socket's error on `cause`; node's
+ * dual-stack connect puts an AggregateError there, one entry per address
+ * tried, and then every one of them has to be a never-connected code — one
+ * address that reset is one that may have been reached.
+ */
+function neverConnected(err: unknown): boolean {
+  const cause = typeof err === "object" && err !== null ? (err as { cause?: unknown }).cause : undefined;
+  const attempts =
+    typeof cause === "object" && cause !== null ? (cause as { errors?: unknown }).errors : undefined;
+  if (Array.isArray(attempts) && attempts.length > 0) {
+    return attempts.every((e) => NEVER_CONNECTED_CODES.has(codeOf(e) ?? ""));
+  }
+  const code = codeOf(cause) ?? codeOf(err);
+  return code !== null && NEVER_CONNECTED_CODES.has(code);
+}
+
+/**
  * Which model, and how long to wait for it. The two facts belong together.
  *
  * They were twelve files apart. The deadlines below have always been written in
@@ -149,6 +202,12 @@ function pause(ms: number, signal: AbortSignal): Promise<boolean> {
  * need no new branch: their existing `if (!res.ok)` already refunds and calls
  * `aiUpstreamFailure`, which turns a 504 into `ai_timeout`.
  *
+ * A request that never reached the provider is not that timeout. A name that
+ * did not resolve or a connection that was refused, on every attempt made,
+ * comes back as a 503 instead: the same `if (!res.ok)` handles it, the student
+ * is told the AI is busy rather than that their notes took too long, and the
+ * attempt is refunded rather than voided — see `NEVER_CONNECTED_CODES`.
+ *
  * The caller's own `init.signal` is honoured as well as the clock, and on these
  * routes that signal is `request.signal` — the one Node fires when the student's
  * connection ends. They closed the tab, pressed back, or went into a tunnel
@@ -211,6 +270,10 @@ export async function anthropicFetch(
   // Set on the one path that hands back a response still attached to the
   // upstream socket, and read in the `finally`.
   let streaming = false;
+  // Set when an attempt failed in a way that leaves open whether the provider
+  // received it. Read in the `catch`: a second attempt that never connected
+  // does not undo a first that may have.
+  let mayHaveArrived = false;
 
   const send = () =>
     fetch("https://api.anthropic.com/v1/messages", { ...init, signal: controller.signal });
@@ -225,8 +288,10 @@ export async function anthropicFetch(
     try {
       res = await send();
     } catch (err) {
+      if (!neverConnected(err)) mayHaveArrived = true;
       // A connection that never opened: DNS, a refused or reset socket, TLS.
-      // No answer was started, so nothing was billed and asking again is free.
+      // No answer was started, so asking again is safe. Whether the request
+      // was received is a separate question, kept for the `catch` below.
       // An abort lands here as well and is not that — it is the deadline or the
       // student leaving, and a second attempt answers neither.
       if (controller.signal.aborted || retried) throw err;
@@ -303,13 +368,27 @@ export async function anthropicFetch(
       headers: { "content-type": res.headers.get("content-type") ?? "application/json" },
     });
   } catch (err) {
-    // Three ways to land here and they are three different events. A caller who
-    // went away is not a provider that hung, and neither is a refused
-    // connection: all of them end the request, only one is worth raising the
+    // Four ways to land here and they are four different events. A caller who
+    // went away is not a provider that hung, and neither is a connection that
+    // broke: all of them end the request, only one is worth raising the
     // deadline over, and the one nobody should chase is the student who simply
-    // left. The status is the same 504 for all three so callers still need no
-    // new branch — the difference is in the sentence, which is where an
-    // operator reads it.
+    // left. Those three share the 504, which lib/ai-billed.ts reads as "may
+    // have been billed" — in each of them the request may have been received.
+    //
+    // The fourth is the request that never left: DNS did not resolve, or the
+    // connection was refused or never opened, on every attempt made. It is not
+    // a timeout — "that took too long" is the wrong thing to tell the student,
+    // and nothing can have been billed — so it gets the capacity status
+    // instead: refunded, and worded as busy. Only when neither abort fired,
+    // because the 504 for a deadline or a caller who left has to stay exactly
+    // what it was.
+    const aborted = caller?.aborted || controller.signal.aborted;
+    if (!aborted && !mayHaveArrived && neverConnected(err)) {
+      console.error(
+        `[${route}] anthropic never connected: ${err instanceof Error ? err.message : String(err)}`
+      );
+      return new Response("never connected", { status: NEVER_CONNECTED });
+    }
     const detail = caller?.aborted
       ? "client disconnected before the answer arrived"
       : controller.signal.aborted

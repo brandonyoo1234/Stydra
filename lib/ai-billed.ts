@@ -24,6 +24,16 @@
  * anything — an expired key, an overload, a request it would not take — and
  * gets the whole attempt back, as it always did.
  *
+ * That includes the 503 `anthropicFetch` reports for a request that never
+ * left: the name did not resolve, or the connection was refused or never
+ * opened, on every attempt it made. It is kept apart from the 504 for exactly
+ * this line — a provider that never received the request cannot have charged
+ * for it, so the attempt is refunded. A real 503 from the provider is refunded
+ * for the reason above, so the one status is safe whichever of the two it was.
+ * What must never be folded into it is anything thrown after the request may
+ * have been sent (a reset, a hang-up, the deadline, the caller leaving): those
+ * stay 504.
+ *
  * The student sees no difference: both handbacks take the attempt off their
  * quota and their meter.
  */
