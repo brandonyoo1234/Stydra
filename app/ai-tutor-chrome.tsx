@@ -319,12 +319,16 @@ function useAITutor() {
    * for it; it was mobile data and a database round trip spent on a panel
    * nobody was looking at.
    *
-   * Nothing on screen needs any of it while the tutor is closed: the count in
-   * the header, the meter and the checkout the meter leads to are all inside
-   * the panel. So the whole read waits, not only the packs. `warmPacks` is the
-   * one way to ask, it is idempotent, and it is called by the tutor coming on
-   * screen (see `AITutorChrome`), by a press or focus on the control that
-   * opens it, and by a turn that somehow got here first.
+   * The library is what waits, and only the library. The plan and this month's
+   * count are two small requests, and they decide what the sheet is the moment
+   * it opens — a meter above the composer, or at the quota a wall where the
+   * composer was — so they are still read with the page (the effect below this
+   * one's). Left to wait with the packs, the sheet opened without them and the
+   * meter landed a moment later under a thumb already on its way to a chip.
+   * `warmPacks` is the one way to ask for the library, it is idempotent, and
+   * it is called by the tutor coming on screen (see `AITutorChrome`), by a
+   * press or focus on the control that opens it, and by a turn that somehow
+   * got here first.
    */
   const [wanted, setWanted] = useState(false);
   const warmPacks = useCallback(() => setWanted(true), []);
@@ -373,11 +377,38 @@ function useAITutor() {
   const { speak } = speech;
 
   useEffect(() => {
+    // What the closed tutor already has to know: who is asking, and how many
+    // of this month's replies are left. Read with the page so that the sheet
+    // opens at the height it will keep — see `wanted`. A session that could
+    // not be read is the library read's to report, when there is one; here it
+    // is a meter that draws nothing, which is what a paid plan looks like.
+    let alive = true;
+    async function loadAllowance() {
+      const supabase = await loadSupabase();
+      // Shared with the page and with the library read below: one answer.
+      const { data: userData } = await sharedGetUser(supabase);
+      if (!alive || !userData.user) return;
+      setUserId(userData.user.id);
+      setUserEmail(userData.user.email ?? null);
+      // This month's tutor replies, drawn before the first one is spent. Null
+      // on every paid plan and on a read that didn't come back, and both draw
+      // nothing — see lib/usage-month.ts.
+      const { allowance, error: usageError } =
+        await readAllowance(supabase, userData.user.id, "chat", PLAN_CHAT_QUOTA);
+      if (!alive) return;
+      if (usageError) console.error("[tutor] couldn't read this month's replies:", usageError);
+      setUsage(allowance);
+    }
+    loadAllowance().catch((e) => console.error("[tutor] couldn't read this month's replies:", e));
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
     // the student gave up on can land afterwards and write its own failure over
     // a screen that has already loaded. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
-    // Closed, and never opened: nothing is read. See `wanted`.
+    // Closed, and never opened: the library is not read. See `wanted`.
     if (!wanted) return;
     let alive = true;
     async function loadPacks(): Promise<Pack[]> {
@@ -400,9 +431,8 @@ function useAITutor() {
       }
       setUserId(userData.user.id);
       setUserEmail(userData.user.email ?? null);
-      // This month's tutor replies, drawn before the first one is spent. Null
-      // on every paid plan and on a read that didn't come back, and both draw
-      // nothing — see lib/usage-month.ts.
+      // The plan and this month's replies are not read here: the effect above
+      // read them with the page, and a second copy would be a second request.
       //
       // Where a `readPlan(...) === "free"` early return used to be: a free
       // account got an empty library, so the tutor answered fluently from
@@ -410,11 +440,6 @@ function useAITutor() {
       // braces for a mount gate that refused free accounts outright. The gate
       // is gone, and a tutor that has not read your packs is the version of
       // this feature that sells nothing.
-      const { allowance, error: usageError } =
-        await readAllowance(supabase, userData.user.id, "chat", PLAN_CHAT_QUOTA);
-      if (!alive) return [];
-      if (usageError) console.error("[tutor] couldn't read this month's replies:", usageError);
-      setUsage(allowance);
       // Owned and shared, and for the same reason /voice-tutor's menu is: the
       // packs this student studies include the ones a study group shared, and
       // a tutor that has never heard of the pack they are being asked about is

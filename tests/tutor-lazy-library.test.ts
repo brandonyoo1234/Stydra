@@ -10,8 +10,14 @@
  * page: 69 KB for ten packs of thirty cards on the local harness, on the mobile
  * data of the students this app is sold to.
  *
- * So the read waits for an open. What has to stay true is the thing the read
- * exists for — tests/tutor-packs.test.ts — which is that a turn is never sent
+ * So the library waits for an open. The plan and this month's replies do not:
+ * they are two small requests, and they decide whether the sheet opens with a
+ * meter above its composer or, at the quota, with a wall where the composer
+ * was. Read after the open, they landed about a second into a sheet already on
+ * screen and pushed the three suggestions out from under a thumb — 24 px for
+ * the meter, 258 px for the wall — so the closed tutor already holds them.
+ *
+ * What has to stay true is the thing the library read exists for — tests/tutor-packs.test.ts — which is that a turn is never sent
  * without the library: a question typed the instant the sheet opens waits for
  * the read in flight, and a turn that arrives before any read has started
  * starts one and waits for that.
@@ -45,6 +51,9 @@ let seen: Seen[] = [];
 /** How the packs read answers: the rows, a refusal, or not until released. */
 let packsAnswer: "rows" | "refuse" = "rows";
 let hold: Promise<void> | null = null;
+/** The plan on the student's row, and how many replies the month's count says are spent. */
+let plan: "free" | "pro" = "free";
+let spent = 1;
 
 const LIBRARY = Array.from({ length: 3 }, (_, k) => ({
   id: k + 1,
@@ -68,9 +77,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const accept = new Headers(init?.headers ?? req?.headers).get("accept") ?? "";
   if (url.pathname === "/api/chat") return json({ reply: "It is facilitated diffusion." });
   if (url.pathname === "/rest/v1/profiles") {
-    return json(/vnd\.pgrst\.object/.test(accept) ? { plan: "free" } : [{ plan: "free" }]);
+    return json(/vnd\.pgrst\.object/.test(accept) ? { plan } : [{ plan }]);
   }
-  if (url.pathname === "/rest/v1/api_usage") return json(null, 200, { "content-range": "*/1" });
+  if (url.pathname === "/rest/v1/api_usage") return json(null, 200, { "content-range": `*/${spent}` });
   if (url.pathname === "/rest/v1/pack_members") return json([]);
   if (url.pathname === "/rest/v1/packs") {
     if (hold) await hold;
@@ -83,6 +92,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 /** The reads of every card of every pack — the request this file is about. */
 const libraryReads = () =>
   seen.filter((r) => r.path === "/rest/v1/packs" && /select=id,title,created_at,flashcards(&|$)/.test(r.query));
+/** Anything read for the library: the packs, and the groups they are shared through. */
+const libraryRequests = () => seen.filter((r) => r.path === "/rest/v1/packs" || r.path === "/rest/v1/pack_members");
+const planReads = () => seen.filter((r) => r.path === "/rest/v1/profiles");
+const countReads = () => seen.filter((r) => r.path === "/rest/v1/api_usage");
 const chats = () => seen.filter((r) => r.path === "/api/chat").map((r) => JSON.parse(r.body) as { packs: unknown[] });
 
 // ── the browser the chrome reads ───────────────────────────────────────────
@@ -132,6 +145,8 @@ beforeEach(() => {
   seen = [];
   packsAnswer = "rows";
   hold = null;
+  plan = "free";
+  spent = 1;
   wide = false;
   mediaListeners.clear();
   windowListeners.clear();
@@ -170,16 +185,62 @@ async function ask(c: ReturnType<typeof chrome>, text: string) {
 }
 
 // ── closed means nothing is read ───────────────────────────────────────────
-test("on a phone, a page that loads with the tutor closed reads nothing for it", async () => {
+test("on a phone, a page that loads with the tutor closed reads no library for it", async () => {
   const c = chrome();
   c.host.render(closed);
   await settle(c.host);
   assert.deepEqual(asked, ["(min-width: 48rem)"], "the rail's breakpoint is the one question asked about width");
   assert.equal(libraryReads().length, 0, "every card of every pack was downloaded for a tutor nobody opened");
-  // Not just the packs: the plan and this month's replies are drawn only inside
-  // the panel, so they wait with it.
-  assert.deepEqual(seen, [], "the closed tutor still made requests");
+  assert.deepEqual(libraryRequests(), [], "the closed tutor still asked for the library");
   assert.equal(c.tutor().packs.length, 0);
+  c.host.unmount();
+});
+
+// ── but the sheet opens at the height it keeps ─────────────────────────────
+test("the closed tutor already knows the plan and the month's replies, so the sheet opens with its meter", async () => {
+  const c = chrome();
+  c.host.render(closed);
+  await settle(c.host);
+  // Two small requests, once each, and nothing else.
+  assert.equal(planReads().length, 1, "the plan was not read with the page");
+  assert.equal(countReads().length, 1, "this month's replies were not read with the page");
+  assert.equal(seen.length, 2, `the closed tutor asked for more than its meter: ${JSON.stringify(seen.map((r) => r.path))}`);
+  const before = c.tutor().usage;
+  assert.deepEqual(before, { used: 1, quota: before?.quota },
+    "the sheet would open without its meter, and the meter would land under the student's thumb");
+  assert.equal(c.tutor().userId, UID, "the upgrade the meter leads to has nobody to put on the checkout");
+  // And the open adds the library to that, not a second copy of it.
+  c.host.render(open);
+  await settle(c.host);
+  assert.equal(libraryReads().length, 1);
+  assert.equal(planReads().length, 1, "opening the sheet read the plan again");
+  assert.equal(countReads().length, 1, "opening the sheet counted the month again");
+  assert.deepEqual(c.tutor().usage, before, "the meter changed under an open sheet");
+  c.host.unmount();
+});
+
+test("at the quota, the wall is what the sheet opens on rather than what arrives in it", async () => {
+  const c = chrome();
+  spent = 10_000;
+  c.host.render(closed);
+  await settle(c.host);
+  const usage = c.tutor().usage;
+  assert.ok(usage && usage.used >= usage.quota,
+    "a student out of replies opens a sheet that looks usable, and the wall lands on the chip they were pressing");
+  assert.deepEqual(libraryRequests(), []);
+  c.host.unmount();
+});
+
+test("a paid plan draws no meter, closed or open", async () => {
+  plan = "pro";
+  const c = chrome();
+  c.host.render(closed);
+  await settle(c.host);
+  assert.equal(c.tutor().usage, null);
+  c.host.render(open);
+  await settle(c.host);
+  assert.equal(c.tutor().usage, null);
+  assert.equal(c.tutor().packs.length, LIBRARY.length);
   c.host.unmount();
 });
 
@@ -188,12 +249,12 @@ test("a collapsed rail is closed too, at any width", async () => {
   const c = chrome();
   c.host.render({ ...closed, collapsed: true });
   await settle(c.host);
-  assert.deepEqual(seen, [], "a rail showing nothing but its handle read the library");
+  assert.deepEqual(libraryRequests(), [], "a rail showing nothing but its handle read the library");
   c.host.unmount();
 });
 
 // ── and an open reads it, once ─────────────────────────────────────────────
-test("opening the sheet reads the library, the plan and the month's replies", async () => {
+test("opening the sheet reads the library", async () => {
   const c = chrome();
   c.host.render(closed);
   await settle(c.host);
@@ -202,7 +263,6 @@ test("opening the sheet reads the library, the plan and the month's replies", as
   assert.equal(libraryReads().length, 1, "the open sheet has no library behind it");
   assert.equal(c.tutor().packs.length, LIBRARY.length);
   assert.equal(c.tutor().packsFailed, false);
-  assert.deepEqual(c.tutor().usage, { used: 1, quota: c.tutor().usage?.quota }, "the meter has nothing to draw");
   assert.equal(c.tutor().userId, UID);
   c.host.unmount();
 });
@@ -222,7 +282,7 @@ test("a press, a focus and the open that follows are one read between them", asy
   c.host.render(open);
   await settle(c.host);
   assert.equal(libraryReads().length, 1, "the library was read again for a tutor that already had it");
-  assert.equal(seen.filter((r) => r.path === "/rest/v1/profiles").length, 1, "and so was the plan");
+  assert.equal(planReads().length, 1, "and so was the plan");
   c.host.unmount();
 });
 
@@ -310,7 +370,7 @@ test("a turn that arrives before any read has started starts one, and waits for 
   const c = chrome();
   c.host.render(closed);
   await settle(c.host);
-  assert.deepEqual(seen, []);
+  assert.deepEqual(libraryRequests(), []);
   // A spoken question, or a surface that sends without opening first.
   await ask(c, "What is term 2?");
   await settle(c.host);
@@ -345,6 +405,7 @@ test("retry before anything was opened still reads nothing", async () => {
   await settle(c.host);
   c.tutor().retryPacks();
   await settle(c.host);
-  assert.deepEqual(seen, []);
+  assert.deepEqual(libraryRequests(), []);
+  assert.equal(planReads().length, 1, "retry read the plan a second time");
   c.host.unmount();
 });
