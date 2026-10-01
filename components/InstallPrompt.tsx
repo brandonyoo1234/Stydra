@@ -9,9 +9,8 @@ import { authHint, readerBeforeAsking, readerNow, subscribeAuthHint } from "@/li
 import { showsBottomNav } from "@/lib/bottom-nav";
 import { holdBottomReserve } from "@/lib/bottom-reserve";
 import {
+  afterFirstSession,
   canOfferInstall,
-  FIRST_SESSION_EVENT,
-  firstSessionDone,
   clearStashedInstallEvent,
   installDismissed,
   isIOSAgent,
@@ -97,25 +96,10 @@ export function InstallPrompt() {
     // studied yet — `beforeinstallprompt` fires once, early, and an event not
     // caught then is gone for that page load — but nothing draws a banner from
     // it until there is a session behind them. So the two agree about what is
-    // worth catching, and this side alone decides when to ask.
-    if (firstSessionDone()) return arm();
-
-    // Not yet — but this banner is mounted on the very screen the first card
-    // is rated on, and that rating is the best moment there will be to ask.
-    // Reading the flag once at mount meant never hearing it get set: the
-    // student finished studying with the offer stashed and nothing drawn, and
-    // was asked on some later load if at all. lib/install-boot.ts announces
-    // the flag the moment it flips.
-    let disarm: (() => void) | undefined;
-    const onFirstSession = () => {
-      window.removeEventListener(FIRST_SESSION_EVENT, onFirstSession);
-      if (firstSessionDone()) disarm = arm();
-    };
-    window.addEventListener(FIRST_SESSION_EVENT, onFirstSession);
-    return () => {
-      window.removeEventListener(FIRST_SESSION_EVENT, onFirstSession);
-      disarm?.();
-    };
+    // worth catching, and this side alone decides when to ask: at mount if the
+    // session is already behind them, and otherwise the moment the first card
+    // is rated on this page, which lib/install-boot.ts announces.
+    return afterFirstSession(arm);
   }, []);
 
   // The same two questions components/ConsentStrip.tsx asks, for the same
@@ -146,7 +130,9 @@ export function InstallPrompt() {
   // there would strip the navigation off the home screen. `offersInstallOn`
   // names them instead, and tells "/" the landing page from "/" the home a
   // returning student lands on — the first is a sign-up with no room for a
-  // second thing to press, the second is where the offer belongs.
+  // second thing to press, the second is where the offer belongs. /continue
+  // is refused there too: it marks the session, which arms this banner, and
+  // the banner then waits for the screen Continue leads to.
   const visible = show && offersInstallOn(pathname, signedIn);
 
   // Above the `return null` below, so the hook order is the same on every

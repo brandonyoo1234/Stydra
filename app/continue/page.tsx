@@ -183,6 +183,9 @@ function SignedIn({ userId, next, day }: { userId: string; next: string; day: st
   // not share — so a student who studied there and pressed across arrived as
   // brand new, and was not offered the install in the one browser of the two
   // that can do it. Carrying the account across is carrying the session.
+  // The offer itself waits for the screen Continue leads to
+  // (`offersInstallOn` in lib/install-boot.ts): this one already asks for
+  // reminders, and on a short phone the banner sat on top of Continue.
   useEffect(() => {
     markFirstSessionDone();
   }, []);

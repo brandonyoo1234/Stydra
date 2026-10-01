@@ -217,6 +217,43 @@ export function markFirstSessionDone(): void {
 export const FIRST_SESSION_EVENT = "stydra:firstsession";
 
 /**
+ * Run `arm` once this device has a session behind it: now if it already has,
+ * and otherwise the moment `markFirstSessionDone` says so.
+ *
+ * The banner is mounted on the very screen the first card is rated on, and
+ * that rating is the best moment there will be to ask. Reading the flag once
+ * at mount meant never hearing it get set: the student finished studying with
+ * the offer stashed and nothing drawn, and was asked on some later load if at
+ * all.
+ *
+ * It lives here rather than in the component so the listen-then-arm step can
+ * be run against a stub window: a listener that hears the event and does
+ * nothing reads, in source, exactly like one that works.
+ *
+ * `arm` may return its own undo — a timer to clear, a listener to drop — and
+ * the function returned here runs it, whichever way `arm` came to be called.
+ * It arms at most once: the listener is dropped on the first announcement, and
+ * the flag is re-read then, because an announcement is only worth acting on if
+ * the storage behind it agrees.
+ */
+export function afterFirstSession(arm: () => (() => void) | void): () => void {
+  let disarm: (() => void) | void;
+  if (firstSessionDone()) {
+    disarm = arm();
+    return () => disarm?.();
+  }
+  const onFirstSession = () => {
+    window.removeEventListener(FIRST_SESSION_EVENT, onFirstSession);
+    if (firstSessionDone()) disarm = arm();
+  };
+  window.addEventListener(FIRST_SESSION_EVENT, onFirstSession);
+  return () => {
+    window.removeEventListener(FIRST_SESSION_EVENT, onFirstSession);
+    disarm?.();
+  };
+}
+
+/**
  * Whether this screen is a place to make the offer at all.
  *
  * /auth and /onboarding own the screen (lib/owns-screen.ts). /try is built
@@ -226,10 +263,20 @@ export const FIRST_SESSION_EVENT = "stydra:firstsession";
  * signed-in student it is the home they come back to — the screen a returning
  * student lands on, and the likeliest place for the question to make sense.
  * It used to be excluded for both.
+ *
+ * /continue is where a student carried out of the in-app browser lands, and
+ * it marks the session on arrival (see app/continue/page.tsx) — which arms the
+ * banner on that very screen. The screen has two things to do already, the
+ * reminder ask and Continue, and on a 360x560 phone the banner sat squarely
+ * on top of Continue: the way forward, covered by a third ask. So the session
+ * is still marked there and the offer is made on the screen Continue leads
+ * to; the banner stays mounted across that navigation and has nothing to
+ * re-decide.
  */
 export function offersInstallOn(pathname: string | null, signedIn: boolean): boolean {
   if (ownsScreen(pathname)) return false;
   if (pathname === "/try") return false;
+  if (pathname === "/continue") return false;
   if (pathname === "/" && !signedIn) return false;
   return true;
 }

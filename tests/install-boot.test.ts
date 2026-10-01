@@ -527,11 +527,119 @@ test("storage that will not take the flag announces nothing", () => {
   assert.deepEqual(heard, []);
 });
 
-test("the banner listens for the first session, and asks again when it lands", () => {
+/**
+ * A device for `afterFirstSession`: storage that can be studied on, and a
+ * window whose `dispatchEvent` really reaches its listeners — so
+ * `markFirstSessionDone` and the banner's listener meet the way they do in a
+ * browser, rather than each being checked against a recording of the other.
+ */
+function listeningDevice(studied = false) {
+  const store = new Map<string, string>();
+  if (studied) store.set(FIRST_SESSION_KEY, "1");
+  const w = fakeWindow();
+  w.win.dispatchEvent = (e: Event) => {
+    w.emit(e.type);
+    return true;
+  };
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  };
+  const calls = { armed: 0, disarmed: 0 };
+  const arm = () => {
+    calls.armed++;
+    return () => void calls.disarmed++;
+  };
+  return {
+    calls,
+    arm,
+    listeners: () => w.count(installBoot.FIRST_SESSION_EVENT),
+    announce: () => w.emit(installBoot.FIRST_SESSION_EVENT),
+    run: <T>(fn: () => T): T => {
+      let out: T;
+      withGlobal("localStorage", storage, () => withWindow(w.win, () => void (out = fn())));
+      return out!;
+    },
+  };
+}
+
+test("a banner mounted before the first card is rated is armed by that rating, once", () => {
+  // The component half of the defect, run rather than read: a listener that
+  // hears the event and does nothing looks, to a regex, exactly like this one.
+  const d = listeningDevice();
+  d.run(() => {
+    const stop = installBoot.afterFirstSession(d.arm);
+    assert.equal(d.calls.armed, 0, "asked before anything was studied");
+    assert.equal(d.listeners(), 1, "nothing is waiting for the first session");
+    markFirstSessionDone(); // the rating, on the same page
+    assert.equal(d.calls.armed, 1, "the banner heard the first session and did not ask");
+    assert.equal(d.listeners(), 0, "the listener outlives the one thing it waits for");
+    markFirstSessionDone();
+    d.announce(); // and a stray announcement is not a second banner
+    assert.equal(d.calls.armed, 1);
+    assert.equal(d.calls.disarmed, 0);
+    stop();
+    assert.equal(d.calls.disarmed, 1, "the banner's own timer or listener was left running");
+  });
+});
+
+test("a device with a session behind it is armed at mount, with nothing left listening", () => {
+  const d = listeningDevice(true);
+  d.run(() => {
+    const stop = installBoot.afterFirstSession(d.arm);
+    assert.equal(d.calls.armed, 1);
+    assert.equal(d.listeners(), 0);
+    stop();
+    assert.equal(d.calls.disarmed, 1);
+  });
+});
+
+test("an announcement with no flag behind it arms nothing", () => {
+  const d = listeningDevice();
+  d.run(() => {
+    installBoot.afterFirstSession(d.arm);
+    d.announce();
+    assert.equal(d.calls.armed, 0, "armed on the event alone; the flag is the fact");
+  });
+});
+
+test("a banner that unmounts before the first session stops listening for it", () => {
+  const d = listeningDevice();
+  d.run(() => {
+    const stop = installBoot.afterFirstSession(d.arm);
+    stop();
+    assert.equal(d.listeners(), 0, "the listener outlives the banner");
+    markFirstSessionDone();
+    assert.equal(d.calls.armed, 0, "an unmounted banner was armed");
+    assert.equal(d.calls.disarmed, 0);
+  });
+});
+
+test("an arm with nothing to undo is still safe to stop", () => {
+  // `arm` returns undefined when the offer cannot be made on this device.
+  const d = listeningDevice(true);
+  d.run(() => assert.doesNotThrow(() => installBoot.afterFirstSession(() => undefined)()));
+});
+
+test("the banner hands its own arming to that rule, and gates on nothing else", () => {
   const body = withoutComments(src("components/InstallPrompt.tsx"))
     .replace(/import\s*\{[^}]*\}\s*from\s*"@\/lib\/install-boot";/, "");
-  assert.match(body, /addEventListener\(\s*FIRST_SESSION_EVENT\b/, "nothing hears the first session");
-  assert.match(body, /removeEventListener\(\s*FIRST_SESSION_EVENT\b/, "the listener outlives the banner");
+  // The whole effect: define `arm`, then let the rule decide when to call it.
+  // The cleanup React is handed is the rule's own.
+  assert.match(
+    body,
+    /useEffect\(\(\) => \{\s*function arm\(\)[\s\S]*?\n {4}\}\s*return afterFirstSession\(arm\);\s*\}, \[\]\);/,
+    "the mount effect does not end by returning afterFirstSession(arm)",
+  );
+  assert.equal(body.match(/\bafterFirstSession\(/g)?.length, 1);
+  // A second reading of the flag in the component is a second rule, and the
+  // one that was wrong: read once at mount, never again.
+  assert.doesNotMatch(body, /\bfirstSessionDone\b/, "the banner reads the flag for itself again");
+  assert.doesNotMatch(body, /\bFIRST_SESSION_EVENT\b/, "the banner keeps a listener of its own");
+  // And `arm` is the thing that draws: the stashed offer, then the banner.
+  const arm = body.slice(body.indexOf("function arm()"), body.indexOf("return afterFirstSession(arm)"));
+  assert.match(arm, /return onInstallOffer\(\(e\) => \{[\s\S]*?setShow\(true\);/);
+  assert.match(arm, /setTimeout\(\(\) => setShow\(true\)/, "the iOS instructions are never shown");
 });
 
 test("the signed-in home is a place to offer the install; the landing page and /try are not", () => {
@@ -548,6 +656,11 @@ test("the signed-in home is a place to offer the install; the landing page and /
     assert.equal(on(path, true), false, path);
     assert.equal(on(path, false), false, path);
   }
+  // /continue marks the session on arrival, which arms the banner on that
+  // screen — over its Continue button on a short phone. The offer is for the
+  // screen Continue leads to.
+  assert.equal(on("/continue", true), false, "the banner covers the way forward on the handoff landing");
+  assert.equal(on("/continue", false), false);
   assert.equal(on("/pack/12", true), true);
   assert.equal(on("/dashboard", true), true);
   assert.equal(on(null, true), true);
@@ -555,7 +668,24 @@ test("the signed-in home is a place to offer the install; the landing page and /
 
 test("the banner decides where it may appear by the shared rule, not a list of its own", () => {
   const body = withoutComments(src("components/InstallPrompt.tsx"));
-  assert.match(body, /\boffersInstallOn\(/, "InstallPrompt does not ask offersInstallOn");
+  // Asked once, of this screen and this session — not of a constant. With
+  // `false` in the second seat "/" is hidden from everyone again and every
+  // word of the rule above still passes.
+  assert.deepEqual(
+    body.match(/\boffersInstallOn\([^)]*\)/g),
+    ["offersInstallOn(pathname, signedIn)"],
+    "InstallPrompt does not ask offersInstallOn about this screen and this session",
+  );
+  assert.match(body, /const visible = show && offersInstallOn\(pathname, signedIn\);/);
+  assert.match(body, /if \(!visible\) return null;/, "the answer is computed and not obeyed");
+  assert.match(body, /const pathname = usePathname\(\);/);
+  // `signedIn` is the auth hint, live: the same store app/error.tsx reads.
+  assert.match(
+    body,
+    /const signedIn = useSyncExternalStore\(subscribeAuthHint, readerNow, readerBeforeAsking\) === true;/,
+    "signedIn is not the auth hint",
+  );
+  assert.equal(body.match(/\b(?:const|let|var)\s+(?:signedIn|pathname|visible)\b/g)?.length, 3, "one of the three is declared twice");
   assert.doesNotMatch(body, /\[\s*"\/"\s*,\s*"\/try"\s*\]/, "\"/\" is hidden for everyone again");
 });
 
@@ -572,6 +702,9 @@ test("a student carried out of the in-app browser counts as having studied there
   assert.match(signedIn, /markFirstSessionDone\(\)/, "SignedIn does not mark the session");
   // And only there: the expired and other-account screens are not a session here.
   assert.equal(code.slice(0, at).includes("markFirstSessionDone()"), false);
+  // Marked there, offered on the screen Continue leads to: the banner is
+  // armed by the mark and held back from /continue by `offersInstallOn`.
+  assert.equal(installBoot.offersInstallOn("/continue", true), false);
 });
 
 test("only Apple's phones and tablets take the instructions branch", () => {
@@ -644,7 +777,7 @@ test("the module exports nothing the two callers do not use", () => {
   // a leftover from an earlier draft is a second way to do the same thing.
   assert.deepEqual(Object.keys(installBoot).sort(), [
     "FIRST_SESSION_EVENT", "FIRST_SESSION_KEY", "INSTALL_DISMISS_KEY", "INSTALL_READY_EVENT",
-    "INSTALL_STASH", "MOBILE_MAX_WIDTH", "canOfferInstall", "clearStashedInstallEvent",
+    "INSTALL_STASH", "MOBILE_MAX_WIDTH", "afterFirstSession", "canOfferInstall", "clearStashedInstallEvent",
     "firstSessionDone", "installDismissed", "isIOSAgent", "markFirstSessionDone",
     "offersInstallOn", "onInstallOffer",
     "preHydrationInstallScript", "readStashedInstallEvent", "rememberInstallDismissed",
