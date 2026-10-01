@@ -7,7 +7,7 @@ import { BrowserHint } from "@/components/BrowserHint";
 import { Icon } from "@/components/Icon";
 import { NewTabLink } from "@/components/NewTabLink";
 import { PushAsk } from "@/components/PushAsk";
-import { googleCalendarUrl } from "@/lib/calendar-link";
+import { calendarFileHref, googleCalendarUrl, offersCalendarFile } from "@/lib/calendar-link";
 import { isIOSAgent } from "@/lib/install-boot";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
@@ -100,18 +100,39 @@ export function SessionNextSteps({
   // day. Asked of the same detector BrowserHint asks, in a lazy initializer for
   // the reason `iosHint` gives.
   const [inApp] = useState(() => typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent));
+  // Safari on an iPhone or iPad gets the review as a calendar file instead of
+  // Google's page: there the Google link opens a sign-in for anyone whose diary
+  // is Apple's, and the file opens the phone's own "Add to Calendar" sheet with
+  // an alarm already on the event. `offersCalendarFile` says which browsers and
+  // why not the rest. A lazy initializer for the reason `iosHint` gives, so the
+  // row is drawn once, as the link it is going to stay.
+  const [appleFile] = useState(
+    () =>
+      typeof navigator !== "undefined" &&
+      offersCalendarFile(
+        navigator.userAgent,
+        window.matchMedia("(display-mode: standalone)").matches ||
+          (navigator as unknown as { standalone?: boolean }).standalone === true,
+      ),
+  );
 
   // Where the calendar event sends them back to: the canonical origin rather
   // than `window.location.origin`, because the press happens days later and
   // quite possibly on the other device — and `?study=1` so it opens the deck
   // rather than a page about the deck.
   const back = `${SITE_ORIGIN}/pack/${packId}?study=1`;
+  // The same destination for the calendar file, as the path the route checks
+  // and puts this site's origin in front of itself.
+  const reviewFile =
+    next && appleFile ? calendarFileHref({ day: next.day, path: `/pack/${packId}?study=1`, locale }) : null;
   const name = packTitle.trim() || "Stydra";
   const reviewUrl = next
     ? googleCalendarUrl({ title: t("pack.calendarReviewTitle", { pack: name }), day: next.day, details: back })
     : null;
   const examUrl = examDate
-    ? googleCalendarUrl({ title: t("pack.calendarExamTitle", { pack: name }), day: examDate, details: back })
+    ? // The whole day: an exam is a date, not fifteen minutes at the hour
+      // somebody happened to finish a deck.
+      googleCalendarUrl({ title: t("pack.calendarExamTitle", { pack: name }), day: examDate, details: back, allDay: true })
     : null;
 
   async function save() {
@@ -210,7 +231,18 @@ export function SessionNextSteps({
               browsers — where a second webview with no address bar is a dead
               end rather than a calendar. This row is not drawn in the ones
               lib/webview.ts knows (see `inApp`); that is for the rest. */}
-          {reviewUrl && (
+          {/* A plain anchor in this tab for the file: Safari answers a
+              text/calendar response with its own sheet over this page, and a
+              new tab would be a blank one left behind it. 44px tall because
+              on that phone it is the one reminder this screen can set; the
+              height is decided before first paint (`appleFile`), so nothing
+              below it moves. */}
+          {reviewFile && (
+            <a href={reviewFile} className="relative tap flex min-h-11 items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
+              <Icon name="plus" size={14} /> {t("pack.addReviewToAppleCalendar")}
+            </a>
+          )}
+          {reviewUrl && !reviewFile && (
             <NewTabLink href={reviewUrl} className="relative tap flex items-center gap-1.5 text-sm underline" style={{ color: S.primary }}>
               <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
             </NewTabLink>

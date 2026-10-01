@@ -1337,6 +1337,9 @@ const si: Dictionary = {
     },
     addReviewToCalendar: "පුනරීක්ෂණ Google දින දර්ශනයට එක් කරන්න",
     addExamToCalendar: "විභාග දිනය Google දින දර්ශනයට එක් කරන්න",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "පුනරීක්ෂණ Apple දින දර්ශනයට එක් කරන්න",
     calendarReviewTitle: "පුනරීක්ෂණය: {pack}",
     calendarExamTitle: "විභාගය: {pack}",
     recallPlaceholder: "ඔබට මතක දේ — ඔබේම වචන වලින් — ටයිප් කරන්න…",

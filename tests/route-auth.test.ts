@@ -116,6 +116,18 @@ const PUBLIC: Record<string, { credential: string; proof: RegExp }> = {
     credential: "no credential — draws two clamped integers, and reads and writes nothing",
     proof: /^(?![\s\S]*(supabase|\bfetch\s*\(|anthropic|process\.env))[\s\S]*resultCardScore\(/,
   },
+  "app/api/calendar/route.ts": {
+    // The next review as a calendar file (added 2026-10-01), opened by a link
+    // on the session summary in Safari on an iPhone. It needs no credential
+    // because there is nothing of anybody's in it: five query parameters in —
+    // a day, an hour, the NAME of one of our own titles, a path on this site
+    // and a language — and a text/calendar file out. No free text, so the link
+    // cannot be made to print a stranger's sentence; no read, no write, no
+    // model, no secret. The proof is that it stays that way.
+    // tests/calendar-ics.test.ts holds what the five parameters may be.
+    credential: "no credential — prints one of our own titles for a checked day, hour, path and language, and reads and writes nothing",
+    proof: /^(?![\s\S]*(supabase|\bfetch\s*\(|anthropic|process\.env|cookies|request\.headers))[\s\S]*calendarFile\(new URL\(request\.url\)\.searchParams\)/,
+  },
   "app/api/health/ai/route.ts": {
     // The AI health check (added 2026-09-25), called every two hours by a
     // GitHub Actions schedule that has no account to sign in with. It needs no

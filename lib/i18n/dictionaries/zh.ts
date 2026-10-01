@@ -1289,6 +1289,9 @@ const zh: Dictionary = {
     nextReviewCards: { other: "下次复习：{date}（{count} 张卡）" },
     addReviewToCalendar: "把复习加入 Google 日历",
     addExamToCalendar: "把考试日加入 Google 日历",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "把复习加入 Apple 日历",
     calendarReviewTitle: "复习：{pack}",
     calendarExamTitle: "考试：{pack}",
     recallPlaceholder: "写下你记得的内容——用你自己的话…",

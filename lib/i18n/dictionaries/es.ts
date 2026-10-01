@@ -1332,6 +1332,9 @@ const es: Dictionary = {
     },
     addReviewToCalendar: "Añadir los repasos a Google Calendar",
     addExamToCalendar: "Añadir el día del examen a Google Calendar",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "Añadir los repasos al Calendario de Apple",
     calendarReviewTitle: "Repaso: {pack}",
     calendarExamTitle: "Examen: {pack}",
     recallPlaceholder: "Escribe lo que recuerdes — con tus propias palabras…",

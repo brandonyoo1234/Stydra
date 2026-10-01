@@ -1291,6 +1291,9 @@ const ja: Dictionary = {
     nextReviewCards: { other: "次の復習：{date}（{count}枚）" },
     addReviewToCalendar: "復習を Google カレンダーに追加",
     addExamToCalendar: "試験日を Google カレンダーに追加",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "復習を Apple カレンダーに追加",
     calendarReviewTitle: "復習：{pack}",
     calendarExamTitle: "試験：{pack}",
     recallPlaceholder: "覚えていることを書いてください——自分の言葉で…",

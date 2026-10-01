@@ -1705,6 +1705,9 @@ const en = {
     },
     addReviewToCalendar: "Add reviews to Google Calendar",
     addExamToCalendar: "Add exam day to Google Calendar",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "Add reviews to Apple Calendar",
     calendarReviewTitle: "Review: {pack}",
     calendarExamTitle: "Exam: {pack}",
     // Recall mode

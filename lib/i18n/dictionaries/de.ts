@@ -1331,6 +1331,9 @@ const de: Dictionary = {
     },
     addReviewToCalendar: "Wiederholungen zu Google Kalender hinzufügen",
     addExamToCalendar: "Prüfungstag zu Google Kalender hinzufügen",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "Wiederholungen zum Apple Kalender hinzufügen",
     calendarReviewTitle: "Wiederholung: {pack}",
     calendarExamTitle: "Prüfung: {pack}",
     recallPlaceholder: "Schreib, woran du dich erinnerst — mit eigenen Worten…",

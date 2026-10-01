@@ -132,19 +132,20 @@ test("a stored timestamp lands on the day it falls on, both ends", () => {
   // `exam_dates.exam_date` and `card_progress.next_review` read back as a bare
   // key from a `date` column and as a full timestamp from a `timestamptz` one,
   // and the repo cannot say which it got — so both ends go through lib/dates.
-  const url = googleCalendarUrl({ title: "Exam", day: "2026-09-19T00:00:00+00:00" });
+  // The exam's event, which is still the whole day (tests/calendar-link.test.ts
+  // has the review's, which is fifteen minutes of it).
+  const url = googleCalendarUrl({ title: "Exam", day: "2026-09-19T00:00:00+00:00", allDay: true });
   assert.match(url ?? "", /[?&]dates=20260919\/20260920(&|$)/);
 });
 
 test("the link is Google's template form, and the pack link rides in it", () => {
-  const url = googleCalendarUrl({
-    title: "Review: Cell biology",
-    day: "2026-09-19",
-    details: "https://stydra.xyz/pack/12?study=1",
-  });
+  const url = googleCalendarUrl(
+    { title: "Review: Cell biology", day: "2026-09-19", details: "https://stydra.xyz/pack/12?study=1" },
+    new Date(2026, 8, 18, 17, 20),
+  );
   assert.ok(url !== null);
   assert.ok(url.startsWith("https://calendar.google.com/calendar/render?action=TEMPLATE"));
-  assert.match(url, /[?&]dates=20260919\/20260920(&|$)/, "the slash between the dates was form-encoded");
+  assert.match(url, /[?&]dates=20260919T170000\/20260919T171500(&|$)/, "the slash between the dates was form-encoded");
   assert.match(url, /[?&]text=Review%3A%20Cell%20biology(&|$)/);
   assert.match(url, /details=https%3A%2F%2Fstydra\.xyz%2Fpack%2F12%3Fstudy%3D1/);
 });

@@ -309,7 +309,7 @@ const NON_LATIN: Record<string, unknown> = { hi, ja, ko, si, zh };
  */
 const LATIN_OK: Record<string, string> = {
   // ── Names. Ours, and other people's products. ──
-  AI: "*", Anki: "*", Chrome: "*", Edge: "*", Google: "*", Max: "*",
+  AI: "*", Anki: "*", Apple: "*", Chrome: "*", Edge: "*", Google: "*", Max: "*",
   PowerPoint: "*", Pro: "*", Quizlet: "*", Safari: "*", Stydra: "*", Word: "*",
   XP: "*", YouTube: "*",
   Lemon: "*", Squeezy: "*", // Lemon Squeezy, the payment processor /upgrade's trust line names

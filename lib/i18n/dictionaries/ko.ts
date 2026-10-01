@@ -1422,6 +1422,9 @@ const ko: Dictionary = {
     },
     addReviewToCalendar: "복습을 Google 캘린더에 추가",
     addExamToCalendar: "시험 날짜를 Google 캘린더에 추가",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "복습을 Apple 캘린더에 추가",
     calendarReviewTitle: "복습: {pack}",
     calendarExamTitle: "시험: {pack}",
     // Recall mode

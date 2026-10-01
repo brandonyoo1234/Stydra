@@ -1325,6 +1325,9 @@ const hi: Dictionary = {
     },
     addReviewToCalendar: "समीक्षाओं को Google कैलेंडर में जोड़ें",
     addExamToCalendar: "परीक्षा का दिन Google कैलेंडर में जोड़ें",
+    // w35 calendar-alert: the same review as a calendar file, on Safari on an
+    // iPhone or iPad, where the Google link opens a Google sign-in.
+    addReviewToAppleCalendar: "समीक्षाओं को Apple कैलेंडर में जोड़ें",
     calendarReviewTitle: "समीक्षा: {pack}",
     calendarExamTitle: "परीक्षा: {pack}",
     recallPlaceholder: "जो आपको याद है वह लिखें — अपने शब्दों में…",
