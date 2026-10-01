@@ -154,6 +154,21 @@ export default function LiveNotesPage() {
   const tRef = useRef(t);
   useEffect(() => { tRef.current = t; }, [t]);
   /**
+   * The allowance the free wall quotes when this screen's own count raised it,
+   * on arrival or at a press. The number, kept beside the sentence in `error`.
+   *
+   * `tRef` above was not enough. The mount's read answers from the stored
+   * session, before the language provider has asked the account which
+   * language it saved: a student whose account says Korean, on a browser that
+   * has not been told yet, watched the whole screen turn Korean a fifth of a
+   * second later around a wall still in English, for the rest of the visit.
+   * So `error` still says that the wall is up, and the box prints the
+   * sentence from this number through `t()` at render — the way `saveFailed`
+   * above gets its words. `say` withdraws it with every other write, so it
+   * never outlives the refusal it belongs to.
+   */
+  const [capQuota, setCapQuota] = useState<number | null>(null);
+  /**
    * The autosave is not keeping up, so this tab is the only copy.
    *
    * Its own state rather than a sentence in `error`: `error` is what stopped
@@ -255,6 +270,7 @@ export default function LiveNotesPage() {
         if (capped !== null) {
           const t = tRef.current;
           say(t("upload.errQuotaFree", { quota: capped }), "free");
+          setCapQuota(capped);
           setWallAtTop(true);
         }
       });
@@ -310,6 +326,9 @@ export default function LiveNotesPage() {
     // Every write answers beside the button that caused it; only the arrival
     // check, straight after this, moves the wall to the top. See `wallAtTop`.
     setWallAtTop(false);
+    // And in the sentence's own words: only this screen's count, straight
+    // after this, leaves a number for the render to say again. See `capQuota`.
+    setCapQuota(null);
   }
 
   /**
@@ -601,6 +620,7 @@ export default function LiveNotesPage() {
             // nothing, so there is nothing to clear — and the draft is the
             // only copy of a lecture that happened once.
             say(t("upload.errQuotaFree", { quota: allowance.quota }), "free");
+            setCapQuota(allowance.quota);
             return;
           }
         }
@@ -949,7 +969,12 @@ export default function LiveNotesPage() {
       {error && quota && (
         <div className="rounded-xl px-4 py-3 mb-4"
           style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-          <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
+          {/* This screen's own count is said again in the language the screen
+              is in now; the route's refusal is the sentence it arrived as.
+              See `capQuota`. */}
+          <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
+            {capQuota !== null ? t("upload.errQuotaFree", { quota: capQuota }) : error}
+          </p>
           {/* Still the only `upgrade_shown` on this screen — the event
               is how often the wall is reached, so re-dressing the box
               must not move it. */}

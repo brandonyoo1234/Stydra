@@ -14,7 +14,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import ts from "typescript";
 import { arrivalWall, freeCapReached } from "../lib/free-cap";
+import { loadDictionary, translate, type Locale } from "../lib/i18n";
+import type { Allowance } from "../lib/usage-month";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -151,27 +154,181 @@ test("Generate still asks for itself, against a count it reads at the press", ()
 
 const NOTES = withoutComments(src("app/notes/page.tsx"));
 
-/** The body of the `.then(` callback on the mount's allowance read. */
+const NOTES_READ = 'readAllowance(supabase, id, "generate", PLAN_PACK_QUOTA).then(';
+
+/** The callback on the mount's allowance read, parameters and all. */
 const NOTES_MOUNT_READ = (() => {
-  const at = NOTES.indexOf('readAllowance(supabase, id, "generate", PLAN_PACK_QUOTA).then(');
+  const at = NOTES.indexOf(NOTES_READ);
   assert.ok(at > 0, "/notes' mount allowance read moved");
-  return block(NOTES, NOTES.indexOf("{", NOTES.indexOf("=>", at)));
+  const from = at + NOTES_READ.length;
+  const brace = NOTES.indexOf("{", NOTES.indexOf("=>", from));
+  return NOTES.slice(from, brace) + block(NOTES, brace);
 })();
 
-test("/notes puts the wall up from the same read that draws its meter", () => {
-  const meter = NOTES_MOUNT_READ.indexOf("setUsage(allowance);");
-  const check = NOTES_MOUNT_READ.indexOf("const capped = arrivalWall(userPlan, allowance, backFromCheckout);");
-  assert.ok(meter > 0, "the meter no longer comes from the mount's read");
-  assert.ok(check > meter, "the arrival check is gone, or runs before the read it answers from");
-  // The same sentence and the same offer the press raises, through the one
-  // writer both halves go through, in the language chosen by the time the
-  // read answers — and then put at the top.
-  assert.match(
-    NOTES_MOUNT_READ,
-    /if \(capped !== null\) \{\s*const t = tRef\.current;\s*say\(t\("upload\.errQuotaFree", \{ quota: capped \}\), "free"\);\s*setWallAtTop\(true\);\s*\}/,
-    "the arrival check doesn't raise the free wall, or raises it below the fold",
-  );
-  assert.match(NOTES, /const tRef = useRef\(t\);\s*useEffect\(\(\) => \{ tRef\.current = t; \}, \[t\]\);/);
+/** `say`, the one writer into the wall's box. */
+const NOTES_SAY = (() => {
+  const at = NOTES.indexOf("function say(");
+  assert.ok(at > 0, "/notes' say moved");
+  const brace = NOTES.indexOf("{", NOTES.indexOf(")", at));
+  return NOTES.slice(at, brace) + block(NOTES, brace);
+})();
+
+/** What the wall's box prints, as the render writes it. */
+const NOTES_WALL_TEXT = (() => {
+  const m = /<p role="status"[^>]*>\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\s*<\/p>/.exec(NOTES);
+  assert.ok(m, "/notes' wall has no sentence in it");
+  return m[1];
+})();
+
+type NotesWall = {
+  usage: Allowance | null | undefined;
+  plan: string | null | undefined;
+  error: string | null;
+  quota: "free" | null;
+  wallAtTop: boolean;
+  capQuota: number | null;
+};
+
+/**
+ * The page's own mount read, `say` and wall sentence — the text in
+ * app/notes/page.tsx, compiled and run — over state held here.
+ *
+ * Reading the wiring was not enough. A mount read that returned before it
+ * drew anything kept every sentence these tests looked for and passed all of
+ * them with the wall never raised. So the read is called, and what it leaves
+ * in state is what is asserted.
+ */
+const notesScreen = (() => {
+  const names = [
+    "cancelled", "backFromCheckout", "arrivalWall", "console", "tRef",
+    "setUsage", "setPlan", "setError", "setQuota", "setWallAtTop", "setCapQuota",
+  ];
+  const js = ts.transpileModule(
+    `exports.make = (${names.join(", ")}) => {
+      ${NOTES_SAY}
+      return {
+        read: ${NOTES_MOUNT_READ},
+        say,
+        wallText: (capQuota, error, t) => (${NOTES_WALL_TEXT}),
+      };
+    };`,
+    { fileName: "notes-wall.tsx", compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } },
+  ).outputText;
+  const exported: Record<string, unknown> = {};
+  new Function("exports", "module", js)(exported, { exports: exported });
+  assert.equal(typeof exported.make, "function", "/notes' wall didn't compile");
+  const make = exported.make as (...v: unknown[]) => {
+    read: (answer: { allowance: Allowance | null; plan: string | null; error: unknown }) => void;
+    say: (message: string | null, kind?: "free" | null) => void;
+    wallText: (capQuota: number | null, error: string | null, t: (k: string, v?: Record<string, string | number>) => string) => string | null;
+  };
+  return (opts: { cancelled?: boolean; backFromCheckout?: boolean; readIn?: Locale } = {}) => {
+    const state: NotesWall = { usage: undefined, plan: undefined, error: null, quota: null, wallAtTop: false, capQuota: null };
+    const made = make(
+      opts.cancelled ?? false, opts.backFromCheckout ?? false, arrivalWall, { error: () => {} },
+      // The language the screen had when the read answered.
+      { current: (k: string, v?: Record<string, string | number>) => translate(opts.readIn ?? "en", k, v) },
+      (v: NotesWall["usage"]) => { state.usage = v; }, (v: NotesWall["plan"]) => { state.plan = v; },
+      (v: string | null) => { state.error = v; }, (v: "free" | null) => { state.quota = v; },
+      (v: boolean) => { state.wallAtTop = v; }, (v: number | null) => { state.capQuota = v; },
+    );
+    /** The sentence in the wall's box when the screen is drawn in `locale`. */
+    const sentence = (locale: Locale) =>
+      made.wallText(state.capQuota, state.error, (k, v) => translate(locale, k, v));
+    /** `{error && quota && (` — whether the box is drawn at all. */
+    const wallUp = () => Boolean(state.error) && state.quota !== null;
+    return { state, read: made.read, say: made.say, sentence, wallUp };
+  };
+})();
+
+const AT_CAP = { allowance: { used: 3, quota: 3 }, plan: "free", error: null };
+
+test("/notes' mount read raises the wall at the top for a free account at the cap", () => {
+  const s = notesScreen();
+  s.read(AT_CAP);
+  assert.deepEqual(s.state.usage, { used: 3, quota: 3 }, "the meter isn't drawn from the mount's read");
+  assert.equal(s.state.plan, "free");
+  assert.ok(s.wallUp(), "a free account at 3 of 3 opens /notes to no wall");
+  assert.equal(s.state.quota, "free", "the wall is up without its upgrade offer");
+  assert.equal(s.state.wallAtTop, true, "the arrival wall is below the fold, beside Generate");
+  assert.equal(s.sentence("en"), translate("en", "upload.errQuotaFree", { quota: 3 }));
+});
+
+test("/notes' mount read raises nothing it can't vouch for", () => {
+  const quiet = (s: ReturnType<typeof notesScreen>, why: string) => {
+    assert.equal(s.wallUp(), false, why);
+    assert.equal(s.state.wallAtTop, false, why);
+    assert.equal(s.state.quota, null, why);
+  };
+  // Packs left: the meter, and no wall.
+  let s = notesScreen();
+  s.read({ allowance: { used: 2, quota: 3 }, plan: "free", error: null });
+  assert.deepEqual(s.state.usage, { used: 2, quota: 3 });
+  quiet(s, "a free account with a pack left met the wall");
+  // A subscriber.
+  s = notesScreen();
+  s.read({ allowance: null, plan: "pro", error: null });
+  assert.equal(s.state.plan, "pro");
+  quiet(s, "a subscriber met the free wall");
+  // Back from a checkout that may have been paid: the meter, and no wall.
+  s = notesScreen({ backFromCheckout: true });
+  s.read(AT_CAP);
+  assert.deepEqual(s.state.usage, { used: 3, quota: 3 });
+  quiet(s, "the free wall meets a student back from paying");
+  // The count didn't come back: nothing is drawn from a guess.
+  s = notesScreen();
+  s.read({ allowance: null, plan: null, error: new Error("offline") });
+  assert.equal(s.state.usage, undefined, "a failed read drew a meter");
+  quiet(s, "a failed read raised the wall");
+  // The screen has gone: nothing is written to it.
+  s = notesScreen({ cancelled: true });
+  s.read(AT_CAP);
+  assert.equal(s.state.usage, undefined, "a read that answered after the screen left still wrote to it");
+  quiet(s, "a read that answered after the screen left raised the wall");
+});
+
+test("/notes' arrival wall is in the language the screen is in now, not the one its read answered in", async () => {
+  // The read answers from the stored session; the account's saved language
+  // arrives a fifth of a second later, from the network. Kept as a sentence,
+  // the wall stayed in the first language under a screen in the second: a
+  // Korean page around an English wall, or the reverse, until the tab closed.
+  await Promise.all([loadDictionary("ko"), loadDictionary("si")]);
+  const s = notesScreen({ readIn: "en" });
+  s.read(AT_CAP);
+  assert.equal(s.state.capQuota, 3, "the mount keeps only a sentence, not the number the sentence quotes");
+  const en = s.sentence("en");
+  for (const locale of ["ko", "si"] as const) {
+    const now = s.sentence(locale);
+    assert.equal(now, translate(locale, "upload.errQuotaFree", { quota: 3 }), `the wall isn't in ${locale} on a ${locale} screen`);
+    assert.notEqual(now, en, `${locale} has no sentence of its own for the wall`);
+  }
+  // And the reverse: a browser in Korean, an account that says English.
+  const back = notesScreen({ readIn: "ko" });
+  back.read(AT_CAP);
+  assert.equal(back.sentence("en"), en, "an English screen is left with the wall its read wrote in Korean");
+  // The press's own count is said the same way: every write of this sentence
+  // leaves its number, straight after `say`, which would otherwise clear it.
+  const writes = [...NOTES.matchAll(/say\(t\("upload\.errQuotaFree", \{ quota: ([\w.]+) \}\), "free"\);\s*(setCapQuota\(([\w.]+)\);)?/g)];
+  assert.equal(writes.length, 2, "the arrival check and the press are no longer the two places this screen counts for itself");
+  for (const w of writes) assert.equal(w[3], w[1], `a wall quoting ${w[1]} keeps only the sentence it was raised in`);
+});
+
+test("/notes' next sentence takes the wall's number with it", () => {
+  // Otherwise the number outlives its refusal: a denied microphone would be
+  // printed as "you've used this month's 3 free packs".
+  const s = notesScreen();
+  s.read(AT_CAP);
+  s.say("Microphone access denied");
+  assert.equal(s.state.capQuota, null, "the wall's number outlives the wall");
+  assert.equal(s.sentence("en"), "Microphone access denied");
+  assert.equal(s.state.quota, null, "an upgrade offer under a sentence that isn't a quota");
+  assert.equal(s.state.wallAtTop, false);
+  // The server's own refusal still arrives as a sentence, with the offer.
+  s.say("refused", "free");
+  assert.equal(s.sentence("ko"), "refused", "the route's refusal is replaced by this screen's own sentence");
+  assert.ok(s.wallUp());
+  s.say(null);
+  assert.equal(s.wallUp(), false, "clearing the box left the wall up");
 });
 
 test("/notes asks whether this is the tab back from a checkout without spending the mark", () => {
@@ -226,7 +383,7 @@ test("/notes draws the arrival wall above the recorder and the transcript, the p
   assert.match(NOTES, /const freeWall = \(\s*<>\s*(?:\{\s*\}\s*)?\{error && quota && \(/);
   // Every write puts it back beside the button; only the arrival check lifts it.
   const say = block(NOTES, NOTES.indexOf("{", NOTES.indexOf("function say(")));
-  assert.match(say, /setError\(message\);\s*setQuota\(kind\);\s*setWallAtTop\(false\);/);
+  assert.match(say, /setError\(message\);\s*setQuota\(kind\);\s*setWallAtTop\(false\);\s*setCapQuota\(null\);/);
   assert.equal(
     [...NOTES.matchAll(/setWallAtTop\(true\)/g)].length,
     1,
