@@ -143,6 +143,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // the shared-computer reason: unscoped, the next account to open /upload on
   // the school computer finds somebody else's notes in its box.
   "stydra-upload-draft": "PER_USER",
+  // A pack /upload generated that has no row yet — still streaming, stopped
+  // partway, or refused by the save — kept so a reload or the "My packs" link
+  // doesn't cost the generation (lib/unsaved-pack.ts). One student's own
+  // cards, so scoped: unscoped, the next account to open /upload on the school
+  // computer is offered somebody else's pack to save as its own.
+  "stydra-unsaved-pack": "PER_USER",
   // The VAPID public key this browser's push subscription was created against.
   // One student's own state and scoped for the sharpest form of the
   // shared-computer reason: a subscription belongs to the browser, but the

@@ -8,6 +8,10 @@ import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import { clearCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft } from "@/lib/checkout-draft";
 import { clearUploadDraft, readUploadDraft, restorableDraft, saveUploadDraft } from "@/lib/upload-draft";
+import {
+  clearUnsavedPack, readUnsavedPack, restorableUnsavedPack, saveUnsavedPack, unsavedWriteDue,
+  type UnsavedPack,
+} from "@/lib/unsaved-pack";
 import { afterMountRead, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
 import { arrivalWall, freeCapReached } from "@/lib/free-cap";
 import {
@@ -159,6 +163,20 @@ async function sendEdits(w: PendingWrite<PackUpdate>): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** A pack on this screen that has no row yet, and the account it is for. */
+type HeldPack = { uid: string; pack: UnsavedPack };
+
+/**
+ * Put the pack this screen is holding on the device (lib/unsaved-pack.ts).
+ *
+ * Module scope for the reason `sendEdits` is: the effect that calls it on the
+ * way out is registered once. It reads the ref when it runs, so what is kept
+ * is what is on screen then. Nothing held, nothing written.
+ */
+function keepHeld(held: { current: HeldPack | null }): void {
+  if (held.current) saveUnsavedPack(held.current.uid, held.current.pack);
 }
 
 // Streamed JSONL item shapes emitted by /api/generate when { stream: true }.
@@ -914,6 +932,17 @@ function UploadForm() {
    * lib/upload-autosave.ts for what an abandoned run used to do to its row.
    */
   const runSeq = useRef(0);
+  /**
+   * The pack on this screen that the library does not have: one still
+   * streaming in, one that stopped partway, one whose save failed. Null once
+   * it has a row, and for the length of an insert — a pack that is being saved
+   * is not written back to the device behind the insert's back, which is how a
+   * reload a moment later would offer a second copy of a pack that landed.
+   * See lib/unsaved-pack.ts.
+   */
+  const unsaved = useRef<HeldPack | null>(null);
+  /** When the streaming pack was last written, so a card is one write at most. */
+  const unsavedWrittenAt = useRef<number | null>(null);
 
   /**
    * The first card of a run brings the cards on screen — on a phone they sit
@@ -988,6 +1017,9 @@ function UploadForm() {
       // it in the store.
       failed: (e) => console.error("[upload] session lookup failed:", e),
     });
+    // The pack on screen when the account read comes back, for the restore
+    // below — named out here because `draft` in there is the checkout's.
+    const packOnScreen = () => draft.current;
     supabase.auth.getUser().then(async ({ data }) => {
       const uid = data.user?.id ?? null;
       setUserId(uid);
@@ -1028,6 +1060,29 @@ function UploadForm() {
         if (left.topic) setTopic((typed) => typed || left.topic);
         if (left.topicOpen && left.topic) setTopicOpen(true);
         setRestoredForm({ notes: left.notes, topic: left.topic });
+      }
+      // A pack this account was shown here and never got into its library: the
+      // screen was left while it streamed, or its save failed and the page was
+      // reloaded. Back in the panel a stopped stream already ends in, whose
+      // button saves it. Not over a pack that is on screen or arriving by now,
+      // and not ahead of a subject onboarding sent to be started — it stays on
+      // the device for the next visit. See lib/unsaved-pack.ts.
+      const { payload: shown, streaming: arriving } = packOnScreen();
+      const lost = carriedTopic !== null ? null : restorableUnsavedPack({
+        pack: readUnsavedPack(uid),
+        streaming: arriving,
+        onScreen: shown.study_guide.length > 0 || shown.key_concepts.length > 0 || shown.flashcards.length > 0,
+      });
+      if (lost !== null) {
+        unsaved.current = { uid, pack: lost };
+        builtFromTopic.current = lost.fromTopic;
+        setTitle(lost.title || tRef.current("upload.untitledPack"));
+        setStudyGuide(lost.steps);
+        setKeyConcepts(lost.concepts);
+        setFlashcards(lost.cards);
+        setSaved(false);
+        setPackId(null);
+        setGenFailed(!lost.complete);
       }
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
@@ -1092,6 +1147,33 @@ function UploadForm() {
       const now = draftNow.current;
       if (now.uid && !draftSpent.current) saveUploadDraft(now.uid, now);
     };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+      flush();
+    };
+  }, []);
+
+  // The pack on screen that has no row, kept on the device the same way
+  // (lib/unsaved-pack.ts). While it streams the run writes it as items arrive;
+  // from then on this follows the screen, so a card rewritten before the save
+  // comes back as rewritten. `complete` is which panel it returns to: a pack
+  // that only failed to save, or one that stopped partway.
+  useEffect(() => {
+    const held = unsaved.current;
+    if (!held || streaming || saved) return;
+    if (studyGuide.length === 0 && keyConcepts.length === 0 && flashcards.length === 0) return;
+    held.pack = {
+      ...held.pack, title, steps: studyGuide, concepts: keyConcepts, cards: flashcards, complete: !genFailed,
+    };
+    const id = window.setTimeout(() => keepHeld(unsaved), 500);
+    return () => window.clearTimeout(id);
+  }, [streaming, saved, genFailed, title, studyGuide, keyConcepts, flashcards]);
+  useEffect(() => {
+    const flush = () => keepHeld(unsaved);
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onHide);
@@ -1464,6 +1546,13 @@ function UploadForm() {
     const abandoned = () => run !== runSeq.current;
     cardsAsked.current = false;
     movedByHand.current = false;
+    // Whatever unsaved pack this run replaces is gone from the device too: the
+    // button that started it over an unsaved pack asked first. Ahead of the
+    // busy flag, like everything else here that is not inside the try.
+    unsaved.current = null;
+    unsavedWrittenAt.current = null;
+    if (uid) clearUnsavedPack(uid);
+    const startedAt = Date.now();
     setStreaming(true);
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
@@ -1474,6 +1563,25 @@ function UploadForm() {
     // down the screen the student was watching their pack appear on, thirty
     // seconds and one monthly pack in. A line that can't be salvaged is
     // dropped and the other twenty-three cards still land.
+    // What this run has so far, as lib/unsaved-pack.ts keeps it. The arrays
+    // are `acc`'s own, so the copy the screen holds is never behind the stream.
+    const holding = (complete: boolean): UnsavedPack => ({
+      title: acc.title, steps: acc.steps, concepts: acc.concepts, cards: acc.cards,
+      fromTopic, complete, startedAt,
+    });
+    // On the device as it arrives, at most once a second: the row is written
+    // by this screen after the stream ends, so until then a reload, the
+    // "My packs" link or a dropped tab was the whole pack. The effects above
+    // write the last of it on the way out.
+    const keepArrived = () => {
+      if (!uid) return;
+      unsaved.current = { uid, pack: holding(false) };
+      const now = Date.now();
+      if (!unsavedWriteDue(unsavedWrittenAt.current, now)) return;
+      unsavedWrittenAt.current = now;
+      keepHeld(unsaved);
+    };
+
     const handleItem = (parsed: unknown) => {
       // Walked away from: nothing more of this pack goes on the screen.
       if (abandoned()) return;
@@ -1484,21 +1592,25 @@ function UploadForm() {
         if (!title) return;
         acc.title = title;
         setTitle(title);
+        keepArrived();
       } else if (obj.t === "step") {
         const step = coerceStep(obj, acc.steps.length);
         if (!step) return;
         acc.steps.push(step);
         setStudyGuide([...acc.steps]);
+        keepArrived();
       } else if (obj.t === "concept") {
         const concept = coerceConcept(obj);
         if (!concept) return;
         acc.concepts.push(concept);
         setKeyConcepts([...acc.concepts]);
+        keepArrived();
       } else if (obj.t === "card") {
         const card = coerceCard(obj);
         if (!card) return;
         acc.cards.push(card);
         setFlashcards([...acc.cards]);
+        keepArrived();
       } else if (obj.t === TRUNCATED_T) {
         // The route's last line, sent when the model reached its ceiling
         // rather than the end of the pack. Everything above this arrived
@@ -1610,9 +1722,19 @@ function UploadForm() {
         // that has just gone up the wire came straight back down it, every
         // card and the whole study guide, on a phone, before anything here
         // would say "Saved". See tests/pack-counts.test.ts.
+        //
+        // Off the device before the insert goes out, and back on it only if the
+        // insert is refused: a page reloaded while the write is in the air
+        // must not come back offering a second copy of a pack that landed.
+        if (!abandoned()) unsaved.current = null;
+        clearUnsavedPack(uid);
         const { data: savedData, error: saveError } = await supabase.from("packs")
           .insert({ user_id: uid, ...pack }).select("id").single();
         if (saveError) {
+          // A whole pack with no row: kept for a reload, as "isn't saved yet".
+          const whole: HeldPack = { uid, pack: { ...holding(true), title: pack.title } };
+          saveUnsavedPack(uid, whole.pack);
+          if (!abandoned()) unsaved.current = whole;
           // PostgREST's own sentence used to be appended to this one. It names
           // the table and the policy that refused the write, it arrives in
           // English in all nine locales, and the student reading it has just
@@ -1665,6 +1787,12 @@ function UploadForm() {
       // view's generic line, because "before the pack was finished" would
       // describe a pack that never started.
       const partway = acc.steps.length > 0 || acc.concepts.length > 0 || acc.cards.length > 0;
+      // What arrived is what "Keep these cards" saves, and it is kept for a
+      // reload as well: the generation is spent either way.
+      if (uid && partway) {
+        unsaved.current = { uid, pack: holding(false) };
+        keepHeld(unsaved);
+      }
       setError(userMessage(err, partway ? t("upload.genStoppedBody") : t("common.error")));
       // Set even when nothing arrived. With no cards the panel this drives is
       // not rendered at all — the input view comes back on its own and
@@ -1832,6 +1960,7 @@ function UploadForm() {
   async function runRetrySave() {
     setRetrying(true);
     setError(null);
+    let keepAgain = () => {};
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const uid = session?.user?.id;
@@ -1840,6 +1969,19 @@ function UploadForm() {
         return;
       }
       const row = packUpdate(title, studyGuide, keyConcepts, flashcards);
+      // Off the device for the length of the insert, as on the first save, and
+      // back on it if this attempt fails too.
+      const held: HeldPack = {
+        uid,
+        pack: {
+          title: row.title, steps: row.study_guide, concepts: row.key_concepts, cards: row.flashcards,
+          fromTopic: builtFromTopic.current, complete: !genFailed,
+          startedAt: unsaved.current?.pack.startedAt ?? Date.now(),
+        },
+      };
+      keepAgain = () => { unsaved.current = held; keepHeld(unsaved); };
+      unsaved.current = null;
+      clearUnsavedPack(uid);
       // The id and nothing else, for the reason the first save says. This one
       // is worse to get wrong: it is the second attempt at a pack the student
       // has already paid a monthly generation for, pressed on a connection
@@ -1848,6 +1990,7 @@ function UploadForm() {
         .insert({ user_id: uid, ...row }).select("id").single();
       if (saveError) {
         console.error("[upload] retry save failed:", saveError);
+        keepAgain();
         setError(t("upload.errSaveFailed"));
       } else if (savedData) {
         setPackId(savedData.id);
@@ -1869,6 +2012,7 @@ function UploadForm() {
       // model tokens and monthly quota. A throw used to leave this button
       // disabled, which is the same as losing the pack.
       console.error("[upload] retry save failed:", e);
+      keepAgain();
       setError(t("upload.errSaveFailed"));
     } finally {
       setRetrying(false);
@@ -2700,7 +2844,12 @@ function UploadForm() {
                       {genFailed ? t("upload.genStoppedTitle") : t("upload.notSavedTitle")}
                     </p>
                     <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>
-                      {error ?? t("upload.notSavedBody")}
+                      {/* A pack put back after a reload has no sentence of
+                          its own, so it gets the one its title goes with. And
+                          the wall raised on arrival (`wallAtTop`) is about the
+                          form this pack is covering, not about the pack. */}
+                      {(quota && wallAtTop ? null : error)
+                        ?? (genFailed ? t("upload.genStoppedBody") : t("upload.notSavedBody"))}
                     </p>
                     {/* Both buttons are drawn 28px tall (`text-xs`, `py-1.5`)
                         and grow the region a tap lands on instead, so the
@@ -2811,6 +2960,9 @@ function UploadForm() {
                   if (asking && !confirmNew) { setConfirmNew(true); return; }
                   setConfirmNew(false);
                   runSeq.current++;
+                  // Thrown away on purpose, so not offered again after a reload.
+                  clearUnsavedPack(unsaved.current?.uid ?? userId);
+                  unsaved.current = null;
                   setNowPaid(null);
                   setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
                   // Back to the notes box, which is where every pack starts.

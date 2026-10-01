@@ -172,7 +172,9 @@ test("the stopped stream says what stopped, and only when part of a pack is on s
   // The panel reads `error` for its body, so this is the sentence under the
   // headline — and a failure that has a sentence of its own (the deadline,
   // a refusal) still says that one, through userMessage.
-  assert.match(PANEL, /\{error \?\? t\("upload\.notSavedBody"\)\}/);
+  // (A pack put back after a reload has no `error`, so the fallback follows
+  // the headline; and the arrival wall's sentence is not this panel's.)
+  assert.match(PANEL, /\{\(quota && wallAtTop \? null : error\)\s*\?\? \(genFailed \? t\("upload\.genStoppedBody"\) : t\("upload\.notSavedBody"\)\)\}/);
 });
 
 test("the three new sentences exist in every locale, and none is the save failure's", () => {
