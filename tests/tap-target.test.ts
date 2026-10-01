@@ -472,6 +472,64 @@ test("under a thumb, both buttons have a 44px floor", () => {
   assert.ok(declares(floor.body, "align-content"), "nothing centres a link's label in a box now taller than its padding");
 });
 
+/**
+ * The same, for a button that is a flex box itself.
+ *
+ * `align-content` centres the lines of a block and of a flex *item*. On a
+ * single-line flex container it does nothing, so a button written
+ * `btn-glow inline-flex px-4 py-2 text-sm`, with no `items-center`, grew to
+ * 44px with its label where it had always been: at the top. "Find friends" on
+ * /friends measured 5.5px above the middle on a 320 and a 390px touch screen,
+ * against 0.9 before the floor; the sample owner's "create your own pack" on a
+ * pack and the way out of a finished quiz are written the same way.
+ *
+ * `align-items: center` in the floor is what holds them, so that is read here,
+ * with the two things that make it safe: there is a call site that needs it
+ * (or the scan has stopped reading the tree), and no button is a column, the
+ * one shape where it would pull the children in from the sides instead.
+ */
+const FLEX = /(?<![\w-])(?:[\w-]+:)*(?:inline-)?flex(?![\w-])/;
+
+function buttonClassLists(): [string, string][] {
+  const out: [string, string][] = [];
+  for (const [rel, text] of sources()) {
+    for (const m of withoutComments(text).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+      const cls = m[1] ?? m[2];
+      if (/(?<![\w-])btn-(glow|ghost)(?![\w-])/.test(cls)) out.push([rel, cls]);
+    }
+  }
+  return out;
+}
+
+test("a flex button's label sits in the middle of the 44px too", () => {
+  assert.ok(floors.length > 0, "no floor to check — see the tests above");
+  const [floor] = floors;
+  assert.match(
+    floor.body,
+    /(^|[;\s])align-items\s*:\s*center\s*(;|$)/,
+    "the floor no longer declares `align-items: center`: an `inline-flex` button without `items-center` " +
+      "draws its label at the top of the 44px box (`align-content` does not reach a single-line flex container)",
+  );
+  const lists = buttonClassLists();
+  const bare = lists.filter(([, cls]) => FLEX.test(cls) && !/items-/.test(cls));
+  assert.ok(
+    bare.length > 0,
+    "no flex button without `items-center` found. Either every call site centres itself now, or the scan has stopped reading the tree",
+  );
+});
+
+test("no button is a column, where the floor would pull its children in from the sides", () => {
+  const lists = buttonClassLists();
+  assert.ok(lists.length > 50, `only ${lists.length} button class lists found — the scan has stopped reading the tree`);
+  const columns = lists.filter(([, cls]) => /flex-col/.test(cls)).map(([rel, cls]) => `${rel}: ${cls}`);
+  assert.deepEqual(
+    columns,
+    [],
+    "The floor's `align-items: center` centres across the main axis. In a column that is left to right: these " +
+      "buttons' children would stop filling the width. Give them `items-stretch`, which outranks the layered floor.",
+  );
+});
+
 test("the floor is layered, and only for a coarse pointer", () => {
   assert.ok(floors.length > 0, "no floor to check — see the test above");
   for (const floor of floors) {

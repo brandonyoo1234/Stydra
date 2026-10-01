@@ -66,6 +66,12 @@
 
 /* ── Theme CSS custom properties ─────────────────────────────── */
 /* Default (Forest) — overridden by [data-theme="x"] on <html>   */
+/* --logo is the splash's picture (app/loading-wrapper.tsx), a 112px box, so
+   it is the 224px WebP of each mark: 6-8 KB where the 512px PNG beside it is
+   80-142 KB, fetched on the first load next to the scripts. The PNGs stay for
+   the manifest, the icons and the nav. Said here and not beside the
+   declarations: Lightning CSS has dropped what follows a comment inside a
+   block in this file. tests/splash-logo.test.ts holds the five. */
 /* These duplicate lib/themes.ts on purpose: the vars have to exist before any
    JS runs, and the TS object is what the theme picker and the favicon script
    read. tests/theme-contrast.test.ts asserts they still agree, and that
@@ -83,7 +89,7 @@
   --text:         #F0FDF4;
   --muted:        #629F7A;
   --accent:       #86EFAC;
-  --logo:         url('/logo.png');
+  --logo:         url('/logo-224.webp');
   /* legacy aliases kept for any raw var() calls in old code */
   --text-primary: #F0FDF4;
   --text-secondary:#86EFAC;
@@ -101,7 +107,7 @@
   --text:         #EFF6FF;
   --muted:        #6193CB;
   --accent:       #93C5FD;
-  --logo:         url('/logo1.png');
+  --logo:         url('/logo1-224.webp');
   --text-primary: #EFF6FF;
   --text-secondary:#93C5FD;
   --text-muted:   #6193CB;
@@ -118,7 +124,7 @@
   --text:         #F5F3FF;
   --muted:        #9081BC;
   --accent:       #C4B5FD;
-  --logo:         url('/logo2.png');
+  --logo:         url('/logo2-224.webp');
   --text-primary: #F5F3FF;
   --text-secondary:#C4B5FD;
   --text-muted:   #9081BC;
@@ -135,7 +141,7 @@
   --text:         #FFF7ED;
   --muted:        #CB7539;
   --accent:       #FDBA74;
-  --logo:         url('/logo3.png');
+  --logo:         url('/logo3-224.webp');
   --text-primary: #FFF7ED;
   --text-secondary:#FDBA74;
   --text-muted:   #CB7539;
@@ -152,7 +158,7 @@
   --text:         #ECFEFF;
   --muted:        #239EC4;
   --accent:       #67E8F9;
-  --logo:         url('/logo4.png');
+  --logo:         url('/logo4-224.webp');
   --text-primary: #ECFEFF;
   --text-secondary:#67E8F9;
   --text-muted:   #239EC4;
@@ -475,8 +481,16 @@ html[data-lang="hi"] .font-display {
 
    `align-content` is what keeps a label in the middle of a box that is now
    taller than its padding: a link that is a block, or a flex item, would
-   otherwise sit its text at the top. A <button> centres itself, and a flex
-   button already has `items-center`.
+   otherwise sit its text at the top. A <button> centres itself.
+
+   `align-items` is the same thing for a button that is itself a flex box.
+   `align-content` does nothing on a single-line flex container, and ten call
+   sites are `inline-flex` with no `items-center` (the sample owner's "create
+   your own pack" on a pack, "Find friends", the way out of a finished quiz):
+   each grew to 44 with its label 5px above the middle. It is ignored on a
+   block, and being layered it loses to a caller's own `items-*`. No button is
+   a column, which is the one shape it would move sideways; the test holds
+   that too.
 
    Not the ones with a height of their own — the 28, 32 and 40px icon buttons
    (`h-7 w-7`, `h-8 w-8`, `h-10 w-10`). `min-height` outranks `height`, so the
@@ -495,6 +509,7 @@ html[data-lang="hi"] .font-display {
       min-height: 44px;
       min-width: 44px;
       align-content: center;
+      align-items: center;
     }
   }
 }

@@ -160,7 +160,7 @@ self.addEventListener("fetch", (event) => {
   // cache for speed and replace it in the background, so the next load is
   // current — under the old cache-first rule a new logo reached nobody who had
   // ever seen the old one.
-  if (/^\/(icon-|logo).*\.png$/.test(url.pathname)) {
+  if (/^\/(icon-|logo).*\.(png|webp)$/.test(url.pathname)) {
     event.respondWith(
       caches.match(key, { cacheName: CACHE_VERSION }).then((cached) => {
         const fresh = fetch(request)
