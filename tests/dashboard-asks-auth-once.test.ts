@@ -73,14 +73,15 @@ test("Home from a pack after studying asks the auth server once, as main did, an
   assert.equal(w.userRequests(), 2);
   w.state.reply = "session_not_found";
   t += 12_000;
-  const rest = () => w.sent.filter((r) => r.path.startsWith("/rest/")).length;
-  const readsBefore = rest();
   const revoked = await dashboard(w.client, clock);
   assert.equal(w.userRequests(), 3, "the dashboard took a 12 s old answer over the server's");
   assert.equal(revoked.last("setUserId"), undefined, "a session revoked on the server still loaded the dashboard");
   assert.equal(revoked.last("setLoadError"), undefined);
   assert.equal(revoked.last("setLoading"), false);
-  assert.equal(rest(), readsBefore, "a revoked session read the database");
+  // The reads now leave beside the session check, on the id the browser has
+  // stored, so a revoked session does ask the database. What it must not do is
+  // draw the answer: see tests/dashboard-parallel-reads.test.ts.
+  assert.equal(revoked.set.setPacks, undefined, "a revoked session drew the library it read early");
 });
 
 test("with no session the load ends quietly, for the layout's redirect to handle", async () => {
@@ -100,7 +101,10 @@ test("a revoked session reads as signed out, not as a failure", async () => {
   assert.equal(d.last("setLoadError"), undefined);
   assert.equal(d.last("setLoading"), false);
   assert.equal(d.last("setUserId"), undefined);
-  assert.ok(!w.sent.some((r) => r.path.startsWith("/rest/")));
+  // Read early on the stored id, never drawn: tests/dashboard-parallel-reads.test.ts.
+  for (const setter of ["setPacks", "setSharedPacks", "setExamDates", "setCardProgress", "setFirstName", "setPlan"]) {
+    assert.equal(d.set[setter], undefined, `${setter} was called for a revoked session`);
+  }
 });
 
 test("an auth server that answers with a failure says loadFailed, and Try again really asks again", async () => {

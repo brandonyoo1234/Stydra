@@ -69,8 +69,11 @@ export function speculate<T>(
  * The id the stored session holds, read from storage (see the note at the
  * top). A rejection here is `speculate`'s to absorb: it reads as no stored id,
  * and the history is read after `getUser()` exactly as it used to be.
+ *
+ * Exported for /dashboard, which starts its own five reads on the same id for
+ * the same reason and confirms them the same way.
  */
-async function storedUserId(client: PackLoadAuth<unknown>): Promise<string | null> {
+export async function storedUserId(client: PackLoadAuth<unknown>): Promise<string | null> {
   const { data } = await client.auth.getSession();
   return data.session?.user.id ?? null;
 }

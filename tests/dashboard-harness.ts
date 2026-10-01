@@ -16,6 +16,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { sharedGetUser } from "../lib/shared-user";
+import { speculate, storedUserId } from "../lib/pack-load";
 import { readProfile } from "../lib/profile";
 import { isSessionOutage } from "../lib/supabase-errors";
 import { readStudyPacks } from "../lib/study-packs";
@@ -127,7 +128,7 @@ const SETTERS = [
   "setStudiedDates", "setReviewedToday", "setMilestone", "setConfetti",
 ];
 const NAMES = [
-  "alive", "supabase", "sharedGetUser", "isSessionOutage", "console", "readStudyPacks", "fetchAllRows",
+  "alive", "supabase", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console", "readStudyPacks", "fetchAllRows",
   "readProfile", "coerceStoredPacks", "toEase", "streakFromDays", "dayKey", "getReviewedToday",
   "claimMilestoneOnce", "STREAK_MILESTONES", ...SETTERS,
 ];
@@ -150,7 +151,7 @@ export async function dashboard(client: unknown, clock: () => number = Date.now)
   const values: Record<string, unknown> = {
     alive: true, supabase: client,
     sharedGetUser: (c: Parameters<typeof sharedGetUser>[0]) => sharedGetUser(c, clock),
-    isSessionOutage, readStudyPacks, fetchAllRows, readProfile, coerceStoredPacks, toEase,
+    speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readProfile, coerceStoredPacks, toEase,
     streakFromDays, dayKey, getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES,
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };

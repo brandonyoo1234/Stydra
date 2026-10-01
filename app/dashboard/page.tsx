@@ -10,6 +10,7 @@ import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { sharedGetUser } from "@/lib/shared-user";
+import { speculate, storedUserId } from "@/lib/pack-load";
 import { useCheckoutPlanRefresh } from "@/app/upgrade/use-checkout-plan";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { matchingPacks } from "@/lib/pack-search";
@@ -272,6 +273,72 @@ export default function Dashboard() {
     }
 
     async function loadAll() {
+      // Everything the screen is drawn from, for one student. None of it waits
+      // on anything but that student's id. The five answers keep their names on
+      // the way out, so each read is still followed to the check of whether it
+      // landed in full (tests/failed-read-study.test.ts).
+      const readAll = async (uid: string) => {
+        const [packsRes, examRes, progressRes, profileRes, sessionsRes] = await Promise.all([
+          // Everything this student can study — the packs they made and the ones
+          // they joined, in one read, tagged so the screen can still tell them
+          // apart. See lib/study-packs.ts for why they arrive together: every
+          // number on this page is a join between `card_progress` and a pack, and
+          // the progress read below has never been filtered to owned packs.
+          //
+          // Only the columns this page reads: select("*") also ships study_guide
+          // and key_concepts — the two biggest fields on the row — for every pack,
+          // on a screen that never renders either. Paged as well: readiness, the
+          // card totals and the review button all count over this list, and
+          // PostgREST stops at 1000 rows in silence.
+          readStudyPacks(supabase, uid),
+          // Same reason as the packs read above: the countdown needs the date
+          // and the pack it belongs to, which is the whole ExamDate type. Paged
+          // for the same reason too — one exam date per pack, and the library
+          // above it is already a list this screen expects to run past a thousand.
+          fetchAllRows<ExamDate>(() =>
+            supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", uid), "id",
+          ),
+          // Paged: PostgREST caps a select at 1000 rows silently, and a student
+          // with about seventeen full packs is already past that. The cut-off
+          // rows read as "never studied", so every readiness bar under them was
+          // low — worst for the heaviest users, who are the paying ones.
+          // Read as the raw row and narrowed below: `ease` is a text column with
+          // no constraint on it, so the generic would be an assertion rather than
+          // a fact, and every count and colour downstream rests on it.
+          fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(() =>
+            supabase.from("card_progress")
+              .select("pack_id, card_index, ease, next_review")
+              .eq("user_id", uid), "id",
+          ),
+          // Through readProfile: not .single(), which answers PGRST116 for "more
+          // than one row" exactly as it does for "no rows" — a duplicate profile
+          // made the greeting fall back to the email local-part — and not a bare
+          // read either, which takes whichever of the duplicates came back first.
+          // `plan` is not asked for here: readProfile appends it to the columns
+          // itself, because it is what duplicate rows are ranked by — and the
+          // upgrade nudge below reads it off the same row, at no extra trip.
+          readProfile<{ username?: string | null; plan?: string }>(supabase, uid, "username"),
+          fetchAllRows<{ studied_at: string }>(() =>
+            supabase.from("study_sessions").select("studied_at").eq("user_id", uid), "id",
+          ),
+        ]);
+        return { packsRes, examRes, progressRes, profileRes, sessionsRes };
+      };
+      // Started now, beside the session check below, not after it. The five
+      // reads used to wait for GET /auth/v1/user to come back before the first
+      // of them left: one whole round trip in a row, on every open of this
+      // screen, and 400 to 800 ms of it on a slow link. They need only the
+      // student's id, and the stored session has that without a request (see
+      // lib/pack-load.ts, which does the same for the pack page).
+      //
+      // What they bring back is not used until getUser has named the same id.
+      // On any other answer (signed out, an outage, another account) the
+      // rows are dropped unread, and a failure among them is swallowed by
+      // `speculate` instead of surfacing as an unhandled rejection. RLS decides
+      // what each read may see either way, so this moves when the rows arrive
+      // and never which rows a student can get. With no stored id nothing
+      // starts here, and the reads run after getUser exactly as before.
+      const reads = speculate(storedUserId(supabase), readAll);
       // Through sharedGetUser, not the client's own getUser: the language
       // provider mounts in the same commit and asks the same question with the
       // same token, so a hard load of /dashboard sends one GET /auth/v1/user
@@ -300,51 +367,10 @@ export default function Dashboard() {
       }
       setUserId(userData.user.id);
 
-      const uid = userData.user.id;
-      const [packsRes, examRes, progressRes, profileRes, sessionsRes] = await Promise.all([
-        // Everything this student can study — the packs they made and the ones
-        // they joined, in one read, tagged so the screen can still tell them
-        // apart. See lib/study-packs.ts for why they arrive together: every
-        // number on this page is a join between `card_progress` and a pack, and
-        // the progress read below has never been filtered to owned packs.
-        //
-        // Only the columns this page reads: select("*") also ships study_guide
-        // and key_concepts — the two biggest fields on the row — for every pack,
-        // on a screen that never renders either. Paged as well: readiness, the
-        // card totals and the review button all count over this list, and
-        // PostgREST stops at 1000 rows in silence.
-        readStudyPacks(supabase, uid),
-        // Same reason as the packs read above: the countdown needs the date
-        // and the pack it belongs to, which is the whole ExamDate type. Paged
-        // for the same reason too — one exam date per pack, and the library
-        // above it is already a list this screen expects to run past a thousand.
-        fetchAllRows<ExamDate>(() =>
-          supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", uid), "id",
-        ),
-        // Paged: PostgREST caps a select at 1000 rows silently, and a student
-        // with about seventeen full packs is already past that. The cut-off
-        // rows read as "never studied", so every readiness bar under them was
-        // low — worst for the heaviest users, who are the paying ones.
-        // Read as the raw row and narrowed below: `ease` is a text column with
-        // no constraint on it, so the generic would be an assertion rather than
-        // a fact, and every count and colour downstream rests on it.
-        fetchAllRows<Omit<CardProgress, "ease"> & { ease: string }>(() =>
-          supabase.from("card_progress")
-            .select("pack_id, card_index, ease, next_review")
-            .eq("user_id", uid), "id",
-        ),
-        // Through readProfile: not .single(), which answers PGRST116 for "more
-        // than one row" exactly as it does for "no rows" — a duplicate profile
-        // made the greeting fall back to the email local-part — and not a bare
-        // read either, which takes whichever of the duplicates came back first.
-        // `plan` is not asked for here: readProfile appends it to the columns
-        // itself, because it is what duplicate rows are ranked by — and the
-        // upgrade nudge below reads it off the same row, at no extra trip.
-        readProfile<{ username?: string | null; plan?: string }>(supabase, uid, "username"),
-        fetchAllRows<{ studied_at: string }>(() =>
-          supabase.from("study_sessions").select("studied_at").eq("user_id", uid), "id",
-        ),
-      ]);
+      // The reads started above when the stored session named this same
+      // student; started here, as they always were, when it named nobody or
+      // somebody else.
+      const { packsRes, examRes, progressRes, profileRes, sessionsRes } = await reads(userData.user.id);
       if (!alive) return;
 
       // Split here, once, rather than filtered again at each of the places that
