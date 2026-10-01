@@ -204,7 +204,10 @@ async function solve(): Promise<{ status: number; body: Record<string, unknown>;
 
 /** Both calls went out, and were open at the same time. */
 function sentTogether(why: string) {
-  assert.deepEqual([...sent].sort(), ["hint", "solution"], `${why}: expected both calls to be sent, got ${sent.join(", ")}`);
+  // Which calls, not how many of each: an overloaded answer or a dropped
+  // connection is asked for once more (lib/ai-error.ts, counted in
+  // tests/ai-retry.test.ts), so a failing call may appear here twice.
+  assert.deepEqual([...new Set(sent)].sort(), ["hint", "solution"], `${why}: expected both calls to be sent, got ${sent.join(", ")}`);
   assert.equal(mostAtOnce, 2, `${why}: the solution was only asked for once the hint had come back`);
 }
 

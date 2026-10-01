@@ -85,6 +85,55 @@ export const AI_VISION_DEADLINE_MS = 90_000;
 export const AI_GENERATE_DEADLINE_MS = 120_000;
 
 /**
+ * How long to stand still before the one second attempt — see `anthropicFetch`.
+ *
+ * Long enough for a shed request to find a different moment, short enough that
+ * a student watching a spinner does not feel it: the generations it protects
+ * take tens of seconds.
+ */
+export const AI_RETRY_WAIT_MS = 1_000;
+
+/** The longest `retry-after` we take the provider's word for. Past it we wait our own second. */
+const AI_RETRY_AFTER_CEILING_MS = 2_000;
+
+/**
+ * What to wait after a capacity answer.
+ *
+ * `retry-after` is the provider saying exactly when, so a short one is better
+ * than our guess. A long one is not followed: the student is waiting on this
+ * request, and "come back in thirty seconds" is an answer for the screen, not
+ * a reason to hold the function open. Only the delay-seconds form is read —
+ * the HTTP-date form would be measured against this machine's clock.
+ */
+function retryWaitAfter(header: string | null, fallbackMs: number): number {
+  if (header === null || !/^\s*\d+(\.\d+)?\s*$/.test(header)) return fallbackMs;
+  const ms = Math.round(Number(header) * 1000);
+  return ms <= AI_RETRY_AFTER_CEILING_MS ? ms : fallbackMs;
+}
+
+/**
+ * Wait, unless the signal fires first. Answers whether the whole wait passed.
+ *
+ * The signal is the one both the deadline and the caller abort, so a student
+ * who leaves during the pause, or a clock that runs out in it, ends it at once
+ * rather than a second later.
+ */
+function pause(ms: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const stop = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve(true);
+    }, ms);
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+/**
  * Call the model with a deadline.
  *
  * Every route here used bare `fetch`, and Node's fetch has no total-request
@@ -119,6 +168,20 @@ export const AI_GENERATE_DEADLINE_MS = 120_000;
  * fixed exactly this bug for itself; forwarded by hand here too, so the two read
  * alike.
  *
+ * One overloaded answer gets one more attempt. This is a raw `fetch`, not the
+ * provider's SDK, so none of the SDK's default retries were ever here: a single
+ * 529 — the provider shedding load for a second — went straight to a student
+ * as "the AI is at capacity", after they had pasted their notes and waited. A
+ * 429, 503 or 529 on the first attempt, or a connection that failed to open,
+ * is now tried once more after a short pause. Nothing has been streamed and
+ * nothing billed at that point, which is why no caller had to change.
+ *
+ * What it never retries: our own deadline, a caller who left, a 4xx that is
+ * about the request (it will be just as wrong the second time), a 500, and
+ * anything once a 2xx has started — a retry there would bill twice. Both
+ * attempts and the pause between them share the ONE deadline below, so a call
+ * site's worst case is exactly what it was.
+ *
  * @param deadlineMs Sized per call site from that call's own workload — see
  *   each caller. Deliberately generous: this is a guard against a hang, not a
  *   latency budget, and cutting off a slow-but-working generation would be a
@@ -128,12 +191,14 @@ export const AI_GENERATE_DEADLINE_MS = 120_000;
  *   few KB and arrives with the headers. `"headers"` releases it once the
  *   response starts, which is what a streaming caller needs: the long part is
  *   the stream, and the student is already watching it arrive.
+ * @param opts.retryWaitMs The pause before the second attempt. Only tests set
+ *   it; every call site takes `AI_RETRY_WAIT_MS`.
  */
 export async function anthropicFetch(
   route: string,
   init: RequestInit,
   deadlineMs: number,
-  opts: { until?: "response" | "headers" } = {}
+  opts: { until?: "response" | "headers"; retryWaitMs?: number } = {}
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deadlineMs);
@@ -147,11 +212,57 @@ export async function anthropicFetch(
   // upstream socket, and read in the `finally`.
   let streaming = false;
 
+  const send = () =>
+    fetch("https://api.anthropic.com/v1/messages", { ...init, signal: controller.signal });
+  const ownWaitMs = opts.retryWaitMs ?? AI_RETRY_WAIT_MS;
+
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      ...init,
-      signal: controller.signal,
-    });
+    // One second attempt per call, whichever of the two ways the first failed.
+    // And none at all for a body that can only be read once: every call site
+    // sends a JSON string, but a stream would go out empty the second time.
+    let retried = !(init.body == null || typeof init.body === "string");
+    let res: Response;
+    try {
+      res = await send();
+    } catch (err) {
+      // A connection that never opened: DNS, a refused or reset socket, TLS.
+      // No answer was started, so nothing was billed and asking again is free.
+      // An abort lands here as well and is not that — it is the deadline or the
+      // student leaving, and a second attempt answers neither.
+      if (controller.signal.aborted || retried) throw err;
+      console.error(
+        `[${route}] anthropic request failed: ${err instanceof Error ? err.message : String(err)} (first attempt, retrying once in ${ownWaitMs}ms)`
+      );
+      // Thrown again if the pause is cut short, so the `catch` below words it
+      // as the abort it has become.
+      if (!(await pause(ownWaitMs, controller.signal))) throw err;
+      retried = true;
+      res = await send();
+    }
+
+    if (!retried && isCapacity(res.status)) {
+      const waitMs = retryWaitAfter(res.headers.get("retry-after"), ownWaitMs);
+      // Read to the end before anything else, for two reasons: the socket is
+      // not left half-drained under a second request, and these bytes are what
+      // the caller gets back if the pause is cut short — its failure path logs
+      // them, and that log is how an operator learns what the provider said.
+      const first = {
+        status: res.status,
+        type: res.headers.get("content-type") ?? "application/json",
+        body: await res.arrayBuffer(),
+      };
+      console.error(
+        `[${route}] anthropic ${first.status} (first attempt, retrying once in ${waitMs}ms)`
+      );
+      if (!(await pause(waitMs, controller.signal))) {
+        return new Response(first.body, {
+          status: first.status,
+          headers: { "content-type": first.type },
+        });
+      }
+      res = await send();
+    }
+
     if (opts.until === "headers") {
       streaming = true;
       return res;
