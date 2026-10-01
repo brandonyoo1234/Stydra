@@ -210,6 +210,79 @@ test("subject words that look like META are not dropped", () => {
   for (const [question, answer] of study) assert.equal(isMetaCard({ question, answer }), false, question);
 });
 
+/**
+ * Real study cards that say "this card", "out of scope", "this pack" or
+ * "should not appear" about their subject. Every one of these was deleted
+ * before the student saw it while the filter matched the noun alone.
+ */
+const MUST_KEEP: [string, string, string][] = [
+  ["en this card, answer", "What does a network interface card do?", "This card connects a computer to a network and holds its MAC address."],
+  ["en this card, question", "Why does this card need a PCIe x16 slot?", "A graphics card needs the bandwidth of sixteen lanes."],
+  ["en this card game", "In this card game, what is a trick?", "One round in which each player plays a card."],
+  ["en this flashcard", "What is this flashcard memory format called?", "CompactFlash."],
+  ["en out of scope, answer", "What happens to a change request the sponsor rejects?", "It is marked out of scope and logged in the change register."],
+  ["en out of scope, question", "What does 'out of scope' mean in a project charter?", "Work the project will not deliver."],
+  ["en should not appear", "What does a clear filtrate tell you?", "The precipitate is gone: cloudiness should not appear when more reagent is added."],
+  ["en should not be in the deck", "Which cards are removed before a game of bridge?", "The jokers should not be in the deck."],
+  ["en valid pack", "When may a work package start under PRINCE2?", "Only as part of a valid pack of approved work, and this valid pack is signed by the board."],
+  ["en self question, real answer", "What does this card cover?", "Emergency treatment in any EU state, at the local rate."],
+  ["en self question with its subject", "Is this card valid? 4539 1488 0343 6467", "No."],
+  ["en empty answer, real question", "What does a noble gas react with at room temperature?", "Nothing."],
+  ["es esta tarjeta", "¿Qué interés cobra esta tarjeta de crédito?", "El 24 % anual sobre el saldo pendiente."],
+  ["pt este cartão, question", "O que acontece se este cartão de crédito não for pago?", "Cobram-se juros sobre o saldo."],
+  ["pt este cartão, answer", "O que é um cartão de débito?", "Este cartão retira o dinheiro diretamente da conta."],
+  ["pt fora do escopo", "O que é o desvio de escopo?", "Trabalho fora do escopo aprovado que entra sem controlo."],
+  ["fr cette fiche", "À quoi sert cette fiche de paie ?", "À prouver le salaire versé et les cotisations retenues."],
+  ["fr ne devrait pas apparaître", "Que montre un filtrat limpide ?", "Un précipité ne devrait pas apparaître si la solution est insaturée."],
+  ["de sollte nicht erscheinen", "Was zeigt ein klares Filtrat?", "Ein Niederschlag sollte nicht erscheinen, wenn die Lösung ungesättigt ist."],
+  ["hi यह कार्ड, answer", "डेबिट कार्ड क्या है?", "यह कार्ड सीधे बैंक खाते से पैसा काटता है।"],
+  ["hi इस कार्ड, question", "इस कार्ड पर ब्याज कब लगता है?", "जब बकाया समय पर नहीं चुकाया जाता।"],
+  ["si මෙම කාඩ්පත", "මෙම කාඩ්පත භාවිතා කරන්නේ කුමකටද?", "බැංකු ගිණුමෙන් මුදල් ගෙවීමට."],
+  ["ko 이 카드, answer", "신용카드의 연회비란 무엇인가?", "이 카드를 쓰는 대가로 해마다 내는 돈이다."],
+  ["ko 이 카드, question", "이 카드의 한도는 누가 정하는가?", "카드사가 소득과 신용도를 보고 정한다."],
+  ["ko 이 카드뮴", "이 카드뮴 화합물의 색은 무엇인가?", "황화 카드뮴은 노란색이다."],
+  ["ko 이 팩토리", "이 팩토리 패턴은 어떤 문제를 푸는가?", "객체 생성을 한곳에 모은다."],
+  ["ja このカード, question", "このカードの暗証番号は何桁か？", "4桁。"],
+  ["ja このカード, answer", "ICカードとは何か？", "このカードは集積回路を内蔵している。"],
+  ["ja このパック", "このパックに入っている気体は何か？", "窒素。"],
+  ["zh 这张卡, question", "这张卡的信用额度由什么决定？", "由发卡行根据收入和信用记录决定。"],
+  ["zh 这张卡, answer", "什么是借记卡？", "这张卡直接从银行账户扣款。"],
+  ["zh 此卡片 / 本卡片", "此卡片上的芯片有什么作用？", "本卡片的芯片存储加密密钥。"],
+];
+
+for (const [name, question, answer] of MUST_KEEP) {
+  test(`a real card is kept: ${name}`, () => {
+    const card = { question, answer };
+    assert.equal(isMetaCard(card), false);
+    assert.equal(repairCard(card), card);
+  });
+}
+
+test("a pack of real cards about cards, scope and packs comes back whole", () => {
+  const cards = MUST_KEEP.map(([, question, answer]) => ({ question, answer }));
+  assert.equal(repairCards(cards).length, cards.length);
+});
+
+test("a card that says of itself that it does not belong is still dropped", () => {
+  const meta: [string, string][] = [
+    ["What does 'desirable difficulty' suggest about studying WWI?", "This card is out of scope — it is about study technique, not the topic."],
+    ["What is the capital of Serbia?", "This flashcard should not appear."],
+    ["Placeholder", "This card is a placeholder."],
+    ["Who signed it?", "This card cannot be answered from the notes."],
+    ["Is naval rivalry covered?", "It should not be included in this pack."],
+    ["What is the Schlieffen Plan's weakness?", "Out of scope for the notes."],
+    ["O Plano Schlieffen está nas notas?", "Está fora do escopo das notas."],
+    ["What is this flashcard about?", "Nothing."],
+    ["Is this card needed?", "No"],
+    ["What does this card cover?", "N/A"],
+    ["De quoi parle cette fiche ?", "Rien."],
+    ["这张卡考什么？", "没有。"],
+    ["このカードは何を扱うか？", "なし。"],
+    ["이 카드는 무엇을 다루는가?", "없음."],
+  ];
+  for (const [question, answer] of meta) assert.equal(repairCard({ question, answer }), null, `${question} / ${answer}`);
+});
+
 test("the answer is never touched, and an untouched card comes back as itself", () => {
   const card = { question: "What was the Black Hand, and what was its aim?", answer: "A Serbian secret society, and it aimed to unite South Slavs." };
   const out = repairCard(card);

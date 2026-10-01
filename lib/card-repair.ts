@@ -251,42 +251,81 @@ export function oneAsk(question: string): string {
 // META
 
 /**
- * Words a card uses when it talks about itself, the pack, or the notes it was
- * made from instead of the subject. Each is specific enough not to occur in
- * study content: "out of scope" alone, not "outside the scope of Newtonian
- * mechanics"; "このカード", not "範囲外", which a physics card can say of a
- * wavelength; "cette carte" is left out because in French it is also a map.
+ * What a card says when it talks about itself, the pack, or the notes it was
+ * made from instead of the subject. A match in the question or in the answer
+ * is enough, so every pattern here is a whole statement about the pack, never
+ * a noun on its own: a student's notes are allowed to be about a network
+ * card, a credit card, a card game, a battery pack, or a feature that is out
+ * of scope, and a card dropped here is gone without a word to them. "This
+ * card" counts only with something said about it that no real card has said
+ * of it ("is out of scope", "should not appear in a valid pack"); "out of
+ * scope" only of the notes or the pack; "should not appear" only in a pack,
+ * because a precipitate, a symptom and an error message also should not
+ * appear. Missing a META card leaves one odd card on the screen; a false
+ * match deletes a real one.
  */
 const META: RegExp[] = [
-  /\bshould(?: not|n['’]t) (?:appear|be (?:in|on) (?:this|a|the) (?:card|pack|deck))\b/i,
-  /\bout[- ]of[- ]scope\b/i,
+  /\bshould(?: not|n['’]t) (?:appear|be(?: included)?) (?:in|on) (?:this (?:pack|flashcard)|a valid pack|(?:this|the|your) (?:study|flashcard) (?:pack|deck))\b/i,
+  /\bout[- ]of[- ]scope (?:of|for) (?:the|these|this|your) (?:notes?|pack|deck|material|source)\b/i,
   /\b(?:outside|beyond) (?:of )?the scope of (?:this|the|these|your) (?:pack|notes?|cards?|deck|material|source)\b/i,
   /\bnot (?:covered|mentioned|included|discussed) (?:in|by) (?:the|these|your) (?:notes|source|material|pack)\b/i,
   /\b(?:the|these|your) notes (?:do not|don['’]t|did not|didn['’]t) (?:cover|mention|include|discuss|say)\b/i,
-  /\bthis (?:flash)?card\b/i,
-  /\b(?:a|this) valid pack\b/i,
-  // es / pt / fr / de
-  /\besta tarjeta\b|\bfuera del alcance de (?:las|estas|tus) notas\b/i,
-  /\beste cart[aã]o\b|\bfora do escopo\b/i,
-  /\bcette fiche\b|\bne devrait pas appara[iî]tre\b/i,
-  /\bdiese Lernkarte\b|\bsollte nicht erscheinen\b/i,
-  // hi / si
-  /यह कार्ड|इस कार्ड/,
-  /මෙම කාඩ්පත/,
+  /\bthis (?:flash)?card (?:is|was) (?:out[- ]of[- ]scope|a placeholder|not applicable|intentionally)\b/i,
+  /\bthis (?:flash)?card (?:should(?: not|n['’]t) (?:appear|be (?:here|included))|cannot be answered|can['’]t be answered)\b/i,
+  // es / pt / de
+  /\bfuera del alcance de (?:las|estas|tus) notas\b/i,
+  /\bfora do escopo (?:das|destas|dessas) (?:suas )?(?:notas|anotações)\b|\bfora do escopo (?:do|deste) (?:pacote|material)\b/i,
+  /\bdiese Lernkarte\b/i,
   // ko / ja / zh
-  /이 카드|이 팩/,
   /(?:노트|자료|필기)(?:에서|에는|에)\s*(?:다루지|나오지|언급되지|포함되지|없)/,
   /(?:노트|자료|팩|카드|학습)\s*범위를\s*벗어/,
-  /このカード|このパック/,
   /(?:ノート|資料)(?:に|では)は?(?:含まれ|扱われ|触れられ|記載され)(?:てい)?ない/,
-  /这张卡|此卡片|本卡片/,
   /(?:笔记|资料)(?:中|里)(?:没有|未)(?:涉及|提到|包含)/,
   /超出(?:笔记|资料|本卡组)的?范围/,
 ];
 
+/** `core` as the whole of a field, give or take punctuation and space — a digit is content. */
+const whole = (core: string): RegExp => new RegExp(`^[^\\p{L}\\p{N}]*(?:${core})[^\\p{L}\\p{N}]*$`, "iu");
+
+/**
+ * The other shape a META card takes: a question that asks about the card and
+ * nothing else ("What does this card cover?"), answered with nothing
+ * ("Nothing.", "No.", "It should not appear."). Neither half is META alone —
+ * "What does this card cover?" is a fair question about an insurance card,
+ * and "Nothing." is a fair answer to many — so both must hold, and each must
+ * be the whole of its field: "Is this card valid? 4539 1488 0343 6467" with
+ * the answer "No." is a Luhn exercise and stays.
+ */
+const SELF_QUESTION: RegExp[] = [
+  "(?:what|which topic) (?:does|is) this (?:flash)?card (?:cover|test|about|for)",
+  "is this (?:flash)?card (?:valid|needed|relevant)",
+  "(?:qué cubre|de qué trata) esta tarjeta",
+  "(?:o que cobre|de que trata|sobre o que é) este cart[aã]o",
+  "(?:que couvre|de quoi parle) cette fiche",
+  "यह कार्ड (?:किस बारे में है|क्या कवर करता है)",
+  "මෙම කාඩ්පත කුමක් ගැනද",
+  "이 카드는 (?:무엇을 다루는가|무엇을 다루나요|무엇에 관한 것인가)",
+  "このカードは何(?:を扱うか|を扱いますか|についてか|についてですか)",
+  "(?:这张卡|此卡片|本卡片)(?:讲|考|涵盖)(?:的是)?什么",
+].map(whole);
+
+const EMPTY_ANSWER: RegExp[] = [
+  "nothing|none|no|n/a",
+  "(?:it|this card) should(?: not|n['’]t) appear",
+  "nada|ninguno|nenhum",
+  "rien|elle ne devrait pas appara[iî]tre",
+  "nichts",
+  "कुछ नहीं",
+  "කිසිවක් නැත",
+  "없음|없다|아무것도 없다",
+  "なし|何もない",
+  "无|没有|什么都没有",
+].map(whole);
+
 /** A card about the card, the pack or the notes rather than the subject. */
 export function isMetaCard(card: Flashcard): boolean {
-  return META.some((r) => r.test(card.question) || r.test(card.answer));
+  if (META.some((r) => r.test(card.question) || r.test(card.answer))) return true;
+  return SELF_QUESTION.some((r) => r.test(card.question)) && EMPTY_ANSWER.some((r) => r.test(card.answer));
 }
 
 /**
