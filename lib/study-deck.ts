@@ -222,3 +222,59 @@ export function rateInDeal<P>(
     secondLook: false,
   };
 }
+
+/*
+ * ── Exit: pause, summary, or leave ──
+ *
+ * Exit on a session with something rated shows the summary on the way out —
+ * the return day is the reason (see the pack screen). Once: a second press
+ * always leaves, so Exit is never a button that does not exit.
+ *
+ * "Once" used to be one flag for two different panels, and that is how a
+ * student lost the one that mattered. Rate a card, press Exit, read "Paused",
+ * press Keep studying, rate the rest with one Forgot, press Exit on its second
+ * look: the flag was already spent on the pause, so the overlay closed on a
+ * finished pack with no summary, no next-review day and no price — the three
+ * things the screen exists to say, withheld from somebody because they had
+ * looked at the clock earlier. The pause of an unfinished pass and the summary
+ * of a finished one are each owed once, separately.
+ */
+
+/** What a press of Exit (or the platform Back) does. */
+export type ExitDecision = "pause" | "summary" | "leave";
+
+export function exitDecision(session: {
+  /** Nothing left at all: the finished summary is already what is on screen. */
+  allDone: boolean;
+  /** Every card rated once; second looks may still be owed. */
+  passDone: boolean;
+  /** A paused panel is on screen now. */
+  paused: boolean;
+  /** Cards rated this session. */
+  done: number;
+  /** The pause of an unfinished pass has been shown already. */
+  pausedOnce: boolean;
+  /** The summary of the finished pass has been shown already. */
+  summaryShown: boolean;
+}): ExitDecision {
+  // A panel is up: this press is the answer to it.
+  if (session.allDone || session.paused) return "leave";
+  // Nothing rated is nothing scheduled, and nothing to summarise.
+  if (session.done <= 0) return "leave";
+  if (session.passDone) return session.summaryShown ? "leave" : "summary";
+  return session.pausedOnce ? "leave" : "pause";
+}
+
+/**
+ * The "n / total" in the session header: the card on screen — or the whole
+ * deck, once the summary of a finished pass is what is on screen.
+ *
+ * It followed `allDone` alone, so Exit on a second look drew "Session
+ * complete" and "6/6 rated" under "2 / 6": the position of the card the lap
+ * had stopped on, over a summary with no card under it. A pause in the middle
+ * of the pass keeps the position — there the student is on card 3 of 6, and
+ * Keep studying goes back to it.
+ */
+export function headerPosition(at: { summaryShown: boolean; passDone: boolean; current: number; total: number }): number {
+  return at.summaryShown && at.passDone ? at.total : at.current + 1;
+}

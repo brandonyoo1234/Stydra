@@ -3,6 +3,7 @@ import type { ReadFailure } from "@/lib/supabase-errors";
 import { updateOrInsert } from "@/lib/upsert";
 import { PLANS, planRank } from "@/lib/plan";
 import { chunkIds } from "@/lib/paged";
+import { examCeilingDate } from "@/lib/spaced-repetition";
 
 /**
  * The caller's column list, plus `plan` if it wasn't already asked for.
@@ -663,23 +664,68 @@ export async function saveProfileIfNewer(
 }
 
 /**
- * Store the exam date for one of a user's packs.
+ * Store the exam date for one of a user's packs, and bring the pack's cards
+ * back before it.
  *
  * Same shape, same reason: this was a check-then-insert too, and the pack page
  * reads the date back with .single(). A second row makes the countdown and the
  * study plan both behave as though no date was ever set.
+ *
+ * The second half is `examCeilingDate`'s: cards rated before the date existed
+ * were scheduled as though there were no exam, and nothing revisited them. So
+ * once the date is stored, one statement moves every card of this pack that is
+ * due after the ceiling in to it. It lives here, behind the save, so that both
+ * screens that set a date (the pack and the dashboard) do it without either
+ * knowing.
+ *
+ * What that statement is allowed to do is narrow on purpose:
+ * - `next_review=gt.<ceiling>`: it only ever shortens. A card due sooner, due
+ *   today or overdue is not matched, so it is not written.
+ * - `next_review` is the only column in the payload. `ease` and `review_count`
+ *   are what the student knows; a deadline is not evidence about that.
+ * - user_id AND pack_id, both. An exam is for one pack.
+ * - A date that asks for nothing — already past, today, unreadable — sends
+ *   nothing at all.
+ *
+ * And it cannot fail the save. The date is stored by then, and telling the
+ * student it was not would invite the second press that the paragraph above
+ * exists to survive. A refused reschedule is logged and reported as
+ * `pulledTo: null`; the cards keep the dates they had and each one is clamped
+ * the next time it is rated, as before.
+ *
+ * `pulledTo` is the ceiling when the reschedule landed, for a screen holding
+ * these rows to apply the same move (`pullInToCeiling`) without a re-read —
+ * and null whenever the table was not changed, so the screen never shows a
+ * schedule the database does not hold.
  */
 export async function saveExamDate(
   client: SupabaseClient,
   userId: string,
   packId: number,
-  examDate: string
-): Promise<{ error: ReadFailure | null }> {
+  examDate: string,
+  now: Date = new Date()
+): Promise<{ error: ReadFailure | null; pulledTo: string | null }> {
   const { error } = await updateOrInsert(
     client,
     "exam_dates",
     { user_id: userId, pack_id: packId },
     { exam_date: examDate }
   );
-  return { error };
+  if (error) return { error, pulledTo: null };
+
+  const ceiling = examCeilingDate(examDate, now);
+  if (!ceiling) return { error: null, pulledTo: null };
+  try {
+    const { error: pullError } = await client
+      .from("card_progress")
+      .update({ next_review: ceiling })
+      .eq("user_id", userId)
+      .eq("pack_id", packId)
+      .gt("next_review", ceiling);
+    if (!pullError) return { error: null, pulledTo: ceiling };
+    console.error("[exam] the date is saved, but this pack's cards were not brought in before it:", pullError);
+  } catch (thrown) {
+    console.error("[exam] the date is saved, but this pack's cards were not brought in before it:", thrown);
+  }
+  return { error: null, pulledTo: null };
 }

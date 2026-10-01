@@ -10,13 +10,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { saveExamDate } from "../lib/profile";
-import { fakeWriteClient } from "./fake-write-client";
+import { fakeWriteClient, type Call } from "./fake-write-client";
+
+/**
+ * The statements aimed at `exam_dates`. A saved date is followed by one more,
+ * on `card_progress`, that brings the pack's cards in before the exam — see
+ * tests/exam-reschedule.test.ts, which owns it. These tests are about the
+ * sequence that stores the date.
+ */
+const onExamDates = (calls: Call[]) => calls.filter((c) => c.table === "exam_dates");
 
 test("an existing exam date is updated, filtered on both columns", () => {
   const { client, calls } = fakeWriteClient([{ data: [{ id: 7 }] }]);
   return saveExamDate(client, "user-1", 42, "2026-12-01").then(({ error }) => {
     assert.equal(error, null);
-    assert.deepEqual(calls.map((c) => c.op), ["update"]);
+    assert.deepEqual(onExamDates(calls).map((c) => c.op), ["update"]);
     assert.equal(calls[0].table, "exam_dates");
     assert.deepEqual(calls[0].payload, { exam_date: "2026-12-01" });
     assert.deepEqual(
@@ -32,7 +40,7 @@ test("a first exam date for a pack is inserted with the match columns", async ()
   const { error } = await saveExamDate(client, "user-1", 42, "2026-12-01");
 
   assert.equal(error, null);
-  assert.deepEqual(calls.map((c) => c.op), ["update", "insert"]);
+  assert.deepEqual(onExamDates(calls).map((c) => c.op), ["update", "insert"]);
   assert.deepEqual(calls[1].payload, { user_id: "user-1", pack_id: 42, exam_date: "2026-12-01" });
 });
 
@@ -49,7 +57,7 @@ test("two tabs setting a date don't produce two rows", async () => {
   const { error } = await saveExamDate(client, "user-1", 42, "2026-12-01");
 
   assert.equal(error, null, "losing the race is not a failure — the row exists either way");
-  assert.deepEqual(calls.map((c) => c.op), ["update", "insert", "update"]);
+  assert.deepEqual(onExamDates(calls).map((c) => c.op), ["update", "insert", "update"]);
   assert.deepEqual(calls[2].filters, [["user_id", "user-1"], ["pack_id", 42]]);
   assert.deepEqual(calls[2].payload, { exam_date: "2026-12-01" });
 });
@@ -59,5 +67,6 @@ test("a failed update is reported and never followed by an insert", async () => 
   const { error } = await saveExamDate(client, "user-1", 42, "2026-12-01");
 
   assert.equal(error?.code, "42501");
-  assert.deepEqual(calls.map((c) => c.op), ["update"]);
+  assert.deepEqual(onExamDates(calls).map((c) => c.op), ["update"]);
+  assert.equal(calls.length, 1, "and a date that was not stored reschedules nothing");
 });

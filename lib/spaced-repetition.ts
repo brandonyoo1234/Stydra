@@ -238,10 +238,77 @@ export function clampToExam(
   examDate?: string | null,
   now: Date = new Date(),
 ): number {
-  if (!examDate) return days;
+  const ceiling = examCeilingDays(examDate, now);
+  return ceiling === null ? days : Math.min(days, ceiling);
+}
+
+/**
+ * The longest a card may wait with this exam ahead, in days — or null when
+ * there is no exam to wait for: none set, one already sat, the day itself, or a
+ * column nothing can read.
+ *
+ * The rule `clampToExam` is documented with, held in one place because two
+ * things now ask it: the rating that is being scheduled, and the cards that
+ * were scheduled before the date was typed (`examCeilingDate`). A second copy
+ * of "half the days left, at least one" is a second answer to when a student
+ * with an exam should be asked back.
+ */
+function examCeilingDays(examDate: string | null | undefined, now: Date): number | null {
+  if (!examDate) return null;
   const left = getDaysUntilExam(examDate, now);
-  if (left <= 0) return days;
-  return Math.min(days, Math.max(1, Math.floor(left / 2)));
+  if (left <= 0) return null;
+  return Math.max(1, Math.floor(left / 2));
+}
+
+/**
+ * The latest day a card of this pack may be due with this exam ahead, as a
+ * local YYYY-MM-DD key — or null when the exam asks for nothing (see
+ * `examCeilingDays`).
+ *
+ * `clampToExam` only speaks when a card is rated. So a student who studied a
+ * pack first — Easy, Easy, Easy, every card weeks out — and set the exam for
+ * next Friday afterwards kept every one of those dates: the app said "all
+ * caught up" through the week that decides the grade, the reminder had nothing
+ * due to send, and the exam went by. Typing the date is the one moment a
+ * student tells the app when they need to be back, and the order they did the
+ * two things in is not something they should have to get right.
+ *
+ * This is the day an Easy at the top of the ladder would be given today with
+ * that exam set — the furthest out any rating could put a card — so pulling a
+ * card in to it leaves the pack no later than if the date had been there all
+ * along. tests/exam-reschedule.test.ts holds the two to each other.
+ */
+export function examCeilingDate(examDate?: string | null, now: Date = new Date()): string | null {
+  const days = examCeilingDays(examDate, now);
+  if (days === null) return null;
+  // setDate, for the reason `getNextReviewDate` gives: local calendar days.
+  const day = new Date(now);
+  day.setDate(day.getDate() + days);
+  return localDateKey(day);
+}
+
+/**
+ * `rows` with every card due after `ceiling` brought in to it — what the
+ * screen holds, after `saveExamDate` has done the same to the table.
+ *
+ * Only ever earlier. A card due on or before the ceiling, overdue, or with no
+ * readable date is handed back as it was, and nothing but `next_review` is
+ * touched: the rung and the rating are what the student knows, and a deadline
+ * is not evidence about that. The same array comes back when nothing moved, so
+ * a caller's `setState` with it is not a render.
+ */
+export function pullInToCeiling<R extends { next_review?: string | null }>(
+  rows: R[],
+  ceiling: string | null,
+): R[] {
+  if (!ceiling) return rows;
+  let moved = false;
+  const next = rows.map((row) => {
+    if (dayKey(row.next_review) <= ceiling) return row;
+    moved = true;
+    return { ...row, next_review: ceiling };
+  });
+  return moved ? next : rows;
 }
 
 /**

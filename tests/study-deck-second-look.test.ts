@@ -211,7 +211,9 @@ test("a second look is tagged, and Prev and Next stand still on it", () => {
   assert.match(PACK, /onClick=\{goPrev\} disabled=\{secondLook \|\| current === 0\}/);
   assert.match(PACK, /onClick=\{goNext\} disabled=\{secondLook \|\| current === total - 1\}/);
   // The summary's position reads as the end of the deck, not the last look.
-  assert.match(PACK, /\{allDone \? total : current \+ 1\} \/ \{total\}/);
+  // `headerPosition` now, which says so for a summary reached by Exit on a
+  // second look as well — tests/study-deck.test.ts holds its table.
+  assert.match(PACK, /\{headerPosition\(\{ summaryShown: showSummary, passDone, current, total \}\)\} \/ \{total\}/);
 });
 
 test("both card grids keep a long word inside the card", () => {

@@ -67,6 +67,12 @@ export function fakeWriteClient(answers: Result[]) {
             call.filters.push([col, val]);
             return chain;
           },
+          // A comparison is recorded beside the equalities, tagged with its
+          // operator, so a test can tell `gt` from `eq` on the same column.
+          gt(col: string, val: unknown) {
+            call.filters.push([`${col}.gt`, val]);
+            return chain;
+          },
           or(filters: string) {
             call.or.push(filters);
             return chain;

@@ -34,6 +34,9 @@ import {
   deckTally,
   deckProgress,
   nextUnrated,
+  exitDecision,
+  headerPosition,
+  type ExitDecision,
   type RatedCards,
 } from "../lib/study-deck";
 import { EASES, type Ease } from "../lib/spaced-repetition";
@@ -311,4 +314,91 @@ test("the pack screen moves on by that rule, and not by position", () => {
   // The deal moves on through the pass with `nextUnrated`, as it always did.
   assert.match(src("lib/study-deck.ts"), /\? nextUnrated\(rated, deal\.current, total\)/);
   assert.doesNotMatch(PACK, /if \(current < total - 1\) setCurrent\(\(c\) => c \+ 1\);/);
+});
+
+/*
+ * ── Exit ──
+ *
+ * One flag used to stand for "this session has shown its panel", and two
+ * different panels spent it: the pause of an unfinished pass, and the summary
+ * of a finished one. A student who paused once early — Exit, "Paused", Keep
+ * studying — and then finished the pass and pressed Exit on a second look was
+ * let straight out: no summary, no next-review day, no price.
+ */
+
+const SESSION = { allDone: false, passDone: false, paused: false, done: 3, pausedOnce: false, summaryShown: false };
+
+test("Exit pauses an unfinished pass once, and shows a finished pass its summary once", () => {
+  const rows: [string, Partial<typeof SESSION>, ExitDecision][] = [
+    ["nothing rated: nothing to summarise", { done: 0 }, "leave"],
+    ["nothing rated, however the flags stand", { done: 0, passDone: true }, "leave"],
+    ["first Exit mid-pass", {}, "pause"],
+    ["Exit on the paused panel", { paused: true, pausedOnce: true }, "leave"],
+    ["second Exit mid-pass, after Keep studying", { pausedOnce: true }, "leave"],
+    ["Exit on a second look", { passDone: true, done: 6 }, "summary"],
+    // The one that was lost: the earlier pause had spent the only flag.
+    ["Exit on a second look, having paused earlier", { passDone: true, done: 6, pausedOnce: true }, "summary"],
+    ["Exit on that summary", { passDone: true, done: 6, pausedOnce: true, paused: true, summaryShown: true }, "leave"],
+    ["Exit on a second look again, after Keep studying", { passDone: true, done: 6, summaryShown: true }, "leave"],
+    ["the same, having paused earlier too", { passDone: true, done: 6, pausedOnce: true, summaryShown: true }, "leave"],
+    ["Exit on the finished summary", { allDone: true, passDone: true, done: 6 }, "leave"],
+    ["the finished summary, whatever came before", { allDone: true, passDone: true, done: 6, pausedOnce: true, summaryShown: true }, "leave"],
+  ];
+  for (const [name, over, want] of rows) {
+    assert.equal(exitDecision({ ...SESSION, ...over }), want, name);
+  }
+});
+
+test("Exit is never a button that does not exit: the press after any panel leaves", () => {
+  // Every combination, pressed until it leaves, applying what the screen
+  // applies. Two panels at most — the pause and the summary — then out.
+  for (let mask = 0; mask < 64; mask++) {
+    const s = {
+      allDone: !!(mask & 1), passDone: !!(mask & 2), paused: !!(mask & 4),
+      done: mask & 8 ? 4 : 0, pausedOnce: !!(mask & 16), summaryShown: !!(mask & 32),
+    };
+    let presses = 0;
+    for (;;) {
+      presses++;
+      const decision = exitDecision(s);
+      if (decision === "leave") break;
+      assert.ok(!s.paused && !s.allDone, `mask ${mask}: a panel was up and Exit did not leave`);
+      if (decision === "pause") s.pausedOnce = true;
+      else s.summaryShown = true;
+      s.paused = true;
+      assert.ok(presses < 3, `mask ${mask}: Exit did not leave`);
+    }
+    assert.ok(presses <= 2, `mask ${mask}: ${presses} presses to leave`);
+  }
+});
+
+test("the header counts the whole deck once the summary of a finished pass is on screen", () => {
+  // Exit on a second look: the lap had stopped on card 2 of 6.
+  assert.equal(headerPosition({ summaryShown: true, passDone: true, current: 1, total: 6 }), 6);
+  // The finished summary, wherever the deal stopped.
+  assert.equal(headerPosition({ summaryShown: true, passDone: true, current: 5, total: 6 }), 6);
+  // On the second look itself the card is on screen, and it is card 2.
+  assert.equal(headerPosition({ summaryShown: false, passDone: true, current: 1, total: 6 }), 2);
+  // A pause mid-pass keeps the position: Keep studying goes back to card 3.
+  assert.equal(headerPosition({ summaryShown: true, passDone: false, current: 2, total: 6 }), 3);
+  assert.equal(headerPosition({ summaryShown: false, passDone: false, current: 0, total: 6 }), 1);
+});
+
+test("both exits on the pack screen ask that one rule, and the header that one position", () => {
+  // Study mode and Recall mode: neither keeps a private copy of the decision.
+  assert.equal(PACK.match(/const decision = exitDecision\(\{/g)?.length, 2);
+  assert.doesNotMatch(PACK, /pausedOnce\.current \|\|/, "the one-flag rule is gone from the screen");
+  assert.match(
+    PACK,
+    /exitDecision\(\{\s*allDone, passDone, paused, done: deck\.done,\s*pausedOnce: pausedOnce\.current, summaryShown: summaryOnce\.current,\s*\}\)/,
+  );
+  // Each panel spends its own flag.
+  assert.match(PACK, /if \(decision === "pause"\) pausedOnce\.current = true;\s*else summaryOnce\.current = true;\s*setPaused\(true\);/);
+  // Study again is a new pass, and its summary is owed when it is finished.
+  const restart = PACK.indexOf("function restart()");
+  assert.ok(restart > 0);
+  assert.match(PACK.slice(restart, restart + 400), /summaryOnce\.current = false;/);
+  // Recall: Exit after the last answer is the summary, not a way round it.
+  assert.match(PACK, /if \(decision === "summary"\) \{ setDone\(true\); return; \}/);
+  assert.match(PACK, /\{headerPosition\(\{ summaryShown: showSummary, passDone, current, total \}\)\} \/ \{total\}/);
 });

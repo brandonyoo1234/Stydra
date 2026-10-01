@@ -15,7 +15,7 @@ import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
 import { saveCardRating } from "@/lib/card-progress";
 import { trackFirstStudy } from "@/lib/first-study";
-import { gradeCard, getDaysUntilExam, examUrgency, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
+import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -43,7 +43,7 @@ import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/li
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersBadge, membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
-import { dealOver, deckProgress, deckTally, newDeal, onSecondLook, rateInDeal, type Deal } from "@/lib/study-deck";
+import { dealOver, deckProgress, deckTally, exitDecision, headerPosition, newDeal, onSecondLook, rateInDeal, type Deal } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
@@ -627,6 +627,11 @@ function StudyMode({
   // leave unconditionally, so Exit is never a button that doesn't exit.
   const [paused, setPaused] = useState(false);
   const pausedOnce = useRef(false);
+  // The summary of a finished pass is owed once too, and separately: the pause
+  // above used to spend the only flag, so a student who paused early, came
+  // back, finished the pack and pressed Exit on a second look was let out with
+  // no summary, no return day and no price. See `exitDecision`.
+  const summaryOnce = useRef(false);
   // Closing from a button takes the Back guard down in the same click, so the
   // next Back doesn't land on this same pack and look like it did nothing.
   const leave = useCallback(() => {
@@ -634,13 +639,15 @@ function StudyMode({
     onExit();
   }, [backGuard, onExit]);
   const exit = useCallback(() => {
-    if (!allDone && !paused && deck.done > 0 && !pausedOnce.current) {
-      pausedOnce.current = true;
-      setPaused(true);
-      return;
-    }
-    leave();
-  }, [allDone, paused, deck.done, leave]);
+    const decision = exitDecision({
+      allDone, passDone, paused, done: deck.done,
+      pausedOnce: pausedOnce.current, summaryShown: summaryOnce.current,
+    });
+    if (decision === "leave") { leave(); return; }
+    if (decision === "pause") pausedOnce.current = true;
+    else summaryOnce.current = true;
+    setPaused(true);
+  }, [allDone, passDone, paused, deck.done, leave]);
   // And the platform Back is this same `exit`, so it pauses wherever Exit
   // would. Nothing puts the guard back afterwards, so the Back after that
   // leaves the pack the way Back always did.
@@ -697,6 +704,8 @@ function StudyMode({
     setDeal(newDeal());
     setFlipped(false);
     setPaused(false);
+    // A new pass, and its summary is owed when it is finished.
+    summaryOnce.current = false;
   }
 
   const card = flashcards[current];
@@ -715,8 +724,10 @@ function StudyMode({
           <span className="text-xs font-medium" style={{ color: S.primary }}>{modeLabel}</span>
           {/* On the summary the deck is behind the student: the last card
               on screen was a second look from the middle of it, and "4 / 6"
-              over "6/6 rated" reads as a session that stopped early. */}
-          <span className="text-sm font-medium" style={{ color: S.muted }}>{allDone ? total : current + 1} / {total}</span>
+              over "6/6 rated" reads as a session that stopped early. And
+              not only when the lap is finished: Exit on a second look draws
+              the same "Session complete". See `headerPosition`. */}
+          <span className="text-sm font-medium" style={{ color: S.muted }}>{headerPosition({ summaryShown: showSummary, passDone, current, total })} / {total}</span>
         </div>
         <span className="text-xs" style={{ color: S.muted }}>{t("pack.rated", { done: deck.done, total })}</span>
       </div>
@@ -1031,14 +1042,23 @@ function RecallMode({
     backGuard.release();
     onExit();
   }, [backGuard, onExit]);
+  // The last card answered is the pass finished, whether or not Next has been
+  // pressed on it. Exit there is the recall summary itself — the one Next would
+  // draw — and it is owed even after an earlier pause: `pausedOnce` used to let
+  // that student out of a deck they had finished with nothing on screen. Once
+  // `done` is set the summary is up and the next press leaves. See
+  // `exitDecision`.
+  const lastAnswered = current >= flashcards.length - 1 && result !== null;
   const exit = useCallback(() => {
-    if (!done && !paused && answered > 0 && !pausedOnce.current) {
-      pausedOnce.current = true;
-      setPaused(true);
-      return;
-    }
-    leave();
-  }, [done, paused, answered, leave]);
+    const decision = exitDecision({
+      allDone: done, passDone: lastAnswered, paused, done: answered,
+      pausedOnce: pausedOnce.current, summaryShown: false,
+    });
+    if (decision === "leave") { leave(); return; }
+    if (decision === "summary") { setDone(true); return; }
+    pausedOnce.current = true;
+    setPaused(true);
+  }, [done, lastAnswered, paused, answered, leave]);
   useBackGuardPop(backGuard, exit);
   const showSummary = done || paused;
   // As the study summary's, on the recall summary's own gate for the bridge.
@@ -2300,7 +2320,7 @@ function PackScreen({ id }: { id: string }) {
     // read above is .single(), which PostgREST fails the same way for two rows
     // as for none — so the date they just set reads back as never set, and the
     // countdown and study plan both vanish.
-    const { error } = await saveExamDate(supabase, userId, pack.id, date);
+    const { error, pulledTo } = await saveExamDate(supabase, userId, pack.id, date);
     if (error) {
       // The countdown and the study plan both read this date, so showing it as
       // set when it wasn't stored means both quietly disappear on reload.
@@ -2308,6 +2328,13 @@ function PackScreen({ id }: { id: string }) {
       return false;
     }
     setExamDate(date);
+    // The save brought every card of this pack that was due after the exam's
+    // ceiling in to it, so the rows on screen get the same move: the summary's
+    // "Next review" line and the calendar link under it are read off this
+    // array, and would go on naming a day after the exam until a reload.
+    // `pulledTo` is null when the table was not changed — no cards to move, or
+    // the move was refused — and then this is the same array back.
+    setCardProgress((prev) => pullInToCeiling(prev, pulledTo));
     // A plan is about one exam date, so a new date is a new plan. Dropped from
     // storage as well as from state: the stored copy would be rejected on the
     // next visit anyway, and deleting it now is that same deletion done while
