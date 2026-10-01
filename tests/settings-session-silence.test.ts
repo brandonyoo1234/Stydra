@@ -138,7 +138,10 @@ function screens(): Screen[] {
   for (const [rel, raw] of sources()) {
     if (!raw.includes("<LoadFailed")) continue;
     const code = withoutComments(raw);
-    if (!code.includes("auth.getUser()")) continue;
+    // Asked directly or through `sharedGetUser` (lib/shared-user.ts), which is
+    // the same request shared with the language provider. Both count: a screen
+    // that changes how it asks has not stopped asking.
+    if (!/auth\.getUser\(\)|\bsharedGetUser\(\w+\)/.test(code)) continue;
 
     // Both destructuring shapes, because the difference is a spelling and the
     // contract is not. Thirteen screens say `data: userData, error: userError`
@@ -148,7 +151,7 @@ function screens(): Screen[] {
     // tripwire firing with the wrong diagnosis, and the kind of failure that
     // gets fixed by renaming a variable until the scanner is happy instead of
     // by looking at whether the error is handled.
-    const read = /const\s*\{([^}]*)\}\s*=\s*await\s+[\w.]*auth\.getUser\(\)/.exec(code);
+    const read = /const\s*\{([^}]*)\}\s*=\s*await\s+(?:[\w.]*auth\.getUser\(\)|sharedGetUser\(\w+\))/.exec(code);
     assert.ok(read, `${rel}: the session read is not in a shape this guard can follow`);
     /** The local name a key is bound to, shorthand or renamed; null if unbound. */
     const bound = (key: string): string | null => {

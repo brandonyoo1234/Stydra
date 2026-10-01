@@ -90,7 +90,10 @@ test("a failed read is an empty Map, not a rejection", async () => {
 test("both study screens pass the dates to the session", () => {
   for (const rel of ["app/review/page.tsx", "app/weak-spots/page.tsx"]) {
     const code = src(rel);
-    assert.match(code, /readExamDates\(supabase, userData\.user\.id\)/,
+    // /review starts its reads on the stored session's id, beside the session
+    // check, so there the id is the `uid` its reads are handed
+    // (tests/review-load.test.ts is what ties that to the confirmed student).
+    assert.match(code, /readExamDates\(supabase, (?:userData\.user\.id|uid)\)/,
       `${rel} should read the exam dates`);
     assert.match(code, /examDates=\{examDates\}/,
       `${rel} reads the dates and has to hand them to <ReviewSession>, or the clamp stops at the read`);

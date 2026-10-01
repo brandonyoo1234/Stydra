@@ -16,6 +16,8 @@ import { useI18n } from "@/app/language-provider";
 import { buildReviewQueue, studyableCards, type QueueProgress } from "@/lib/review-queue";
 import { readExamDates } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
+import { sharedGetUser } from "@/lib/shared-user";
+import { speculate, storedUserId } from "@/lib/pack-load";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -86,7 +88,64 @@ export default function ReviewPage() {
         return;
       }
 
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Everything this screen reads, for one student. A function of the id
+      // and nothing else, so it can be started before the id is confirmed and
+      // thrown away if the confirmation names somebody else.
+      const readAll = async (uid: string) => {
+        const [packsRes, progressRes, exams] = await Promise.all([
+          // Owned packs and joined ones, newest first — see lib/study-packs.ts.
+          // The progress read below is the whole account's, so a `packs` read
+          // filtered to `user_id` was the narrower half of a join, and every card
+          // a student had rated in a pack somebody shared with them fell out of
+          // the session in silence.
+          //
+          // Newest first is what decides which never-seen cards today's session
+          // introduces, and the pack a student uploaded an hour ago is the one
+          // they came here to learn. Paged, for the same reason as the progress
+          // rows below: a pack past the cut-off contributes none of its cards,
+          // and the shorter session is indistinguishable from being caught up.
+          readStudyPacks(supabase, uid),
+          // Paged. This is the review queue itself, and PostgREST caps a select
+          // at 1000 rows without saying so — the cards past the cut-off simply
+          // weren't offered, and nothing anywhere reported a shorter session.
+          fetchAllRows<QueueProgress>(() =>
+            supabase.from("card_progress")
+              .select("pack_id, card_index, review_count, next_review")
+              .eq("user_id", uid), "id",
+          ),
+          // Last, and unlike the two above it this one cannot fail the load.
+          // A missing exam date costs a longer interval on cards that are in the
+          // queue either way; it does not make the queue wrong. `readExamDates`
+          // answers an empty Map rather than rejecting, which also keeps a
+          // dropped connection here from taking the whole `Promise.all` down.
+          readExamDates(supabase, uid),
+        ]);
+        return { packsRes, progressRes, exams };
+      };
+      // Started now, beside the session check below, not after it. This is the
+      // screen a reminder opens, cold, on a phone: the three reads used to wait
+      // for GET /auth/v1/user to come back before the first of them left, one
+      // whole round trip in a row ahead of the first due card. They need only
+      // the student's id, and the stored session has that without a request
+      // (lib/pack-load.ts; the dashboard starts its reads the same way).
+      //
+      // What they bring back is not used until the auth server has named the
+      // same id. On any other answer (signed out, an outage, another account)
+      // the rows are dropped unread, and a failure among them is swallowed by
+      // `speculate` instead of surfacing as an unhandled rejection. RLS decides
+      // what each read may see either way, so this moves when the rows arrive
+      // and never which rows a student can get. With no stored id nothing
+      // starts here, and the reads run after the check exactly as before.
+      const reads = speculate(storedUserId(supabase), readAll);
+      // Through sharedGetUser, not the client's own getUser: the language
+      // provider mounts in the same commit and asks the same question with the
+      // same token, so a hard load of /review sends one GET /auth/v1/user where
+      // it sent two. An answer that named a student is kept for
+      // SHARED_USER_KEEP_MS (10 s) and only for the token it was asked with: a
+      // sign-out leaves no token and a sign-in as somebody else leaves another
+      // one, so neither is ever answered from the last student's. A failed
+      // answer is never kept, so Try again below really asks again.
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // The spinner did clear here, but on a failed session read the screen
       // then said the queue was empty — a done-for-today message on an outage.
@@ -101,34 +160,10 @@ export default function ReviewPage() {
       }
       setUserId(userData.user.id);
 
-      const [packsRes, progressRes, exams] = await Promise.all([
-        // Owned packs and joined ones, newest first — see lib/study-packs.ts.
-        // The progress read below is the whole account's, so a `packs` read
-        // filtered to `user_id` was the narrower half of a join, and every card
-        // a student had rated in a pack somebody shared with them fell out of
-        // the session in silence.
-        //
-        // Newest first is what decides which never-seen cards today's session
-        // introduces, and the pack a student uploaded an hour ago is the one
-        // they came here to learn. Paged, for the same reason as the progress
-        // rows below: a pack past the cut-off contributes none of its cards,
-        // and the shorter session is indistinguishable from being caught up.
-        readStudyPacks(supabase, userData.user.id),
-        // Paged. This is the review queue itself, and PostgREST caps a select
-        // at 1000 rows without saying so — the cards past the cut-off simply
-        // weren't offered, and nothing anywhere reported a shorter session.
-        fetchAllRows<QueueProgress>(() =>
-          supabase.from("card_progress")
-            .select("pack_id, card_index, review_count, next_review")
-            .eq("user_id", userData.user.id), "id",
-        ),
-        // Last, and unlike the two above it this one cannot fail the load.
-        // A missing exam date costs a longer interval on cards that are in the
-        // queue either way; it does not make the queue wrong. `readExamDates`
-        // answers an empty Map rather than rejecting, which also keeps a
-        // dropped connection here from taking the whole `Promise.all` down.
-        readExamDates(supabase, userData.user.id),
-      ]);
+      // The reads started above when the stored session named this same
+      // student; started here, as they always were, when it named nobody or
+      // somebody else.
+      const { packsRes, progressRes, exams } = await reads(userData.user.id);
       if (!alive) return;
 
       setExamDates(exams);

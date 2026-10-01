@@ -266,7 +266,12 @@ function sessionReads(files: [string, string][]): { rel: string; effect: string 
     const bare = withoutComments(code);
     for (const eff of bare.matchAll(/useEffect\(\s*\(\s*\)\s*=>\s*\{/g)) {
       const effect = block(bare, eff.index + eff[0].length - 1);
-      if (/\bauth\.getUser\(\s*\)/.test(effect)) out.push({ rel, effect });
+      // Either spelling of the question. The dashboard and /review ask through
+      // `sharedGetUser` (lib/shared-user.ts) so a hard load sends one GET
+      // /auth/v1/user instead of two; it is the same round trip with the same
+      // two answers, and a scan keyed on the client's own method alone let
+      // both screens walk out of this rule the day they changed the spelling.
+      if (/\bauth\.getUser\(\s*\)|\bsharedGetUser\(\s*\w+\s*\)/.test(effect)) out.push({ rel, effect });
     }
   }
   return out;
@@ -274,9 +279,24 @@ function sessionReads(files: [string, string][]): { rel: string; effect: string 
 
 const READS = sessionReads(APP);
 
+/**
+ * One effect excused from the call rule, where the table above excuses files.
+ *
+ * The shell has two session reads and only one of them is a load. Its library
+ * read handles the outage and stays under every rule here. The other fills the
+ * tutor's reply meter before the sheet is opened, and a meter that could not be
+ * read draws nothing, which is what a paid plan looks like: the same case as
+ * /upload's usage meter, in a file that cannot be excused whole. It is named by
+ * the function it runs, so nothing else in that file inherits the excuse.
+ */
+const NOT_A_LOAD_EFFECT: Record<string, string> = {
+  "app/ai-tutor-chrome.tsx": "loadAllowance",
+};
+
 /** Reads whose load has somewhere else to go, and reads we've excused. */
 const onLoad = (r: { rel: string; effect: string }) =>
-  !NOT_A_LOAD[r.rel] && !navigatesAway(r.effect);
+  !NOT_A_LOAD[r.rel] && !navigatesAway(r.effect) &&
+  !(NOT_A_LOAD_EFFECT[r.rel] && r.effect.includes(`function ${NOT_A_LOAD_EFFECT[r.rel]}(`));
 
 /** Effects that treat "we couldn't ask" as an answer about who this is. */
 function deafReads(files: [string, string][]): string[] {
@@ -350,6 +370,16 @@ test("no screen spots the outage and finishes the load anyway", () => {
 test("the reads are still there to be checked", () => {
   assert.ok(READS.length >= GUARDS.length,
     `${READS.length} reads against ${GUARDS.length} guards — the call scan stopped matching`);
+});
+
+test("the one excused effect is still there to excuse", () => {
+  for (const [rel, fn] of Object.entries(NOT_A_LOAD_EFFECT)) {
+    const mine = READS.filter((r) => r.rel === rel);
+    assert.equal(mine.filter((r) => r.effect.includes(`function ${fn}(`)).length, 1,
+      `${rel}: no effect runs ${fn} and reads the session — take it off the list`);
+    assert.ok(mine.some((r) => !r.effect.includes(`function ${fn}(`)),
+      `${rel}: the excuse now covers every session read in the file`);
+  }
 });
 
 test("the guards are still there to be checked", () => {
