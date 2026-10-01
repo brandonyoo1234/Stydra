@@ -164,9 +164,12 @@ test("the sample's way to their own pack is the first thing under the buttons, p
   // to a pack of their own at all. Each summary: after the buttons' row, before
   // the return block, and gated on something having been rated — not on the
   // deck being finished.
-  for (const [name, rated, finished] of [
-    ["StudyMode", "deck.done > 0", "allDone"],
-    ["RecallMode", "answered > 0", "done"],
+  // `priced` is the price's own gate. On the study deck that is every card
+  // rated (`passDone`), which a second look still owed does not undo — see
+  // tests/summary-truth.test.ts.
+  for (const [name, rated, finished, priced] of [
+    ["StudyMode", "deck.done > 0", "allDone", "passDone"],
+    ["RecallMode", "answered > 0", "done", "done"],
   ] as const) {
     const body = fn(name);
     const at = body.indexOf("{shown.node}");
@@ -189,8 +192,8 @@ test("the sample's way to their own pack is the first thing under the buttons, p
     assert.ok(at < body.indexOf("{nextSteps}", row), `${name} draws the return block before the way to a pack`);
 
     // And the price keeps its own gate: never on a panel somebody paused.
-    const priced = guardsAt(body, body.indexOf("{offer}"))[0];
-    assert.match(priced, new RegExp(`^\\s*offer && ${finished} && `), `${name}'s price is drawn on a paused panel: ${priced}`);
+    const price = guardsAt(body, body.indexOf("{offer}"))[0];
+    assert.match(price, new RegExp(`^\\s*offer && ${priced} && `), `${name}'s price is drawn on a paused panel: ${price}`);
   }
   // The return block under it is the date and the way back, on the sample.
   const steps = tag(PAGE, PAGE.indexOf("<SessionNextSteps"));

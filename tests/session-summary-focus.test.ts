@@ -87,7 +87,7 @@ const SUMMARIES: Record<string, Summary[]> = {
     {
       flag: "showSummary",
       ref: "doneRef",
-      marker: '{allDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}',
+      marker: '{passDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}',
       why:
         "the study overlay's ratings unmount themselves writing this summary — and " +
         "since Exit draws the same panel mid-session, it is now reached on purpose too.",

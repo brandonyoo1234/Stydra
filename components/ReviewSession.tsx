@@ -24,7 +24,7 @@ import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, flipCard, onSecondLook, rateCard, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
+import { START, flipCard, onSecondLook, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 import { Icon, type IconName } from "@/components/Icon";
 
@@ -460,9 +460,13 @@ export function ReviewSession({
           <Icon name={completionIcon} aria-hidden size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
           <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{completionTitle}</h1>
           <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+            {/* `retired` — every rating but Forgot — not `session.easy`. The
+                middle button reads "Got it", so eight of those read "You
+                reviewed 8 cards and locked in 0". The tile below is the
+                "mastered" count and stays on Easy. */}
             {completionSubtitle
               ? completionSubtitle(session)
-              : t("review.completeSub", { rated: session.rated, easy: session.easy })}
+              : t("review.completeSub", { rated: session.rated, easy: retired(session) })}
           </p>
           {/* The streak sentence, drawn here rather than left inside the
               subtitle each page hands down. It used to be the tail of

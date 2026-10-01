@@ -603,6 +603,15 @@ function StudyMode({
   // screen — there is no card under it and no question the student has just
   // answered.
   const allDone = dealOver(deal, total);
+  // Every card rated once: the pass is over, whatever second looks are still
+  // owed. This is what the summary's words and the price follow, because it is
+  // what the student did — "6/6 rated" is in the header above them. `allDone`
+  // waits for the lap as well, so Exit on a second look drew "Paused" and "You
+  // rated 6 of 6" over a deck with nothing left to rate, and took the offer —
+  // the only price on a pack — away from somebody who had finished it.
+  // `allDone` still decides what it is about: whether there is a card under
+  // the summary to go back to.
+  const passDone = deck.left === 0;
 
   // Exit used to unmount the overlay and draw nothing on the way out.
   //
@@ -743,12 +752,12 @@ function StudyMode({
         {showSummary ? (
           /* ── Session summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
-            {!asking && <Icon name={allDone ? "burst" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />}
+            {!asking && <Icon name={passDone ? "burst" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />}
             <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
-              {allDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}
+              {passDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}
             </h2>
             <p className="mt-2 text-sm" style={{ color: S.prose }}>
-              {allDone ? t("pack.reviewedAll", { total }) : t("pack.ratedSoFar", { done: deck.done, total })}
+              {passDone ? t("pack.reviewedAll", { total }) : t("pack.ratedSoFar", { done: deck.done, total })}
             </p>
             <div className="rows mt-6 text-left" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
               <div className="flex items-baseline justify-between py-2.5">
@@ -764,11 +773,17 @@ function StudyMode({
                 <span className="mono tnum text-sm" style={{ color: "#F87171" }}>{tally.hard}</span>
               </div>
             </div>
-            {tally.hard + tally.medium > 0 ? (
+            {/* The misses, and only those. The middle button reads "Got it" —
+                a success — and this line counted it with Forgot, so ten cards
+                all answered "Got it" drew "Got it 10 / Forgot 0" directly over
+                "10 cards to focus on next": the whole deck handed back to a
+                student who had just recalled all of it, as the last word of
+                their first session. */}
+            {tally.hard > 0 ? (
               <p className="mt-5 text-sm" style={{ color: S.muted }}>
-                {t("pack.focusNext", { count: tally.hard + tally.medium })}
+                {t("pack.focusNext", { count: tally.hard })}
               </p>
-            ) : allDone ? (
+            ) : passDone ? (
               <p className="mt-5 text-sm font-medium" style={{ color: S.primary }}>{t("pack.perfectRun")}</p>
             ) : null}
             {/* "Perfect run" belongs to a finished deck. Ten easy cards out of
@@ -795,7 +810,13 @@ function StudyMode({
                 And the first button is "Keep studying", never "Study again":
                 nothing has ended, and it returns to the card they were on with
                 the session's ratings intact, which `restart` would throw
-                away.
+                away. That holds for a second look still owed too: the first
+                button goes back to it, and only a deal with nothing left
+                offers a new one.
+
+                The second button follows the pass instead. With every card
+                rated the student has finished the pack, and gets the finished
+                panel's Done.
 
                 The finished Done is `leave`, which steps off the Back guard.
                 The paused one is a link, and must not: it is already
@@ -811,7 +832,7 @@ function StudyMode({
                 <button onClick={() => setPaused(false)}
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
               )}
-              {allDone ? (
+              {passDone ? (
                 <button onClick={leave}
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
               ) : (
@@ -837,11 +858,12 @@ function StudyMode({
                 reader who wants another round should reach that before they
                 reach a price. Only after a session that rated something; a
                 deck nobody answered is not a session to sell off the back of. */}
-            {/* `allDone`, not `showSummary`: a price in front of somebody who
+            {/* `passDone`, not `showSummary`: a price in front of somebody who
                 just quit ten cards in reads as the app noticing they stopped
                 and asking for money. The return date is welcome there; the
-                offer is not. */}
-            {offer && allDone && deck.done > 0 && (
+                offer is not. And not `allDone`: skipping the second look of a
+                card already rated is not quitting the pack. */}
+            {offer && passDone && deck.done > 0 && (
               <div className="mt-8 text-left">{offer}</div>
             )}
           </div>

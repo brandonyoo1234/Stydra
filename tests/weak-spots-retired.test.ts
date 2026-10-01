@@ -128,9 +128,11 @@ test("the weak-spots summary is handed what left its list, not what was mastered
     /completionSubtitle=\{\(s\) => t\("weakSpots\.crushedSub", \{ rated: s\.rated, retired: retired\(s\) \}\)\}/,
     "the mistake journal is reporting some other number as retired",
   );
-  // The daily review has no journal to retire from, so `easy` is the right
-  // counter there and this must not be a blanket rename.
-  assert.match(src("app/review/page.tsx"), /easy: s\.easy/);
+  // The daily review has no journal to retire from, but its sentence — "locked
+  // in" — is about the same thing: every rating but Forgot. It used to pass
+  // `easy: s.easy` here, and eight "Got it" read "locked in 0"; now it leaves
+  // the sentence to the component. See tests/summary-truth.test.ts.
+  assert.doesNotMatch(src("app/review/page.tsx"), /easy: s\.easy/);
   // And the component hands over the whole session rather than picking numbers
   // out of it. Picking is what the signature used to do — `(rated, easy)` could
   // only offer this screen the one counter that wasn't the answer.

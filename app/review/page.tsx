@@ -257,7 +257,6 @@ export default function ReviewPage() {
           title={t("review.dailyReview")}
           completionIcon="check"
           completionTitle={t("review.complete")}
-          completionSubtitle={(s) => t("review.completeSub", { rated: s.rated, easy: s.easy })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}
           queueIncomplete={loadFailed}

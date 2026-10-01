@@ -652,7 +652,7 @@ test("the question is one row under its label, and costs the summary no more tha
   // two summaries that draw it.
   const gives: number[] = [];
   for (const [name, rated, icon] of [
-    ["StudyMode", "deck", '<Icon name={allDone ? "burst"'],
+    ["StudyMode", "deck", '<Icon name={passDone ? "burst"'],
     ["RecallMode", "answered", '<Icon name={done ? "brain"'],
   ] as const) {
     const body = summaryOf(name);
