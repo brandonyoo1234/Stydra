@@ -324,7 +324,7 @@ test("the language the advert asked for reaches the profile row", () => {
   // the picker. So an account made from a Sinhala advert was written down as
   // English and every email after it went out in English.
   const auth = withoutComments(src("app/auth/page.tsx"));
-  assert.match(auth, /language: locale/,
+  assert.match(auth, /\{ language: wanted \}/,
     "sign-up metadata carries it, which is what survives a browser hop");
   const onboarding = withoutComments(src("app/onboarding/page.tsx"));
   assert.match(onboarding, /\{ username: name, language: signupLanguage\(/,

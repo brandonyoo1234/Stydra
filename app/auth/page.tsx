@@ -194,7 +194,7 @@ function AuthQuery({ onRead }: { onRead: (query: string) => void }) {
 }
 
 function AuthForm() {
-  const { locale, ready, t } = useI18n();
+  const { locale, wanted, t } = useI18n();
   /**
    * The signup hop was the one screen in the funnel that reported nothing.
    *
@@ -530,7 +530,7 @@ function AuthForm() {
     try {
       const supabase = await loadSupabase();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
-        redirectTo: withReadersLanguage(`${window.location.origin}/reset-password`, locale, ready),
+        redirectTo: withReadersLanguage(`${window.location.origin}/reset-password`, wanted),
       });
       if (resetError) throw resetError;
       setMessage(t("auth.resetSent"));
@@ -600,7 +600,7 @@ function AuthForm() {
         // pack they came for sat unclaimed in localStorage until it expired.
         // The one place in the funnel where we had already spent the tokens.
         options: {
-          emailRedirectTo: withReadersLanguage(`${window.location.origin}${signupDestination(redirect)}`, locale, ready),
+          emailRedirectTo: withReadersLanguage(`${window.location.origin}${signupDestination(redirect)}`, wanted),
           // The advert that brought them, carried in Supabase user metadata.
           // This is the one store that survives the hop this funnel has in the
           // middle of it: the confirmation email can be opened on a different
@@ -617,7 +617,14 @@ function AuthForm() {
           // decide what language to write to a student in. So an account made
           // from a Sinhala advert got its retention mail in English. Onboarding
           // writes it to the profile in the same call as the username.
-          data: { ...attributionFields(firstTouch()), language: locale },
+          //
+          // `wanted`, not `locale`: the language this reader asked for, which
+          // is not the one on screen when its dictionary has failed or has not
+          // landed yet (autofill and a thumb beat a 190 kB chunk on slow data).
+          // `locale` is English in both, and English in this field is read by
+          // onboarding as an answer. No field at all while nothing is known —
+          // onboarding then falls back to the device, as it does for Google.
+          data: { ...attributionFields(firstTouch()), ...(wanted ? { language: wanted } : {}) },
         },
       });
       if (signUpError) throw signUpError;

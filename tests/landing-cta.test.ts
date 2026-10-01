@@ -327,7 +327,7 @@ test("both signup paths and the Google button use it", () => {
   );
   // Wrapped in withReadersLanguage since the link can be opened on a device
   // that has never seen this reader — tests/language-unset.test.ts owns that.
-  assert.match(auth, /emailRedirectTo: withReadersLanguage\(`\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`, locale, ready\)/);
+  assert.match(auth, /emailRedirectTo: withReadersLanguage\(`\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`, wanted\)/);
   assert.match(auth, /redirectTo: `\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`/);
   assert.match(auth, /router\.push\(signupDestination\(redirect\)\);/);
   // Sign-IN is untouched: someone who already has a username has no business

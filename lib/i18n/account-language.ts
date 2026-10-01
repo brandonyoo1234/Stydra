@@ -25,19 +25,23 @@
 import { isLocale, urlWithLangParam, type Locale } from "./config";
 
 /**
- * `href` with `?lang=` set to the language the reader is looking at — or
- * untouched while that is not known yet.
+ * `href` with `?lang=` set to the language the reader asked for — or untouched
+ * when nobody has said.
  *
- * `ready` is the provider's: until the first dictionary has loaded, `locale`
- * is the English placeholder whatever the reader is actually reading, and the
- * /auth form can be submitted in that window (the early-submit replay in
- * lib/auth-prepaint.ts exists for exactly that). Stamping `lang=en` onto a
- * Sinhala reader's confirmation link would be worse than no parameter: it wins
- * over everything on the far side and is written into that browser's storage.
- * A bare link is only as wrong as it was before this existed.
+ * `wanted` is the provider's (app/language-provider.tsx), and it is not
+ * `locale`. `locale` is what the page may claim to be showing: the English
+ * placeholder until the first dictionary lands, and English for good when a
+ * Sinhala reader's chunk fails. This used to take that, gated on `ready`, and
+ * `ready` goes true on a failed chunk as readily as on a loaded one — so the
+ * link went out as `lang=en`, which wins over everything on the far side and
+ * is written into that browser's storage over the `si` it held.
+ *
+ * Null is before the provider has looked, or a browser that names no
+ * language. A bare link is then the honest one: the far side falls back to its
+ * own storage and its own browser, which is all it had before this existed.
  */
-export function withReadersLanguage(href: string, locale: Locale, ready: boolean): string {
-  return ready ? urlWithLangParam(href, locale) : href;
+export function withReadersLanguage(href: string, wanted: Locale | null): string {
+  return wanted ? urlWithLangParam(href, wanted) : href;
 }
 
 /**

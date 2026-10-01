@@ -206,25 +206,27 @@ test("the provider asks the signup, and keeps this device's storage apart from i
     "the next load on this device paints the phone's language again before the sync turns it");
 });
 
-test("the emailed links say the language the form was read in", () => {
+test("the emailed links say the language the reader asked for", () => {
   // Both links Supabase sends open a fresh page, often in another browser.
   const reset = /resetPasswordForEmail\([^,]+,\s*\{\s*redirectTo:\s*([^\n]*)\n/.exec(AUTH);
   assert.ok(reset, "the reset call moved");
-  assert.match(reset[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\/reset-password`, locale, ready\),$/,
+  assert.match(reset[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\/reset-password`, wanted\),$/,
     "the password-reset link carries no language");
   const confirm = /emailRedirectTo:\s*([^\n]*)\n/.exec(AUTH);
   assert.ok(confirm, "the signup call no longer sets emailRedirectTo");
-  assert.match(confirm[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`, locale, ready\),$/,
+  assert.match(confirm[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\$\{signupDestination\(redirect\)\}`, wanted\),$/,
     "the confirmation link carries no language");
-  assert.match(AUTH, /function AuthForm\(\) \{\s*const \{ locale, ready, t \} = useI18n\(\);/,
-    "the form reads `ready` from somewhere other than the provider");
+  assert.match(AUTH, /function AuthForm\(\) \{\s*const \{ locale, wanted, t \} = useI18n\(\);/,
+    "the form reads `wanted` from somewhere other than the provider");
 });
 
-test("a link gets the reader's language only once the page knows it", () => {
-  assert.equal(withReadersLanguage("https://stydra.xyz/onboarding", "si", true), "https://stydra.xyz/onboarding?lang=si");
-  assert.equal(withReadersLanguage("https://stydra.xyz/claim?x=1", "ko", true), "https://stydra.xyz/claim?x=1&lang=ko");
-  assert.equal(withReadersLanguage("https://stydra.xyz/reset-password?lang=en", "si", true), "https://stydra.xyz/reset-password?lang=si");
-  // Before the first dictionary loads, `locale` is the English placeholder.
-  // `lang=en` would outrank everything on the far side; bare is today's link.
-  assert.equal(withReadersLanguage("https://stydra.xyz/onboarding", "en", false), "https://stydra.xyz/onboarding");
+test("a link gets the reader's language only once somebody has said what it is", () => {
+  assert.equal(withReadersLanguage("https://stydra.xyz/onboarding", "si"), "https://stydra.xyz/onboarding?lang=si");
+  assert.equal(withReadersLanguage("https://stydra.xyz/claim?x=1", "ko"), "https://stydra.xyz/claim?x=1&lang=ko");
+  assert.equal(withReadersLanguage("https://stydra.xyz/reset-password?lang=en", "si"), "https://stydra.xyz/reset-password?lang=si");
+  // Before the provider has looked there is nothing asked for. `lang=en`
+  // would outrank everything on the far side; a bare link asks it to decide.
+  // The cases that tell `wanted` from the language on screen are run in
+  // tests/signup-lang-wanted.test.ts.
+  assert.equal(withReadersLanguage("https://stydra.xyz/onboarding", null), "https://stydra.xyz/onboarding");
 });

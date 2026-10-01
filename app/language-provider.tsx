@@ -23,6 +23,27 @@ import { followLinkLanguage } from "@/lib/i18n/follow-link";
 
 type I18nCtx = {
   locale: Locale;
+  /**
+   * The language this reader asked for, which is not always the one on screen.
+   *
+   * `locale` is a claim about the words in memory, so it only moves once a
+   * dictionary has arrived: a Sinhala reader whose chunk 404s is shown English
+   * and `locale` says `en`, which is the truth about the page. It is not the
+   * truth about the reader, and anything that writes a language down for later
+   * — the link in a confirmation email, the metadata on a new account — has to
+   * record this instead. /auth used `locale`, so one failed chunk on a slow
+   * phone stamped `?lang=en` on the link (which then overwrote the stored `si`
+   * on the device that opened it) and filed the account as English, the column
+   * every reminder mail is written from.
+   *
+   * It is the `?lang=` on the address, else this device's stored choice, else
+   * the browser's language; then whatever the menu or the account's own row
+   * said afterwards. Known before the first dictionary is fetched, so a form
+   * submitted in that window records the right one. `null` means nobody has
+   * said: before the provider's effect has run, or in a browser that names no
+   * language. A reader of it must send nothing then, never English.
+   */
+  wanted: Locale | null;
   setLocale: (l: Locale) => void;
   /** Translate a dot-path key, e.g. t("landing.hero.subtitle") */
   t: (key: string, vars?: Record<string, string | number>) => string;
@@ -31,6 +52,7 @@ type I18nCtx = {
 
 const LanguageContext = createContext<I18nCtx>({
   locale: DEFAULT_LOCALE,
+  wanted: null,
   setLocale: () => {},
   t: (key) => key,
   ready: false,
@@ -50,6 +72,8 @@ const LinkLanguageContext = createContext<(asked: Locale) => void>(() => {});
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
   const [ready, setReady] = useState(false);
+  // See `wanted` on the context's type.
+  const [wanted, setWanted] = useState<Locale | null>(null);
   /**
    * The reader has opened the picker and chosen, so nothing below may choose
    * for them again.
@@ -106,12 +130,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // turns out to be empty, a stored choice is this person's word and the
     // browser's language is only the phone's. See languageForEmptyProfile.
     let stored: Locale | null = null;
+    // Whether `chosen` rests on anything. It starts as English because a page
+    // has to be drawn in something, and that default is not a wish.
+    let said = false;
     // A link that names a language wins over both. The order here has to match
     // the pre-hydration script in lib/i18n/pre-hydration.ts exactly: where they
     // disagree, the page paints in one language and hydrates into another.
     const asked = typeof window !== "undefined" ? localeFromSearch(window.location.search) : null;
     if (asked) {
       chosen = asked;
+      said = true;
       // So the choice survives the first click off the landing page.
       try {
         localStorage.setItem(STORAGE_KEY, asked);
@@ -122,12 +150,17 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         if (isLocale(saved)) {
           chosen = saved;
           stored = saved;
+          said = true;
         } else if (typeof navigator !== "undefined") {
           chosen = detectLocale(navigator.language);
+          said = true;
         }
       } catch {
         // localStorage blocked (incognito) — fall back to detection
-        if (typeof navigator !== "undefined") chosen = detectLocale(navigator.language);
+        if (typeof navigator !== "undefined") {
+          chosen = detectLocale(navigator.language);
+          said = true;
+        }
       }
     }
     // Read now, before the first await: the address is the evidence, and the
@@ -136,6 +169,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const finishingSignIn = addressCarriesSignIn();
 
     (async () => {
+      // Before the first await, so it is true while the chunk is on its way
+      // and stays true if the chunk never comes: `got` below is what loaded,
+      // this is what was asked for. Inside the function rather than above it
+      // only so the effect's own body sets no state.
+      if (said) setWanted(chosen);
       // `adoptLocale` rather than `loadDictionary`, here and at both sites
       // below: a chunk that 404s resolves like one that arrived, so awaiting it
       // and then using `chosen` is a page announcing a language it does not
@@ -215,6 +253,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
             // Asked again on this side of the chunk, as the adopt below does.
             if (cancelled || picked.current || followed.current) return;
             setLocaleState(gotRemote);
+            setWanted(answer);
             try {
               localStorage.setItem(STORAGE_KEY, answer);
             } catch {}
@@ -229,6 +268,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           // it just as easily as before it.
           if (cancelled || picked.current || followed.current) return;
           setLocaleState(gotRemote);
+          setWanted(remote);
           // The preference is stored whether or not its chunk arrived. What was
           // saved on another device is still what this reader asked for, and
           // the next load retries it; only the claim waits for the words.
@@ -251,6 +291,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // profile sync reads, and the whole point is that it is set by the time
     // that sync resumes. See `picked`.
     picked.current = true;
+    // And what a link or a signup sent from this page records, from now: the
+    // pick is the reader's word whether or not its dictionary arrives.
+    setWanted(l);
 
     // Persist the choice straight away — it must survive even if the user
     // navigates away before the dictionary chunk finishes downloading.
@@ -308,6 +351,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       },
       latest: () => followed.current,
       store: (l) => {
+        // A locale landing's signup button is such a link, and /auth is where
+        // it leads: the language it names is the one the signup records.
+        setWanted(l);
         try {
           localStorage.setItem(STORAGE_KEY, l);
         } catch {}
@@ -323,7 +369,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <LanguageContext.Provider value={{ locale, setLocale, t, ready }}>
+    <LanguageContext.Provider value={{ locale, wanted, setLocale, t, ready }}>
       <LinkLanguageContext.Provider value={followLink}>
         <HtmlLanguage />
       </LinkLanguageContext.Provider>

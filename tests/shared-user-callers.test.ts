@@ -167,12 +167,12 @@ const TUTOR_BODY = (() => {
 
 const MOUNT_NAMES = [
   "localeFromSearch", "localStorage", "STORAGE_KEY", "isLocale", "navigator", "detectLocale",
-  "addressCarriesSignIn", "adoptLocale", "setLocaleState", "setReady", "picked", "authHint",
+  "addressCarriesSignIn", "adoptLocale", "setLocaleState", "setReady", "setWanted", "picked", "authHint",
   "loadSupabase", "sharedGetUser", "readProfile", "saveProfile", "DEFAULT_LOCALE", "window",
   "languageForEmptyProfile", "followed",
 ];
 const PICK_NAMES = [
-  "picked", "localStorage", "STORAGE_KEY", "urlWithoutLangParam", "window", "setLocaleState",
+  "picked", "localStorage", "STORAGE_KEY", "urlWithoutLangParam", "window", "setLocaleState", "setWanted",
   "adoptLocale", "loadSupabase", "sharedGetUser", "saveProfile",
 ];
 const TUTOR_NAMES = [
@@ -211,6 +211,7 @@ function provider(client: unknown, { hint = "in", search = "", stored = "en", pr
     adoptLocale: async (l: string) => l,
     setLocaleState: (l: string) => { p.locales.push(l); },
     setReady: () => {},
+    setWanted: () => {},
     picked: { current: false },
     followed: p.followed,
     authHint: () => hint,
