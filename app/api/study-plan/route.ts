@@ -87,6 +87,12 @@ export async function POST(req: Request) {
 
   const langNote = languageInstruction(language);
 
+  // The buckets below are named as the three rating buttons are — Forgot, Got
+  // it, Easy — and glossed by what happened to the card. The field names on the
+  // wire are older than those buttons and stay; "Hard" and "Medium" in the
+  // prompt had the plan talking about "your Medium cards" to a student who
+  // pressed "Got it". See tests/study-plan-labels.test.ts.
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return aiNotConfigured("study-plan");
 
@@ -120,9 +126,9 @@ End with a short motivational note (1 sentence).${langNote ? `\n\n${langNote}` :
 Exam date: ${examDay || "unspecified"} (${daysLeft} days away)
 Total flashcards: ${totalCards}
 Progress breakdown:
-- Hard (need work): ${hardCount} cards
-- Medium (getting there): ${mediumCount} cards
-- Easy (know well): ${easyCount} cards
+- Forgot (missed, due again tomorrow): ${hardCount} cards
+- Got it (recalled, still climbing): ${mediumCount} cards
+- Easy (recalled easily): ${easyCount} cards
 - Not yet studied: ${unstudied} cards
 
 The cards to plan around, most in need of work first:
@@ -131,7 +137,7 @@ ${cards
   .map((f, i) => `${i + 1}. ${f.question}`)
   .join("\n")}
 
-Write a ${planDays}-day study plan. Prioritise the ${hardCount} hard cards and ${unstudied} unstudied cards.
+Write a ${planDays}-day study plan. Prioritise the ${hardCount} forgotten cards and ${unstudied} unstudied cards.
 Be specific about which types of cards to focus on each day and how long to study.`,
           },
         ],
