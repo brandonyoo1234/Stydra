@@ -495,6 +495,32 @@ test("a short note is not mistaken for a subject", () => {
   }
 });
 
+// A link pasted into the notes box is one line and one "word" under the floor,
+// so it passed every rule above and was offered as "a pack on
+// “https://www.youtube.com/watch?v=…”": one tap spent a pack (on /try, the
+// visitor's only one) on a URL the model cannot open. A link is what /upload's
+// YouTube tab is for, and "add N more characters" is the right answer to it.
+test("a pasted link is never offered as a topic", () => {
+  for (const link of [
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/view?usp=sharing",
+    "http://example.com",
+    "HTTPS://YOUTU.BE/dQw4w9WgXcQ",
+    "  https://youtu.be/dQw4w9WgXcQ  ",
+    "youtu.be/dQw4w9WgXcQ",
+    "drive.google.com/file/d/1AbC/view",
+    "www.khanacademy.org",
+    "watch this https://youtu.be/dQw4w9WgXcQ",
+    "lecture 3 (www.example.edu)",
+  ]) {
+    assert.equal(looksLikeTopic(link), false, `the link "${link}" was offered as a topic`);
+  }
+  // And the rule is about links, not about dots or slashes in a subject.
+  for (const subject of ["TCP/IP networking", "pH 7.4 buffers", "A.I. ethics", "U.S. history", "AS/A level biology", "St. Augustine"]) {
+    assert.equal(looksLikeTopic(subject), true, `"${subject}" is a subject, and was refused as a link`);
+  }
+});
+
 test("a paste far over the ceiling can be cut to one that generates, on a break", () => {
   const para = (i: number) =>
     `Lecture ${i}. The cell membrane controls what enters and leaves the cell, and transport proteins move ions against a gradient. ` +
@@ -549,4 +575,28 @@ test("both screens offer the topic path through looksLikeTopic, beside the too-s
     /topicOffer !== null && error\.text === topicOffer\.under && !topicOpen/,
     "/try's offer is drawn under a notice it was not made for",
   );
+});
+
+// Both offers quote what the student typed, and a button is as wide as its
+// longest unbreakable run: body's `overflow-wrap: break-word` does not shorten
+// that, so an 86-character token took /upload 567px wide at 320 and /try 502.
+// `overflow-wrap: anywhere` (Tailwind's `wrap-anywhere`) is the one that does.
+test("both topic offers can wrap whatever they quote, on a phone", () => {
+  const classOf = (file: string, key: string): string => {
+    const page = withoutComments(src(file));
+    const at = page.indexOf(key);
+    assert.ok(at > 0, `${file} no longer renders ${key}`);
+    const open = page.lastIndexOf("<button", at);
+    const cls = /className="([^"]*)"/.exec(page.slice(open, at));
+    assert.ok(cls, `${file}'s offer button has no className`);
+    return cls[1].split(/\s+/).join(" ");
+  };
+  for (const [file, key] of [
+    [PAGE, 't("upload.makeTopicInstead"'],
+    ["app/try/page.tsx", 't("growth.try.makeTopicInstead"'],
+  ] as const) {
+    const cls = classOf(file, key);
+    assert.match(` ${cls} `, / wrap-anywhere /, `${file}'s offer cannot wrap a long token and pushes the page sideways`);
+    assert.match(` ${cls} `, / max-w-full /, `${file}'s offer can grow past its column`);
+  }
 });

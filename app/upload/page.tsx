@@ -2240,7 +2240,11 @@ function UploadForm() {
                     so the one press that does is offered under the sentence,
                     with their words in it. Their text stays in this box, for
                     "I have something to paste after all" to give back. See
-                    `looksLikeTopic` in lib/notes-limits.ts. */}
+                    `looksLikeTopic` in lib/notes-limits.ts.
+                    `wrap-anywhere` because the quote is whatever they typed:
+                    a button sizes itself to its longest unbreakable run, and
+                    body's `break-word` does not shorten that, so one long
+                    compound or code took the page 543px wide at 320. */}
                 {hint?.kind === "short" && looksLikeTopic(notes) && (
                   <button type="button" disabled={streaming}
                     onClick={() => {
@@ -2249,7 +2253,7 @@ function UploadForm() {
                       setTopicOpen(true);
                       clearForNewInput();
                     }}
-                    className="tap relative mt-2 block text-left text-sm underline underline-offset-4 disabled:opacity-60"
+                    className="tap relative mt-2 block max-w-full text-left text-sm underline underline-offset-4 wrap-anywhere disabled:opacity-60"
                     style={{ color: S.primary }}>
                     {t("upload.makeTopicInstead", { topic: notes.trim() })}
                   </button>

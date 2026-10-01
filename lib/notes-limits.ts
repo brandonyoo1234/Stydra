@@ -267,6 +267,24 @@ function wordCount(text: string): number {
 }
 
 /**
+ * A web address anywhere in the text: a scheme ("https://", "http://"), a
+ * bare "www.", or a host with a path after it ("youtu.be/dQw4w9WgXcQ",
+ * "drive.google.com/file/d/…").
+ *
+ * A pasted link is one line of one "word" under the notes floor, so without
+ * this it passes every other test in `looksLikeTopic` — and the offer it gets
+ * is a pack on the URL string. The model cannot open a link; the student
+ * spends a pack (on /try, their only one) on cards about a string of letters.
+ * Links have their own way in on /upload (the YouTube tab), and the
+ * "add N more characters" line is the right answer to one in the notes box.
+ *
+ * Errs towards calling things links: "Node.js/Express" is refused too. That
+ * costs the student nothing but the shortcut — the topic field is a tap away
+ * and takes it — where the other mistake costs a pack.
+ */
+const LINK = /[a-z][a-z\d+.-]*:\/\/|(?:^|[\s(<"'])www\.\S|(?:^|[\s(<"'])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.[a-z]{2,}\/\S/iu;
+
+/**
  * Whether what is in the notes box is the name of a subject, typed into the
  * wrong box.
  *
@@ -285,12 +303,14 @@ function wordCount(text: string): number {
  *  - under the notes floor — over it, Generate already takes the press and
  *    the text is notes by the screen's own rule;
  *  - at most TOPIC_MAX_WORDS words — a sentence under the floor is a short
- *    note, not a subject.
+ *    note, not a subject;
+ *  - no link in it — see `LINK`.
  */
 export function looksLikeTopic(text: string): boolean {
   const typed = text.trim();
   if (!typed || /[\r\n]/.test(typed)) return false;
   if (!topicFits(typed)) return false;
+  if (LINK.test(typed)) return false;
   if (materialChars(typed) >= NOTES_MIN_CHARS) return false;
   return wordCount(typed) <= TOPIC_MAX_WORDS;
 }

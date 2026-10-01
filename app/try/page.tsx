@@ -2540,6 +2540,10 @@ export default function TryPage() {
             }}
           >
             <p>{error.text}</p>
+            {/* `wrap-anywhere`: the quote is what the visitor typed, and a
+                flex button is as wide as its longest unbreakable run — body's
+                `break-word` does not shorten that, so one long token took the
+                page 502px wide at 320. */}
             {topicOffer !== null && error.text === topicOffer.under && !topicOpen && (
               <button
                 type="button"
@@ -2550,7 +2554,7 @@ export default function TryPage() {
                   setError(noticeSurvivingEdit);
                 }}
                 disabled={streaming}
-                className="mt-2 flex min-h-11 items-center text-left text-sm font-semibold underline underline-offset-4 disabled:opacity-60 disabled:cursor-not-allowed"
+                className="mt-2 flex min-h-11 max-w-full items-center text-left text-sm font-semibold underline underline-offset-4 wrap-anywhere disabled:opacity-60 disabled:cursor-not-allowed"
                 style={{ color: S.primary }}
               >
                 {t("growth.try.makeTopicInstead", { topic: topicOffer.topic })}
