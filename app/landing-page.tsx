@@ -3,10 +3,18 @@
 import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { addressCarriesSignIn, authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
+import {
+  STANDALONE_SIGNED_OUT_HOLD_CSS,
+  isStandalone,
+  launchesToSignIn,
+  standaloneOnServer,
+  subscribeStandalone,
+} from "@/lib/standalone";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import LoadFailed from "@/components/LoadFailed";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -475,6 +483,12 @@ export default function Home() {
    * `false` is exactly the defect: see `readSession`.
    */
   const [outage, setOutage] = useState(false);
+  const router = useRouter();
+  // Opened from the home-screen icon rather than in a tab — see lib/standalone.
+  // Read through the store so the server and the first client render agree
+  // ("tab"), and the installed app's answer arrives as a re-render rather than
+  // as a hydration mismatch.
+  const standalone = useSyncExternalStore(subscribeStandalone, isStandalone, standaloneOnServer);
   const scrolled = useScrolled();
   // The denominator for everything downstream, and only for the visitors it is
   // a denominator of: `loggedIn === false` is this page rendering as the
@@ -485,6 +499,20 @@ export default function Home() {
   // First-party only. `page_view` has no Meta name; the pixel reports its own
   // PageView from the head script, on its own list of routes.
   useFunnelOnce("page_view", loggedIn === false, { locale });
+
+  // The installed app, and nobody signed in: go to sign-in. The manifest opens
+  // the icon at this address, and an iPhone's home-screen app starts with empty
+  // storage, so the first launch after Add to Home Screen always arrives here
+  // signed out — a student who has an account, looking at "Start free".
+  //
+  // Declared after the page view above on purpose. Effects run in source order,
+  // and that event reads the launch tag off the address this replaces.
+  //
+  // `replace`, so Back from the sign-in page leaves the app rather than
+  // returning to a page whose only act is to send them forward again.
+  useEffect(() => {
+    if (launchesToSignIn(loggedIn, standalone)) router.replace(loginPath());
+  }, [loggedIn, standalone, router]);
 
   /**
    * Is anyone signed in — and if we can't find out, say so rather than guess.
@@ -646,6 +674,16 @@ export default function Home() {
     return <SignedInHome userId={user.id} userEmail={user.email} accountCreated={user.createdAt} />;
   }
 
+  // The installed app never draws the marketing page: by here it is either
+  // still asking who is signed in, or has found nobody and is on its way to
+  // /auth (the effect above). An empty frame in the page's own colour is what
+  // the stylesheet already leaves a signed-in student looking at while their
+  // session loads, and what the rule below left this one looking at before
+  // hydration — so nothing changes on screen when React takes over.
+  if (standalone) {
+    return <div className="min-h-screen" style={{ background: S.bg }} aria-busy="true" />;
+  }
+
   // data-anon-home is what globals.css hides while the auth hint says a
   // returning user is signed in. It stays in the HTML either way, which is the
   // whole point: crawlers read the DOM, not the stylesheet.
@@ -655,6 +693,13 @@ export default function Home() {
       className="min-h-screen font-sans overflow-x-clip"
       style={{ background: S.bg, color: S.text, "--font-mono": SYSTEM_MONO } as CSSProperties}
     >
+      {/* Before React is awake, the stylesheet is the only thing that can keep
+          this page unpainted in the installed app — see the constant. `href`
+          and `precedence` have React lift it into <head>, so the markup of
+          this <div> is what it was. */}
+      <style href="standalone-signed-out-hold" precedence="default">
+        {STANDALONE_SIGNED_OUT_HOLD_CSS}
+      </style>
       <nav
         className="sticky top-0 z-50 safe-top"
         style={{
