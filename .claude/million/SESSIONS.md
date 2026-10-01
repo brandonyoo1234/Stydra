@@ -9091,3 +9091,296 @@ discount code like every other checkout link.
 9. **Android for Sinhala:** measure on a real Android font set first.
 10. Carried from Session 42 (d)6: **en.ts in the shared chunk**; the
     finish-line scroll with an untouched reader; the one-idea rule.
+
+## Session 46 — w36, fifteen fixes from the debt and funnel lenses: an AI call that may have been billed stays on the meter (generate, photos, scanned PDFs), a session summary that says what happened, Forgot / Got it / Easy in the study plan, flashcards from a solved problem, a way out of Instagram on Live Notes, a Podcast Recap kept across a reload, the confirmation link in the language asked for, a splash counted from navigation, the dashboard's reads leaving with its session check, a centred label in a 44 px flex button and a 7 KB splash logo, no library download for an unopened tutor, a one-row install bar, an invitation in the reader's language at first paint, and an Office extractor that runs in linear time
+
+Gate at `cd38e0b`: tsc 0 · eslint silent · **6982 pass / 0 fail / 0
+skipped** (Session 45: 6792; +190), run as `STYDRA_GATE=1 npm test` after
+the build, and again on the clean rebuild before the push · build **87/87**
+(unchanged, AGENTS.md untouched). 19 commits landed, cherry-picked oldest
+first onto `465f3c5`; nothing held back; origin did not move during the
+wave (fetched before the gate and before the push; a plain fast-forward
+push). The one conflict was HANDOFF-CONVERSION.md's key-count line
+(solve-to-pack 1,599 against podcast-store 1,600); en.ts is now **1,601**
+keys (Session 45: 1,598). tsc and the 31 item test files (424 pass / 0
+fail) were run on the merged tree once, not after each pick.
+- `generate-void` b97355c · `vision-void` 815d316 · `summary-truth` 4aaa6a3 ·
+  `study-plan-labels` e6a6828 · `solve-to-pack` 7220762 ·
+  `notes-webview-exit` 5153ec6 · `podcast-store` 28bd956, 1e1b5df (review
+  fix, tests only) · `signup-lang-wanted` d2eb466 · `splash-timer` d768405,
+  1d13ecb (review fix) · `dashboard-parallel-reads` 98801ad ·
+  `touch-css-logo` 6c48091 · `tutor-lazy-library` ed5e25d, b418efb (review
+  fix) · `install-banner` ac8c9b8, 5d5d286 (review fix) ·
+  `invite-locale-join` 5f557a0 · `office-text-linear` cd38e0b.
+- All fifteen were reviewed. Four came back fix-then-ship and were fixed
+  (podcast-store, splash-timer, tutor-lazy-library, install-banner); the
+  fixes themselves had no second reader.
+- `app/api/generate/route.ts` changed (+12/−2, the void fork only);
+  `app/api/try` photo handling changed with vision-void. Neither route was
+  called through a server by the integrator.
+
+**Deploy.** `465f3c5..cd38e0b` pushed ~19:31 UTC on 2026-10-01.
+`dpl_79k26udXtWjcPjBMYdRrDVdq2F3K` (stydra-qugnoy7tb), created 19:31:50 UTC,
+Ready on the first build (~2 min), aliased to stydra.xyz. By curl only:
+`/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard` all 200; `/upgrade` shows 149.99 (1 match);
+`/logo-224.webp` 200, so the new asset is live. `npm run indexnow` ran
+**once**; its output was piped through `tail -2`, so only the end of the URL
+list was kept and the status line was not read — not re-run. /api/generate
+and /api/try were never called on production; no browser touched production.
+
+**Every before/after read of w36 starts from about 19:34 UTC on 2026-10-01.**
+Evidence is under `scratchpad/w36/{<item>,integrate}/` in session
+99b44381-3efb-4d36-84ea-895e82825df3.
+
+### (a) What shipped, before → after
+
+Before = the implementer's local build of main; after = the branch on the
+same harness; "merged" = the integrator's local production build of the
+merged tree on :3797 (fake Supabase :3798, CDP :9797, kill switch before
+Chrome, 0 requests to /api/generate or /api/try in any run, 0 non-local
+requests, 0 hydration warnings in any run).
+
+1. **A generation that may have been written stays on the meter**
+   (b97355c). A provider timeout or a caller hang-up, stream or not: 504
+   and the `api_usage` row deleted (refunded) → 504 and the row kept as
+   `generate:void`; a provider 500, 401 or 529-twice still refunds; a 200
+   is untouched. 13 route tests on a stubbed fetch, no browser, no live
+   call.
+2. **The same for photos and scanned PDFs** (815d316). extract-image and
+   try/photo on a timeout or a 2xx that is not JSON: row deleted → kept
+   (`extract:void`; the anonymous try row kept). And a scanned PDF: the
+   buffer was detached after the text read, so every text-free PDF
+   answered 500 → it now reaches the vision read, metered on `extract`.
+   Route tests and a dev-server harness with the provider stubbed.
+3. **A summary that says what happened** (4aaa6a3). Six Got it read "6
+   cards to focus on next"; an Exit on the second look read "Paused"; and
+   /review said "locked in 0" → "Perfect run — you knew every card.", the
+   real Forgot count, "Session complete" with Keep studying / Done, and
+   "locked in 6". `card_progress` writes unchanged. Merged: six Got it on
+   /pack/42 → "Got it 6 … Perfect run — you knew every card.", 6 writes.
+4. **The study plan uses the button names** (e6a6828). The prompt said
+   "Hard (need work)" / "Medium (getting there)" → "Forgot", "Got it",
+   "Easy", counts on the right lines. 5 tests on the captured prompt.
+5. **Flashcards from a solved problem** (7220762). /solve ended on "Try
+   another" → a filled "Make flashcards on Calculus" above it, which opens
+   /upload?draft=topic with the topic and sends one generate. Merged:
+   the button at 342 px wide on a restored answer, scrollWidth 390.
+6. **A way out of Instagram on Live Notes** (5153ec6). In a webview with
+   no speech recogniser the page was a red box and a dead Start button →
+   the signed-in handoff strip above it (Open in Chrome or Safari, Copy
+   link), `next=/notes`. Merged: Instagram Android, recogniser removed →
+   "Open in Chrome" and "Copy link", both 44 px, scrollWidth 390.
+7. **A Podcast Recap survives a reload** (28bd956, 1e1b5df). A reload
+   lost the script and the next press spent another of the month's seven →
+   kept on the device per pack and per user, with Listen again / New
+   recap. Review fix: three mutants that removed the visible fix passed the
+   tests; the tests now fail on them. Merged (the first production-build
+   run of this page): press → 1 POST (answered in the page) and one key;
+   reload → Listen again and New recap; Listen again → script shown, still
+   1 POST.
+8. **The confirmation link in the language asked for** (d2eb466). Stored
+   si with the Sinhala chunk failing: `redirect_to …?lang=en`, metadata en
+   → `?lang=si` and si. Merged: the si chunk answered 404, the page in
+   English ("Sign up"), the signup carried `/onboarding?lang=si` and
+   language si.
+9. **The splash counted from navigation** (d768405, 1d13ecb). 750 ms from
+   hydration → what is left of 750 ms since navigation; hydration to page
+   visible, warm /pack 1270 → 389 ms, warm /dashboard 1134 → 475 ms
+   (loaded machine, medians). Review fix: a Korean or Sinhala dashboard
+   came up in English for 250–380 ms → the splash waits for the words, 3 s
+   at most. Time to usable on /dashboard did not improve. Merged: en warm
+   /dashboard hydrated at 88 ms, splash gone at 1223 ms; ko with its chunk
+   held 1.5 s: Korean at the moment the splash went, no English label.
+10. **The dashboard's reads leave with the session check** (98801ad).
+    exam_dates and the other reads waited for the user answer → they leave
+    8–110 ms after the session request; rows in hand ~400–500 ms sooner on
+    warm loads. The on-screen marker did not measurably move. Merged: with
+    the user answer held 900 ms, packs, exam_dates, card_progress,
+    study_sessions and pack_members left 1–15 ms after the request; still
+    **1** `auth/v1/user`.
+11. **A centred label and a small splash logo** (6c48091). A flex button
+    grown to 44 px drew its label 0.9 px–several px off centre ("Find
+    friends") → centred; the splash drew a 512 px PNG of 80–142 KB → a
+    224 px WebP of 6.3–8.3 KB per theme. Merged: /logo-224.webp 200
+    image/webp 6,328 bytes, requested by /dashboard; all five URLs and the
+    centring rule in the emitted CSS.
+12. **No library for an unopened tutor** (ed5e25d, b418efb). Phone
+    /pack/42 idle: 1 library read, 14 REST requests, 81,001 bytes → 0, 10,
+    11,077. Review fix: the sheet jumped on first open for a free account →
+    the plan and month count are read on mount again, only the library
+    waits. Merged: 0 library reads idle, 1 after `open-ai-tutor`.
+13. **A one-row install bar** (ac8c9b8, 5d5d286). Android bar 155–171.5 px
+    → 66.5 px (card 54.5) at 320–390 wide, a 44x44 Dismiss. Review fix:
+    Install answered 42 px → drawn 34 px so its region is 44. Merged at
+    320x568: bar 66.5, card 54.5, Install 34 px drawn, Dismiss 44x44,
+    scrollWidth 320.
+14. **An invitation in the reader's language** (5f557a0). si/ko/hi readers
+    saw English until ~8–10 s on Slow 4G → their language at first paint
+    (CLS 0.005–0.011 → ≤ 0.0012), and a stale session sent to sign-in
+    still finishes the join. Merged: scripts held 5 s, si stored → Sinhala
+    heading, count and card labels before React is live, the same words
+    after; only the root layout's "Skip to content" turns later; 0 joins
+    signed out.
+15. **The Office extractor in linear time** (cd38e0b). A .docx with a run
+    of N spaces: 10.1 s at 20k, 178 s at 80k (quadratic; reachable by any
+    signed-in account) → 3.4 ms at 300k; every case under 35 ms at 300k.
+    Tests only (timing children with a 20 s deadline).
+
+**Also on the merged tree:** `/` and `/try` in en and si, 0 hydration
+warnings; signup (si) on the fake → `/onboarding` (206 ms), `redirect_to`
+ends `/onboarding?lang=si`; hard /dashboard load **1** `auth/v1/user`;
+/upgrade yearly-first 149.99 and 39.99, the Monthly toggle 19.99 and 39.99
+(the dummy yearly URL must be https or the year is not drawn). Rebuilt clean
+after (87/87, no fake URL or placeholder in `.next/static`); 3797/3798/9797
+free.
+
+### (b) Unverified
+
+- **Everything is headless desktop Chrome on macOS** — no WebKit, no real
+  Android, no real Instagram webview. The missing recogniser, the install
+  event and touch were injected.
+- `generate-void`, `vision-void`, `study-plan-labels`,
+  `office-text-linear`: tests only on the merged tree. The premise that the
+  provider bills a disconnected call is unverified; whether the real
+  model's plan uses the new names is unverified.
+- **`vision-void` turns on spend:** scanned PDFs reach the vision model in
+  production for the first time. Not confirmed against the production
+  bundle, and no production PDF was sent.
+- `notes-webview-exit`: whether `intent://` and `instagram://extbrowser`
+  open Chrome or Safari; the press was not made on the merged tree.
+- `podcast-store`: real speech audio (headless Chrome has no voice).
+- `solve-to-pack`: the pack /upload then builds; the press was not made on
+  the merged tree.
+- `splash-timer`, `dashboard-parallel-reads`, `touch-css-logo`: the size of
+  any on-screen gain. All three were measured under heavy machine load;
+  what is proven is the splash arithmetic, the request ordering and the
+  file sizes.
+- `invite-locale-join`: the sign-in leg of the stale-session join has unit
+  tests only; the expired-link page keeps one 0.005 shift of unknown cause.
+- The four review fixes had no second reader.
+- The IndexNow status line (see Deploy). No runtime log was read after
+  Ready.
+
+### (c) Still open
+
+**Owner items**, Session 45's list in the same order, unchanged:
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**.
+2. ~~The 2-minute device test of the handoff press~~ — **reported done
+   2026-09-28**.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. ~~The Lemon Squeezy seller tax form (W-8BEN/W-9)~~ — **reported done
+   2026-09-28** (sub 2483027 cancelled too).
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+12. ~~Decide the Max card clamp~~ — **decided 2026-09-28: unlimited, as
+    sold**; revisit on a `max_tokens` truncation or > $5/sub/month.
+
+Carried, an owner copy call: the in-app line says "$149.99/year — save 37%"
+beside a trust block that still sells the monthly 30% launch discount.
+
+New owner calls from w36:
+- **Voids against a free account:** a timeout now costs a free student one
+  of 10 generates (or 10 extracts) a month, including a connection that
+  never opened. Ten flaky failures lock the month.
+- **Scanned PDFs now spend** on the vision model (see (b)).
+- **"Make flashcards on …" shows at the hint stage**, before the solution,
+  as the only filled button; the brief said once the solution is shown.
+- **/review reads "locked in 6" above a "0 mastered" tile** for six Got it.
+- **A revoked stored session** now sends the dashboard's five reads before
+  the bounce to /auth (results discarded, RLS applies).
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w36 after a week (about 2026-10-03 for w34,
+   10-08 for w35 and w36)**, read-only SQL with hashed ids. Session 45's
+   list, plus w36 from 19:34 UTC 10-01: `generate:void` and `extract:void`
+   rows per day and per account; /upload?draft=topic views arriving from
+   /solve (the press files no event of its own); podcast `api_usage` per
+   Max account.
+2. **Review the four w36 review fixes, and Session 45 (b)'s unreviewed
+   items** (invite-first-paint, tap-targets, `min-h-52`) with mutants; the
+   five from Session 44 (b) are still unreviewed.
+3. **Left non-blocking by the w36 reviews:**
+   - generate-void / vision-void: separate "never connected" from
+     "deadline or abort" in `lib/ai-error.ts` so the first is refunded; the
+     route comment on what a void takes; the generate tests wait a real
+     second per retry.
+   - summary-truth: the header reads "2 / 6" over "Session complete" when
+     the Forgot card is not the last (`showSummary && passDone ? total :
+     current + 1`); a second Exit after an earlier pause skips the summary
+     and the price; the tests are regex pins on JSX; summary buttons are
+     39 px at 390 wide.
+   - study-plan-labels: "due again tomorrow" is wrong for an overdue card;
+     two gloss mutants survive; stale "hard cards" comments in
+     `app/pack/[id]/page.tsx`, `lib/card-context.ts` and its test.
+   - solve-to-pack: no test for the button being handed back after a
+     dropped navigation or a bfcache restore, nor for wrapping; a
+     65-character unbroken subject overflows the chip (pre-existing); no
+     funnel event for the press.
+   - notes-webview-exit: a student who ever closed the return strip gets
+     no strip on /notes (one shared permanent key); three guard mutants
+     survive; the strip is 387–519 px tall and its copy is about packs, not
+     Live Notes; the red box paints a frame before the strip.
+   - podcast-store: `truncated` is not pinned by a test; the recap does
+     not store its language, so a replay after a UI language change gets
+     the wrong voice; identical button names per row for a screen reader;
+     the two buttons wrap in de.
+   - signup-lang-wanted: two `setWanted` lines (the followLink door, the
+     adopted profile language) are untested.
+   - splash-timer: warm /dashboard time to usable is bound by the data
+     waterfall, not the splash; one surviving mutant of eight.
+   - dashboard-parallel-reads: find what gates the dashboard after the
+     reads (splash exit or render) before claiming an on-screen gain.
+   - touch-css-logo: swapping two themes' logo URLs passes the suite; the
+     tap-target scan misses classes composed through a const.
+   - tutor-lazy-library: the header's retry re-reads the library only; the
+     desktop rail still reads the library on load, by design.
+   - install-banner: still covered at their own centre — home "Start
+     review" at 360x640, /review's Show answer and rating row at 320x568,
+     the dashboard's "Jump to a pack" in ko and "Daily Review" in de at
+     320x568, "View all" at 390x844; the Sinhala title is clipped at
+     320 px. Needs `offersInstallOn` to refuse /review or a yield on
+     overlap, which the brief forbade.
+   - invite-locale-join: the HTML doubles for every reader (8.5 → 17.8 KB);
+     signed-in readers see the signed-out controls at first paint; the
+     root "Skip to content" link is English until hydration.
+   - office-text-linear: `ordered.includes(part)` in
+     `slidesInPresentedOrder` is quadratic in slides (a Set); the timing
+     tests can trip their 20 s deadline on a starved runner.
+4. **Dropped by the w36 planner, still worth doing:** a free taste of the
+   deep dive (size L, an owner call); bottom-nav label truncation; staggered
+   nav prefetch (confidence 0.3); `landing.row2Body` wording (marketing
+   copy); the invite's remaining minors (need the production redirect
+   allow-list or a real device); the calendar's same-day past slot
+   (`lib/calendar-link.ts`); Session 45 (d)'s device-only items. Deliberate
+   and not to be retried: the 32 px tutor Close and the 40 px "Copy the
+   payment link". Already landed before the wave: the yearly price on
+   UpgradeWall (5ec3fb0) and the 44 px rule (5febd07). The 16th slot was
+   empty.
+5. **Carried from Session 45 (d)3–5**, all still open except the
+   extractor's quadratic regex (item 15) and the install card over the
+   rating row (partly, item 13): the w35 reviewers' notes, the w35
+   planner's dropped list, and the cross-item notes.
+6. **Carried from Session 44 (d)3**: upload-notes-box, review-screen,
+   install-offer, notes-arrival-wall, share-og-script, share-page,
+   supabase-deadline.
+7. **Carried from Session 43 (d)2–3**, all still open: the META regex is
+   over-broad (ko 이 카드 / 카드뮴 / 팩토리, en "this card game"); over-trim of
+   "In which city?" follow-ups; es/fr/pt/de/hi/si single-"?" joins; grade
+   w29's 32 sealed blind packs; no-record Pro → Max on the desktop new-tab
+   path; the checkout mark's 1 h linger; `stydra-upgrade-from` crossing
+   accounts on a shared device.
+8. **Landing:** the /si 0.017 residual; `scripts/landing-ink.ts` into the
+   gate; the `node_modules/node_modules` self-symlink.
+9. **Android for Sinhala:** measure on a real Android font set first.
+10. Carried from Session 42 (d)6: **en.ts in the shared chunk**; the
+    finish-line scroll with an untouched reader; the one-idea rule.
