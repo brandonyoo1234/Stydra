@@ -369,6 +369,16 @@ export type FunnelPayload = {
    * `invite_live`, `invite_dead` (expired, or never resolved) or
    * `invite_unreached` (the load failed on our side).
    *
+   * And on a `page_view` from /share/*, the share loop's two counts, once per
+   * pack per tab: who arrived — `share_anon`, `share_reader` (signed in, not
+   * the owner) or `share_gone` (the route said the pack is no longer shared)
+   * — and whether they kept it — `share_saved`, or `share_saved_after_signup`
+   * when the page finished the save for a reader who went through /auth to
+   * get it. The saved rows carry `user_id`; the arrivals never do. The
+   * `share_saved` *event* says the same as the second pair and is refused by
+   * the live table's check constraint, which is why these exist. See
+   * app/share/[share_id]/share-arrival.ts.
+   *
    * And on a `page_view` from a signed-in screen, which screen it was —
    * `app_onboarding_step2`, `app_upload` or `app_dashboard` — on a row that
    * also carries `user_id`, so a count of strangers landing has to leave

@@ -16,7 +16,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FUNNEL_EVENTS } from "../lib/funnel";
+import { FUNNEL_EVENTS, eventBody, redactPath } from "../lib/funnel";
 import { pixelEventName } from "../lib/pixel-boot";
 import { PRICE_USD } from "../lib/plan";
 import {
@@ -36,6 +36,7 @@ const ONBOARDING = withoutComments(src("app/onboarding/page.tsx"));
 const CHECKOUT = withoutComments(src("components/CheckoutLink.tsx"));
 const LANDING = withoutComments(src("app/landing-page.tsx"));
 const INVITE = withoutComments(src("app/invite/[token]/page.tsx"));
+const SHARE = withoutComments(src("app/share/[share_id]/SharePackView.tsx"));
 
 /** Every `track("…"` and `useFunnelOnce("…"` in a file, in source order. */
 function fired(code: string): string[] {
@@ -329,6 +330,54 @@ test("an invite link reports the classmate who arrived, and only once the invite
   assert.ok(calls[0] > INVITE.indexOf("function InviteScreen("), "the arrival is reported outside the keyed screen");
   const early = INVITE.indexOf("if (loading) {");
   assert.ok(early !== -1 && calls[0] < early, "the hook sits below an early return, so it is not called on every render");
+});
+
+test("a shared pack reports who arrived and who kept it, and names nobody's pack", () => {
+  // The other URL whose job is turning one account into two. Its only event
+  // was `share_saved`, a name the live table's check constraint refuses, so
+  // arrivals and saves both read zero whatever happened. Both are now a
+  // `page_view` labelled in `refusal_code`, the way the invite link's is.
+  const calls = [...SHARE.matchAll(/\btrack\(\s*"page_view"/g)].map((m) => m.index);
+  assert.equal(calls.length, 2, "the share page reports an arrival and a save: one call each, no more");
+  assert.doesNotMatch(SHARE, /\buseFunnelOnce\(/, "a second writer beside the per-tab claim can count one arrival twice");
+
+  const [arrived, saved] = calls.map((at) => {
+    const call = SHARE.slice(at, closeParen(SHARE, at + "track".length));
+    const shape = call.match(/^track\(\s*"page_view",\s*\{([\s\S]*)\}\s*\)$/);
+    assert.ok(shape, `a share page_view changed shape and this test is now reading nothing: ${call}`);
+    return shape[1].trim();
+  });
+  const keys = (extra: string) => extra.split(",").map((part) => part.split(":")[0].trim()).filter(Boolean).sort();
+  // The arrival is a stranger's: no account on it, even when there is one.
+  assert.deepEqual(keys(arrived), ["locale", "refusalCode"], "the arrival carries something besides its locale and its label");
+  // The save carries the reader's own id, as `share_saved` always has — the
+  // account the copy went to — and nothing about the pack or its owner.
+  assert.deepEqual(keys(saved), ["locale", "refusalCode", "userId"], "the save carries something besides locale, label and the reader");
+  assert.match(arrived, /refusalCode: arrival$/, "the arrival's label is not the one `shareArrival` computed");
+  assert.match(saved, /refusalCode: shareSavedLabel\(finishingIntent\.current\)$/, "the save's label is not `shareSavedLabel`'s");
+  // The link is the secret: anyone holding a share id can read the pack. No
+  // event may carry it, the pack's id, the copy's id, or the owner.
+  for (const [name, extra] of [["arrival", arrived], ["save", saved]] as const) {
+    assert.doesNotMatch(extra, /share_?id|pack|savedId|backHere|data\b|owner|\.id\b|title|href|pathname/i,
+      `the ${name} puts an id or an address in a funnel row`);
+  }
+  // And the path every row carries is the redacted one, so the row as sent
+  // names no pack either.
+  const sent = JSON.stringify(eventBody({
+    event: "page_view", path: redactPath("/share/abc123def456"), locale: "en", refusalCode: "share_anon",
+  }));
+  assert.ok(sent.includes('"/share/*"') && sent.includes("share_anon"), `the row lost its path or its label: ${sent}`);
+  assert.ok(!sent.includes("abc123def456"), `a share id reached the wire: ${sent}`);
+
+  // Every name fired here is one the taxonomy has; `share_saved` stays for
+  // the day the table admits it, and the labels are plain text beside it.
+  assert.deepEqual(fired(SHARE), ["page_view", "share_saved", "page_view"]);
+  assert.equal(pixelEventName("page_view"), null, "an arrival on a shared pack would be sent to Meta as a standard event");
+  const labels = withoutComments(src("app/share/[share_id]/share-arrival.ts"));
+  for (const label of ["share_anon", "share_reader", "share_gone", "share_saved", "share_saved_after_signup"]) {
+    assert.ok(labels.includes(`"${label}"`), `the label ${label} is gone, and every query reading it now counts zero`);
+    assert.match(label, /^[a-z_]{1,64}$/, "a label the events route would not keep whole");
+  }
 });
 
 test("the three screens after signup each report the account that reached them", () => {

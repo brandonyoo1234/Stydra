@@ -23,6 +23,8 @@
  *    the lapsed-session push stay plain.
  *  - The page runs the save once: the guard is set before the call, and the
  *    intent comes off the address as soon as it is read.
+ *  - The arrival and the save are counted, once per pack per tab, as
+ *    `page_view` rows the live table keeps (`shareArrival`, `claimShareMark`).
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -41,6 +43,7 @@ import {
   withSaveIntent,
   withoutSaveIntent,
 } from "../app/share/[share_id]/save-intent";
+import { claimShareMark, shareArrival, shareSavedLabel } from "../app/share/[share_id]/share-arrival";
 
 const DIR = join(__dirname, "..", "app", "share", "[share_id]");
 const pageSource = withoutComments(readFileSync(join(DIR, "page.tsx"), "utf8"));
@@ -227,4 +230,94 @@ test("claimAutoSave: one save per pack per tab, and none where the tab cannot re
   assert.equal(claimAutoSave(() => { throw new Error("SecurityError"); }, "abc"), false, "storage blocked");
   assert.equal(claimAutoSave(() => ({ getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } }), "abc"), false, "storage full");
   assert.equal(claimAutoSave(() => ({ getItem: () => null, setItem: () => {} }), "abc"), false, "storage that forgets");
+});
+
+// ── The arrival and the save, counted (./share-arrival.ts) ─────────────────
+
+test("shareArrival: a label only once the route has said who is reading, and never the owner", () => {
+  const base = { loading: false, loadError: false, answered: true, signedIn: false as boolean | null, ownPack: false };
+  assert.equal(shareArrival(base), "share_anon", "a stranger with the link");
+  assert.equal(shareArrival({ ...base, signedIn: true }), "share_reader", "a student with an account, on someone else's pack");
+  assert.equal(shareArrival({ ...base, signedIn: true, ownPack: true }), null, "the owner checking their own link is not an arrival");
+  assert.equal(shareArrival({ ...base, answered: false }), "share_gone", "the route said 404: unshared or deleted");
+
+  // The first guess at `signedIn` is a stored token, which can be expired.
+  // Nothing is said until the route has answered.
+  for (const signedIn of [true, false, null]) {
+    assert.equal(shareArrival({ ...base, loading: true, answered: false, signedIn }), null, `still loading, signedIn ${signedIn}`);
+    assert.equal(shareArrival({ ...base, loading: true, answered: true, signedIn }), null, `still loading, answered, signedIn ${signedIn}`);
+    // A failure of ours is not a verdict about the link, and a reload may answer.
+    assert.equal(shareArrival({ ...base, answered: false, loadError: true, signedIn }), null, `our 503 filed as a dead link, signedIn ${signedIn}`);
+  }
+  assert.equal(shareArrival({ ...base, signedIn: null }), null, "answered without a reader is no label, not a guess");
+
+  // Every label there is, over every state there is: three words and null.
+  const seen = new Set<string | null>();
+  for (const loading of [true, false]) for (const loadError of [true, false]) for (const answered of [true, false])
+    for (const signedIn of [true, false, null]) for (const ownPack of [true, false])
+      seen.add(shareArrival({ loading, loadError, answered, signedIn, ownPack }));
+  assert.deepEqual([...seen].map(String).sort(), ["null", "share_anon", "share_gone", "share_reader"]);
+
+  assert.equal(shareSavedLabel(false), "share_saved", "the reader's own press");
+  assert.equal(shareSavedLabel(true), "share_saved_after_signup", "the save the page finished after /auth");
+});
+
+test("claimShareMark: one arrival and one save per pack per tab, and still counted where the tab cannot remember", () => {
+  const map = new Map<string, string>();
+  const store = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+  assert.equal(claimShareMark(() => store, "arrival", "abc123def456"), true, "the first open");
+  assert.equal(claimShareMark(() => store, "arrival", "abc123def456"), false, "a reload, or Back from the copy");
+  assert.equal(claimShareMark(() => store, "saved", "abc123def456"), true, "the save is its own claim, not the arrival's");
+  assert.equal(claimShareMark(() => store, "saved", "abc123def456"), false, "Back and a second press is a second copy, not a second reader");
+  assert.equal(claimShareMark(() => store, "arrival", "zzz999zzz999"), true, "another pack is another arrival");
+  assert.equal([...map.keys()].every((k) => k.startsWith("stydra:share-")), true, "under the app's own prefix");
+
+  // Neither spends the automatic save's claim: a counted arrival must not
+  // stop the save the reader asked for.
+  assert.equal(claimAutoSave(() => store, "abc123def456"), true, "the save still runs after the arrival was counted");
+  assert.equal(claimAutoSave(() => store, "new000new000"), true);
+  assert.equal(claimShareMark(() => store, "arrival", "new000new000"), true, "and a save does not hide the arrival");
+
+  // Fails open, unlike claimAutoSave: a webview with storage refused is still
+  // a reader, and the page's own ref holds it to one row per mount.
+  assert.equal(claimShareMark(() => { throw new Error("SecurityError"); }, "arrival", "abc"), true, "storage blocked");
+  assert.equal(claimShareMark(() => ({ getItem: () => null, setItem: () => { throw new Error("QuotaExceededError"); } }), "saved", "abc"), true, "storage full");
+});
+
+test("the page counts the arrival once per tab, after consent, and the save once it is a row", () => {
+  assert.match(viewSource, /const arrival = shareArrival\(\{ loading, loadError, answered, signedIn, ownPack \}\);/,
+    "the label is read off the same five facts the screen is drawn from");
+  const start = viewSource.indexOf("if (arrival === null || arrivalSent.current) return;");
+  assert.ok(start > 0, "nothing is sent before there is a label, or after this mount has sent one");
+  const end = viewSource.indexOf("}, [arrival, consentAnswers, locale, share_id]);", start);
+  assert.ok(end > start && end - start < 600, "the effect re-runs when the label lands and when consent is answered");
+  const effect = viewSource.slice(start, end);
+  const consent = effect.indexOf('if (readConsent() !== "granted") return;');
+  const latch = effect.indexOf("arrivalSent.current = true;");
+  const claim = effect.indexOf('if (!claimShareMark(() => window.sessionStorage, "arrival", share_id)) return;');
+  const sent = effect.indexOf('track("page_view", { locale, refusalCode: arrival });');
+  assert.ok(consent > 0, "an unanswered visitor's arrival is spent on a call that writes nothing");
+  assert.ok(latch > consent, "the mount's latch is set before the send can happen");
+  assert.ok(claim > latch, "no claim on the tab: a reload or Back is a second arrival");
+  assert.ok(sent > claim, "the row goes out before the tab's claim is taken");
+  assert.match(viewSource, /useEffect\(\(\) => onConsentChange\(\(\) => setConsentAnswers\(\(n\) => n \+ 1\)\), \[\]\);/,
+    "a visitor who says yes after the pack loaded is never counted");
+
+  // The save marker: after the row exists, under its own claim, and labelled
+  // by whether the page ran the save itself.
+  const save = viewSource.slice(viewSource.indexOf("async function runSavePack()"), viewSource.indexOf("const savePack = useSingleFlight(runSavePack)"));
+  const row = save.indexOf("setSavedId(data.id);");
+  const mark = save.indexOf('if (readConsent() === "granted" && claimShareMark(() => window.sessionStorage, "saved", share_id)) {');
+  const markSent = save.indexOf('track("page_view", { locale, userId, refusalCode: shareSavedLabel(finishingIntent.current) });');
+  const leave = save.indexOf("router.push(`/pack/${data.id}`);");
+  assert.ok(row > 0 && mark > row, "a press that failed is counted as a save, or the marker has no claim on the tab");
+  assert.ok(markSent > mark, "the marker is sent outside its once-per-tab claim");
+  assert.ok(leave > markSent, "sent after the address has stopped being the share page's");
+  assert.ok(save.indexOf('track("share_saved", { userId });') > row, "the named event is still fired, for the day the table admits it");
+
+  const auto = viewSource.slice(viewSource.indexOf("wantsAutoSave({"));
+  const claimed = auto.indexOf("if (!claimAutoSave(() => window.sessionStorage, share_id)) return;");
+  const flagged = auto.indexOf("finishingIntent.current = true;");
+  assert.ok(flagged > claimed && auto.indexOf("savePack()") > flagged, "only the save the page starts is filed as after-signup");
+  assert.equal(viewSource.match(/finishingIntent\.current = /g)?.length, 1, "something else files a press as after-signup");
 });

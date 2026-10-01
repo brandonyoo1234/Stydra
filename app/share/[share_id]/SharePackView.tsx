@@ -24,7 +24,9 @@ import { signupPath } from "@/lib/auth-intent";
 import { signInHref } from "@/lib/safe-path";
 import { packName } from "@/lib/pack-name";
 import { track } from "@/lib/pixel-boot";
+import { onConsentChange, readConsent } from "@/lib/funnel";
 import { claimAutoSave, hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSaveIntent } from "./save-intent";
+import { claimShareMark, shareArrival, shareSavedLabel } from "./share-arrival";
 
 /**
  * lib/supabase, when it is needed and not before.
@@ -161,7 +163,7 @@ export default function SharePackView({
   initialPack?: InitialPack | null;
 }) {
   const leaveSignal = useLeaveSignal();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   // The server's read, until the route's answer replaces it. `id` is absent
   // until then, and so is everything that depends on who is reading.
@@ -275,6 +277,10 @@ export default function SharePackView({
    */
   const saveIntent = useRef<boolean | null>(null);
   const autoSaveRan = useRef(false);
+  // Whether the save now running is the one this page started by itself, for a
+  // reader who pressed a door and came back with an account. Read by the save
+  // marker and by nothing that decides anything. See ./share-arrival.ts.
+  const finishingIntent = useRef(false);
   useEffect(() => {
     if (saveIntent.current !== null) return;
     const { pathname, search, hash } = window.location;
@@ -372,6 +378,36 @@ export default function SharePackView({
   }, [share_id, leaveSignal]);
 
   /**
+   * The arrival, counted: one `page_view` per pack per tab, labelled with who
+   * the route said was reading. This is the denominator of the share loop, and
+   * until it existed the page wrote no row the table would keep.
+   *
+   * Not `useFunnelOnce`, which /invite uses for the same job: its latch is a
+   * ref, so a reload is a second arrival, and so is Back from the saved copy.
+   * `claimShareMark` is the latch here; the ref in front of it only holds a
+   * browser with no storage to one row per mount. The rest is that hook's
+   * rule, kept: nothing is claimed while consent is unanswered, because
+   * `track` writes nothing then and a claim spent on a call that did nothing
+   * loses the visitor who goes on to say yes — hence the subscription, which
+   * is what re-runs the effect when they do.
+   *
+   * `locale` and the label, and nothing else. No share id, no pack id, no
+   * owner: `path` is filled in as `/share/*` by lib/funnel.ts, and the label is
+   * one of three words.
+   */
+  const arrival = shareArrival({ loading, loadError, answered, signedIn, ownPack });
+  const arrivalSent = useRef(false);
+  const [consentAnswers, setConsentAnswers] = useState(0);
+  useEffect(() => onConsentChange(() => setConsentAnswers((n) => n + 1)), []);
+  useEffect(() => {
+    if (arrival === null || arrivalSent.current) return;
+    if (readConsent() !== "granted") return;
+    arrivalSent.current = true;
+    if (!claimShareMark(() => window.sessionStorage, "arrival", share_id)) return;
+    track("page_view", { locale, refusalCode: arrival });
+  }, [arrival, consentAnswers, locale, share_id]);
+
+  /**
    * Take a copy. This is the whole point of the page.
    *
    * The copy carries the whole pack: title, cards, study guide and key
@@ -435,6 +471,16 @@ export default function SharePackView({
       // After the row exists, never before: a copy is the loop closing, and a
       // press that failed is not one. The sharer's side is `share_created`.
       track("share_saved", { userId });
+      // The same fact under a name the live table admits: `share_saved` is
+      // not in its check constraint, so the line above is a row the route
+      // drops until that is widened, and this is the one that is kept. Once
+      // per pack per tab, like the arrival it is divided by — Back to this
+      // page and a second press makes a second copy, not a second reader.
+      // The reader's own account id and no other: not the copy's, not the
+      // pack's, not the link's.
+      if (readConsent() === "granted" && claimShareMark(() => window.sessionStorage, "saved", share_id)) {
+        track("page_view", { locale, userId, refusalCode: shareSavedLabel(finishingIntent.current) });
+      }
       // Into the real study screen — quiz, spaced repetition, tutor. Landing
       // back on the read-only copy would be the same dead end with one more
       // row in the database.
@@ -459,6 +505,7 @@ export default function SharePackView({
     if (!wantsAutoSave({ intent: saveIntent.current === true, answered, signedIn, ownPack, ran: autoSaveRan.current })) return;
     autoSaveRan.current = true;
     if (!claimAutoSave(() => window.sessionStorage, share_id)) return;
+    finishingIntent.current = true;
     void savePack();
   }, [answered, signedIn, ownPack, savePack, share_id]);
 
