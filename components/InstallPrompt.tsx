@@ -22,6 +22,40 @@ import {
 } from "@/lib/install-boot";
 
 /**
+ * The banner's own class lists, named so tests/install-banner.test.ts can do
+ * the sums on them.
+ *
+ * Install is drawn 32px tall and answers 44. `.btn-glow` would make it 44 by
+ * itself under a thumb (the floor in app/globals.css), and the card would then
+ * be 62px instead of 54.5; `h-8` opts out of that floor, which is what the
+ * floor's own `:not()` is for, and `.tap` with `.tap-y` puts the 12px back as
+ * a region rather than as height. `.tap-y` because it grows up and down only:
+ * `.tap` alone also reaches 8px out of each side, and the cross is right
+ * there.
+ */
+const INSTALL_CLASS = "btn-glow relative tap tap-y shrink-0 h-8 px-3 text-xs";
+
+/**
+ * The cross: 44px each way to press, 28px to look at.
+ *
+ * It was `h-7 w-7` — a 28px square, 12px from an Install button more than
+ * twice its size, so a thumb aimed at "no" was as likely to land on "yes".
+ * The button is now a 44px box and the bordered square is a face inside it.
+ * `-m-2` takes back the 8px a side the box grew by, so the row is laid out
+ * around the 28px it shows and the card is no wider or taller for it; the
+ * spare 8px lands in the card's own padding and in the gap before Install,
+ * which is 12px, so the two regions never touch.
+ */
+const DISMISS_CLASS = "shrink-0 h-11 w-11 -m-2 flex items-center justify-center";
+const DISMISS_FACE_CLASS = "h-7 w-7 rounded-lg flex items-center justify-center text-sm";
+
+const TITLE_CLASS = "text-sm font-semibold truncate";
+const ANDROID_HINT_CLASS = "text-xs leading-snug truncate";
+const IOS_HINT_CLASS = "text-xs leading-snug";
+const ANDROID_ICON_CLASS = "h-10 w-10 rounded-lg shrink-0 hidden min-[400px]:block";
+const IOS_ICON_CLASS = "h-10 w-10 rounded-lg shrink-0";
+
+/**
  * "Install the app" banner shown on mobile browsers only.
  * - Chromium/Android: prompts with the `beforeinstallprompt` event caught by
  *   the head script in lib/install-boot.ts. It cannot be caught here — this
@@ -188,18 +222,24 @@ export function InstallPrompt() {
       {/* A banner, not a dialog: nothing is behind it, focus is not moved into it
           and Escape does not close it. Calling it a dialog told a screen reader to
           expect all three. */}
-      {/* It wraps, because four things share 264px on a 320px phone and only
-          one of them is text. The icon, the Install button and the dismiss
-          cross are all `shrink-0` and rightly so — each is already its own
-          minimum — which left the words with whatever remained: a 59.6px
-          column, and `overflow-wrap: break-word` in app/globals.css then did
-          the only thing left to it and broke "schnelleren" across two lines.
-          Seven lines of hint, a banner 189.5px tall, and a quarter of the
-          screen spent on an offer. Wrapped, the sentence gets 210px and two
-          lines; the buttons travel together on a second row rather than one at
-          a time, because they wrap by the group's width and not their own. */}
+      {/* One row, and a short one. It used to wrap: the sentence on a line of
+          its own and the buttons under it, 143px of card on a 320px phone in
+          English and 159.5px in Sinhala or German, seated on top of the
+          navigation. Measured at 320x568 that is the whole of the dashboard's
+          Daily Review button and the whole of /review's Forgot, Got it and
+          Easy; at 360x640 it is Jump to a pack and the home's Start review.
+          An offer that has to be closed before the screen can be used is not
+          an offer.
+
+          So nothing here wraps and the card is as tall as its two lines of
+          type: the words take what the buttons leave (`min-w-0`, or a flex
+          item refuses to be narrower than its longest word and pushes the
+          cross off the card), and what does not fit is cut with an ellipsis
+          rather than given a second line. The padding is the smaller for the
+          same reason: every pixel of this card is a pixel of somebody's
+          button. */}
       <div
-        className="pointer-events-auto rounded-xl p-4 flex flex-wrap items-center gap-3"
+        className="pointer-events-auto rounded-xl px-3 py-2 flex items-center gap-3"
         style={{
           background: S.surface,
           border: `1px solid ${S.border}`,
@@ -208,43 +248,43 @@ export function InstallPrompt() {
         role="region"
         aria-label={t("pwa.installStydra")}
       >
+        {/* The picture is the first thing to go where there is no room for it.
+            On Android the row also seats an Install button — 129px of it in
+            Sinhala — and under 400px that leaves the words less than the
+            title needs. iOS has no such button, so it keeps the icon at every
+            width. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- fixed 40px local icon in a transient banner; next/image adds no value at this size. */}
-        <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-lg shrink-0" />
-        {/* `basis-40` is the width below which this is not worth wrapping for:
-            asked for 160px the row cannot seat the buttons beside it and puts
-            them on their own line, and the `flex-1` then hands the whole of
-            the first line back to the words. */}
-        <div className="flex-1 basis-40 min-w-0">
-          <p className="text-sm font-semibold" style={{ color: S.text }}>{t("pwa.getTheApp")}</p>
-          <p className="text-xs leading-snug" style={{ color: S.muted }}>
+        <img
+          src="/icon-192.png"
+          alt=""
+          className={isIOS ? IOS_ICON_CLASS : ANDROID_ICON_CLASS}
+        />
+        <div className="flex-1 min-w-0">
+          <p className={TITLE_CLASS} style={{ color: S.text }}>{t("pwa.getTheApp")}</p>
+          {/* Cut to a line on Android, where the Install button beside it says
+              what to do and the sentence only says why. Never on iOS: there the
+              sentence is the instruction — press Share, then "Add to Home
+              Screen" — and half of it is no instruction at all. */}
+          <p className={isIOS ? IOS_HINT_CLASS : ANDROID_HINT_CLASS} style={{ color: S.muted }}>
             {isIOS
               ? t("pwa.iosHint")
               : t("pwa.installHint")}
           </p>
         </div>
-        {/* One box, so Install and the cross break to the next line together and
-            the cross is never left stranded on a row of its own. `ml-auto` is
-            what keeps them against the right edge once they get there; on a
-            line they share with the text it is inert, because `flex-1` has
-            already taken the free space it would have eaten. */}
-        <div className="flex shrink-0 items-center gap-3 ml-auto">
-          {!isIOS && (
-            <button
-              onClick={install}
-              className="btn-glow px-4 py-2 text-xs shrink-0"
-            >
-              {t("pwa.install")}
-            </button>
-          )}
-          <button
-            onClick={dismiss}
-            aria-label={t("common.dismiss")}
-            className="shrink-0 h-7 w-7 rounded-lg flex items-center justify-center text-sm"
+        {!isIOS && (
+          <button onClick={install} className={INSTALL_CLASS}>
+            {t("pwa.install")}
+          </button>
+        )}
+        <button onClick={dismiss} aria-label={t("common.dismiss")} className={DISMISS_CLASS}>
+          <span
+            aria-hidden="true"
+            className={DISMISS_FACE_CLASS}
             style={{ color: S.muted, border: `1px solid ${S.border}` }}
           >
             <Icon name="x" size={16} weight={2} />
-          </button>
-        </div>
+          </span>
+        </button>
       </div>
     </div>
   );
