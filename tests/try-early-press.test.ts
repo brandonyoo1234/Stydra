@@ -28,6 +28,11 @@
  * same four things, plus the one that is theirs: two of them can be pressed
  * in that window, and only the first is opened.
  *
+ * And one thing a replay has that a tap does not: its handler is the one the
+ * hydration render made, and on that render the provider's `locale` is still
+ * English for everybody. The last part of this file holds the sample to the
+ * visitor's language as the page knows it at the press, not as that render did.
+ *
  * The page's own handlers are compiled out of its source with the real
  * TypeScript transpiler and called, rather than matched as text, so a mutant
  * that keeps the spelling and changes the decision still fails here.
@@ -42,6 +47,8 @@ import { renderToString } from "react-dom/server";
 import { block, src, tag, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { topicFits } from "../lib/notes-limits";
+import { isLocale, LOCALES, STORAGE_KEY, type Locale } from "../lib/i18n/config";
+import { preHydrationLanguageScript } from "../lib/i18n/pre-hydration";
 
 const PAGE = withoutComments(src("app/try/page.tsx"));
 const PRESS = PAGE.indexOf("ref={pressRef}");
@@ -378,6 +385,91 @@ test("what a door runs is what its button always ran, and the sample still costs
   assert.match(topic, /setError\(noticeSurvivingEdit\)/);
   const sample = body("startSample");
   assert.match(sample, /setNotes\(pastedSample\.current\)/);
-  assert.match(sample, /await sample\(\)/, "the sample no longer goes through its single-flight");
+  assert.match(sample, /await sample\(lang\)/, "the sample no longer goes through its single-flight");
   assert.doesNotMatch(sample, /fetch|\/api\/|generate\(/, "the sample button reaches the route");
+});
+
+// ── the language of a press older than the page's answer ───────────────────
+
+/** `function name(…) {…}` from the page, as an expression `compile` takes. */
+function declared(name: string): string {
+  const at = PAGE.indexOf(`function ${name}(`);
+  assert.ok(at > 0, `${name} is gone`);
+  return `(${PAGE.slice(at, PAGE.indexOf("{", at))}${block(PAGE, PAGE.indexOf("{", at))})`;
+}
+
+/** A document whose <html> says `lang`; `undefined` is a document that throws. */
+function documentSaying(lang: string | null | undefined) {
+  if (lang === undefined) return { get documentElement(): never { throw new Error("no document"); } };
+  return { documentElement: { getAttribute: (name: string) => (name === "data-lang" ? lang : null) } };
+}
+
+const readerLocaleOn = (doc: unknown) =>
+  compile(declared("readerLocale"), ["document", "isLocale"])(doc, isLocale) as (fallback: Locale) => Locale;
+
+/**
+ * `startSample` as one render made it — `closed` is the `locale` that render
+ * closed over — pressed on a page whose <html> says `said`.
+ */
+async function pressSample(closed: Locale, said: string | null | undefined) {
+  const seen = { notes: [] as unknown[], pack: [] as unknown[][], box: [] as unknown[] };
+  const start = compile(declared("startSample"), ["locale", "readerLocale", "sampleNotes", "SAMPLE", "pastedSample", "setNotes", "setError", "sample"])(
+    closed,
+    readerLocaleOn(documentSaying(said)),
+    async (l: Locale) => { seen.notes.push(l); return l === "en" ? null : `notes in ${l}`; },
+    "notes in en",
+    { current: "" },
+    (text: unknown) => { seen.box.push(text); },
+    () => {},
+    async (...args: unknown[]) => { seen.pack.push(args); },
+  ) as () => void;
+  start();
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  return seen;
+}
+
+test("a replayed sample is in the visitor's language, not the one its render closed over", async () => {
+  // The replay: made on the hydration render (`locale` is English), run on a
+  // page the head script has already marked with the visitor's own.
+  for (const l of LOCALES) {
+    const seen = await pressSample("en", l);
+    assert.deepEqual(seen.notes, [l], `a ${l} visitor's replayed sample fetched other notes`);
+    assert.deepEqual(seen.box, [`notes in ${l}`], `a ${l} visitor's replayed sample pasted other notes`);
+    assert.deepEqual(seen.pack, [[l]], `a ${l} visitor's replayed sample built another language's deck`);
+  }
+  // And the other way: a render that closed over Korean, on a page since
+  // switched to English with the picker.
+  assert.deepEqual((await pressSample("ko", "en")).pack, [["en"]]);
+});
+
+test("a page that names no language we ship leaves the sample with the render's own", async () => {
+  for (const said of [null, "", "xx", "KO", undefined]) {
+    const seen = await pressSample("ko", said);
+    assert.deepEqual([seen.notes, seen.pack], [["ko"], [["ko"]]], `<html data-lang=${JSON.stringify(said)}> changed the sample's language`);
+  }
+});
+
+test("what the press reads is what the head script wrote before React", () => {
+  // The premise of reading <html>: the script in every response has already
+  // answered, from storage, by the time anything can be tapped.
+  for (const l of LOCALES) {
+    const attrs: Record<string, string> = {};
+    vm.runInNewContext(preHydrationLanguageScript(), {
+      location: { search: "", pathname: "/try" },
+      localStorage: { getItem: (k: string) => (k === STORAGE_KEY ? l : null), setItem() {} },
+      navigator: { language: "en-US" },
+      URLSearchParams,
+      document: { documentElement: { setAttribute: (k: string, v: string) => { attrs[k] = v; } } },
+    });
+    const read = readerLocaleOn({ documentElement: { getAttribute: (k: string) => attrs[k] ?? null } });
+    assert.equal(read("en"), l, `a visitor whose stored language is ${l} is read as another`);
+  }
+});
+
+test("the sample's own event carries the visitor's language too", () => {
+  const at = PAGE.indexOf("async function runSample(");
+  assert.ok(at > 0, "runSample is gone");
+  const body = block(PAGE, PAGE.indexOf("{", PAGE.indexOf(")", at)));
+  const tracked = /track\("demo_sample", (\{[^}]*\})\)/.exec(body)?.[1];
+  assert.equal(tracked, "{ locale: readerLocale(locale) }", "demo_sample is recorded in the language of the render that made the handler");
 });

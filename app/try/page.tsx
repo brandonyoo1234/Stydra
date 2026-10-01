@@ -62,7 +62,7 @@ import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pen
 import { demoSpent, markDemoSpent } from "@/lib/demo-spent";
 import { EN_SAMPLE_NOTES, sampleNotes } from "@/lib/demo-packs/sample-notes";
 import { sampleNotesLocale, samplePackLocale } from "@/lib/sample-match";
-import type { Locale } from "@/lib/i18n/config";
+import { isLocale, type Locale } from "@/lib/i18n/config";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { STOPPED_T } from "@/lib/pack-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
@@ -455,6 +455,32 @@ function DemoCard({
       )}
     </button>
   );
+}
+
+/**
+ * The visitor's language as of this call, for a handler that may be older than
+ * the page's answer to that question.
+ *
+ * `locale` from the provider is English on the render React hydrates with and
+ * becomes the visitor's own only once their dictionary has arrived, a network
+ * round trip later. A press replayed from before hydration runs the handler
+ * that first render made, so a `locale` it closed over says English to a
+ * Korean or Sinhala visitor for good — and the sample pasted English notes and
+ * built an English deck inside a page that then turned Korean around them.
+ *
+ * `data-lang` on <html> has the answer the whole time: the head script in
+ * lib/i18n/pre-hydration.ts writes it before first paint, from the same
+ * evidence in the same order as the provider, and the provider keeps it equal
+ * to `locale` from the moment it is ready. `fallback` is for a document that
+ * says nothing we ship — the script threw, or this ran with no document.
+ */
+function readerLocale(fallback: Locale): Locale {
+  try {
+    const said = document.documentElement.getAttribute("data-lang");
+    return isLocale(said) ? said : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export default function TryPage() {
@@ -1240,13 +1266,19 @@ export default function TryPage() {
    * was paying anyway, and a locale we have no translation for (or a chunk
    * that never arrives) falls back to the English text rather than to an
    * empty box.
+   *
+   * The language is asked for here, on the press, and handed to the notes and
+   * to the pack alike — see `readerLocale`. A replayed press is this function
+   * as the hydration render made it, where `locale` is still English whoever
+   * is reading.
    */
   function startSample() {
+    const lang = readerLocale(locale);
     void (async () => {
-      pastedSample.current = (await sampleNotes(locale)) ?? SAMPLE;
+      pastedSample.current = (await sampleNotes(lang)) ?? SAMPLE;
       setNotes(pastedSample.current);
       setError(null);
-      await sample();
+      await sample(lang);
     })();
   }
 
@@ -1915,7 +1947,9 @@ export default function TryPage() {
    * asks for their notes; the real demo is still theirs to spend.
    */
   async function runSample(packLocale: Locale = locale) {
-    track("demo_sample", { locale });
+    // Asked of the page rather than read off this render, for the press that
+    // arrives before the visitor's dictionary does — see `readerLocale`.
+    track("demo_sample", { locale: readerLocale(locale) });
     attempted.current = true;
     setError(null);
     setOfferAccount(false);

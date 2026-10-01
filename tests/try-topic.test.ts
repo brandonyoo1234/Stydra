@@ -526,7 +526,7 @@ test("the notes box is written only from the notes box, the draft, a photo and o
   // And the sample is ours: the locale's paragraph or the English one.
   assert.equal([...PAGE.matchAll(/const pastedSample = useRef\(SAMPLE\);/g)].length, 1, "the sample ref no longer starts as our paragraph");
   const samples = [...PAGE.matchAll(/pastedSample\.current\s*=(?!=)\s*([^;]+);/g)].map((x) => x[1]);
-  assert.deepEqual(samples, ["(await sampleNotes(locale)) ?? SAMPLE"], "pastedSample, which setNotes writes into the box, is set from something other than our sample");
+  assert.deepEqual(samples, ["(await sampleNotes(lang)) ?? SAMPLE"], "pastedSample, which setNotes writes into the box, is set from something other than our sample");
 });
 
 test("nothing typed in the topic box reaches a URL or an event", () => {
