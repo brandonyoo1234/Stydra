@@ -15,7 +15,8 @@
  *
  * That is the difference between the product and a chatbot, and it is what the
  * Pro plan is for. It has to be visible when it's missing, and it has to be
- * retryable — the read happens once on mount and nothing else ever repeats it.
+ * retryable — the read happens once, when the tutor is first opened
+ * (tests/tutor-lazy-library.test.ts), and nothing else ever repeats it.
  *
  * "Visible" was doing too much work: the warning arrived as a red line where a
  * grey one had been, with nothing said, in the header of a panel the student
@@ -100,9 +101,15 @@ test("a turn is built from the read, not from the state it will land in", () => 
   const upTo = code.indexOf('fetchWithDeadline("/api/chat"', send);
   assert.ok(upTo > send, "the turn no longer goes to /api/chat");
   assert.match(
-    code.slice(send, upTo), /await packsRef\.current/,
+    code.slice(send, upTo), /const library = await libraryRead\(\)/,
     "the turn is sent without waiting for the library it claims to be answering from",
   );
+  // The read waits for the tutor to be opened now, so a turn can arrive before
+  // one exists. What it waits for is still the kept load when there is one —
+  // and never an empty list handed back because there is not.
+  const read = code.slice(code.indexOf("function libraryRead("), send);
+  assert.match(read, /if \(packsRef\.current\) return packsRef\.current;/, "the turn no longer waits for the read in flight");
+  assert.doesNotMatch(read, /return \[\]|resolve\(\[\]\)/, "a turn sent before the read began is answered from nothing");
 
   // And it has to send what it waited for. Awaiting the read and then reading
   // state anyway is the same bug with a delay in front of it.
@@ -122,10 +129,10 @@ test("both layouts show the warning", () => {
 });
 
 test("the warning is a retry, not just a notice", () => {
-  // The read runs once on mount. Without this the only cure is a full reload,
+  // The read runs once, on the first open. Without this the only cure is a full reload,
   // which a student has no reason to think would help.
   assert.match(src, /const retryPacks = useCallback\(\(\) => setPacksKey\(\(k\) => k \+ 1\), \[\]\)/);
-  assert.match(src, /\}, \[packsKey\]\)/, "the effect must actually depend on the key");
+  assert.match(src, /\}, \[packsKey, wanted\]\)/, "the effect must actually depend on the key");
   const buttons = src.match(/onClick=\{retryPacks\}/g) ?? [];
   assert.equal(buttons.length, 2, "both layouts");
 });

@@ -308,6 +308,35 @@ function useAITutor() {
    * that has already settled costs nothing.
    */
   const packsRef = useRef<Promise<Pack[]> | null>(null);
+  /**
+   * Whether anybody has asked for the library yet.
+   *
+   * The read below used to start the moment this chrome mounted, which is every
+   * signed-in screen: the session, the plan, this month's count, and then every
+   * card of every pack the student owns — measured at 69 KB for ten packs of
+   * thirty cards — on a phone where the tutor is a closed sheet most students
+   * never open on that visit. It ran after paint, so nothing on screen waited
+   * for it; it was mobile data and a database round trip spent on a panel
+   * nobody was looking at.
+   *
+   * Nothing on screen needs any of it while the tutor is closed: the count in
+   * the header, the meter and the checkout the meter leads to are all inside
+   * the panel. So the whole read waits, not only the packs. `warmPacks` is the
+   * one way to ask, it is idempotent, and it is called by the tutor coming on
+   * screen (see `AITutorChrome`), by a press or focus on the control that
+   * opens it, and by a turn that somehow got here first.
+   */
+  const [wanted, setWanted] = useState(false);
+  const warmPacks = useCallback(() => setWanted(true), []);
+  /**
+   * Turns waiting for a read that has not started yet.
+   *
+   * `packsRef` is null until the effect below has run, and a turn sent in that
+   * gap must not go out with no library — that is the answer-without-the-
+   * material failure the ref exists to prevent, reached from a new side. The
+   * turn asks for the read and is handed the promise the moment it exists.
+   */
+  const awaitedRef = useRef<((load: Promise<Pack[]>) => void)[]>([]);
   const { locale, t } = useI18n();
 
   /**
@@ -348,6 +377,8 @@ function useAITutor() {
     // the student gave up on can land afterwards and write its own failure over
     // a screen that has already loaded. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    // Closed, and never opened: nothing is read. See `wanted`.
+    if (!wanted) return;
     let alive = true;
     async function loadPacks(): Promise<Pack[]> {
       const supabase = await loadSupabase();
@@ -424,13 +455,26 @@ function useAITutor() {
     // nothing to press. See tests/loader-crash.test.ts.
     const load = loadPacks();
     packsRef.current = load;
+    for (const hand of awaitedRef.current.splice(0)) hand(load);
     load.catch((e) => {
       console.error("[tutor] couldn't load the packs:", e);
       if (!alive) return;
       setPacksFailed(true);
     });
     return () => { alive = false; };
-  }, [packsKey]);
+  }, [packsKey, wanted]);
+
+  /**
+   * The library for a turn: the read in flight, or the one this starts.
+   *
+   * Resolving with the load adopts it, so a turn sent before the read began
+   * waits exactly as long as one sent a moment after it.
+   */
+  function libraryRead(): Promise<Pack[]> {
+    if (packsRef.current) return packsRef.current;
+    warmPacks();
+    return new Promise<Pack[]>((resolve) => { awaitedRef.current.push(resolve); });
+  }
 
   async function runSendMessageText(text: string) {
     if (!text.trim() || loading) return;
@@ -461,7 +505,7 @@ function useAITutor() {
       // A rejection is the effect's to report — it has its own handler and has
       // already put the retry link in the header — so here it is one more
       // library that isn't there, which is the case below this one.
-      const library = (await packsRef.current?.catch(() => [] as Pack[])) ?? [];
+      const library = await libraryRead().catch(() => [] as Pack[]);
       // Re-read at the press, not only at mount: a reply spent on the phone,
       // in /voice-tutor, or before the UTC month turned over under a tab left
       // open all happened outside what this sidebar knows. Left stale, the
@@ -519,7 +563,7 @@ function useAITutor() {
 
   const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
 
-  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, usage, userId, userEmail, t };
+  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, usage, userId, userEmail, t };
 }
 
 /** Everything the two tutor surfaces below read. One state, two renderings. */
@@ -561,6 +605,11 @@ function useScrollAnchor(dep: unknown, active: boolean) {
  * the sidebar, so crossing the md breakpoint — a rotated tablet, a resized
  * window — showed an empty tutor and looked like the thread had been erased.
  */
+/** Where the rail is drawn: Tailwind's `md`, the breakpoint its `hidden md:flex` reads. */
+const RAIL_MEDIA = "(min-width: 48rem)";
+/** What app/signed-in-home.tsx dispatches and app/loading-wrapper.tsx opens the sheet on. */
+const OPEN_TUTOR_EVENT = "open-ai-tutor";
+
 export default function AITutorChrome({
   collapsed, setCollapsed, sheetOpen, onCloseSheet,
 }: {
@@ -570,6 +619,29 @@ export default function AITutorChrome({
   onCloseSheet: () => void;
 }) {
   const tutor = useAITutor();
+  const { warmPacks } = tutor;
+  // The library is read when the tutor comes on screen, and not before. On a
+  // phone that is the sheet opening. At the rail's width it is the rail being
+  // expanded, which is how a desktop page starts — the rail's header counts the
+  // packs and its meter counts the replies, so there the read is on screen from
+  // the first paint and still runs with it. A window dragged wider, or a tablet
+  // turned, brings the rail on screen later, and that is an open too.
+  useEffect(() => {
+    if (sheetOpen) { warmPacks(); return; }
+    if (collapsed) return;
+    const wide = window.matchMedia(RAIL_MEDIA);
+    if (wide.matches) { warmPacks(); return; }
+    wide.addEventListener?.("change", warmPacks);
+    return () => wide.removeEventListener?.("change", warmPacks);
+  }, [collapsed, sheetOpen, warmPacks]);
+  // The home card opens the tutor by event (app/signed-in-home.tsx), and the
+  // shell turns that into `sheetOpen` a render later. Heard here as well, so
+  // the read starts with the press, and anything else that opens the tutor
+  // this way counts as an open without having to know about the library.
+  useEffect(() => {
+    window.addEventListener(OPEN_TUTOR_EVENT, warmPacks);
+    return () => window.removeEventListener(OPEN_TUTOR_EVENT, warmPacks);
+  }, [warmPacks]);
   return (
     <>
       <AISidebar tutor={tutor} collapsed={collapsed} setCollapsed={setCollapsed} />
@@ -645,7 +717,12 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
       {/* The triangle is the whole of this button. Without a name it is
           announced as "button", which is a control a screen reader user can
           find and press but not identify — WCAG 4.1.2, Level A. */}
+      {/* A press takes a tenth of a second to become a click, and Tab reaches
+          this before Enter does: the library's read starts on either, so it is
+          on its way by the time the rail opens. Harmless while the rail is
+          open — the read has been asked for, and asking twice is one read. */}
       <button onClick={() => setCollapsed(!collapsed)}
+        onPointerDown={tutor.warmPacks} onFocus={tutor.warmPacks}
         aria-label={collapsed ? t("tutor.expand") : t("tutor.collapse")}
         aria-expanded={!collapsed}
         className="absolute -left-3 top-1/2 -translate-y-1/2 h-6 w-6 rounded-lg flex items-center justify-center z-10 text-xs transition"

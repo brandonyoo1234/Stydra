@@ -178,7 +178,7 @@ const PICK_NAMES = [
 const TUTOR_NAMES = [
   "loadSupabase", "sharedGetUser", "isSessionOutage", "console", "setPacksFailed", "setUserId",
   "setUserEmail", "readAllowance", "PLAN_CHAT_QUOTA", "setUsage", "readOwnedAndShared",
-  "coerceStoredPacks", "setPacks", "packsRef",
+  "coerceStoredPacks", "setPacks", "packsRef", "wanted", "awaitedRef",
 ];
 const makeMount = lift(`() => ${MOUNT_BODY}`, MOUNT_NAMES, "provider-mount.tsx");
 const makePick = lift(PICK_FN, PICK_NAMES, "provider-pick.tsx");
@@ -242,6 +242,9 @@ function tutor(client: unknown) {
     setPacksFailed: noop, setUserEmail: noop, setUsage: noop, setPacks: noop,
     setUserId: (id: string) => { t.userId = id; },
     packsRef: { current: null },
+    // The read waits for the tutor to be opened (tests/tutor-lazy-library.test.ts);
+    // on a pack that is a wide screen with the rail showing, or a press.
+    wanted: true, awaitedRef: { current: [] },
   };
   t.cleanup = (makeTutor(values) as () => () => void)();
   return t;
