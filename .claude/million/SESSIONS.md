@@ -8589,3 +8589,220 @@ exam-wrong 9, confusing 5, 1 dropcheck (DS2D: meta).
    - Finish-line: arm B with an untouched reader scrolls 0 → 5,139 and
      writes the steps unseen (decide before any cards-first order ships).
    - The one-idea rule.
+
+## Session 44 — w34, thirteen funnel fixes from a 12-lens audit: the /upload notes box survives a reload and offers a topic, the daily review fits a phone, a Hard card comes back once before the summary, Forgot / Got it / Easy, the install offer at the first rating, a next-review day on the all-clear home, the free wall at the top of Live Notes, the year beside the month in-app, a shared pack at first paint with a Save that finishes, a clean share card for scripts Satori cannot draw, a 15 s deadline on stalled reads, Sinhala kept across the confirmation email, and a billed-but-unusable AI answer voided instead of refunded
+
+Gate at `1906715`: tsc 0 · eslint silent · **6579 pass / 0 fail / 0
+skipped** (Session 43: 6380; +199), run as `STYDRA_GATE=1 npm test` after the
+build, and again on the clean rebuild before the push · build **86/86**,
+unchanged, so AGENTS.md is unchanged. 18 commits landed, cherry-picked oldest
+first onto `89ccade`, nothing held back; origin did not move during the wave.
+Conflicts were the ten dictionaries (both blocks kept) and
+HANDOFF-CONVERSION.md's en.ts key count, now **1,597** (Session 43: 1,585);
+`tests/fallback-grammar.test.ts`'s count went to 59.
+- `upload-notes-box` d6a74bd, bfd985b (review fix) · `review-screen` 79b048c,
+  600071b (review fix) · `pack-study` c9441b4 · `rating-labels` 3bc8b85 ·
+  `install-offer` 6a72e4d, 58491c1 (review fix) · `home-next-review` a98553b ·
+  `notes-arrival-wall` 68a45c9, 105648d (review fix) · `yearly-offer` c476ad7 ·
+  `share-og-script` eae8ab6 · `share-page` 92e9464, 4037239 (review fix) ·
+  `supabase-deadline` 0dcfc64 · `signup-lang` d620b57 ·
+  `ai-void-not-refund` 1906715.
+- `app/api/generate` and `app/api/try` are untouched. The six routes that
+  changed (quiz, grade, quiz-explain, study-plan, podcast, solve, plus chat
+  and deepdive's helpers) changed only in what they write to `api_usage`.
+
+**Deploy.** `89ccade..1906715` pushed ~09:04 UTC on 2026-10-01. The first
+build, stydra-odoszoozf, **failed on the next/font Google fetch** (Bricolage
+Grotesque, module-not-found); the identical source redeployed once as
+`dpl_9HVdHbqo5YzCkrUD76Q1VHwCfCbJ` (stydra-r59tnylp7), created 09:07:57 UTC,
+Ready ~09:10, aliased to stydra.xyz. By curl only: `/api/health/ai`
+`{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` shows 149.99 (1 match). `npm run indexnow`
+ran **once**; its status line was cut by a `tail` again (the URL list
+printed, the 200 is not on record) and it was not re-run. /api/generate and
+/api/try were never called on production; no browser touched production.
+
+**Every before/after read of w34 starts from about 09:10 UTC on 2026-10-01.**
+Evidence is under `scratchpad/w34/{<item>,integrate}/` in session
+99b44381-3efb-4d36-84ea-895e82825df3.
+
+### (a) What shipped, before → after
+
+Before = the implementer's local build of main; after = the branch on the
+same harness; "merged" = the integrator's local production build of
+`1906715` on :3797 (fake Supabase :3798, CDP :9797, kill switch before
+Chrome, every `/api/*` failed in the page, 0 requests to /api/generate or
+/api/try in any run, 0 hydration warnings in any run).
+
+1. **/upload notes box** (d6a74bd, bfd985b). 335 characters typed then a
+   reload: 0 → **335**, with "Restored your notes" and Clear; the same
+   through the dashboard and back. A short topic ("cell respiration") used
+   to get only "Add 184 more characters"; it now gets "Make a pack on
+   “cell respiration” instead" (one POST, topic only), and /try the same for
+   6 cards. A second photo batch appends instead of replacing. Review fix: a
+   pasted link is never offered as a topic. Merged: 335 → 335 after reload,
+   topic offered for the topic, none for the link.
+2. **Daily review on a phone** (79b048c, 600071b). At 320x568 the rating
+   row was hidden on 4 of 8 cards → on screen on 8 of 8 (merged: Forgot /
+   Got it / Easy at y 435–479, 44 px, scrollWidth 320 = innerWidth). An Easy
+   on /weak-spots no longer pushes a card due tomorrow further out; the
+   summary carries the calendar link; leaving with a rating in flight waits
+   for it (up to 1.5 s). The merged run did not put the 200-character card
+   on screen, so the long-card overflow is the branch's measurement only.
+3. **Hard cards come back once** (c9441b4). 2 of 6 rated Hard: 6 cards then
+   the summary → **8 shown**, Q1 and Q3 as "Second look", summary still
+   counting first ratings (merged: 8, Easy 4 / Forgot 2). Hard → Prev → Easy
+   wrote review_count 0 / tomorrow; now writes what a straight Easy writes.
+   A 200-character URL answer at 320 px: scrollWidth 1753 → 314.
+4. **Forgot / Got it / Easy** (3bc8b85), all ten locales, one line each at
+   320 px on the three rating rows; French used to end at 310.3 px past a
+   304 px edge. The scheduler is unchanged (the first button always reset
+   the card; the label now says so). Merged: the labels on /pack and /review.
+5. **Install offer at the first rating** (6a72e4d, 58491c1). The banner
+   never showed in the page life that earned it → it shows the moment the
+   first card is rated, and on the signed-in home. Review fix: not on
+   /continue's handoff screen. Merged: hidden before study, shown after the
+   first rating, absent on /continue, shown on signed-in `/`.
+6. **Next review on the all-clear home** (a98553b). "Come back tomorrow" →
+   "Next review: Wed, Oct 7 · 6 cards" and a Google Calendar link dated
+   20261007/20261008; no new request. Merged: the same line and dates.
+7. **Free wall at the top of Live Notes** (68a45c9, 105648d). A free
+   student at 3 of 3 saw nothing until they pressed Generate (wall at y 946,
+   under the fold) → the wall is up on arrival at y **269** (merged: y 269).
+   Not shown with the checkout mark or `?upgraded=1`. Review fix: the wall
+   is said in the language the screen ends up in.
+8. **The year beside the month, in-app** (c476ad7). The /upload wall, the
+   last-free-pack line and the dashboard nudge each gain one link, "or
+   $149.99/year — save 37%", only when the yearly env is set; with it unset
+   the HTML is byte-equal to main. Merged (dummy yearly env): the link on
+   the /upload wall, the dashboard and the Live Notes wall.
+9. **Share card for scripts Satori cannot draw** (eae8ab6). A Sinhala title
+   drew as boxes, Hindi/Tamil with misplaced vowel signs, Arabic was a 500
+   → the pitch card "Turn any notes into a study pack" with the real card
+   count; Latin, Greek, CJK and Korean titles are byte-identical to main.
+   Merged: a Sinhala-titled pack's `opengraph-image` is 200, a 1200x630 PNG
+   of the pitch card with "2 flashcards".
+10. **Shared pack at first paint** (92e9464, 4037239). Signed out on Slow
+    4G the first card reached the DOM at ~9.9 s behind a spinner → in the
+    server HTML, visible at first paint (~2.2 s). The Save panel's doors
+    carry `?save=1` and the return finishes the Save once (0 inserts → 1;
+    Back does not copy again). Review fix: the room for the doors is held
+    from first paint. Merged: `curl /share/<id>` holds the first card's
+    text outside any script.
+11. **15 s deadline on a stalled read** (0dcfc64). /dashboard sat on its
+    skeleton for the 90 s watched → the error and Try again at 15.0 s
+    (merged: **15.5 s**).
+12. **Sinhala across the email** (d620b57). The confirmation and reset
+    links carried no language → `redirect_to=…/onboarding?lang=si` and
+    `/reset-password?lang=si`; a new device with metadata si and a NULL row
+    renders Sinhala and writes `language: "si"`. Merged: the signup body's
+    `redirect_to` ends `/onboarding?lang=si`, metadata language si.
+13. **Billed but unusable is voided, not refunded** (1906715). On quiz,
+    grade, deepdive, quiz-explain, study-plan, podcast, chat and solve, an
+    empty, non-JSON or cut-off 2xx and a timeout left no `api_usage` row, so
+    a deck that always cuts off could loop for free → a `<route>:void` row
+    that counts on the burst and fair-use meters; the student still gets
+    what was written. A provider 500 is still refunded. 39 of the tests fail
+    on main; proven by `tests/ai-void.test.ts` in the gate, no browser.
+
+**Also on the merged tree:** `/` and `/try` in en and si, 0 hydration
+warnings, 0 console errors; signup on the fake → `/onboarding` (204 ms);
+hard /dashboard load **1** `auth/v1/user`; /upgrade yearly-first 149.99 and
+39.99, the Monthly toggle 19.99 and 39.99. Rebuilt clean after (86/86, no
+fake URL in `.next/static`); 3797/3798/9797 free.
+
+### (b) Unverified
+
+- **Five items shipped unreviewed** — the reviewer agent failed for
+  `pack-study`, `rating-labels`, `home-next-review`, `signup-lang` and
+  `ai-void-not-refund`. Each passed its own tests, the gate and the merged
+  check above; the integrator read the last two diffs. None had a second
+  reader's mutants.
+- **Everything is headless desktop Chrome on macOS** — no WebKit, no real
+  Android; the install banner is a caught `beforeinstallprompt`, not a seen
+  one.
+- `share-page`: the owner of a pack still sees the cards move up 57 px when
+  the doors resolve away; the OAuth nested redirect with `?save=1` is unrun.
+- `rating-labels`: Sinhala අමතකයි / මතකයි differ by one letter — needs a
+  native read. de/pt sit 0.4–0.5 px into the button padding in the overlay.
+- `supabase-deadline` counts 9 tests, not the 12 its report said.
+- `notes-arrival-wall` fires `upgrade_shown` on arrival and again at
+  Generate: counts are not comparable across 09:10 UTC 10-01.
+- The first production build failed on the font fetch; the retry is the
+  same source. IndexNow's 200 is not on record (see Deploy).
+- No runtime log was read after Ready.
+
+### (c) Still open
+
+**Owner items**, Session 43's list in the same order, unchanged:
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**.
+2. ~~The 2-minute device test of the handoff press~~ — **reported done
+   2026-09-28**.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. ~~The Lemon Squeezy seller tax form (W-8BEN/W-9)~~ — **reported done
+   2026-09-28** (sub 2483027 cancelled too).
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+12. ~~Decide the Max card clamp~~ — **decided 2026-09-28: unlimited, as
+    sold**; revisit on a `max_tokens` truncation or > $5/sub/month.
+
+New, an owner copy call: the in-app line says "$149.99/year — save 37%"
+beside a trust block that still sells the monthly 30% launch discount.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w34 after a week (about 2026-10-03)**, read-only
+   SQL with hashed ids. Session 43's list, plus w34 from 09:10 UTC 10-01:
+   `:void` rows per route and per user; yearly checkout opens from the
+   in-app links; second-look cards per session; share Saves finished after
+   signup; topic packs from the /upload offer.
+2. **Review the five unreviewed items** ((b), first bullet) with mutants.
+3. **Left non-blocking by the w34 reviews:**
+   - upload-notes-box: `draftSpent` has no test; a re-press of Get the text
+     appends a duplicate; junk topics ("hi", "12345") are offered; a bare
+     domain ("khanacademy.org") is still offered as a topic; CJK in
+     `cutAtBoundary`; a quota throw leaves a stale draft; "Restored your
+     notes" is said for a topic-only draft.
+   - review-screen: a write slower than the 1.5 s cap is still lost; only
+     the Back-to-dashboard link waits; no feedback while it waits. Re-run
+     the long-card check on the merged tree.
+   - install-offer: /continue marks the session done even if nothing was
+     studied; a stale auth hint.
+   - notes-arrival-wall: 351 px shift when the wall arrives; Discard removes
+     the wall; `upgrade_shown` fires twice.
+   - yearly-offer: the `percent <= 0` guard is untested; the yearly link is
+     20 px tall (tap target).
+   - share-og-script: the NFD Vietnamese test expectation; a danda passes
+     as Script=Common; a stale route comment.
+   - share-page: a 200 with no pack clears the cards; the owner sees the
+     reader intro during the wait; the 57 px move for the owner.
+   - supabase-deadline: a retry after a deadline on /upload can insert the
+     pack twice; the deadline covers headers only.
+4. **Dropped by the w34 planner, still worth doing:** /try first paint;
+   app-wide tap targets in `globals.css`; a card-rating outbox / retry
+   queue; yearly cards on the landing page; a yearly line on the pack
+   page's ProOffer (use `YearlyAlt`); /review requeue of Hard cards in
+   `lib/review-session.ts` (the pack overlay has it now, the daily review
+   does not). The lang-redirect candidate was dropped because its evidence
+   does not hold — do not retry without a reproduction.
+5. **Carried from Session 43 (d)2–3**, all still open: the META regex is
+   over-broad (ko 이 카드 / 카드뮴 / 팩토리, en "this card game"); over-trim of
+   "In which city?" follow-ups; es/fr/pt/de/hi/si single-"?" joins; grade
+   w29's 32 sealed blind packs; no-record Pro → Max on the desktop new-tab
+   path; the checkout mark's 1 h linger; `stydra-upgrade-from` crossing
+   accounts on a shared device.
+6. **Landing:** the /si 0.017 residual; `scripts/landing-ink.ts` into the
+   gate; the `node_modules/node_modules` self-symlink.
+7. **Android for Sinhala:** measure on a real Android font set first.
+8. Carried from Session 42 (d)6: **en.ts in the shared chunk**; the
+   finish-line scroll with an untouched reader; the one-idea rule.
+9. `npm run indexnow`: print the status line first so a `tail` cannot cut
+   it (two sessions running).
