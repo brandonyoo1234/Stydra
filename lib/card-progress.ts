@@ -15,6 +15,47 @@ export type CardRating = {
   nextReview: string;
 };
 
+/** The waits before the second and the third try, in milliseconds. */
+export const RETRY_DELAYS_MS: readonly number[] = [800, 2500];
+
+/**
+ * PostgREST's "I could not reach the database" codes, and the Postgres classes
+ * it answers with a 5xx: connection exception (08), insufficient resources
+ * (53), operator intervention (57), system error (58), internal error (XX).
+ */
+const SERVER_SIDE = /^(PGRST00[0-3]|08|53|57|58|XX)/;
+
+/**
+ * postgrest-js writes a rejected fetch into `message` as `${name}: ${message}`
+ * and that is the only place the name survives. "AbortError" is a caller's
+ * cancel or lib/supabase-deadline.ts's 30 s budget (named that on purpose).
+ */
+const ABORTED = /^AbortError\b/;
+
+/**
+ * Is this failure the connection or the platform, rather than an answer?
+ *
+ * Read off the code, which every answer PostgREST gives carries: an RLS refusal
+ * is 42501, an expired token PGRST301, a constraint 23xxx. Those are verdicts
+ * and asking again gets the same one. No code at all means no PostgREST answer:
+ * a fetch that rejected (postgrest-js sets `code: ""`), or a gateway's own 502
+ * or 504 page. Of those only an abort is left alone: a cancel is a decision,
+ * and a request that already used its whole deadline has had its wait.
+ *
+ * tests/card-progress-retry.test.ts pins these shapes against the real
+ * postgrest-js, so an upgrade that changes them fails there.
+ */
+export function worthRetrying(error: ReadFailure): boolean {
+  if (error.code) return SERVER_SIDE.test(error.code);
+  return !ABORTED.test(error.message);
+}
+
+/** The newest rating in flight per card, so an older one's retry can stand down. */
+const newest = new Map<string, number>();
+let turns = 0;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /**
  * Store a card rating, whether or not that card has been rated before.
  *
@@ -50,15 +91,74 @@ export type CardRating = {
  * a duplicate row here is one card counted twice on the dashboard's badge and
  * asked twice in the session that badge opens. `oneRowPerCard` in
  * lib/review-queue.ts is what keeps that off the screen there.
+ *
+ * TRIED AGAIN WHEN THE CONNECTION, NOT THE DATABASE, SAID NO
+ *
+ * A rating is sent from a phone, one card at a time, and a connection that
+ * drops one request usually carries the next. Sent once, that one blip cost
+ * the card its schedule and ended the session on a red warning. So a failure
+ * that is not an answer (`worthRetrying`) is sent again, after `RETRY_DELAYS_MS`.
+ *
+ * Sending it again is safe because the write is absolute: ease, count and date
+ * are the values, not a step from the stored ones, so a first try that landed
+ * with its reply lost is simply written a second time.
+ *
+ * Two things a retry could get wrong, and what is done about each:
+ *
+ * - `created`. A first try whose INSERT landed and whose reply was lost makes
+ *   the retry's UPDATE find the row and answer "not created" about a row this
+ *   very call created. `trackFirstStudy` reads `created`, and that is the first
+ *   rating an account ever makes. So once an INSERT has been sent and not
+ *   answered, a later try that finds the row reports `created: true`. If
+ *   another tab made the row instead, the cost is one two-row read:
+ *   `trackFirstStudy` checks its claim against the table before saying anything.
+ * - order. The review moves on without waiting, and Prev lets a card be rated
+ *   again. A retry that fires seconds later must not write the old rating over
+ *   the new one, so a call stops retrying the moment a newer rating for the
+ *   same card has started, and answers with no error: the newer call owns the
+ *   card and reports for it.
  */
-export function saveCardRating(
+export async function saveCardRating(
   client: SupabaseClient,
-  { userId, packId, cardIndex, ease, reviewCount, nextReview }: CardRating
+  { userId, packId, cardIndex, ease, reviewCount, nextReview }: CardRating,
+  { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {}
 ): Promise<{ error: ReadFailure | null; created: boolean }> {
-  return updateOrInsert(
-    client,
-    "card_progress",
-    { user_id: userId, pack_id: packId, card_index: cardIndex },
-    { ease, review_count: reviewCount, next_review: nextReview }
-  );
+  const card = `${userId}/${packId}/${cardIndex}`;
+  const turn = ++turns;
+  newest.set(card, turn);
+
+  // The two calls an unguarded `updateOrInsert` makes, on the same client,
+  // noting when an INSERT goes out. See `created` above.
+  let insertSent = false;
+  const watched = {
+    from(table: string) {
+      const query = client.from(table);
+      return {
+        update: (fields: Record<string, unknown>) => query.update(fields),
+        insert(row: Record<string, unknown>) {
+          insertSent = true;
+          return query.insert(row);
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+
+  try {
+    let unanswered = false;
+    for (let tries = 0; ; tries++) {
+      const { error, created } = await updateOrInsert(
+        watched,
+        "card_progress",
+        { user_id: userId, pack_id: packId, card_index: cardIndex },
+        { ease, review_count: reviewCount, next_review: nextReview }
+      );
+      if (!error) return { error: null, created: created || unanswered };
+      if (tries >= RETRY_DELAYS_MS.length || !worthRetrying(error)) return { error, created: false };
+      unanswered = insertSent;
+      await sleep(RETRY_DELAYS_MS[tries]);
+      if (newest.get(card) !== turn) return { error: null, created: false };
+    }
+  } finally {
+    if (newest.get(card) === turn) newest.delete(card);
+  }
 }
