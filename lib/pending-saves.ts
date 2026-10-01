@@ -48,3 +48,40 @@ export function settleWithin(
   const all = Promise.allSettled(saves).then(() => "settled" as const);
   return Promise.race([all, cap]).finally(() => clearTimeout(timer));
 }
+
+/** The parts of a click on a link that decide whether leaving can be held. */
+export type ExitClick = {
+  defaultPrevented: boolean;
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  preventDefault(): void;
+};
+
+/**
+ * A click on a link that leaves the screen, held until what is in flight lands.
+ *
+ * - `"through"`: the browser follows the link itself. Nothing is in flight, or
+ *   the click opens a new tab or window, which leaves this page and its writes
+ *   alive, or something else already handled it.
+ * - `"waiting"`: the navigation was stopped, and `go` runs once every write in
+ *   `pending` has settled or `capMs` has passed, whichever is first.
+ * - `"held"`: a wait is already running (`leaving`), so this click is stopped
+ *   and starts nothing — a second press must not navigate under the first, nor
+ *   call `go` twice.
+ */
+export function holdExit(
+  click: ExitClick,
+  pending: ReadonlySet<PromiseLike<unknown>>,
+  { leaving, go, capMs = EXIT_WAIT_MS }: { leaving: boolean; go: () => void; capMs?: number },
+): "through" | "waiting" | "held" {
+  if (click.defaultPrevented || click.button !== 0) return "through";
+  if (click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return "through";
+  if (pending.size === 0) return "through";
+  click.preventDefault();
+  if (leaving) return "held";
+  void settleWithin(pending, capMs).then(go);
+  return "waiting";
+}

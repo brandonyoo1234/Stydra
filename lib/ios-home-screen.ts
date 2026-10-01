@@ -16,9 +16,13 @@ import { isInAppBrowser } from "@/lib/webview";
  */
 export function offersIosHomeScreen(): boolean {
   if (typeof navigator === "undefined" || typeof window === "undefined") return false;
-  if (!isIOSAgent(navigator.userAgent) || isInAppBrowser(navigator.userAgent)) return false;
   const standalone =
     window.matchMedia?.("(display-mode: standalone)").matches ||
     (navigator as unknown as { standalone?: boolean }).standalone === true;
-  return !standalone;
+  return iosHomeScreenApplies(navigator.userAgent, standalone);
+}
+
+/** The decision itself, given the user agent and whether the app is already installed. */
+export function iosHomeScreenApplies(userAgent: string, standalone: boolean): boolean {
+  return isIOSAgent(userAgent) && !isInAppBrowser(userAgent) && !standalone;
 }

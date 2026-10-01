@@ -19,7 +19,7 @@ import { googleCalendarUrl } from "@/lib/calendar-link";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { isInAppBrowser } from "@/lib/webview";
 import { offersIosHomeScreen } from "@/lib/ios-home-screen";
-import { EXIT_WAIT_MS, settleWithin, trackSave } from "@/lib/pending-saves";
+import { holdExit, trackSave } from "@/lib/pending-saves";
 import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
@@ -200,15 +200,11 @@ export function ReviewSession({
   const [leaving, setLeaving] = useState(false);
   const leave = useCallback(
     (e: MouseEvent<HTMLAnchorElement>) => {
-      // A new tab or window leaves this page alive, so its writes finish anyway.
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (saves.current.size === 0) return;
-      e.preventDefault();
-      if (leaving) return;
-      setLeaving(true);
-      void settleWithin(saves.current, EXIT_WAIT_MS).then(() => {
-        window.location.assign("/dashboard");
+      const exit = holdExit(e, saves.current, {
+        leaving,
+        go: () => window.location.assign("/dashboard"),
       });
+      if (exit === "waiting") setLeaving(true);
     },
     [leaving],
   );

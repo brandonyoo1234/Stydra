@@ -25,7 +25,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { EXIT_WAIT_MS, settleWithin, trackSave } from "../lib/pending-saves";
+import { EXIT_WAIT_MS, holdExit, settleWithin, trackSave, type ExitClick } from "../lib/pending-saves";
+import { iosHomeScreenApplies, offersIosHomeScreen } from "../lib/ios-home-screen";
 import { blockEnd, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -116,16 +117,228 @@ test("iOS Safari, not installed, is told how to add the app to its home screen",
   const body = completion();
   assert.match(body, /\{iosHint && \(/);
   assert.match(body, /t\("pwa\.getTheApp"\)\} — \{t\("pwa\.iosHint"\)/);
-  assert.match(CODE, /useState\(offersIosHomeScreen\)/);
+  // Asked of lib/ios-home-screen.ts, whose answer is held further down.
+  assert.match(CODE, /const \[iosHint\] = useState\(offersIosHomeScreen\);/);
 });
 
-test("Back to dashboard waits for the ratings still in flight", () => {
+const IPHONE_SAFARI =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+const IPHONE_INSTAGRAM =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 331.0.0.36.90 (iPhone14,5; iOS 17_5; en_US)";
+const IPHONE_TIKTOK =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_35.0.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/en Region/US isDarkMode/0 WKWebView/1 RevealType/Dialog BytedanceWebview/d8a21c6";
+const ANDROID_CHROME =
+  "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.6478.71 Mobile Safari/537.36";
+const ANDROID_INSTAGRAM =
+  "Mozilla/5.0 (Linux; Android 14; SM-S911B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.6478.71 Mobile Safari/537.36 Instagram 331.0.0.36.90 Android";
+const MAC_SAFARI =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
+
+test("the home screen line is for iOS Safari that has not installed the app, and nobody else", () => {
+  assert.equal(iosHomeScreenApplies(IPHONE_SAFARI, false), true);
+  // Already on the home screen: nothing left to add.
+  assert.equal(iosHomeScreenApplies(IPHONE_SAFARI, true), false);
+  // An app's own browser has no "Add to Home Screen" in its share sheet.
+  assert.equal(iosHomeScreenApplies(IPHONE_INSTAGRAM, false), false);
+  assert.equal(iosHomeScreenApplies(IPHONE_TIKTOK, false), false);
+  // Android installs through a prompt, and a desktop has no home screen.
+  assert.equal(iosHomeScreenApplies(ANDROID_CHROME, false), false);
+  assert.equal(iosHomeScreenApplies(ANDROID_INSTAGRAM, false), false);
+  assert.equal(iosHomeScreenApplies(MAC_SAFARI, false), false);
+});
+
+/** Run `fn` as the page would in a browser with this user agent. */
+function inBrowser<T>(
+  userAgent: string,
+  { displayMode = false, standalone }: { displayMode?: boolean; standalone?: boolean },
+  fn: () => T,
+): T {
+  const g = globalThis as Record<string, unknown>;
+  const before = {
+    navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator"),
+    window: Object.getOwnPropertyDescriptor(globalThis, "window"),
+  };
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent, standalone }, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "window", {
+    value: { matchMedia: (q: string) => ({ matches: q === "(display-mode: standalone)" && displayMode }) },
+    configurable: true,
+    writable: true,
+  });
+  try {
+    return fn();
+  } finally {
+    for (const key of ["navigator", "window"] as const) {
+      const was = before[key];
+      if (was) Object.defineProperty(globalThis, key, was);
+      else delete g[key];
+    }
+  }
+}
+
+test("what the summary asks reads the browser it is in", () => {
+  assert.equal(inBrowser(IPHONE_SAFARI, {}, offersIosHomeScreen), true);
+  assert.equal(inBrowser(IPHONE_INSTAGRAM, {}, offersIosHomeScreen), false);
+  assert.equal(inBrowser(ANDROID_CHROME, {}, offersIosHomeScreen), false);
+  assert.equal(inBrowser(ANDROID_INSTAGRAM, {}, offersIosHomeScreen), false);
+  assert.equal(inBrowser(MAC_SAFARI, {}, offersIosHomeScreen), false);
+  // Installed, by either of the two ways iOS has said so.
+  assert.equal(inBrowser(IPHONE_SAFARI, { displayMode: true }, offersIosHomeScreen), false);
+  assert.equal(inBrowser(IPHONE_SAFARI, { standalone: true }, offersIosHomeScreen), false);
+});
+
+test("the home screen line is never drawn on the server", () => {
+  const g = globalThis as Record<string, unknown>;
+  const nav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  assert.equal(typeof window, "undefined");
+  // Even when the runtime has a navigator of its own, as node does.
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent: IPHONE_SAFARI }, configurable: true, writable: true });
+  try {
+    assert.equal(offersIosHomeScreen(), false);
+  } finally {
+    if (nav) Object.defineProperty(globalThis, "navigator", nav);
+    else delete g.navigator;
+  }
+});
+
+/** A plain left click, and whether anything stopped it. */
+function click(over: Partial<ExitClick> = {}): ExitClick & { stopped: number } {
+  const e = {
+    defaultPrevented: false,
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    stopped: 0,
+    preventDefault() {
+      e.stopped += 1;
+    },
+    ...over,
+  };
+  return e;
+}
+
+/** A save that lands when told to. */
+function inFlight(): { save: Promise<void>; land: () => void; fail: () => void } {
+  let land!: () => void;
+  let fail!: () => void;
+  const save = new Promise<void>((yes, no) => {
+    land = yes;
+    fail = () => no(new Error("offline"));
+  });
+  save.catch(() => {});
+  return { save, land, fail };
+}
+
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+test("leaving with a rating in flight stops the link and goes once the rating lands", async () => {
+  const { save, land } = inFlight();
+  const pending = new Set<Promise<unknown>>();
+  void trackSave(pending, save);
+  let went = 0;
+  const e = click();
+  assert.equal(holdExit(e, pending, { leaving: false, go: () => { went += 1; }, capMs: 5000 }), "waiting");
+  // The navigation that would have cancelled the write did not happen.
+  assert.equal(e.stopped, 1, "the link was followed with a write still in flight");
+  await tick(20);
+  assert.equal(went, 0, "left before the rating landed");
+  land();
+  await tick(20);
+  assert.equal(went, 1, "the rating landed and the student is still on the summary");
+});
+
+test("leaving waits for every rating in flight, not the first to land", async () => {
+  const a = inFlight();
+  const b = inFlight();
+  const pending = new Set<Promise<unknown>>();
+  void trackSave(pending, a.save);
+  void trackSave(pending, b.save);
+  let went = 0;
+  holdExit(click(), pending, { leaving: false, go: () => { went += 1; }, capMs: 5000 });
+  a.land();
+  await tick(20);
+  assert.equal(went, 0);
+  b.fail();
+  await tick(20);
+  assert.equal(went, 1, "a failed save is a settled one");
+});
+
+test("leaving gives up on a save that never answers, at the cap", async () => {
+  const pending = new Set<Promise<unknown>>([new Promise(() => {})]);
+  let went = 0;
+  const e = click();
+  assert.equal(holdExit(e, pending, { leaving: false, go: () => { went += 1; }, capMs: 60 }), "waiting");
+  assert.equal(e.stopped, 1);
+  await tick(20);
+  assert.equal(went, 0);
+  await tick(200);
+  assert.equal(went, 1, "a dead connection held the student on a spent screen");
+});
+
+test("with nothing in flight the link is a plain link", async () => {
+  let went = 0;
+  const e = click();
+  assert.equal(holdExit(e, new Set(), { leaving: false, go: () => { went += 1; }, capMs: 20 }), "through");
+  assert.equal(e.stopped, 0, "a link with nothing to wait for was stopped");
+  await tick(60);
+  assert.equal(went, 0, "the browser is already following the link");
+});
+
+test("a click that opens a new tab or window is left alone, whatever is in flight", async () => {
+  const pending = new Set<Promise<unknown>>([new Promise(() => {})]);
+  const elsewhere: Partial<ExitClick>[] = [
+    { metaKey: true },
+    { ctrlKey: true },
+    { shiftKey: true },
+    { altKey: true },
+    { button: 1 },
+    { defaultPrevented: true },
+  ];
+  let went = 0;
+  for (const over of elsewhere) {
+    const e = click(over);
+    assert.equal(holdExit(e, pending, { leaving: false, go: () => { went += 1; }, capMs: 20 }), "through", JSON.stringify(over));
+    assert.equal(e.stopped, 0, JSON.stringify(over));
+  }
+  await tick(60);
+  assert.equal(went, 0);
+});
+
+test("a second press while waiting is stopped too, and does not leave twice", async () => {
+  const { save, land } = inFlight();
+  const pending = new Set<Promise<unknown>>();
+  void trackSave(pending, save);
+  let went = 0;
+  const go = () => { went += 1; };
+  assert.equal(holdExit(click(), pending, { leaving: false, go, capMs: 5000 }), "waiting");
+  const again = click();
+  assert.equal(holdExit(again, pending, { leaving: true, go, capMs: 5000 }), "held");
+  assert.equal(again.stopped, 1, "the second press navigated under the first");
+  land();
+  await tick(20);
+  assert.equal(went, 1);
+});
+
+test("the wait defaults to the exit cap", async () => {
+  // Read off the source rather than slept through: a second and a half per run.
+  const lib = withoutComments(src("lib/pending-saves.ts"));
+  assert.match(lib, /capMs = EXIT_WAIT_MS/);
+});
+
+test("Back to dashboard is the link that waits, on the writes a rating makes", () => {
   const body = completion();
   const at = body.indexOf('href="/dashboard"');
   assert.ok(at >= 0);
   const link = tag(body, body.lastIndexOf("<a", at));
   assert.match(link, /onClick=\{leave\}/, link);
-  assert.match(CODE, /settleWithin\(saves\.current, EXIT_WAIT_MS\)/);
+  // `leave` is holdExit over this session's writes, and nothing else: the
+  // behaviour is held above, this holds that the screen is wired to it.
+  assert.match(
+    CODE,
+    /const leave = useCallback\(\s*\(e: MouseEvent<HTMLAnchorElement>\) => \{\s*const exit = holdExit\(e, saves\.current, \{\s*leaving,\s*go: \(\) => window\.location\.assign\("\/dashboard"\),\s*\}\);\s*if \(exit === "waiting"\) setLeaving\(true\);\s*\},\s*\[leaving\],\s*\);/,
+    "leave no longer hands the click and the session's writes to holdExit",
+  );
   // Both writes a rating makes are tracked.
   assert.match(CODE, /trackSave\(saves\.current, saveCardRating\(/);
   assert.match(CODE, /trackSave\(saves\.current, logStudySession\(/);
