@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
-import { MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extract";
+import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
+import { MAX_IMAGE_BYTES, transcribeImage, visionBilled } from "@/lib/vision-extract";
 import { normalizeImageMime, type ImageMime } from "@/lib/image-mime";
 import { megabytes } from "@/lib/upload-limits";
 import { materialChars } from "@/lib/i18n/format";
@@ -23,6 +23,13 @@ export async function POST(req: Request) {
   // or a throw from before the limiter would refund an attempt that was never
   // made — clawing back some earlier upload's instead.
   let metered = false;
+  // Whether any vision call so far may have been charged for: one that came
+  // back, or one that never did (lib/ai-billed.ts). It decides which of the
+  // two handbacks a request that delivered nothing gets — `refundRateLimit`
+  // deletes the row and is honest only when every call was refused;
+  // `voidRateLimit` takes the read off the student's monthly meter and leaves
+  // it on the burst cap and the fair-use ceiling, where the spend belongs.
+  let billed = false;
 
   try {
     const formData = await req.formData();
@@ -84,11 +91,13 @@ export async function POST(req: Request) {
       const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
       try {
         const { text, truncated: cut } = await transcribeImage(base64, mediaType, req.signal);
+        billed = true;
         readable++;
         if (cut) truncated = true;
         if (text) parts.push(text);
       } catch (err) {
         console.error("[extract-image] transcription failed:", err);
+        billed ||= visionBilled(err);
       }
     }
 
@@ -96,8 +105,13 @@ export async function POST(req: Request) {
     // 400 — "try better lighting" for something no lighting would have fixed,
     // charged for. A photo the model did read but couldn't make out still
     // counts, because reading it is what cost the tokens.
+    //
+    // Refunded only when every one of them was refused. A timeout is not a
+    // refusal — the provider may have read the page we stopped waiting for —
+    // and five photos that each time out were five reads off every meter.
     if (readable === 0) {
-      await refundRateLimit(user.id, "extract");
+      if (billed) await voidRateLimit(user.id, "extract");
+      else await refundRateLimit(user.id, "extract");
       return NextResponse.json(
         {
           error: "We couldn't read that photo just now. Try again in a moment.",
@@ -124,7 +138,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ text, truncated });
   } catch (error) {
     console.error("[extract-image]", error);
-    if (metered) await refundRateLimit(user.id, "extract");
+    // `billed` is only ever set past the limiter, so it implies `metered`.
+    if (billed) await voidRateLimit(user.id, "extract");
+    else if (metered) await refundRateLimit(user.id, "extract");
     return NextResponse.json(
       { error: "Failed to read that image", code: "server_error" },
       { status: 500 }

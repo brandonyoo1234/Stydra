@@ -22,7 +22,7 @@
  * for. See lib/anon-quota.ts.
  */
 import { clientIp, claimDemoRead, hashIp, refundDemo } from "@/lib/anon-quota";
-import { MAX_IMAGE_BYTES, transcribeImage } from "@/lib/vision-extract";
+import { MAX_IMAGE_BYTES, transcribeImage, visionBilled } from "@/lib/vision-extract";
 import { normalizeImageMime } from "@/lib/image-mime";
 import { megabytes } from "@/lib/upload-limits";
 import { materialChars } from "@/lib/i18n/format";
@@ -146,12 +146,17 @@ export async function POST(request: Request) {
     text = prose.text.trim();
     truncated = prose.truncated;
   } catch (error) {
-    // `transcribeImage` throws on a non-2xx, which is a call the provider
-    // refused rather than one it billed — the same judgement /api/extract-image
-    // makes when every page threw. A read that never happened must not spend
-    // the day's budget or the address's hour.
+    // Given back only when the provider refused the call — an overload, a
+    // key it would not take — because that is the one ending that provably
+    // cost nothing. A call that never came back may have been read and billed
+    // all the same, and so was a 2xx whose body would not parse; refunding
+    // those deleted the row from the hourly, daily and global ceilings at
+    // once, and on a route with no account a script that drops its socket
+    // then never meets any of them. The cost of being strict is one of the
+    // hour's reads for a visitor whose photo honestly timed out.
+    // See VisionError in lib/vision-extract.ts.
     console.error("[try/photo] transcription failed:", error);
-    await refundDemo(claim.attemptId);
+    if (!visionBilled(error)) await refundDemo(claim.attemptId);
     return Response.json(
       { error: "We couldn't read that photo just now. Try again in a moment.", code: "ai_unavailable" },
       { status: 502 },

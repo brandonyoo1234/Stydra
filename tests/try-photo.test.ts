@@ -24,6 +24,13 @@
  * bill for it, so that attempt goes back; a photo that was read and turned out
  * to be a blurry desk does not, because those tokens went out. That split is
  * the one thing here no HTTP status can show, so it is read off the source.
+ *
+ * PREMISE CHANGED 2026-10-02. "The call threw" used to be read as "the
+ * provider refused it", and the catch refunded unconditionally. A throw is
+ * also what a timeout looks like — a call the provider may have finished and
+ * billed, and one a script can produce on demand by dropping its socket — so
+ * the refund is now conditional on `visionBilled`. The meter itself is driven
+ * end to end in tests/vision-void.test.ts; what stays here is the shape.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -176,8 +183,10 @@ test("a call the provider refused is given back, and one it billed for is not", 
   const at = route.indexOf("} catch (error) {");
   assert.ok(at > 0, "the transcription's own catch moved");
   const failed = route.slice(at, blockEnd(route, route.indexOf("{", at)));
-  assert.match(failed, /refundDemo\(claim\.attemptId\)/,
-    "a photo the model never read spends the day's budget anyway");
+  assert.match(failed, /if \(!visionBilled\(error\)\) await refundDemo\(claim\.attemptId\)/,
+    "the failed read is refunded whether or not the provider may have billed it, or is never refunded at all");
+  assert.equal(failed.match(/refundDemo\(/g)?.length, 1,
+    "a second refund in the catch gives back a read the provider may have billed");
 
   // The other half. `materialChars` is the unreadable-photo branch, and the
   // tokens for it went out — a refund there is a free retry loop on an

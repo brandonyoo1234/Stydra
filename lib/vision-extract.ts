@@ -9,6 +9,7 @@
  */
 
 import { anthropicFetch, AI_VISION_DEADLINE_MS, AI_MODEL } from "./ai-error";
+import { mayHaveBilled } from "./ai-billed";
 import { readProse, type Prose } from "./model-json";
 
 // The caps themselves live in lib/vision-limits.ts, and are re-exported here so
@@ -33,6 +34,40 @@ Output the transcription only. No preamble, no commentary, no markdown code fenc
 type Block =
   | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
   | { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
+
+/**
+ * A read that failed, and whether the provider may have charged for it.
+ *
+ * The three routes that call this file never see the Response, so the fork
+ * every other AI route makes on it (lib/ai-billed.ts) has to travel on the
+ * error. It used to be a plain `Error` for every ending, and each caller gave
+ * the attempt back on any throw — including the 504 `anthropicFetch` reports
+ * for a call that never came back, which a caller can produce at will by
+ * dropping the socket and which says nothing about whether the provider
+ * finished reading. On /api/try/photo, which has no account behind it, that
+ * was an unmetered vision call per request.
+ *
+ * `billed` is `mayHaveBilled`'s answer for a response that was not ok, and
+ * `true` for a 2xx whose body could not be used: the provider answered, and
+ * the tokens went out whatever came back.
+ */
+export class VisionError extends Error {
+  readonly billed: boolean;
+  constructor(message: string, billed: boolean) {
+    super(message);
+    this.name = "VisionError";
+    this.billed = billed;
+  }
+}
+
+/**
+ * Whether a failed read may have been billed. Anything that is not this file's
+ * own error says nothing about the provider — the call may never have gone out
+ * — so it reads as unbilled, which is what a refund needs to be honest.
+ */
+export function visionBilled(err: unknown): boolean {
+  return err instanceof VisionError && err.billed;
+}
 
 /**
  * What one vision call came back with.
@@ -73,10 +108,19 @@ async function transcribe(block: Block, maxTokens: number, signal: AbortSignal):
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     const msg = (err as { error?: { message?: string } })?.error?.message ?? `API error ${res.status}`;
-    throw new Error(msg);
+    throw new VisionError(msg, mayHaveBilled(res));
   }
 
-  return readProse(await res.json());
+  // Past this line the provider has answered. A body that will not parse is
+  // still an answer it wrote and charged for.
+  try {
+    return readProse(await res.json());
+  } catch (err) {
+    throw new VisionError(
+      `unreadable ${res.status} body: ${err instanceof Error ? err.message : String(err)}`,
+      true,
+    );
+  }
 }
 
 /** Transcribe a single image (photo of notes, slide screenshot, whiteboard). */

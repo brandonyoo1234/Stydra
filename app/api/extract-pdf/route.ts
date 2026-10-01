@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/auth-api";
-import { enforceRateLimit, refundRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-limit";
 import { extractText } from "unpdf";
-import { MAX_PDF_BYTES, transcribeScannedPdf } from "@/lib/vision-extract";
+import { MAX_PDF_BYTES, transcribeScannedPdf, visionBilled } from "@/lib/vision-extract";
 import { type Prose } from "@/lib/model-json";
 import { MAX_PDF_UPLOAD_BYTES, fitExtracted } from "@/lib/input-limits";
 import { megabytes } from "@/lib/upload-limits";
@@ -26,6 +26,8 @@ export async function POST(req: Request) {
   // See extract-image: the outer catch must not refund an attempt the limiter
   // never logged, or it takes back an unrelated one from earlier.
   let metered = false;
+  // Whether the vision call may have been charged for — see extract-image.
+  let billed = false;
 
   try {
     const formData = await req.formData();
@@ -52,10 +54,20 @@ export async function POST(req: Request) {
     }
 
     const buffer = await file.arrayBuffer();
+    // `unpdf` hands the bytes it is given to pdf.js, which transfers them: the
+    // buffer comes back detached, zero bytes long, and unusable. The scan
+    // fallback below reads the same file, so every scanned PDF reached
+    // `Buffer.from` on a detached buffer and answered 500 before the model was
+    // ever asked, and the size check ahead of it compared zero with the cap.
+    // So the text layer reads a copy — taken only for a file small enough for
+    // the fallback to want, which is at most MAX_PDF_BYTES of extra memory —
+    // and the size is the file's own.
+    const scannable = file.size <= MAX_PDF_BYTES;
+    const forTextLayer = scannable ? buffer.slice(0) : buffer;
 
     let text = "";
     try {
-      const extracted = await extractText(new Uint8Array(buffer), { mergePages: true });
+      const extracted = await extractText(new Uint8Array(forTextLayer), { mergePages: true });
       text = (extracted.text ?? "").trim();
     } catch {
       // Malformed or encrypted text layer — vision may still read the pages.
@@ -72,7 +84,7 @@ export async function POST(req: Request) {
     // --- Scanned PDF fallback: read the pages with vision. ---
     // Costs roughly one vision call per page, so it's rate-limited and only
     // reached when the free text-layer path produced nothing usable.
-    if (buffer.byteLength > MAX_PDF_BYTES) {
+    if (!scannable) {
       return NextResponse.json(
         {
           error: `This PDF has no selectable text, so we'd need to read it as images — but it's too large for that. Keep scans under ${MAX_SCAN_MB} MB, or upload the pages as photos.`,
@@ -91,10 +103,17 @@ export async function POST(req: Request) {
     let vision: Prose = { text: "", truncated: false };
     try {
       vision = await transcribeScannedPdf(base64, req.signal);
+      billed = true;
     } catch (err) {
       console.error("[extract-pdf] vision fallback failed:", err);
-      // Nothing was transcribed, so nothing was owed.
-      await refundRateLimit(user.id, "extract");
+      // Nothing was transcribed. Whether anything was owed depends on how it
+      // failed: a refusal cost nothing and the whole attempt comes back; a
+      // timeout or an unreadable answer may have been a scan read page by page
+      // and charged for, so it leaves the student's meter and stays on the
+      // burst cap and the fair-use ceiling.
+      billed = visionBilled(err);
+      if (billed) await voidRateLimit(user.id, "extract");
+      else await refundRateLimit(user.id, "extract");
       return NextResponse.json(
         {
           error:
@@ -125,7 +144,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ text: vision.text, scanned: true, truncated: vision.truncated });
   } catch (error) {
     console.error(error);
-    if (metered) await refundRateLimit(user.id, "extract");
+    // `billed` is only ever set past the limiter, so it implies `metered`.
+    if (billed) await voidRateLimit(user.id, "extract");
+    else if (metered) await refundRateLimit(user.id, "extract");
     return NextResponse.json(
       { error: "Failed to extract PDF text", code: "server_error" },
       { status: 500 }
