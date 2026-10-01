@@ -25,15 +25,21 @@ import {
  * The banner's own class lists, named so tests/install-banner.test.ts can do
  * the sums on them.
  *
- * Install is drawn 32px tall and answers 44. `.btn-glow` would make it 44 by
+ * Install is drawn 34px tall and answers 44. `.btn-glow` would make it 44 by
  * itself under a thumb (the floor in app/globals.css), and the card would then
- * be 62px instead of 54.5; `h-8` opts out of that floor, which is what the
- * floor's own `:not()` is for, and `.tap` with `.tap-y` puts the 12px back as
+ * be 62px instead of 54.5; `h-8.5` opts out of that floor, which is what the
+ * floor's own `:not()` is for, and `.tap` with `.tap-y` puts the rest back as
  * a region rather than as height. `.tap-y` because it grows up and down only:
  * `.tap` alone also reaches 8px out of each side, and the cross is right
  * there.
+ *
+ * 34 and not 32, because the region grows from inside the border and
+ * `.btn-glow` has 1px of one: `h-8` is a 32px box, 30px inside it, and 30 + 12
+ * is a 42px region that a test fed the 32 called 44. 34 is 32 inside and 44 to
+ * press, and the row is still as tall as its 36.5px of type, so the card is
+ * not a pixel taller for it.
  */
-const INSTALL_CLASS = "btn-glow relative tap tap-y shrink-0 h-8 px-3 text-xs";
+const INSTALL_CLASS = "btn-glow relative tap tap-y shrink-0 h-8.5 px-3 text-xs";
 
 /**
  * The cross: 44px each way to press, 28px to look at.

@@ -15,8 +15,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { src } from "./source-scan";
-import { withoutComments } from "./strip-comments";
+import { blockEnd, src } from "./source-scan";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 import { tapRegion } from "./tap-area";
 
 const SOURCE = withoutComments(src("components/InstallPrompt.tsx"));
@@ -42,6 +42,18 @@ function card(): string[] {
   const found = /className="(pointer-events-auto[^"]*)"/.exec(SOURCE)?.[1];
   assert.ok(found, "the card is no longer the `pointer-events-auto` element");
   return found.split(/\s+/);
+}
+
+const CSS = withoutCssComments(src("app/globals.css"));
+
+/** The px of border `.<cls> { border: Npx … }` draws on each side. */
+function borderOf(cls: string): number {
+  const at = CSS.search(new RegExp(`(?<![\\w,-])\\.${cls}\\s*\\{`));
+  assert.ok(at >= 0, `.${cls} has no rule of its own in globals.css`);
+  const body = CSS.slice(at, blockEnd(CSS, CSS.indexOf("{", at)));
+  const width = /(?<![\w-])border:\s*(\d+(?:\.\d+)?)px/.exec(body)?.[1];
+  assert.ok(width !== undefined, `.${cls} sets no border in px`);
+  return Number(width);
 }
 
 /** The smallest box a finger is asked to hit, WCAG 2.5.5 and both platforms' guidance. */
@@ -86,8 +98,16 @@ test("Install answers 44px of height without being drawn that tall", () => {
 
   const drawn = px(install, "h");
   assert.ok(drawn !== undefined, "no height of its own, so the .btn-glow floor makes it 44px tall and the card with it");
+
+  // The region is an absolutely positioned ::after, and that is placed against
+  // the padding box: it grows from inside the border, not from the edge that
+  // is drawn. `h-8` is a 32px box and a 42px region, which a browser measured
+  // and these sums, fed the 32, did not.
+  assert.ok(install.includes("btn-glow"), "Install is no longer a .btn-glow, so its border is not the one read here");
+  const border = borderOf("btn-glow");
+  assert.ok(border > 0, "the .btn-glow border is gone; this test's subtraction is stale");
   const width = 60; // any width: only the height is asked about
-  const region = tapRegion(install.join(" "), drawn, width);
+  const region = tapRegion(install.join(" "), drawn - 2 * border, width);
   assert.ok(region.h >= THUMB, `Install answers ${region.h}px of height`);
 
   // Sideways it must not grow at all: the cross's own 44px starts inside the
