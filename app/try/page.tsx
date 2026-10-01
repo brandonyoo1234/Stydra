@@ -80,6 +80,7 @@ import {
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
+import { demoRetryOffered } from "@/lib/demo-retry";
 import {
   demoNotesHint,
   demoCharsToGo,
@@ -563,6 +564,11 @@ export default function TryPage() {
   // caps, an outage, a model that wouldn't answer — is ours, and the account
   // is the honest next step, not a consolation.
   const [offerAccount, setOfferAccount] = useState(false);
+  // Whether that failure is also one the same press would get past a moment
+  // later — see lib/demo-retry.ts. Read only beside `offerAccount`, which is
+  // what every edit, every new run and every door already clears, so this is
+  // written in the two places that can set that one and nowhere else.
+  const [offerRetry, setOfferRetry] = useState(false);
   const [title, setTitle] = useState("");
   const [cards, setCards] = useState<Flashcard[]>([]);
   /**
@@ -1250,6 +1256,29 @@ export default function TryPage() {
   // shared daily budget on one stranger.
   const generate = useSingleFlight(runGenerate);
   const sample = useSingleFlight(runSample);
+  // The photo read is a vision call against the demo's shared budget, and
+  // since the control became a label it can be asked for from two places: the
+  // input's `change`, and the effect below for a `change` React never heard.
+  const photo = useSingleFlight(runPhoto);
+
+  // A photograph chosen before React had loaded. The control is a label, so
+  // the picker opens from the server's HTML; the `change` it ends in fires at
+  // an input nobody is listening to yet, and is not fired again. The file is
+  // still on the input when the page hydrates, so it is read from there, once:
+  // the input is emptied before the read starts — which is also what the
+  // `change` handler does, and for its reason — so a second run of this effect
+  // finds nothing, and `photo` drops a call made while one is in flight.
+  useEffect(() => {
+    const input = photoRef.current;
+    const file = input?.files?.[0];
+    if (!input || !file) return;
+    // Not for a browser whose demo is spent. The control is taken away from
+    // that visitor a moment after this runs (`spentSlot`), because a photo
+    // read into a box nothing will build from is a vision call for nothing.
+    if (demoSpent()) return;
+    input.value = "";
+    void photo(file);
+  }, [photo]);
 
   /** "No notes on you? Start from a topic", pressed — by a tap or a replay. */
   function openTopic() {
@@ -1336,6 +1365,7 @@ export default function TryPage() {
     // — see `noticeSurvivingEdit`. The box is about to be replaced wholesale.
     setError(null);
     setOfferAccount(false);
+    setOfferRetry(false);
     try {
       const form = new FormData();
       // Redrawn at 1600px before it goes, not sent whole. The phone this page
@@ -1359,6 +1389,9 @@ export default function TryPage() {
         const ours = answer.status >= 500 || answer.status === 429;
         setError({ text: apiErrorMessage(answer, t, "growth.try.failed"), aboutNotes: !ours });
         setOfferAccount(ours);
+        // "Try again" in the alert re-runs the build, and what failed here is
+        // the reading of a photograph: the box holds whatever it held before.
+        setOfferRetry(false);
         revealError("nearest");
         return;
       }
@@ -1483,6 +1516,7 @@ export default function TryPage() {
       // who hit an outage and then trimmed their notes would keep the signup
       // button underneath a message telling them to write more.
       setOfferAccount(false);
+      setOfferRetry(false);
       revealError("nearest");
       return;
     }
@@ -1499,6 +1533,7 @@ export default function TryPage() {
     }
     setError(null);
     setOfferAccount(false);
+    setOfferRetry(false);
     // Clears too, for the same reason as the branch above: this one is about a
     // save, and the save was of the pack now being replaced. `setCards([])`
     // below takes the panel and this line off screen while the new pack
@@ -1541,6 +1576,9 @@ export default function TryPage() {
      * signup button at someone who was just told to write more is noise.
      */
     let ours = true;
+    // The route's code for the refusal, when it sent one. A response that never
+    // came and a stream that broke have none, which is the answer too.
+    let refusal: string | null = null;
 
     // Accumulate in locals — state is async and would go stale in the read loop.
     const acc = { title: "", cards: [] as Flashcard[], stopped: false };
@@ -1606,6 +1644,7 @@ export default function TryPage() {
           // this line has gone.
           const oversized = failure.status === 413;
           ours = failure.status !== 400 && !oversized;
+          refusal = failure.code ?? null;
           // First-party only, and tagged with the code rather than the
           // sentence: `demo_ip_used`, `demo_day_global` and `demo_unavailable`
           // are three different things to be told, and telling them apart is
@@ -1755,6 +1794,7 @@ export default function TryPage() {
       // drawn inside the same alert.
       setError({ text: userMessage(err, t("growth.try.failed")), aboutNotes: !ours });
       setOfferAccount(ours);
+      setOfferRetry(demoRetryOffered(ours, refusal));
       // What the press produced, on screen either way: the cards that arrived
       // before the drop, with the panel that keeps them under them — or the
       // refusal, which sits under the buttons where a phone has already run
@@ -1953,6 +1993,7 @@ export default function TryPage() {
     attempted.current = true;
     setError(null);
     setOfferAccount(false);
+    setOfferRetry(false);
     setSaveFailed(false);
     setCarryBlocked(false);
     setCards([]);
@@ -2310,6 +2351,7 @@ export default function TryPage() {
               // this is not one of the failures that offer is for.
               setError({ text: t("growth.try.pasteIsFile"), aboutNotes: true });
               setOfferAccount(false);
+              setOfferRetry(false);
               revealError("nearest");
             }}
             rows={6}
@@ -2553,17 +2595,43 @@ export default function TryPage() {
                     // would queue no event and move nothing on the screen. See
                     // tests/file-picker.
                     e.target.value = "";
-                    if (file) void runPhoto(file);
+                    if (file) void photo(file);
                   }}
                 />
-                <button
-                  type="button"
-                  onClick={() => photoRef.current?.click()}
-                  disabled={streaming || reading}
-                  className="btn-ghost mt-2 min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                {/* A label for that input, not a button that clicks it. A
+                    button opens the picker from a listener, and until React
+                    has loaded there is none: on Slow 4G that is the first
+                    seconds of the visit, and a tap in them did nothing and
+                    said nothing — on the control one of the two adverts
+                    promises. A label opens its input's picker by itself, in
+                    the server's HTML, with no script on the page. What a
+                    photograph chosen in that window comes to is the effect
+                    beside `photo`.
+
+                    It keeps what the button was to a keyboard and a screen
+                    reader: `role="button"`, in the tab order, Enter and Space.
+                    A label cannot be `disabled`, so while a run or a read is
+                    under way it is `aria-disabled`, takes no pointer — the
+                    `aria-disabled:` classes, so the look and the refusal can
+                    never disagree with what is announced — and its key
+                    handler declines: the three things `disabled` did. */}
+                <label
+                  htmlFor="try-photo"
+                  role="button"
+                  tabIndex={0}
+                  aria-disabled={streaming || reading}
+                  onKeyDown={(e) => {
+                    // An Enter that closes an input method's candidate list is
+                    // not the visitor's — see lib/keyboard.
+                    if (!isSubmitEnter(e) && e.key !== " ") return;
+                    e.preventDefault();
+                    if (streaming || reading) return;
+                    photoRef.current?.click();
+                  }}
+                  className="btn-ghost mt-2 inline-flex min-h-11 w-full sm:w-auto cursor-pointer items-center justify-center px-5 py-3 text-center text-sm select-none aria-disabled:pointer-events-none aria-disabled:opacity-60"
                 >
                   {reading ? t("growth.try.photoReading") : t("growth.try.photoCta")}
-                </button>
+                </label>
               </>
             )}
             {!realPackOnScreen && notes.trim().length === 0 && (
@@ -2666,10 +2734,30 @@ export default function TryPage() {
               pack, and a visitor takes the nearest button.
             */}
             {offerAccount && !hasPack && (
-              // Both daily caps say "create a free account to keep going", and
-              // to somebody who has one that reads as being told to make a
-              // second. Their account is the way past this — it just isn't the
-              // signup form.
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              {/* The sentence above this says "try again in a moment", and
+                  the button that would is above the top of the screen: the
+                  alert was scrolled to, and on a phone that leaves the form
+                  65 to 325 px out of sight. /api/try has already released the
+                  demo, so the same press works; this is that press, with the
+                  topic or the notes still in the box, through the same
+                  single-flight guard as the button it stands in for. Never
+                  for a cap — see lib/demo-retry.ts — where the account is
+                  the only way on and stays the only button. */}
+              {offerRetry && (
+                <button
+                  type="button"
+                  onClick={() => void generate()}
+                  disabled={streaming || reading}
+                  className="btn-glow inline-flex min-h-11 items-center px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {t("common.retry")}
+                </button>
+              )}
+              {/* Both daily caps say "create a free account to keep going", and
+                  to somebody who has one that reads as being told to make a
+                  second. Their account is the way past this — it just isn't the
+                  signup form. */}
               <Link
                 /* Three destinations, because there are three visitors. An
                    account already has the paste box and goes straight to it. A
@@ -2690,10 +2778,13 @@ export default function TryPage() {
                    at, and it is the only way forward on the screen a refused
                    visitor is left holding. `py-3` alone made it 43px, not 44
                    — see the primary's `min-h-11`. */
-                className="btn-glow mt-3 inline-flex min-h-11 items-center px-5 py-3 text-sm"
+                /* The second button when the press is on offer beside it, and
+                   the only one — filled, as it was — when it is not. */
+                className={`${offerRetry ? "btn-ghost" : "btn-glow"} inline-flex min-h-11 items-center px-5 py-3 text-sm`}
               >
                 {accountId ? t("growth.try.signedInNoticeCta") : t("growth.try.createAccount")}
               </Link>
+              </div>
             )}
           </div>
         )}
@@ -2893,6 +2984,7 @@ export default function TryPage() {
                           setFromStash(null);
                           setError(null);
                           setOfferAccount(false);
+                          setOfferRetry(false);
                           setSaveFailed(false);
                           // The box is being emptied on purpose, so the draft
                           // behind it goes too — the same rule "Try other
@@ -3047,6 +3139,7 @@ export default function TryPage() {
                       // page.
                       setError(null);
                       setOfferAccount(false);
+                      setOfferRetry(false);
                       setSaveFailed(false);
                       // "Try again" is the one control on this page that means
                       // "not this one". Leaving it stashed lets the banner on

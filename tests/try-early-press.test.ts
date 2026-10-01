@@ -46,6 +46,7 @@ import { renderToString } from "react-dom/server";
 
 import { block, src, tag, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { isSubmitEnter } from "../lib/keyboard";
 import { topicFits } from "../lib/notes-limits";
 import { isLocale, LOCALES, STORAGE_KEY, type Locale } from "../lib/i18n/config";
 import { preHydrationLanguageScript } from "../lib/i18n/pre-hydration";
@@ -472,4 +473,134 @@ test("the sample's own event carries the visitor's language too", () => {
   const body = block(PAGE, PAGE.indexOf("{", PAGE.indexOf(")", at)));
   const tracked = /track\("demo_sample", (\{[^}]*\})\)/.exec(body)?.[1];
   assert.equal(tracked, "{ locale: readerLocale(locale) }", "demo_sample is recorded in the language of the render that made the handler");
+});
+
+/* ── The photo control ────────────────────────────────────────────────────── */
+
+/**
+ * "Notes on paper? Use a photo instead" was the one control in that window the
+ * forms above could not carry. It was a button whose listener clicked a hidden
+ * file input, and a picker can only be opened inside the tap that asked for it:
+ * a replay a macrotask later, the way the doors do it, is a `click()` with no
+ * user activation behind it, which a browser drops. Measured on a local
+ * production build at Slow 4G, a tap 300 ms after the control was drawn opened
+ * nothing — on the action one of the two adverts shows.
+ *
+ * So it is a `<label>` for the input. A label opens its input's picker natively,
+ * from the server's HTML, with no script on the page. What is left for React is
+ * the photograph: a file chosen before hydration fires its `change` at nobody,
+ * and an effect reads it off the input once the page is there.
+ */
+const PHOTO_INPUT = PAGE.indexOf("<input", PAGE.search(/!realPackOnScreen && !spentSlot && \(\s*<>\s*<input/));
+const PHOTO = PAGE.lastIndexOf("<label", PAGE.indexOf('{reading ? t("growth.try.photoReading")'));
+const hasAttr = (open: string, attr: string) => new RegExp(`\\s${attr}=`).test(open);
+
+test("the photo control is a label for the file input, with no listener to wait for", () => {
+  const input = tag(PAGE, PHOTO_INPUT);
+  assert.match(input, /\sid="try-photo"/);
+  assert.match(input, /\stype="file"/);
+  assert.ok(PHOTO > PHOTO_INPUT, "the photo control is not a label");
+  const label = tag(PAGE, PHOTO);
+  assert.match(label, /\shtmlFor="try-photo"/, "the label is not bound to the input");
+  // A click listener is what the button had, and what a tap before hydration
+  // never reached. One here would also open the picker a second time.
+  assert.ok(!hasAttr(label, "onClick"), "the label opens the picker from a listener again");
+  assert.equal(PAGE.split('id="try-photo"').length - 1, 1, "two elements answer to try-photo");
+});
+
+/** The label as the page wrote it, rendered for one state of the two it reads. */
+function photoLabel(streaming: boolean, reading: boolean): { html: string; cls: string } {
+  const jsx = ts.transpileModule(`${tag(PAGE, PHOTO)}>x</label>`, {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 },
+  }).outputText.trim().replace(/;$/, "");
+  const make = compile(jsx, ["React", "streaming", "reading", "photoRef"]);
+  const html = renderToString(make({ createElement: h }, streaming, reading, { current: null }) as ReturnType<typeof h>);
+  return { html, cls: /\sclass="([^"]*)"/.exec(html)?.[1] ?? "" };
+}
+
+test("React's server HTML is a label a tap opens: bound, enabled, a button to a screen reader", () => {
+  // The way the prerender has it: nothing running, nothing being read.
+  const { html, cls } = photoLabel(false, false);
+  assert.match(html, /^<label[^>]*\sfor="try-photo"/);
+  assert.match(html, /^<label[^>]*\srole="button"/);
+  assert.match(html, /^<label[^>]*\stabindex="0"/i);
+  assert.match(html, /^<label[^>]*\saria-disabled="false"/);
+  assert.ok(!/(?:^|\s)pointer-events-none(?:\s|$)/.test(cls), `the prerendered label takes no pointer: ${cls}`);
+  assert.match(cls, /(?:^|\s)min-h-11(?:\s|$)/, "the label is under 44 px");
+  // A label is inline, and `min-height` and `w-full` do nothing to an inline box.
+  assert.match(cls, /(?:^|\s)inline-flex(?:\s|$)/);
+});
+
+test("while a photo is being read or a pack built, the label says so and takes no tap", () => {
+  for (const [streaming, reading] of [[false, true], [true, false]] as const) {
+    const { html, cls } = photoLabel(streaming, reading);
+    assert.match(html, /^<label[^>]*\saria-disabled="true"/, "busy is not said");
+    // Tied to the attribute above rather than to a second reading of the
+    // state: Tailwind's `aria-disabled:` is `[aria-disabled="true"]`.
+    assert.match(cls, /(?:^|\s)aria-disabled:pointer-events-none(?:\s|$)/, `a tap opens the picker while ${reading ? "a photo is being read" : "a pack is being built"}`);
+  }
+});
+
+test("Enter and Space open the picker as they did on the button, and not while busy", () => {
+  const press = (key: string, streaming: boolean, reading: boolean) => {
+    let clicks = 0, prevented = 0;
+    const onKeyDown = compile(attribute(PHOTO, "onKeyDown"), ["streaming", "reading", "photoRef", "isSubmitEnter"])(streaming, reading, { current: { click: () => { clicks++; } } }, isSubmitEnter) as (e: unknown) => void;
+    onKeyDown({ key, preventDefault: () => { prevented++; } });
+    return { clicks, prevented };
+  };
+  assert.deepEqual(press("Enter", false, false), { clicks: 1, prevented: 1 });
+  // Prevented, or Space scrolls the page under the picker.
+  assert.deepEqual(press(" ", false, false), { clicks: 1, prevented: 1 });
+  assert.deepEqual(press("Tab", false, false), { clicks: 0, prevented: 0 });
+  assert.deepEqual(press("a", false, false), { clicks: 0, prevented: 0 });
+  assert.equal(press("Enter", false, true).clicks, 0, "Enter opens the picker while a photo is being read");
+  assert.equal(press(" ", true, false).clicks, 0, "Space opens the picker while a pack is being built");
+});
+
+/** The effect that reads a photograph chosen before hydration, compiled out of the page. */
+function earlyPhoto(input: { files: unknown[]; value: string } | null, spent = false) {
+  const call = PAGE.indexOf("void photo(file);");
+  assert.ok(call > 0, "nothing reads a photograph off the input at mount");
+  const at = PAGE.lastIndexOf("useEffect(() => {", call);
+  const open = PAGE.indexOf("{", at);
+  const body = block(PAGE, open);
+  assert.ok(body.includes("void photo(file);"), "the read is not inside the effect found");
+  assert.match(PAGE.slice(open + body.length, open + body.length + 20), /^, \[photo\]\);/, "the effect re-runs on something other than the stable `photo`");
+  const read: unknown[] = [];
+  const effect = compile(`() => ${body}`, ["photoRef", "photo", "demoSpent"])({ current: input }, (f: unknown) => { read.push(f); return Promise.resolve(); }, () => spent) as () => void;
+  return { effect, read };
+}
+
+test("a photograph chosen before React had loaded is read once it has, exactly once", () => {
+  const file = { name: "page.jpg" };
+  // What a browser does when `value` is emptied: the selection goes with it.
+  const input = {
+    files: [file] as unknown[],
+    get value() { return this.files.length ? "C:\\fakepath\\page.jpg" : ""; },
+    set value(v: string) { if (v === "") this.files = []; },
+  };
+  const { effect, read } = earlyPhoto(input);
+  effect();
+  assert.deepEqual(read, [file], "the photograph left on the input at hydration is never read");
+  // A second run of the effect — strict mode, or a remount — finds it taken.
+  effect();
+  assert.equal(read.length, 1, "the same photograph is sent twice");
+  assert.equal(input.files.length, 0, "the input still holds the file, so the same photo picked again fires no change");
+});
+
+test("nothing chosen, no input, or a spent demo: no read", () => {
+  for (const input of [null, { files: [], value: "" }]) {
+    const { effect, read } = earlyPhoto(input);
+    effect();
+    assert.equal(read.length, 0);
+  }
+  const { effect, read } = earlyPhoto({ files: [{ name: "page.jpg" }], value: "x" }, true);
+  effect();
+  assert.equal(read.length, 0, "a vision call for a box nothing will build from");
+});
+
+test("both ways in share one guard, so a photograph is never read twice at once", () => {
+  assert.match(PAGE, /const photo = useSingleFlight\(runPhoto\);/);
+  assert.match(tag(PAGE, PHOTO_INPUT), /if \(file\) void photo\(file\);/, "the input's change goes round the guard");
+  assert.equal(PAGE.split(/\brunPhoto\b/).length - 1, 2, "something calls runPhoto past the guard");
 });

@@ -454,7 +454,10 @@ test("the photo and sample buttons are at least 44px", () => {
   // `.btn-ghost` sets line-height 1.2, so py-3 on text-sm is 16.8 + 24 + 2 =
   // 42.8px — a thumb's target missed by a pixel and a bit. The min-height is
   // what makes it 44; nothing else about the buttons moves.
-  const photo = tag(PAGE, PAGE.lastIndexOf("<button", PAGE.indexOf("photoRef.current?.click()")));
+  // A label for the file input since w37 (tests/try-early-press.test.ts), so
+  // that it opens the picker before React has loaded. The same target.
+  const photo = tag(PAGE, PAGE.lastIndexOf("<label", PAGE.indexOf('{reading ? t("growth.try.photoReading")')));
+  assert.match(photo, /htmlFor="try-photo"/, "the tag found is not the photo control");
   const sample = tag(PAGE, PAGE.lastIndexOf("<button", PAGE.indexOf('{t("growth.try.sampleCta")}')));
   for (const [name, t] of [["photo", photo], ["sample", sample]] as const) {
     assert.ok(minHeight(classOf(t)) >= 44, `the ${name} button's class guarantees ${minHeight(classOf(t))}px: ${classOf(t)}`);

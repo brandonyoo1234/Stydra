@@ -52,6 +52,21 @@ test("nothing opens a file picker from an element a keyboard can't press", () =>
     for (const m of source.matchAll(/(\w+)\.current\?\.click\(\)/g)) {
       found++;
       const tag = enclosingTag(source, m.index);
+      // PREMISE UPDATED 2026-10-02 (w37): /try's photo control is a
+      // `<label htmlFor>` — what this file asks for — so that a tap opens the
+      // picker before React has loaded. A label is not pressed by a key, so it
+      // is made one a keyboard can press: `role="button"`, in the tab order,
+      // and a key handler that forwards Enter and Space. That handler is the
+      // one forwarding allowed outside a button, and only on a label that is
+      // all three.
+      if (tag === "label") {
+        const open = source.slice(source.lastIndexOf("<label", m.index), m.index);
+        assert.match(open, /htmlFor=/, `${path}: a label forwards a click without naming its input`);
+        assert.match(open, /role="button"/, `${path}: a label forwards a click without being a button to a screen reader`);
+        assert.match(open, /tabIndex=\{0\}/, `${path}: a label forwards a click from outside the tab order`);
+        assert.match(open, /onKeyDown=\{[\s\S]*$/, `${path}: a label forwards a click from something other than a key`);
+        continue;
+      }
       assert.equal(
         tag, "button",
         `${path}: <${tag}> forwards a click to ${m[1]} — a div can't be tabbed to or pressed, ` +
