@@ -116,7 +116,7 @@ test("the share-link claim is the one the share route keeps", () => {
   const route = readFileSync(join(import.meta.dirname, "..", "app/api/share/[share_id]/route.ts"), "utf8");
   assert.match(
     route,
-    /NextResponse\.json\(\{ pack: \{ id, title, flashcards \}, signedIn: false \}\)/,
+    /NextResponse\.json\(\{ pack: \{ title, flashcards \}, signedIn: false \}\)/,
     "app/api/share stopped giving a signed-out reader the cards — llms.txt now claims something false",
   );
 });

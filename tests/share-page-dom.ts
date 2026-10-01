@@ -152,10 +152,18 @@ export class FakeDocument extends FakeNode {
   getElementById(): FakeElement | null { return null; }
 }
 
-/** A Storage that keeps what it is given, for `localStorage` and `sessionStorage`. */
+/**
+ * A Storage that keeps what it is given, for `localStorage` and `sessionStorage`.
+ *
+ * Its own keys are the stored ones, as a browser's are: `Object.keys(localStorage)`
+ * is how lib/auth-hint.ts asks whether a session is held, and a plain object
+ * answered with the names of its six methods — "signed out", whatever was in
+ * it. To make one that misbehaves, assign the method (`s.setItem = …`); a
+ * spread copies the stored keys and none of the methods.
+ */
 export function fakeStorage(seed: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(seed));
-  return {
+  const api = {
     get length() { return map.size; },
     key: (i: number) => [...map.keys()][i] ?? null,
     getItem: (k: string) => map.get(k) ?? null,
@@ -163,6 +171,13 @@ export function fakeStorage(seed: Record<string, string> = {}): Storage {
     removeItem: (k: string) => { map.delete(k); },
     clear: () => { map.clear(); },
   };
+  return new Proxy(api, {
+    ownKeys: () => [...map.keys()],
+    getOwnPropertyDescriptor: (target, key) =>
+      typeof key === "string" && map.has(key)
+        ? { value: map.get(key), enumerable: true, configurable: true, writable: true }
+        : Reflect.getOwnPropertyDescriptor(target, key),
+  }) as Storage;
 }
 
 export type FakeWindow = {

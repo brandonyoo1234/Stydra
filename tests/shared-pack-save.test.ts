@@ -15,8 +15,9 @@
  * before the save existed, the old gate promised "you can study this pack and
  * build your own" and signing in bought a wall of read-only flip cards.
  *
- * The ways off this page to /auth share one `signUpHref` / `logInHref` pair,
- * and each of them sits under `signedIn === false`.
+ * The ways off this page to /auth are the nav's `signUpHref` and the save
+ * panel's two doors, and none of them is drawn for a reader the route verified:
+ * the doors sit in the arm that Save replaces, and the nav's reads `signedIn`.
  *
  * There is no DOM here, so the wiring is checked by reading it.
  */
@@ -28,6 +29,7 @@ import { join } from "node:path";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 import { withoutComments } from "./strip-comments";
+import { GUESS_HIDDEN, doorSlot, doorSlotClass, shareReader } from "../app/share/[share_id]/first-paint";
 import { signupPath } from "../lib/auth-intent";
 import { signInHref } from "../lib/safe-path";
 
@@ -47,12 +49,16 @@ function packBranch(): string {
   return code.slice(start, end);
 }
 
-/** The save panel's arm for a reader the route reported signed out. */
+/**
+ * The save panel's arm for everyone the route has not verified: a signed-out
+ * reader, the server's HTML, and a stored token still being checked. Which of
+ * the three decides a class and nothing else (app/share/[share_id]/first-paint.ts).
+ */
 function signedOutPanel(): string {
   const branch = packBranch();
-  const start = branch.indexOf("signedIn === false ? (");
+  const start = branch.indexOf('doors !== "save" ? (');
   const end = branch.indexOf(") : savedId === null ? (");
-  assert.ok(start > 0 && end > start, "the signed-out arm of the save panel moved");
+  assert.ok(start > 0 && end > start, "the doors' arm of the save panel moved");
   return branch.slice(start, end);
 }
 
@@ -85,11 +91,20 @@ test("the cards are drawn for a reader without an account", () => {
 
 // ── Nobody is asked to sign up for an account they already have ────────────
 
-test("only a reader the route reports signed out is offered an account", () => {
-  // Checked on the branch with the signed-out arm cut out, not the file: that
+test("a reader the route verified is never offered an account", () => {
+  // Checked on the branch with the doors' arm cut out, not the file: that
   // arm legitimately sends a visitor to /auth, and a file-wide match can't tell
   // the two apart.
   const rest = packBranch().replace(signedOutPanel(), "");
+  // And the arm is the one Save replaces — "save" is the route's pack on screen
+  // for a reader it verified, and no other state.
+  assert.equal(doorSlot({ hinted: true, signedIn: true, answered: true }), "save");
+  for (const hinted of [null, false, true] as const)
+    for (const signedIn of [null, false, true] as const)
+      for (const answered of [false, true]) {
+        const slot = doorSlot({ hinted, signedIn: shareReader(hinted, signedIn), answered });
+        assert.equal(slot === "save", hinted === true && signedIn !== false && answered, JSON.stringify({ hinted, signedIn, answered }));
+      }
   assert.doesNotMatch(rest, /href="\/auth/, "a signed-in reader is being sent to the sign-in page");
   assert.doesNotMatch(rest, /[sS]ignUpHref|[lL]ogInHref/, "a sign-in link sits outside the signed-out arm");
   assert.doesNotMatch(
@@ -112,7 +127,16 @@ test("the save panel sends a signed-out reader to sign in and back", () => {
   // when they appear (tests/share-page-live.test.ts). The arm draws that pair.
   const panel = signedOutPanel();
   assert.equal(panel.match(/\{saveDoors\}/g)?.length, 1, "the signed-out arm draws the save panel's pair of doors");
-  assert.doesNotMatch(panel, /invisible|aria-hidden/, "the signed-out reader's doors are hidden from them");
+  // Hidden only by what the slot's state says, never by a class written into
+  // the arm — and neither a signed-out reader's state nor the server's HTML is
+  // one that hides them from the friend the link was sent to.
+  assert.doesNotMatch(panel, /"[^"]*\binvisible\b[^"]*"|`[^`]*\binvisible\b[^`]*`/, "the doors are hidden by a class written into the arm");
+  assert.match(panel, /aria-hidden=\{doors === "held" \? "true" : undefined\}/);
+  assert.match(panel, /\$\{doorSlotClass\(doors\)\}/);
+  assert.equal(doorSlotClass("open"), "", "the signed-out reader's doors are hidden from them");
+  assert.equal(doorSlotClass("guess"), GUESS_HIDDEN);
+  assert.doesNotMatch(` ${GUESS_HIDDEN} `, / invisible /, "the server's HTML hides the doors from everyone, not only where the layout guessed signed in");
+  assert.equal(doorSlotClass("held"), "invisible");
   const from = code.indexOf("const saveDoors = (");
   const to = code.indexOf("\n  );", from);
   assert.ok(from > 0 && to > from, "the save panel's doors moved");
@@ -136,10 +160,14 @@ test("the save panel sends a signed-out reader to sign in and back", () => {
   assert.doesNotMatch(arm, /savePack/, "a signed-out reader is offered a Save that can only fail");
 });
 
-test("the nav waits until it knows who is reading", () => {
+test("the nav offers an account in the server's HTML, and otherwise waits until it knows who is reading", () => {
   const nav = code.slice(code.indexOf("<nav "), code.indexOf("</nav>"));
   assert.notEqual(nav.length, 0, "the nav moved");
-  assert.match(nav, /signedIn !== null &&/, "the nav guesses before the load settles");
+  // Two ways to be drawn: nobody has asked yet (the server's HTML, where
+  // `signedIn` is null and the button is therefore the signed-out one, hidden
+  // wherever the layout guessed otherwise), or somebody is known.
+  assert.match(nav, /\(hinted === null \|\| signedIn !== null\) &&/, "the nav guesses before the load settles");
+  assert.match(nav, /\$\{hinted === null \? GUESS_HIDDEN : ""\}/, "the server's sign-up button is shown to a signed-in reader, or stays hidden from a friend");
   // This assertion used to read `: "/auth"`, which is the bug written down as
   // a requirement: the loudest control on a page showing a locked pack sent
   // the visitor to a sign-in form that forgot the pack. Three exits carried
@@ -156,7 +184,8 @@ test("the nav waits until it knows who is reading", () => {
   // judged on one number, reporting it in two halves, one of them unnamed.
   // The value itself is checked where it is declared, in the closing-CTA test
   // below.
-  assert.match(nav, /<Link href=\{signedIn === false \? SIGNED_OUT_CTA : "\/"\}/);
+  assert.match(nav, /<Link href=\{outExits \? SIGNED_OUT_CTA : "\/"\}/);
+  assert.match(code, /const outExits = hinted === null \|\| signedIn === false;/, "the signed-out exits are not in the server's HTML, or reach a reader with an account");
 });
 
 test("the one destination the exits share still carries the pack", () => {
@@ -187,12 +216,12 @@ test("the one destination the exits share still carries the pack", () => {
   assert.ok(tagged, "the signup exits stopped reading it, or stopped saying a share sent them");
   const tag = new RegExp(`const ${tagged[1]} = "([^"]+)";`).exec(code);
   assert.ok(tag, "the mark stopped being one named constant");
-  assert.match(code, /const logInHref = signInHref\(backHere\);/, "the log in exits stopped reading it");
+  assert.match(code, /const saveLogInHref = signInHref\(withSaveIntent\(backHere\)\);/, "the log in exits stopped reading it");
   // Not on the log in link: that control's label says the reader already has an
   // account, so there is no signup here to attribute, and a first touch written
   // for a returning student would name this link as the reason for an account
   // that predates it.
-  assert.doesNotMatch(code, /const logInHref = `/, "a returning student's account is attributed to this link");
+  assert.doesNotMatch(code, /const (?:save)?[lL]ogInHref = `/, "a returning student's account is attributed to this link");
 
   const here = named[1].replace(/\$\{[^}]*\}/, "abc123");
   for (const built of [`${signupPath(here)}&${tag[1]}`, signInHref(here)]) {
@@ -217,6 +246,14 @@ test("who is reading is settled by the answer, not by the guess", () => {
   // pack arm corrects it from what the route said, because a token can be
   // present and expired and only the route knows.
   assert.match(code, /setSignedIn\(Boolean\(headers\.Authorization\)\)/);
+  // And neither counts for a reader storage called signed out: they sent no
+  // token, so nothing the route says back can have verified them.
+  assert.match(code, /const signedIn = shareReader\(hinted, said\);/);
+  for (const said of [null, false, true]) {
+    assert.equal(shareReader(false, said), false, "a reader with no session is told they have one");
+    assert.equal(shareReader(null, said), null, "the server's HTML claims to know who is reading");
+    assert.equal(shareReader(true, said), said, "a stored token outranks the route");
+  }
 
   const packArm = code.slice(code.indexOf("if (r.ok && r.data.pack) {"), code.indexOf("else if (!r.ok && r.status !== 404)"));
   assert.notEqual(packArm.length, 0, "the pack arm moved");
@@ -244,7 +281,7 @@ test("a signed-out reader's closing CTA goes to the demo, tagged as a share", ()
   assert.equal(url.searchParams.get("utm_medium"), "pack");
 
   const cta = closingCta();
-  assert.match(cta, /\{signedIn === false \? \(\s*<Link href=\{SIGNED_OUT_CTA\}/);
+  assert.match(cta, /\{outExits \? \(\s*<Link href=\{SIGNED_OUT_CTA\}/);
   assert.match(cta, /\) : \(\s*<Link href="\/upload"/, "a reader with an account lost the way to their own upload");
 });
 
@@ -300,7 +337,7 @@ test("the reader can take a copy", () => {
   assert.match(branch, /onClick=\{\(\) => void savePack\(\)\}/);
   // The sentence above the button is drawn for both arms, so what it promises
   // — a quiz and a schedule — is what either door leads to.
-  assert.ok(branch.indexOf('t("share.saveIntro")') < branch.indexOf("{signedIn === false ? ("));
+  assert.ok(branch.indexOf('t("share.saveIntro")') < branch.indexOf('{doors !== "save" ? ('));
 });
 
 test("the copy is owned by the reader and carries the pack they were shown", () => {
@@ -343,10 +380,14 @@ test("saving opens the copy, not the page they were already on", () => {
 
 test("a session that lapsed while they read comes back to this pack", () => {
   const body = saveBody();
+  // …and to the save they pressed: the panel's own log-in door, which asks the
+  // page to finish it on the way back. The bare address returned them to a Save
+  // button to find and press a second time. tests/share-page-live.test.ts
+  // presses it.
   assert.match(
     body,
-    /router\.push\(logInHref\)/,
-    "an expired session drops them somewhere other than the pack they came for, " +
+    /router\.push\(saveLogInHref\)/,
+    "an expired session drops them somewhere other than the pack they came for, loses the save they pressed, " +
     "or asks /auth to open as a sign-up form for a reader whose lapsed session is evidence of an account",
   );
 });

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useSingleFlight } from "@/lib/single-flight";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -27,6 +27,8 @@ import { track } from "@/lib/pixel-boot";
 import { onConsentChange, readConsent } from "@/lib/funnel";
 import { claimAutoSave, hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSaveIntent } from "./save-intent";
 import { claimShareMark, shareArrival, shareSavedLabel } from "./share-arrival";
+import { addressCarriesSignIn, authHint, readerBeforeAsking, subscribeAuthHint } from "@/lib/auth-hint";
+import { GUESS_HIDDEN, doorSlot, doorSlotClass, shareReader } from "./first-paint";
 
 /**
  * lib/supabase, when it is needed and not before.
@@ -36,6 +38,9 @@ import { claimShareMark, shareArrival, shareSavedLabel } from "./share-arrival";
  * that has to download and run before the page is interactive, on the screen
  * most first visits arrive at — a link in a group chat, opened in Instagram's
  * or WhatsApp's browser on a slow phone.
+ *
+ * And for the reader with no session it is never needed at all: see
+ * `readerHere`. Only a reader storage calls signed in pays for it, and Save.
  */
 const loadSupabase = () => import("@/lib/supabase");
 const LINE = `1px solid ${S.border}`;
@@ -85,11 +90,24 @@ const SIGNED_OUT_CTA = "/try?utm_source=share&utm_medium=pack";
 const SHARE_SIGNUP_TAG = "utm_source=share&utm_medium=pack_signup";
 
 /**
+ * Whether this browser holds a session, or an address about to make one.
+ *
+ * The same two questions app/invite/[token]/InviteView.tsx asks, for the same
+ * reason: "no token in storage" is false for exactly one visitor, the one
+ * whose address is carrying a sign-in the client has not read yet.
+ */
+function readerHere(): boolean | null {
+  return authHint() === "in" || addressCarriesSignIn();
+}
+
+/**
  * The guide and concepts arrive only for a reader the route verified — they
- * exist here to be copied by Save, which needs an account anyway.
+ * exist here to be copied by Save, which needs an account anyway. So does the
+ * pack's id, which only the owner's panel reads: a reader the route could not
+ * identify is not sent it.
  */
 type Pack = {
-  id: number;
+  id?: number;
   title: string;
   flashcards: Flashcard[];
   studyGuide?: StudyStep[];
@@ -167,11 +185,11 @@ export default function SharePackView({
   const router = useRouter();
   // The server's read, until the route's answer replaces it. `id` is absent
   // until then, and so is everything that depends on who is reading.
-  const [pack, setPack] = useState<(Omit<Pack, "id"> & { id?: number }) | null>(initialPack);
+  const [pack, setPack] = useState<Pack | null>(initialPack);
   const [loading, setLoading] = useState(true);
-  // Whether the pack on screen is the route's. Until it is, `signedIn` is at
-  // most a guess from a stored token and the guide and concepts Save copies
-  // have not arrived, so the panel draws no door and no Save.
+  // Whether the pack on screen is the route's. Until it is, the guide and
+  // concepts Save copies have not arrived, so the panel draws no Save — and for
+  // a reader who may be signed in, no door either. See ./first-paint.ts.
   const [answered, setAnswered] = useState(false);
   // Distinct from "no pack": the link may be perfectly good and the server
   // merely unreachable. Shared links are how people meet this app, and telling
@@ -182,10 +200,16 @@ export default function SharePackView({
   // The countdown behind that report, so a second press cancels the first
   // press's rather than being cancelled by it. See lib/clipboard.ts.
   const copyTimer = useRef<number | null>(null);
-  // null until the load settles. The nav's button says opposite things to a
-  // signed-in and a signed-out reader, and showing the wrong one for a frame
-  // on the page strangers meet this app through is worse than showing none.
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  // Storage's answer: null on the server and through hydration, then whether
+  // there is a session to send. False is the friend with no account, and they
+  // are told so at once — nothing below waits on the route for them.
+  const hinted = useSyncExternalStore(subscribeAuthHint, readerHere, readerBeforeAsking);
+  // null until the load settles, for a reader who may be signed in. The nav's
+  // button says opposite things to a signed-in and a signed-out reader, and
+  // showing the wrong one for a frame on the page strangers meet this app
+  // through is worse than showing none.
+  const [said, setSignedIn] = useState<boolean | null>(null);
+  const signedIn = shareReader(hinted, said);
   const [savedId, setSavedId] = useState<number | null>(null);
   // Whether the reader wrote this pack. Answered by the route, which is the
   // only place that has both the owner column and a verified reader id; see
@@ -248,13 +272,13 @@ export default function SharePackView({
   // always opens its query with `mode=signup`; and after it, not before, so the
   // already-encoded `redirect=` cannot swallow these two.
   const signUpHref = `${signupPath(backHere)}&${SHARE_SIGNUP_TAG}`;
-  const logInHref = signInHref(backHere);
   // The Save panel's two doors, and only those: they are the ones pressed by a
   // reader who asked for this pack. See ./save-intent.ts.
   const saveSignUpHref = `${signupPath(withSaveIntent(backHere))}&${SHARE_SIGNUP_TAG}`;
   const saveLogInHref = signInHref(withSaveIntent(backHere));
-  // Written once and drawn in two places: where a signed-out reader presses
-  // them, and — unseen — where they are going to be. See the Save panel.
+  // Written once and drawn in one place under three classes: pressable for a
+  // signed-out reader, pressable unless the layout guessed otherwise in the
+  // server's HTML, and — unseen — holding their room. See the Save panel.
   const saveDoors = (
     <>
       <Link href={saveSignUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
@@ -295,21 +319,31 @@ export default function SharePackView({
     // put one pack's cards under the other's heading. The key is one line in
     // another file, and this is three here. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
+    //
+    // Nothing is asked before storage has answered: the server render and the
+    // hydration that has to match it. The next render knows.
+    if (hinted === null) return;
     let alive = true;
     async function load() {
       setLoadError(false);
       try {
         // Packs are owner-only under RLS, so shared reads go through the API,
         // which returns the cards to anyone holding the link. The session
-        // still goes along: it is how the route knows who is reading.
-        const { getAuthHeaders } = await loadSupabase();
-        const headers = await getAuthHeaders();
-        if (!alive) return;
-        // A first guess, from the same session read that decides what we
-        // send. The answer below corrects it from what the route actually
-        // decided — a token can be present and expired, and the route is the
-        // only thing that knows.
-        setSignedIn(Boolean(headers.Authorization));
+        // still goes along when there is one: it is how the route knows who is
+        // reading. When storage holds none there is nothing to send, and the
+        // auth SDK — the largest script this page can load — is not fetched to
+        // find that out a second time.
+        let headers: Record<string, string> = {};
+        if (hinted) {
+          const { getAuthHeaders } = await loadSupabase();
+          headers = await getAuthHeaders();
+          if (!alive) return;
+          // A first guess, from the same session read that decides what we
+          // send. The answer below corrects it from what the route actually
+          // decided — a token can be present and expired, and the route is the
+          // only thing that knows.
+          setSignedIn(Boolean(headers.Authorization));
+        }
         // Encoded — see `backHere` above for what the raw spelling asks for.
         const res = await fetchWithDeadline(`/api/share/${encodeURIComponent(share_id)}`, { headers, signal: leaveSignal() });
         const r = await readApi<{ pack?: Pack; owner?: unknown; signedIn?: unknown; opens?: unknown }>(res);
@@ -375,7 +409,7 @@ export default function SharePackView({
       setLoading(false);
     });
     return () => { alive = false; };
-  }, [share_id, leaveSignal]);
+  }, [share_id, leaveSignal, hinted]);
 
   /**
    * The arrival, counted: one `page_view` per pack per tab, labelled with who
@@ -437,10 +471,14 @@ export default function SharePackView({
       const userId = sessionData.session?.user?.id;
       if (!userId) {
         // Read for long enough and the session can lapse underneath them.
-        // Back here afterwards, not to the dashboard — they came for this pack.
-        // Unmarked: they pressed Save, not a door, and a lapsed session is
-        // evidence of an account, not of wanting a new one.
-        router.push(logInHref);
+        // Back here afterwards, not to the dashboard — they came for this pack,
+        // and with the save they pressed still asked for: the same log-in door
+        // the panel offers a signed-out reader, so signing back in finishes it
+        // (`wantsAutoSave`, once — `claimAutoSave`). The bare address brought
+        // them back to a Save button to press a second time.
+        // No `mode=signup`: they pressed Save, not a door, and a lapsed session
+        // is evidence of an account, not of wanting a new one.
+        router.push(saveLogInHref);
         return;
       }
 
@@ -558,6 +596,14 @@ export default function SharePackView({
     reportCopy(copyTimer, setCopied, (await copyText(url)) ? "ok" : "failed");
   }
 
+  const doors = doorSlot({ hinted, signedIn, answered });
+  // Where "make my own" and the logo go. The signed-out destination in the
+  // server's HTML too: it is the right one for nearly everyone who opens a
+  // share link, and the label is the same either way, so the one reader it is
+  // wrong for sees nothing change when hydration corrects it. /upload in that
+  // HTML sent a friend who pressed it early to a sign-in form.
+  const outExits = hinted === null || signedIn === false;
+
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -566,12 +612,16 @@ export default function SharePackView({
             Tagged like the closing panel too — the same destination reached by
             the same reader for the same reason, and an untagged copy of it
             would quietly split the one number this loop is judged on in two. */}
-        <Link href={signedIn === false ? SIGNED_OUT_CTA : "/"} className="relative tap flex min-w-0 items-center gap-2">
+        <Link href={outExits ? SIGNED_OUT_CTA : "/"} className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
         </Link>
-        {signedIn !== null && (
-          <Link href={signedIn ? "/dashboard" : signUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
+        {/* In the server's HTML as the signed-out button, hidden only where
+            the layout's script guessed a signed-in reader — so a friend can
+            press it at first paint and an owner never sees it. After that it
+            is drawn once somebody is known to be reading. */}
+        {(hinted === null || signedIn !== null) && (
+          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? GUESS_HIDDEN : ""}`}>
             {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
           </Link>
         )}
@@ -688,40 +738,42 @@ export default function SharePackView({
                 <p className="text-sm leading-relaxed" style={{ color: S.prose }}>
                   {t("share.saveIntro")}
                 </p>
-                {/* A copy is a row in somebody's library, so a reader the
-                    route could not verify is offered the account first. Both
-                    doors come back here with the save asked for, and the page
-                    runs it (`wantsAutoSave`). `=== false`, not `!signedIn`:
-                    null is a load still settling, and it never gets past
-                    `!answered` — the route's pack and its answer land
-                    together. */}
-                {!answered ? (
-                  // The cards are the server's; who is reading is not known
-                  // yet, so nothing here can be pressed. But the room is
-                  // taken now. The doors are the widest thing this slot ever
-                  // holds, and on a phone they wrap onto a line of their own
-                  // under the sentence: leaving the slot empty until the route
-                  // answered meant they arrived eight seconds into a page the
-                  // reader was already using and pushed every card down under
-                  // their thumb. So the same two links are laid out from the
-                  // first paint, in the reader's own language and at their
-                  // real size, and not shown — `invisible` keeps the box and
-                  // drops them from the tab order and the accessibility tree.
-                  // A failed load puts its retry in the same cell, on top.
+                {/* A copy is a row in somebody's library, so a reader with no
+                    account is offered the account first. Both doors come back
+                    here with the save asked for, and the page runs it
+                    (`wantsAutoSave`).
+
+                    One box for the doors in every state they are drawn in, so
+                    hydration and the route's answer change a class and never
+                    the tree — the links a reader may already be pressing are
+                    the same two elements throughout. See ./first-paint.ts for
+                    the states.
+
+                    The room is the reason the box exists before anyone can
+                    press it. The doors are the widest thing this slot ever
+                    holds, and on a phone they wrap onto a line of their own
+                    under the sentence: leaving the slot empty until the route
+                    answered meant they arrived eight seconds into a page the
+                    reader was already using and pushed every card down under
+                    their thumb. `invisible` keeps the box and drops them from
+                    the tab order and the accessibility tree; the guess class
+                    does the same, and only where the layout's script said
+                    "signed in". A failed load for a reader who may be signed
+                    in puts its retry in the same cell, on top. A signed-out
+                    reader is shown no failure: the cards in front of them are
+                    the server's and the doors need nothing the route sends. */}
+                {doors !== "save" ? (
                   <div className="grid shrink-0">
-                    <div aria-hidden="true" className="invisible col-start-1 row-start-1 flex flex-wrap gap-2">
+                    <div aria-hidden={doors === "held" ? "true" : undefined}
+                      className={`col-start-1 row-start-1 flex flex-wrap gap-2 ${doorSlotClass(doors)}`}>
                       {saveDoors}
                     </div>
-                    {loadError ? (
+                    {doors === "held" && loadError ? (
                       <button onClick={() => window.location.reload()}
                         className="btn-ghost col-start-1 row-start-1 place-self-start px-4 py-2 text-sm">
                         {t("common.retry")}
                       </button>
                     ) : null}
-                  </div>
-                ) : signedIn === false ? (
-                  <div className="flex shrink-0 flex-wrap gap-2">
-                    {saveDoors}
                   </div>
                 ) : savedId === null ? (
                   <button onClick={() => void savePack()} disabled={savingPack}
@@ -734,7 +786,7 @@ export default function SharePackView({
                   </Link>
                 )}
               </div>
-              {!answered && loadError && (
+              {doors === "held" && loadError && (
                 <p role="alert" className="mt-3 text-sm" style={{ color: S.prose }}>
                   {t("share.loadError")}
                 </p>
@@ -770,7 +822,7 @@ export default function SharePackView({
                   which makes the pack before it asks for anything: /upload
                   would bounce them to a sign-in form, and "free" followed by
                   a form is the promise broken on the first screen. */}
-              {signedIn === false ? (
+              {outExits ? (
                 <Link href={SIGNED_OUT_CTA} className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
                   {t("share.ctaButton")}
                 </Link>

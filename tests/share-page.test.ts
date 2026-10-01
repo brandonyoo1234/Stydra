@@ -19,8 +19,12 @@
  *  - SharePackView does not import lib/supabase statically.
  *  - The rule for finishing the save (`wantsAutoSave`), as a truth table, and
  *    the helpers that carry `?save=1` there and take it off again.
- *  - Only the Save panel's two doors carry the intent. The nav's sign-up and
- *    the lapsed-session push stay plain.
+ *  - Only the Save panel's two doors carry the intent, and a session that
+ *    lapsed before the press leaves by the second of them. The nav's sign-up
+ *    stays plain.
+ *  - The server's HTML is already the page a friend with no account uses: both
+ *    doors, the nav's sign-up and the way to the demo, pressable, and hidden
+ *    only under `html[data-auth=in]` (./first-paint.ts).
  *  - The page runs the save once: the guard is set before the call, and the
  *    intent comes off the address as soon as it is read.
  *  - The arrival and the save are counted, once per pack per tab, as
@@ -44,6 +48,7 @@ import {
   withoutSaveIntent,
 } from "../app/share/[share_id]/save-intent";
 import { claimShareMark, shareArrival, shareSavedLabel } from "../app/share/[share_id]/share-arrival";
+import { GUESS_HIDDEN, doorSlot, doorSlotClass } from "../app/share/[share_id]/first-paint";
 
 const DIR = join(__dirname, "..", "app", "share", "[share_id]");
 const pageSource = withoutComments(readFileSync(join(DIR, "page.tsx"), "utf8"));
@@ -122,20 +127,103 @@ test("the server's pack is on the page the first render draws", async () => {
   assert.match(html, /Cell biology basics/);
   assert.match(html, /What does the mitochondrion make\?/, "the first card is in the HTML");
   assert.doesNotMatch(html, /share\.loadingPack/, "and no spinner under it");
-  // No door and no Save until the route has said who is reading — but the
-  // doors' room is taken from this first frame, so the cards under the panel
-  // do not move when they arrive. The pair is in the HTML exactly once, inside
-  // the one box that is neither shown nor read out.
   assert.doesNotMatch(html, /share\.saveToMyPacks/, "no Save on a reader nobody verified");
-  const doors = html.match(/<a [^>]*href="[^"]*save%3D1[^"]*"/g) ?? [];
-  assert.equal(doors.length, 2, "the two doors are laid out at first paint");
-  const held = html.match(/<div aria-hidden="true" class="invisible [^"]*">(.*?)<\/div>/);
-  assert.ok(held, "under an invisible, aria-hidden box");
-  assert.equal(held[1].match(/save%3D1/g)?.length, 2, "both of them");
-  assert.equal(html.match(/save%3D1/g)?.length, 2, "and nowhere a reader could press them");
 
   const empty = render(null);
   assert.match(empty, /share\.loadingPack/, "without a server pack the view loads as before");
+});
+
+test("a friend with no account can use the server's HTML: both doors, the nav's sign-up and the way to the demo", async () => {
+  // This HTML is on screen about two seconds into a slow phone's load, and the
+  // script that used to un-hide its doors ran at about ten. So what is checked
+  // is that nothing in it waits for a script: the doors are real links in a box
+  // no class hides and no aria-hidden skips. The one reader they are wrong for
+  // is hidden from them by CSS that reads the layout's own guess — the same
+  // literal the invite page draws its doors with.
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+  const View = (await import("../app/share/[share_id]/SharePackView")).default as ComponentType<{
+    share_id: string;
+    initialPack?: { title: string; flashcards: { question: string; answer: string }[] } | null;
+  }>;
+  const router = { push() {}, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} };
+  const html = renderToString(
+    createElement(AppRouterContext.Provider, { value: router as never },
+      createElement(View, { share_id: "abc123def456", initialPack: { title: "Cell biology basics", flashcards: [{ question: "Q", answer: "A" }] } })),
+  );
+  const guess = GUESS_HIDDEN.replace(/&/g, "&amp;");
+  assert.equal(GUESS_HIDDEN, "[html[data-auth=in]_&]:invisible", "the class app/layout.tsx's guess drives");
+  const classes = (tag: string) => (/ class="([^"]*)"/.exec(tag)?.[1] ?? "").split(" ");
+  const href = (tag: string) => (/ href="([^"]*)"/.exec(tag)?.[1] ?? "").replace(/&amp;/g, "&");
+
+  // The doors: exactly the pair, once, in a box that hides under the guess and
+  // under nothing else.
+  const box = /<div([^>]*)>(<a [^>]*save%3D1[^>]*>[^<]*<\/a><a [^>]*save%3D1[^>]*>[^<]*<\/a>)<\/div>/.exec(html);
+  assert.ok(box, "the two doors are not side by side in one box in the server's HTML");
+  assert.equal(html.match(/save%3D1/g)?.length, 2, "and nowhere else");
+  assert.doesNotMatch(box[1], /aria-hidden/, "a screen reader is told to skip the doors");
+  assert.ok(!classes(box[1]).includes("invisible"), "the doors are invisible to everyone until a script runs");
+  assert.ok(!classes(box[1]).includes("hidden"));
+  assert.ok(classes(box[1]).includes(guess), "a signed-in owner sees the doors flash before hydration");
+  assert.deepEqual((box[2].match(/<a [^>]*>/g) ?? []).map(href), [
+    "/auth?mode=signup&redirect=%2Fshare%2Fabc123def456%3Fsave%3D1&utm_source=share&utm_medium=pack_signup",
+    "/auth?redirect=%2Fshare%2Fabc123def456%3Fsave%3D1",
+  ]);
+  assert.match(box[2], /share\.createFreeAccount/);
+  assert.match(box[2], /share\.logIn/);
+
+  // The nav: the tagged logo, and Sign up — the plain one, with no save asked
+  // for — hidden the same way.
+  const nav = /<nav[^>]*>(.*?)<\/nav>/.exec(html)?.[1] ?? "";
+  const navLinks: string[] = [...(nav.match(/<a [^>]*>/g) ?? [])];
+  assert.deepEqual(navLinks.map(href), [
+    "/try?utm_source=share&utm_medium=pack",
+    "/auth?mode=signup&redirect=%2Fshare%2Fabc123def456&utm_source=share&utm_medium=pack_signup",
+  ]);
+  assert.match(nav, /share\.signUpFree/);
+  assert.doesNotMatch(nav, /share\.myDashboard/);
+  assert.ok(classes(navLinks[1]).includes(guess), "a signed-in owner sees Sign up flash before hydration");
+  assert.ok(!classes(navLinks[1]).includes("invisible"));
+  assert.ok(!classes(navLinks[0]).includes(guess), "the logo is for everyone");
+
+  // The closing button: the demo, which asks for nothing. /upload here sent a
+  // friend who pressed it early to a sign-in form.
+  assert.doesNotMatch(html, /href="\/upload"/);
+  const cta = (html.match(/<a [^>]*>share\.ctaButton<\/a>/g) ?? []).map(href);
+  assert.deepEqual(cta, ["/try?utm_source=share&utm_medium=pack"]);
+  // Nothing the server cannot know is claimed: no Save, no owner's panel, no
+  // failure.
+  assert.doesNotMatch(html, /share\.saveToMyPacks|invite\.ownPack|share\.loadError|common\.retry/);
+});
+
+test("doorSlot: what stands where Save goes, for every reader", () => {
+  // Nobody has asked: the server's HTML, whatever else is true.
+  for (const signedIn of [null, false, true]) for (const answered of [false, true])
+    assert.equal(doorSlot({ hinted: null, signedIn, answered }), "guess");
+  // A signed-out reader has the doors before the route answers and after.
+  for (const hinted of [false, true]) for (const answered of [false, true])
+    assert.equal(doorSlot({ hinted, signedIn: false, answered }), "open", JSON.stringify({ hinted, answered }));
+  // A reader who may be signed in waits on the route — a stored token can be
+  // expired, and Save before the answer copies a pack without its guide.
+  assert.equal(doorSlot({ hinted: true, signedIn: null, answered: false }), "held");
+  assert.equal(doorSlot({ hinted: true, signedIn: true, answered: false }), "held");
+  assert.equal(doorSlot({ hinted: true, signedIn: true, answered: true }), "save");
+  assert.equal(doorSlotClass("guess"), GUESS_HIDDEN);
+  assert.equal(doorSlotClass("open"), "");
+  assert.equal(doorSlotClass("held"), "invisible");
+  assert.equal(doorSlotClass("save"), "");
+});
+
+test("the screen reads who is here from storage, and loads the auth SDK only for a session", () => {
+  assert.match(viewSource, /const hinted = useSyncExternalStore\(subscribeAuthHint, readerHere, readerBeforeAsking\);/,
+    "the server's HTML and the hydration that has to match it say nobody has asked");
+  assert.match(viewSource, /function readerHere\(\): boolean \| null \{\s*return authHint\(\) === "in" \|\| addressCarriesSignIn\(\);\s*\}/,
+    "a sign-in arriving in the address is read as nobody");
+  const load = viewSource.slice(viewSource.indexOf("async function load()"), viewSource.indexOf("load().catch("));
+  assert.ok(load.length > 0 && load.length < 6000, "the load moved");
+  assert.match(load, /let headers: Record<string, string> = \{\};\s*if \(hinted\) \{\s*const \{ getAuthHeaders \} = await loadSupabase\(\);/,
+    "a reader with no session downloads the auth SDK to be told so");
+  assert.equal(load.match(/loadSupabase\(\)/g)?.length, 1);
+  assert.match(viewSource, /if \(hinted === null\) return;\s*let alive = true;/, "the route is asked before storage has answered");
 });
 
 test("wantsAutoSave: only a signed-in reader who asked, on someone else's pack, once", () => {
@@ -185,10 +273,13 @@ test("only the save panel's two doors carry the intent", () => {
   assert.match(viewSource, /const saveSignUpHref = `\$\{signupPath\(withSaveIntent\(backHere\)\)\}&\$\{SHARE_SIGNUP_TAG\}`;/);
   assert.match(viewSource, /const saveLogInHref = signInHref\(withSaveIntent\(backHere\)\);/);
   assert.match(viewSource, /const signUpHref = `\$\{signupPath\(backHere\)\}&\$\{SHARE_SIGNUP_TAG\}`;/, "the nav's is plain");
-  assert.match(viewSource, /const logInHref = signInHref\(backHere\);/);
   assert.equal(viewSource.match(/withSaveIntent\(/g)?.length, 2, "two uses, both in the panel's pair");
   assert.match(viewSource, /href=\{signedIn \? "\/dashboard" : signUpHref\}/, "the nav's sign-up asks for nothing");
-  assert.match(viewSource, /router\.push\(logInHref\)/, "a lapsed session is sent to sign in without the intent");
+  // A session that lapsed between the route's answer and the press leaves by
+  // the panel's log-in door, so the save is finished on the way back. It was a
+  // bare `logInHref`, which came back to a Save button to press again.
+  assert.match(viewSource, /router\.push\(saveLogInHref\)/, "a lapsed session is sent to sign in without the save it pressed");
+  assert.doesNotMatch(viewSource, /\blogInHref\b/, "a way to /auth that forgets the save is back");
   assert.equal(viewSource.match(/href=\{saveSignUpHref\}/g)?.length, 1);
   assert.equal(viewSource.match(/href=\{saveLogInHref\}/g)?.length, 1);
 });

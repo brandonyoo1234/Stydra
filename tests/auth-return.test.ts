@@ -173,8 +173,12 @@ test("the shared pack sends the classmate back to the pack", () => {
   // Eight since the save panel's pair became its own two strings: the same
   // builders on the same `backHere`, with the save intent added
   // (app/share/[share_id]/save-intent.ts) — four definitions and four uses.
+  //
+  // Seven since the push from a lapsed session took the panel's own log-in
+  // door, so the save it interrupted is finished on the way back: the bare
+  // `logInHref` it was the only user of is gone — three definitions, four uses.
   assert.equal(
-    source.match(/[sS]ignUpHref|[lL]ogInHref/g)?.length, 8,
+    source.match(/[sS]ignUpHref|[lL]ogInHref/g)?.length, 7,
     "one of the ways off this page names its own destination again",
   );
   assert.match(source, /href=\{signedIn \? "\/dashboard" : signUpHref\}/, "the nav's button dropped the pack again");

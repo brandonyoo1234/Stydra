@@ -118,7 +118,10 @@ export async function GET(
 
   // No `owner`: a reader the route could not identify is told nothing about
   // who wrote the pack, and the page reads a missing field as "not yours".
-  return NextResponse.json({ pack: { id, title, flashcards }, signedIn: false });
+  // No `id` either. It is the pack's row number, the page uses it for one link
+  // in the owner's own panel, and nobody without a session can be the owner —
+  // so to an anonymous reader it was only ever a count of how many packs exist.
+  return NextResponse.json({ pack: { title, flashcards }, signedIn: false });
 }
 
 /**
