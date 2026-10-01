@@ -939,6 +939,8 @@ const si: Dictionary = {
     seeSolution: "👁 සම්පූර්ණ විසඳුම බලන්න",
     fullSolution: "සම්පූර්ණ විසඳුම",
     tryAnother: "↩ තවත් ගැටලුවක් උත්සාහ කරන්න",
+    // solve-to-pack
+    makePack: "{subject} ගැන ෆ්ලෑෂ්කාඩ් සාදන්න",
     loadError: "රූපය පූරණය කළ නොහැකි විය. කරුණාකර වෙනත් ඡායාරූපයක් උත්සාහ කරන්න.",
   },
   deepdive: {

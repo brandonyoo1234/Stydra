@@ -933,6 +933,8 @@ const de: Dictionary = {
     seeSolution: "👁 Komplette Lösung ansehen",
     fullSolution: "Komplette Lösung",
     tryAnother: "↩ Andere Aufgabe versuchen",
+    // solve-to-pack
+    makePack: "Karteikarten zu {subject} erstellen",
     loadError: "Bild konnte nicht geladen werden. Versuch ein anderes Foto.",
   },
   deepdive: {

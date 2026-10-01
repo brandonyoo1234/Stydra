@@ -1022,6 +1022,8 @@ const ko: Dictionary = {
     seeSolution: "👁 전체 풀이 보기",
     fullSolution: "전체 풀이",
     tryAnother: "↩ 다른 문제 풀기",
+    // solve-to-pack
+    makePack: "{subject} 플래시카드 만들기",
     loadError: "이미지를 불러오지 못했습니다. 다른 사진으로 시도해 주세요.",
     problemImageAlt: "올린 문제 사진",
   },

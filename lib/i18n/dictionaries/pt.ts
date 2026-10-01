@@ -934,6 +934,8 @@ const pt: Dictionary = {
     seeSolution: "👁 Ver solução completa",
     fullSolution: "Solução completa",
     tryAnother: "↩ Tentar outro problema",
+    // solve-to-pack
+    makePack: "Criar flashcards sobre {subject}",
     loadError: "Não foi possível carregar a imagem. Tente outra foto.",
   },
   deepdive: {

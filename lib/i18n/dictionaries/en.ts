@@ -1249,6 +1249,8 @@ const en = {
     seeSolution: "👁 See full solution",
     fullSolution: "Full solution",
     tryAnother: "↩ Try another problem",
+    // solve-to-pack
+    makePack: "Make flashcards on {subject}",
     loadError: "Could not load image. Please try a different photo.",
     problemImageAlt: "The problem you uploaded",
   },

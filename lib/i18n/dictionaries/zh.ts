@@ -900,6 +900,8 @@ const zh: Dictionary = {
     seeSolution: "👁 查看完整解法",
     fullSolution: "完整解法",
     tryAnother: "↩ 试试另一道题",
+    // solve-to-pack
+    makePack: "创建{subject}的抽认卡",
     loadError: "无法加载图片。请换一张照片。",
   },
   deepdive: {

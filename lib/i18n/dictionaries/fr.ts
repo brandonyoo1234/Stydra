@@ -934,6 +934,8 @@ const fr: Dictionary = {
     seeSolution: "👁 Voir la solution complète",
     fullSolution: "Solution complète",
     tryAnother: "↩ Essayer un autre problème",
+    // solve-to-pack
+    makePack: "Créer des cartes sur {subject}",
     loadError: "Impossible de charger l’image. Essayez une autre photo.",
   },
   deepdive: {

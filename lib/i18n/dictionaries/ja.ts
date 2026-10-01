@@ -902,6 +902,8 @@ const ja: Dictionary = {
     seeSolution: "👁 完全な解答を見る",
     fullSolution: "完全な解答",
     tryAnother: "↩ 別の問題を試す",
+    // solve-to-pack
+    makePack: "{subject}のフラッシュカードを作成",
     loadError: "画像を読み込めませんでした。別の写真を試してください。",
   },
   deepdive: {

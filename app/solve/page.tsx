@@ -26,6 +26,7 @@ import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { clearSolve, readSolve, saveSolve } from "@/lib/solve-store";
 import { Icon } from "@/components/Icon";
+import { SolveToPack } from "@/components/SolveToPack";
 
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
@@ -709,6 +710,11 @@ export default function SolvePage() {
                 {solutionTruncated && <PartialAnswer />}
               </section>
             )}
+
+            {/* The way from this answer to something to come back to: a pack on
+                the same subject, built by /upload from the stashed topic. Above
+                "Try another" because that button clears this answer. */}
+            <SolveToPack userId={userId} subject={subject} problem={problem} />
 
             {/* Try another */}
             <button onClick={reset}

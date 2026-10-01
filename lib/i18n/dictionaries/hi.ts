@@ -927,6 +927,8 @@ const hi: Dictionary = {
     seeSolution: "👁 पूरा हल देखें",
     fullSolution: "पूरा हल",
     tryAnother: "↩ दूसरी समस्या आज़माएँ",
+    // solve-to-pack
+    makePack: "{subject} पर फ़्लैशकार्ड बनाएँ",
     loadError: "छवि लोड नहीं हो सकी। कोई दूसरी फ़ोटो आज़माएँ।",
   },
   deepdive: {
