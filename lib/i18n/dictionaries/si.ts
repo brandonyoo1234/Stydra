@@ -886,6 +886,10 @@ const si: Dictionary = {
     studyThisPack: "මෙම පැකේජය අධ්‍යයනය කරන්න",
     noAudio: "ඔබේ බ්‍රව්සරය ශ්‍රව්‍ය වාදනයට සහාය නොදක්වයි.",
     noVoice: "ඔබේ බ්‍රව්සරයේ මෙම භාෂාවට හඬක් නොමැති නිසා සාරාංශය හඬින් කියවිය නොහැක. පහත පිටපත සම්පූර්ණ සාරාංශයයි.",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "නැවත අසන්න",
+    newRecap: "නව සාරාංශයක්",
   },
   notes: {
     myPacks: "මගේ පැකේජ",

@@ -847,6 +847,10 @@ const zh: Dictionary = {
     studyThisPack: "学习此学习包",
     noAudio: "你的浏览器不支持音频播放。",
     noVoice: "你的浏览器没有这门语言的语音，因此无法朗读回顾。下面的文稿就是完整回顾。",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "再听一遍",
+    newRecap: "生成新回顾",
   },
   notes: {
     myPacks: "我的学习包",

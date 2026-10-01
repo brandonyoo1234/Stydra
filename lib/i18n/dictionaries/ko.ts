@@ -970,6 +970,10 @@ const ko: Dictionary = {
     studyThisPack: "이 팩 공부하기",
     noAudio: "이 브라우저는 오디오 재생을 지원하지 않습니다.",
     noVoice: "이 브라우저에는 이 언어의 음성이 없어 요약을 소리로 읽어 줄 수 없습니다. 아래 대본이 요약 전문입니다.",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "다시 듣기",
+    newRecap: "새 요약 만들기",
   },
   notes: {
     myPacks: "내 팩",

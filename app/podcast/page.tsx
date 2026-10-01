@@ -27,6 +27,7 @@ import { PLAN_PODCAST_QUOTA, planRank } from "@/lib/plan";
 import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
 import { Icon } from "@/components/Icon";
+import { readRecaps, saveRecap, type StoredRecap } from "@/lib/podcast-store";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -88,6 +89,12 @@ export default function PodcastPage() {
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
   const [script, setScript] = useState<string | null>(null);
   const [scriptTruncated, setScriptTruncated] = useState(false);
+  // The recaps this account has already been charged for, by pack — see
+  // lib/podcast-store.ts. `script` above is the one on screen and is dropped
+  // by a reload, by "Choose another pack" and by the next generate; this is
+  // what the picker offers "Listen again" from, and nothing on this screen
+  // empties it.
+  const [recaps, setRecaps] = useState<Record<number, StoredRecap>>({});
   const [generating, setGenerating] = useState(false);
   const [playing, setPlaying] = useState(false);
   // Whether this narration has actually reached the browser's `start` event.
@@ -263,6 +270,11 @@ export default function PodcastPage() {
       }
       setLoadFailed(false);
       setPacks(rows);
+      // After the pack list and from it: a recap is only offered on a row, so
+      // the list is also what says which stored ones still have a row to be
+      // offered from. Only a complete list gets this far, which is what makes
+      // it safe to let the read drop the rest.
+      setRecaps(readRecaps(userId, rows.map((p) => p.id)));
       setLoadingPacks(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -359,6 +371,13 @@ export default function PodcastPage() {
       if (!r.ok) throw new UserFacingError(apiErrorMessage(r, t, "errors.failed"));
       const data = r.data;
       setScript(data.script);
+      // Written down the moment it exists, before anything is read aloud: this
+      // request has been counted against the month, and until this line the
+      // only copy of what it bought was the `setScript` above. Kept in state
+      // from what the store hands back, so the picker offers it again in this
+      // visit even on a browser that refused the write.
+      const kept = saveRecap(userId, pack.id, { script: data.script, truncated: data.truncated });
+      if (kept) setRecaps((prev) => ({ ...prev, [pack.id]: kept }));
       // Next to the player, never in `speak`. A script cut by the ceiling is
       // read aloud and then simply stops, with no sign-off — which sounds like
       // the audio broke rather than the script — and a note appended to the
@@ -407,6 +426,8 @@ export default function PodcastPage() {
     setPlaying(false);
     setProgress(0);
   }
+  // Back to the picker. `recaps` is deliberately not in this list: the recap
+  // on screen leaves the screen, and the row it came from goes on offering it.
   function resetAll() {
     stopScript();
     setSelectedPack(null);
@@ -414,6 +435,26 @@ export default function PodcastPage() {
     setScriptTruncated(false);
     setProgress(0);
     setError(null);
+  }
+
+  /**
+   * Open the player on a recap this account already has.
+   *
+   * Everything `runGenerateScript` does to put a script on screen, and none of
+   * what it does to get one: no usage count, no pack read, no request, and the
+   * meter is not touched, because nothing was spent. It is also not gated on
+   * `spent` — the month running out is a reason not to write another recap, not
+   * a reason to take away the seven already written.
+   */
+  function listenAgain(pack: Pack) {
+    const kept = recaps[pack.id];
+    if (!kept) return;
+    stopScript();
+    setSelectedPack(pack);
+    setScript(kept.script);
+    setScriptTruncated(kept.truncated);
+    setError(null);
+    speak(kept.script);
   }
 
   /**
@@ -521,23 +562,52 @@ export default function PodcastPage() {
               )}
 
               <div className="rows">
-                {packs.map((pack) => (
-                  <button key={pack.id}
-                    onClick={() => !spent && generateScript(pack)}
-                    disabled={spent}
-                    className="flex w-full items-center gap-3 py-4 text-left transition disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ borderColor: S.border }}
-                    onMouseEnter={(e) => { if (!spent) e.currentTarget.style.borderColor = S.primary; }}
-                    onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
-                    <Icon name="headphones" size={16} weight={2} className="shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium truncate" style={{ color: S.text }}>{pack.title}</span>
-                      <span className="mt-1 block text-sm tnum" style={{ color: S.muted }}>
-                        {t("podcast.packRecapMeta", { count: cardCount(pack) })}
+                {packs.map((pack) => {
+                  const about = (
+                    <>
+                      <Icon name="headphones" size={16} weight={2} className="shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium truncate" style={{ color: S.text }}>{pack.title}</span>
+                        <span className="mt-1 block text-sm tnum" style={{ color: S.muted }}>
+                          {t("podcast.packRecapMeta", { count: cardCount(pack) })}
+                        </span>
                       </span>
-                    </span>
-                  </button>
-                ))}
+                    </>
+                  );
+                  // A pack with a recap already written is two decisions, not
+                  // one, so it stops being one big button: replaying what was
+                  // bought costs nothing and is always allowed, and writing
+                  // another spends one of the month's and is what `spent`
+                  // switches off. As a single button the only thing a press
+                  // could mean was "spend another".
+                  if (recaps[pack.id]) return (
+                    <div key={pack.id} className="py-4">
+                      <div className="flex items-center gap-3">{about}</div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button onClick={() => listenAgain(pack)}
+                          className="btn-glow px-4 py-2 text-sm">
+                          {t("podcast.listenAgain")}
+                        </button>
+                        <button onClick={() => !spent && generateScript(pack)}
+                          disabled={spent}
+                          className="btn-ghost px-4 py-2 text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                          {t("podcast.newRecap")}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                  return (
+                    <button key={pack.id}
+                      onClick={() => !spent && generateScript(pack)}
+                      disabled={spent}
+                      className="flex w-full items-center gap-3 py-4 text-left transition disabled:opacity-40 disabled:cursor-not-allowed"
+                      style={{ borderColor: S.border }}
+                      onMouseEnter={(e) => { if (!spent) e.currentTarget.style.borderColor = S.primary; }}
+                      onMouseLeave={(e) => (e.currentTarget.style.borderColor = S.border)}>
+                      {about}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

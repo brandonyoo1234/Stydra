@@ -881,6 +881,10 @@ const pt: Dictionary = {
     studyThisPack: "Estudar este pacote",
     noAudio: "Seu navegador não suporta reprodução de áudio.",
     noVoice: "Seu navegador não tem nenhuma voz para este idioma, então o resumo não pode ser lido em voz alta. O roteiro abaixo é o resumo completo.",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "Ouvir de novo",
+    newRecap: "Novo resumo",
   },
   notes: {
     myPacks: "Meus pacotes",

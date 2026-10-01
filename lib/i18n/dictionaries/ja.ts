@@ -849,6 +849,10 @@ const ja: Dictionary = {
     studyThisPack: "このパックを学ぶ",
     noAudio: "お使いのブラウザは音声再生に対応していません。",
     noVoice: "お使いのブラウザにはこの言語の音声がないため、まとめを読み上げられません。下のスクリプトが完全なまとめです。",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "もう一度聞く",
+    newRecap: "新しいまとめを作る",
   },
   notes: {
     myPacks: "マイパック",

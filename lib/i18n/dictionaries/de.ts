@@ -880,6 +880,10 @@ const de: Dictionary = {
     studyThisPack: "Dieses Paket lernen",
     noAudio: "Dein Browser unterstützt keine Audiowiedergabe.",
     noVoice: "Dein Browser hat keine Stimme für diese Sprache, deshalb kann die Zusammenfassung nicht vorgelesen werden. Das Skript unten ist die vollständige Zusammenfassung.",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "Nochmal anhören",
+    newRecap: "Neue Zusammenfassung",
   },
   notes: {
     myPacks: "Meine Pakete",

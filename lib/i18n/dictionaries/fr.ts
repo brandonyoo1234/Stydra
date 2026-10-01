@@ -881,6 +881,10 @@ const fr: Dictionary = {
     studyThisPack: "Réviser ce pack",
     noAudio: "Votre navigateur ne prend pas en charge la lecture audio.",
     noVoice: "Votre navigateur n’a aucune voix pour cette langue, le récapitulatif ne peut donc pas être lu à voix haute. Le script ci-dessous est le récapitulatif complet.",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "Réécouter",
+    newRecap: "Nouveau résumé",
   },
   notes: {
     myPacks: "Mes packs",

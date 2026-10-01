@@ -1187,6 +1187,10 @@ const en = {
     studyThisPack: "Study this pack",
     noAudio: "Your browser doesn’t support audio playback.",
     noVoice: "Your browser has no voice for this language, so the recap can’t be read aloud. The script below is the full recap.",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "Listen again",
+    newRecap: "New recap",
   },
   notes: {
     myPacks: "My packs",

@@ -874,6 +874,10 @@ const hi: Dictionary = {
     studyThisPack: "यह पैक पढ़ें",
     noAudio: "आपका ब्राउज़र ऑडियो प्लेबैक का समर्थन नहीं करता।",
     noVoice: "आपके ब्राउज़र में इस भाषा के लिए कोई आवाज़ नहीं है, इसलिए रीकैप सुनाया नहीं जा सकता। नीचे दी गई स्क्रिप्ट पूरा रीकैप है।",
+    // podcast-store — the two buttons on a pack that already has a recap on
+    // this device: replay it for nothing, or spend one of the month's on another.
+    listenAgain: "फिर से सुनें",
+    newRecap: "नया सारांश",
   },
   notes: {
     myPacks: "मेरे पैक",
