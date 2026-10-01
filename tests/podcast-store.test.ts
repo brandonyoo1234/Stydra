@@ -217,14 +217,54 @@ test("the request that is counted writes the recap down, for this account and th
 });
 
 test("the picker is filled from the store, scoped to the account that was just read", () => {
-  assert.match(PAGE, /setRecaps\(\s*readRecaps\(\s*userId\s*,/);
+  // Both arguments. The second is the sweep list as well as the filter, so
+  // anything but the ids of the rows just loaded — `[]`, say — offers nothing
+  // after a reload and deletes every recap the account has.
+  const call = /setRecaps\(\s*readRecaps\(\s*userId\s*,\s*rows\.map\(\s*\(\s*(\w+)\s*\)\s*=>\s*\1\.id\s*\)\s*\)\s*\)/.exec(PAGE);
+  assert.ok(call, "the page has to call setRecaps(readRecaps(userId, rows.map((p) => p.id)))");
+  assert.equal(PAGE.match(/readRecaps\(/g)?.length, 1, "one read of the store, the one checked above");
+  // From the same list the picker draws, and after it.
+  const listed = PAGE.lastIndexOf("setPacks(rows)", call.index);
+  assert.notEqual(listed, -1, "the store is read from the rows the picker was just given");
+});
+
+test("a pack with a kept recap is drawn as Listen again beside New recap; one without stays the single button", () => {
+  const at = PAGE.search(/if\s*\(\s*recaps\[pack\.id\]\s*\)\s*return\s*\(/);
+  assert.notEqual(at, -1, "the row has to branch on recaps[pack.id], and on nothing else");
+  const open = PAGE.indexOf("(", PAGE.indexOf("return", at));
+  let depth = 0;
+  let end = open;
+  for (; end < PAGE.length; end++) {
+    if (PAGE[end] === "(") depth++;
+    else if (PAGE[end] === ")" && --depth === 0) break;
+  }
+  const row = PAGE.slice(open, end + 1);
+  assert.match(row, /onClick=\{\(\) => listenAgain\(pack\)\}/);
+  assert.ok(row.includes('t("podcast.listenAgain")'), "the kept-recap row holds the Listen again button");
+  assert.ok(row.includes('t("podcast.newRecap")'), "and the New recap one");
+  assert.equal(row.match(/<button/g)?.length, 2);
+  // Neither label is drawn anywhere else, so that branch is the only way to them.
+  for (const label of ['t("podcast.listenAgain")', 't("podcast.newRecap")']) {
+    assert.equal(PAGE.split(label).length - 1, 1, label);
+  }
+  // The row without one comes after it and is still the one button that spends.
+  const rest = PAGE.slice(open + row.length, PAGE.indexOf("generating &&", open));
+  assert.match(rest, /^\s*;\s*return\s*\(\s*<button key=\{pack\.id\}/);
+  assert.equal(rest.includes("listenAgain"), false);
 });
 
 test("Listen again opens the player from what is kept and cannot spend a recap", () => {
   const body = fn("listenAgain");
-  assert.match(body, /recaps\[pack\.id\]/);
-  assert.match(body, /setScript\(/);
+  // What is shown and what is read aloud are the kept script itself — not
+  // null, not whatever script was on screen before.
+  const kept = /const\s+(\w+)\s*=\s*recaps\[pack\.id\]\s*;/.exec(body)?.[1];
+  assert.ok(kept, "listenAgain reads recaps[pack.id]");
+  assert.match(body, new RegExp(`if\\s*\\(\\s*!${kept}\\s*\\)\\s*return`), "nothing kept, nothing done");
+  assert.deepEqual(body.match(/setScript\([^)]*\)/g), [`setScript(${kept}.script)`]);
+  assert.deepEqual(body.match(/setScriptTruncated\([^)]*\)/g), [`setScriptTruncated(${kept}.truncated)`]);
+  assert.deepEqual(body.match(/\bspeak\([^)]*\)/g), [`speak(${kept}.script)`]);
   assert.match(body, /setSelectedPack\(pack\)/);
+  assert.ok(body.indexOf("stopScript()") !== -1 && body.indexOf("stopScript()") < body.indexOf("speak("), "the old narration is stopped before the kept one starts");
   for (const spend of ["fetch", "generateScript", "runGenerateScript", "countThisMonth", "setPodcastsUsed", "readPackNotes", "supabase", "/api/"]) {
     assert.equal(body.includes(spend), false, `listenAgain reaches for ${spend}`);
   }
