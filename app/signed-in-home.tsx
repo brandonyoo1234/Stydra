@@ -52,6 +52,8 @@ import { nextReviewAcross, reviewDayLabel, type ScheduledReview } from "@/lib/ne
 import { googleCalendarUrl } from "@/lib/calendar-link";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { isInAppBrowser } from "@/lib/webview";
+import { PushAsk } from "@/components/PushAsk";
+import { pushDismissed, pushSupport } from "@/lib/push-client";
 import { Icon } from "@/components/Icon";
 import { GearSix } from "@phosphor-icons/react";
 
@@ -75,6 +77,38 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * sooner this chunk starts downloading. `loadSupabase` is cached, so the client
  * this awaits is the same promise the parent already has in flight.
  */
+/**
+ * "Remind me to review", under the day the all-clear home has just named.
+ *
+ * The offer itself is components/PushAsk.tsx, unchanged: a button in the page,
+ * the browser's own prompt only on a press, and nothing at all where there is
+ * no question to ask. It used to be drawn only on a session summary, so a
+ * student who opened the app to "Next review: Sunday" was told the day and had
+ * to study a whole session again to be offered a way to hear about it — and an
+ * iPhone student who has just installed and signed in lands here, the first
+ * screen on which their phone can be asked at all.
+ *
+ * Its own component for two reasons. PushAsk reads the browser in a state
+ * initializer, which is right only for something that never renders on the
+ * server: this mounts inside the `comeBack` line, which the home draws after
+ * its reads land (`if (!ready) return null`), so the first render of it is
+ * always in a browser and there is no server markup for it to disagree with.
+ * And the room: PushAsk returns nothing once it is dismissed, which would pull
+ * the hero's buttons up under the thumb that just pressed "Not now". So the
+ * same question PushAsk asks is asked once here, and where there is an offer
+ * the row keeps its height for as long as this screen is up — where there is
+ * none, there is no row and no gap.
+ */
+function ReminderAsk({ userId }: { userId: string }) {
+  const [offered] = useState(() => pushSupport() === "ready" && !pushDismissed(userId));
+  if (!offered) return null;
+  return (
+    <div className="mt-3 flex min-h-11 items-center text-sm">
+      <PushAsk userId={userId} />
+    </div>
+  );
+}
+
 export default function SignedInHome({
   userId,
   userEmail,
@@ -852,6 +886,7 @@ export default function SignedInHome({
                       reason. NewTabLink, because it is the only thing in this
                       app allowed to open a tab. */}
                   {comeBack && (
+                    <>
                     <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                       <p className="tnum flex items-center gap-2" style={{ color: S.text }}>
                         <Icon name="calendar" size={16} style={{ color: S.primary }} />
@@ -863,6 +898,17 @@ export default function SignedInHome({
                         </NewTabLink>
                       )}
                     </div>
+                    {/* The other reminder, and the only one that arrives by
+                        itself — see `ReminderAsk`. On this branch and no other:
+                        with cards due the button below is the reminder, and a
+                        screen that could not read the schedule has no day to
+                        attach one to. Not in the in-app browsers either:
+                        PushAsk decides by feature detection, which says what
+                        the engine has and not whose app it is running inside,
+                        and those students get the handoff to a real browser
+                        instead (components/BrowserHint.tsx). */}
+                    {!inApp && <ReminderAsk userId={userId} />}
+                    </>
                   )}
                 </>
               )}
