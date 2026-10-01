@@ -317,6 +317,12 @@ const SECTIONS: [gate: string, library: "studyPacks" | "packs", why: string][] =
   // sentence asks the hero's question about whether there is a library at all.
   ["{!loading && studyPacks.length > 0 && sortedFiltered.length === 0 && sharedFiltered.length === 0 && (",
     "studyPacks", "the no-results line, which speaks for every grid the search box feeds"],
+  // The way out of an app's browser, under the hero on a day with nothing due
+  // (tests/dashboard-return.test.ts owns when). It hands the student back to
+  // the day the hero has just named, and that day is counted across shared
+  // packs like every other figure in the hero.
+  ["{!loading && studyPacks.length > 0 && totalDue === 0 && (",
+    "studyPacks", "the all-clear way back, which follows the hero it sits under"],
 ];
 
 test("every gated section of the dashboard asks about the library it is about", () => {

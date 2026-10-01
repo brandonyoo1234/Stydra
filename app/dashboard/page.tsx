@@ -40,6 +40,90 @@ import { formatDate, formatNumber } from "@/lib/i18n";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { NOT_MISSPELLED } from "@/lib/field-keyboard";
 import { Icon, type IconName } from "@/components/Icon";
+import { BrowserHint } from "@/components/BrowserHint";
+import { NewTabLink } from "@/components/NewTabLink";
+import { PushAsk } from "@/components/PushAsk";
+import { comeBackCalendar, dashboardComeBack } from "@/lib/dashboard-return";
+import { reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
+import { pushDismissed, pushSupport } from "@/lib/push-client";
+import { isInAppBrowser } from "@/lib/webview";
+
+/**
+ * The day the next cards come back, and the ways to be brought back on it.
+ *
+ * Drawn under the hero's status line on a day with nothing left to study, and
+ * only then — `dashboardComeBack` (lib/dashboard-return.ts) is what decides,
+ * and this is mounted with its answer. It is the signed-in home's all-clear
+ * row, on the screen the phone's Home button actually opens: the day, one
+ * calendar link for the browser in hand, and the reminder offer.
+ *
+ * Its own component for the reason the home's `ReminderAsk` is. Which calendar
+ * link to draw and whether there is a reminder to offer are both read off the
+ * browser, in state initialisers, and this page is prerendered: read from the
+ * dashboard's own first render they would disagree with the server's markup.
+ * The hero is behind `loading`, which only an effect clears, so nothing in
+ * here renders before hydration has finished.
+ *
+ * The link is 44px tall on its own (`min-h-11`) rather than by `.tap`'s
+ * invisible reach: the row wraps at 320px, and a link that wraps under the day
+ * would have its reach lying over the line above it.
+ *
+ * Inside an app's browser neither the link nor the offer is drawn. Google
+ * signs nobody in there and a file cannot be downloaded; feature detection
+ * says push is there on Android's Instagram and the permission prompt then
+ * never opens. Those students get the way out instead — the strip under the
+ * hero — and it takes the day with it.
+ *
+ * The offer's row keeps its height when it is answered, like the home's:
+ * PushAsk draws nothing once dismissed, which would pull the hero's buttons
+ * up under the thumb that just pressed "Not now".
+ */
+function ComeBack({ review, userId }: { review: ScheduledReview; userId: string | null }) {
+  const { t, locale } = useI18n();
+  const [browser] = useState(() => ({
+    userAgent: navigator.userAgent,
+    standalone:
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true,
+  }));
+  const [offered] = useState(
+    () => userId !== null && !isInAppBrowser(navigator.userAgent) && pushSupport() === "ready" && !pushDismissed(userId),
+  );
+  const [held, setHeld] = useState<number | null>(null);
+  const calendar = comeBackCalendar(review, browser, {
+    locale,
+    title: t("home.calendarReviewTitle", { count: review.count }),
+  });
+  return (
+    <>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 text-sm">
+        <p className="tnum flex items-center gap-2" style={{ color: S.text }}>
+          <Icon name="calendar" size={16} style={{ color: S.primary }} />
+          {t("home.nextReviewOn", { count: review.count, day: reviewDayLabel(locale, review.day) })}
+        </p>
+        {calendar?.kind === "file" && (
+          <a href={calendar.href} className="flex min-h-11 items-center gap-1.5 underline" style={{ color: S.primary }}>
+            <Icon name="plus" size={14} /> {t("pack.addReviewToAppleCalendar")}
+          </a>
+        )}
+        {calendar?.kind === "google" && (
+          <NewTabLink href={calendar.href} className="flex min-h-11 items-center gap-1.5 underline" style={{ color: S.primary }}>
+            <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
+          </NewTabLink>
+        )}
+      </div>
+      {offered && (
+        <div
+          className="flex min-h-11 items-center text-sm"
+          style={held === null ? undefined : { minHeight: held }}
+          onClickCapture={(e) => setHeld(e.currentTarget.getBoundingClientRect().height)}
+        >
+          <PushAsk userId={userId} />
+        </div>
+      )}
+    </>
+  );
+}
 
 /**
  * Streak milestone celebration.
@@ -592,6 +676,12 @@ export default function Dashboard() {
   const totalDue = buildReviewQueue(studyPacks, cardProgress, today,
     { progressComplete: queueWhole }).length;
 
+  // The day to come back on, when today holds nothing: the soonest card across
+  // everything this student studies, from the rows already in hand. Null with
+  // cards on the button, with a schedule that did not all arrive, and for a
+  // library with nothing scheduled — see lib/dashboard-return.ts.
+  const comeBack = dashboardComeBack(studyPacks, cardProgress, today, { totalDue, queueWhole });
+
   // Gamification — XP from total flashcards, level + progress
   const totalCards = packs.reduce((sum, p) => sum + p.flashcards.length, 0);
   const xp = xpFromCards(totalCards);
@@ -905,9 +995,16 @@ export default function Dashboard() {
                         // "come back tomorrow to keep your streak going" is true
                         // whether or not we know the number. "You have no
                         // streak" is a claim, so it needs one.
-                        ? t("dashboard.caughtUp")
+                        // And "tomorrow" is a claim as well. With the day
+                        // of the next card known and printed under this line,
+                        // it is said only when no day is.
+                        ? comeBack ? t("home.aheadStreakSub") : t("dashboard.caughtUp")
                         : t("dashboard.noStreak")}
                 </p>
+
+                {/* The all-clear day. Never beside the Daily Review button:
+                    `comeBack` is null with anything on it. */}
+                {comeBack && <ComeBack review={comeBack} userId={userId === "mock" ? null : userId} />}
 
                 {/* CTAs */}
                 <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -1001,6 +1098,16 @@ export default function Dashboard() {
               ))}
             </div>
           </div>
+        )}
+
+        {/* The way out of an app's browser, on the all-clear day and under the
+            hero, compact. It draws nothing anywhere else. With cards due the
+            Daily Review button is the screen, and the session it opens ends on
+            this same strip; here nothing else on the page can bring an
+            Instagram student back, since the calendar link and the reminder
+            above are both withheld from them. */}
+        {!loading && studyPacks.length > 0 && totalDue === 0 && (
+          <BrowserHint variant="return" compact reviewDay={comeBack?.day ?? null} />
         )}
 
         {/* ── Achievements strip ────────────────────────────────── */}
