@@ -19,6 +19,15 @@
  * replay starts a run only for a box or topic the route would take; and it
  * starts it outside the transition an action runs in.
  *
+ * The same window swallowed the two doors under it — "No notes on you? Start
+ * from a topic" and "See it work on sample notes" — and those are the ones a
+ * visitor an advert sent reaches for, having no notes to paste: with an empty
+ * box the primary's replay rightly starts nothing, so until w35 that visitor
+ * had no control on the page that worked before React did. Each door now sits
+ * in a form of its own, and the second half of this file holds them to the
+ * same four things, plus the one that is theirs: two of them can be pressed
+ * in that window, and only the first is opened.
+ *
  * The page's own handlers are compiled out of its source with the real
  * TypeScript transpiler and called, rather than matched as text, so a mutant
  * that keeps the spelling and changes the decision still fails here.
@@ -182,4 +191,193 @@ test("the button the page had before keeps nothing", () => {
   // handler and no script, so there was nothing to hold the tap until React.
   const html = renderToString(h("div", null, h("button", { onClick: () => {}, disabled: false }, "Go")));
   assert.doesNotMatch(html, /<script|\$\$reactFormReplay|onclick/i);
+});
+
+// ── the two doors for a visitor with no notes ──────────────────────────────
+
+type Button = { disabled: boolean };
+type Door = { name: string; ref: string; run: string; button: number; form: number };
+
+function door(name: string, ref: string, run: string): Door {
+  const at = PAGE.indexOf(`ref={${ref}}`);
+  assert.ok(at > 0, `the ${name} door lost its ref`);
+  const button = PAGE.lastIndexOf("<button", at);
+  return { name, ref, run, button, form: PAGE.lastIndexOf("<form", button) };
+}
+
+const TOPIC = door("topic", "topicDoorRef", "openTopic");
+const SAMPLE = door("sample", "sampleDoorRef", "startSample");
+const DOORS = [TOPIC, SAMPLE];
+
+test("each door is the button it was, now submitting a form of its own", () => {
+  assert.match(PAGE.slice(TOPIC.button, PAGE.indexOf("</button>", TOPIC.button)), /\{t\("uploads\.topicHint"\)\}/);
+  assert.match(PAGE.slice(SAMPLE.button, PAGE.indexOf("</button>", SAMPLE.button)), /\{t\("growth\.try\.sampleCta"\)\}/);
+  for (const d of DOORS) {
+    assert.ok(d.form > 0 && PAGE.lastIndexOf("</form>", d.button) < d.form, `the ${d.name} door is in no form, so a tap before hydration is lost`);
+    assert.equal(PAGE.slice(tagEnd(PAGE, d.form), d.button).trim(), "", `the ${d.name} door's form holds something ahead of it`);
+    const form = tag(PAGE, d.form);
+    assert.match(form, /\saction=\{/, `the ${d.name} door's form has no function action, so React has nothing to replay`);
+    assert.match(form, /className="contents"/, `the ${d.name} door's form draws a box of its own, and the button moves`);
+    assert.match(tag(PAGE, d.button), /\btype="submit"/, `the ${d.name} door does not submit its form`);
+    const close = PAGE.indexOf("</button>", d.button);
+    assert.match(PAGE.slice(close + "</button>".length), /^\s*<\/form>/, `the ${d.name} door's form holds something after it`);
+  }
+});
+
+test("no form on the page sits inside another", () => {
+  // A form in a form is not HTML: the parser drops the inner one, and the
+  // press in it would submit the outer — the primary's replay, for a door.
+  const opens = [...PAGE.matchAll(/<form\b/g)].map((m) => m.index ?? 0);
+  assert.ok(opens.length >= 3, `only ${opens.length} forms found`);
+  for (const [i, open] of opens.entries()) {
+    const close = PAGE.indexOf("</form>", open);
+    assert.ok(close > open, "a form is never closed");
+    if (i + 1 < opens.length) assert.ok(opens[i + 1] > close, "a form opens inside another");
+  }
+});
+
+/** One state of the page, as the doors' handlers see it. */
+type State = {
+  /** `null`: the button is not drawn. */
+  topicButton?: Button | null;
+  sampleButton?: Button | null;
+  box?: string | null;
+  taken?: boolean;
+  attempted?: boolean;
+};
+
+function page(state: State = {}) {
+  const timers: (() => void)[] = [];
+  const runs = { openTopic: 0, startSample: 0 };
+  const doorTaken = { current: state.taken ?? false };
+  const values: Record<string, unknown> = {
+    doorTaken,
+    attempted: { current: state.attempted ?? false },
+    topicDoorRef: { current: state.topicButton === undefined ? { disabled: false } : state.topicButton },
+    sampleDoorRef: { current: state.sampleButton === undefined ? { disabled: false } : state.sampleButton },
+    notesRef: { current: state.box === null ? null : { value: state.box ?? "" } },
+    openTopic: () => { runs.openTopic++; },
+    startSample: () => { runs.startSample++; },
+    setTimeout: (cb: () => void) => { timers.push(cb); },
+  };
+  const names = Object.keys(values);
+  const make = (d: Door, attr: string) => compile(attribute(d[attr === "action" ? "form" : "button"], attr), names)(...names.map((n) => values[n]));
+  return {
+    runs,
+    doorTaken,
+    /** React handing over a press made before it loaded. */
+    replay: (d: Door) => (make(d, "action") as () => void)(),
+    /** A tap on the hydrated button; returns how often it cancelled the submit. */
+    tap: (d: Door) => {
+      let prevented = 0;
+      (make(d, "onClick") as (e: { preventDefault(): void }) => void)({ preventDefault: () => { prevented++; } });
+      return prevented;
+    },
+    flush: () => { for (const cb of timers.splice(0)) cb(); },
+  };
+}
+
+const ran = (p: ReturnType<typeof page>, d: Door) => p.runs[d.run as "openTopic" | "startSample"];
+
+test("a hydrated tap on a door is onClick's, and cancels the submit", () => {
+  for (const d of DOORS) {
+    const p = page();
+    assert.equal(p.tap(d), 1, `a hydrated tap on the ${d.name} door also submits its form`);
+    assert.equal(ran(p, d), 1, `a hydrated tap on the ${d.name} door opens nothing`);
+    p.flush();
+    assert.equal(ran(p, d), 1, `a hydrated tap on the ${d.name} door left something queued`);
+  }
+});
+
+test("a door pressed before React opens once, a macrotask after React hands it over", () => {
+  for (const d of DOORS) {
+    const p = page();
+    p.replay(d);
+    assert.equal(ran(p, d), 0, `the ${d.name} door's replay runs inside the action's transition`);
+    p.flush();
+    assert.equal(ran(p, d), 1, `a press on the ${d.name} door made before hydration opens nothing`);
+    assert.deepEqual(p.runs, { openTopic: 0, startSample: 0, [d.run]: 1 });
+  }
+});
+
+test("the replay asks the button: gone or disabled is no press", () => {
+  for (const d of DOORS) {
+    const key = d === TOPIC ? "topicButton" : "sampleButton";
+    const gone = page({ [key]: null });
+    gone.replay(d); gone.flush();
+    assert.equal(ran(gone, d), 0, `the ${d.name} door opened with its button off the screen`);
+    const off = page({ [key]: { disabled: true } });
+    off.replay(d); off.flush();
+    assert.equal(ran(off, d), 0, `the ${d.name} door opened through a disabled button`);
+  }
+});
+
+test("no replay once a run has begun, or once either door has been opened", () => {
+  for (const d of DOORS) {
+    const running = page({ attempted: true });
+    running.replay(d); running.flush();
+    assert.equal(ran(running, d), 0, `the ${d.name} door opened over a run already started`);
+    const taken = page({ taken: true });
+    taken.replay(d); taken.flush();
+    assert.equal(ran(taken, d), 0, `the ${d.name} door opened after the other one`);
+  }
+});
+
+test("both doors pressed before React: the first is opened, the second is dropped", () => {
+  // Both timers run before React has drawn what the first one did, so neither
+  // button can answer for the other yet.
+  for (const [first, second] of [[TOPIC, SAMPLE], [SAMPLE, TOPIC]]) {
+    const p = page();
+    p.replay(first); p.replay(second);
+    p.flush();
+    assert.equal(ran(p, first), 1);
+    assert.equal(ran(p, second), 0, `the ${second.name} door opened behind the ${first.name} door`);
+  }
+});
+
+test("a tap that lands between React arriving and the replay's turn is not doubled", () => {
+  for (const d of DOORS) {
+    const p = page();
+    p.replay(d);
+    p.tap(d);
+    p.flush();
+    assert.equal(ran(p, d), 1, `the ${d.name} door ran twice for a replay and a tap`);
+  }
+  // And the other way round, across doors: the sample tapped, the topic replayed.
+  const p = page();
+  p.replay(TOPIC);
+  p.tap(SAMPLE);
+  p.flush();
+  assert.deepEqual(p.runs, { openTopic: 0, startSample: 1 });
+});
+
+test("the sample's replay never writes over a box with something in it", () => {
+  // The button is drawn for an empty `notes`; the box can be ahead of the state.
+  const typed = page({ box: "ATP is made in the mitochondria" });
+  typed.replay(SAMPLE); typed.flush();
+  assert.equal(typed.runs.startSample, 0, "the sample replaced notes typed before React loaded");
+  for (const box of ["", "  \n\t ", null]) {
+    const empty = page({ box });
+    empty.replay(SAMPLE); empty.flush();
+    assert.equal(empty.runs.startSample, 1, `the sample did not run for a box of ${JSON.stringify(box)}`);
+  }
+  // The topic line does not fill the box, and is offered whatever is in it.
+  const topic = page({ box: "ATP is made in the mitochondria" });
+  topic.replay(TOPIC); topic.flush();
+  assert.equal(topic.runs.openTopic, 1);
+});
+
+test("what a door runs is what its button always ran, and the sample still costs nothing", () => {
+  const body = (name: string) => {
+    const at = PAGE.indexOf(`function ${name}()`);
+    assert.ok(at > 0, `${name} is gone`);
+    return block(PAGE, PAGE.indexOf("{", at));
+  };
+  const topic = body("openTopic");
+  assert.match(topic, /setTopicOpen\(true\)/);
+  assert.match(topic, /setError\(noticeSurvivingEdit\)/);
+  const sample = body("startSample");
+  assert.match(sample, /setNotes\(pastedSample\.current\)/);
+  assert.match(sample, /await sample\(\)/, "the sample no longer goes through its single-flight");
+  assert.doesNotMatch(sample, /fetch|\/api\/|generate\(/, "the sample button reaches the route");
 });

@@ -428,7 +428,12 @@ test("the sample panel, and its button, can be on screen while the topic box is 
   // only by a real pack or a spent slot; the sample is neither.
   assert.match(PAGE, /const realPackOnScreen = cards\.length > 0 && !sampleShown;/);
   const hint = PAGE.indexOf('t("uploads.topicHint")');
-  assert.match(PAGE.slice(hint - 900, hint), /!realPackOnScreen && !spentSlot && \(\s*<button[\s\S]*setTopicOpen\(true\)/);
+  // The button sits in a form of its own since w35 (tests/try-early-press), and
+  // what it runs has a name because the form's replay runs it too.
+  const gate = PAGE.lastIndexOf("!realPackOnScreen && !spentSlot && (", hint);
+  assert.equal(PAGE.slice(gate, hint).split("<button").length, 2, "the gate found is not the one on the topic line");
+  assert.match(PAGE.slice(gate, hint), /^!realPackOnScreen && !spentSlot && \(\s*<form[\s\S]*<button[\s\S]*openTopic\(\)/);
+  assert.match(PAGE, /function openTopic\(\) \{\s*setTopicOpen\(true\)/);
 });
 
 // ── 44px ────────────────────────────────────────────────────────────────────
@@ -450,7 +455,7 @@ test("the photo and sample buttons are at least 44px", () => {
   // 42.8px — a thumb's target missed by a pixel and a bit. The min-height is
   // what makes it 44; nothing else about the buttons moves.
   const photo = tag(PAGE, PAGE.lastIndexOf("<button", PAGE.indexOf("photoRef.current?.click()")));
-  const sample = tag(PAGE, PAGE.lastIndexOf("<button", PAGE.indexOf("sampleNotes(locale)")));
+  const sample = tag(PAGE, PAGE.lastIndexOf("<button", PAGE.indexOf('{t("growth.try.sampleCta")}')));
   for (const [name, t] of [["photo", photo], ["sample", sample]] as const) {
     assert.ok(minHeight(classOf(t)) >= 44, `the ${name} button's class guarantees ${minHeight(classOf(t))}px: ${classOf(t)}`);
     assert.match(classOf(t), /\bpy-3\b/, `the ${name} button's padding moved`);

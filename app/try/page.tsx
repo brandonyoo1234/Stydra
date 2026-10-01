@@ -758,6 +758,22 @@ export default function TryPage() {
    */
   const pressRef = useRef<HTMLButtonElement>(null);
   /**
+   * The two doors for a visitor with no notes on them — "start from a topic"
+   * and the sample — for the tap made before React is. Each sits in a form of
+   * its own, the way the primary does, and the replay asks its button what a
+   * tap would: gone or disabled is no press.
+   *
+   * `doorTaken` is what the buttons cannot answer yet. Two replays arrive in
+   * the same breath, before the first has drawn anything, and a hydrated tap
+   * can land between React arriving and the replay's turn; the sample's own
+   * single-flight starts only after its notes have been fetched. Written the
+   * moment either door is opened, by a tap or by a replay, and read only by a
+   * replay: the first door wins, and a press made after it is never doubled.
+   */
+  const topicDoorRef = useRef<HTMLButtonElement>(null);
+  const sampleDoorRef = useRef<HTMLButtonElement>(null);
+  const doorTaken = useRef(false);
+  /**
    * The sample notes this visitor was actually shown — their locale's, once the
    * button has fetched them. Only what the button writes into the box; whether
    * the box still holds a sample is lib/sample-match.ts's answer, not this.
@@ -1208,6 +1224,31 @@ export default function TryPage() {
   // shared daily budget on one stranger.
   const generate = useSingleFlight(runGenerate);
   const sample = useSingleFlight(runSample);
+
+  /** "No notes on you? Start from a topic", pressed — by a tap or a replay. */
+  function openTopic() {
+    setTopicOpen(true);
+    setError(noticeSurvivingEdit);
+  }
+
+  /**
+   * The sample button, pressed — by a tap or a replay.
+   *
+   * The notes are fetched before they are pasted, in the visitor's own
+   * language — see lib/demo-packs/sample-notes.ts. It is the same chunk
+   * `runSample` is about to read its cards from, so the wait is one this press
+   * was paying anyway, and a locale we have no translation for (or a chunk
+   * that never arrives) falls back to the English text rather than to an
+   * empty box.
+   */
+  function startSample() {
+    void (async () => {
+      pastedSample.current = (await sampleNotes(locale)) ?? SAMPLE;
+      setNotes(pastedSample.current);
+      setError(null);
+      await sample();
+    })();
+  }
 
   // "Make 6 cards on “the french revolution” instead", once pressed: the same
   // run the topic button makes, started on the render where topic mode is
@@ -2381,18 +2422,36 @@ export default function TryPage() {
               </button>
             ) : (
               !realPackOnScreen && !spentSlot && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTopicOpen(true);
-                    setError(noticeSurvivingEdit);
+                /* In a form for the same reason the primary is, and it matters
+                   more here: a visitor an advert sent has no notes on them, so
+                   this line and the sample under it are what they reach for
+                   first, and until React arrived a tap on either was lost with
+                   nothing said. The replay opens the topic only if a tap now
+                   would — the button still drawn and not disabled — and only
+                   if nothing has been started since: not the other door, and
+                   not a run (`attempted` is written the moment one begins). */
+                <form
+                  action={() => {
+                    setTimeout(() => {
+                      if (doorTaken.current || attempted.current) return;
+                      if (!topicDoorRef.current || topicDoorRef.current.disabled) return;
+                      doorTaken.current = true;
+                      openTopic();
+                    }, 0);
                   }}
+                  className="contents"
+                >
+                <button
+                  type="submit"
+                  ref={topicDoorRef}
+                  onClick={(e) => { e.preventDefault(); doorTaken.current = true; openTopic(); }}
                   disabled={streaming || reading}
                   className="mt-1 flex min-h-11 items-center text-left text-sm underline underline-offset-4 disabled:opacity-60 disabled:cursor-not-allowed"
                   style={{ color: S.primary }}
                 >
                   {t("uploads.topicHint")}
                 </button>
+                </form>
               )
             )}
             {/* A button under the one it stands in for, where the 12px link in
@@ -2474,28 +2533,34 @@ export default function TryPage() {
               </>
             )}
             {!realPackOnScreen && notes.trim().length === 0 && (
-              <button
-                type="button"
-                /* The notes are fetched before they are pasted, in the
-                   visitor's own language — see lib/demo-packs/sample-notes.ts.
-                   It is the same chunk `runSample` is about to read its cards
-                   from, so the wait is one this press was paying anyway, and a
-                   locale we have no translation for (or a chunk that never
-                   arrives) falls back to the English text rather than to an
-                   empty box. */
-                onClick={() => {
-                  void (async () => {
-                    pastedSample.current = (await sampleNotes(locale)) ?? SAMPLE;
-                    setNotes(pastedSample.current);
-                    setError(null);
-                    await sample();
-                  })();
+              /* The other door, in a form of its own for the same tap — see
+                 the topic line above. Its replay reads the box as well as the
+                 button: this press writes our paragraph over whatever is in
+                 it, the button is only drawn for an empty one, and the paste
+                 rescue may not have told `notes` yet about what a visitor
+                 typed while the scripts were on their way. */
+              <form
+                action={() => {
+                  setTimeout(() => {
+                    if (doorTaken.current || attempted.current) return;
+                    if (!sampleDoorRef.current || sampleDoorRef.current.disabled) return;
+                    if (notesRef.current?.value.trim()) return;
+                    doorTaken.current = true;
+                    startSample();
+                  }, 0);
                 }}
+                className="contents"
+              >
+              <button
+                type="submit"
+                ref={sampleDoorRef}
+                onClick={(e) => { e.preventDefault(); doorTaken.current = true; startSample(); }}
                 disabled={streaming || reading}
                 className="btn-ghost mt-2 min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {t("growth.try.sampleCta")}
               </button>
+              </form>
             )}
             </>
             )}
