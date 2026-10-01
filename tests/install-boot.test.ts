@@ -666,6 +666,40 @@ test("the signed-in home is a place to offer the install; the landing page and /
   assert.equal(on(null, true), true);
 });
 
+test("a review in progress is not a place to offer the install; the screen it ends on is", () => {
+  const on = installBoot.offersInstallOn;
+  // components/ReviewSession.tsx pins Show answer and the ratings above the
+  // bottom nav on a phone — the band the bar is drawn in — and the first
+  // rating is what arms the bar. Offered here, it lay over the row from the
+  // second card of a first review.
+  for (const path of ["/review", "/weak-spots", "/review/", "/weak-spots/", "/review/anything", "/weak-spots/anything"]) {
+    assert.equal(on(path, true), false, `${path} is offered the install over its rating row`);
+    assert.equal(on(path, false), false, path);
+  }
+  // Both screens still draw that row where the bar would sit; if either stops
+  // using the shared session, this rule is describing a screen that moved.
+  for (const page of ["app/review/page.tsx", "app/weak-spots/page.tsx"]) {
+    assert.match(withoutComments(src(page)), /<ReviewSession\b/, `${page} no longer runs a ReviewSession`);
+  }
+  assert.match(
+    withoutComments(src("components/ReviewSession.tsx")),
+    /max-md:sticky max-md:bottom-\[calc\(4rem\+1px\+var\(--safe-bottom\)\)\]/,
+    "the rating row is no longer pinned above the bottom nav",
+  );
+  // The session is still marked from the first rating, so the bar is armed
+  // and waiting when the student leaves for one of these.
+  assert.match(withoutComments(src("components/ReviewSession.tsx")), /markFirstSessionDone\(\)/);
+  assert.equal(on("/dashboard", true), true, "the screen Back to dashboard leads to");
+  assert.equal(on("/", true), true, "the signed-in home");
+  assert.equal(on("/upload", true), true);
+  // A prefix is not a path: only the two screens and what is under them.
+  assert.equal(on("/reviews", true), true);
+  assert.equal(on("/weak-spots-archive", true), true);
+  assert.equal(on("/pack/review", true), true);
+  // And the earlier refusal stands.
+  assert.equal(on("/continue", true), false);
+});
+
 test("the banner decides where it may appear by the shared rule, not a list of its own", () => {
   const body = withoutComments(src("components/InstallPrompt.tsx"));
   // Asked once, of this screen and this session — not of a constant. With

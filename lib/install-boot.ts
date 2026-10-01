@@ -272,11 +272,24 @@ export function afterFirstSession(arm: () => (() => void) | void): () => void {
  * is still marked there and the offer is made on the screen Continue leads
  * to; the banner stays mounted across that navigation and has nothing to
  * re-decide.
+ *
+ * /review and /weak-spots are a session in progress, and the session owns the
+ * bottom of a phone's screen: components/ReviewSession.tsx pins Show answer
+ * and then the three ratings just above the bottom nav, which is the band this
+ * bar is drawn in. The first rating marks the session, the mark arms the bar,
+ * and from the second card of a student's first review the bar lay over the
+ * whole row — at 320x568 and 375x548 not one point down the centre of Show
+ * answer or of any rating reached the button. So, as on /continue, the mark is
+ * still set here and the offer is made on the screen the session ends on: the
+ * bar stays mounted and appears on the dashboard or the home.
  */
+const IN_SESSION: readonly string[] = ["/review", "/weak-spots"];
+
 export function offersInstallOn(pathname: string | null, signedIn: boolean): boolean {
   if (ownsScreen(pathname)) return false;
   if (pathname === "/try") return false;
   if (pathname === "/continue") return false;
+  if (pathname !== null && IN_SESSION.some((at) => pathname === at || pathname.startsWith(`${at}/`))) return false;
   if (pathname === "/" && !signedIn) return false;
   return true;
 }
