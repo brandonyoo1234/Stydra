@@ -2339,7 +2339,7 @@ function UploadForm() {
                   onChange={(e) => { setNotes(e.target.value); setReplacedNotes(null); }}
                   placeholder={t("upload.notesPlaceholder")}
                   aria-describedby="upload-notes-hint"
-                  className="min-h-64 w-full resize-y rounded-lg p-4 text-base leading-relaxed outline-none"
+                  className="min-h-52 w-full sm:min-h-64 resize-y rounded-lg p-4 text-base leading-relaxed outline-none"
                   style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }} />
                 {/* The way back from an extraction that wrote over a paste.
                     Directly under the box rather than beside Generate: it is
