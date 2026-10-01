@@ -98,12 +98,28 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * same question PushAsk asks is asked once here, and where there is an offer
  * the row keeps its height for as long as this screen is up — where there is
  * none, there is no row and no gap.
+ *
+ * The height it keeps is the one it had under the press, not a number written
+ * here. `min-h-11` is the offer on one line, and on a 320px phone it is not on
+ * one line: the hero is 222px inside, "Remind me to review" and "Not now" wrap
+ * (PushAsk's own row is `flex-wrap`), and the row stands 58.8px tall in English
+ * and Sinhala — so "Not now" let it fall back to 44 and the bright button rose
+ * 14.8px. Which strings wrap at which width is a fact about ten dictionaries
+ * and a font, so nothing here guesses it: every press inside the row is seen
+ * on the way down, before PushAsk's own handler has changed anything, and the
+ * row is pinned at what it measures then. That covers "Not now", and the grant
+ * too, where one line of "Reminders on" replaces the two-line offer.
  */
 function ReminderAsk({ userId }: { userId: string }) {
   const [offered] = useState(() => pushSupport() === "ready" && !pushDismissed(userId));
+  const [held, setHeld] = useState<number | null>(null);
   if (!offered) return null;
   return (
-    <div className="mt-3 flex min-h-11 items-center text-sm">
+    <div
+      className="mt-3 flex min-h-11 items-center text-sm"
+      style={held === null ? undefined : { minHeight: held }}
+      onClickCapture={(e) => setHeld(e.currentTarget.getBoundingClientRect().height)}
+    >
       <PushAsk userId={userId} />
     </div>
   );

@@ -96,6 +96,36 @@ test("the row is there only where PushAsk has a question, and keeps its height o
   assert.match(row, /className="[^"]*\bmin-h-11\b[^"]*"/, "the row holding the offer has no height of its own");
 });
 
+test("the row is pinned at the height it had under the press, not at one line", () => {
+  // `min-h-11` is the offer on one line. At 320px the two buttons wrap in
+  // English and Sinhala and the row is 58.8px, so "Not now" dropped it to 44
+  // and the hero's bright button rose 14.8px under the thumb. The wrapped
+  // height depends on the strings and the font, so it is measured, and it is
+  // measured on the way down — in the capture phase, before PushAsk's own
+  // handler empties the row — and for every press, because a grant swaps the
+  // two-line offer for one line of "Reminders on" just the same.
+  const body = reminderAsk();
+  assert.match(
+    body,
+    /const \[held, setHeld\] = useState<number \| null>\(null\);/,
+    "the wrapper no longer remembers a measured height",
+  );
+  const row = body.slice(body.indexOf("<div"), body.indexOf("<PushAsk"));
+  assert.match(
+    row,
+    /onClickCapture=\{\(e\) => setHeld\(e\.currentTarget\.getBoundingClientRect\(\)\.height\)\}/,
+    "the row is not measured on the way down to PushAsk, where no handler of PushAsk's has run yet and none can stop the event",
+  );
+  assert.match(
+    row,
+    /style=\{held === null \? undefined : \{ minHeight: held \}\}/,
+    "the measured height is not applied to the row, so it falls back to one line",
+  );
+  // The pin has to be on the element that stays. Inside PushAsk it would go
+  // with the offer; on a parent it would hold the day line's row too.
+  assert.equal(count(body, "<div"), 1, "the wrapper grew a second element: which one is measured, and which one stays?");
+});
+
 test("the offer cannot mount before the home's reads land", () => {
   // PushAsk reads the browser in a state initializer. That is only safe on
   // something the server never renders, and what makes it so here is that the
