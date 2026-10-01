@@ -19,6 +19,7 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { languageForEmptyProfile } from "@/lib/i18n/account-language";
+import { followLinkLanguage } from "@/lib/i18n/follow-link";
 
 type I18nCtx = {
   locale: Locale;
@@ -34,6 +35,17 @@ const LanguageContext = createContext<I18nCtx>({
   t: (key) => key,
   ready: false,
 });
+
+/**
+ * How `HtmlLanguage` tells the provider that the address now names a language.
+ *
+ * Its own context rather than a fifth field on the one above, for two reasons.
+ * It is not part of what a page may do with the language — `setLocale` is the
+ * reader choosing, and this is a link having been followed, which stores less
+ * and saves nothing (see lib/i18n/follow-link.ts). And its value is one
+ * callback that never changes, so nothing re-renders for it.
+ */
+const LinkLanguageContext = createContext<(asked: Locale) => void>(() => {});
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
@@ -63,6 +75,19 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
    * async continuations already in flight, which a re-render would not reach.
    */
   const picked = useRef(false);
+  /**
+   * The language the newest `?lang=` link asked for after the page was already
+   * up — a press on a locale landing's button, which loads no document and so
+   * runs neither the head script nor the mount effect below. Null until one is
+   * followed.
+   *
+   * It stops the profile sync for the reason `asked` does at the top of it: a
+   * reader who just followed `?lang=si` must not watch the page turn back a
+   * second later, and the row must not be filled with the language they were
+   * reading before the press. `asked` cannot say it, because it was read once,
+   * at mount, and this press came after.
+   */
+  const followed = useRef<Locale | null>(null);
 
   // Restore locale on mount: localStorage first, else auto-detect from the
   // browser language. Then sync from the user's saved profile preference if
@@ -126,6 +151,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // `?lang=si` watching the page flip back a second later would read as
       // the app ignoring them, and the picker is still there if they disagree.
       if (asked || picked.current) return;
+      if (followed.current) return;
       // Nobody to sync for. This provider is in the root layout, so every
       // visitor an ad sends in was downloading the auth SDK here — after the
       // page had rendered, but on the same phone and the same data plan — to
@@ -187,13 +213,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           if (answer !== chosen) {
             const gotRemote = await adoptLocale(answer);
             // Asked again on this side of the chunk, as the adopt below does.
-            if (cancelled || picked.current) return;
+            if (cancelled || picked.current || followed.current) return;
             setLocaleState(gotRemote);
             try {
               localStorage.setItem(STORAGE_KEY, answer);
             } catch {}
           }
-          if (!cancelled && !picked.current) await saveProfile(supabase, userData.user.id, { language: answer });
+          if (!cancelled && !picked.current && !followed.current) await saveProfile(supabase, userData.user.id, { language: answer });
           return;
         }
         if (remote !== chosen && !picked.current) {
@@ -201,7 +227,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           // Asked again after the await for the same reason `cancelled` is:
           // the chunk is a network round trip, and the pick can happen inside
           // it just as easily as before it.
-          if (cancelled || picked.current) return;
+          if (cancelled || picked.current || followed.current) return;
           setLocaleState(gotRemote);
           // The preference is stored whether or not its chunk arrived. What was
           // saved on another device is still what this reader asked for, and
@@ -270,6 +296,27 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  // A language named by the address after a client-side navigation. The order
+  // of what happens, and everything it deliberately does not do — it is not a
+  // pick, it saves nothing to the profile, it leaves `?lang=` in the URL — is
+  // lib/i18n/follow-link.ts, where a test can run it.
+  const followLink = useCallback((asked: Locale) => {
+    void followLinkLanguage(asked, {
+      picked: () => picked.current,
+      claim: (l) => {
+        followed.current = l;
+      },
+      latest: () => followed.current,
+      store: (l) => {
+        try {
+          localStorage.setItem(STORAGE_KEY, l);
+        } catch {}
+      },
+      adopt: adoptLocale,
+      show: setLocaleState,
+    });
+  }, []);
+
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars),
     [locale],
@@ -277,14 +324,17 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LanguageContext.Provider value={{ locale, setLocale, t, ready }}>
-      <HtmlLanguage />
+      <LinkLanguageContext.Provider value={followLink}>
+        <HtmlLanguage />
+      </LinkLanguageContext.Provider>
       {children}
     </LanguageContext.Provider>
   );
 }
 
 /**
- * Keeps the three language attributes true after hydration. Renders nothing.
+ * Keeps the three language attributes true after hydration, and the language
+ * itself true to the address after a navigation. Renders nothing.
  *
  * There are three because they are three different facts, and on seven routes
  * they do not agree:
@@ -313,10 +363,35 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
  * DEFAULT_LOCALE placeholder, and writing that here would undo the answer the
  * pre-hydration script already worked out — a Sinhala reader's first paint in
  * the fallback font, which is the exact thing that script exists to prevent.
+ *
+ * **And the language a link names.** The same fact — a client-side navigation
+ * runs no `<head>` script — is why `?lang=si` on a `next/link` did nothing:
+ * the only two readers of it run once per document, and every button on a
+ * locale landing is such a link. So this is the third reader, on the one
+ * component that already hears about navigations. It is the pathname that
+ * triggers it and `window.location` that is read, not `useSearchParams()`:
+ * that hook in the root layout would take every statically rendered page out
+ * of prerendering for the sake of one parameter.
+ *
+ * Gated on `ready` here too, for a different reason: until the mount effect
+ * has settled the first language, following a link would race it, and the
+ * mount effect reads the same address anyway.
  */
 function HtmlLanguage() {
   const { locale, ready } = useI18n();
   const pathname = usePathname();
+  const followLink = useContext(LinkLanguageContext);
+
+  useEffect(() => {
+    if (!ready) return;
+    // `pathname` is not read below. It is what says a navigation happened.
+    void pathname;
+    let asked: Locale | null = null;
+    try {
+      asked = localeFromSearch(window.location.search);
+    } catch {}
+    if (asked) followLink(asked);
+  }, [ready, pathname, followLink]);
 
   useEffect(() => {
     if (!ready) return;

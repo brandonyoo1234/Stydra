@@ -169,7 +169,7 @@ const MOUNT_NAMES = [
   "localeFromSearch", "localStorage", "STORAGE_KEY", "isLocale", "navigator", "detectLocale",
   "addressCarriesSignIn", "adoptLocale", "setLocaleState", "setReady", "picked", "authHint",
   "loadSupabase", "sharedGetUser", "readProfile", "saveProfile", "DEFAULT_LOCALE", "window",
-  "languageForEmptyProfile",
+  "languageForEmptyProfile", "followed",
 ];
 const PICK_NAMES = [
   "picked", "localStorage", "STORAGE_KEY", "urlWithoutLangParam", "window", "setLocaleState",
@@ -188,16 +188,22 @@ type Provider = {
   locales: string[];
   storage: ReturnType<typeof memoryStorage>;
   loads: number;
+  /** The `?lang=` link pressed after the page was up, as the provider's ref holds it. */
+  followed: { current: string | null };
   mount: () => () => void;
   pick: (l: string) => void;
 };
 
 /** The provider over `client`, with the browser around it described by the options. */
-function provider(client: unknown, { hint = "in", search = "", stored = "en" }: {
+function provider(client: unknown, { hint = "in", search = "", stored = "en", pressedAtSdk }: {
   hint?: "in" | "out"; search?: string; stored?: string | null;
+  /** A `?lang=` link pressed while the sync is waiting on the auth SDK chunk. */
+  pressedAtSdk?: string;
 } = {}): Provider {
   const storage = memoryStorage(stored ? { [STORAGE_KEY]: stored } : {});
-  const p: Provider = { locales: [], storage, loads: 0, mount: () => () => {}, pick: () => {} };
+  const p: Provider = {
+    locales: [], storage, loads: 0, followed: { current: null }, mount: () => () => {}, pick: () => {},
+  };
   const values: Record<string, unknown> = {
     localeFromSearch, localStorage: storage, STORAGE_KEY, isLocale, detectLocale, DEFAULT_LOCALE,
     navigator: { language: "en-US" },
@@ -206,8 +212,13 @@ function provider(client: unknown, { hint = "in", search = "", stored = "en" }: 
     setLocaleState: (l: string) => { p.locales.push(l); },
     setReady: () => {},
     picked: { current: false },
+    followed: p.followed,
     authHint: () => hint,
-    loadSupabase: async () => { p.loads++; return client; },
+    loadSupabase: async () => {
+      p.loads++;
+      if (pressedAtSdk) p.followed.current = pressedAtSdk;
+      return client;
+    },
     sharedGetUser, readProfile, saveProfile, urlWithoutLangParam, languageForEmptyProfile,
     window: {
       location: { search, href: `https://stydra.test/pack/1${search}` },
@@ -342,4 +353,43 @@ test("picking a language saves it to the row on the answer the page already has"
   const writes = w.profileWrites();
   assert.equal(writes.length, 1, `writes: ${JSON.stringify(writes)}`);
   assert.deepEqual(writes[0].body, { language: "es" });
+});
+
+/* ------------------------------------------- a `?lang=` link, pressed late */
+
+// The press itself — store, chunk, show — is lib/i18n/follow-link.ts and is
+// run in tests/lang-soft-nav.test.ts. What is here is the other half: the
+// sync that was already under way when it happened, and must now stand down.
+
+test("a link pressed before the sync starts stops it before it loads the auth SDK", async () => {
+  const w = world({ language: "ko" });
+  const p = provider(w.client);
+  p.mount();
+  // Synchronously after mount: the effect is parked on its first dictionary.
+  p.followed.current = "si";
+  await w.settle();
+  assert.equal(p.loads, 0, "the sync went on to the auth SDK for a reader who had just followed a link");
+  assert.equal(w.sent.length, 0);
+  assert.deepEqual(p.locales, ["en"], "the row's Korean was laid over the language the link asked for");
+});
+
+test("a link pressed while the sync is in flight is not turned back to the row's language", async () => {
+  // Row says Korean, this browser stored English, and the reader presses a
+  // Sinhala landing's button while the sync is three awaits deep.
+  const w = world({ language: "ko" });
+  const p = provider(w.client, { pressedAtSdk: "si" });
+  p.mount();
+  await w.settle();
+  assert.deepEqual(p.locales, ["en"], "the row's Korean was laid over the language the link asked for");
+  assert.equal(p.storage.held.get(STORAGE_KEY), "en", "and written to storage, where the next load reads it");
+});
+
+test("a link pressed while the sync is in flight leaves an empty row empty", async () => {
+  // The fill would write `chosen` — the language from before the press. The
+  // link is not the reader's choice either, so nothing is the right amount.
+  const w = world({ language: null });
+  const p = provider(w.client, { stored: "en", pressedAtSdk: "si" });
+  p.mount();
+  await w.settle();
+  assert.deepEqual(w.profileWrites(), [], "the account was filed under the language the reader had just left");
 });
