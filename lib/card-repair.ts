@@ -258,14 +258,16 @@ export function oneAsk(question: string): string {
  * card, a credit card, a card game, a battery pack, or a feature that is out
  * of scope, and a card dropped here is gone without a word to them. "This
  * card" counts only with something said about it that no real card has said
- * of it ("is out of scope", "should not appear in a valid pack"); "out of
- * scope" only of the notes or the pack; "should not appear" only in a pack,
- * because a precipitate, a symptom and an error message also should not
- * appear. Missing a META card leaves one odd card on the screen; a false
- * match deletes a real one.
+ * of it ("is out of scope", "should not appear"); "out of scope" only of the
+ * notes or the pack; "should not appear" only "in a valid pack", the one
+ * wording a model has been seen to use, because a precipitate, a symptom and
+ * an error message also should not appear, and a swollen cell should not be
+ * in, be included in, or appear in this pack, the pack or your study pack.
+ * Missing a META card leaves one odd card on the screen; a false match
+ * deletes a real one.
  */
 const META: RegExp[] = [
-  /\bshould(?: not|n['’]t) (?:appear|be(?: included)?) (?:in|on) (?:this (?:pack|flashcard)|a valid pack|(?:this|the|your) (?:study|flashcard) (?:pack|deck))\b/i,
+  /\bshould(?: not|n['’]t) appear in a valid pack\b/i,
   /\bout[- ]of[- ]scope (?:of|for) (?:the|these|this|your) (?:notes?|pack|deck|material|source)\b/i,
   /\b(?:outside|beyond) (?:of )?the scope of (?:this|the|these|your) (?:pack|notes?|cards?|deck|material|source)\b/i,
   /\bnot (?:covered|mentioned|included|discussed) (?:in|by) (?:the|these|your) (?:notes|source|material|pack)\b/i,
