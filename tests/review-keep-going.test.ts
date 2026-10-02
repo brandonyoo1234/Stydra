@@ -26,6 +26,7 @@ import {
   type QueuePack,
   type QueueProgress,
 } from "../lib/review-queue";
+import { KEEP_GOING_ARRIVAL_MS, markKeepGoing, takeKeepGoingArrival } from "../lib/keep-going-arrival";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
 import { blockEnd, src, tag } from "./source-scan";
@@ -200,6 +201,65 @@ test("the summary draws Keep going only when there are cards to offer", () => {
   assert.ok(open < body.indexOf("<PushAsk"), "Keep going sits above what is about another day");
 });
 
+// Measured at 320x568 against a fake Supabase with 25 new cards and 20 rated:
+// under the tally the button's top was 513 in de and si, and 481 in en, with
+// the bottom tab bar's top at 503 — drawn behind the bar in all three.
+test("Keep going sits above the tally, under the warnings, full width on a phone", () => {
+  const body = completion();
+  const open = body.lastIndexOf("<button", body.indexOf("data-keep-going"));
+  const tally = body.indexOf('t("review.reviewed")');
+  assert.ok(tally >= 0, "the summary no longer draws the reviewed count");
+  assert.ok(open < tally, "Keep going is drawn under the tally, behind the tab bar on a 320x568 phone");
+  assert.ok(open < body.indexOf('t("review.mastered")'));
+
+  const warnings = body.indexOf("{shortQueue}{notice}");
+  assert.ok(warnings >= 0 && warnings < open, "the warnings that explain an unsaved session are read after the offer");
+
+  const button = tag(body, open);
+  assert.match(button, /\bw-full\b/, "a long label wraps onto lines of its own and pushes the button down");
+  assert.match(button, /\bsm:w-auto\b/, "the button stretches across a desktop panel");
+  assert.match(button, /\bmin-h-11\b/);
+});
+
+test("the session dealt by Keep going puts focus on its first card", () => {
+  const at = SESSION.indexOf("const keepGoing = useCallback(");
+  const body = SESSION.slice(at, SESSION.indexOf("}, [", at));
+  const mark = body.indexOf("markKeepGoing()");
+  assert.ok(mark >= 0, "the press leaves no note for the session that mounts next, so focus lands on <body>");
+  assert.ok(mark < body.indexOf("onMore()"), "the note is left after the page has already unmounted this session");
+
+  // Read on mount, and only on mount.
+  const read = /useEffect\(\(\) => \{\s*if \(takeKeepGoingArrival\(\)\) firstCard\.current\?\.focus\(\);\s*\}, \[\]\);/;
+  assert.match(SESSION, read, "nothing reads the note when the next session mounts");
+  assert.equal(SESSION.split("takeKeepGoingArrival(").length, 2, "the note is read somewhere other than on mount");
+  assert.doesNotMatch(SESSION, /preventScroll/, "the card is focused where the student cannot see it");
+
+  // The ref is on the card itself — the first control of the dealt session.
+  const card = SESSION.indexOf("onClick={() => setSession(flipCard)} aria-expanded={flipped}");
+  assert.ok(card >= 0);
+  assert.match(tag(SESSION, SESSION.lastIndexOf("<button", card)), /ref=\{firstCard\}/);
+  assert.equal(SESSION.split("ref={firstCard}").length, 2);
+});
+
+test("the note is answered once, and only while it is fresh", () => {
+  const now = 1_000_000;
+  assert.equal(takeKeepGoingArrival(now), false, "nothing was pressed");
+
+  markKeepGoing(now);
+  assert.equal(takeKeepGoingArrival(now + 400), true);
+  assert.equal(takeKeepGoingArrival(now + 500), false, "a second session took focus from the same press");
+
+  markKeepGoing(now);
+  assert.equal(takeKeepGoingArrival(now + KEEP_GOING_ARRIVAL_MS), true);
+  markKeepGoing(now);
+  assert.equal(takeKeepGoingArrival(now + KEEP_GOING_ARRIVAL_MS + 1), false, "a stale press moved focus on a later screen");
+  assert.equal(takeKeepGoingArrival(now + 1), false, "a stale note was left behind after being read");
+
+  markKeepGoing(now);
+  assert.equal(takeKeepGoingArrival(now - 1), false, "a clock that went backwards");
+  assert.ok(KEEP_GOING_ARRIVAL_MS >= 10_000 && KEEP_GOING_ARRIVAL_MS <= 60_000);
+});
+
 test("Keep going waits for the ratings in flight before the queue is rebuilt", () => {
   const at = SESSION.indexOf("const keepGoing = useCallback(");
   assert.ok(at >= 0);
@@ -208,7 +268,7 @@ test("Keep going waits for the ratings in flight before the queue is rebuilt", (
   assert.match(body, /setLeaving\(true\);/);
   assert.match(
     body,
-    /settleWithin\(saves\.current, EXIT_WAIT_MS\)\.then\(onMore\)/,
+    /settleWithin\(saves\.current, EXIT_WAIT_MS\)\.then\(\(\) => \{\s*markKeepGoing\(\);\s*onMore\(\);\s*\}\)/,
     "the reload does not wait on the writes `leave` waits on, so the last card is dealt again as new",
   );
   assert.equal(body.split("onMore").length, 3, "onMore is called somewhere other than after the wait");

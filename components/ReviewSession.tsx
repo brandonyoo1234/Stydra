@@ -20,6 +20,7 @@ import { SITE_ORIGIN } from "@/lib/public-pages";
 import { isInAppBrowser } from "@/lib/webview";
 import { offersIosHomeScreen } from "@/lib/ios-home-screen";
 import { EXIT_WAIT_MS, holdExit, settleWithin, trackSave } from "@/lib/pending-saves";
+import { markKeepGoing, takeKeepGoingArrival } from "@/lib/keep-going-arrival";
 import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
@@ -234,17 +235,28 @@ export function ReviewSession({
    *
    * It shares `leaving` with the link below it: one wait at a time, and a
    * second press of either starts nothing.
+   *
+   * The page answers by unmounting this session, and the button with it, so
+   * the press leaves a note for the session that mounts next to put focus on
+   * its first card. Left just before `onMore`, not at the press, so the wait
+   * above is not counted against the note's freshness. See
+   * lib/keep-going-arrival.ts and `firstCard` below.
    */
   const onMore = more?.onMore;
   const moreCount = moreToOffer(more?.count, queueIncomplete);
   const keepGoing = useCallback(() => {
     if (leaving || !onMore) return;
     setLeaving(true);
-    void settleWithin(saves.current, EXIT_WAIT_MS).then(onMore);
+    void settleWithin(saves.current, EXIT_WAIT_MS).then(() => {
+      markKeepGoing();
+      onMore();
+    });
   }, [leaving, onMore]);
 
   // The rating row, which a flip puts under the thumb. See the row itself.
   const ratingRow = useRef<HTMLDivElement>(null);
+  // The card itself. See the mount effect that focuses it, below `rate`.
+  const firstCard = useRef<HTMLButtonElement>(null);
 
   // Asked once, in lazy initializers, because neither answer changes while the
   // page is open and both are only drawn on the summary. See the summary.
@@ -395,6 +407,16 @@ export function ReviewSession({
     return () => window.removeEventListener("keydown", onKey);
   }, [finished, total, flipped, rate]);
 
+  // The first card, focused when this mount is the one Keep going asked for:
+  // the button that was pressed went with the session before this one, and
+  // without this focus is on <body>. Read on mount and only on mount — the read
+  // clears the note, so the session after this one, or one on /weak-spots,
+  // never takes it. Scrolling is left on, so the card is brought to where the
+  // student can see it. See lib/keep-going-arrival.ts.
+  useEffect(() => {
+    if (takeKeepGoingArrival()) firstCard.current?.focus();
+  }, []);
+
   if (total === 0 && !finished) return <>{empty}</>;
 
   /**
@@ -541,6 +563,23 @@ export function ReviewSession({
               are the numbers this sentence is contradicting — reading it
               afterwards is reading it too late. */}
           <div className="mt-6 text-left">{shortQueue}{notice}</div>
+          {/* The cards this session held back, offered while the student is
+              still going: twenty new ones is the ceiling per session, and the
+              rest have no schedule yet, so nothing else in the app will bring
+              them up. Above the tally, not under it: under it, a 320x568
+              screen in German, Sinhala or English drew it behind the bottom
+              tab bar, and a button nobody sees ends the session as surely as
+              no button. Below the warnings just above, because those explain a
+              session that did not save and come first. Full width on a phone,
+              so a long label stays on one line. Everything about coming back
+              another day stays below. Never over a queue that is knowingly
+              short; `moreToOffer` says why. */}
+          {moreCount > 0 && (
+            <button type="button" data-keep-going onClick={keepGoing} aria-busy={leaving || undefined}
+              className="btn-ghost mt-6 inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm sm:w-auto">
+              {t("review.keepGoing", { count: moreCount })}
+            </button>
+          )}
           <div className="mx-auto mt-6 grid max-w-xs grid-cols-2" style={{ borderTop: LINE, borderBottom: LINE }}>
             <div className="py-3">
               <p className="font-display tnum text-2xl font-bold" style={{ color: S.text }}>{session.rated}</p>
@@ -551,19 +590,6 @@ export function ReviewSession({
               <p className="label mt-0.5">{t("review.mastered")}</p>
             </div>
           </div>
-          {/* The cards this session held back, offered while the student is
-              still going: twenty new ones is the ceiling per session, and the
-              rest have no schedule yet, so nothing else in the app will bring
-              them up. Directly under the tally, where it is on a 320x568
-              screen without scrolling; everything about coming back another
-              day stays below it. Never over a queue that is knowingly short;
-              `moreToOffer` says why. */}
-          {moreCount > 0 && (
-            <button type="button" data-keep-going onClick={keepGoing} aria-busy={leaving || undefined}
-              className="btn-ghost mt-6 inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
-              {t("review.keepGoing", { count: moreCount })}
-            </button>
-          )}
           {/* The one ask this app makes for notification permission, and the
               only moment it makes sense: the session is over, the cards have a
               next date, and nothing else on this screen can tell them when.
@@ -678,7 +704,7 @@ export function ReviewSession({
       {/* Both faces stay mounted for the 3D flip, so without aria-hidden a
           screen reader reads the answer straight after the question and the
           card stops being a flashcard at all. */}
-      <button type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full min-w-0 [perspective:1200px] text-left">
+      <button ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full min-w-0 [perspective:1200px] text-left">
         <div className={`transition-transform duration-base ease-out relative grid min-h-[min(18rem,40svh)] w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl sm:min-h-80 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
