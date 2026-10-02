@@ -266,6 +266,20 @@ export function exitDecision(session: {
 }
 
 /**
+ * Recall mode's `passDone`: the last card has an answer on screen.
+ *
+ * Recall has no second looks, so its pass is finished the moment the last card
+ * is answered — whether or not Next has been pressed on it. Both halves carry
+ * weight. Without the position, Exit after the first answer would draw "Recall
+ * complete" over a deck with five cards unseen; without the answer, Exit while
+ * the last question is still being typed would too. An empty deck has no last
+ * card and is never finished.
+ */
+export function recallPassDone(at: { current: number; total: number; answered: boolean }): boolean {
+  return at.total > 0 && at.answered && at.current >= at.total - 1;
+}
+
+/**
  * The "n / total" in the session header: the card on screen — or the whole
  * deck, once the summary of a finished pass is what is on screen.
  *

@@ -43,7 +43,7 @@ import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/li
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersBadge, membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
-import { dealOver, deckProgress, deckTally, exitDecision, headerPosition, newDeal, onSecondLook, rateInDeal, type Deal } from "@/lib/study-deck";
+import { dealOver, deckProgress, deckTally, exitDecision, headerPosition, newDeal, onSecondLook, rateInDeal, recallPassDone, type Deal } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
@@ -1048,7 +1048,7 @@ function RecallMode({
   // that student out of a deck they had finished with nothing on screen. Once
   // `done` is set the summary is up and the next press leaves. See
   // `exitDecision`.
-  const lastAnswered = current >= flashcards.length - 1 && result !== null;
+  const lastAnswered = recallPassDone({ current, total: flashcards.length, answered: result !== null });
   const exit = useCallback(() => {
     const decision = exitDecision({
       allDone: done, passDone: lastAnswered, paused, done: answered,

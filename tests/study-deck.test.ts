@@ -36,6 +36,7 @@ import {
   nextUnrated,
   exitDecision,
   headerPosition,
+  recallPassDone,
   type ExitDecision,
   type RatedCards,
 } from "../lib/study-deck";
@@ -384,6 +385,42 @@ test("the header counts the whole deck once the summary of a finished pass is on
   assert.equal(headerPosition({ summaryShown: false, passDone: false, current: 0, total: 6 }), 1);
 });
 
+test("a Recall pass is finished when the last card has an answer, and not before", () => {
+  const rows: [string, { current: number; total: number; answered: boolean }, boolean][] = [
+    ["first card, answered: five still unseen", { current: 0, total: 6, answered: true }, false],
+    ["a middle card, answered", { current: 3, total: 6, answered: true }, false],
+    ["the card before the last, answered", { current: 4, total: 6, answered: true }, false],
+    ["the last card, still being typed", { current: 5, total: 6, answered: false }, false],
+    ["the last card, answered, before Next", { current: 5, total: 6, answered: true }, true],
+    ["a one-card deck, unanswered", { current: 0, total: 1, answered: false }, false],
+    ["a one-card deck, answered", { current: 0, total: 1, answered: true }, true],
+    ["an empty deck has no last card", { current: 0, total: 0, answered: true }, false],
+  ];
+  for (const [name, at, want] of rows) assert.equal(recallPassDone(at), want, name);
+});
+
+test("Recall's Exit, as the screen asks it: pause mid-deck, the summary on the answered last card", () => {
+  // The screen's own arguments: `summaryShown` is always false there, because
+  // the summary it draws is `done`, which comes back as `allDone`.
+  const press = (current: number, answered: boolean, rated: number, over: { done?: boolean; paused?: boolean; pausedOnce?: boolean } = {}) =>
+    exitDecision({
+      allDone: over.done ?? false,
+      passDone: recallPassDone({ current, total: 6, answered }),
+      paused: over.paused ?? false,
+      done: rated,
+      pausedOnce: over.pausedOnce ?? false,
+      summaryShown: false,
+    });
+  assert.equal(press(0, false, 0), "leave", "nothing answered");
+  assert.equal(press(0, true, 1), "pause", "the first card answered is not the deck finished");
+  assert.equal(press(0, true, 1, { paused: true, pausedOnce: true }), "leave", "Exit on the paused panel");
+  assert.equal(press(3, true, 4, { pausedOnce: true }), "leave", "mid-deck, having paused already");
+  assert.equal(press(5, false, 5), "pause", "the last question still open");
+  assert.equal(press(5, true, 6), "summary", "the last card answered");
+  assert.equal(press(5, true, 6, { pausedOnce: true }), "summary", "and owed after an earlier pause");
+  assert.equal(press(5, true, 6, { done: true }), "leave", "Exit on Recall complete");
+});
+
 test("both exits on the pack screen ask that one rule, and the header that one position", () => {
   // Study mode and Recall mode: neither keeps a private copy of the decision.
   assert.equal(PACK.match(/const decision = exitDecision\(\{/g)?.length, 2);
@@ -399,6 +436,20 @@ test("both exits on the pack screen ask that one rule, and the header that one p
   assert.ok(restart > 0);
   assert.match(PACK.slice(restart, restart + 400), /summaryOnce\.current = false;/);
   // Recall: Exit after the last answer is the summary, not a way round it.
-  assert.match(PACK, /if \(decision === "summary"\) \{ setDone\(true\); return; \}/);
+  // What it tells the rule is pinned as Study's is above: the pass is finished
+  // on `recallPassDone` and nothing looser, and there is no second summary to
+  // spend — `done` is the summary, and reads back as `allDone`.
+  assert.match(
+    PACK,
+    /const lastAnswered = recallPassDone\(\{ current, total: flashcards\.length, answered: result !== null \}\);/,
+  );
+  assert.match(
+    PACK,
+    /exitDecision\(\{\s*allDone: done, passDone: lastAnswered, paused, done: answered,\s*pausedOnce: pausedOnce\.current, summaryShown: false,\s*\}\)/,
+  );
+  assert.match(
+    PACK,
+    /if \(decision === "leave"\) \{ leave\(\); return; \}\s*if \(decision === "summary"\) \{ setDone\(true\); return; \}\s*pausedOnce\.current = true;\s*setPaused\(true\);/,
+  );
   assert.match(PACK, /\{headerPosition\(\{ summaryShown: showSummary, passDone, current, total \}\)\} \/ \{total\}/);
 });
