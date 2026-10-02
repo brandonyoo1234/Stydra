@@ -13,6 +13,10 @@ import {
   savedLookupFor, savePackOnce, saveUnsavedPack, unsavedWriteDue,
   type SavedPackRow, type UnsavedPack,
 } from "@/lib/unsaved-pack";
+import {
+  clearLastSavedPack, lastSavedAfterLookup, lastSavedRowOnArrival, readLastSavedPack, writeLastSavedPack,
+  type LastSavedPack,
+} from "@/lib/last-saved-pack";
 import { afterMountRead, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
 import { arrivalWall, freeCapReached } from "@/lib/free-cap";
 import {
@@ -230,6 +234,20 @@ function routeFor(f: File) {
   if (kind === "pdf") return "/api/extract-pdf";
   if (kind === "office") return "/api/extract-doc";
   return "/api/extract-image";
+}
+
+/**
+ * The saved-pack row is the first thing in the form and the only thing on the
+ * screen that says the pack still exists — and a reload or a Back puts the
+ * window back where it was scrolled to, which on a pack is somewhere down the
+ * cards. Measured at 320x568 after a reload: the row sat 136 px above the top
+ * edge and the screen opened on the empty notes box, exactly what the row is
+ * there to explain. So the moment it is drawn, the page is at its top. A
+ * module-level function, so React calls it when the row mounts and not on each
+ * render: somebody who has scrolled down to type is not pulled back up.
+ */
+function showFromTop(row: HTMLElement | null): void {
+  if (row) window.scrollTo(0, 0);
 }
 
 /**
@@ -727,6 +745,14 @@ function UploadForm() {
    *  see components/LastFreePack. */
   const [plan, setPlan] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  /**
+   * The pack this tab saved in the last half hour, when the screen was opened
+   * again on an empty form: a reload of the finished pack, or Back out of its
+   * first study session. Drawn as one row above the form that names it and
+   * links to it, because an empty notes box there read as "your pack is gone".
+   * Set on arrival only; see lib/last-saved-pack.ts.
+   */
+  const [lastSaved, setLastSaved] = useState<LastSavedPack | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   /**
@@ -1112,6 +1138,7 @@ function UploadForm() {
         // stamp, the autosave wrote it over those edits with no press at all.
         written.current = stamp(packUpdate(shownTitle, arriving.steps, arriving.concepts, arriving.cards));
         clearUnsavedPack(uid);
+        writeLastSavedPack(uid, arriving.savedAs, shownTitle);
         trackFirstPack(uid);
         setPackId(arriving.savedAs);
         setOwnsPack(true);
@@ -1120,6 +1147,31 @@ function UploadForm() {
         draftSpent.current = true;
         clearUploadDraft(uid);
       };
+      // No pack to put back and none on screen: the pack this tab saved a
+      // moment ago, if there is one, named above the empty form with the two
+      // ways into it. The library is then asked for that row — not awaited,
+      // the row is drawn from the device first — so a pack deleted on its own
+      // page is not called saved, and one renamed there is shown as it is
+      // named now. A row dismissed or replaced by a new run while that read
+      // was out stays gone.
+      const arrived = packOnScreen();
+      const justSaved = lastSavedRowOnArrival({
+        marker: readLastSavedPack(uid),
+        unsavedHeld: lost !== null,
+        streaming: arrived.streaming,
+        onScreen: arrived.payload.study_guide.length > 0 || arrived.payload.key_concepts.length > 0 || arrived.payload.flashcards.length > 0,
+      });
+      if (justSaved !== null) {
+        setLastSaved(justSaved);
+        void supabase.from("packs").select("id, title").eq("id", justSaved.packId).eq("user_id", uid).maybeSingle()
+          .then(({ data, error }) => {
+            const now = lastSavedAfterLookup(justSaved, error ? undefined : data);
+            // Only this pack's marker and this pack's row: a run that started
+            // and saved while the read was out has written its own.
+            if (now === null && readLastSavedPack(uid)?.packId === justSaved.packId) clearLastSavedPack(uid);
+            setLastSaved((shown) => (shown === null || shown.packId !== justSaved.packId ? shown : now));
+          }, () => {});
+      }
       if (lost !== null) topicBehindPack.current = carriedTopic;
       const sent = savedLookupFor(uid, lost);
       if (lost !== null && sent === null) putBack(lost, null);
@@ -1603,6 +1655,10 @@ function UploadForm() {
     const abandoned = () => run !== runSeq.current;
     cardsAsked.current = false;
     movedByHand.current = false;
+    // The row about the last pack saved here goes: this run is the pack this
+    // screen is about from now on, and its own save writes the marker again.
+    clearLastSavedPack(uid);
+    setLastSaved(null);
     // Whatever unsaved pack this run replaces is gone from the device too: the
     // button that started it over an unsaved pack asked first. Ahead of the
     // busy flag, like everything else here that is not inside the try.
@@ -1831,6 +1887,9 @@ function UploadForm() {
             setPackId(savedData.id);
             // The id is back: the copy kept on the device through the insert goes.
             clearUnsavedPack(uid);
+            // And the tab remembers which pack that was, so a reload or Back
+            // to this screen can name it instead of opening on an empty form.
+            writeLastSavedPack(uid, savedData.id, pack.title);
             // The account owns a pack now, so "New pack" brings the form back
             // without the ready-made offer the mount's read left standing.
             setOwnsPack(true);
@@ -2071,6 +2130,8 @@ function UploadForm() {
       } else {
         clearUnsavedPack(uid);
         setPackId(once.id);
+        // Written or found in the library, it is a saved row either way.
+        writeLastSavedPack(uid, once.id, row.title);
         setOwnsPack(true);
         setSaved(true);
         trackFirstPack(uid);
@@ -2170,6 +2231,40 @@ function UploadForm() {
         {/* ── Input form ──────────────────────────────────────────── */}
         {!hasContent && !streaming && (
           <>
+            {/* The pack this tab just saved, when the screen was reloaded or
+                come Back to: its name and the two ways into it, above a form
+                that otherwise opens empty with Generate greyed out and reads
+                as "your pack is gone". Not a notice about a failure, so the
+                ready banner's colours rather than amber. The links wrap under
+                the sentence and the title breaks inside its own line, so a
+                long one cannot push the row wider than a 320px screen. See
+                lib/last-saved-pack.ts. */}
+            {lastSaved && (
+              <div data-last-saved-pack ref={showFromTop} className="mb-6 rounded-xl px-4 py-3"
+                style={{ background: "color-mix(in srgb, var(--primary) 14%, var(--bg))", border: `1px solid ${S.primary}` }}>
+                <div className="flex items-start gap-3">
+                  <p role="status" className="min-w-0 flex-1 py-1 text-sm font-medium [overflow-wrap:anywhere]" style={{ color: S.text }}>
+                    {t("upload.savedRow", { title: lastSaved.title || t("upload.untitledPack") })}
+                  </p>
+                  <button type="button" aria-label={t("common.dismiss")}
+                    onClick={() => { clearLastSavedPack(lastSaved.uid); setLastSaved(null); }}
+                    className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg"
+                    style={{ color: S.muted }}>
+                    <Icon name="x" weight={2.25} aria-hidden size={15} />
+                  </button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  <Link href={`/pack/${lastSaved.packId}?study=1`}
+                    className="btn-glow inline-flex min-h-11 items-center px-5 py-2.5 text-sm">
+                    {t("pack.startStudying")}
+                  </Link>
+                  <Link href={`/pack/${lastSaved.packId}`}
+                    className="btn-ghost inline-flex min-h-11 items-center px-5 py-2.5 text-sm">
+                    {t("upload.savedRowOpen")}
+                  </Link>
+                </div>
+              </div>
+            )}
             <div className="mb-8">
               <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("upload.heading")}</h1>
               <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>

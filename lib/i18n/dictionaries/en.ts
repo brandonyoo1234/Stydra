@@ -661,6 +661,10 @@ const en = {
       one: "That’s {count} character too many. Trim it, or split it into a couple of smaller packs — you’ll get sharper cards either way.",
       other: "That’s {count} characters too many. Trim it, or split it into a couple of smaller packs — you’ll get sharper cards either way.",
     },
+    // upload-last-saved-pack — the row above the empty form after a reload or
+    // Back, naming the pack this tab just saved. Start studying is pack.startStudying.
+    savedRow: "“{title}” is saved in your library.",
+    savedRowOpen: "Open pack",
   },
   home: {
     goodMorning: "Good morning",

@@ -477,6 +477,9 @@ const pt: Dictionary = {
       one: "É {count} caractere a mais. Corte um pouco ou divida em dois pacotes menores — as cartas ficam mais precisas assim.",
       other: "São {count} caracteres a mais. Corte um pouco ou divida em dois pacotes menores — as cartas ficam mais precisas assim.",
     },
+    // upload-last-saved-pack
+    savedRow: "“{title}” está salvo na sua biblioteca.",
+    savedRowOpen: "Abrir pacote",
   },
   home: {
     goodMorning: "Bom dia",

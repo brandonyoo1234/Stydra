@@ -477,6 +477,9 @@ const es: Dictionary = {
       one: "Es {count} carácter de más. Recórtalo o divídelo en dos packs más pequeños — así las tarjetas saldrán más precisas.",
       other: "Son {count} caracteres de más. Recórtalo o divídelo en dos packs más pequeños — así las tarjetas saldrán más precisas.",
     },
+    // upload-last-saved-pack
+    savedRow: "«{title}» está guardado en tu biblioteca.",
+    savedRowOpen: "Abrir pack",
   },
   home: {
     goodMorning: "Buenos días",

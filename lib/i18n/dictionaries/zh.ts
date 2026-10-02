@@ -460,6 +460,9 @@ const zh: Dictionary = {
     minChars: "最少 {min} 个字符",
     needMore: { other: "再输入 {count} 个字符——材料越多，卡片越好。" },
     tooLong: { other: "超出了 {count} 个字符。删减一些，或拆成两个小学习包——这样卡片也会更精准。" },
+    // upload-last-saved-pack
+    savedRow: "“{title}”已保存在你的库中。",
+    savedRowOpen: "打开学习包",
   },
   home: {
     goodMorning: "早上好",

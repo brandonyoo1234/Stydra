@@ -477,6 +477,9 @@ const fr: Dictionary = {
       one: "C’est {count} caractère de trop. Réduisez le texte ou divisez-le en deux packs plus petits — les cartes seront plus précises de toute façon.",
       other: "C’est {count} caractères de trop. Réduisez le texte ou divisez-le en deux packs plus petits — les cartes seront plus précises de toute façon.",
     },
+    // upload-last-saved-pack
+    savedRow: "« {title} » est enregistré dans votre bibliothèque.",
+    savedRowOpen: "Ouvrir le pack",
   },
   home: {
     goodMorning: "Bonjour",

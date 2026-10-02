@@ -477,6 +477,9 @@ const de: Dictionary = {
       one: "Das ist {count} Zeichen zu viel. Kürze den Text oder teile ihn in zwei kleinere Pakete auf — so werden die Karten ohnehin präziser.",
       other: "Das sind {count} Zeichen zu viel. Kürze den Text oder teile ihn in zwei kleinere Pakete auf — so werden die Karten ohnehin präziser.",
     },
+    // upload-last-saved-pack
+    savedRow: "„{title}“ ist in deiner Bibliothek gespeichert.",
+    savedRowOpen: "Paket öffnen",
   },
   home: {
     goodMorning: "Guten Morgen",

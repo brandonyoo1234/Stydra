@@ -157,6 +157,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // cards, so scoped: unscoped, the next account to open /upload on the school
   // computer is offered somebody else's pack to save as its own.
   "stydra-unsaved-pack": "PER_USER",
+  // The pack /upload saved a moment ago — its id and title — kept for the tab
+  // so a reload or Back names it above the empty form instead of reading as
+  // "it is gone" (lib/last-saved-pack.ts). One student's own pack title, so
+  // scoped: unscoped, a second account on that tab of the school computer is
+  // told somebody else's pack is saved in its library, by its title.
+  "stydra-last-saved-pack": "PER_USER",
   // The VAPID public key this browser's push subscription was created against.
   // One student's own state and scoped for the sharpest form of the
   // shared-computer reason: a subscription belongs to the browser, but the

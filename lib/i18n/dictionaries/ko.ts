@@ -495,6 +495,9 @@ const ko: Dictionary = {
     tooLong: {
       other: "{count}자 초과했습니다. 줄이거나 두어 개의 작은 팩으로 나눠 보세요 — 어느 쪽이든 카드가 더 또렷해집니다.",
     },
+    // upload-last-saved-pack
+    savedRow: "“{title}” 팩은 라이브러리에 저장되어 있어요.",
+    savedRowOpen: "팩 열기",
   },
   home: {
     goodMorning: "좋은 아침이에요",

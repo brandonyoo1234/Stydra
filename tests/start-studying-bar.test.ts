@@ -174,6 +174,11 @@ test("/upload puts the bar after the last card, only once the pack is saved", ()
     "the Start studying bar is not the last thing on the page, or shows before the save",
   );
   assert.match(PAGE, /<Link ref=\{startStudying\} href=\{`\/pack\/\$\{packId\}\?study=1`\}/, "the bar cannot see the ready banner's own button");
-  // One bottom copy, not the old static row as well.
-  assert.equal(PAGE.match(/\?study=1`\}/g)?.length, 2);
+  // One bottom copy, not the old static row as well: the ready banner's button
+  // and the bar are the two for the pack on screen.
+  assert.equal(PAGE.match(/href=\{`\/pack\/\$\{packId\}\?study=1`\}/g)?.length, 2);
+  // The third is the saved-pack row over the EMPTY form after a reload or Back
+  // (tests/last-saved-pack.test.ts) — never on screen with the other two.
+  assert.equal(PAGE.match(/\?study=1`\}/g)?.length, 3);
+  assert.match(PAGE, /href=\{`\/pack\/\$\{lastSaved\.packId\}\?study=1`\}/);
 });

@@ -461,6 +461,9 @@ const ja: Dictionary = {
     minChars: "最低 {min} 文字",
     needMore: { other: "あと{count}文字入力してください——教材が多いほどカードの質が上がります。" },
     tooLong: { other: "{count}文字オーバーしています。削るか、小さなパック2つに分けてください——そのほうがカードも的確になります。" },
+    // upload-last-saved-pack
+    savedRow: "「{title}」はライブラリに保存されています。",
+    savedRowOpen: "パックを開く",
   },
   home: {
     goodMorning: "おはようございます",

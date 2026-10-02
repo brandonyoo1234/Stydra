@@ -1,0 +1,328 @@
+/**
+ * A pack just built stays reachable on /upload after a reload or Back.
+ *
+ * Once a pack was saved, /upload held nothing about it: the device copy is
+ * cleared when the id comes back, and arrival restores only a pack that is not
+ * saved. A pull-to-refresh on the finished pack, a webview reload, or Back out
+ * of the first study session opened the screen on an empty notes box with
+ * Generate greyed out — which reads as "your pack is gone" to somebody who made
+ * their first one a minute ago. lib/last-saved-pack.ts keeps a marker in the
+ * tab (id, title, account, time), and the screen draws one row from it.
+ *
+ * Pinned here: the marker comes back for the account that saved the pack and
+ * for nobody else (it is kept under that account's own key); after half an hour it is not offered; clearing removes it;
+ * a store that throws, keeps nothing or holds something else degrades to no
+ * row; the row is never drawn beside a pack on screen, arriving, or held
+ * unsaved; and a pack deleted or renamed on its own page is not misdescribed.
+ *
+ * And the page is held to it by source, because this suite has no DOM: every
+ * place a save lands writes the marker, a new run clears it, the row sits in
+ * the empty-form view with a working Start studying link, and its dismiss
+ * removes the marker as well as the row.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  writeLastSavedPack, readLastSavedPack, clearLastSavedPack, lastSavedRowOnArrival, lastSavedAfterLookup,
+  LAST_SAVED_PACK_KEY, LAST_SAVED_PACK_MAX_AGE_MS, type LastSavedPack,
+} from "../lib/last-saved-pack";
+import { scopedKey } from "../lib/user-scope";
+import { LOCALES } from "../lib/i18n/config";
+import { withoutComments } from "./strip-comments";
+
+const ROOT = join(import.meta.dirname, "..");
+
+function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() { return m.size; },
+    key: (i: number) => [...m.keys()][i] ?? null,
+    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+    setItem: (k: string, v: string) => { m.set(k, String(v)); },
+    removeItem: (k: string) => { m.delete(k); },
+    clear: () => m.clear(),
+  };
+}
+
+const ALICE = "0b6f1d0e-1111-4c2a-9a55-aaaaaaaaaaaa";
+const BOB = "7c2e9f3a-2222-4d1b-8b66-bbbbbbbbbbbb";
+const NOW = Date.UTC(2026, 9, 2, 12, 0, 0);
+const KEY_ALICE = scopedKey(LAST_SAVED_PACK_KEY, ALICE)!;
+
+// ── The marker ───────────────────────────────────────────────────────────────
+
+test("a saved pack's marker comes back for the account that saved it", () => {
+  const storage = memoryStorage();
+  assert.equal(writeLastSavedPack(ALICE, 412, "Enzymes, week 3", { storage, now: NOW }), true);
+  assert.deepEqual(
+    readLastSavedPack(ALICE, { storage, now: NOW + 60_000 }),
+    { uid: ALICE, packId: 412, title: "Enzymes, week 3", at: NOW },
+  );
+  // Reading it does not spend it: a second reload finds the row again.
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW + 120_000 })?.packId, 412);
+});
+
+test("another account on the same tab reads nothing", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes, week 3", { storage, now: NOW });
+  assert.equal(readLastSavedPack(BOB, { storage, now: NOW + 1000 }), null);
+  // Kept under the account's own key, like every other piece of one student's
+  // state, and under nothing a second account would read.
+  assert.notEqual(storage.getItem(KEY_ALICE), null);
+  assert.equal(storage.length, 1);
+  assert.equal(storage.getItem(LAST_SAVED_PACK_KEY), null);
+  // Each account has its own last pack; neither write disturbs the other.
+  writeLastSavedPack(BOB, 77, "Mitosis", { storage, now: NOW + 2000 });
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW + 3000 })?.packId, 412);
+  assert.equal(readLastSavedPack(BOB, { storage, now: NOW + 3000 })?.packId, 77);
+  clearLastSavedPack(BOB, { storage });
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW + 3000 })?.packId, 412);
+});
+
+test("a marker that names somebody else is removed unread, wherever it was found", () => {
+  const storage = memoryStorage();
+  storage.setItem(KEY_ALICE, JSON.stringify({ uid: BOB, packId: 77, title: "Mitosis", at: NOW }));
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW }), null);
+  assert.equal(storage.length, 0);
+});
+
+test("no account reads nothing and writes nothing", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW });
+  assert.equal(readLastSavedPack(null, { storage, now: NOW }), null);
+  assert.equal(readLastSavedPack(undefined, { storage, now: NOW }), null);
+  // The session had not resolved: Alice's marker is not thrown away on that.
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW })?.packId, 412);
+  const empty = memoryStorage();
+  assert.equal(writeLastSavedPack(null, 412, "Enzymes", { storage: empty, now: NOW }), false);
+  assert.equal(empty.length, 0);
+});
+
+test("after half an hour the marker is not offered, and is removed", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW });
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW + LAST_SAVED_PACK_MAX_AGE_MS })?.packId, 412);
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW + LAST_SAVED_PACK_MAX_AGE_MS + 1 }), null);
+  assert.equal(storage.getItem(KEY_ALICE), null);
+  assert.equal(LAST_SAVED_PACK_MAX_AGE_MS, 30 * 60 * 1000);
+});
+
+test("a marker from a clock that has since gone backwards is not offered", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW });
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW - 5000 }), null);
+});
+
+test("clearing removes it", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW });
+  clearLastSavedPack(ALICE, { storage });
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW }), null);
+  assert.equal(storage.length, 0);
+  // No account, nothing to clear — and nothing thrown.
+  writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW });
+  clearLastSavedPack(null, { storage });
+  assert.equal(storage.length, 1);
+});
+
+test("a later save replaces the earlier marker: there is one last pack per tab", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW });
+  writeLastSavedPack(ALICE, 413, "Mitosis", { storage, now: NOW + 1000 });
+  assert.deepEqual(readLastSavedPack(ALICE, { storage, now: NOW + 2000 }), { uid: ALICE, packId: 413, title: "Mitosis", at: NOW + 1000 });
+});
+
+test("only a real row id is remembered", () => {
+  const storage = memoryStorage();
+  for (const id of [0, -1, 1.5, Number.NaN, null, undefined]) {
+    assert.equal(writeLastSavedPack(ALICE, id as number, "Enzymes", { storage, now: NOW }), false, String(id));
+  }
+  assert.equal(storage.length, 0);
+});
+
+test("what is under the key but is not a marker reads as nothing and is removed", () => {
+  const bad = [
+    "not json", "null", "[]", "42", "\"a string\"",
+    JSON.stringify({ uid: ALICE, packId: "412", title: "x", at: NOW }),
+    JSON.stringify({ uid: ALICE, packId: 412, title: "x", at: "now" }),
+    JSON.stringify({ uid: ALICE, packId: -3, title: "x", at: NOW }),
+    JSON.stringify({ packId: 412, title: "x", at: NOW }),
+  ];
+  for (const raw of bad) {
+    const storage = memoryStorage();
+    storage.setItem(KEY_ALICE, raw);
+    assert.equal(readLastSavedPack(ALICE, { storage, now: NOW }), null, raw);
+    assert.equal(storage.getItem(KEY_ALICE), null, raw);
+  }
+  // A title that is not a string is an untitled pack, not a reason to hide a saved one.
+  const storage = memoryStorage();
+  storage.setItem(KEY_ALICE, JSON.stringify({ uid: ALICE, packId: 412, title: { a: 1 }, at: NOW }));
+  assert.deepEqual(readLastSavedPack(ALICE, { storage, now: NOW }), { uid: ALICE, packId: 412, title: "", at: NOW });
+});
+
+test("a store that throws degrades to no row, and never throws at the caller", () => {
+  const boom = () => { throw new Error("SecurityError"); };
+  const storage = { getItem: boom, setItem: boom, removeItem: boom };
+  assert.equal(writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW }), false);
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW }), null);
+  assert.doesNotThrow(() => clearLastSavedPack(ALICE, { storage }));
+});
+
+test("a store that takes the write and keeps nothing answers false", () => {
+  const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  assert.equal(writeLastSavedPack(ALICE, 412, "Enzymes", { storage, now: NOW }), false);
+});
+
+test("no store at all — a server render, a blocked context — is no row", () => {
+  assert.equal(writeLastSavedPack(ALICE, 412, "Enzymes", { storage: null, now: NOW }), false);
+  assert.equal(readLastSavedPack(ALICE, { storage: null, now: NOW }), null);
+  assert.doesNotThrow(() => clearLastSavedPack(ALICE, { storage: null }));
+  // And with nothing handed in, off a browser: there is no sessionStorage here.
+  const had = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  try {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get() { throw new Error("blocked"); } });
+    assert.equal(writeLastSavedPack(ALICE, 412, "Enzymes"), false);
+    assert.equal(readLastSavedPack(ALICE), null);
+    assert.doesNotThrow(() => clearLastSavedPack(ALICE));
+  } finally {
+    if (had) Object.defineProperty(globalThis, "sessionStorage", had);
+    else delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
+});
+
+test("left to itself it uses the tab's sessionStorage, not localStorage", () => {
+  const tab = memoryStorage();
+  const device = memoryStorage();
+  const hadS = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  const hadL = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  try {
+    Object.defineProperty(globalThis, "sessionStorage", { value: tab, configurable: true, writable: true });
+    Object.defineProperty(globalThis, "localStorage", { value: device, configurable: true, writable: true });
+    assert.equal(writeLastSavedPack(ALICE, 412, "Enzymes"), true);
+    assert.notEqual(tab.getItem(KEY_ALICE), null);
+    assert.equal(device.length, 0);
+    assert.equal(readLastSavedPack(ALICE)?.packId, 412);
+    clearLastSavedPack(ALICE);
+    assert.equal(tab.length, 0);
+  } finally {
+    for (const [name, had] of [["sessionStorage", hadS], ["localStorage", hadL]] as const) {
+      if (had) Object.defineProperty(globalThis, name, had);
+      else delete (globalThis as Record<string, unknown>)[name];
+    }
+  }
+});
+
+test("a very long title is bounded, so the marker stays a marker", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "x".repeat(5000), { storage, now: NOW });
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW })?.title.length, 200);
+});
+
+// ── When the row is drawn ────────────────────────────────────────────────────
+
+const MARKER: LastSavedPack = { uid: ALICE, packId: 412, title: "Enzymes, week 3", at: NOW };
+
+test("the row is for an empty form: never beside a pack on screen, arriving, or held unsaved", () => {
+  const empty = { marker: MARKER, unsavedHeld: false, onScreen: false, streaming: false };
+  assert.equal(lastSavedRowOnArrival(empty), MARKER);
+  assert.equal(lastSavedRowOnArrival({ ...empty, unsavedHeld: true }), null);
+  assert.equal(lastSavedRowOnArrival({ ...empty, onScreen: true }), null);
+  assert.equal(lastSavedRowOnArrival({ ...empty, streaming: true }), null);
+  assert.equal(lastSavedRowOnArrival({ ...empty, marker: null }), null);
+});
+
+test("a pack deleted on its own page is not called saved; a failed read changes nothing", () => {
+  assert.equal(lastSavedAfterLookup(MARKER, null), null);
+  assert.equal(lastSavedAfterLookup(MARKER, undefined), MARKER);
+  assert.equal(lastSavedAfterLookup(MARKER, { id: 412, title: "Enzymes, week 3" }), MARKER);
+});
+
+test("a pack renamed on its own page is shown under the name it has now", () => {
+  assert.deepEqual(lastSavedAfterLookup(MARKER, { id: 412, title: "Enzymes (final)" }), { ...MARKER, title: "Enzymes (final)" });
+  // A row with no usable title keeps the one the device has.
+  assert.equal(lastSavedAfterLookup(MARKER, { id: 412, title: "  " }), MARKER);
+  assert.equal(lastSavedAfterLookup(MARKER, { id: 412 }), MARKER);
+});
+
+// ── The page, by source ──────────────────────────────────────────────────────
+
+const page = withoutComments(readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8"));
+const flat = page.replace(/\s+/g, " ");
+
+test("every place a save lands writes the marker", () => {
+  // The first save: the insert's own id, under the title the row was sent with.
+  assert.match(flat, /setPackId\(savedData\.id\); clearUnsavedPack\(uid\); writeLastSavedPack\(uid, savedData\.id, pack\.title\);/);
+  // Save again — a row written now or one found in the library (`once.adopted`).
+  assert.match(flat, /\} else \{ clearUnsavedPack\(uid\); setPackId\(once\.id\); writeLastSavedPack\(uid, once\.id, row\.title\);/);
+  // Arrival, when the insert a held copy was waiting on turns out to have landed.
+  assert.match(flat, /clearUnsavedPack\(uid\); writeLastSavedPack\(uid, arriving\.savedAs, shownTitle\); trackFirstPack\(uid\); setPackId\(arriving\.savedAs\);/);
+  assert.equal(page.match(/writeLastSavedPack\(/g)?.length, 3);
+});
+
+test("the first save writes it only for a run the screen is still on", () => {
+  // An abandoned run's pack is not this screen's any more; a newer run cleared
+  // the marker when it started and must not have it put back by the older one.
+  const at = flat.indexOf("writeLastSavedPack(uid, savedData.id, pack.title)");
+  const guard = flat.lastIndexOf("if (!abandoned()) {", at);
+  assert.ok(guard > 0 && at - guard < 120, "the write sits directly inside `if (!abandoned())`");
+});
+
+test("a new run clears the marker and the row before it starts streaming", () => {
+  assert.match(flat, /const abandoned = \(\) => run !== runSeq\.current;.{0,120} clearLastSavedPack\(uid\); setLastSaved\(null\); .{0,200}setStreaming\(true\);/);
+});
+
+test("arrival reads the marker for this account and offers it only over an empty form", () => {
+  assert.match(flat, /lastSavedRowOnArrival\(\{ marker: readLastSavedPack\(uid\), unsavedHeld: lost !== null, streaming: arrived\.streaming, onScreen: /);
+  assert.match(flat, /if \(justSaved !== null\) \{ setLastSaved\(justSaved\);/);
+  // Nothing else puts a row on screen: not a save, not New pack.
+  assert.equal(page.match(/setLastSaved\(/g)?.length, 4);
+});
+
+test("the library is asked for that row by id and owner, and only its id and title", () => {
+  assert.match(flat, /\.from\("packs"\)\.select\("id, title"\)\.eq\("id", justSaved\.packId\)\.eq\("user_id", uid\)\.maybeSingle\(\)/);
+  assert.match(flat, /lastSavedAfterLookup\(justSaved, error \? undefined : data\)/);
+});
+
+test("the row is drawn in the empty-form view, with Start studying, Open pack and a dismiss", () => {
+  const form = flat.indexOf("{!hasContent && !streaming && ( <>");
+  const row = flat.indexOf("{lastSaved && (");
+  const heading = flat.indexOf('{t("upload.heading")}');
+  assert.ok(form > 0 && row > form && row < heading, "inside the form view, above its heading");
+  const jsx = flat.slice(row, heading);
+  assert.match(jsx, /t\("upload\.savedRow", \{ title: lastSaved\.title \|\| t\("upload\.untitledPack"\) \}\)/);
+  assert.match(jsx, /href=\{`\/pack\/\$\{lastSaved\.packId\}\?study=1`\}[^>]*> \{t\("pack\.startStudying"\)\}/);
+  assert.match(jsx, /href=\{`\/pack\/\$\{lastSaved\.packId\}`\}[^>]*> \{t\("upload\.savedRowOpen"\)\}/);
+  assert.match(jsx, /aria-label=\{t\("common\.dismiss"\)\} onClick=\{\(\) => \{ clearLastSavedPack\(lastSaved\.uid\); setLastSaved\(null\); \}\}/);
+});
+
+test("the row is brought to the top of the screen when it is drawn, once", () => {
+  // A reload or Back restores the scroll the pack was read at; at 320x568 that
+  // left the row above the top edge and the empty notes box on screen.
+  assert.match(flat, /<div data-last-saved-pack ref=\{showFromTop\}/);
+  assert.match(flat, /function showFromTop\(row: HTMLElement \| null\): void \{ if \(row\) window\.scrollTo\(0, 0\); \}/);
+  // Declared outside the component, so it runs on mount and not on every render.
+  assert.ok(flat.indexOf("function showFromTop(") < flat.indexOf("function UploadForm("));
+});
+
+test("every control in the row is 44px tall", () => {
+  const row = flat.indexOf("{lastSaved && (");
+  const jsx = flat.slice(row, flat.indexOf('{t("upload.heading")}'));
+  // Each control, from its opening tag to its closing one (an arrow function in
+  // onClick has a `>` of its own, so the tag cannot be cut at the first one).
+  const controls = jsx.match(/<(Link|button)\b.*?<\/\1>/g) ?? [];
+  assert.equal(controls.length, 3);
+  for (const c of controls) assert.match(c, /className="[^"]*(?<![\w-])(?:min-h-11|h-11)(?![\w-])[^"]*"/, c);
+});
+
+test("the row's words exist in every locale and carry the title", async () => {
+  for (const locale of LOCALES) {
+    const mod = await import(`../lib/i18n/dictionaries/${locale}.ts`);
+    const upload = (mod.default ?? mod[locale]).upload as Record<string, unknown>;
+    assert.equal(typeof upload.savedRow, "string", locale);
+    assert.match(upload.savedRow as string, /\{title\}/, locale);
+    assert.ok((upload.savedRowOpen as string)?.length > 0, locale);
+  }
+});
