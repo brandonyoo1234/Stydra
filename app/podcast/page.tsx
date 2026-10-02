@@ -15,7 +15,7 @@ import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline"
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
 import { useSingleFlight } from "@/lib/single-flight";
-import { speak as speakText, stopSpeaking, loadVoices, canResume, speechPrecheck, type SpeakOutcome } from "@/lib/speech";
+import { speak as speakText, stopSpeaking, loadVoices, watchVoices, canResume, speechPrecheck, type SpeakOutcome } from "@/lib/speech";
 import { speechLang } from "@/lib/i18n";
 import { readProfile } from "@/lib/profile";
 import { isSessionOutage } from "@/lib/supabase-errors";
@@ -227,12 +227,24 @@ export default function PodcastPage() {
   // Ask the device what it can say — which also warms the voice list, so the
   // first play picks the good voice — and stop any narration when leaving the
   // page. The answer is kept this time: see `device`.
+  //
+  // And it is kept up to date. The first list is not the last one: Chrome and
+  // Edge add their network voices after the installed ones, which is where
+  // most of this app's languages come from on a desktop, and a language pack
+  // can be installed with the tab open. The rows are disabled from `device`,
+  // and the only other place that asks again is behind those rows — so a
+  // verdict taken once here locked a Max subscriber out of a recap their
+  // browser could read by then, and went on telling a student on the wall not
+  // to buy, until a reload. Every `voiceschanged` replaces the answer.
   useEffect(() => {
     let alive = true;
     loadVoices().then((voices) => {
       if (alive) setDevice({ engine: hasSpeechEngine(), voices });
     });
-    return () => { alive = false; stopSpeaking(); };
+    const unwatch = watchVoices((voices) => {
+      if (alive) setDevice({ engine: hasSpeechEngine(), voices });
+    });
+    return () => { alive = false; unwatch(); stopSpeaking(); };
   }, []);
 
   useEffect(() => {

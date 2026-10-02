@@ -145,6 +145,32 @@ export function loadVoices(): Promise<SpeechSynthesisVoice[]> {
 }
 
 /**
+ * Be told every time the device's voice list changes, until the returned
+ * function is called.
+ *
+ * `loadVoices` answers once, and a voice list is not said once. Chrome hands
+ * over the voices installed on the machine and then, when they arrive from the
+ * network, its Google ones — which are where its Korean, Japanese, Hindi and
+ * Chinese come from; Edge does the same with its online voices; and a student
+ * can install a language pack with the tab open. A screen that decided from
+ * the first answer what the device cannot say went on saying it after the
+ * voice had arrived, and only a reload asked again.
+ *
+ * The list is read from the engine at each event rather than carried in it:
+ * `voiceschanged` is a bare Event. No engine, or one that is not an
+ * EventTarget (older Safari), is nothing to listen to — the caller keeps the
+ * answer it has.
+ */
+export function watchVoices(onChange: (voices: SpeechSynthesisVoice[]) => void): () => void {
+  if (typeof window === "undefined" || !window.speechSynthesis) return () => {};
+  const synth = window.speechSynthesis;
+  if (typeof synth.addEventListener !== "function") return () => {};
+  const handler = () => onChange(synth.getVoices());
+  synth.addEventListener("voiceschanged", handler);
+  return () => synth.removeEventListener("voiceschanged", handler);
+}
+
+/**
  * Sentence terminators in every script Stydra supports: Latin `.!?`, the CJK
  * fullwidth forms, the Devanagari danda, and the ellipsis. The Latin-only set
  * this used to carry never matched a Japanese or Chinese script, so the whole

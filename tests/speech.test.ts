@@ -8,7 +8,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickBestVoice, splitForSpeech, speechPrecheck } from "../lib/speech";
+import { pickBestVoice, splitForSpeech, speechPrecheck, watchVoices } from "../lib/speech";
 
 /** A voice-shaped object. The real type is a DOM interface we can't construct. */
 function voice(name: string, lang: string, localService = true): SpeechSynthesisVoice {
@@ -150,4 +150,74 @@ test("the pre-check passes exactly the devices speak() would find a voice on", (
   for (const lang of ["en-US", "ja-JP", "pt-BR", "si-LK", "ko-KR"]) {
     assert.equal(speechPrecheck(true, VOICES, lang) === null, pickBestVoice(VOICES, lang) !== null, lang);
   }
+});
+
+/* ------------------------------------------- the list is not said just once */
+
+/**
+ * A speech engine with a voice list that can change, standing in for
+ * `window.speechSynthesis` for the length of `run`.
+ */
+function withEngine(
+  initial: SpeechSynthesisVoice[],
+  run: (engine: { set(v: SpeechSynthesisVoice[]): void; change(): void; listeners(): number }) => void,
+  { eventTarget = true } = {},
+) {
+  let list = initial;
+  const target = new EventTarget();
+  let listening = 0;
+  const synth: Record<string, unknown> = { getVoices: () => list };
+  if (eventTarget) {
+    synth.addEventListener = (type: string, h: EventListener) => { listening++; target.addEventListener(type, h); };
+    synth.removeEventListener = (type: string, h: EventListener) => { listening--; target.removeEventListener(type, h); };
+  }
+  const g = globalThis as { window?: unknown };
+  const had = "window" in g, before = g.window;
+  g.window = { speechSynthesis: synth };
+  try {
+    run({
+      set: (v) => { list = v; },
+      change: () => { target.dispatchEvent(new Event("voiceschanged")); },
+      listeners: () => listening,
+    });
+  } finally {
+    if (had) g.window = before; else delete g.window;
+  }
+}
+
+test("a voice that arrives after the first list is heard about, every time the list changes", () => {
+  const en = voice("Samantha", "en-US"), si = voice("Microsoft Thilini Online (Natural)", "si-LK", false);
+  withEngine([en], (engine) => {
+    const seen: SpeechSynthesisVoice[][] = [];
+    const unwatch = watchVoices((v) => seen.push(v));
+    assert.equal(seen.length, 0, "nothing is reported until something changes");
+    assert.equal(speechPrecheck(true, [en], "si-LK"), "no-voice");
+
+    // The network voices land. The list is read from the engine at the event.
+    engine.set([en, si]);
+    engine.change();
+    assert.deepEqual(seen, [[en, si]]);
+    assert.equal(speechPrecheck(true, seen[0], "si-LK"), null, "the verdict taken at mount is no longer true");
+
+    // Not a one-shot, which is what loadVoices is: a second change is heard too.
+    engine.set([en]);
+    engine.change();
+    assert.deepEqual(seen, [[en, si], [en]]);
+
+    // And it stops when asked to, leaving no listener on the engine.
+    unwatch();
+    assert.equal(engine.listeners(), 0);
+    engine.set([en, si]);
+    engine.change();
+    assert.equal(seen.length, 2);
+  });
+});
+
+test("with no engine to listen to, watching is a no-op that can still be undone", () => {
+  // No window at all: the server render.
+  assert.doesNotThrow(() => watchVoices(() => assert.fail("nothing can have changed"))());
+  // An engine that is not an EventTarget, as speechSynthesis was on older Safari.
+  withEngine([voice("Samantha", "en-US")], () => {
+    assert.doesNotThrow(() => watchVoices(() => assert.fail("nothing can have changed"))());
+  }, { eventTarget: false });
 });

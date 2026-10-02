@@ -364,6 +364,20 @@ test("a device that cannot read the recap aloud is found out before the request 
   assert.match(PAGE, /\{voiceNote && !spent && \(/);
 });
 
+test("the device's answer is replaced whenever its voice list changes, not kept from the first one", () => {
+  // The rows are disabled from `device`, and runGenerateScript — the only
+  // other place that asks — is behind those rows. So the mount effect is the
+  // one place a voice that arrives late can be heard about.
+  const at = PAGE.indexOf("loadVoices().then(");
+  assert.notEqual(at, -1);
+  const effect = block(PAGE, PAGE.indexOf("{", PAGE.lastIndexOf("useEffect(", at)));
+  assert.match(effect, /const unwatch = watchVoices\(\(voices\) => \{\s*if \(alive\) setDevice\(\{ engine: hasSpeechEngine\(\), voices \}\);\s*\}\);/);
+  // Taken off again on the way out, with the flag that stops a late answer.
+  assert.match(effect, /return \(\) => \{ alive = false; unwatch\(\); stopSpeaking\(\); \};/);
+  // And what closes the rows is still drawn from that state alone.
+  assert.match(PAGE, /const closed = spent \|\| voiceBlock !== null;/);
+});
+
 test("the wall says it before Max is bought, and is the wall it was when there is nothing to say", () => {
   const at = PAGE.indexOf("<UpgradeWall");
   assert.notEqual(at, -1);
