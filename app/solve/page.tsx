@@ -22,7 +22,7 @@ import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { fileDataUrl, redrawDataUrl } from "@/lib/photo-downscale";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
-import { liftsSolveWall, solveWall, solveWallOnArrival } from "@/lib/solve-wall";
+import { liftsSolveWall, solveWall, solveWallOnArrival, solveWallSentence } from "@/lib/solve-wall";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
@@ -332,12 +332,11 @@ export default function SolvePage() {
   // The server's sentence when it has sent one. Otherwise the same key with
   // the same vars the route would have sent (lib/rate-limit.ts), so the wall
   // reads the same whether a request raised it or the count did.
+  const said = wall && usage ? solveWallSentence(wall.kind, usage.quota) : null;
   const wallText = error && upsell
     ? error
-    : wall && usage
-      ? wall.kind === "free"
-        ? t("errors.quotaSolveFree", { quota: usage.quota, pro: PLAN_SOLVE_QUOTA.pro })
-        : t("errors.quotaSolvePlan", { quota: usage.quota })
+    : said
+      ? t(said.key, said.vars)
       : null;
 
   // The Pro wall's button goes to the billing portal, and the 403 path reads

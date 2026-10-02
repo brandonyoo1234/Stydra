@@ -13,7 +13,7 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 
-import { solveWall, solveWallOnArrival } from "../lib/solve-wall";
+import { solveWall, solveWallOnArrival, solveWallSentence } from "../lib/solve-wall";
 import { PLAN_SOLVE_QUOTA } from "../lib/plan";
 import { LOCALES, loadDictionary, translate } from "../lib/i18n";
 import { src } from "./source-scan";
@@ -117,22 +117,66 @@ test("the wall is one box however it was raised, so it is never drawn twice and 
   assert.match(PAGE, /\{error && !upsell && \(/);
 });
 
-test("the arrival wall says what the 403 says: the same keys with the vars the route sends", () => {
+test("the arrival wall says what the 403 says: each kind gets its own key with the vars the route sends", () => {
   // lib/rate-limit.ts sends { quota, pro: PLAN_SOLVE_QUOTA.pro } on the free
   // refusal and { quota } on the Pro one.
-  assert.match(PAGE, /t\("errors\.quotaSolveFree", \{ quota: usage\.quota, pro: PLAN_SOLVE_QUOTA\.pro \}\)/);
-  assert.match(PAGE, /t\("errors\.quotaSolvePlan", \{ quota: usage\.quota \}\)/);
-  // The server's own sentence wins when there is one.
-  assert.match(PAGE, /const wallText = error && upsell\s*\? error\s*:/);
+  assert.deepEqual(
+    solveWallSentence("free", PLAN_SOLVE_QUOTA.free),
+    { key: "errors.quotaSolveFree", vars: { quota: PLAN_SOLVE_QUOTA.free, pro: PLAN_SOLVE_QUOTA.pro } },
+    "a free student is not told the free sentence",
+  );
+  assert.deepEqual(
+    solveWallSentence("plan", PLAN_SOLVE_QUOTA.pro),
+    { key: "errors.quotaSolvePlan", vars: { quota: PLAN_SOLVE_QUOTA.pro } },
+    "a Pro student is not told the Pro sentence",
+  );
+
+  // The page says that sentence, for the kind of the wall it drew, and has no
+  // second way to choose one.
+  assert.match(PAGE, /const said = wall && usage \? solveWallSentence\(wall\.kind, usage\.quota\) : null;/);
+  assert.match(PAGE, /const wallText = error && upsell\s*\? error\s*: said\s*\? t\(said\.key, said\.vars\)\s*: null;/);
+  assert.doesNotMatch(PAGE, /errors\.quotaSolve(Free|Plan)/, "the page picks a quota sentence of its own");
+
   for (const locale of LOCALES) {
-    const free = translate(locale, "errors.quotaSolveFree", { quota: PLAN_SOLVE_QUOTA.free, pro: PLAN_SOLVE_QUOTA.pro });
-    const paid = translate(locale, "errors.quotaSolvePlan", { quota: PLAN_SOLVE_QUOTA.pro });
+    const f = solveWallSentence("free", PLAN_SOLVE_QUOTA.free);
+    const p = solveWallSentence("plan", PLAN_SOLVE_QUOTA.pro);
+    const free = translate(locale, f.key, f.vars);
+    const paid = translate(locale, p.key, p.vars);
     for (const s of [free, paid]) {
-      assert.doesNotMatch(s, /[{}]/, `${locale}: a placeholder the page does not fill: ${s}`);
+      assert.doesNotMatch(s, /[{}]/, `${locale}: a placeholder the wall does not fill: ${s}`);
       assert.notEqual(s.startsWith("errors."), true, `${locale}: the key did not resolve`);
     }
+    assert.notEqual(free, paid, `${locale}: both walls read the same`);
     assert.ok(free.includes(String(PLAN_SOLVE_QUOTA.pro)), `${locale}: the free wall does not say what Pro gives`);
+    assert.ok(free.includes(String(PLAN_SOLVE_QUOTA.free)), `${locale}: the free wall does not say the free ceiling`);
   }
+});
+
+test("an allowance read that was overtaken does not land: each of the three asks counts, and the two that wait check", () => {
+  // The mount's read: numbered before it is sent, and dropped on return if a
+  // later one (Analyze, or the plan changing) was asked meanwhile. Without the
+  // check a slow first read puts "5/5" and its wall back over a purchase.
+  const mount = PAGE.slice(PAGE.indexOf("const last = readSolve(uid);"), PAGE.indexOf("console.error(\"[solve] session lookup failed:\""));
+  assert.match(
+    mount,
+    /const ask = \+\+allowanceAsk\.current;\s*const \{ allowance, plan: known, error \} = await readAllowance\(/,
+    "the mount's read is not numbered before it is sent",
+  );
+  const check = mount.indexOf("if (!alive || ask !== allowanceAsk.current) return;");
+  const write = mount.indexOf("setUsage(allowance);");
+  assert.ok(check !== -1 && write > check, "the mount's read lands whether or not a later one was asked");
+  assert.equal(mount.split("setUsage(").length, 2, "the mount writes the count somewhere the check does not cover");
+
+  // Analyze's read: it writes unguarded, so it has to take the number, or the
+  // mount's read still out lands over it afterwards.
+  const analyze = PAGE.slice(PAGE.indexOf("clearSolve(userId);"), PAGE.indexOf('fetchWithDeadline("/api/solve"'));
+  const counted = analyze.indexOf("allowanceAsk.current++;");
+  const asked = analyze.indexOf('await readAllowance(supabase, userId, "solve", PLAN_SOLVE_QUOTA)');
+  assert.ok(counted !== -1 && asked > counted, "Analyze re-reads the month without overtaking the reads still out");
+
+  // Three asks, three numbers taken.
+  assert.equal(PAGE.split("readAllowance(supabase,").length - 1, 3);
+  assert.equal(PAGE.split(/\+\+allowanceAsk\.current|allowanceAsk\.current\+\+/).length - 1, 3);
 });
 
 test("a Pro wall raised by the count has the billing portal to send its button to", () => {

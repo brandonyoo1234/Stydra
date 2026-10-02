@@ -61,6 +61,30 @@ export function solveWall(screen: {
 }
 
 /**
+ * A sentence and what fills it. The first name is quoted because
+ * tests/i18n-vars.test.ts reads every braced `key` with a `vars` beside it as
+ * a sentence being named, and this is the shape of one, not one.
+ */
+export type SolveWallSentence = { "key": "errors.quotaSolveFree" | "errors.quotaSolvePlan"; vars: Record<string, number> };
+
+/**
+ * What a wall the count raised says: the key and the vars the 403 would have
+ * carried for the same account (`enforceSolveQuota` in lib/rate-limit.ts), so
+ * the box reads the same whether a request raised it or the count did. The
+ * free sentence names what Pro gives; the Pro one has only its own ceiling.
+ *
+ * Here rather than in the page so that which kind gets which sentence can be
+ * run: a free student read the Pro sentence with every test green while this
+ * was a ternary inside the component.
+ *
+ */
+export function solveWallSentence(kind: SolveWallKind, quota: number): SolveWallSentence {
+  return kind === "free"
+    ? { key: "errors.quotaSolveFree", vars: { quota, pro: PLAN_SOLVE_QUOTA.pro } }
+    : { key: "errors.quotaSolvePlan", vars: { quota } };
+}
+
+/**
  * Whether a plan read takes the wall down.
  *
  * The free wall sells Pro, so any paid plan answers it. The Pro wall sells
