@@ -551,6 +551,8 @@ const si: Dictionary = {
     tkFriendsTitle: "මිතුරන්", tkFriendsDesc: "එකට අධ්‍යයනය කරන්න, එකිනෙකා අවංකව තබා ගන්න.",
     tkLeaderboardTitle: "ප්‍රමුඛ ලැයිස්තුව", tkLeaderboardDesc: "XP අනුව ශ්‍රේණිගත මිත්‍රශීලී තරඟය.",
     tkPodcastTitle: "පොඩ්කාස්ට් සාරාංශය", tkPodcastDesc: "ඕනෑම පැකේජයක් මිනිත්තු 2ක ශ්‍රව්‍ය සාරාංශයක් ලෙස.",
+    // paid-return-signed-out: /?upgraded=1 opened where nobody is signed in.
+    paidSignedOut: "ගෙවීම ලැබුණා. සැලැස්ම ඇත්තේ එය මිලදී ගත් ගිණුමේයි — භාවිත කිරීමට එම ගිණුමට පිවිසෙන්න.",
   },
   dashboard: {
     newPack: "+ නව පැකේජය",

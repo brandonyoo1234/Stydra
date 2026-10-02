@@ -542,6 +542,8 @@ const hi: Dictionary = {
     tkFriendsTitle: "दोस्त", tkFriendsDesc: "साथ पढ़ें, एक-दूसरे को ईमानदार रखें।",
     tkLeaderboardTitle: "लीडरबोर्ड", tkLeaderboardDesc: "दोस्ताना मुकाबला, XP से क्रमबद्ध।",
     tkPodcastTitle: "पॉडकास्ट सारांश", tkPodcastDesc: "कोई भी पैक 2 मिनट के ऑडियो सारांश के रूप में।",
+    // paid-return-signed-out: /?upgraded=1 opened where nobody is signed in.
+    paidSignedOut: "भुगतान मिल गया। प्लान उसी खाते पर है जिसके लिए खरीदा गया था — इस्तेमाल करने के लिए उसी खाते से लॉग इन करें।",
   },
   dashboard: {
     newPack: "+ नया पैक",

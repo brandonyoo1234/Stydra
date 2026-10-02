@@ -545,6 +545,8 @@ const pt: Dictionary = {
     tkFriendsTitle: "Amigos", tkFriendsDesc: "Estudem juntos e mantenham-se firmes.",
     tkLeaderboardTitle: "Ranking", tkLeaderboardDesc: "Competição amigável, ordenada por XP.",
     tkPodcastTitle: "Resumo em podcast", tkPodcastDesc: "Qualquer pacote como resumo em áudio de 2 minutos.",
+    // paid-return-signed-out: /?upgraded=1 opened where nobody is signed in.
+    paidSignedOut: "Pagamento recebido. O plano está na conta para a qual foi comprado — entre nessa conta para usá-lo.",
   },
   dashboard: {
     newPack: "+ Novo pacote",

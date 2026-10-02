@@ -744,6 +744,8 @@ const en = {
     tkFriendsTitle: "Friends", tkFriendsDesc: "Study together, keep each other honest.",
     tkLeaderboardTitle: "Leaderboard", tkLeaderboardDesc: "Friendly competition, ranked by XP.",
     tkPodcastTitle: "Podcast recap", tkPodcastDesc: "Any study pack as a 2-minute audio recap.",
+    // paid-return-signed-out: /?upgraded=1 opened where nobody is signed in.
+    paidSignedOut: "Payment received. The plan is on the account it was bought for — sign in on that account to use it.",
   },
   // The /dashboard route — reached from the "My packs" link after building a
   // pack, so it's on the main path, not a side page.

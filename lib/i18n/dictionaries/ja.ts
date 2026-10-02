@@ -529,6 +529,8 @@ const ja: Dictionary = {
     tkFriendsTitle: "友達", tkFriendsDesc: "一緒に学び、互いに励まし合う。",
     tkLeaderboardTitle: "ランキング", tkLeaderboardDesc: "XP で順位付けされる友好的な競争。",
     tkPodcastTitle: "ポッドキャストまとめ", tkPodcastDesc: "どのパックも2分の音声まとめに。",
+    // paid-return-signed-out: /?upgraded=1 opened where nobody is signed in.
+    paidSignedOut: "お支払いを受け取りました。プランは購入の対象になったアカウントに付いています。そのアカウントでログインするとご利用いただけます。",
   },
   dashboard: {
     newPack: "+ 新しいパック",

@@ -528,6 +528,8 @@ const zh: Dictionary = {
     tkFriendsTitle: "好友", tkFriendsDesc: "一起学习，互相督促。",
     tkLeaderboardTitle: "排行榜", tkLeaderboardDesc: "友好竞争，按 XP 排名。",
     tkPodcastTitle: "播客回顾", tkPodcastDesc: "把任何学习包做成 2 分钟音频回顾。",
+    // paid-return-signed-out: /?upgraded=1 opened where nobody is signed in.
+    paidSignedOut: "已收到付款。方案已开通在购买时指定的账户上，请登录该账户使用。",
   },
   dashboard: {
     newPack: "+ 新建学习包",

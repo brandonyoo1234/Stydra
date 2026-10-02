@@ -34,6 +34,9 @@ import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
 import { launchPriceLabel } from "@/lib/launch-price";
 import { landingYearly } from "@/lib/landing-yearly";
+import { arrivedFromCheckout, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
+import { PAID_RETURN_HOME, paidReturnSignedOut } from "@/lib/paid-return-signed-out";
+import { signInHref } from "@/lib/safe-path";
 
 /**
  * The signed-in home is a different page that happens to share a URL. Loading
@@ -553,6 +556,31 @@ export default function Home() {
   }, [loggedIn, standalone, router]);
 
   /**
+   * Sent here by Lemon Squeezy's confirmation button, `/?upgraded=1`, in a
+   * browser where nobody turns out to be signed in — see lib/paid-return-signed-out.ts.
+   *
+   * Read once, in the initializer, because the effect below takes the
+   * parameter out of the address. On the server there is no address and the
+   * answer is false; the client's may differ, and nothing is drawn from it
+   * until the session check has answered, which is after hydration.
+   */
+  const [fromCheckout] = useState(() => typeof window !== "undefined" && arrivedFromCheckout(window.location.search));
+  const paidReturn = paidReturnSignedOut(fromCheckout, loggedIn, outage);
+  // Taken out once the strip is up, so a reload is an ordinary visit. Not
+  // before: while the check is running the visitor may be the buyer, signed
+  // in, and app/signed-in-home.tsx reads this parameter when it mounts.
+  //
+  // Declared after the page view and the installed app's redirect, which both
+  // read the address as it arrived.
+  useEffect(() => {
+    if (!paidReturn) return;
+    try {
+      const once = urlWithoutUpgradedParam(window.location.href);
+      if (once) window.history.replaceState(window.history.state, "", once);
+    } catch {}
+  }, [paidReturn]);
+
+  /**
    * Is anyone signed in — and if we can't find out, say so rather than guess.
    *
    * supabase-js does not throw for a dropped connection here. `getUser()`
@@ -774,6 +802,37 @@ export default function Home() {
       <style href="standalone-signed-out-hold" precedence="default">
         {STANDALONE_SIGNED_OUT_HOLD_CSS}
       </style>
+      {/* Someone who just paid, in a browser that is not signed in to the
+          account the plan went onto (lib/paid-return-signed-out.ts).
+
+          Laid over the header rather than put in the flow. It arrives after
+          the session check, which is after first paint, and anything in the
+          flow would push the hero down under the reader's thumb — at 320x568
+          the hero's two buttons end 24px above the fold, so there is no room
+          to push into. Over the header it moves nothing: the bar is 56px, the
+          hero's own top padding is 48px more, and the one link a person who
+          paid needs from that bar is in the strip. `absolute`, not `fixed`,
+          so it scrolls away with the top of the page and the sticky bar is
+          back for the rest of it. */}
+      {paidReturn && (
+        <div
+          role="status"
+          data-paid-return
+          className="safe-top absolute inset-x-0 top-0 z-[60]"
+          style={{ background: S.surface, borderBottom: `1px solid ${S.border}`, color: S.text }}
+        >
+          <div className="mx-auto flex min-h-14 max-w-6xl items-center gap-3 px-4 py-1.5 sm:min-h-16 sm:px-6">
+            <p className="min-w-0 flex-1 text-[13px] leading-snug sm:text-sm">{t("home.paidSignedOut")}</p>
+            <Link
+              href={signInHref(PAID_RETURN_HOME)}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap px-2 text-sm font-semibold underline underline-offset-4"
+              style={{ color: S.primary }}
+            >
+              {t("landing.nav.login")}
+            </Link>
+          </div>
+        </div>
+      )}
       <nav
         className="sticky top-0 z-50 safe-top"
         style={{

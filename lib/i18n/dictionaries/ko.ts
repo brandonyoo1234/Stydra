@@ -563,6 +563,8 @@ const ko: Dictionary = {
     tkFriendsTitle: "친구", tkFriendsDesc: "함께 공부하며 서로를 붙잡아 주세요.",
     tkLeaderboardTitle: "리더보드", tkLeaderboardDesc: "XP로 겨루는 즐거운 경쟁.",
     tkPodcastTitle: "팟캐스트 요약", tkPodcastDesc: "어떤 팩이든 2분짜리 오디오 요약으로.",
+    // paid-return-signed-out: /?upgraded=1 opened where nobody is signed in.
+    paidSignedOut: "결제가 완료되었습니다. 플랜은 구매 대상 계정에 적용되어 있으니, 그 계정으로 로그인해 사용하세요.",
   },
   // The /dashboard route — reached from the "My packs" link after building a
   // pack, so it's on the main path, not a side page.
