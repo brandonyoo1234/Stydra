@@ -35,6 +35,7 @@ import {
   coerceCards,
   coerceConcepts,
   coerceSteps,
+  coerceStoredCards,
   coerceTitle,
   type Flashcard,
   type KeyConcept,
@@ -227,20 +228,101 @@ export async function findSavedPack(
   sent: SavedLookup,
 ): Promise<number | null> {
   try {
-    const { data, error } = await db
-      .from("packs")
-      .select("id")
-      .eq("user_id", sent.userId)
-      .eq("title", sent.title)
-      .gte("created_at", new Date(sent.startedAt).toISOString())
-      .order("created_at", { ascending: true })
-      .limit(1);
+    const { data, error } = await earliestSent(db, sent, "id");
     if (error || !Array.isArray(data) || data.length === 0) return null;
     const id = (data[0] as { id?: unknown }).id;
     return typeof id === "number" ? id : null;
   } catch {
     return null;
   }
+}
+
+/** The one query both lookups make: the earliest row the sent insert could have left. */
+function earliestSent(db: SupabaseClient, sent: SavedLookup, columns: string) {
+  return db
+    .from("packs")
+    .select(columns)
+    .eq("user_id", sent.userId)
+    .eq("title", sent.title)
+    .gte("created_at", new Date(sent.startedAt).toISOString())
+    .order("created_at", { ascending: true })
+    .limit(1);
+}
+
+/** A pack as the library holds it now: the row, not what this device remembers of it. */
+export type SavedPackRow = {
+  id: number;
+  title: string;
+  steps: StudyStep[];
+  concepts: KeyConcept[];
+  cards: Flashcard[];
+};
+
+/** Exactly what `findSavedPackRow` asks for: the id and the four editable columns. */
+export const SAVED_PACK_COLUMNS = "id, title, study_guide, key_concepts, flashcards";
+
+/**
+ * The row an earlier insert left, with what it holds today, or null.
+ *
+ * `findSavedPack` with the content, for the one caller that puts a pack on
+ * screen without a press: /upload opening on a device copy whose insert was
+ * never answered. The copy is kept for a day, and in that day the row may have
+ * been edited on its own page — a card deleted, an answer rewritten. So what
+ * goes on screen as "saved" is the row, read in the same request that finds
+ * it, and never the copy. See `savedPackOnArrival`.
+ *
+ * Null for everything `findSavedPack` answers null for.
+ */
+export async function findSavedPackRow(
+  db: SupabaseClient,
+  sent: SavedLookup,
+): Promise<SavedPackRow | null> {
+  try {
+    const { data, error } = await earliestSent(db, sent, SAVED_PACK_COLUMNS);
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+    const o = data[0] as unknown as Record<string, unknown>;
+    if (typeof o.id !== "number") return null;
+    return {
+      id: o.id,
+      title: coerceTitle(o.title, ""),
+      steps: coerceSteps(o.study_guide),
+      concepts: coerceConcepts(o.key_concepts),
+      // Every card the row has, blank ones included: a card dropped here would
+      // be a card the next edit on this screen writes out of the row.
+      cards: coerceStoredCards(o.flashcards),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** A pack put on /upload as it opens: what is shown, and the row it is, if it is one. */
+export type ArrivingPack = {
+  title: string;
+  steps: StudyStep[];
+  concepts: KeyConcept[];
+  cards: Flashcard[];
+  /** The library row this is. Null: the device copy, not saved yet. */
+  savedAs: number | null;
+};
+
+/**
+ * What goes on screen when /upload opens on a device copy, given what the
+ * library answered about it.
+ *
+ * No row: the copy, unsaved, as before. A row: the row's own content, as
+ * saved. The copy's content is dropped then, and that is the point — nobody
+ * pressed anything, the row is the newer of the two whenever they differ
+ * because it has been in the library to be edited while the copy sat on the
+ * device, and a screen showing the copy as "saved" is one the autosave sends
+ * over the row. The caller stamps what this returns as written, so opening
+ * the page writes nothing.
+ */
+export function savedPackOnArrival(device: UnsavedPack, row: SavedPackRow | null): ArrivingPack {
+  if (row === null) {
+    return { title: device.title, steps: device.steps, concepts: device.concepts, cards: device.cards, savedAs: null };
+  }
+  return { title: row.title, steps: row.steps, concepts: row.concepts, cards: row.cards, savedAs: row.id };
 }
 
 /** A pack in the library: the row found (`adopted`) or the one just inserted. */

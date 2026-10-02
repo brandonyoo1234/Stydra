@@ -348,9 +348,12 @@ test("it is restored on mount for the account that was read, into the stopped-pa
   assert.match(mount, /const uid = data\.user\?\.id \?\? null;/);
   assert.match(mount, /restorableUnsavedPack\(\{\s*pack: readUnsavedPack\(uid\),\s*streaming: arriving,\s*onScreen: /);
   const restore = mount.slice(mount.indexOf("const putBack = "), mount.indexOf("const sent = "));
+  // What is shown comes through `savedPackOnArrival`, which answers the copy
+  // itself when the library has no row for it (tests/upload-retry-save).
   for (const set of [
-    "unsaved.current = { uid, pack }", "setStudyGuide(pack.steps)", "setKeyConcepts(pack.concepts)",
-    "setFlashcards(pack.cards)", "setSaved(false)", "setPackId(null)", "setGenFailed(!pack.complete)",
+    "const arriving = savedPackOnArrival(pack, row);",
+    "unsaved.current = { uid, pack }", "setStudyGuide(arriving.steps)", "setKeyConcepts(arriving.concepts)",
+    "setFlashcards(arriving.cards)", "setSaved(false)", "setPackId(null)", "setGenFailed(!pack.complete)",
     "builtFromTopic.current = pack.fromTopic",
   ]) assert.ok(restore.includes(set), `the restore does not ${set}`);
   // A pack no insert went out for goes straight back as unsaved.
@@ -363,11 +366,31 @@ test("it is restored on mount for the account that was read, into the stopped-pa
 test("a restored pack whose insert went out is looked for before it is called unsaved", () => {
   const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
   // Decided again when the library answers, on what the screen holds by then.
-  assert.match(mount, /if \(sent !== null\) \{\s*void findSavedPack\(supabase, sent\)\.then\(\(id\) => \{\s*const still = restorable\(\);\s*if \(still !== null\) putBack\(still, id\);/);
-  const adopted = mount.slice(mount.indexOf("if (savedAs === null)"), mount.indexOf("const sent = "));
-  for (const set of ["clearUnsavedPack(uid)", "setPackId(savedAs)", "setSaved(true)", "setOwnsPack(true)", "clearUploadDraft(uid)"]) {
+  assert.match(mount, /if \(sent !== null\) \{\s*void findSavedPackRow\(supabase, sent\)\.then\(\(row\) => \{\s*const still = restorable\(\);\s*if \(still !== null\) putBack\(still, row\);/);
+  const adopted = mount.slice(mount.indexOf("if (arriving.savedAs === null)"), mount.indexOf("const sent = "));
+  for (const set of ["clearUnsavedPack(uid)", "setPackId(arriving.savedAs)", "setSaved(true)", "setOwnsPack(true)", "clearUploadDraft(uid)"]) {
     assert.ok(adopted.includes(set), `a pack found in the library does not ${set}`);
   }
+});
+
+test("a pack found in the library on arrival is the row on screen, stamped, so opening the page writes nothing", () => {
+  // The copy is kept a day and the row can be edited on its own page in that
+  // day. With the copy on screen as the saved pack and no stamp, the autosave
+  // PATCHed the copy over those edits with no button pressed.
+  const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
+  const restore = mount.slice(mount.indexOf("const putBack = "), mount.indexOf("const sent = "));
+  // Nothing of the copy's content reaches the screen except through the helper.
+  assert.doesNotMatch(restore, /pack\.(steps|concepts|cards|title)\b/, "the device copy's content is put on screen directly");
+  assert.ok(restore.includes('const shownTitle = arriving.title || tRef.current("upload.untitledPack");'));
+  assert.ok(restore.includes("setTitle(shownTitle)"));
+  const adopted = restore.slice(restore.indexOf("if (arriving.savedAs === null)"));
+  // Stamped with the payload the autosave will build from what was just set:
+  // the same four values through the same helper.
+  const stampAt = adopted.indexOf("written.current = stamp(packUpdate(shownTitle, arriving.steps, arriving.concepts, arriving.cards));");
+  assert.notEqual(stampAt, -1, "a pack adopted on arrival is not stamped as written");
+  assert.ok(stampAt < adopted.indexOf("setPackId(arriving.savedAs)"), "the row gets its id before its stamp");
+  // And the unsaved branch leaves before the stamp: a copy has no row to match.
+  assert.ok(adopted.indexOf("return;") < stampAt && adopted.indexOf("return;") !== -1);
 });
 
 test("a carried subject no longer wins over a pack on the device", () => {

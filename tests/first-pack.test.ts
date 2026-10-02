@@ -217,7 +217,7 @@ test("every place a first pack lands says so, on the insert and not before", () 
   // the line that says a row exists: the insert's own answer, the retry's
   // (`savePackOnce`, which inserts or finds), or the id the lookup returned.
   const upload = withoutComments(src("app/upload/page.tsx"));
-  const landed = ["} else if (savedData) {", "if (!once.ok) {", "if (savedAs === null) {"];
+  const landed = ["} else if (savedData) {", "if (!once.ok) {", "if (arriving.savedAs === null) {"];
   const fires = [...upload.matchAll(/trackFirstPack\(uid\);/g)];
   assert.equal(fires.length, 3, "one of /upload's three save paths doesn't count");
   const behind = fires.map((m) => {

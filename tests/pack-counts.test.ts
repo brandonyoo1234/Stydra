@@ -406,6 +406,7 @@ const WANTS_THE_CARDS: Record<string, { reads: number; why: string }> = {
   // for on an unauthenticated request, so the cap lives on the server and the
   // test below is what holds it there.
   "app/api/invite/[token]/route.ts": { reads: 1, why: "the invite shows the opening of the pack, not a list of promises" },
+  "lib/unsaved-pack.ts": { reads: 1, why: "/upload opening on a pack whose save was never answered renders the one row that save left, as the library holds it now" },
 };
 
 test("a column list is told apart from a sentence with the same word in it", () => {

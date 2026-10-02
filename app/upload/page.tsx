@@ -9,9 +9,9 @@ import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import { clearCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft } from "@/lib/checkout-draft";
 import { clearUploadDraft, readUploadDraft, restorableDraft, saveUploadDraft } from "@/lib/upload-draft";
 import {
-  carryBesideHeldPack, clearUnsavedPack, findSavedPack, topicBoxAfterNewPack, readUnsavedPack, restorableUnsavedPack,
+  carryBesideHeldPack, clearUnsavedPack, findSavedPackRow, savedPackOnArrival, topicBoxAfterNewPack, readUnsavedPack, restorableUnsavedPack,
   savedLookupFor, savePackOnce, saveUnsavedPack, unsavedWriteDue,
-  type UnsavedPack,
+  type SavedPackRow, type UnsavedPack,
 } from "@/lib/unsaved-pack";
 import { afterMountRead, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
 import { arrivalWall, freeCapReached } from "@/lib/free-cap";
@@ -1088,26 +1088,32 @@ function UploadForm() {
         });
       };
       const lost = restorable();
-      const putBack = (pack: UnsavedPack, savedAs: number | null) => {
+      const putBack = (pack: UnsavedPack, row: SavedPackRow | null) => {
+        // The copy when the library has no row for it; the row's own content
+        // when it has (lib/unsaved-pack.ts: `savedPackOnArrival`).
+        const arriving = savedPackOnArrival(pack, row);
+        const shownTitle = arriving.title || tRef.current("upload.untitledPack");
         builtFromTopic.current = pack.fromTopic;
-        setTitle(pack.title || tRef.current("upload.untitledPack"));
-        setStudyGuide(pack.steps);
-        setKeyConcepts(pack.concepts);
-        setFlashcards(pack.cards);
+        setTitle(shownTitle);
+        setStudyGuide(arriving.steps);
+        setKeyConcepts(arriving.concepts);
+        setFlashcards(arriving.cards);
         setGenFailed(!pack.complete);
-        if (savedAs === null) {
+        if (arriving.savedAs === null) {
           unsaved.current = { uid, pack };
           setSaved(false);
           setPackId(null);
           return;
         }
         // The insert this copy was waiting on landed. It is that row on
-        // screen, saved, and no stamp is set: whatever was changed on the
-        // device after the insert went out is owed to the row, and the
-        // autosave sends it.
+        // screen, saved, as the library holds it now — and stamped as written,
+        // so opening this page sends nothing. The copy can be a day old and
+        // the row edited on its own page since: with the copy on screen and no
+        // stamp, the autosave wrote it over those edits with no press at all.
+        written.current = stamp(packUpdate(shownTitle, arriving.steps, arriving.concepts, arriving.cards));
         clearUnsavedPack(uid);
         trackFirstPack(uid);
-        setPackId(savedAs);
+        setPackId(arriving.savedAs);
         setOwnsPack(true);
         setSaved(true);
         clearCheckoutDraft(uid);
@@ -1120,12 +1126,13 @@ function UploadForm() {
       // A copy whose insert went out and was never answered here: a reply that
       // was lost, or a page reloaded while the write was in the air. The
       // library is asked before "isn't saved yet" is said about a pack that
-      // may be in it. Not awaited — the reads below do not wait on it — and
-      // decided again when it answers, on what is on the screen by then.
+      // may be in it — for the row itself, not only its id, because the row is
+      // what goes on screen. Not awaited — the reads below do not wait on it —
+      // and decided again when it answers, on what is on the screen by then.
       if (sent !== null) {
-        void findSavedPack(supabase, sent).then((id) => {
+        void findSavedPackRow(supabase, sent).then((row) => {
           const still = restorable();
-          if (still !== null) putBack(still, id);
+          if (still !== null) putBack(still, row);
         });
       }
       // Beside the allowance read rather than after it: that one returns early

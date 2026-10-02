@@ -16,7 +16,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { findSavedPack, savePackOnce, type SavedLookup } from "../lib/unsaved-pack";
+import {
+  findSavedPack, findSavedPackRow, savedPackOnArrival, savePackOnce,
+  type SavedLookup, type UnsavedPack,
+} from "../lib/unsaved-pack";
+import { stamp } from "../lib/autosave";
+import { editWrite } from "../lib/upload-autosave";
 
 const ALICE = "11111111-1111-4111-8111-111111111111";
 const STARTED = Date.UTC(2026, 9, 2, 9, 30, 0);
@@ -159,4 +164,87 @@ test("two presses on a pack whose first answer was lost leave one row", async ()
   const again = await savePackOnce(db, { userId: ALICE, row: ROW, sent: SENT });
   assert.deepEqual(again, { ok: true, id: 500, adopted: true });
   assert.equal(rows.length, 1);
+});
+
+// ---- arriving on a copy whose insert landed ----------------------------------
+//
+// /upload opening is not a press. The device copy is kept for a day, and the
+// row it became can be edited on /pack/[id] in that day. What goes on screen
+// as the saved pack is therefore the row, and it is stamped as written: the
+// copy on screen with no stamp was a PATCH of yesterday's cards over today's.
+
+const DEVICE: UnsavedPack = {
+  title: "Enzymes, week 3", sentAs: "Enzymes, week 3",
+  steps: [{ step: 1, heading: "Start", content: "Substrates bind at the active site." }],
+  concepts: [{ term: "Active site", definition: "Where the substrate binds." }],
+  cards: [1, 2, 3].map((n) => ({ question: `q${n}`, answer: `a${n}` })),
+  fromTopic: false, complete: true, startedAt: STARTED,
+};
+/** The row as it is an hour later: one card deleted, one answer rewritten. */
+const EDITED_ROW = {
+  id: 412, title: "Enzymes, week 3",
+  study_guide: DEVICE.steps, key_concepts: DEVICE.concepts,
+  flashcards: [{ question: "q1", answer: "a1, rewritten on the pack page" }, { question: "q3", answer: "a3" }],
+};
+
+test("the arrival lookup reads the row's content in the one request that finds it", async () => {
+  const lib = library({ read: { status: 200, body: [EDITED_ROW] } });
+  const row = await findSavedPackRow(lib.db, SENT);
+  assert.deepEqual(row, {
+    id: 412, title: "Enzymes, week 3", steps: DEVICE.steps, concepts: DEVICE.concepts, cards: EDITED_ROW.flashcards,
+  });
+  assert.equal(lib.seen.length, 1);
+  const { method, url } = lib.seen[0];
+  assert.equal(method, "GET");
+  assert.equal(url.searchParams.get("select"), "id,title,study_guide,key_concepts,flashcards");
+  // The same row `findSavedPack` would have named.
+  assert.equal(url.searchParams.get("user_id"), `eq.${ALICE}`);
+  assert.equal(url.searchParams.get("title"), "eq.Enzymes, week 3");
+  assert.equal(url.searchParams.get("created_at"), `gte.${new Date(STARTED).toISOString()}`);
+  assert.equal(url.searchParams.get("order"), "created_at.asc");
+  assert.equal(url.searchParams.get("limit"), "1");
+});
+
+test("the arrival lookup answers null where the id lookup does, and keeps every card the row has", async () => {
+  assert.equal(await findSavedPackRow(library({ read: { status: 200, body: [] } }).db, SENT), null);
+  assert.equal(await findSavedPackRow(library({ read: refused }).db, SENT), null);
+  assert.equal(await findSavedPackRow(library({ read: "throw" }).db, SENT), null);
+  assert.equal(await findSavedPackRow(library({ read: { status: 200, body: [{ ...EDITED_ROW, id: "412" }] } }).db, SENT), null);
+  // A blank card is still a card of the row: dropped here, the next edit on
+  // the screen would write the row one card shorter.
+  const blank = { ...EDITED_ROW, flashcards: [{ question: "q1", answer: "" }, { question: "q3", answer: "a3" }], study_guide: null };
+  const row = await findSavedPackRow(library({ read: { status: 200, body: [blank] } }).db, SENT);
+  assert.equal(row?.cards.length, 2);
+  assert.deepEqual(row?.steps, []);
+});
+
+test("a copy the library has no row for goes back on screen as it is, unsaved", () => {
+  assert.deepEqual(savedPackOnArrival(DEVICE, null), {
+    title: DEVICE.title, steps: DEVICE.steps, concepts: DEVICE.concepts, cards: DEVICE.cards, savedAs: null,
+  });
+});
+
+test("a copy whose row was edited since arrives as the row, and opening the page owes the row no write", async () => {
+  const lib = library({ read: { status: 200, body: [EDITED_ROW] } });
+  const row = await findSavedPackRow(lib.db, SENT);
+  const shown = savedPackOnArrival(DEVICE, row);
+  assert.equal(shown.savedAs, 412);
+  assert.deepEqual(shown.cards, EDITED_ROW.flashcards, "the day-old copy's cards were shown over the row's");
+  assert.equal(shown.cards.length, 2);
+
+  // The page's two moves, with the real autosave decision: stamp what it put
+  // on screen, then ask what is owed.
+  const payload = (p: { title: string; steps: unknown[]; concepts: unknown[]; cards: unknown[] }) =>
+    ({ title: p.title, study_guide: p.steps, key_concepts: p.concepts, flashcards: p.cards });
+  const draft = { target: shown.savedAs, owner: ALICE, payload: payload(shown), streaming: false };
+  assert.equal(editWrite(draft, stamp(payload(shown))), null, "arriving wrote to the row");
+
+  // What it was: the copy on screen under the row's id, with no stamp.
+  const before = editWrite({ ...draft, payload: payload(DEVICE) }, null);
+  assert.equal(before?.target, 412);
+  assert.equal(before?.payload.flashcards.length, 3, "the regression this guards is the copy's three cards going over the row's two");
+
+  // And an edit made on this screen afterwards is still owed.
+  const edited = { ...shown, title: "Enzymes, week 3 (mine)" };
+  assert.ok(editWrite({ ...draft, payload: payload(edited) }, stamp(payload(shown))));
 });
