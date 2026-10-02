@@ -152,7 +152,10 @@ test("the effect is listening for that retry, so a second attempt happens", () =
   assert.match(REVIEW, /\}, \[reloadKey\]\);/);
   assert.match(WEAK, /\}, \[reloadKey\]\);/);
   assert.match(HOME, /\}, \[userId, reloadKey\]\);/);
-  assert.match(DASH, /\}, \[reloadKey\]\);/);
+  // `router` beside it since the dashboard sends an unfinished signup back to
+  // /onboarding from this effect; it is the same object on every render, so
+  // reloadKey is still the only thing that reruns the load.
+  assert.match(DASH, /\}, \[reloadKey, router\]\);/);
 });
 
 test("the home hero says what happened instead of guessing from nothing", () => {

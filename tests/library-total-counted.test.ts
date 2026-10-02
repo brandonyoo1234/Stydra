@@ -198,7 +198,9 @@ test("restarting the read puts the total back to not knowing", () => {
   // second read with the first one's conclusion — and the flag cannot be put
   // back inside the effect, so it has to be put back at every button that
   // starts one.
-  const deps = /,\s*\[reloadKey\]\s*\)/;
+  // `router` rides along (the loader can send an unfinished signup to
+  // /onboarding) and never changes, so the retry is still what reruns it.
+  const deps = /,\s*\[reloadKey(?:, router)?\]\s*\)/;
   assert.match(DASH, deps, `${DASH_PATH}'s loader no longer reruns on reloadKey — the scan has lost the retry`);
 
   let restarts = 0;

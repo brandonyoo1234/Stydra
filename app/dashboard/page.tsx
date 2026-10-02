@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 // Aliased: this file already has a local saveExamDate for the UI flow.
 import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useEffect, useMemo } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
 import { bySoonestDeadline } from "@/lib/library-order";
@@ -11,6 +12,7 @@ import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
+import { needsOnboarding, ONBOARDING_PATH } from "@/lib/needs-onboarding";
 import { useCheckoutPlanRefresh } from "@/app/upgrade/use-checkout-plan";
 import { coerceStoredPacks } from "@/lib/pack-shape";
 import { matchingPacks } from "@/lib/pack-search";
@@ -210,6 +212,7 @@ type CardProgress = {
 
 export default function Dashboard() {
   const { t, locale } = useI18n();
+  const router = useRouter();
   const [packs, setPacks] = useState<Pack[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -457,6 +460,26 @@ export default function Dashboard() {
       const { packsRes, examRes, progressRes, profileRes, sessionsRes } = await reads(userData.user.id);
       if (!alive) return;
 
+      // A signup that left /onboarding's first screen — Back, a closed tab, a
+      // confirmation opened on another device — is signed in, so /auth sends
+      // it here, and here used to greet it by the front of its email address
+      // over an empty library: no name, no `complete_registration` for the
+      // advert that paid for it, and none of the second screen's offers. Sent
+      // back instead, off the two reads already in hand and only when both
+      // landed whole — see lib/needs-onboarding.ts. Before the library is set
+      // and without clearing `loading`: the skeleton stays up until the other
+      // screen takes over, so the empty library is never drawn for an account
+      // that is not staying. `replace`, so Back from there is not this again.
+      if (needsOnboarding({
+        profileOk: !profileRes.error,
+        username: profileRes.row?.username,
+        packsOk: packsRes.complete && !packsRes.error,
+        packCount: packsRes.rows.length,
+      })) {
+        router.replace(ONBOARDING_PATH);
+        return;
+      }
+
       // Split here, once, rather than filtered again at each of the places that
       // means one or the other. The library grid, the XP total and the
       // achievement counts are claims about what this student has made — a pack
@@ -557,7 +580,7 @@ export default function Dashboard() {
       setLoading(false);
     });
     return () => { alive = false; };
-  }, [reloadKey]);
+  }, [reloadKey, router]);
 
   // The skeleton comes back with it: the second attempt is a load like the
   // first one, and leaving the failed screen up underneath a spinner-less

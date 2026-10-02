@@ -18,6 +18,7 @@ import { withoutComments } from "./strip-comments";
 import { sharedGetUser } from "../lib/shared-user";
 import { speculate, storedUserId } from "../lib/pack-load";
 import { readProfile } from "../lib/profile";
+import { needsOnboarding, ONBOARDING_PATH } from "../lib/needs-onboarding";
 import { isSessionOutage } from "../lib/supabase-errors";
 import { readStudyPacks } from "../lib/study-packs";
 import { fetchAllRows } from "../lib/paged";
@@ -63,7 +64,15 @@ export function world({
   stored = signedIn ? "valid" : "none",
   reply = "ok" as UserReply,
   refresh = "ok" as "ok" | "refused",
-}: { signedIn?: boolean; stored?: "valid" | "expired" | "none"; reply?: UserReply; refresh?: "ok" | "refused" } = {}) {
+  profile = { username: "ada" } as { username: string | null } | "none" | "fails",
+  packs = 0 as number | "fails",
+}: {
+  signedIn?: boolean; stored?: "valid" | "expired" | "none"; reply?: UserReply; refresh?: "ok" | "refused";
+  /** What GET /rest/v1/profiles answers: this row, no row at all, or a 500. */
+  profile?: { username: string | null } | "none" | "fails";
+  /** How many packs the account owns, or a packs read answered with a 500. */
+  packs?: number | "fails";
+} = {}) {
   const sent: { method: string; path: string }[] = [];
   const state = { reply, refresh };
   const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -89,7 +98,19 @@ export function world({
         expires_in: 3600, expires_at: now + 3600, user: USER,
       });
     }
-    if (url.pathname === "/rest/v1/profiles") return json(200, [{ user_id: USER.id, username: "ada", plan: "free" }]);
+    if (url.pathname === "/rest/v1/profiles") {
+      if (profile === "fails") return json(500, { code: "XX000", message: "the profile read failed" });
+      return json(200, profile === "none" ? [] : [{ user_id: USER.id, username: profile.username, plan: "free" }]);
+    }
+    if (url.pathname === "/rest/v1/packs") {
+      if (packs === "fails") return json(500, { code: "XX000", message: "the packs read failed" });
+      if (packs > 0) {
+        const rows = Array.from({ length: packs }, (_, i) => ({
+          id: i + 1, user_id: USER.id, title: `Pack ${i + 1}`, created_at: "2025-01-03T00:00:00Z", flashcards: [],
+        }));
+        return json(200, rows, { "Content-Range": `0-${packs - 1}/${packs}` });
+      }
+    }
     return json(200, [], { "Content-Range": "*/0" });
   };
   const now = Math.floor(Date.now() / 1000);
@@ -130,7 +151,7 @@ const SETTERS = [
 const NAMES = [
   "alive", "supabase", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console", "readStudyPacks", "fetchAllRows",
   "readProfile", "coerceStoredPacks", "toEase", "streakFromDays", "dayKey", "getReviewedToday",
-  "claimMilestoneOnce", "STREAK_MILESTONES", ...SETTERS,
+  "claimMilestoneOnce", "STREAK_MILESTONES", "needsOnboarding", "ONBOARDING_PATH", "router", ...SETTERS,
 ];
 
 const makeLoadAll = (() => {
@@ -148,11 +169,14 @@ const makeLoadAll = (() => {
 export async function dashboard(client: unknown, clock: () => number = Date.now) {
   const set: Record<string, unknown[]> = {};
   const errors: unknown[][] = [];
+  /** Every address the load handed to `router.replace`, in order. */
+  const replaced: string[] = [];
   const values: Record<string, unknown> = {
     alive: true, supabase: client,
     sharedGetUser: (c: Parameters<typeof sharedGetUser>[0]) => sharedGetUser(c, clock),
     speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readProfile, coerceStoredPacks, toEase,
     streakFromDays, dayKey, getReviewedToday, claimMilestoneOnce, STREAK_MILESTONES,
+    needsOnboarding, ONBOARDING_PATH, router: { replace: (href: string) => { replaced.push(href); } },
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };
@@ -160,5 +184,5 @@ export async function dashboard(client: unknown, clock: () => number = Date.now)
   await makeLoadAll(...NAMES.map((n) => values[n]))();
   const crashed = errors.flat().find((e) => e instanceof ReferenceError || e instanceof TypeError);
   assert.equal(crashed, undefined, `the lifted loadAll threw: ${String(crashed)}`);
-  return { set, errors, last: (s: string) => set[s]?.at(-1) };
+  return { set, errors, replaced, last: (s: string) => set[s]?.at(-1) };
 }
