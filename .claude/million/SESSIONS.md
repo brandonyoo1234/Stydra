@@ -9384,3 +9384,342 @@ New owner calls from w36:
 9. **Android for Sinhala:** measure on a real Android font set first.
 10. Carried from Session 42 (d)6: **en.ts in the shared chunk**; the
     finish-line scroll with an untouched reader; the one-idea rule.
+
+## Session 47 — w37, sixteen fixes from the seams between the earlier waves: an install bar that stays off a review in progress, a META filter that stops deleting real cards, a refund for a request that never reached the provider, a demo timeout kept on the anonymous caps, cards pulled back before a late-set exam and an Exit that shows the summary, a dashboard that names the next review day, the Apple calendar file on an iPhone, the home and /review reads leaving with one session check, the yearly price on the landing card, the Terms, Settings and Profile, a shared pack's doors at first paint, Try again in the demo's alert, a pack saved once, the way out of Instagram always on Live Notes, a voice check before a recap is spent, and bottom-bar words that fit
+
+Gate at `72d6b09`: tsc 0 · eslint silent · **7239 pass / 0 fail / 0
+skipped** (Session 46: 6982; +257), run as `STYDRA_GATE=1 npm test` after
+the build, and again on the clean rebuild before the push · build **87/87**
+(unchanged, AGENTS.md untouched). 22 commits landed, cherry-picked oldest
+first onto `792ff55`; nothing held back; origin did not move during the
+wave (fetched before the gate and before the push; a plain fast-forward
+push; w33's integrator pushed nothing). en.ts is now **1,609** keys
+(Session 46: 1,601); HANDOFF-CONVERSION.md's count line was set in the last
+pick. tsc ran after each pick; the full suite ran on the merged tree, not
+after each pick.
+- `install-off-review` 747683c · `meta-filter-false-positives` 4546e24,
+  fa04bd5 (review fix) · `never-connected-refund` 920f5ab · `try-void`
+  44b9957 · `exam-reschedule-exit-summary` 8f8a417, 8f48560 (review fix) ·
+  `dashboard-return` cb60909 · `calendar-apple-everywhere` 04735c2 ·
+  `home-fast-start-yearly` bf88f33 · `share-first-paint-save` dededec,
+  3eeefe3 (review fix) · `try-retry-and-photo` b0d27a8 · `upload-save-once`
+  f183828, b6384ac (review fix) · `review-fast-start` 0a44be7, 6cab319
+  (review fix, record only) · `notes-hint-always` 42929eb ·
+  `podcast-voice-precheck-lang` 39d0df0, 5fcb1f6 (review fix) ·
+  `yearly-terms-settings-profile` f49bfae · `nav-short-labels` 72d6b09.
+- All sixteen were reviewed. Six came back with a blocking finding and were
+  fixed (meta-filter, exam-reschedule, share, upload-save-once,
+  review-fast-start, podcast); the fixes themselves had no second reader.
+- `app/api/try` changed (the timeout fork) and `lib/ai-error.ts` /
+  `anthropicFetch` changed (never-connected). Neither /api/generate nor
+  /api/try was called through a server by the integrator; /api/try was
+  answered inside Chrome by an intercept.
+
+**Deploy.** `792ff55..72d6b09` pushed 12:53 UTC on 2026-10-02.
+`dpl_94o1otFrDjMBCSDELjxwVLCDTdyj` (stydra-8ifhqfxd7), created 12:53:28 UTC,
+Ready on the first build (~2 min). By curl only: `/api/health/ai`
+`{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` shows 149.99 (1 matching line); `/terms`
+holds 149.99 twice and `/` once, so the new copy is live. `npm run indexnow`
+ran **once**, unpiped: `IndexNow 200: submitted 23 URLs for stydra.xyz`.
+/api/generate and /api/try were never called on production; no browser
+touched production.
+
+**Every before/after read of w37 starts from about 12:56 UTC on 2026-10-02.**
+Evidence is under `scratchpad/w37/{<item>,integrate}/` in session
+99b44381-3efb-4d36-84ea-895e82825df3 and `scratchpad/integ/` in session
+98fb8088-da3b-4038-9e99-e7502ca5726e.
+
+### (a) What shipped, before → after
+
+Before = the implementer's local build of main; after = the branch on the
+same harness; "merged" = the integrator's local production build of the
+merged tree on :3797 (fake Supabase :3798, CDP :9797, kill switch before
+Chrome, 0 requests reaching /api/generate or /api/try in any run, 0
+non-local requests, 0 hydration warnings in any run).
+
+1. **The install bar stays off a review in progress** (747683c). Show
+   answer and the three ratings on cards 2–4 of a first review at 320x568:
+   pressable 0% → 100%; the offer is made on the dashboard or home
+   instead. Merged: 320x568 Android /review with the install event → no
+   bar; /dashboard → bar shown.
+2. **The META filter stops deleting real cards** (4546e24, fa04bd5). 19
+   real cards (a network card, a credit card, a card game, "out of scope"
+   as content, in ten languages) were dropped on the noun alone → 19/19
+   kept; the old META fixtures are still dropped and the offline eval's
+   dropped list is identical. Review fix: the rewritten "should not …"
+   pattern was broader than main → only "should not appear in a valid
+   pack". Merged: tests/card-repair 65 pass.
+3. **A request that never reached the provider is refunded** (920f5ab).
+   ECONNREFUSED, ENOTFOUND, EAI_AGAIN or a connect timeout, twice: 504
+   `ai_timeout` and kept on the meter → 503 `ai_busy` and refunded; a
+   reset, a deadline or a hang-up stays 504 and void. Merged: ai-void 72
+   pass, generate-void 15; tests only.
+4. **A demo that timed out stays on the anonymous caps** (44b9957).
+   /api/try on a 504 deleted the quota row, so hanging up was a free model
+   call → the row is kept with its visitor id cleared, so the visitor can
+   press again; real refusals still refund. Merged: 10 tests; tests only.
+5. **Cards come back before a late-set exam; Exit shows the summary**
+   (8f8a417, 8f48560). An exam date set after studying left cards due
+   past the exam → one bulk PATCH pulls `next_review` to the ceiling. Exit
+   on a finished pass after an earlier pause left without a summary, under
+   "2 / 6" → "Session complete" under "6 / 6". Recall's Exit on the
+   answered last card now shows "Recall complete" (not in the brief).
+   Review fix: the Recall test was vacuous → `recallPassDone` with its own
+   table. Merged: exam-reschedule 11 pass, study-deck 29; tests only.
+6. **The dashboard names the next review day** (cb60909). Nothing due read
+   "come back tomorrow" for everyone → the real day and count, a calendar
+   link, Remind me, and the way out of a webview. Merged: "Next review:
+   Mon, Oct 5 · 6 cards"; Android a 44 px Google Calendar link and Remind
+   me; iPhone Safari "Add reviews to Apple Calendar" → `/api/calendar?
+   date=2026-10-05&hour=21…`, 44 px; Instagram no calendar link and "Open
+   in Safari"; no horizontal scroll; 1 `auth/v1/user`.
+7. **An iPhone gets the Apple calendar file** (04735c2). /continue and the
+   review summary sent an iPhone to a Google sign-in → the .ics with its
+   alarm; a review due today at 14:37 was booked at 14:00 → 15:00, and
+   22:30 → tomorrow 21:00. Merged: the /review summary on iPhone Safari
+   links `/api/calendar?date=2026-10-09&hour=21…`, 44 px.
+8. **The home's reads leave with the session check; the year on the
+   landing card** (bf88f33). Signed-in `/`: `auth/v1/user` 2 → 1, the last
+   of five reads leaving 1042 → 21 ms after the check; the landing Pro
+   card and the home's plan banner say the yearly price; Safari on an
+   iPhone gets the calendar file on the next-review line. Merged: 1 user
+   GET, reads leave 28–38 ms after it; landing HTML holds "or
+   $149.99/year — save 37%" once; the Apple link on home.
+9. **A shared pack's doors at first paint, and a save that finishes**
+   (dededec, 3eeefe3). Sign up / Log in pressable ~10.8 s → ~1.8 s on Slow
+   4G with no auth chunk requested; a lapsed session's save finishes after
+   sign-in; the anonymous answer no longer carries the row id. Review fix:
+   a sign-in on another tab could save (with `?save=1`, without a press) a
+   copy with no guide and no concepts → what the route said is forgotten
+   on a storage change. Merged: server HTML has the title and two signup
+   links and no pack id; the anonymous `/api/share` body is `{pack,
+   signedIn}` with no id; one `page_view` on `/share/*`.
+10. **Try again in the demo's alert; the photo button before hydration**
+    (b0d27a8). A 502 left only "Create a free account" with the build
+    button scrolled away → a 44 px Try again that resends the same body; a
+    tap on the photo button before the page loaded did nothing → it is a
+    label and opens the picker. Merged (/api/try answered in Chrome): 502 →
+    Try again and Create a free account, both 44 px; the press sends a
+    byte-identical second POST, cards render, the alert clears; 429
+    `demo_ip_used` → signup only.
+11. **A pack saved once** (f183828, b6384ac). A lost reply then Retry made
+    a duplicate row → 1 row (a lookup by title and start time); a topic
+    arriving from onboarding no longer replaces an unsaved pack; the same
+    files are read once ("Already in your notes"). Review fix: on arrival
+    the day-old device copy was PATCHed over the saved row → the page
+    opens on the row as the library holds it. Merged: refused insert →
+    survives a reload with Retry save → inserts `["refused","ok"]`, key
+    cleared, 0 generate calls; unsaved-pack 27 pass.
+12. **/review asks who is signed in once** (0a44be7, 6cab319).
+    `auth/v1/user` 2 → 1 and `card_progress` leaves ~12 ms after the user
+    request instead of after its answer. Review fix, record only: the
+    claimed 0.9 s did not reproduce → ~0.3 s on Fast 4G, about a second on
+    Slow 4G. Merged: 1 user GET; `card_progress` leaves 11 ms after it.
+13. **The way out of Instagram is always on Live Notes** (42929eb). A
+    student who had closed the strip anywhere got none on /notes → pinned
+    there with no close button. Merged: Instagram Android with both
+    dismissal keys set → strip with Open in Chrome and Copy link, both
+    44 px, no dismiss; /settings with the key set → no strip.
+14. **A voice check before a recap is spent** (39d0df0, 5fcb1f6). A device
+    with no voice for the language spent one of the month's recaps (or was
+    sold Max) and stayed silent → a notice and a disabled button; a stored
+    recap replays in the language it was written in. Review fix: the check
+    ran once at mount, so a late voice list locked a paid user out until a
+    reload → `watchVoices` re-reads on every `voiceschanged`. Merged: Max,
+    Sinhala UI, only an en-US voice → the Sinhala notice, button disabled,
+    0 POSTs to /api/podcast, nothing stored.
+15. **The year in the Terms, on Settings and on Profile** (f49bfae).
+    149.99 in the Terms 0 → 2; a yearly link under the Pro button on
+    Settings and Profile 0 → 1; the Settings reset link carries `?lang=`.
+    Merged: /terms 149.99 twice; one "or $149.99/year — save 37%" link on
+    each page at 320x568, no horizontal scroll (the anchor's own box is
+    20 px; the 44 px region is an `::after`, as the implementer measured).
+16. **Bottom-bar words that fit** (72d6b09). 12 cut labels across si, de
+    and ja at 320/360 px → 0 in 40 runs / 200 tabs, each tab named in full
+    by `aria-label`. Merged: 320x568 si, de, ja → 0 cut of 5 tabs each.
+
+**Also on the merged tree:** `/`, `/si` and `/try` in en and si, 0
+hydration warnings; signup (si) on the fake → `/onboarding` (203 ms),
+`redirect_to` ends `/onboarding?lang=si`; hard /dashboard load **1**
+`auth/v1/user`; /upgrade yearly-first 149.99 and 39.99, Monthly 19.99.
+Rebuilt clean after (87/87, no fake URL or placeholder in `.next/static`);
+3797/3798/9797 free.
+
+### (b) Unverified
+
+- **Everything is headless desktop Chrome on macOS** — no WebKit, no real
+  Android, no real Instagram webview; user agents, the install event and
+  the voice list were injected.
+- `never-connected-refund`, `try-void`, `meta-filter-false-positives`,
+  `exam-reschedule-exit-summary`: tests only on the merged tree. That a
+  never-connected call is never billed is the premise, not a measurement.
+- `calendar-apple-everywhere`: the /continue link did not appear in the
+  integrator's fake (the implementer and reviewer saw it on the branch);
+  no real iPhone opened the .ics.
+- `try-retry-and-photo`: the photo picker before hydration was not
+  re-driven on the merged tree (the reviewer's held-JS run stands).
+- `dashboard-return`: at 320x568 with the install bar up, the new row sits
+  under the bar until a scroll.
+- `podcast-voice-precheck-lang`: the review fix was confirmed by code and
+  mutants, not in a browser; the implementer measured on `next dev`; real
+  speech audio; `podcast.noVoiceHere` in nine languages has had no native
+  reader.
+- `nav-short-labels`: the short words change meaning (si practice vs
+  review, ja プラン) and have had no native reader.
+- `notes-hint-always`: whether the press opens Chrome or Safari from
+  /notes on a device.
+- `review-fast-start`, `home-fast-start-yearly`, `share-first-paint-save`:
+  the size of the on-screen gain on a real phone; proven are the request
+  counts and ordering. The implementer's signed-out `/` byte figures were
+  of the wrong page (reviewer: 371,935 → 372,268 bytes, 0 Supabase calls).
+- The six review fixes had no second reader. No runtime log was read after
+  Ready.
+
+### (c) Still open
+
+**Owner items**, Session 46's list in the same order, unchanged:
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**.
+2. ~~The 2-minute device test of the handoff press~~ — **reported done
+   2026-09-28**.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. ~~The Lemon Squeezy seller tax form (W-8BEN/W-9)~~ — **reported done
+   2026-09-28** (sub 2483027 cancelled too).
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+12. ~~Decide the Max card clamp~~ — **decided 2026-09-28: unlimited, as
+    sold**; revisit on a `max_tokens` truncation or > $5/sub/month.
+
+Carried, an owner copy call: the in-app line says "$149.99/year — save 37%"
+beside a trust block that still sells the monthly 30% launch discount — now
+also on Settings and Profile.
+
+Carried owner calls from w36: voids against a free account (a connection
+that never opened is now refunded; a deadline or hang-up still costs one);
+scanned PDFs now spend; "Make flashcards on …" at the hint stage; "locked
+in 6" above "0 mastered"; a revoked stored session sends the dashboard's
+(and now the home's and /review's) reads before the bounce.
+
+New owner calls from w37:
+- **The short tab words** in si, de and ja need the Sinhala partner's (and
+  a native reader's) veto.
+- **A paid subscriber with no voice for their language can no longer get
+  even the text script** of a recap; main spent one and showed the script.
+- **The locale landings (/si, /ko, …) still show only $19.99 a month**
+  while `/` now leads with the year.
+- **A demo timeout now costs the visitor's address one hourly slot**; a
+  provider outage can use up an address's hour.
+- **The install offer no longer shows on a session summary** at /review or
+  /weak-spots; it waits for the dashboard or home.
+- **Recall's Exit on the last answered card** now ends the session.
+- **On a 320x568 phone the dashboard's new row pushes "+ New pack" below
+  the fold.**
+- **Extract-image, extract-pdf and try/photo now refund** a
+  never-connected read instead of voiding it.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w37 after a week (w34 from about 2026-10-03, w35
+   and w36 10-08, w37 10-09)**, read-only SQL with hashed ids. Session 46's
+   list, plus w37 from 12:56 UTC 10-02: 503 `ai_busy` refunds against
+   `generate:void` rows; kept anonymous try rows per day; `share_anon` →
+   `share_saved_after_signup`; yearly checkouts opened from Settings,
+   Profile and the landing card; `/api/calendar` requests; duplicate pack
+   rows per account.
+2. **Review the six w37 review fixes and the four from w36**, and Session
+   45 (b)'s and Session 44 (b)'s unreviewed items, with mutants.
+3. **Left non-blocking by the w37 reviews:**
+   - never-connected-refund: set `mayHaveArrived` once a response is in
+     hand; pin the `codeOf(err)` fallback; a never-connected case in
+     `tests/vision-void.test.ts`; the stale comment in `lib/ai-health.ts`;
+     a never-connected first try then a hang-up in the retry pause is
+     still void; ~10 more real 1 s retry waits in route tests.
+   - try-void: the `asked` flag's refund side is untested and close to
+     unreachable; the 45 s deadline 504 is not driven; /api/try answers
+     502 `ai_unavailable` on a timeout where generate answers 504.
+   - meta-filter: untested drop branches (not applicable / intentionally,
+     "was", zh 此卡片 / 本卡片); real cards still dropped ("This card is not
+     applicable to 5G networks.", "not included in the notes to the
+     accounts", "out of scope for this source of law", de "Diese Lernkarte
+     nutzt das Leitner-System.", ko 자료에 없는 …, zh 资料中没有提到 …);
+     short META shapes ("Out of scope.", "This card is not needed.") now
+     reach the student by design.
+   - install-off-review: the rating row in /pack/[id] study mode on a
+     small phone was not measured; a stale comment in `InstallPrompt.tsx`.
+   - exam-reschedule-exit-summary: platform Back neither pauses nor
+     summarises (same on main; device check); the dashboard ignores
+     `pulledTo`, so due counts are stale until reload; every pulled card
+     lands on the one ceiling day; `pausedOnce` is not reset by Study
+     again; the Sinhala summary prints the next-review date in English; a
+     third `saveExamDate` caller in /upload.
+   - review-fast-start: a signed-out or revoked visitor sees "All caught
+     up!" before the redirect (pre-existing); any screen moved to
+     `sharedGetUser` must keep its `isSessionOutage` guard.
+   - dashboard-return: overlaps with the install bar and bottom nav at
+     320x568 (and the Instagram strip at 390); nothing pins that the page
+     reads display-mode; seven source-text tests.
+   - calendar-apple-everywhere: the Instagram iOS webview keeps a Google
+     link on /continue.
+   - home-fast-start-yearly: `LocalizedLanding.tsx` has no yearly line; a
+     refused stored token sends five extra reads; the landing Pro button
+     sits 42 px lower than Get started at 1280.
+   - share-first-paint-save: si/ko doors are English from ~2 s until
+     hydration, with a larger shift than main (si@390 CLS 0.046 vs 0.032);
+     no failure notice for a signed-out reader when /api/share fails;
+     storage that throws reads as signed out.
+   - try-retry-and-photo: Try again is not guarded by the build button's
+     conditions (an emptied topic sends `{"topic":""}`); 503
+     `demo_unavailable` offers Try again under a sentence that says to
+     sign up; the mount's `demoSpent()` return ignores a signed-in reader;
+     the file-picker test was loosened to admit a `<label>`.
+   - upload-save-once: no test for what is written after adoption; a
+     skewed device clock misses the lookup or adopts an older same-titled
+     pack; a sent-marked pack shows nothing until the lookup answers.
+   - notes-hint-always: the pinned strip is 348–425 px tall and pushes
+     Start recording off a 320x568 screen; its copy is about packs.
+   - podcast-voice-precheck-lang: an 80 px jump when the note lands on the
+     wall; two surviving mutants; an empty voice list still spends a
+     recap; the tests are source-text pins.
+   - yearly-terms-settings-profile: an unanchored regex lets an inverted
+     Terms condition pass; "first month 30% off" under a yearly line; on
+     wide screens the Profile yearly line is not under the Pro button.
+   - nav-short-labels: `whitespace-normal` after `truncate` passes the
+     test.
+4. **Dropped by the w37 planner, still worth doing:** /try's topic carried
+   through signup; an onboarding step-2 reload; .txt / .md notes files;
+   Daily Review keeps going past the 20 cap; BrowserHint on the pack
+   overview; an RRULE in the calendar file; YearlyAlt on /upload's Pro
+   link; `rate_month_upgradable`; /upgrade's billing period carried
+   through signup; /share chrome language at first paint; a quiz-result
+   share link; the last rating lost at exit (`EXIT_WAIT_MS`); non-English
+   second-question join trimming; the install banner over dashboard
+   actions at 320 px; a sub-44 px sweep; a `sharedGetUser` sweep;
+   `profiles` read four times (a `sharedPlan`); a Deep Dive link on the
+   pack page.
+5. **Carried from Session 46 (d)3–4**, all still open except what w37
+   landed: never-connected refunds, the "2 / 6" header and the second
+   Exit, the closed strip on /notes, the recap's language, the install bar
+   over /review's Show answer and rating row (the dashboard and home
+   overlaps remain), bottom-nav truncation, and the calendar's same-day
+   past slot.
+6. **Carried from Session 45 (d)3–5 and Session 44 (d)3**, as Session 46
+   (d)5–6 left them.
+7. **Carried from Session 43 (d)2–3**, all still open except the
+   over-broad META regex (item 2): over-trim of "In which city?"
+   follow-ups; es/fr/pt/de/hi/si single-"?" joins; grade w29's 32 sealed
+   blind packs; no-record Pro → Max on the desktop new-tab path; the
+   checkout mark's 1 h linger; `stydra-upgrade-from` crossing accounts on
+   a shared device.
+8. **Landing:** the /si 0.017 residual; `scripts/landing-ink.ts` into the
+   gate; the `node_modules/node_modules` self-symlink.
+9. **Android for Sinhala:** measure on a real Android font set first.
+10. Carried from Session 42 (d)6: **en.ts in the shared chunk**; the
+    finish-line scroll with an untouched reader; the one-idea rule.
