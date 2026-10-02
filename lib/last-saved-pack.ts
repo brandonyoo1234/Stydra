@@ -31,6 +31,7 @@
  * quota degrade to what the screen did before — no row.
  */
 
+import { AUTH_TOKEN_MARKER, isAuthTokenKey } from "@/lib/auth-hint";
 import { scopedKey } from "@/lib/user-scope";
 
 export const LAST_SAVED_PACK_KEY = "stydra-last-saved-pack";
@@ -161,4 +162,88 @@ export function lastSavedAfterLookup(
   if (row === null) return null;
   const title = typeof row.title === "string" && row.title.trim() ? row.title.slice(0, TITLE_MAX) : marker.title;
   return title === marker.title ? marker : { ...marker, title };
+}
+
+type KeyedStore = Pick<Storage, "getItem" | "key" | "length">;
+
+/**
+ * Whose session this browser holds, read from the device and nothing else.
+ *
+ * The row above used to be drawn only after `supabase.auth.getUser()` had
+ * answered, which is a request to the auth server: the empty form painted
+ * first, and some hundreds of milliseconds later the row was inserted above
+ * it and pushed the heading, the notes box and Generate down by its own
+ * height. Measured with a 400 ms auth read: the heading moved 130 px at
+ * 390x844 in English and 206 px at 320x568 in Sinhala, under a thumb.
+ *
+ * The marker is in the tab and is keyed to an account, so the only thing the
+ * first paint was waiting on is which account — and supabase-js keeps that on
+ * the device, as `user.id` inside the session it stores under
+ * `sb-<project>-auth-token`. This reads it: no client, no request, no await.
+ *
+ * It is a guess for one frame's use and nothing more. The page still asks the
+ * auth server, and what that names decides whether the row stays (see
+ * app/upload/page.tsx). Null whenever the device does not say one thing: no
+ * session, a session that will not parse, two sessions naming two accounts, or
+ * a store that refuses to be read. Null costs what the screen did before.
+ */
+export function localSessionUid(local?: KeyedStore | null): string | null {
+  try {
+    const store = local !== undefined ? local : typeof localStorage === "undefined" ? null : localStorage;
+    if (!store) return null;
+    let found: string | null = null;
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      // The session itself: not the PKCE verifier beside it, not a chunk.
+      if (!key || !isAuthTokenKey(key) || !key.endsWith(AUTH_TOKEN_MARKER)) continue;
+      const raw = store.getItem(key);
+      if (!raw) continue;
+      let parsed: unknown;
+      try { parsed = JSON.parse(raw); } catch { continue; }
+      const user = parsed && typeof parsed === "object" ? (parsed as { user?: unknown }).user : null;
+      const id = user && typeof user === "object" ? (user as { id?: unknown }).id : null;
+      if (typeof id !== "string" || !id) continue;
+      if (found !== null && found !== id) return null;
+      found = id;
+    }
+    return found;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The row for the very first paint of /upload, before the account is read.
+ *
+ * The same rule as arrival (`lastSavedRowOnArrival`), asked of the device
+ * alone: this account's marker, and only over a form that will stay empty — a
+ * pack the device holds unsaved is about to be put back on screen, and a row
+ * drawn for one frame and taken away is the jump this exists to remove.
+ * Nothing is on screen or streaming at a first render, so those two are not
+ * asked.
+ *
+ * `unsavedHeld` is handed in because lib/unsaved-pack.ts reads localStorage
+ * itself; it is asked only when there is a marker to draw.
+ */
+export function lastSavedAtFirstPaint(
+  opts?: LastSavedOptions & { local?: KeyedStore | null; unsavedHeld?: (uid: string) => boolean },
+): LastSavedPack | null {
+  const uid = localSessionUid(opts?.local);
+  if (!uid) return null;
+  const marker = readLastSavedPack(uid, opts);
+  if (marker === null) return null;
+  let held = false;
+  try { held = opts?.unsavedHeld?.(uid) ?? false; } catch { held = true; }
+  return lastSavedRowOnArrival({ marker, unsavedHeld: held, onScreen: false, streaming: false });
+}
+
+/**
+ * The row once the auth server has said who this is.
+ *
+ * The row drawn at first paint stands only for the account it was drawn for:
+ * an answer that names somebody else, or nobody, takes it down before
+ * anything else on arrival runs.
+ */
+export function lastSavedForAccount(shown: LastSavedPack | null, uid: string | null | undefined): LastSavedPack | null {
+  return shown !== null && !!uid && shown.uid === uid ? shown : null;
 }

@@ -14,7 +14,8 @@ import {
   type SavedPackRow, type UnsavedPack,
 } from "@/lib/unsaved-pack";
 import {
-  clearLastSavedPack, lastSavedAfterLookup, lastSavedRowOnArrival, readLastSavedPack, writeLastSavedPack,
+  clearLastSavedPack, lastSavedAfterLookup, lastSavedAtFirstPaint, lastSavedForAccount, lastSavedRowOnArrival,
+  readLastSavedPack, writeLastSavedPack,
   type LastSavedPack,
 } from "@/lib/last-saved-pack";
 import { afterMountRead, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
@@ -245,8 +246,16 @@ function routeFor(f: File) {
  * there to explain. So the moment it is drawn, the page is at its top. A
  * module-level function, so React calls it when the row mounts and not on each
  * render: somebody who has scrolled down to type is not pulled back up.
+ *
+ * The row is on screen from the first render now, which on a reload is before
+ * the browser puts the old scroll back — measured at 320x568 in Sinhala, the
+ * window was returned to 400 px after this had run and the row sat 328 px
+ * above the top edge. So while the row is up the browser is told not to
+ * restore a scroll for this entry, and told to again when the row goes (React
+ * calls this with null). Wrapped, because a webview may refuse the write.
  */
 function showFromTop(row: HTMLElement | null): void {
+  try { window.history.scrollRestoration = row ? "manual" : "auto"; } catch { /* the scroll below still runs */ }
   if (row) window.scrollTo(0, 0);
 }
 
@@ -750,9 +759,20 @@ function UploadForm() {
    * again on an empty form: a reload of the finished pack, or Back out of its
    * first study session. Drawn as one row above the form that names it and
    * links to it, because an empty notes box there read as "your pack is gone".
-   * Set on arrival only; see lib/last-saved-pack.ts.
+   *
+   * Read at first render, like the notes carried from /try above and for the
+   * same reason: set from the account read instead, the empty form painted
+   * first and the row was then inserted above it, moving the heading, the
+   * notes box and Generate down by 130 px (206 px in Sinhala at 320 px) under
+   * whoever had already reached for them. The marker is in the tab and the
+   * session's account is on the device, so nothing here waits on the network;
+   * the account read below then confirms the row or takes it down. Safe at
+   * first render because this subtree has no server HTML to disagree with.
+   * See lib/last-saved-pack.ts.
    */
-  const [lastSaved, setLastSaved] = useState<LastSavedPack | null>(null);
+  const [lastSaved, setLastSaved] = useState<LastSavedPack | null>(() =>
+    lastSavedAtFirstPaint({ unsavedHeld: (uid) => readUnsavedPack(uid) !== null }),
+  );
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   /**
@@ -1063,6 +1083,9 @@ function UploadForm() {
       setUserEmail(data.user?.email ?? null);
       setAccountCreated(data.user?.created_at ?? null);
       const carriedTopic = carry.forUser(uid);
+      // The row drawn at first paint was for the session this browser holds.
+      // It stays only if this answer names the same account.
+      setLastSaved((shown) => lastSavedForAccount(shown, uid));
       if (!uid) return;
       // What this student had typed when they left for a checkout from this
       // screen, back in the box it came out of. Only into a box that is still
@@ -1149,7 +1172,11 @@ function UploadForm() {
       };
       // No pack to put back and none on screen: the pack this tab saved a
       // moment ago, if there is one, named above the empty form with the two
-      // ways into it. The library is then asked for that row — not awaited,
+      // ways into it. Almost always it is on screen already, drawn at first
+      // render from the same marker, and this sets what is there; it is set
+      // either way, so a row the first render drew and this account's arrival
+      // does not offer — a pack put back, one streaming in — comes down. The
+      // library is then asked for that row — not awaited,
       // the row is drawn from the device first — so a pack deleted on its own
       // page is not called saved, and one renamed there is shown as it is
       // named now. A row dismissed or replaced by a new run while that read
@@ -1161,8 +1188,8 @@ function UploadForm() {
         streaming: arrived.streaming,
         onScreen: arrived.payload.study_guide.length > 0 || arrived.payload.key_concepts.length > 0 || arrived.payload.flashcards.length > 0,
       });
+      setLastSaved(justSaved);
       if (justSaved !== null) {
-        setLastSaved(justSaved);
         void supabase.from("packs").select("id, title").eq("id", justSaved.packId).eq("user_id", uid).maybeSingle()
           .then(({ data, error }) => {
             const now = lastSavedAfterLookup(justSaved, error ? undefined : data);

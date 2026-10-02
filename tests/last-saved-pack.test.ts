@@ -19,6 +19,12 @@
  * place a save lands writes the marker, a new run clears it, the row sits in
  * the empty-form view with a working Start studying link, and its dismiss
  * removes the marker as well as the row.
+ *
+ * And the row is on screen at the FIRST paint, not after the account read: it
+ * used to be inserted above a form already painted, which moved the heading
+ * 130 px (206 px in Sinhala at 320 px) once the auth server answered. The
+ * account is read off the device for that one frame — the session supabase-js
+ * stores — and the auth server's answer then confirms the row or removes it.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -27,6 +33,7 @@ import { join } from "node:path";
 
 import {
   writeLastSavedPack, readLastSavedPack, clearLastSavedPack, lastSavedRowOnArrival, lastSavedAfterLookup,
+  localSessionUid, lastSavedAtFirstPaint, lastSavedForAccount,
   LAST_SAVED_PACK_KEY, LAST_SAVED_PACK_MAX_AGE_MS, type LastSavedPack,
 } from "../lib/last-saved-pack";
 import { scopedKey } from "../lib/user-scope";
@@ -247,6 +254,91 @@ test("a pack renamed on its own page is shown under the name it has now", () => 
   assert.equal(lastSavedAfterLookup(MARKER, { id: 412 }), MARKER);
 });
 
+// ── The first paint ──────────────────────────────────────────────────────────
+
+const SESSION_KEY = "sb-abcdefghijklmnopqrst-auth-token";
+const session = (uid: string) => JSON.stringify({ access_token: "a.b.c", refresh_token: "r", user: { id: uid, email: "x@example.test" } });
+
+function deviceWith(entries: Record<string, string>): Storage {
+  const device = memoryStorage();
+  for (const [k, v] of Object.entries(entries)) device.setItem(k, v);
+  return device;
+}
+
+test("the account for the first paint is read off the device's own session", () => {
+  assert.equal(localSessionUid(deviceWith({ "stydra-lang": "si", [SESSION_KEY]: session(ALICE) })), ALICE);
+  // Nobody signed in, and nothing to read with.
+  assert.equal(localSessionUid(deviceWith({ "stydra-lang": "si" })), null);
+  assert.equal(localSessionUid(null), null);
+});
+
+test("anything short of one readable session is nobody", () => {
+  // Not the PKCE verifier beside the session, and not a chunk of one.
+  assert.equal(localSessionUid(deviceWith({ [`${SESSION_KEY}-code-verifier`]: session(ALICE) })), null);
+  assert.equal(localSessionUid(deviceWith({ [`${SESSION_KEY}.0`]: session(ALICE) })), null);
+  // Not a key of this app's that happens to hold a user.
+  assert.equal(localSessionUid(deviceWith({ "stydra-profile": session(ALICE) })), null);
+  for (const raw of ["not json", "null", "[]", "{}", JSON.stringify({ user: null }), JSON.stringify({ user: { id: 7 } }), JSON.stringify({ user: { id: "" } })]) {
+    assert.equal(localSessionUid(deviceWith({ [SESSION_KEY]: raw })), null, raw);
+  }
+  // Two projects' sessions naming two accounts: the device does not say which.
+  assert.equal(localSessionUid(deviceWith({ [SESSION_KEY]: session(ALICE), "sb-other-auth-token": session(BOB) })), null);
+  // Naming the same one, it does — and a broken entry beside a good one is skipped.
+  assert.equal(localSessionUid(deviceWith({ [SESSION_KEY]: session(ALICE), "sb-other-auth-token": session(ALICE) })), ALICE);
+  assert.equal(localSessionUid(deviceWith({ "sb-other-auth-token": "not json", [SESSION_KEY]: session(BOB) })), BOB);
+  // A store that will not be read.
+  const boom = () => { throw new Error("SecurityError"); };
+  assert.equal(localSessionUid({ get length(): number { return boom(); }, key: boom, getItem: boom }), null);
+  assert.equal(localSessionUid({ length: 1, key: () => SESSION_KEY, getItem: boom }), null);
+});
+
+test("the first paint draws the row for the account the device holds, with no account read", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes, week 3", { storage, now: NOW });
+  const local = deviceWith({ [SESSION_KEY]: session(ALICE) });
+  assert.deepEqual(
+    lastSavedAtFirstPaint({ local, storage, now: NOW + 60_000 }),
+    { uid: ALICE, packId: 412, title: "Enzymes, week 3", at: NOW },
+  );
+  // The same clock as every other read: past half an hour there is no row.
+  assert.equal(lastSavedAtFirstPaint({ local, storage, now: NOW + LAST_SAVED_PACK_MAX_AGE_MS + 1 }), null);
+});
+
+test("the first paint shows nobody another account's pack", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes, week 3", { storage, now: NOW });
+  // Bob signed in on the tab Alice saved in: his key is empty.
+  assert.equal(lastSavedAtFirstPaint({ local: deviceWith({ [SESSION_KEY]: session(BOB) }), storage, now: NOW }), null);
+  // Signed out, or a device that does not say: no row, and Alice's marker is left alone.
+  assert.equal(lastSavedAtFirstPaint({ local: deviceWith({}), storage, now: NOW }), null);
+  assert.equal(lastSavedAtFirstPaint({ local: null, storage, now: NOW }), null);
+  assert.notEqual(storage.getItem(KEY_ALICE), null);
+});
+
+test("the first paint draws no row over a pack that is about to be put back", () => {
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes, week 3", { storage, now: NOW });
+  const local = deviceWith({ [SESSION_KEY]: session(ALICE) });
+  const asked: string[] = [];
+  assert.equal(lastSavedAtFirstPaint({ local, storage, now: NOW, unsavedHeld: (uid) => { asked.push(uid); return true; } }), null);
+  assert.deepEqual(asked, [ALICE]);
+  assert.equal(lastSavedAtFirstPaint({ local, storage, now: NOW, unsavedHeld: () => false })?.packId, 412);
+  // A read of the held pack that throws is treated as one held: no row for a frame.
+  assert.equal(lastSavedAtFirstPaint({ local, storage, now: NOW, unsavedHeld: () => { throw new Error("blocked"); } }), null);
+  // With no marker the held pack is not read at all.
+  const none: string[] = [];
+  lastSavedAtFirstPaint({ local, storage: memoryStorage(), now: NOW, unsavedHeld: (uid) => { none.push(uid); return false; } });
+  assert.deepEqual(none, []);
+});
+
+test("the row drawn at first paint stays only for the account the auth server names", () => {
+  assert.equal(lastSavedForAccount(MARKER, ALICE), MARKER);
+  assert.equal(lastSavedForAccount(MARKER, BOB), null);
+  assert.equal(lastSavedForAccount(MARKER, null), null);
+  assert.equal(lastSavedForAccount(MARKER, undefined), null);
+  assert.equal(lastSavedForAccount(null, ALICE), null);
+});
+
 // ── The page, by source ──────────────────────────────────────────────────────
 
 const page = withoutComments(readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8"));
@@ -276,9 +368,33 @@ test("a new run clears the marker and the row before it starts streaming", () =>
 
 test("arrival reads the marker for this account and offers it only over an empty form", () => {
   assert.match(flat, /lastSavedRowOnArrival\(\{ marker: readLastSavedPack\(uid\), unsavedHeld: lost !== null, streaming: arrived\.streaming, onScreen: /);
-  assert.match(flat, /if \(justSaved !== null\) \{ setLastSaved\(justSaved\);/);
-  // Nothing else puts a row on screen: not a save, not New pack.
-  assert.equal(page.match(/setLastSaved\(/g)?.length, 4);
+  // Set whether or not there is one: a row the first render drew that this
+  // arrival does not offer comes down.
+  assert.match(flat, /\}\); setLastSaved\(justSaved\); if \(justSaved !== null\) \{ void supabase\.from\("packs"\)/);
+  // Nothing else puts a row on screen: not a save, not New pack. The five are
+  // the account check, this, the library's answer, a new run and the dismiss.
+  assert.equal(page.match(/setLastSaved\(/g)?.length, 5);
+});
+
+test("the row is in the first render, not inserted above a form already painted", () => {
+  // From an effect or from the account read, the empty form painted first and
+  // the row then pushed the heading, the notes box and Generate down by its
+  // own height: 130 px at 390x844, 206 px in Sinhala at 320x568.
+  assert.match(
+    flat,
+    /const \[lastSaved, setLastSaved\] = useState<LastSavedPack \| null>\(\(\) => lastSavedAtFirstPaint\(\{ unsavedHeld: \(uid\) => readUnsavedPack\(uid\) !== null \}\), \);/,
+  );
+  // Read with the device's own stores: the page hands in nothing that would
+  // make it wait, and no storage of its own choosing.
+  assert.equal(page.match(/lastSavedAtFirstPaint\(/g)?.length, 1);
+});
+
+test("the auth server's answer takes the first-paint row down for anybody else, signed out included", () => {
+  // Ahead of the early return for no account, or a signed-out arrival keeps it.
+  assert.match(
+    flat,
+    /const carriedTopic = carry\.forUser\(uid\); setLastSaved\(\(shown\) => lastSavedForAccount\(shown, uid\)\); if \(!uid\) return;/,
+  );
 });
 
 test("the library is asked for that row by id and owner, and only its id and title", () => {
@@ -302,7 +418,14 @@ test("the row is brought to the top of the screen when it is drawn, once", () =>
   // A reload or Back restores the scroll the pack was read at; at 320x568 that
   // left the row above the top edge and the empty notes box on screen.
   assert.match(flat, /<div data-last-saved-pack ref=\{showFromTop\}/);
-  assert.match(flat, /function showFromTop\(row: HTMLElement \| null\): void \{ if \(row\) window\.scrollTo\(0, 0\); \}/);
+  // And the browser is told not to put the old scroll back while the row is
+  // up: the row mounts in the first render now, which on a reload is before
+  // the browser restores the scroll, and at 320x568 that restore left the row
+  // 328 px above the top edge. Handed back when the row goes.
+  assert.match(
+    flat,
+    /function showFromTop\(row: HTMLElement \| null\): void \{ try \{ window\.history\.scrollRestoration = row \? "manual" : "auto"; \} catch \{ \} if \(row\) window\.scrollTo\(0, 0\); \}/,
+  );
   // Declared outside the component, so it runs on mount and not on every render.
   assert.ok(flat.indexOf("function showFromTop(") < flat.indexOf("function UploadForm("));
 });
