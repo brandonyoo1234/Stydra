@@ -13,11 +13,13 @@ import {
   canOfferInstall,
   clearStashedInstallEvent,
   installDismissed,
+  installWaitsForScroll,
   isIOSAgent,
   offersInstallOn,
   onInstallOffer,
   rememberInstallDismissed,
   requestInstall,
+  whilePastOpening,
   type BeforeInstallPromptEvent,
 } from "@/lib/install-boot";
 
@@ -169,11 +171,33 @@ export function InstallPrompt() {
   // gates the sidebar, and the signed-in home lives at "/", so adding them
   // there would strip the navigation off the home screen. `offersInstallOn`
   // names them instead, and tells "/" the landing page from "/" the home a
-  // returning student lands on — the first is a sign-up with no room for a
-  // second thing to press, the second is where the offer belongs. /continue
-  // is refused there too: it marks the session, which arms this banner, and
-  // the banner then waits for the screen Continue leads to.
-  const visible = show && offersInstallOn(pathname, signedIn);
+  // returning student lands on. It is the whole list, with the reason for each
+  // entry beside it in lib/install-boot.ts: those, /continue, a review in
+  // progress, and the two screens this app is paid for on. Every refusal there
+  // means "not on this screen" — the banner stays mounted and is drawn on the
+  // next screen that has room for it.
+  //
+  // The two home screens have room for it only below their opening, so there
+  // it is drawn only while the page is scrolled past that
+  // (`installWaitsForScroll`). `pastOpeningOn` is the path the page is
+  // scrolled on rather than a yes or a no, so leaving the screen spends it:
+  // a student who scrolled a pack and then went home has not scrolled the
+  // home, and one who comes back to the dashboard arrives at its top.
+  const [pastOpeningOn, setPastOpeningOn] = useState<string | null>(null);
+  useEffect(() => {
+    // Not before there is a banner to draw: nothing is listening to a
+    // student's scrolling on behalf of an offer that was dismissed last week.
+    if (!show) return;
+    const stop = whilePastOpening(pathname, signedIn, (past) => setPastOpeningOn(past ? pathname : null));
+    return () => {
+      stop();
+      // Leaving and coming back to the same path is a new arrival at its top.
+      setPastOpeningOn(null);
+    };
+  }, [show, pathname, signedIn]);
+
+  const scrolledIn = pastOpeningOn === pathname || !installWaitsForScroll(pathname, signedIn, 0);
+  const visible = show && scrolledIn && offersInstallOn(pathname, signedIn);
 
   // Above the `return null` below, so the hook order is the same on every
   // render; `barRef.current` is null on the renders that draw nothing.
@@ -231,11 +255,14 @@ export function InstallPrompt() {
       {/* One row, and a short one. It used to wrap: the sentence on a line of
           its own and the buttons under it, 143px of card on a 320px phone in
           English and 159.5px in Sinhala or German, seated on top of the
-          navigation. Measured at 320x568 that is the whole of the dashboard's
+          navigation. Measured at 320x568 that was the whole of the dashboard's
           Daily Review button and the whole of /review's Forgot, Got it and
-          Easy; at 360x640 it is Jump to a pack and the home's Start review.
+          Easy; at 360x640 it was Jump to a pack and the home's Start review.
           An offer that has to be closed before the screen can be used is not
-          an offer.
+          an offer. (A short card turned out not to be enough for those three
+          screens: /review is refused outright now and the two homes wait for
+          a scroll, both in lib/install-boot.ts. It is still what keeps the
+          card off the foot of every other page.)
 
           So nothing here wraps and the card is as tall as its two lines of
           type: the words take what the buttons leave (`min-w-0`, or a flex

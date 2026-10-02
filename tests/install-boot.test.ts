@@ -691,7 +691,7 @@ test("a review in progress is not a place to offer the install; the screen it en
   assert.match(withoutComments(src("components/ReviewSession.tsx")), /markFirstSessionDone\(\)/);
   assert.equal(on("/dashboard", true), true, "the screen Back to dashboard leads to");
   assert.equal(on("/", true), true, "the signed-in home");
-  assert.equal(on("/upload", true), true);
+  assert.equal(on("/settings", true), true);
   // A prefix is not a path: only the two screens and what is under them.
   assert.equal(on("/reviews", true), true);
   assert.equal(on("/weak-spots-archive", true), true);
@@ -710,7 +710,7 @@ test("the banner decides where it may appear by the shared rule, not a list of i
     ["offersInstallOn(pathname, signedIn)"],
     "InstallPrompt does not ask offersInstallOn about this screen and this session",
   );
-  assert.match(body, /const visible = show && offersInstallOn\(pathname, signedIn\);/);
+  assert.match(body, /const visible = show && scrolledIn && offersInstallOn\(pathname, signedIn\);/);
   assert.match(body, /if \(!visible\) return null;/, "the answer is computed and not obeyed");
   assert.match(body, /const pathname = usePathname\(\);/);
   // `signedIn` is the auth hint, live: the same store app/error.tsx reads.
@@ -721,6 +721,172 @@ test("the banner decides where it may appear by the shared rule, not a list of i
   );
   assert.equal(body.match(/\b(?:const|let|var)\s+(?:signedIn|pathname|visible)\b/g)?.length, 3, "one of the three is declared twice");
   assert.doesNotMatch(body, /\[\s*"\/"\s*,\s*"\/try"\s*\]/, "\"/\" is hidden for everyone again");
+});
+
+test("the screen that sells Pro and the screen that makes a pack are not places to offer the install", () => {
+  const on = installBoot.offersInstallOn;
+  // Measured on main with the bar armed: on /upgrade it lay over the Pro buy
+  // link at 360x700 and 393x720 (5 of 5 sample points), and on /upload at its
+  // 3/3 wall over the yearly link and the Upgrade button at 320x568.
+  for (const path of [
+    "/upgrade", "/upload",
+    "/upgrade/", "/upload/",
+    // What the router hands the banner is a pathname, but the wall is reached
+    // by links that carry a query, and a rule that only knows the bare path is
+    // one `usePathname` change away from covering the button again.
+    "/upload?draft=topic", "/upgrade?plan=pro", "/upload#notes", "/upload/anything",
+  ]) {
+    assert.equal(on(path, true), false, `${path} is offered the install over its buttons`);
+    assert.equal(on(path, false), false, path);
+  }
+  // A prefix is not a path.
+  for (const path of ["/uploads", "/upgraded", "/pack/upload", "/pack/1?from=/upload"]) {
+    assert.equal(on(path, true), true, path);
+  }
+  // The screens around them are still offered it.
+  for (const path of ["/pack/1", "/settings", "/dashboard", "/notes", "/profile"]) {
+    assert.equal(on(path, true), true, path);
+  }
+  // And the review rule reads a query the same way.
+  assert.equal(on("/review?pack=3", true), false);
+});
+
+test("on the two homes the bar waits for a scroll past the opening; nowhere else does it wait", () => {
+  const waits = installBoot.installWaitsForScroll;
+  assert.equal(typeof waits, "function");
+  // Measured on main: /dashboard at 320x568 had Daily Review under the bar,
+  // signed-in / at 360x640 had Start review under it, and at 390x844 the bar
+  // sat on "View all" and two of the home's tiles — so a height rule would
+  // have left the tall phone covered. A scroll is the student's own word that
+  // they are past the first thing the screen asks of them.
+  const table: [string | null, boolean, number, boolean][] = [
+    ["/dashboard", true, 0, true],
+    ["/dashboard", true, 1, true],
+    ["/dashboard", true, 100, true],
+    ["/dashboard", true, 120, true],
+    ["/dashboard", true, 121, false],
+    ["/dashboard", true, 200, false],
+    ["/dashboard", true, 5000, false],
+    ["/", true, 0, true],
+    ["/", true, 120, true],
+    ["/", true, 121, false],
+    // iOS rubber-bands above the top; that is not a scroll down the page.
+    ["/dashboard", true, -40, true],
+    // A position that cannot be read is not a scroll.
+    ["/dashboard", true, Number.NaN, true],
+    // A signed-out dashboard is a redirect in flight, and still that screen.
+    ["/dashboard", false, 0, true],
+    // The landing page is refused outright by offersInstallOn; nothing waits.
+    ["/", false, 0, false],
+    // Every other screen draws the bar the moment it is armed, as before.
+    ["/pack/1", true, 0, false],
+    ["/settings", true, 0, false],
+    ["/notes", true, 0, false],
+    ["/dashboard/anything", true, 0, false],
+    ["/dashboards", true, 0, false],
+    [null, true, 0, false],
+  ];
+  for (const [path, signedIn, y, expected] of table) {
+    assert.equal(waits(path, signedIn, y), expected, `${path} signedIn=${signedIn} scrollY=${y}`);
+  }
+});
+
+/** A window that can be scrolled, for driving whilePastOpening. */
+function scrollingWindow(scrollY: number) {
+  const fake = fakeWindow();
+  fake.win.scrollY = scrollY;
+  return {
+    ...fake,
+    scrollTo(y: number) {
+      fake.win.scrollY = y;
+      fake.emit("scroll");
+    },
+  };
+}
+
+test("the home's bar is told on each crossing of the opening, and only then", () => {
+  const w = scrollingWindow(0);
+  const told: boolean[] = [];
+  withWindow(w.win, () => {
+    const stop = installBoot.whilePastOpening("/dashboard", true, (past) => told.push(past));
+    assert.deepEqual(told, [false], "the bar is drawn over the hero before any scroll");
+    assert.equal(w.count("scroll"), 1);
+    w.scrollTo(100);
+    assert.deepEqual(told, [false], "a nudge of 100 px is not past the opening");
+    w.scrollTo(200);
+    assert.deepEqual(told, [false, true]);
+    // A fling is a scroll event a frame; each telling is a render.
+    w.scrollTo(260);
+    w.scrollTo(900);
+    assert.deepEqual(told, [false, true], "told again without a crossing");
+    // Back at the top the hero is the screen again. Measured with the bar left
+    // up: Daily Review under it at 320x568, as before the rule.
+    w.scrollTo(0);
+    assert.deepEqual(told, [false, true, false], "the bar stays over the hero on the way back up");
+    w.scrollTo(121);
+    assert.deepEqual(told, [false, true, false, true]);
+    assert.equal(w.count("scroll"), 1);
+    stop();
+    assert.equal(w.count("scroll"), 0, "the listener outlives the banner");
+    w.scrollTo(0);
+    assert.deepEqual(told, [false, true, false, true]);
+  });
+});
+
+test("a home that is already scrolled when the bar is armed is told at once", () => {
+  // A reload restores the scroll before the banner is armed; the scroll event
+  // that would have said so has already gone by.
+  const w = scrollingWindow(292);
+  const told: boolean[] = [];
+  withWindow(w.win, () => {
+    const stop = installBoot.whilePastOpening("/", true, (past) => told.push(past));
+    assert.deepEqual(told, [true]);
+    stop();
+    assert.equal(w.count("scroll"), 0);
+  });
+});
+
+test("a screen that holds nothing listens to nothing", () => {
+  const w = scrollingWindow(0);
+  let told = 0;
+  withWindow(w.win, () => {
+    const stops = [
+      installBoot.whilePastOpening("/pack/1", true, () => { told += 1; }),
+      installBoot.whilePastOpening("/", false, () => { told += 1; }),
+      installBoot.whilePastOpening("/upgrade", true, () => { told += 1; }),
+      installBoot.whilePastOpening(null, true, () => { told += 1; }),
+    ];
+    assert.equal(w.count("scroll"), 0);
+    w.scrollTo(900);
+    for (const stop of stops) assert.doesNotThrow(stop);
+  });
+  assert.equal(told, 0, "the component already has its answer for these screens");
+});
+
+test("the banner obeys the scroll rule for the screen it is on now, not the one it came from", () => {
+  const body = withoutComments(src("components/InstallPrompt.tsx"));
+  // What is kept is the pathname the page is scrolled on: a student who
+  // scrolled a pack and then went home has not scrolled the home.
+  assert.match(body, /const \[pastOpeningOn, setPastOpeningOn\] = useState<string \| null>\(null\);/);
+  assert.match(
+    body,
+    /useEffect\(\(\) => \{\s*if \(!show\) return;\s*const stop = whilePastOpening\(pathname, signedIn, \(past\) => setPastOpeningOn\(past \? pathname : null\)\);\s*return \(\) => \{\s*stop\(\);\s*setPastOpeningOn\(null\);\s*\};\s*\}, \[show, pathname, signedIn\]\);/,
+    "the scroll watch is not handed this screen and this session, or leaving the screen does not spend it",
+  );
+  assert.match(
+    body,
+    /const scrolledIn = pastOpeningOn === pathname \|\| !installWaitsForScroll\(pathname, signedIn, 0\);/,
+  );
+  assert.equal(body.match(/\bwhilePastOpening\(/g)?.length, 1);
+  assert.equal(body.match(/\bsetPastOpeningOn\(/g)?.length, 2);
+  // The component does no scroll listening of its own.
+  assert.doesNotMatch(body, /addEventListener\(\s*["']scroll["']/);
+  // The reserve under the page follows the bar: held only while it is drawn.
+  assert.match(
+    body,
+    /const bar = visible \? barRef\.current : null;\s*if \(!bar\) return;\s*return holdBottomReserve\("install", bar\);\s*\}, \[visible\]\);/,
+    "the bottom reserve is held while the bar is not drawn, or not held while it is",
+  );
 });
 
 test("a student carried out of the in-app browser counts as having studied there", () => {
@@ -812,10 +978,10 @@ test("the module exports nothing the two callers do not use", () => {
   assert.deepEqual(Object.keys(installBoot).sort(), [
     "FIRST_SESSION_EVENT", "FIRST_SESSION_KEY", "INSTALL_DISMISS_KEY", "INSTALL_READY_EVENT",
     "INSTALL_STASH", "MOBILE_MAX_WIDTH", "afterFirstSession", "canOfferInstall", "clearStashedInstallEvent",
-    "firstSessionDone", "installDismissed", "isIOSAgent", "markFirstSessionDone",
+    "firstSessionDone", "installDismissed", "installWaitsForScroll", "isIOSAgent", "markFirstSessionDone",
     "offersInstallOn", "onInstallOffer",
     "preHydrationInstallScript", "readStashedInstallEvent", "rememberInstallDismissed",
-    "requestInstall",
+    "requestInstall", "whilePastOpening",
   ]);
 });
 

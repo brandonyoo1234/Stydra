@@ -282,16 +282,105 @@ export function afterFirstSession(arm: () => (() => void) | void): () => void {
  * answer or of any rating reached the button. So, as on /continue, the mark is
  * still set here and the offer is made on the screen the session ends on: the
  * bar stays mounted and appears on the dashboard or the home.
+ *
+ * /upgrade and /upload are where this app is paid for. /upgrade is the price
+ * and one green button under it; /upload at the free limit is the wall and its
+ * Upgrade button, and below the limit it is the box a student puts notes into,
+ * which is the other thing this app needs from them. The bar is a second green
+ * button and it was drawn on top of the first: at 360x700 not one of five
+ * points across the Pro link reached the link, in English or Sinhala, and at
+ * 360x740 in German; at 320x568 the wall's Upgrade button and its yearly link
+ * were under it. An install can be asked for on any later screen. The sale
+ * cannot.
  */
 const IN_SESSION: readonly string[] = ["/review", "/weak-spots"];
+const AT_THE_TILL: readonly string[] = ["/upgrade", "/upload"];
+
+/** `/upload`, `/upload/…` and `/upload?…` are that screen; `/uploads` is another one. */
+function under(pathname: string, roots: readonly string[]): boolean {
+  const path = pathname.split(/[?#]/, 1)[0];
+  return roots.some((at) => path === at || path.startsWith(`${at}/`));
+}
 
 export function offersInstallOn(pathname: string | null, signedIn: boolean): boolean {
   if (ownsScreen(pathname)) return false;
   if (pathname === "/try") return false;
   if (pathname === "/continue") return false;
-  if (pathname !== null && IN_SESSION.some((at) => pathname === at || pathname.startsWith(`${at}/`))) return false;
+  if (pathname !== null && under(pathname, IN_SESSION)) return false;
+  if (pathname !== null && under(pathname, AT_THE_TILL)) return false;
   if (pathname === "/" && !signedIn) return false;
   return true;
+}
+
+/** How far down a home screen the page has to be before the bar may be drawn on it. */
+const PAST_THE_OPENING_PX = 120;
+
+/**
+ * Whether the bar is still waiting for this screen to be scrolled.
+ *
+ * /dashboard and the signed-in "/" are the two screens a student comes back
+ * to, and each opens on the thing they came back for: Daily Review, the
+ * reminder ask, New pack, Start review. On a phone that is the band just above
+ * the bottom nav, which is where this bar is drawn. Measured before this rule:
+ * at 320x568 the dashboard's Daily Review was under it at two points of five
+ * in English and Sinhala and at all five in German, and at 360x640 the whole
+ * of the home's Start review.
+ *
+ * A height rule ("not on a short phone") was the other candidate and it leaves
+ * the 390x844 home's tiles under the bar, so the rule is the scroll: on these
+ * two screens the bar is not drawn until the page has moved past its opening.
+ * A student who scrolls has seen the first screen and chosen to look further;
+ * one who does not is asked on the next screen instead, and the bar stays
+ * mounted across that navigation. Back at the top the bar steps aside again:
+ * measured with it left up, the return to the top put Daily Review under it
+ * at 320x568 exactly as before, and so did coming back to the dashboard from
+ * another screen.
+ *
+ * Strictly past, so a few pixels of drift at the top are not a scroll, and a
+ * scroll position that is not a number waits rather than draws. Everywhere
+ * else nothing is held and the answer is `offersInstallOn`'s alone.
+ */
+export function installWaitsForScroll(pathname: string | null, signedIn: boolean, scrollY: number): boolean {
+  const home = pathname === "/dashboard" || (pathname === "/" && signedIn);
+  if (!home) return false;
+  return !(scrollY > PAST_THE_OPENING_PX);
+}
+
+/**
+ * Keep `tell` informed of whether this screen is scrolled past its opening:
+ * once with where the page is now, then on each crossing. Returns the stop.
+ *
+ * On a screen that holds nothing it says nothing and listens to nothing: the
+ * caller already has its answer from `installWaitsForScroll(…, 0)`.
+ *
+ * The position is read once before listening, and that order matters the way
+ * it does in `onInstallOffer`: a reload restores the scroll in the first
+ * moments of the page and the banner is armed a second or more later, so the
+ * one scroll event there will ever be has already gone by.
+ *
+ * Told on crossings only. A scroll event arrives every frame of a fling, and
+ * each telling is a render of the banner.
+ *
+ * Here rather than in the component for the reason `afterFirstSession` is: a
+ * listener that outlives its banner reads, in source, exactly like one that
+ * does not.
+ */
+export function whilePastOpening(
+  pathname: string | null,
+  signedIn: boolean,
+  tell: (past: boolean) => void,
+): () => void {
+  if (!installWaitsForScroll(pathname, signedIn, 0)) return () => {};
+  let told: boolean | null = null;
+  const sync = () => {
+    const past = !installWaitsForScroll(pathname, signedIn, window.scrollY);
+    if (past === told) return;
+    told = past;
+    tell(past);
+  };
+  sync();
+  window.addEventListener("scroll", sync, { passive: true });
+  return () => window.removeEventListener("scroll", sync);
 }
 
 type Stash = { [INSTALL_STASH]?: BeforeInstallPromptEvent };
