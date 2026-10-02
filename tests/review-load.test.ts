@@ -40,7 +40,7 @@ import { isSessionOutage } from "../lib/supabase-errors";
 import { readStudyPacks } from "../lib/study-packs";
 import { readExamDates } from "../lib/exam-dates";
 import { fetchAllRows } from "../lib/paged";
-import { buildReviewQueue, studyableCards } from "../lib/review-queue";
+import { buildReviewQueue, studyableCards, unseenBeyond, withRatedHere } from "../lib/review-queue";
 import { localDateKey } from "../lib/dates";
 
 const HOST = "https://review-load.supabase.co";
@@ -205,10 +205,13 @@ const LOAD = (() => {
   return `async function load() ${block(PAGE, PAGE.indexOf("{", at))}`;
 })();
 
-const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack"];
+const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew"];
 const NAMES = [
   "alive", "supabase", "MOCK_QUEUE", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console",
   "readStudyPacks", "fetchAllRows", "readExamDates", "studyableCards", "buildReviewQueue", "localDateKey",
+  // The count of new cards the queue held back, and the cards an earlier
+  // session on this screen already dealt (none: every run here is a first load).
+  "unseenBeyond", "withRatedHere", "ratedHere",
   ...SETTERS,
 ];
 
@@ -237,6 +240,7 @@ async function review(client: unknown, clock: () => number = Date.now) {
     sharedGetUser: (c: Parameters<typeof sharedGetUser>[0]) => sharedGetUser(c, clock),
     speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readExamDates, studyableCards,
     buildReviewQueue, localDateKey,
+    unseenBeyond, withRatedHere, ratedHere: { current: [] },
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };

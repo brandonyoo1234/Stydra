@@ -1225,6 +1225,9 @@ const de: Dictionary = {
     mastered: "gemeistert",
     backToDashboardArrow: "Zurück zum Dashboard →",
     sessionFooter: "{reviewed} in dieser Sitzung wiederholt · {left} übrig",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { one: "Weiter — noch {count} neue Karte", other: "Weiter — noch {count} neue Karten" },
   },
   quiz: {
     pickTitle: "Teste dich selbst",

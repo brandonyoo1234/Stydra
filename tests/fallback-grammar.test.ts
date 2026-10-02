@@ -190,11 +190,15 @@ test("the corpus reaches every counted key in every locale", () => {
   // the all-clear home's "Next review: {day} · {count} cards" and the title of
   // the calendar event beside it. Their count is the cards scheduled on the
   // soonest future day, so at least one while drawn; zero is read here anyway.
+  // Then 2026-10-02: review.keepGoing, the button on the daily review's summary
+  // that deals the new cards a session of twenty held back. It is drawn only
+  // while that count is above zero, so its zero form is unreachable on screen
+  // and read here anyway; zh, ja and ko have only `other`.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 59, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 60, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

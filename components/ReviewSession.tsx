@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useMemo, useRef, type MouseEvent, typ
 import type { Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
 import { trackFirstStudy } from "@/lib/first-study";
-import { gradeQueuedCard, type QueuedCard } from "@/lib/review-queue";
+import { gradeQueuedCard, moreToOffer, type QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
 import { incrementReviewedToday } from "@/lib/daily";
@@ -19,7 +19,7 @@ import { browserOffersCalendarFile, reviewCalendarLink } from "@/lib/calendar-li
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { isInAppBrowser } from "@/lib/webview";
 import { offersIosHomeScreen } from "@/lib/ios-home-screen";
-import { holdExit, trackSave } from "@/lib/pending-saves";
+import { EXIT_WAIT_MS, holdExit, settleWithin, trackSave } from "@/lib/pending-saves";
 import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
@@ -75,6 +75,7 @@ export function ReviewSession({
   empty,
   banner,
   queueIncomplete = false,
+  more,
   warnings,
   examDates,
 }: {
@@ -138,6 +139,18 @@ export function ReviewSession({
    * true is the sentence at the end of it.
    */
   queueIncomplete?: boolean;
+  /**
+   * Never-seen cards this queue left out, and how to be dealt them.
+   *
+   * The daily review introduces twenty new cards a session and no more, so a
+   * student with a thirty-card pack reached "Daily review complete" with ten
+   * cards never shown and one way on, back to the dashboard. `count` is those
+   * cards; `onMore` has the page build the next queue.
+   *
+   * Optional, and /weak-spots passes none: its list is cards already rated
+   * Forgot, and there is no further run of new ones behind it.
+   */
+  more?: { count: number; onMore: () => void };
 }) {
   const { t, locale } = useI18n();
   const [session, setSession] = useState(START);
@@ -209,6 +222,26 @@ export function ReviewSession({
     },
     [leaving],
   );
+
+  /**
+   * On to the next new cards, once this session's ratings have landed.
+   *
+   * The page rebuilds its queue from `card_progress` read fresh, and a card
+   * counts as new there for as long as it has no row. The last rating of a
+   * session is still on its way when this button appears, so going at once
+   * would deal that card a second time as one never seen. It waits on the
+   * same writes `leave` waits on, under the same cap.
+   *
+   * It shares `leaving` with the link below it: one wait at a time, and a
+   * second press of either starts nothing.
+   */
+  const onMore = more?.onMore;
+  const moreCount = moreToOffer(more?.count, queueIncomplete);
+  const keepGoing = useCallback(() => {
+    if (leaving || !onMore) return;
+    setLeaving(true);
+    void settleWithin(saves.current, EXIT_WAIT_MS).then(onMore);
+  }, [leaving, onMore]);
 
   // The rating row, which a flip puts under the thumb. See the row itself.
   const ratingRow = useRef<HTMLDivElement>(null);
@@ -518,6 +551,19 @@ export function ReviewSession({
               <p className="label mt-0.5">{t("review.mastered")}</p>
             </div>
           </div>
+          {/* The cards this session held back, offered while the student is
+              still going: twenty new ones is the ceiling per session, and the
+              rest have no schedule yet, so nothing else in the app will bring
+              them up. Directly under the tally, where it is on a 320x568
+              screen without scrolling; everything about coming back another
+              day stays below it. Never over a queue that is knowingly short;
+              `moreToOffer` says why. */}
+          {moreCount > 0 && (
+            <button type="button" data-keep-going onClick={keepGoing} aria-busy={leaving || undefined}
+              className="btn-ghost mt-6 inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+              {t("review.keepGoing", { count: moreCount })}
+            </button>
+          )}
           {/* The one ask this app makes for notification permission, and the
               only moment it makes sense: the session is over, the cards have a
               next date, and nothing else on this screen can tell them when.

@@ -70,12 +70,18 @@ test("absence becomes a new card only after the history is known complete", () =
 test("the review screen gives the builder the progress read's own completeness", () => {
   const review = withoutComments(src("app/review/page.tsx"));
   const call = review.slice(
-    review.indexOf("setQueue(buildReviewQueue("),
-    review.indexOf("setLoading(false)", review.indexOf("setQueue(buildReviewQueue(")),
+    review.indexOf("const progress = withRatedHere("),
+    review.indexOf("setLoading(false)", review.indexOf("const progress = withRatedHere(")),
   );
 
   assert.ok(call.length > 100, "could not find the queue built from the progress read");
-  assert.match(call, /progressRes\.rows,[\s\S]{0,200}?progressComplete: progressRes\.complete/);
+  // The rows the builder is given are the read's own, plus a stand-in for each
+  // card this screen dealt a moment ago (`withRatedHere`); what says whether an
+  // absent row means "new" is still the read's own completeness, for the queue
+  // and for the count of cards it held back.
+  assert.match(call, /const progress = withRatedHere\(progressRes\.rows, ratedHere\.current\);/);
+  assert.match(call, /buildReviewQueue\(\s*packsRes\.rows,\s*progress,[\s\S]{0,200}?progressComplete: progressRes\.complete/);
+  assert.match(call, /unseenBeyond\(\s*packsRes\.rows,\s*progress,[\s\S]{0,200}?progressComplete: progressRes\.complete/);
   assert.doesNotMatch(call, /progressComplete: loadFailed/,
     "newness is decided by the progress read, not by unrelated pack failures");
 });

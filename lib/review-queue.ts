@@ -570,3 +570,88 @@ export function buildReviewQueue(
     ...shuffle(fresh.slice(0, Math.max(0, newLimit)), random),
   ];
 }
+
+/**
+ * How many never-seen cards are still waiting once this session's are done.
+ *
+ * `buildReviewQueue` stops at `NEW_CARDS_PER_SESSION`, and its comment promises
+ * "finish the twenty, come back, and the next twenty are there". Nothing told
+ * the student so: a thirty-card pack ended on "Daily review complete" with ten
+ * cards never shown, and those ten have no `card_progress` row, so neither the
+ * due count nor a reminder can ever point at them. This is the number the
+ * summary needs to offer them there and then.
+ *
+ * The same two rules the queue uses decide what counts: a card with a blank
+ * side is nothing to study (`isStudyable`), and a card is unseen only when the
+ * progress read reached its end. After a read that stopped partway an absent
+ * row means nothing, so the answer is 0 and no further session is offered on a
+ * guess. `shown` is the queue that was dealt, so the cards about to be rated
+ * are not counted as still to come.
+ */
+export function unseenBeyond(
+  packs: readonly QueuePack[],
+  progress: readonly QueueProgress[],
+  shown: readonly Pick<QueuedCard, "packId" | "cardIndex">[],
+  { progressComplete = true }: { progressComplete?: boolean } = {}
+): number {
+  if (!progressComplete) return 0;
+
+  const taken = new Set<string>();
+  for (const row of progress) taken.add(`${row.pack_id}:${row.card_index}`);
+  for (const card of shown) taken.add(`${card.packId}:${card.cardIndex}`);
+
+  let count = 0;
+  for (const [packId, pack] of packIndex(packs)) {
+    pack.cards.forEach((card, cardIndex) => {
+      if (isStudyable(card) && !taken.has(`${packId}:${cardIndex}`)) count += 1;
+    });
+  }
+  return count;
+}
+
+/**
+ * How many more new cards a finished session may offer: `count`, or 0.
+ *
+ * Zero over a queue that is knowingly short (`queueIncomplete`). The count was
+ * taken from the rows that did arrive, so it is a guess there, and the offer
+ * would be a full reload on the one panel that must not carry a Retry (see
+ * `queueIncomplete` in components/ReviewSession.tsx). Zero for a screen that
+ * passed no count, and for anything that is not a whole positive number, so
+ * the button's label can never read "0 more" or "NaN more".
+ */
+export function moreToOffer(count: number | null | undefined, queueIncomplete: boolean): number {
+  if (queueIncomplete) return 0;
+  return typeof count === "number" && Number.isInteger(count) && count > 0 ? count : 0;
+}
+
+/**
+ * The progress rows, plus a stand-in for every card of `rated` that has none.
+ *
+ * Keep going rebuilds the queue from `card_progress` read fresh, a moment
+ * after the last rating of the session before it. The summary waits for those
+ * writes, but only for `EXIT_WAIT_MS`: on a connection slower than that, a
+ * card rated seconds ago still has no row when the read comes back, and it
+ * would be dealt again as one never seen. The page knows which cards it dealt
+ * and the student finished, whatever the table says yet, and this is how it
+ * says so to `buildReviewQueue` and `unseenBeyond`.
+ *
+ * A stand-in is never due (a card rated today is next due tomorrow at the
+ * earliest, and a real row always wins over its stand-in), so it only ever
+ * removes a card from the new ones. Nothing here is written anywhere.
+ */
+export function withRatedHere(
+  progress: readonly QueueProgress[],
+  rated: readonly Pick<QueuedCard, "packId" | "cardIndex">[],
+): QueueProgress[] {
+  if (rated.length === 0) return [...progress];
+  const have = new Set<string>();
+  for (const row of progress) have.add(`${row.pack_id}:${row.card_index}`);
+  const out = [...progress];
+  for (const card of rated) {
+    const key = `${card.packId}:${card.cardIndex}`;
+    if (have.has(key)) continue;
+    have.add(key);
+    out.push({ pack_id: card.packId, card_index: card.cardIndex, review_count: 1, next_review: "9999-12-31" });
+  }
+  return out;
+}

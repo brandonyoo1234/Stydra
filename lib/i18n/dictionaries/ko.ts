@@ -1315,6 +1315,9 @@ const ko: Dictionary = {
     mastered: "숙달함",
     backToDashboardArrow: "대시보드로 돌아가기 →",
     sessionFooter: "이번 세션에서 {reviewed}장 복습 · {left}장 남음",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { other: "계속하기 — 새 카드 {count}장 더" },
   },
   quiz: {
     pickTitle: "스스로 퀴즈 풀기",

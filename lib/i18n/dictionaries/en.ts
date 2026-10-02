@@ -1601,6 +1601,9 @@ const en = {
     mastered: "mastered",
     backToDashboardArrow: "Back to dashboard →",
     sessionFooter: "{reviewed} reviewed this session · {left} left",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { one: "Keep going — {count} more new card", other: "Keep going — {count} more new cards" },
   },
   quiz: {
     pickTitle: "Quiz yourself",

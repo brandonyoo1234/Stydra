@@ -1191,6 +1191,9 @@ const ja: Dictionary = {
     mastered: "習得した",
     backToDashboardArrow: "ダッシュボードに戻る →",
     sessionFooter: "このセッションで{reviewed}枚復習 · 残り{left}枚",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { other: "続ける — 新しいカードがあと{count}枚" },
   },
   quiz: {
     pickTitle: "自分をテストする",

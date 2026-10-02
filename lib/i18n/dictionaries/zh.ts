@@ -1189,6 +1189,9 @@ const zh: Dictionary = {
     mastered: "已掌握",
     backToDashboardArrow: "返回仪表盘 →",
     sessionFooter: "本次会话已复习 {reviewed} 张 · 还剩 {left} 张",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { other: "继续 — 还有 {count} 张新卡" },
   },
   quiz: {
     pickTitle: "来测测自己",

@@ -1226,6 +1226,9 @@ const pt: Dictionary = {
     mastered: "dominados",
     backToDashboardArrow: "Voltar ao painel →",
     sessionFooter: "{reviewed} revisados nesta sessão · {left} restantes",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { one: "Continuar — mais {count} cartão novo", other: "Continuar — mais {count} cartões novos" },
   },
   quiz: {
     pickTitle: "Teste-se",

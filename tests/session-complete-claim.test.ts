@@ -128,7 +128,19 @@ test("nothing on the summary offers to fetch the queue again", () => {
   // The one click handler the summary may carry is "Back to dashboard"'s
   // `leave`, which waits for the last ratings to land and then leaves — it
   // navigates away, it fetches nothing (tests/review-screen.test.ts).
-  const summary = FINISHED.replace('<a href="/dashboard" onClick={leave}', '<a href="/dashboard"');
+  //
+  // And, since w38, Keep going: the next new cards after a session of twenty.
+  // It does build a fresh queue, so it is exactly what this panel must not
+  // carry over a short one, and it is drawn on a count `moreToOffer` answers 0
+  // for whenever `queueIncomplete` is set (tests/review-keep-going.test.ts
+  // holds that table). The exemption is for that button as gated, and only it.
+  assert.match(REVIEW, /const moreCount = moreToOffer\(more\?\.count, queueIncomplete\);/,
+    "Keep going is no longer withheld over a queue that is knowingly short");
+  const gated = /\{moreCount > 0 && \(\s*<button type="button" data-keep-going onClick=\{keepGoing\}/;
+  assert.match(FINISHED, gated, "Keep going is drawn without its count deciding");
+  const summary = FINISHED
+    .replace('<a href="/dashboard" onClick={leave}', '<a href="/dashboard"')
+    .replace(gated, "");
   for (const control of ["onRetry", "onClick", "LoadFailed"]) {
     assert.ok(!summary.includes(control), `the summary draws a ${control} over the panel it is qualifying`);
   }

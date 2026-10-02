@@ -1231,6 +1231,9 @@ const si: Dictionary = {
     mastered: "ප්‍රගුණ කළා",
     backToDashboardArrow: "උපකරණ පුවරුවට ආපසු →",
     sessionFooter: "මෙම සැසියේ {reviewed}ක් පුනරීක්ෂණය කළා · {left}ක් ඉතිරියි",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { one: "දිගටම කරන්න — තව අලුත් කාඩ්පත් {count}ක්", other: "දිගටම කරන්න — තව අලුත් කාඩ්පත් {count}ක්" },
   },
   quiz: {
     pickTitle: "ඔබවම පරීක්ෂා කරන්න",

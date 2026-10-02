@@ -1219,6 +1219,9 @@ const hi: Dictionary = {
     mastered: "महारत हासिल",
     backToDashboardArrow: "डैशबोर्ड पर वापस →",
     sessionFooter: "इस सत्र में {reviewed} की समीक्षा की · {left} बाकी",
+    // w38 review-keep-going: the summary's offer of the new cards a session
+    // of twenty held back.
+    keepGoing: { one: "जारी रखें — {count} और नया कार्ड", other: "जारी रखें — {count} और नए कार्ड" },
   },
   quiz: {
     pickTitle: "खुद को परखें",

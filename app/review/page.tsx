@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { S } from "@/lib/theme-tokens";
 import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
@@ -13,7 +13,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
-import { buildReviewQueue, studyableCards, type QueueProgress } from "@/lib/review-queue";
+import { buildReviewQueue, studyableCards, unseenBeyond, withRatedHere, type QueueProgress } from "@/lib/review-queue";
 import { readExamDates } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
 import { sharedGetUser } from "@/lib/shared-user";
@@ -53,6 +53,20 @@ export default function ReviewPage() {
   // part of `loadFailed`: see `readExamDates`.
   const [examDates, setExamDates] = useState<ReadonlyMap<number, string>>(new Map());
   const [reloadKey, setReloadKey] = useState(0);
+  /**
+   * Never-seen cards this session did not deal, for the summary to offer.
+   *
+   * A session introduces twenty new cards at most (`NEW_CARDS_PER_SESSION`),
+   * and a pack of thirty ended on "Daily review complete" over ten cards
+   * nobody had been shown. They have no `card_progress` row, so the due count
+   * and the reminder mail are both blind to them; the only way to reach them
+   * was to leave and come back in. Counted once, when the queue is built.
+   */
+  const [moreNew, setMoreNew] = useState(0);
+  // The cards of every session finished on this screen before a Keep going.
+  // Their ratings may still be on the way when the next queue is read; see
+  // `withRatedHere`.
+  const ratedHere = useRef<SessionCard[]>([]);
   /**
    * A pack to offer when the queue is empty, or null when there isn't one.
    *
@@ -178,10 +192,18 @@ export default function ReviewPage() {
 
       setStudyPack(packsRes.rows.find((p) => studyableCards(p).length > 0) ?? null);
 
-      setQueue(buildReviewQueue(
+      const progress = withRatedHere(progressRes.rows, ratedHere.current);
+      const dealt = buildReviewQueue(
         packsRes.rows,
-        progressRes.rows,
+        progress,
         localDateKey(),
+        { progressComplete: progressRes.complete },
+      );
+      setQueue(dealt);
+      setMoreNew(unseenBeyond(
+        packsRes.rows,
+        progress,
+        dealt,
         { progressComplete: progressRes.complete },
       ));
       setLoading(false);
@@ -211,6 +233,17 @@ export default function ReviewPage() {
   // put the spinner back, and run the effect again.
   const retry = () => {
     setLoadFailed(false);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+
+  // The next session, from the summary of this one. The same reload as Retry:
+  // the spinner unmounts the session, and the queue is built again from
+  // progress read fresh, so the cards just rated have rows and are not dealt a
+  // second time. The session waits for its own writes before it calls this,
+  // and a write that outlasts the wait is covered by `ratedHere`.
+  const keepGoing = () => {
+    ratedHere.current = [...ratedHere.current, ...queue];
     setLoading(true);
     setReloadKey((k) => k + 1);
   };
@@ -295,6 +328,9 @@ export default function ReviewPage() {
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}
           queueIncomplete={loadFailed}
+          // A count taken over rows that did not all arrive is not passed at
+          // all (tests/counts-from-a-read.test.ts).
+          more={loadFailed ? undefined : { count: moreNew, onMore: keepGoing }}
           warnings={warnings}
           examDates={examDates}
         />
