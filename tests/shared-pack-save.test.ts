@@ -103,7 +103,7 @@ test("a reader the route verified is never offered an account", () => {
     for (const signedIn of [null, false, true] as const)
       for (const answered of [false, true]) {
         const slot = doorSlot({ hinted, signedIn: shareReader(hinted, signedIn), answered });
-        assert.equal(slot === "save", hinted === true && signedIn !== false && answered, JSON.stringify({ hinted, signedIn, answered }));
+        assert.equal(slot === "save", hinted === true && signedIn === true && answered, JSON.stringify({ hinted, signedIn, answered }));
       }
   assert.doesNotMatch(rest, /href="\/auth/, "a signed-in reader is being sent to the sign-in page");
   assert.doesNotMatch(rest, /[sS]ignUpHref|[lL]ogInHref/, "a sign-in link sits outside the signed-out arm");

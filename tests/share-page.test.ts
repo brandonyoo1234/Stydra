@@ -207,6 +207,10 @@ test("doorSlot: what stands where Save goes, for every reader", () => {
   assert.equal(doorSlot({ hinted: true, signedIn: null, answered: false }), "held");
   assert.equal(doorSlot({ hinted: true, signedIn: true, answered: false }), "held");
   assert.equal(doorSlot({ hinted: true, signedIn: true, answered: true }), "save");
+  // A pack on screen and nobody named: the answer to a reader who has since
+  // signed in on another tab. It is the anonymous pack — no guide, no concepts
+  // — and Save over it copies exactly that.
+  assert.equal(doorSlot({ hinted: true, signedIn: null, answered: true }), "held");
   assert.equal(doorSlotClass("guess"), GUESS_HIDDEN);
   assert.equal(doorSlotClass("open"), "");
   assert.equal(doorSlotClass("held"), "invisible");

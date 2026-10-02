@@ -75,9 +75,16 @@ type Visit = {
   pushes: string[];
   /** The Authorization header of each request to /api/share, null for none. */
   asked: (string | null)[];
+  /** The save doors a reader could see at the moment each of those requests left. */
+  doorsWhenAsked: string[][];
+  /** The label of each `page_view` sent to /api/events, in order. */
+  arrivals: (string | null)[];
   /** Run the click handler of the button whose text is `label`. */
   press(label: string): void;
-  /** Let /api/share reply. Until this is called the page is the server's. */
+  /**
+   * Let /api/share reply. Until this is called the page is the server's. Each
+   * call answers one request, in the order they were made.
+   */
   answer(a: Answer): void;
   text(): string;
   /** hrefs of links, by whether a reader can see them. */
@@ -100,8 +107,21 @@ async function open(url: string, opts: { session?: Storage; initialPack?: typeof
   const inserts: unknown[] = [];
   const pushes: string[] = [];
   const asked: (string | null)[] = [];
-  let reply: (a: Answer) => void = () => {};
-  const replied = new Promise<Answer>((r) => { reply = r; });
+  const doorsWhenAsked: string[][] = [];
+  const arrivals: (string | null)[] = [];
+  let mounted: FakeElement | null = null;
+  // One reply per request, in order: the page asks again when who is reading
+  // changes, and the second request is not answered by the first one's reply.
+  const replies: { promise: Promise<Answer>; resolve: (a: Answer) => void }[] = [];
+  const replyTo = (n: number) => {
+    while (replies.length <= n) {
+      let resolve: (a: Answer) => void = () => {};
+      const promise = new Promise<Answer>((r) => { resolve = r; });
+      replies.push({ promise, resolve });
+    }
+    return replies[n];
+  };
+  let answers = 0;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const href = typeof input === "string" || input instanceof URL ? String(input) : input.url;
     const method = init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET");
@@ -109,8 +129,16 @@ async function open(url: string, opts: { session?: Storage; initialPack?: typeof
       new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
     if (href.startsWith(`/api/share/${SHARE_ID}`)) {
       asked.push(new Headers(init?.headers).get("authorization"));
-      const a = await replied;
+      doorsWhenAsked.push(mounted
+        ? elements(mounted).filter((e) => e.el.tagName === "A" && e.visible).map((e) => e.el.getAttribute("href") ?? "").filter(isSaveDoor)
+        : []);
+      const a = await replyTo(asked.length - 1).promise;
       return json(a.status, a.body);
+    }
+    if (href.startsWith("/api/events") && method === "POST") {
+      const sent = JSON.parse(String(init?.body ?? "{}")) as { event?: string; refusal_code?: string };
+      if (sent.event === "page_view") arrivals.push(sent.refusal_code ?? null);
+      return json(200, {});
     }
     if (href.includes("/rest/v1/packs") && method === "POST") {
       inserts.push(JSON.parse(String(init?.body ?? "{}")));
@@ -125,6 +153,7 @@ async function open(url: string, opts: { session?: Storage; initialPack?: typeof
   const View = (await import("../app/share/[share_id]/SharePackView")).default;
   const container = win.document.createElement("div");
   win.document.body.appendChild(container);
+  mounted = container;
   const router = { push: (href: string) => { pushes.push(href); }, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} };
   const root = createRoot(container as never, { onUncaughtError: (e) => { throw e; } });
   root.render(
@@ -133,8 +162,8 @@ async function open(url: string, opts: { session?: Storage; initialPack?: typeof
   );
   await until("the first render", () => container.childNodes.length > 0);
   return {
-    win, container, inserts, pushes, asked,
-    answer: (a) => reply(a),
+    win, container, inserts, pushes, asked, doorsWhenAsked, arrivals,
+    answer: (a) => replyTo(answers++).resolve(a),
     // The fake DOM stores no listeners, so a press is the handler React keeps
     // on the element itself.
     press: (label) => {
@@ -277,6 +306,121 @@ test("a stored token the route does not accept: the held doors are shown, and th
   assert.deepEqual((box.getAttribute("class") ?? "").split(" ").filter((c) => c !== "").sort(), wraps);
   assert.match(v.text(), /share\.signUpFree/);
   assert.equal(v.inserts.length, 0);
+  v.leave();
+});
+
+test("signing in on another tab: the friend's pack is not offered for saving, and Save copies the pack the route sends the reader it verified", async () => {
+  local.clear();
+  const tab = fakeStorage();
+  const v = await open(`/share/${SHARE_ID}?save=1`, { session: tab });
+  // What the route sends a reader it could not identify: the title and the
+  // cards, no guide and no concepts (tests/share-anonymous-answer.test.ts).
+  v.answer({ status: 200, body: { pack: { title: INITIAL.title, flashcards: CARDS }, signedIn: false } });
+  await until("the request to the route", () => v.asked.length === 1);
+  await settle();
+  assert.deepEqual(v.links(true).filter(isSaveDoor), SAVE_DOORS);
+
+  // They take the log-in door in a new tab and sign in there. This tab hears
+  // it as a `storage` event, and the pack on its screen is still the one sent
+  // to nobody in particular.
+  signIn();
+  v.win.emit("storage");
+  await until("the second request, as the reader who signed in", () => v.asked.length === 2);
+  assert.match(v.asked[1] ?? "", /^Bearer /);
+  // Already gone when the session had been read: "signed out" was the route's
+  // word about a reader with no token, and it is not kept for one who has one
+  // while the auth SDK — seconds, on a slow phone — loads to read it.
+  assert.deepEqual(v.doorsWhenAsked[1], [], "a reader holding a session is offered an account until their token has been read");
+  await settle();
+  assert.doesNotMatch(v.text(), /share\.saveToMyPacks/, "Save is drawn over a pack with no guide and no concepts in it");
+  assert.deepEqual(v.links(true).filter(isSaveDoor), [], "a reader holding a session is offered an account");
+  assert.deepEqual(v.links(false), SAVE_DOORS, "the doors' room is held while the route is asked again");
+  assert.equal(v.inserts.length, 0, "the save they asked for at the door was finished with the anonymous pack");
+  assert.deepEqual(v.pushes, []);
+
+  // The route's answer about them is what draws Save and finishes the save
+  // they asked for — with the guide.
+  v.answer(packAnswer({ signedIn: true }));
+  await until("the save", () => v.pushes.length === 1);
+  assert.deepEqual(v.pushes, ["/pack/9001"]);
+  assert.equal(v.inserts.length, 1);
+  assert.deepEqual(
+    (v.inserts[0] as { study_guide: { content: string }[] }).study_guide.map((s) => s.content), ["Read"],
+    "the copy is missing the guide the route sent",
+  );
+  v.leave();
+});
+
+test("signing in on another tab, and the second ask fails: the retry, and no Save over the friend's pack", async () => {
+  local.clear();
+  const v = await open(`/share/${SHARE_ID}`);
+  v.answer({ status: 200, body: { pack: { title: INITIAL.title, flashcards: CARDS }, signedIn: false } });
+  await until("the request to the route", () => v.asked.length === 1);
+  await settle();
+  signIn();
+  v.win.emit("storage");
+  await until("the second request", () => v.asked.length === 2);
+  v.answer({ status: 503, body: "<html>gateway</html>" });
+  await until("the retry", () => /common\.retry/.test(v.text()));
+  assert.match(v.text(), /What does the mitochondrion make\?/, "the cards they were reading stay");
+  assert.doesNotMatch(v.text(), /share\.saveToMyPacks/, "a failed second ask leaves Save standing over the anonymous pack");
+  assert.deepEqual(v.links(false), SAVE_DOORS);
+  assert.equal(v.inserts.length, 0);
+  v.leave();
+});
+
+test("signing out on another tab: the doors come back at once, and Save goes", async () => {
+  local.clear();
+  signIn();
+  const v = await open(`/share/${SHARE_ID}`);
+  v.answer(packAnswer({ signedIn: true }));
+  await until("Save", () => /share\.saveToMyPacks/.test(v.text()));
+  local.clear();
+  v.win.emit("storage");
+  await until("the doors", () => v.links(true).filter(isSaveDoor).length === 2);
+  assert.doesNotMatch(v.text(), /share\.saveToMyPacks/);
+  await until("the second request", () => v.asked.length === 2);
+  assert.equal(v.asked[1], null, "no token goes along for a reader who signed out");
+  v.answer({ status: 200, body: { pack: { title: INITIAL.title, flashcards: CARDS }, signedIn: false } });
+  await settle();
+  assert.deepEqual(v.links(true).filter(isSaveDoor), SAVE_DOORS);
+  assert.match(v.text(), /What does the mitochondrion make\?/);
+  assert.equal(v.inserts.length, 0);
+  v.leave();
+});
+
+test("the owner signing out on another tab is not told the pack is theirs while the route is asked again", async () => {
+  local.clear();
+  signIn();
+  const v = await open(`/share/${SHARE_ID}`);
+  v.answer(packAnswer({ signedIn: true, owner: true }));
+  await until("the owner's panel", () => /invite\.ownPack/.test(v.text()));
+  local.clear();
+  v.win.emit("storage");
+  await until("the second request", () => v.asked.length === 2);
+  await settle();
+  assert.doesNotMatch(v.text(), /invite\.ownPack/, "whoever is at this screen now, the route has not said the pack is theirs");
+  assert.deepEqual(v.links(true).filter(isSaveDoor), SAVE_DOORS);
+  v.leave();
+});
+
+test("a pack is not counted as gone because whoever is reading changed", async () => {
+  local.clear();
+  signIn();
+  const v = await open(`/share/${SHARE_ID}`, { session: fakeStorage() });
+  // Nothing learned and nothing counted: a failed load is not an arrival.
+  v.answer({ status: 503, body: "<html>gateway</html>" });
+  await until("the retry", () => /common\.retry/.test(v.text()));
+  local.clear();
+  v.win.emit("storage");
+  await until("the second request", () => v.asked.length === 2);
+  await settle();
+  // Asked and not yet answered is "loading", not "the route had no pack".
+  assert.deepEqual(v.arrivals, [], "share_gone was sent for a pack the route has not been heard from about");
+  assert.doesNotMatch(v.text(), /common\.retry|share\.loadError/, "the last reader's failed load is reported to this one");
+  v.answer({ status: 200, body: { pack: { title: INITIAL.title, flashcards: CARDS }, signedIn: false } });
+  await until("the arrival", () => v.arrivals.length === 1);
+  assert.deepEqual(v.arrivals, ["share_anon"]);
   v.leave();
 });
 

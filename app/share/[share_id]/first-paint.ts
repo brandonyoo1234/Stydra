@@ -47,14 +47,15 @@ export function shareReader(hinted: boolean | null, said: boolean | null): boole
  *  - "held": a reader who may be signed in, before the route has said. The
  *    doors keep their room and are not shown; a failed load puts its retry in
  *    the same cell.
- *  - "save": the route's pack is on screen for a reader it verified.
+ *  - "save": the route's pack is on screen for a reader it verified — both,
+ *    and said so: a pack on screen with nobody named yet is held.
  */
 export type DoorSlot = "guess" | "open" | "held" | "save";
 
 export function doorSlot(s: { hinted: boolean | null; signedIn: boolean | null; answered: boolean }): DoorSlot {
   if (s.hinted === null) return "guess";
   if (s.signedIn === false) return "open";
-  return s.answered ? "save" : "held";
+  return s.answered && s.signedIn === true ? "save" : "held";
 }
 
 /** The class that goes with each: the guess, the held box, or nothing. */

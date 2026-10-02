@@ -358,6 +358,10 @@ const OWNER_FIELD = (() => {
     if (i > 0 && /[\w$.]/.test(SRC[i - 1])) continue;
     const open = i + setter.length;
     const arg = SRC.slice(open + 1, closeParen(SRC, open) - 1).trim();
+    // Taking the claim back is not making it: the literal `false`, and nothing
+    // that could evaluate to anything else, is what the page says when whoever
+    // is reading changes and the route has not yet been heard from about them.
+    if (arg === "false") continue;
     const read = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\.([A-Za-z_$][\w$]*)\s*===\s*true$/.exec(arg);
     assert.ok(
       read,

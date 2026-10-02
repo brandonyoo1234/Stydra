@@ -186,6 +186,8 @@ export type FakeWindow = {
   history: { replaceState(state: unknown, unused: string, url: string): void; replaced: string[] };
   localStorage: Storage;
   sessionStorage: Storage;
+  /** Run the window's listeners for `type` — a `storage` event is another tab writing. */
+  emit(type: string): void;
 };
 
 /**
@@ -215,6 +217,9 @@ export function installWindow(url: string, storage: { local?: Storage; session?:
       history.replaced.push(`${to.pathname}${to.search}${to.hash}`);
     },
   };
+  // The window's own listeners are kept, unlike a node's: a screen that
+  // subscribes to `storage` is told about another tab's sign-in through one.
+  const heard: Record<string, Set<() => void>> = {};
   const win = {
     document,
     location,
@@ -222,8 +227,8 @@ export function installWindow(url: string, storage: { local?: Storage; session?:
     localStorage: storage.local ?? fakeStorage(),
     sessionStorage: storage.session ?? fakeStorage(),
     navigator: { userAgent: "node", language: "en" },
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener(type: string, listener: () => void) { (heard[type] ??= new Set()).add(listener); },
+    removeEventListener(type: string, listener: () => void) { heard[type]?.delete(listener); },
     dispatchEvent() { return true; },
     getComputedStyle: () => ({ getPropertyValue: () => "" }),
     getSelection: () => null,
@@ -244,7 +249,7 @@ export function installWindow(url: string, storage: { local?: Storage; session?:
     Object.defineProperty(g, k, { value: v, configurable: true, writable: true });
   }
   for (const k of ["window", "self"]) Object.defineProperty(g, k, { value: g, configurable: true, writable: true });
-  return win;
+  return Object.assign(win, { emit: (type: string) => { for (const l of [...(heard[type] ?? [])]) l(); } });
 }
 
 /** Whether CSS would hide this element: the `invisible` class, or an ancestor's. */

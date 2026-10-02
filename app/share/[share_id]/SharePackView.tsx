@@ -215,6 +215,24 @@ export default function SharePackView({
   // only place that has both the owner column and a verified reader id; see
   // the panel at the bottom of this file for what it changes and why.
   const [ownPack, setOwnPack] = useState(false);
+  // Everything the route said, it said about the reader storage named when it
+  // was asked. Sign in on another tab and storage names a different one: the
+  // pack on screen is still the two fields sent to nobody in particular, and
+  // "the route's pack is on screen" went on being true of it — so the session
+  // read's first guess drew Save over it, and a `?save=1` waiting on the
+  // address copied it, with no guide and no concepts, before the second
+  // answer landed. A change of reader is a change of question: the answer is
+  // forgotten in the same render, before the effect below asks again. The
+  // cards stay; they are the same cards either way. `loadError` is not here
+  // because the effect clears it before anything is painted.
+  const [askedAs, setAskedAs] = useState(hinted);
+  if (askedAs !== hinted) {
+    setAskedAs(hinted);
+    setAnswered(false);
+    setSignedIn(null);
+    setLoading(true);
+    setOwnPack(false);
+  }
   /**
    * How many times somebody else opened this link, when the route says.
    *
