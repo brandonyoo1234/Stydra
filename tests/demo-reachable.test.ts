@@ -166,8 +166,9 @@ test("the paid plans' buttons remember the plan through signup", () => {
   // monetization#3: "Get Pro" used to drop the buyer at onboarding, with no way
   // back to the price they had just chosen.
   const code = withoutComments(src("app/landing-page.tsx"));
-  assert.match(code, /href: signupPath\("\/upgrade\?plan=pro"\)/, "the Pro card forgot the plan");
-  assert.match(code, /href: signupPath\("\/upgrade\?plan=max"\)/, "the Max card forgot the plan");
+  // With the period: the cards quote the month, as the translated ones do below.
+  assert.match(code, /href: signupPath\("\/upgrade\?plan=pro&billing=monthly"\)/, "the Pro card forgot the plan or the month");
+  assert.match(code, /href: signupPath\("\/upgrade\?plan=max&billing=monthly"\)/, "the Max card forgot the plan or the month");
   // And the nine translated homepages, whose cards are markup rather than a table.
   const localized = withoutComments(src("components/LocalizedLanding.tsx"));
   // They carry the period too — these cards quote the month, and /upgrade opens

@@ -150,6 +150,32 @@ test("the locale landings quote the month and send the buyer to the month", () =
   for (const link of links) assert.equal(arrivesAt(signupPath(link)).get("billing"), "monthly");
 });
 
+test("the English landing quotes the month and sends the buyer to the month", () => {
+  const landing = src("app/landing-page.tsx");
+  // The two paid cards: the monthly price, per month.
+  assert.match(landing, /price: t\("landing\.pricing\.pricePro"\),\s*period: t\("landing\.pricing\.perMonth"\)/);
+  assert.match(landing, /price: t\("landing\.pricing\.priceMax"\),\s*period: t\("landing\.pricing\.perMonth"\)/);
+  // Each card's button: the plan and the month it quotes. Without the period
+  // /upgrade opens on the year — $149.99 once, for a reader who read $19.99.
+  const buttons = [...landing.matchAll(/href: signupPath\("(\/upgrade\?[^"]*)"\)/g)].map((m) => m[1]);
+  assert.deepEqual(buttons, [
+    "/upgrade?plan=pro&billing=monthly",
+    "/upgrade?plan=max&billing=monthly",
+  ]);
+  for (const link of buttons) assert.equal(arrivesAt(signupPath(link)).get("billing"), "monthly");
+  // The year stays on offer, as its own door: the "or $X/year" line under Pro
+  // is a link to the year, and nothing else on the page names a period.
+  const yearly = [...landing.matchAll(/href=\{signupPath\("(\/upgrade\?[^"]*)"\)\}/g)].map((m) => m[1]);
+  assert.deepEqual(yearly, ["/upgrade?plan=pro&billing=yearly"], "the yearly line is not a link to the year");
+  assert.equal(arrivesAt(signupPath(yearly[0])).get("billing"), "yearly");
+  // That link is the yearly line itself — drawn only when there is a year to sell.
+  assert.match(
+    landing,
+    /\{p\.yearly && \(\s*<Link\s+href=\{signupPath\("\/upgrade\?plan=pro&billing=yearly"\)\}[^>]*>\s*\{t\("common\.orYearly"/,
+    "the yearly link is not the p.yearly line",
+  );
+});
+
 /*
  * And the reader who arrives on `?billing=monthly` is not shown the year first.
  *

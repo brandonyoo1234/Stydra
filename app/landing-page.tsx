@@ -461,7 +461,13 @@ const buildPlans = (t: TFn) => [
     // The year, under the month — lib/landing-yearly.ts. Null, and nothing is
     // drawn, until a yearly checkout exists to back the sentence up.
     yearly: landingYearly(t("landing.pricing.pricePro")),
-    href: signupPath("/upgrade?plan=pro"),
+    // `billing=monthly` because the month is what this card quotes: a link
+    // that names no period opens /upgrade on the year (lib/checkout.ts
+    // `openingBilling`), and a reader who pressed "Get Pro" under the monthly
+    // price met a card billed once for the whole year, about seven and a half
+    // times as much. The year has its own link, the line under the price.
+    // tests/billing-through-signup.test.ts.
+    href: signupPath("/upgrade?plan=pro&billing=monthly"),
     features: [
       t("landing.pricing.proF1"),
       t("landing.pricing.proF2"),
@@ -480,7 +486,9 @@ const buildPlans = (t: TFn) => [
     desc: t("landing.pricing.maxDesc"),
     note: null,
     yearly: null,
-    href: signupPath("/upgrade?plan=max"),
+    // The month, for the same reason as Pro's — and this card has no yearly
+    // line at all, so without it a Max buyer landed on a year never quoted.
+    href: signupPath("/upgrade?plan=max&billing=monthly"),
     features: [
       t("landing.pricing.maxF1"),
       t("landing.pricing.maxF2"),
@@ -1301,14 +1309,18 @@ export default function Home() {
                     {p.period}
                   </span>
                 </p>
-                {/* Text, not a second button: the card's one control stays
-                    the one below, and /upgrade, where it leads, offers the
-                    year first. In the body colour so the launch note under it
-                    keeps the accent to itself. */}
+                {/* A link, not a second button: the card's one button is the
+                    month it quotes, and this line is the door to the year —
+                    the button names `billing=monthly`, so without this the
+                    year would be offered here and opened nowhere. Only Pro has
+                    the line (`yearly` is null elsewhere, and with no yearly
+                    checkout). In the body colour so the launch note under it
+                    keeps the accent to itself; `tap tap-tall` makes it 44px
+                    for a thumb without moving anything on the card. */}
                 {p.yearly && (
-                  <p className="tnum mt-1.5 text-sm" style={{ color: S.prose }}>
+                  <Link href={signupPath("/upgrade?plan=pro&billing=yearly")} className="tnum relative tap tap-tall mt-1.5 block w-fit text-sm underline underline-offset-4" style={{ color: S.prose }}>
                     {t("common.orYearly", { price: p.yearly.price, percent: p.yearly.percent })}
-                  </p>
+                  </Link>
                 )}
                 {p.note && (
                   <p className="tnum mt-1.5 text-xs font-medium" style={{ color: S.primary }}>
