@@ -170,6 +170,8 @@ test("the paid plans' buttons remember the plan through signup", () => {
   assert.match(code, /href: signupPath\("\/upgrade\?plan=max"\)/, "the Max card forgot the plan");
   // And the nine translated homepages, whose cards are markup rather than a table.
   const localized = withoutComments(src("components/LocalizedLanding.tsx"));
-  assert.match(localized, /href=\{signupPath\("\/upgrade\?plan=pro"\)\}/, "a translated Pro card forgot the plan");
-  assert.match(localized, /href=\{signupPath\("\/upgrade\?plan=max"\)\}/, "a translated Max card forgot the plan");
+  // They carry the period too — these cards quote the month, and /upgrade opens
+  // on the year unless told otherwise (tests/billing-through-signup.test.ts).
+  assert.match(localized, /href=\{signupPath\("\/upgrade\?plan=pro&billing=monthly"\)\}/, "a translated Pro card forgot the plan");
+  assert.match(localized, /href=\{signupPath\("\/upgrade\?plan=max&billing=monthly"\)\}/, "a translated Max card forgot the plan");
 });
