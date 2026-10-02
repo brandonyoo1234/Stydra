@@ -591,6 +591,37 @@ export function stateBilling(trials: Record<string, number>): string {
 export const BILLING_TERMS: string = stateBilling(TRIAL_DAYS);
 
 /**
+ * The yearly subscription, as the Terms have to state it — or nothing.
+ *
+ * /upgrade sells Pro by the year and links to the Terms from under the button,
+ * and the Terms said subscriptions "are billed monthly" and named no yearly
+ * price at all. That is the document a dispute, a chargeback or the payment
+ * processor's review reads, and it described neither what the buyer of a year
+ * was charged nor when they would be charged again.
+ *
+ * Mirrors the monthly clause point for point: the amount, the period it is
+ * billed for, that it renews, and that cancelling keeps what has been paid for.
+ * The amount is `PRICE_YEARLY_USD` through `statePrice`, the same function the
+ * plan rows are written by, so the Terms cannot state a year at a price the
+ * button does not charge.
+ *
+ * `available` is a parameter for the reason `PRICE_YEARLY_USD` gives: whether
+ * the year is on sale is lib/checkout.ts's `YEARLY_AVAILABLE`, not this file's.
+ * The page passes it. Empty when the year is not sold, so Terms for a deploy
+ * with no yearly variant promise nothing about one — and are, to the byte,
+ * the Terms they were.
+ */
+export function stateYearlyBilling(available: boolean, yearlyUsd: number = PRICE_YEARLY_USD): string {
+  if (!available) return "";
+  return (
+    `${PLAN_NAME.pro} is also sold as a yearly subscription at ${statePrice(yearlyUsd, "year")}. ` +
+    "A yearly subscription is billed once a year in advance, starting from the date of purchase, " +
+    "and renews for another year at the listed price until you cancel. You may cancel at any time, " +
+    "and you keep access to paid features until the end of the year you have paid for."
+  );
+}
+
+/**
  * Every plan, as the Terms have to state it. Rendered by app/terms/page.tsx,
  * derived here, and held to the tables above by tests/contract-limits.test.ts.
  */

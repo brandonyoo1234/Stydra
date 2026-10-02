@@ -11,6 +11,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
+import { withReadersLanguage } from "@/lib/i18n/account-language";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan } from "@/lib/plan";
 import { billingOutlivesDeletion, manageUrlIn } from "@/lib/cancel-first";
@@ -18,6 +19,7 @@ import { readApi } from "@/lib/api-response";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { authCheckResult } from "@/lib/auth-screen";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -74,7 +76,7 @@ import { useInAppBrowser } from "@/lib/use-in-app-browser";
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { t, locale } = useI18n();
+  const { t, locale, wanted } = useI18n();
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
@@ -464,12 +466,17 @@ export default function SettingsPage() {
     if (!email) return;
     setPasswordMsg(null);
     try {
+      // The link says the language this reader asked for, like the same link
+      // sent from /auth. The mail is opened wherever the reader's inbox is,
+      // and a device with nothing stored drew the reset form in English for a
+      // student who had pressed this in Sinhala. `wanted`, not `locale`: see
+      // lib/i18n/account-language.ts.
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         // Not back here. This page's change-password form stays disabled until
         // you type your current password, and then checks it with a sign-in —
         // so a reset link that landed here dropped you at the same wall you were
         // trying to get around. /reset-password asks only for the new one.
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: withReadersLanguage(`${window.location.origin}/reset-password`, wanted),
       });
       if (error) {
         console.error("[settings] reset email failed:", error);
@@ -1140,6 +1147,15 @@ export default function SettingsPage() {
                   {t("settings.upgradeMax")}
                 </CheckoutLink>
               </div>
+              {/* The year, under the two buttons and above the trust block: the
+                  owner's call is to lead with it, and this card sold the month
+                  only. Pro's year, since there is no yearly Max, and nothing
+                  at all unless a yearly variant is configured. A 20px line
+                  that grows 8px up into its 16px margin and 16px down, which
+                  is exactly the trust block's own margin: 44px, none of it
+                  over a button. */}
+              <YearlyAlt surface={SURFACE} userId={userId} email={email}
+                className="mt-4 relative tap tap-tall-under block w-fit text-sm underline underline-offset-4" />
               {/* No `plan` prop, and that is the whole decision on this card.
                   Everywhere else these buttons appear there is one of them, so
                   the button can state the first payment and this block can name

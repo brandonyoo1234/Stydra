@@ -13,6 +13,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { managePlanUrl } from "@/lib/checkout";
 import { isPlan, planRank } from "@/lib/plan";
 import { CheckoutLink } from "@/components/CheckoutLink";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -696,6 +697,15 @@ export default function ProfilePage() {
                     )}
                   </div>
                 </div>
+                {/* The year, under the two checkout buttons and only with them:
+                    Pro's year, since there is no yearly Max, and nothing at all
+                    unless a yearly variant is configured. The same line and the
+                    same 44px as /settings: 8px up into its 16px margin, 16px
+                    down into the trust block's. */}
+                {plan === "free" && (
+                  <YearlyAlt surface={SURFACE} userId={userId} email={email}
+                    className="mt-4 relative tap tap-tall-under block w-fit text-sm underline underline-offset-4" />
+                )}
                 {/* Only under the two checkout buttons. The other branch of
                     that ternary is the customer portal, which is a page this
                     reader has already paid through — a refund promise and the

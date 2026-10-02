@@ -39,6 +39,7 @@ import { thrownMessageKey, RequestTimeoutError } from "../lib/fetch-deadline";
 import en from "../lib/i18n/dictionaries/en";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { withReadersLanguage } from "../lib/i18n/account-language";
 
 const SETTINGS = withoutComments(src("app/settings/page.tsx"));
 
@@ -61,7 +62,7 @@ type Run = { msgs: Msg[]; sent: string[] };
  * The body of `runForgotPassword`, lifted out of the page and made callable.
  *
  * Compiled rather than matched, so what these tests exercise is the code that
- * ships. Its whole world is the seven names below; a handler that reaches for
+ * ships. Its whole world is the nine names below; a handler that reaches for
  * an eighth fails here loudly rather than being quietly half-tested.
  */
 function forgotPasswordRunner(): (email: string, answer: () => unknown) => Promise<Run> {
@@ -71,6 +72,7 @@ function forgotPasswordRunner(): (email: string, answer: () => unknown) => Promi
   const inner = body.slice(1, -1);
   const compiled = new Function(
     "email", "supabase", "window", "console", "setPasswordMsg", "authErrorKey", "thrownMessageKey",
+    "withReadersLanguage", "wanted",
     `return (async () => { ${inner} })();`,
   ) as (...a: unknown[]) => Promise<void>;
 
@@ -93,6 +95,8 @@ function forgotPasswordRunner(): (email: string, answer: () => unknown) => Promi
       { error: () => {} },
       (m: Msg) => { run.msgs.push(m); },
       authErrorKey, thrownMessageKey,
+      // The reader of this run asked for Sinhala, so the link has to say so.
+      withReadersLanguage, "si",
     );
     return run;
   };
@@ -230,7 +234,8 @@ test("a request that succeeded says so, to the address it went to", async () => 
   assert.equal(last.key, "settings.resetEmailSent");
   assert.equal(last.vars?.email, "student@example.com");
   assert.ok(phrase(last.key!), "the success sentence is not in the dictionary");
-  assert.match(r.sent[0], /-> https:\/\/stydra\.test\/reset-password$/, "the link points back at the wall it exists to get around");
+  assert.match(r.sent[0], /-> https:\/\/stydra\.test\/reset-password\?lang=si$/,
+    "the link points back at the wall it exists to get around, or lost the language it was asked for in");
 });
 
 test("no address means no request and no claim that one was made", async () => {

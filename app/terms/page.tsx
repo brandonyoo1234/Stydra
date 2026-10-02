@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { NavLogo } from "@/components/NavLogo";
 import { CopyEmail } from "@/components/CopyEmail";
-import { BILLING_TERMS, FAIR_USE_SCOPE, FIRST_PACK_TERMS, PLAN_CONTRACT } from "@/lib/plan";
+import { BILLING_TERMS, FAIR_USE_SCOPE, FIRST_PACK_TERMS, PLAN_CONTRACT, stateYearlyBilling } from "@/lib/plan";
+import { YEARLY_AVAILABLE } from "@/lib/checkout";
 import { S } from "@/lib/theme-tokens";
 import { shareMeta } from "@/lib/public-pages";
+
+/**
+ * The yearly plan, stated only where it is sold: lib/checkout.ts decides
+ * whether a year is on sale, lib/plan.ts writes the sentence and its price.
+ * Empty on a deploy with no yearly variant.
+ */
+const YEARLY_BILLING_TERMS: string = stateYearlyBilling(YEARLY_AVAILABLE);
 
 export const metadata = {
   // Bare title: the root layout appends " · Stydra" via its title template.
@@ -141,7 +149,12 @@ export default function TermsPage() {
             <p><strong style={{ color: S.text }}>First pack:</strong> {FIRST_PACK_TERMS}</p>
             <p id="fair-use"><strong style={{ color: S.text }}>Fair use:</strong> Reasonable fair-use limits protect the Service from automated or abusive use. They apply to {FAIR_USE_SCOPE}, including any plan described above as unlimited, and they cover features beyond the allowances listed above. They are set well above normal study activity, and ordinary use will not reach them. If you do hit one, you will see a clear message and the limit resets at the start of the next month — contact us if you genuinely need more.</p>
             <p>Payments are processed securely by <strong style={{ color: S.accent }}>Lemon Squeezy</strong>. By subscribing, you agree to Lemon Squeezy&rsquo;s terms of service. Stydra does not store your payment card information.</p>
-            <p><strong style={{ color: S.text }}>Billing:</strong> {BILLING_TERMS}</p>
+            {/* Two whole paragraphs rather than one with an optional tail: with
+                no yearly variant on sale the tree is the one it always was, so
+                the prerendered page and its payload are the same bytes. */}
+            {YEARLY_BILLING_TERMS
+              ? <p><strong style={{ color: S.text }}>Billing:</strong> {BILLING_TERMS} {YEARLY_BILLING_TERMS}</p>
+              : <p><strong style={{ color: S.text }}>Billing:</strong> {BILLING_TERMS}</p>}
             <p><strong style={{ color: S.text }}>Taxes:</strong> Applicable taxes are calculated and shown at checkout by our payment provider, Lemon Squeezy.</p>
             <p><strong style={{ color: S.text }}>Introductory pricing:</strong> Introductory discounts apply to the first payment only; renewals are charged at the listed price.</p>
             <p><strong style={{ color: S.text }}>Cancellation:</strong> You may cancel your subscription at any time. Cancellation takes effect at the end of the current billing period. You will continue to have access to paid features until the period ends.</p>
