@@ -32,6 +32,7 @@ import { markArrivedFromCheckout, usePlanRefresh } from "@/lib/use-plan-refresh"
 import { CHECKOUT_RETURN_DELAYS, arrivedFromCheckout, checkoutPending, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
 import { CopyEmail } from "@/components/CopyEmail";
 import { useFunnelOnce } from "@/lib/use-funnel";
+import { useNewDay } from "@/lib/use-new-day";
 
 /**
  * Which offer these rows are about, on both halves of shown→checkout.
@@ -551,6 +552,11 @@ export default function SignedInHome({
     setLoad(pressedRetry);
     setReloadKey((k) => k + 1);
   };
+  // A tab or installed app left open overnight comes back to the front on
+  // last night's reads: "Nothing is due" and yesterday's date over a morning's
+  // queue. The same re-read as Retry, so the screen holds while it runs. See
+  // lib/use-new-day.ts.
+  useNewDay(retry);
 
   // Derived stats
   //

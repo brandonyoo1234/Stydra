@@ -49,6 +49,7 @@ import { comeBackCalendar, dashboardComeBack } from "@/lib/dashboard-return";
 import { reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
 import { pushDismissed, pushSupport } from "@/lib/push-client";
 import { isInAppBrowser } from "@/lib/webview";
+import { useNewDay } from "@/lib/use-new-day";
 
 /**
  * The day the next cards come back, and the ways to be brought back on it.
@@ -596,6 +597,12 @@ export default function Dashboard() {
     setPackTotal(null);
     setReloadKey((k) => k + 1);
   };
+  // A tab or installed app left open overnight comes back to the front on
+  // last night's reads: "Nothing due right now" over a morning's queue. The
+  // loader runs again with no skeleton: the library on screen is still the
+  // student's and only the schedule is a day old, so neither the spinner nor
+  // Retry's `packTotal` reset is wanted. See lib/use-new-day.ts.
+  useNewDay(() => setReloadKey((k) => k + 1));
 
   // Derived, not stored. Mirroring this into state meant every keystroke
   // rendered the old list once before the effect corrected it.

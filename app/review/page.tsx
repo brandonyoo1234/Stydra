@@ -18,6 +18,7 @@ import { readExamDates } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
 import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
+import { useNewDay } from "@/lib/use-new-day";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -220,6 +221,20 @@ export default function ReviewPage() {
     return () => { alive = false; };
   }, [reloadKey]);
 
+  // Same retry as every other screen that can fail to load: clear the banner,
+  // put the spinner back, and run the effect again.
+  const retry = () => {
+    setLoadFailed(false);
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  };
+  // A tab or installed app left open overnight comes back to the front on
+  // last night's queue: "You're all caught up", or yesterday's summary, over a
+  // morning's due cards. Today's queue is dealt instead; every rating was saved
+  // as it was made, so a re-deal loses nothing. Above the spinner's return, as
+  // a hook has to be. See lib/use-new-day.ts.
+  useNewDay(retry);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: S.bg }}>
@@ -228,14 +243,6 @@ export default function ReviewPage() {
       </div>
     );
   }
-
-  // Same retry as every other screen that can fail to load: clear the banner,
-  // put the spinner back, and run the effect again.
-  const retry = () => {
-    setLoadFailed(false);
-    setLoading(true);
-    setReloadKey((k) => k + 1);
-  };
 
   // The next session, from the summary of this one. The same reload as Retry:
   // the spinner unmounts the session, and the queue is built again from
