@@ -238,6 +238,41 @@ export function paidPlanNamed(value: string | null | undefined): PaidPlan | null
 }
 
 /**
+ * The billing period a link named, when a link named one —
+ * `/upgrade?plan=pro&billing=monthly`.
+ *
+ * A signed-out reader cannot open a checkout, so every paid button they press
+ * is a link through signup that lands them back on the pricing page. The link
+ * used to say which plan and nothing else, and the page opens on the year: a
+ * visitor who read "$19.99 / month" on a locale landing, or pressed Monthly on
+ * /upgrade itself, made an account and met a card billed once at $149.99 —
+ * seven and a half times the payment they had agreed to. This is the other
+ * half of that link.
+ *
+ * Read like `paidPlanNamed` and for the same reason: a query parameter is a
+ * stranger's typing, and the only safe answer to `?billing=weekly` is the
+ * answer to `?billing=` — "they didn't say".
+ */
+export function billingNamed(value: string | null | undefined): Billing | null {
+  return value === "monthly" || value === "yearly" ? value : null;
+}
+
+/**
+ * The period the pricing page opens on.
+ *
+ * What the link asked for, when it asked; the year when it said nothing,
+ * because the year is the cheaper of the two per month and the one the page is
+ * there to sell (the owner's call, and not this function's to change); and the
+ * month whatever was asked on a build with no yearly checkout, where the
+ * toggle is not drawn and a "yearly" nobody can switch away from would price a
+ * button that `billingFor` then opens as monthly.
+ */
+export function openingBilling(asked: Billing | null, yearlyAvailable: boolean = YEARLY_AVAILABLE): Billing {
+  if (!yearlyAvailable) return "monthly";
+  return asked ?? "yearly";
+}
+
+/**
  * The checkout URL for a plan, with the buyer attached.
  *
  * The user_id rides along as Lemon Squeezy custom data and comes back in the

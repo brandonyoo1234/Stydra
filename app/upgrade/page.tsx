@@ -12,7 +12,7 @@ import {
   yearlyPerMonthUsd, yearlySavingsPercent,
 } from "@/lib/plan";
 import {
-  DISCOUNT_PERCENT, YEARLY_AVAILABLE, firstPaymentUsd, managePlanUrl, paidPlanNamed,
+  DISCOUNT_PERCENT, YEARLY_AVAILABLE, billingNamed, firstPaymentUsd, managePlanUrl, openingBilling, paidPlanNamed,
   type Billing, type PaidPlan,
 } from "@/lib/checkout";
 import { launchPriceLabel, priceLabel } from "@/lib/launch-price";
@@ -61,6 +61,9 @@ const LINE = `1px solid ${S.border}`;
  */
 const neverChanges = () => () => {};
 const planAsked = () => new URLSearchParams(window.location.search).get("plan");
+// `?billing=`, from the same store: the period the reader was quoted, or chose,
+// on the far side of signup. See `billingNamed` in lib/checkout.ts.
+const billingAsked = () => new URLSearchParams(window.location.search).get("billing");
 const nothingAskedYet = () => null;
 
 /*
@@ -124,7 +127,17 @@ export default function UpgradePage() {
   // month and the one this page is trying to sell — and `YEARLY_AVAILABLE` is
   // false until somebody sets NEXT_PUBLIC_CHECKOUT_PRO_YEARLY, which leaves
   // every line below exactly as it was before the year existed.
-  const [billing, setBilling] = useState<Billing>(YEARLY_AVAILABLE ? "yearly" : "monthly");
+  //
+  // Unless the link said otherwise. A signed-out reader's buy button is a trip
+  // through signup that ends back here, and the link carries the period that
+  // was on screen when they pressed it (`&billing=`, below) — so whoever was
+  // quoted $19.99 a month is not met by the year's total on their way to pay.
+  // `chosen` is a press on the toggle and outranks the link; until there is
+  // one, the page opens on what was asked for, and on the year when nothing
+  // was. Like `?plan=`, the answer lands on the pass after hydration.
+  const [chosen, setBilling] = useState<Billing | null>(null);
+  const asked = billingNamed(useSyncExternalStore(neverChanges, billingAsked, nothingAskedYet));
+  const billing: Billing = chosen ?? openingBilling(asked);
   // Someone who pays in the checkout tab comes back to this one: the card
   // flips to "your current plan" instead of keeping a live buy button up.
   // Through useCheckoutPlanRefresh, so the hook's own first read — which can
@@ -302,7 +315,7 @@ export default function UpgradePage() {
         // failures, so a refused event cannot cost the visitor the signup they
         // just pressed towards.
         <Link
-          href={signupPath(`/upgrade?plan=${paid}`)}
+          href={signupPath(`/upgrade?plan=${paid}&billing=${billing}`)}
           className={className}
           onClick={() => track("checkout_intent", { value: firstPaymentUsd(listPriceUsd(paid, billing)), currency: "USD", refusalCode: SURFACE })}
         >

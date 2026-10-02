@@ -670,7 +670,10 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               note={proNote}
               features={planFeatures(pricing, "pro")}
               cta={L.pricing.proCta}
-              href={signupPath("/upgrade?plan=pro")}
+              // `billing=monthly` because the month is what this card quotes:
+              // /upgrade opens on the year unless the link says otherwise, and
+              // the buyer would meet a first payment 7.5x the one read here.
+              href={signupPath("/upgrade?plan=pro&billing=monthly")}
               locale={locale}
             />
             <Plan
@@ -680,7 +683,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               per={L.pricing.perMonth}
               features={planFeatures(pricing, "max")}
               cta={L.pricing.maxCta}
-              href={signupPath("/upgrade?plan=max")}
+              href={signupPath("/upgrade?plan=max&billing=monthly")}
               locale={locale}
             />
           </div>
