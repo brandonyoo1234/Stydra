@@ -40,6 +40,12 @@ import { TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
 import { savePendingTopic } from "@/lib/pending-topic";
 import { onboardingWarmTargets, warmRoutes, whenIdle } from "@/lib/route-warm";
 import { loadTutorChrome } from "@/app/loading-wrapper";
+import {
+  clearOnboardingDraft,
+  namedAccountDestination,
+  readOnboardingDraft,
+  saveOnboardingDraft,
+} from "@/lib/onboarding-draft";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -129,7 +135,31 @@ function Onboarding() {
         const { row } = await readProfile<{ username?: string | null }>(
           supabase, user.id, "username"
         );
-        if (row?.username) { router.replace(next ?? "/dashboard"); return; }
+        if (row?.username) {
+          // Unless they have not finished here. Step 2 sends a student away
+          // to fetch their notes, and the tab that comes back is often a
+          // reloaded one — which starts at step 1, finds the name saved a
+          // minute ago, and used to leave for a dashboard with one button on
+          // it, taking the subject box and the sample with it. A named
+          // account that owns no pack and came for nothing in particular is
+          // on step 2 (lib/onboarding-draft.ts); every other one goes where
+          // it always went, and `?next=` is not asked about its library.
+          const destination = await namedAccountDestination(next, () => ownsAnyPack(supabase, user.id));
+          if (destination !== null) { router.replace(destination); return; }
+          // Step 2 as the save leaves it — the name it greets them by, the
+          // account id its buttons need — and with what they had typed. The
+          // sample still waits on the read above this effect, which the
+          // account id sets off: one answer decides that button, and it is
+          // not this one. Nothing here reports a registration: that is the
+          // save's, and this account has made it.
+          const draft = readOnboardingDraft(user.id);
+          setUsername(row.username);
+          setExamInput(draft.exam);
+          setTopic(draft.topic);
+          setUserId(user.id);
+          setStep(2);
+          return;
+        }
       } catch (e) {
         console.error("[onboarding] username lookup failed:", e);
       }
@@ -345,6 +375,16 @@ function Onboarding() {
     router.push(waiting ? "/upload?draft=topic" : "/upload");
   }
 
+  // What step 2 holds is kept for a reload and for nothing else. The fields
+  // write it as they change; leaving the step by any of its doors — the notes
+  // button, the subject, the sample — takes this screen down, and that is what
+  // forgets it. A reload and a discarded tab run no cleanup, which is the
+  // whole distinction: those are the two ways out that come back.
+  useEffect(() => {
+    if (step !== 2 || !userId) return;
+    return () => clearOnboardingDraft(userId);
+  }, [step, userId]);
+
   // Step 2 is where a new account goes after `complete_registration`, and it
   // used to be where its trail ended: nothing on this screen, /upload or
   // /dashboard wrote a row until a pack existed. Gated on the account id so the
@@ -420,7 +460,10 @@ function Onboarding() {
               type="date"
               value={examInput}
               min={localDateKey()}
-              onChange={(e) => setExamInput(e.target.value)}
+              onChange={(e) => {
+                setExamInput(e.target.value);
+                saveOnboardingDraft(userId, { exam: e.target.value, topic });
+              }}
               className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
               style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.text }}
             />
@@ -470,7 +513,10 @@ function Onboarding() {
               id="onboarding-topic"
               type="text"
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={(e) => {
+                setTopic(e.target.value);
+                saveOnboardingDraft(userId, { exam: examInput, topic: e.target.value });
+              }}
               maxLength={TOPIC_MAX_CHARS}
               enterKeyHint="go"
               onKeyDown={(e) => { if (isSubmitEnter(e) && topicFits(topic)) buildFromTopic(); }}

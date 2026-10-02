@@ -130,6 +130,13 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // typed, against the wrong account's quota. Ten minutes in
   // lib/pending-topic.ts, and taken out of storage by the read that acts on it.
   "stydra-pending-topic": "PER_USER",
+  // The exam date and the subject as they stand on onboarding's second step,
+  // half-typed, kept so a reload of that step comes back with them
+  // (lib/onboarding-draft.ts). One student's, written behind the sign-in gate
+  // and per tab: a tab outlives a sign-out on a shared computer, and the next
+  // account to reach step 2 in it must not find somebody else's subject in
+  // the box.
+  "stydra-onboarding-draft": "PER_USER",
   // What a signed-in student had typed on /upload when they pressed a checkout
   // link, for the fresh page the checkout may send them back to. It was the
   // device key `stydra-pending-notes` below for a while, and that key's reason

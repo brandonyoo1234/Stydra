@@ -346,9 +346,14 @@ test("onboarding doesn't ask a returning account for a name it already has", () 
   const onboarding = src("app/onboarding/page.tsx");
   assert.match(onboarding, /readProfile</, "onboarding no longer looks up the existing username");
   assert.match(onboarding, /"username"/);
+  // Forwarded to where `namedAccountDestination` says (lib/onboarding-draft.ts):
+  // `next`, or the dashboard — and for the one account that has not finished
+  // here, a named one with no pack and no `next`, step 2 rather than a
+  // redirect. Never the name form: the branch returns either way, before the
+  // code that fills it. tests/onboarding-step2-reload.test.ts holds the rule.
   assert.match(
     onboarding,
-    /if \(row\?\.username\) \{ router\.replace\(next \?\? "\/dashboard"\); return; \}/,
+    /if \(row\?\.username\) \{[\s\S]*?const destination = await namedAccountDestination\(next, \(\) => ownsAnyPack\(supabase, user\.id\)\);\s*if \(destination !== null\) \{ router\.replace\(destination\); return; \}[\s\S]*?setStep\(2\);\s*return;\s*\}/,
     "onboarding stopped forwarding an account that already has a username",
   );
   // And the destination it was handed is honoured after the form too, or the
