@@ -9723,3 +9723,255 @@ New owner calls from w37:
 9. **Android for Sinhala:** measure on a real Android font set first.
 10. Carried from Session 42 (d)6: **en.ts in the shared chunk**; the
     finish-line scroll with an untouched reader; the one-idea rule.
+
+## Session 48 — w38, eleven fixes at the walls after the first pack: an install bar that stays off the buy button and the home's review button, no Remind me inside Instagram's own browser, a finished quiz kept across a reload, an unfinished signup sent back to the username screen, the /solve and tutor walls on arrival, onboarding's second step kept across a reload, the billing period carried through signup, the pack just saved named on /upload, a buyer told the payment arrived while the plan is on its way, the same said to a signed-out browser, and Keep going after a daily review of twenty
+
+Gate at `526ed6b`: tsc 0 · eslint silent · **7401 pass / 0 fail / 0
+skipped** (Session 47: 7239; +162), run as `STYDRA_GATE=1 npm test` after
+the build, on the clean rebuild before the push · build **87/87**
+(unchanged, AGENTS.md untouched). 17 commits landed, cherry-picked oldest
+first onto `e07b277`; nothing held back; origin did not move during the
+wave (fetched before the gate and before the push; a plain fast-forward
+push). en.ts is now **1,616** keys (Session 47: 1,609); the handoff's count
+line was set at each pick that added keys, and `tests/docs.test.ts` now
+fails on any "confirms N/N keys" sentence quoting another number. tsc and
+the item's own tests ran after each pick; the full suite ran on the merged
+tree.
+- `install-bar-off-buy-and-hero` c6c9171 · `push-ask-in-app` 01470f9 ·
+  `quiz-results-keep-and-missed` bfa1c82 (part 1 only) ·
+  `dashboard-finish-signup` 149878e · `solve-tutor-walls` 3bb933d, 7aba0f9
+  (review fix) · `onboarding-step2-reload` 7c77715 ·
+  `billing-through-signup` ab1eb08, ea8eb36, 5d97882 (review fix) ·
+  `upload-last-saved-pack` 7f00f42, 36c964b (review fix) ·
+  `checkout-pending-home` e4ee358 · `paid-return-signed-out` 9b16546,
+  177797a (review fix) · `review-keep-going` 91bd7a6 · integrator 526ed6b.
+- All eleven were reviewed. Four came back with a blocking finding and
+  were fixed (solve: a vacuous test; billing: the year painted first;
+  upload: the row pushed the form down; paid-return: the handoff's key
+  count); the fixes themselves had no second reader.
+- **One seam, fixed by the integrator (526ed6b):** `needs-onboarding`'s
+  test pinned the line /onboarding used to leave by, which
+  `onboarding-step2-reload` rewrote (7400 pass / 1 fail on the first merged
+  run). The pin now reads the new exit (`row?.username` →
+  `namedAccountDestination`). The two screens still cannot bounce: the
+  dashboard sends back only a nameless, packless account, and /onboarding
+  leaves only with a name.
+- Mechanical conflicts only: the handoff's key-count line, twice (1,614,
+  then 1,616).
+
+**Deploy.** `e07b277..526ed6b` pushed about 16:35 UTC on 2026-10-02. The
+first build (stydra-k6x6w26v8) **failed on the known next/font fetch flake**
+("next/font/google queries have exactly one entry", 42 s); the identical
+source was redeployed once: `dpl_F4ttdgQB8fbeeL4wrj3PBDNgPnHb`
+(stydra-ens60uawy), created 16:36:58 UTC, Ready in ~2 min, aliased to
+stydra.xyz. By curl only: `/api/health/ai` `{"ok":true}`; `/`, `/try`,
+`/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade`
+shows 149.99 (1 matching line). `npm run indexnow` ran **once**; the
+integrator piped it through `tail`, so only the URL list was kept and the
+status line was not read. /api/generate and /api/try were never called on
+production; no browser touched production.
+
+**Every before/after read of w38 starts from about 16:39 UTC on 2026-10-02.**
+Evidence is under `scratchpad/w38/{<item>,integrate}/` in session
+99b44381-3efb-4d36-84ea-895e82825df3 and `scratchpad/int38/` in session
+98fb8088-da3b-4038-9e99-e7502ca5726e.
+
+### (a) What shipped, before → after
+
+Before = a local build of main; after = the branch on the same harness;
+"merged" = the integrator's local production build of the merged tree on
+:3797 (fake Supabase :3798, CDP :9797, kill switch before Chrome, 0
+requests reaching /api/generate or /api/try in any run, 0 non-local
+requests, 0 hydration warnings in any run).
+
+1. **The install bar stays off the buy button and the home's review
+   button** (c6c9171). The reviewer's main build: the bar over the Pro buy
+   link 5/5 at 360x700, over /upload's limit Upgrade 3–5/5 at 320x568, over
+   Daily Review 2/5 → never drawn on /upgrade, and on the two homes only
+   after a scroll past the button. Merged: Android /upgrade with the
+   install event → no bar; /library → bar.
+2. **No Remind me inside Instagram's, Facebook's or TikTok's browser**
+   (01470f9). An Instagram Android webview reporting all three push APIs
+   showed "Remind me to review", whose press could only end in the blocked
+   line → the one rule every ask reads answers unsupported. Merged:
+   Instagram Android /dashboard → 0 Remind me, Open in Chrome kept; Chrome
+   Android, same data → 1.
+3. **A finished quiz survives a reload** (bfa1c82). Reload on the score →
+   a Start button that spent another quiz → the same score and list.
+   Merged: 7/10, reload → 7/10 with Retake quiz, 1 POST to /api/quiz (an
+   intercept). **Part 2, "Study the N you missed", was not shipped.**
+4. **An unfinished signup goes back to the username screen** (149878e).
+   Back from onboarding's first screen rested on a dashboard with "0 total"
+   and no `complete_registration` → a nameless, packless account is sent to
+   /onboarding; an unread profile or packs read sends nobody. Merged: no
+   name + no pack → /onboarding step 1; no name + one pack → stays.
+5. **The /solve and tutor walls on arrival** (3bb933d, 7aba0f9). A free
+   account at 5/5 saw a live drop zone and camera button and was refused
+   after the upload → the wall is drawn from the count already read, and
+   it comes down when the plan arrives. Review fix: the sentence choice
+   moved to `lib/solve-wall.ts` and is tested per wall kind, with the
+   stale-read counter. Merged: free 5/5 → the Pro wall, no picker, no
+   camera, 0 POSTs to /api/solve.
+6. **Onboarding's second step survives a reload** (7c77715). Reload on step
+   2 → /dashboard with no fields (en, si, ko) → step 2 with the date and
+   subject typed, 0 extra `complete_registration`. Merged: both fields back
+   after the reload, 0 registrations on reload.
+7. **The billing period goes through signup, and the month paints first**
+   (ab1eb08, ea8eb36, 5d97882). A signed-out reader who chose Monthly came
+   back from signup to the year → `billing=` rides the redirect. Review
+   fix: `?billing=monthly` painted the $149.99 card for 0.6 s (3.5 s on
+   Slow 4G) and then moved 22 px → the month from the first frame. Merged:
+   136 samples through the load, 0 showing 149.99; both signup links carry
+   `billing=monthly`.
+8. **/upload names the pack this tab just saved** (7f00f42, 36c964b). A
+   reload or Back after a save showed an empty form and no trace of the
+   pack → a row with Start studying and Open pack. Review fix: the row
+   landed after the form and pushed it 130 px (206 px in Sinhala at 320) →
+   drawn in the first paint from the device's own session, then confirmed.
+   Merged: generate (intercepted) → saved → /upload again → "“Enzymes, week
+   3” is saved in your library." with both links, 1 pack insert.
+9. **A buyer is told the payment arrived while the plan is on its way**
+   (e4ee358). `/?upgraded=1` on a still-free account showed 4 buy links and
+   the Free banner, and stopped asking after ~34 s → "Payment received —
+   unlocking your plan", nothing sold, reads for nine minutes, then a
+   reload-or-email line. Merged: the line, 0 buy links, profile re-read 10
+   times in 8 s.
+10. **The same said to a signed-out browser** (9b16546, 177797a).
+    `/?upgraded=1` in a browser with no session (Lemon Squeezy's button
+    opened from a webview) showed the sales page → a strip saying the plan
+    is on the account it was bought for, with Log in back to
+    `/?upgraded=1`. Merged: strip and link present; plain `/` has none.
+11. **Keep going after a daily review of twenty** (91bd7a6). A 30-card pack
+    dealt 20 and said "complete" with 10 never shown → "Keep going — 10
+    more new cards" on the summary. Merged: 20 rated → the button → 10
+    rated → summary with no button.
+
+**Also on the merged tree:** `/`, `/si` and `/try` in en and si, 0
+hydration warnings; signup (si) on the fake → `/onboarding` (204 ms),
+`redirect_to` ends `/onboarding?lang=si`; hard /dashboard load **1**
+`auth/v1/user`; /upgrade yearly-first 149.99 and 39.99, Monthly 19.99 (a
+placeholder yearly link in the harness build only). Rebuilt clean after
+(87/87); 3797/3798/9797 free.
+
+### (b) Unverified
+
+- **Everything is headless desktop Chrome on macOS** — no WebKit, no real
+  Android, no real Instagram webview; user agents and the install event
+  were injected.
+- `checkout-pending-home`, `paid-return-signed-out`: no real Lemon Squeezy
+  return and no real webhook delay; the nine minutes and the late line were
+  not waited out on the merged tree. The reviewer drove the pending state
+  on `next dev`.
+- `push-ask-in-app`: KakaoTalk and LINE are covered by the same rule and
+  were not driven; no real webview was asked.
+- `install-bar-off-buy-and-hero`: the scroll-past rule on the two homes was
+  not re-driven on the merged tree (the reviewer's runs stand).
+- `solve-tutor-walls`: the tutor wall and the wall coming down on a
+  purchase were not re-driven on the merged tree.
+- `dashboard-finish-signup`: the late `complete_registration` for accounts
+  that left before this shipped was seen as 0 in the integrator's run (the
+  event is sent when the name is saved, not on the bounce).
+- The eight new keys in nine languages have had no native reader.
+- The four review fixes and the integrator's pin had no second reader. No
+  runtime log was read after Ready. IndexNow's status line was not kept.
+
+### (c) Still open
+
+**Owner items**, Session 47's list in the same order, unchanged:
+
+1. ~~The Lemon Squeezy prices and descriptions~~ — **done 2026-09-28**.
+2. ~~The 2-minute device test of the handoff press~~ — **reported done
+   2026-09-28**.
+3. ~~Item 8c, the confirmation URL~~ — **done 2026-09-28**.
+4. **Anthropic auto-reload and a separate dev key with a spend cap.**
+5. **Reminder deliverability:** a full-access Resend key, Google Postmaster
+   Tools, and a sending subdomain with a warm-up.
+6. **The unrun Supabase paste**, including the **funnel_events CHECK DDL**
+   and the `public_profiles` billing-link leak.
+7. ~~The Lemon Squeezy seller tax form (W-8BEN/W-9)~~ — **reported done
+   2026-09-28** (sub 2483027 cancelled too).
+8. **AD4 → `/try`.**
+9. **GitHub email for failed Actions runs.**
+10. **Item 8d:** non-English Pro and Max cost more than they pay at 70/140.
+11. **Reconnect the Meta Ads MCP connector in Claude.**
+12. ~~Decide the Max card clamp~~ — **decided 2026-09-28: unlimited, as
+    sold**; revisit on a `max_tokens` truncation or > $5/sub/month.
+
+Carried owner calls from Sessions 46–47, unchanged (the yearly line beside
+the monthly launch discount; voids against a free account; the short tab
+words; a subscriber with no voice gets no script; the locale landings show
+only the month; a demo timeout costs an hourly slot; the install offer off
+session summaries; Recall's Exit; "+ New pack" below the fold at 320x568;
+never-connected refunds on the extract routes).
+
+New owner calls from w38:
+- **Returning Google sign-ins with a name and no pack, Pro included, now
+  see onboarding's second step** (and add step-2 page views) instead of an
+  empty dashboard.
+- **An old nameless, packless account is now asked for a username** on its
+  next dashboard visit and sends `complete_registration` then, late; the
+  bounce drops the query string.
+- **Settings says "Needs Safari or Chrome"** for reminders inside an in-app
+  browser.
+- **The signed-out paid strip's Log in returns to `/?upgraded=1`**, so a
+  buyer who signs in to the wrong (or a new) account is told the payment is
+  on its way for nine minutes.
+- **`upgrade_shown` counts on /solve are not comparable across 16:39 UTC
+  10-02**: the wall is now seen on arrival, not after a refused upload.
+- **The Daily Review's cap of twenty new cards is now a pause, not a
+  limit.**
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w38 after a week** (w34 from about 10-03, w35 and
+   w36 10-08, w37 10-09, w38 10-09 from 16:39 UTC 10-02), read-only SQL
+   with hashed ids. Session 47's list, plus: `complete_registration` per
+   signup; accounts with no username and no pack; `upgrade_shown` on /solve
+   against solves refused; monthly checkouts opened after a signup from
+   /upgrade; quiz POSTs per finished quiz; reviews of more than 20 new
+   cards in one day.
+2. **Review the four w38 review fixes and the integrator's pin, the six
+   from w37 and the four from w36**, and Session 45 (b)'s and Session 44
+   (b)'s unreviewed items, with mutants.
+3. **Not landed in w38:** the quiz's "Study the N you missed" button
+   (`lib/quiz-missed.ts` is in, the button is not).
+4. **Left non-blocking by the w38 reviews:**
+   - billing-through-signup: the English landing's Pro and Max links
+     (`app/landing-page.tsx:461`, `:480`) carry no billing (pinned by
+     `tests/demo-reachable.test.ts:169-170`); the billing toggle buttons
+     are 30 px tall (pre-existing); zh CLS +0.011.
+   - paid-return-signed-out / checkout-pending-home, the seam: a wrong or
+     new account signed in from the strip is told "payment received"
+     (untested); pending lasts one mount, and "Reload this page" ends it;
+     the desktop plan badge reads "Free" while pending; a `sessionStorage`
+     that throws; the strip covers the header.
+   - upload-last-saved-pack: test gaps on the row; a refused second
+     generate clears the marker.
+   - onboarding-step2-reload: step 1 flashes for ~2 s and the greeting is
+     stale on the restored step.
+   - dashboard-finish-signup: the bounce drops the query string.
+   - solve-tutor-walls: a hole when a stored answer is on screen.
+   - quiz-results-keep-and-missed: a weak source pin; a surviving
+     `missedCards` mutant; a finished run kept seven days with no date on
+     it.
+   - review-keep-going: the button is below the fold at 320 px in si and
+     de (its comment says otherwise); a due card can be dealt again when
+     writes are slow; focus is lost on the press.
+   - install-bar-off-buy-and-hero: the bar mounts and unmounts around the
+     120 px line; the passive listener is unpinned.
+   - push-ask-in-app: the dashboard's caller-side `isInAppBrowser` check is
+     now redundant.
+5. **Dropped by the w38 planner, still worth doing:** a `sharedGetUser`
+   sweep; /try's topic carried through signup; .txt / .md notes files;
+   YearlyAlt on /upload's Pro link and `rate_month_upgradable`; BrowserHint
+   on the pack overview and a Deep Dive link; an RRULE in the calendar
+   file; /share chrome language at first paint; a quiz-result share link;
+   the last rating lost at exit; non-English second-question join
+   trimming; a sub-44 px sweep; `profiles` read four times (a
+   `sharedPlan`); removing the push gate's caller-side checks; the quiz's
+   missed-cards button (item 3).
+6. **Carried from Session 47 (d)3**, all still open except what w38 landed
+   (the install bar over the dashboard's and home's actions).
+7. **Carried from Session 47 (d)5–10**, unchanged: Session 46 (d)3–4,
+   Session 45 (d)3–5 and Session 44 (d)3, Session 43 (d)2–3, the landing
+   residuals, Android for Sinhala, and en.ts in the shared chunk.
