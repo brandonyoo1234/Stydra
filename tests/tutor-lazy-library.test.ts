@@ -152,7 +152,17 @@ beforeEach(() => {
   windowListeners.clear();
   asked.length = 0;
   (globalThis as unknown as { window: unknown }).window = fakeWindow;
+  // The tutor listens for the tab coming back (usePlanRefresh), which is a
+  // listener on the document. Nothing here fires it: with no checkout marked
+  // it reads nothing, and the counts below stay the tutor's own.
+  (globalThis as unknown as { document: unknown }).document = {
+    visibilityState: "visible",
+    addEventListener: noListener,
+    removeEventListener: noListener,
+  };
 });
+
+function noListener() {}
 
 /** Let every promise in flight land, then draw what it set. */
 async function settle(host: HookHost<Props, unknown>) {

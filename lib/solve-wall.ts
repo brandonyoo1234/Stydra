@@ -1,0 +1,72 @@
+/**
+ * The quota wall on /solve: when it is drawn, where, and what takes it down.
+ *
+ * Seen before this, on a free account back on /solve with its five solves
+ * spent: a meter reading "5/5" over the drop zone and the camera button, both
+ * live. The student photographed the problem, the phone uploaded it, and the
+ * answer was a refusal: the amber box and the buy button arrived only with the
+ * 403. The count that draws the meter is the same count the server refuses
+ * on, so the screen already knew. /notes walls on arrival for the same reason
+ * (app/notes/page.tsx, `wallAtTop`).
+ *
+ * And nothing on the screen listened for the purchase. A student who bought
+ * from that box in the tab it opened came back to the box, still selling Pro,
+ * with a live buy button under it.
+ */
+import { PLAN_SOLVE_QUOTA, quotaFor } from "@/lib/plan";
+import { isPaid } from "@/lib/paid-return";
+import type { Allowance } from "@/lib/usage-month";
+
+/** Which offer the wall makes: Pro to a free account, Max to a Pro one. */
+export type SolveWallKind = "free" | "plan";
+
+/**
+ * The wall this month's count raises by itself, before any request.
+ *
+ * Null when there is no count to go on. `readAllowance` answers null for a
+ * plan it could not read, for an unlimited plan (Max) and for a count that did
+ * not come back, and none of those is a spent month. A plan that is not known
+ * raises nothing either: the sentence names the plan.
+ */
+export function solveWallOnArrival(usage: Allowance | null, plan: string | null): SolveWallKind | null {
+  if (!usage || plan === null) return null;
+  if (usage.used < usage.quota) return null;
+  return plan === "free" ? "free" : "plan";
+}
+
+/**
+ * The one wall on the screen, or none.
+ *
+ * `refused` is the server's answer to a request (a 403 with a quota code) and
+ * `arrival` is the count's. Both can be true at once: a refusal, then Clear.
+ * One answer comes back so the box is drawn once, and the server's kind wins
+ * because its sentence is the one on screen.
+ *
+ * `replacesPicker`: with the month spent and nothing else on the screen, the
+ * drop zone and the camera button are doors to a refusal, and the wall stands
+ * where they stood. A photo already picked keeps its preview, and an answer
+ * put back from the last visit (lib/solve-store.ts) keeps the screen it was
+ * left on: the wall the count raises waits for both.
+ */
+export function solveWall(screen: {
+  refused: SolveWallKind | null;
+  arrival: SolveWallKind | null;
+  photo: boolean;
+  answer: boolean;
+}): { kind: SolveWallKind; replacesPicker: boolean } | null {
+  const atArrival = screen.arrival !== null && !screen.photo && !screen.answer;
+  const kind = screen.refused ?? (atArrival ? screen.arrival : null);
+  if (kind === null) return null;
+  return { kind, replacesPicker: atArrival };
+}
+
+/**
+ * Whether a plan read takes the wall down.
+ *
+ * The free wall sells Pro, so any paid plan answers it. The Pro wall sells
+ * Max, and only a plan with no ceiling on solves answers that one: a second
+ * read of "pro" is the plan the student already had.
+ */
+export function liftsSolveWall(kind: SolveWallKind, plan: string): boolean {
+  return kind === "free" ? isPaid(plan) : !isFinite(quotaFor(PLAN_SOLVE_QUOTA, plan));
+}

@@ -31,6 +31,8 @@ import { stripEmphasis } from "@/lib/markdown-inline";
 import { railBand } from "@/lib/tutor-rail";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_CHAT_QUOTA } from "@/lib/plan";
+import { isPaid } from "@/lib/paid-return";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 
@@ -402,6 +404,16 @@ function useAITutor() {
     loadAllowance().catch((e) => console.error("[tutor] couldn't read this month's replies:", e));
     return () => { alive = false; };
   }, []);
+
+  // The wall under the meter sells Pro, and the meter is only ever read on
+  // mount and on the next send. A student who bought from that wall came back
+  // to it, still selling, over a box they could no longer type past without
+  // sending something first. Only the free plan has a count here
+  // (PLAN_CHAT_QUOTA), so a count on screen is the free plan, and any paid
+  // plan landing takes the count and its wall away.
+  usePlanRefresh(userId, usage ? "free" : null, (next) => {
+    if (isPaid(next)) setUsage(null);
+  });
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt

@@ -357,6 +357,15 @@ const PLAN_AWARE: { file: string; withholds: string | null; feature?: GatedFeatu
   // away from a free account, and /api/grade, the thing the panel is offered
   // underneath, is in no `enforcePlanFeature` call at all.
   { file: "app/pack/[id]/page.tsx", withholds: null },
+  // /solve asks lib/solve-wall.ts whether the month's solves are spent and
+  // draws the offer in the picker's place on arrival, where it used to wait
+  // for the 403. It withholds nothing a plan gates: the count is the one
+  // enforceSolveQuota refuses on, said before the photo instead of after it.
+  { file: "app/solve/page.tsx", withholds: null },
+  // The tutor's meter and its wall are a count (PLAN_CHAT_QUOTA), not a plan
+  // gate. It asks lib/paid-return.ts one thing: whether a plan read on the way
+  // back from checkout is a paid one, so the wall it was selling from goes.
+  { file: "app/ai-tutor-chrome.tsx", withholds: null },
 ];
 
 const COMPARES_PLAN = /\bplan\w*\s*[!=]==\s*"(free|pro|max)"/;

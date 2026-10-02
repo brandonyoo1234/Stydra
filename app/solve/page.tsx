@@ -22,6 +22,8 @@ import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { fileDataUrl, redrawDataUrl } from "@/lib/photo-downscale";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
+import { liftsSolveWall, solveWall, solveWallOnArrival } from "@/lib/solve-wall";
+import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { clearSolve, readSolve, saveSolve } from "@/lib/solve-store";
@@ -199,6 +201,13 @@ export default function SolvePage() {
    * honest to draw: signed out, unlimited, or a count that didn't come back.
    */
   const [usage, setUsage] = useState<Allowance | null>(null);
+  // The plan that allowance was read against, or null until a read answers.
+  // The wall names the plan, so a count alone is not enough to draw it.
+  const [plan, setPlan] = useState<string | null>(null);
+  // Which allowance read is the latest one asked for. Three places ask: the
+  // mount, Analyze, and the plan changing under the screen. An older answer
+  // landing after a newer one would put a spent month back over a purchase.
+  const allowanceAsk = useRef(0);
   // When the answer on screen came back. State rather than a fresh timestamp
   // at each save, so opening the page and revealing the solution does not push
   // the week out again on a problem from six days ago.
@@ -257,12 +266,15 @@ export default function SolvePage() {
       // all arrive as a null allowance, and all three draw nothing — a bar
       // with no end is noise, and a reassuring wrong number is worse than
       // none. See lib/usage-month.ts.
-      const { allowance, error } = await readAllowance(supabase, uid, "solve", PLAN_SOLVE_QUOTA);
+      const ask = ++allowanceAsk.current;
+      const { allowance, plan: known, error } = await readAllowance(supabase, uid, "solve", PLAN_SOLVE_QUOTA);
       if (error) {
         console.error("[solve] couldn't read this month's usage:", error);
         return;
       }
-      if (alive) setUsage(allowance);
+      if (!alive || ask !== allowanceAsk.current) return;
+      setUsage(allowance);
+      setPlan(known);
     })().catch((e) => {
       console.error("[solve] session lookup failed:", e);
     });
@@ -286,6 +298,66 @@ export default function SolvePage() {
       at: solvedAt,
     });
   }, [userId, subject, problem, hint, solution, hintTruncated, solutionTruncated, showSolution, solvedAt]);
+
+  // The purchase landing, seen from here. The amber box below opens checkout
+  // in another tab, and this screen used to learn nothing from it: back on
+  // /solve the box still sold Pro to a student who had just bought it.
+  //
+  // The count is dropped before it is read again, not after. It was read
+  // against the old plan's ceiling, and "5/5" beside a plan of Pro is a spent
+  // Pro month for as long as the read takes.
+  usePlanRefresh(userId, plan, (next) => {
+    setPlan(next);
+    if (upsell && liftsSolveWall(upsell, next)) setError(null);
+    setUsage(null);
+    if (!userId) return;
+    const ask = ++allowanceAsk.current;
+    readAllowance(supabase, userId, "solve", PLAN_SOLVE_QUOTA)
+      .then(({ allowance, error: usageError }) => {
+        if (usageError) console.error("[solve] couldn't read this month's usage:", usageError);
+        if (ask === allowanceAsk.current) setUsage(allowance);
+      })
+      .catch((e) => console.error("[solve] couldn't read this month's usage:", e));
+  });
+
+  // The month's count is the count the server refuses on, so a spent month is
+  // known here before any photo is taken. See lib/solve-wall.ts.
+  const arrival = solveWallOnArrival(usage, plan);
+  const wall = solveWall({
+    refused: error ? upsell : null,
+    arrival,
+    photo: image !== null,
+    answer: hint !== null,
+  });
+  // The server's sentence when it has sent one. Otherwise the same key with
+  // the same vars the route would have sent (lib/rate-limit.ts), so the wall
+  // reads the same whether a request raised it or the count did.
+  const wallText = error && upsell
+    ? error
+    : wall && usage
+      ? wall.kind === "free"
+        ? t("errors.quotaSolveFree", { quota: usage.quota, pro: PLAN_SOLVE_QUOTA.pro })
+        : t("errors.quotaSolvePlan", { quota: usage.quota })
+      : null;
+
+  // The Pro wall's button goes to the billing portal, and the 403 path reads
+  // that address when the refusal lands. A wall the count raises has had no
+  // refusal, so it is read here, once the wall is known to be the Pro one.
+  useEffect(() => {
+    if (arrival !== "plan" || !userId) return;
+    let alive = true;
+    (async () => {
+      const { row, error: portalError } = await readProfile<{ plan?: string; customer_portal_url?: string }>(
+        supabase, userId, "plan, customer_portal_url");
+      // A failed read and a subscriber with no portal stored both leave the
+      // button on `managePlanUrl`'s fallback; only the first is a bug.
+      if (portalError) console.error("[solve] couldn't read the billing portal:", portalError);
+      if (alive && row?.customer_portal_url) setPortalUrl(row.customer_portal_url);
+    })().catch((e) => console.error("[solve] couldn't read the billing portal:", e));
+    return () => {
+      alive = false;
+    };
+  }, [arrival, userId]);
 
   async function handleFile(file: File) {
     setError(null);
@@ -371,6 +443,8 @@ export default function SolvePage() {
       // comes back as a null allowance and draws nothing — see
       // lib/usage-month.ts.
       if (userId) {
+        // Counted as an ask so an earlier read still out cannot land over it.
+        allowanceAsk.current++;
         const { allowance, error: usageError } =
           await readAllowance(supabase, userId, "solve", PLAN_SOLVE_QUOTA);
         // The refresh owns the meter even when its answer is null. Leaving the
@@ -523,8 +597,10 @@ export default function SolvePage() {
           )}
         </div>
 
-        {/* Upload area */}
-        {!image && (
+        {/* Upload area. Not drawn over a spent month: the drop zone and the
+            camera button would both lead to a refusal, and the wall below
+            stands where they stood. */}
+        {!image && !wall?.replacesPicker && (
           <div className="space-y-4">
             {/* See app/upload/page.tsx: the input is `sr-only` rather than
                 `hidden` so it keeps its place in the tab order, and the zone is
@@ -633,13 +709,17 @@ export default function SolvePage() {
             the photo wouldn't upload, and a screen reader announced the offer
             as a failure. Both branches of `upsell` are quotas — free out of
             its five, Pro out of its forty — so both are amber. */}
-        {error && upsell && (
-          <div className="mt-4 rounded-lg px-4 py-3"
+        {/* One box for both ways the wall is raised, the count on arrival and
+            the server's 403, so it is never drawn twice and the prompt inside
+            it stays mounted when one turns into the other (a refusal, then
+            Clear). */}
+        {wall && wallText && (
+          <div className={`${wall.replacesPicker ? "" : "mt-4 "}rounded-lg px-4 py-3`}
             style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
-            <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{error}</p>
+            <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{wallText}</p>
             {/* Unmoved: `upgrade_shown` fires from in here, once, and it is
                 the only count of how often this wall is reached. */}
-            <UpgradePrompt kind={upsell} userId={userId} email={userEmail} portalUrl={portalUrl} />
+            <UpgradePrompt kind={wall.kind} userId={userId} email={userEmail} portalUrl={portalUrl} />
           </div>
         )}
         {error && !upsell && (
