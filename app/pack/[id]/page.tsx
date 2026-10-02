@@ -19,7 +19,7 @@ import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDay
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
-import { dueCards, isStudyable, progressForCard, ratedCards, studyableCards, unseenCards } from "@/lib/review-queue";
+import { dueCards, isStudyable, progressForCard, ratedCards, studyableCards, todayDeckFor, unseenCards, type QueuedCard } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { isPlanDayHeading } from "@/lib/study-plan-text";
@@ -1529,6 +1529,16 @@ function resumeOrderOf(
   return [...unrated, ...pairsOf(studyableCards(row)).filter((p) => !first.has(p.idx))];
 }
 
+/**
+ * Today's deck (`todayDeckFor`) as the study overlay takes it, under a heading
+ * that names it honestly: a deck of nothing but due cards is the due session —
+ * the one a calendar event opens, under "Due today — N" — and a deck with
+ * unseen cards in it is today's cards, which "due" would overstate.
+ */
+function todayDealOf(cards: QueuedCard[]): { pairs: { card: Flashcard; idx: number }[]; kind: "today" | "due" } {
+  return { pairs: pairsOf(cards), kind: cards.some((c) => c.isNew) ? "today" : "due" };
+}
+
 export default function PackPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return <PackScreen key={id} id={id} />;
@@ -1591,7 +1601,7 @@ function PackScreen({ id }: { id: string }) {
   const [studyDeal, setStudyDeal] = useState<{
     pairs: { card: Flashcard; idx: number }[];
     /** Which entrance this was, for the label the overlay's header prints. */
-    kind: "all" | "unrated" | "due";
+    kind: "all" | "unrated" | "due" | "today";
   } | null>(null);
   const [recallMode, setRecallMode] = useState(false);
   const [weakSpotsMode, setWeakSpotsMode] = useState(false);
@@ -1762,6 +1772,15 @@ function PackScreen({ id }: { id: string }) {
   // nothing to resume either. In between is the state 25 of the first 37
   // accounts to build a pack are sitting in.
   const unratedResumable = unratedPairs.length > 0 && unratedPairs.length < studyPairs.length;
+
+  // What the scheduler wants from this pack today: the due cards, then the
+  // unseen ones up to the daily review's cap — the cards /review would deal
+  // from it. The bright Study deals it when it is a real choice, smaller than
+  // the pack, and "Study all" keeps the whole pack one tap away. A pack never
+  // rated, and one with nothing due and nothing unseen, has no today deck and
+  // keeps the single Study over the whole pack.
+  const todayDeck = todayDeckFor(packRow, cardProgress, today);
+  const todayDeal = todayDeck && todayDeck.length < studyPairs.length ? todayDealOf(todayDeck) : null;
 
   // ── Load ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -2082,23 +2101,20 @@ function PackScreen({ id }: { id: string }) {
     const row = { id: packId ?? 0, title, flashcards };
     const deck = resumeOrderOf(row, cardProgress);
     if (deck.length === 0) return;
-    // What a calendar event opens on the day it fires: the cards that came
-    // due, under the same "Due for review (N)" heading the button on this
-    // screen deals them under, so the session cannot offer a different set
-    // from the one that was advertised to open it. Empty for a pack with
-    // unrated cards left — that is `resumeOrderOf`'s case and stays its case.
-    const scheduled = unseenCards(row, cardProgress).length > 0
-      ? []
-      : dueCards(row, cardProgress, localDateKey());
-    const due = pairsOf(scheduled);
+    // Today's cards whenever the pack has a today deck: the due ones, then the
+    // unseen ones up to the daily review's cap — what /review would deal from
+    // this pack. On a pack rated all the way through that is the cards that
+    // came due, which is what a calendar event opens on the day it fires,
+    // under the same "Due today — N" heading. This is also the link the upload
+    // banner's "Start studying", the quiz's results and the home's streak CTA
+    // point at, and it used to deal the unseen cards and then the whole rest
+    // of the pack behind them, cards not due included. A pack never rated, or
+    // with nothing due and nothing unseen, keeps `resumeOrderOf`: the whole
+    // pack, unseen first, the honest answer to "study anyway".
+    const todays = todayDeckFor(row, cardProgress, localDateKey());
     dealtFromUrl.current = true;
-    // The unrated cards first, not the pack from card one. This is the link the
-    // upload banner's "Start studying" points at and the link the home screen's
-    // streak CTA points at — both a student arriving to make progress — and
-    // with nothing due and nothing unrated the whole pack is the honest answer
-    // to "study anyway".
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
-    setStudyDeal(due.length > 0 ? { pairs: due, kind: "due" } : { pairs: deck, kind: "all" });
+    setStudyDeal(todays ? todayDealOf(todays) : { pairs: deck, kind: "all" });
     params.delete("study");
     const query = params.toString();
     window.history.replaceState(null, "",
@@ -3137,7 +3153,9 @@ function PackScreen({ id }: { id: string }) {
             ? t("pack.notStudiedLabel")
             : studyDeal.kind === "due"
               ? t("pack.dueTodayLabel", { count: studyDeal.pairs.length })
-              : t("pack.allCards")}
+              : studyDeal.kind === "today"
+                ? t("pack.todayLabel", { count: studyDeal.pairs.length })
+                : t("pack.allCards")}
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
@@ -3269,7 +3287,22 @@ function PackScreen({ id }: { id: string }) {
 
               {!editMode && (
                 <div className="flex gap-2 flex-wrap mt-4">
-                    {studyPairs.length > 0 && (
+                    {/* Today's cards on the bright button once the pack has a
+                        today deck smaller than itself, with the whole pack on
+                        a ghost one beside it. Otherwise the one Study over the
+                        whole pack, which a first session has always had. */}
+                    {todayDeal ? (
+                      <>
+                        <button onClick={() => setStudyDeal({ pairs: [...todayDeal.pairs], kind: todayDeal.kind })}
+                          className="btn-glow px-4 py-2 text-sm">
+                          {t("pack.studyToday", { count: todayDeal.pairs.length })}
+                        </button>
+                        <button onClick={() => setStudyDeal({ pairs: [...studyPairs], kind: "all" })}
+                          className="btn-ghost px-4 py-2 text-sm">
+                          {t("pack.studyAll")}
+                        </button>
+                      </>
+                    ) : studyPairs.length > 0 && (
                       <button onClick={() => setStudyDeal({ pairs: [...studyPairs], kind: "all" })}
                         className="btn-glow px-4 py-2 text-sm">
                         {t("pack.study")}

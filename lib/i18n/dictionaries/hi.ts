@@ -1302,6 +1302,11 @@ const hi: Dictionary = {
     examDateFailed: "परीक्षा की तारीख सेव नहीं हो सकी। थोड़ी देर में फिर कोशिश करें।",
     progressNotSaved: "वह रेटिंग सेव नहीं हुई, इसलिए रीलोड के बाद हट सकती है। कनेक्शन जाँचें।",
     study: "पढ़ें",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { one: "आज के {count} कार्ड पढ़ें", other: "आज के {count} कार्ड पढ़ें" },
+    studyAll: "सभी पढ़ें",
+    todayLabel: { one: "आज — {count} कार्ड", other: "आज — {count} कार्ड" },
     quiz: "क्विज़",
     recall: "स्मरण",
     exit: "← बाहर निकलें",

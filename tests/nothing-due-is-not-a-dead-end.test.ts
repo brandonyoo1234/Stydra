@@ -32,6 +32,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
+import { todayDeckFor } from "../lib/review-queue";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -100,32 +101,55 @@ test("the lapsed hero leads with the study link and keeps New pack beside it", (
 });
 
 // ── 3. what a calendar reminder opens ─────────────────────────────────────
+// The ?study=1 effect, from the line that builds today's deck to the deal.
+function studyLinkEffect(): string {
+  const at = PACK.indexOf("const todays = todayDeckFor(");
+  assert.ok(at > 0, "?study=1 no longer builds today's deck");
+  return PACK.slice(at, PACK.indexOf("params.delete(\"study\")", at));
+}
+
 test("a scheduled arrival is dealt the cards it was scheduled for", () => {
-  const at = PACK.indexOf("const scheduled =");
-  assert.ok(at > 0, "?study=1 no longer builds a due deck");
-  const effect = PACK.slice(at, PACK.indexOf("dealtFromUrl.current = true", at));
-  assert.match(effect, /dueCards\(row, cardProgress, localDateKey\(\)\)/, "the deck is not the due cards");
+  // A pack rated all the way through, three cards come due: the calendar event
+  // opens on those three and nothing else, due first being all there is.
+  const cards = Array.from({ length: 12 }, (_, i) => ({ question: `q${i}`, answer: `a${i}` }));
+  const pack = { id: 7, title: "Bio", flashcards: cards };
+  const progress = cards.map((_, i) => ({ card_index: i, review_count: 2, ease: "medium" as const,
+    next_review: i < 3 ? "2026-10-01" : "2026-10-09" }));
+  const deck = todayDeckFor(pack, progress, "2026-10-02");
+  assert.deepEqual(deck?.map((c) => c.cardIndex), [0, 1, 2], "the deck is not the due cards");
+  assert.ok(deck?.every((c) => !c.isNew), "a finished pack's arrival was dealt a new card");
+  const effect = studyLinkEffect();
+  assert.match(effect, /todayDeckFor\(row, cardProgress, localDateKey\(\)\)/, "the link deals some other deck");
   // Today by the reader's clock. The calendar event was written by the same
   // browser, and a server key would open the wrong day for half the world.
   assert.ok(!effect.includes("dayKey("), "the due day is read from something other than this browser");
 });
 
-test("a pack with cards never rated is still resumed, not re-dealt", () => {
-  // The narrower half of the fix, stated: `resumeOrderOf` was written for the
-  // half-finished pack and keeps it. Only a pack with nothing unrated left can
-  // be opened on its due cards.
-  const at = PACK.indexOf("const scheduled =");
-  const decl = PACK.slice(at, PACK.indexOf(";", PACK.indexOf("dueCards(", at)));
-  assert.match(decl, /unseenCards\(row, cardProgress\)\.length > 0\s*\n?\s*\?\s*\[\]/, "the unrated guard is gone");
+test("a pack never rated, or with nothing due and nothing unseen, still gets the whole pack", () => {
+  // Today's deck replaces the resume only where there is a today to deal.
+  // Without one, `resumeOrderOf` — unseen first, then the rest — stays the
+  // answer, and on a first session that is the whole pack from card one.
+  const effect = studyLinkEffect();
+  assert.match(effect, /setStudyDeal\(todays \? todayDealOf\(todays\) : \{ pairs: deck, kind: "all" \}\)/,
+    "the fallback to the whole pack is gone");
+  const at = PACK.indexOf("const deck = resumeOrderOf(row, cardProgress);");
+  assert.ok(at > 0 && at < PACK.indexOf("const todays = todayDeckFor("), "the fallback deck is not the resume order");
+  const cards = Array.from({ length: 5 }, (_, i) => ({ question: `q${i}`, answer: `a${i}` }));
+  assert.equal(todayDeckFor({ id: 1, title: "t", flashcards: cards }, [], "2026-10-02"), null,
+    "a pack nobody has rated was handed a today deck");
+  const notDue = cards.map((_, i) => ({ card_index: i, review_count: 1, next_review: "2026-10-05" }));
+  assert.equal(todayDeckFor({ id: 1, title: "t", flashcards: cards }, notDue, "2026-10-02"), null,
+    "a pack with nothing due and nothing unseen was handed an empty deck");
 });
 
 test("the due session is labelled as the due session", () => {
   // The heading is what makes the deck checkable: a student told "Due for
   // review (9)" can count the nine. Labelling a nine-card deck "All cards"
-  // would be the same lie in the other direction.
-  const at = PACK.indexOf('kind: "due"');
-  assert.ok(at > 0, "the due deal has no kind of its own");
+  // would be the same lie in the other direction — and so would calling a deck
+  // with new cards in it "due".
+  assert.match(PACK, /kind: cards\.some\(\(c\) => c\.isNew\) \? "today" : "due"/, "the due deal has no kind of its own");
   assert.match(PACK, /studyDeal\.kind === "due"\s*\n?\s*\? t\("pack\.dueTodayLabel"/, "the due deck borrows another heading");
+  assert.match(PACK, /studyDeal\.kind === "today"\s*\n?\s*\? t\("pack\.todayLabel"/, "today's deck borrows another heading");
 });
 
 // ── 4. whose day "studied today" is ───────────────────────────────────────

@@ -1309,6 +1309,11 @@ const fr: Dictionary = {
     examDateFailed: "Impossible d’enregistrer la date de l’examen. Réessayez dans un instant.",
     progressNotSaved: "Cette évaluation n’a pas été enregistrée, elle risque de disparaître au rechargement. Vérifiez votre connexion.",
     study: "Réviser",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { one: "Réviser la {count} carte du jour", other: "Réviser les {count} cartes du jour" },
+    studyAll: "Tout réviser",
+    todayLabel: { one: "Aujourd’hui — {count} carte", other: "Aujourd’hui — {count} cartes" },
     quiz: "Quiz",
     recall: "Restitution",
     exit: "← Quitter",

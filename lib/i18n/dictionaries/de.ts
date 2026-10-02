@@ -1308,6 +1308,11 @@ const de: Dictionary = {
     examDateFailed: "Das Prüfungsdatum konnte nicht gespeichert werden. Versuche es in einem Moment erneut.",
     progressNotSaved: "Diese Bewertung wurde nicht gespeichert und ist nach einem Neuladen vielleicht weg. Prüfe deine Verbindung.",
     study: "Lernen",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { one: "Heutige {count} Karte lernen", other: "Heutige {count} Karten lernen" },
+    studyAll: "Alle lernen",
+    todayLabel: { one: "Heute — {count} Karte", other: "Heute — {count} Karten" },
     quiz: "Quiz",
     recall: "Abrufen",
     exit: "← Beenden",

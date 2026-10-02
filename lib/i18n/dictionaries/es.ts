@@ -1309,6 +1309,11 @@ const es: Dictionary = {
     examDateFailed: "No se pudo guardar la fecha del examen. Inténtalo de nuevo en un momento.",
     progressNotSaved: "Esa valoración no se guardó, así que puede desaparecer al recargar. Revisa tu conexión.",
     study: "Estudiar",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { one: "Estudiar la {count} tarjeta de hoy", other: "Estudiar las {count} tarjetas de hoy" },
+    studyAll: "Estudiar todas",
+    todayLabel: { one: "Hoy — {count} tarjeta", other: "Hoy — {count} tarjetas" },
     quiz: "Cuestionario",
     recall: "Evocar",
     exit: "← Salir",

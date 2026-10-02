@@ -1314,6 +1314,11 @@ const si: Dictionary = {
     examDateFailed: "විභාග දිනය සුරැකිය නොහැකි විය. මොහොතකින් නැවත උත්සාහ කරන්න.",
     progressNotSaved: "එම ශ්‍රේණිගත කිරීම සුරැකුණේ නැත, එබැවින් නැවත පූරණය කිරීමෙන් පසු එය නොතිබිය හැක. සම්බන්ධතාවය පරීක්ෂා කරන්න.",
     study: "අධ්‍යයනය",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { one: "අද කාඩ්පත් {count}ක් අධ්‍යයනය කරන්න", other: "අද කාඩ්පත් {count}ක් අධ්‍යයනය කරන්න" },
+    studyAll: "සියල්ල අධ්‍යයනය",
+    todayLabel: { one: "අද — කාඩ්පත් {count}ක්", other: "අද — කාඩ්පත් {count}ක්" },
     quiz: "ප්‍රශ්නාවලිය",
     recall: "සිහිකැඳවීම",
     exit: "← ඉවත් වන්න",

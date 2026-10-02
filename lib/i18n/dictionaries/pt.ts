@@ -1309,6 +1309,11 @@ const pt: Dictionary = {
     examDateFailed: "Não foi possível salvar a data da prova. Tente de novo em instantes.",
     progressNotSaved: "Essa avaliação não foi salva, então pode sumir ao recarregar. Verifique sua conexão.",
     study: "Estudar",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { one: "Estudar o {count} cartão de hoje", other: "Estudar os {count} cartões de hoje" },
+    studyAll: "Estudar todos",
+    todayLabel: { one: "Hoje — {count} cartão", other: "Hoje — {count} cartões" },
     quiz: "Quiz",
     recall: "Evocar",
     exit: "← Sair",

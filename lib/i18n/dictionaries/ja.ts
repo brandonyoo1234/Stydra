@@ -1274,6 +1274,11 @@ const ja: Dictionary = {
     examDateFailed: "試験日を保存できませんでした。少し待ってもう一度お試しください。",
     progressNotSaved: "この評価は保存されなかったため、再読み込みで消える可能性があります。接続を確認してください。",
     study: "学習",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { other: "今日の{count}枚を学習" },
+    studyAll: "すべて学習",
+    todayLabel: { other: "今日——{count}枚のカード" },
     quiz: "クイズ",
     recall: "想起",
     exit: "← 終了",

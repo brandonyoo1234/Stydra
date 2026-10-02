@@ -1686,6 +1686,11 @@ const en = {
     examDateFailed: "Couldn’t save the exam date. Try again in a moment.",
     progressNotSaved: "That rating didn’t save, so it may not stick after a reload. Check your connection.",
     study: "Study",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { one: "Study today's {count} card", other: "Study today's {count} cards" },
+    studyAll: "Study all",
+    todayLabel: { one: "Today — {count} card", other: "Today — {count} cards" },
     quiz: "Quiz",
     recall: "Recall",
     exit: "← Exit",

@@ -1272,6 +1272,11 @@ const zh: Dictionary = {
     examDateFailed: "无法保存考试日期。请稍后再试。",
     progressNotSaved: "这次评分没有保存，重新加载后可能会消失。请检查网络。",
     study: "学习",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { other: "学习今天的 {count} 张卡" },
+    studyAll: "全部学习",
+    todayLabel: { other: "今天——{count} 张卡" },
     quiz: "测验",
     recall: "回忆",
     exit: "← 退出",

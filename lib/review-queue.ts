@@ -572,6 +572,47 @@ export function buildReviewQueue(
 }
 
 /**
+ * What one pack's own Study should deal today, or null for "the whole pack".
+ *
+ * The pack screen's bright Study used to deal every card from card one, and
+ * its `?study=1` link dealt the unseen cards and then the rest of the pack
+ * behind them — twelve cards for an auditor whose /review held eight from the
+ * same pack. The four not yet due were wasted reps: a success on a card that
+ * is not due holds its rung (`gradeCard`), so they cost minutes and moved
+ * nothing. A returner with one pack opens the pack, not /review, so the pack
+ * is where the scheduler's answer has to be.
+ *
+ * This is that answer: `buildReviewQueue` over this pack alone, so the pack
+ * deals exactly what /review would deal from it — every due card, then the
+ * unseen ones up to `NEW_CARDS_PER_SESSION`, blank cards skipped. Each half in
+ * deck order rather than shuffled, which is how every other deck on the pack
+ * screen is dealt.
+ *
+ * Null, and the caller deals the whole pack as it always did, when:
+ *   - nothing in the pack has been rated — the first session is the whole
+ *     pack, and it is also the activation moment nobody should be capped in;
+ *   - nothing is due and nothing is unseen — "study anyway" is the honest
+ *     answer there, and an empty deck would be no answer.
+ *
+ * A deck as long as the pack is still returned: it is the same cards, but due
+ * first, and a calendar arrival on a pack where every card came due is still
+ * the due session. Whether that is worth a second button is the screen's call.
+ */
+export function todayDeckFor(
+  pack: QueuePack,
+  progress: readonly Omit<QueueProgress, "pack_id">[],
+  today: string,
+): QueuedCard[] | null {
+  const studyable = studyableCards(pack).length;
+  if (unseenCards(pack, progress).length >= studyable) return null;
+  const deck = buildReviewQueue([pack], scopeTo(pack, progress), today, { random: () => 0 });
+  if (deck.length === 0) return null;
+  const due = deck.filter((c) => !c.isNew).sort((a, b) => a.cardIndex - b.cardIndex);
+  const fresh = deck.filter((c) => c.isNew).sort((a, b) => a.cardIndex - b.cardIndex);
+  return [...due, ...fresh];
+}
+
+/**
  * How many never-seen cards are still waiting once this session's are done.
  *
  * `buildReviewQueue` stops at `NEW_CARDS_PER_SESSION`, and its comment promises

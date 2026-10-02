@@ -1400,6 +1400,11 @@ const ko: Dictionary = {
     examDateFailed: "시험 날짜를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     progressNotSaved: "그 평가가 저장되지 않아 새로고침하면 남지 않을 수 있습니다. 연결 상태를 확인해 주세요.",
     study: "학습",
+    // pack-study-today: the bright Study on a pack with a today deck, the
+    // whole pack beside it, and the heading over today's deck.
+    studyToday: { other: "오늘의 {count}장 학습" },
+    studyAll: "전체 학습",
+    todayLabel: { other: "오늘 — 카드 {count}장" },
     quiz: "퀴즈",
     recall: "인출",
     exit: "← 나가기",

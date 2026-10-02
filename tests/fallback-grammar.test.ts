@@ -194,11 +194,15 @@ test("the corpus reaches every counted key in every locale", () => {
   // that deals the new cards a session of twenty held back. It is drawn only
   // while that count is above zero, so its zero form is unreachable on screen
   // and read here anyway; zh, ja and ko have only `other`.
+  // The same day: pack.studyToday and pack.todayLabel, the pack's bright
+  // "Study today's {count} cards" and the heading over that deck. Both are
+  // drawn only over a today deck with a card in it, so zero is unreachable on
+  // screen and read here anyway; zh, ja and ko have only `other`.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 60, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 62, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;
