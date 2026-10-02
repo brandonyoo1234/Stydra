@@ -26,6 +26,13 @@ import { enablePush, primePushKey, pushDismissed, pushSupport, rememberPushDismi
  * screen (components/SessionNextSteps.tsx) and in components/InstallPrompt —
  * a second copy of it under a reminders heading is the same sentence twice.
  *
+ * Nor does an app's own browser — Instagram's, Facebook's, TikTok's. On
+ * Android those can report every push API and then never raise the prompt, so
+ * the press ended in the "blocked" line, directly under the "Open in Chrome"
+ * strip that does lead to a reminder. That rule is not here: `pushSupport()`
+ * answers "unsupported" there (lib/push-client.ts), so no screen that draws
+ * this has to remember to check.
+ *
  * And nothing at all without an account. A subscription is stored against a
  * user — /api/push/subscribe wants a bearer token — so there is nowhere to put
  * one, and the "no" would be written to a key with nobody's name in it.

@@ -2,6 +2,7 @@ import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { browserTimeZone } from "@/lib/i18n/format";
 import { getAuthHeaders } from "@/lib/supabase";
 import { scopedKey } from "@/lib/user-scope";
+import { isInAppBrowser } from "@/lib/webview";
 
 /**
  * The browser half of web push: what this device can do, and doing it.
@@ -55,6 +56,8 @@ export type PushEnvironment = {
   permission: NotificationPermission | null;
   ios: boolean;
   standalone: boolean;
+  /** Instagram's, Facebook's, TikTok's or a chat app's browser — `isInAppBrowser`. */
+  inApp: boolean;
 };
 
 /**
@@ -67,8 +70,29 @@ export type PushEnvironment = {
  * alone, and telling those students "your browser doesn't support reminders"
  * would be false and would cost us the one return channel that works. The
  * check has to come before the generic unsupported answer, not after it.
+ *
+ * And an app's own browser comes before all of it, whatever it reports. On
+ * Android, Instagram's browser is a Chromium engine that can report all three
+ * APIs and a permission nobody has answered — "ready" — and then never raises
+ * the prompt, so the press ends in the go-and-fix-your-settings line at a
+ * student who refused nothing. The dashboard and the home each knew that and
+ * checked the user agent beside this call; the two session summaries did not,
+ * and drew "Remind me to review" directly under the "Open in Chrome" strip,
+ * the one action there that does lead to a reminder. Decided here, there is
+ * no caller left to forget.
+ *
+ * It outranks the permission as well. A "granted" or a "denied" read inside
+ * an app's browser is not an answer this account can use: that browser is
+ * thrown away with the app, and the reminder has to come from the phone's
+ * real one. So it is "unsupported" — nothing to offer, nothing to confirm —
+ * rather than "on" for a subscription that will not outlive the feed, and
+ * rather than iOS's "add it to your home screen", which is a menu Instagram's
+ * share sheet does not have. Settings says "Needs Safari or Chrome" there and
+ * the summaries draw the way out; neither needs a verdict from this function
+ * to do it.
  */
 export function pushSupportFrom(env: PushEnvironment): PushSupport {
+  if (env.inApp) return "unsupported";
   const capable = env.hasServiceWorker && env.hasPushManager && env.hasNotification;
   if (!capable) {
     return env.ios && !env.standalone ? "ios-install-first" : "unsupported";
@@ -98,6 +122,7 @@ export function pushSupport(): PushSupport {
     permission: "Notification" in window ? Notification.permission : null,
     ios: /iphone|ipad|ipod/i.test(navigator.userAgent),
     standalone: standaloneNow(),
+    inApp: isInAppBrowser(navigator.userAgent),
   });
 }
 
