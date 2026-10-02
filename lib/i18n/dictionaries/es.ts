@@ -1472,6 +1472,8 @@ const es: Dictionary = {
     dropFile: "Arrastra aquí un PDF, diapositivas o fotos",
     browseHint: "PDF, PowerPoint, Word o fotos de tus apuntes — la letra a mano funciona",
     selectedPhotos: { one: "{count} foto seleccionada", other: "{count} fotos seleccionadas" },
+    // upload-save-once
+    alreadyRead: "Ya está en tus apuntes",
     readingPhotos: "Leyendo tus fotos — esto tarda unos segundos más que el texto.",
     mixedTypes: "Sube un documento o fotos — no ambos a la vez.",
     ignoredExtra: "Solo se leerá {kept}: un documento a la vez. No se leerá: {names}. Súbelos por separado.",

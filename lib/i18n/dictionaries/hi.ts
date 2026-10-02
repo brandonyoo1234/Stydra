@@ -1465,6 +1465,8 @@ const hi: Dictionary = {
     dropFile: "PDF, स्लाइड या फ़ोटो यहाँ छोड़ें",
     browseHint: "PDF, PowerPoint, Word या अपने नोट्स की फ़ोटो — हाथ की लिखावट भी चलती है",
     selectedPhotos: { one: "{count} फ़ोटो चुनी गई", other: "{count} फ़ोटो चुनी गईं" },
+    // upload-save-once
+    alreadyRead: "पहले से आपके नोट्स में है",
     readingPhotos: "आपकी फ़ोटो पढ़ी जा रही हैं — इसमें टेक्स्ट से कुछ सेकंड ज़्यादा लगते हैं।",
     mixedTypes: "एक दस्तावेज़ अपलोड करें, या फ़ोटो — दोनों एक साथ नहीं।",
     ignoredExtra: "सिर्फ़ {kept} पढ़ा जाएगा — एक बार में एक ही दस्तावेज़। नहीं पढ़ा गया: {names}। इन्हें अलग से अपलोड करें।",

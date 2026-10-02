@@ -1421,6 +1421,8 @@ const ja: Dictionary = {
     dropFile: "PDF・スライド・写真をここにドロップ",
     browseHint: "PDF、PowerPoint、Word、またはノートの写真——手書きでも大丈夫です",
     selectedPhotos: { other: "写真を {count} 枚選択中" },
+    // upload-save-once
+    alreadyRead: "ノートに取り込み済みです",
     readingPhotos: "写真を読み取っています——テキストより数秒長くかかります。",
     mixedTypes: "書類か写真のどちらかをアップロードしてください——同時にはできません。",
     ignoredExtra: "読み込むのは {kept} だけです——書類は一度に一つまで。未読み込み：{names}。これらは別々にアップロードしてください。",

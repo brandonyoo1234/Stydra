@@ -1472,6 +1472,8 @@ const pt: Dictionary = {
     dropFile: "Solte aqui um PDF, slides ou fotos",
     browseHint: "PDF, PowerPoint, Word ou fotos das suas anotações — letra à mão funciona",
     selectedPhotos: { one: "{count} foto selecionada", other: "{count} fotos selecionadas" },
+    // upload-save-once
+    alreadyRead: "Já está nas suas anotações",
     readingPhotos: "Lendo suas fotos — isso leva alguns segundos a mais que texto.",
     mixedTypes: "Envie um documento, ou fotos — não os dois ao mesmo tempo.",
     ignoredExtra: "Só {kept} será lido — um documento de cada vez. Não lido: {names}. Envie esses separadamente.",

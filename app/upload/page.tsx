@@ -9,7 +9,8 @@ import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
 import { clearCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft } from "@/lib/checkout-draft";
 import { clearUploadDraft, readUploadDraft, restorableDraft, saveUploadDraft } from "@/lib/upload-draft";
 import {
-  clearUnsavedPack, readUnsavedPack, restorableUnsavedPack, saveUnsavedPack, unsavedWriteDue,
+  carryBesideHeldPack, clearUnsavedPack, findSavedPack, topicBoxAfterNewPack, readUnsavedPack, restorableUnsavedPack,
+  savedLookupFor, savePackOnce, saveUnsavedPack, unsavedWriteDue,
   type UnsavedPack,
 } from "@/lib/unsaved-pack";
 import { afterMountRead, checkoutStash, isPaid, justPaid, paidPlanName } from "@/lib/paid-return";
@@ -37,7 +38,7 @@ import { formatList } from "@/lib/i18n/format";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { imageFormats } from "@/lib/image-mime";
 import { readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
-import { ignoredFor, sortPicked, type Ignored } from "@/lib/picked-files";
+import { alreadyRead, ignoredFor, sortPicked, type Ignored, type ReadBatch } from "@/lib/picked-files";
 import {
   notesHint,
   canGenerate,
@@ -496,11 +497,21 @@ function UploadForm() {
    * before it was taken. There is no automatic turn for that one.
    */
   const topicCarried = useRef<string | null>(null);
+  /**
+   * The carried subject, while it waits behind a pack this visit put back: the
+   * form it was put in is not drawn until "+ New pack", which hands it over.
+   * Spent by any run, since a run is the student's newer answer.
+   */
+  const topicBehindPack = useRef<string | null>(null);
   /** Where focus goes when a carried subject is held rather than started. */
   const topicGenerateButton = useRef<HTMLButtonElement>(null);
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
   // two go to different extraction routes.
   const [docFiles, setDocFiles] = useState<File[]>([]);
+  // The selection "Get the text" last read, with the text it put in the box.
+  // The files stay selected after a read, so the button under them is held
+  // while that text is still there: see `alreadyRead` in lib/picked-files.ts.
+  const [readBatch, setReadBatch] = useState<ReadBatch | null>(null);
   /**
    * The form as it stands, for a subject carried in from onboarding to be
    * checked against at the moment it is taken. The take waits on a network
@@ -1065,24 +1076,57 @@ function UploadForm() {
       // screen was left while it streamed, or its save failed and the page was
       // reloaded. Back in the panel a stopped stream already ends in, whose
       // button saves it. Not over a pack that is on screen or arriving by now,
-      // and not ahead of a subject onboarding sent to be started — it stays on
-      // the device for the next visit. See lib/unsaved-pack.ts.
-      const { payload: shown, streaming: arriving } = packOnScreen();
-      const lost = carriedTopic !== null ? null : restorableUnsavedPack({
-        pack: readUnsavedPack(uid),
-        streaming: arriving,
-        onScreen: shown.study_guide.length > 0 || shown.key_concepts.length > 0 || shown.flashcards.length > 0,
-      });
-      if (lost !== null) {
-        unsaved.current = { uid, pack: lost };
-        builtFromTopic.current = lost.fromTopic;
-        setTitle(lost.title || tRef.current("upload.untitledPack"));
-        setStudyGuide(lost.steps);
-        setKeyConcepts(lost.concepts);
-        setFlashcards(lost.cards);
-        setSaved(false);
-        setPackId(null);
-        setGenFailed(!lost.complete);
+      // and ahead of a subject onboarding sent to be started: that start used
+      // to delete this pack, so the subject waits in its box instead (the
+      // settle below). See lib/unsaved-pack.ts.
+      const restorable = () => {
+        const { payload: shown, streaming: arriving } = packOnScreen();
+        return restorableUnsavedPack({
+          pack: readUnsavedPack(uid),
+          streaming: arriving,
+          onScreen: shown.study_guide.length > 0 || shown.key_concepts.length > 0 || shown.flashcards.length > 0,
+        });
+      };
+      const lost = restorable();
+      const putBack = (pack: UnsavedPack, savedAs: number | null) => {
+        builtFromTopic.current = pack.fromTopic;
+        setTitle(pack.title || tRef.current("upload.untitledPack"));
+        setStudyGuide(pack.steps);
+        setKeyConcepts(pack.concepts);
+        setFlashcards(pack.cards);
+        setGenFailed(!pack.complete);
+        if (savedAs === null) {
+          unsaved.current = { uid, pack };
+          setSaved(false);
+          setPackId(null);
+          return;
+        }
+        // The insert this copy was waiting on landed. It is that row on
+        // screen, saved, and no stamp is set: whatever was changed on the
+        // device after the insert went out is owed to the row, and the
+        // autosave sends it.
+        clearUnsavedPack(uid);
+        trackFirstPack(uid);
+        setPackId(savedAs);
+        setOwnsPack(true);
+        setSaved(true);
+        clearCheckoutDraft(uid);
+        draftSpent.current = true;
+        clearUploadDraft(uid);
+      };
+      if (lost !== null) topicBehindPack.current = carriedTopic;
+      const sent = savedLookupFor(uid, lost);
+      if (lost !== null && sent === null) putBack(lost, null);
+      // A copy whose insert went out and was never answered here: a reply that
+      // was lost, or a page reloaded while the write was in the air. The
+      // library is asked before "isn't saved yet" is said about a pack that
+      // may be in it. Not awaited — the reads below do not wait on it — and
+      // decided again when it answers, on what is on the screen by then.
+      if (sent !== null) {
+        void findSavedPack(supabase, sent).then((id) => {
+          const still = restorable();
+          if (still !== null) putBack(still, id);
+        });
       }
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
@@ -1102,7 +1146,8 @@ function UploadForm() {
       const { allowance, plan: userPlan, error } = await settleCarriedTopic(
         readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA),
         carriedTopic,
-        setTopicCarry,
+        // Held, never started, beside a pack this visit put back.
+        (carry) => setTopicCarry(carryBesideHeldPack(carry, lost !== null)),
       );
       if (error) {
         console.error("[upload] couldn't read this month's usage:", error);
@@ -1298,6 +1343,9 @@ function UploadForm() {
 
   async function runExtractFromFiles() {
     if (docFiles.length === 0) return;
+    // These files, already read, their text still in the box: the button is
+    // disabled for the same answer, and this is the press that got past it.
+    if (alreadyRead(readBatch, docFiles, notesRef.current)) return;
     if (refuseAtCap()) return;
     setExtracting(true);
     setError(null);
@@ -1344,6 +1392,7 @@ function UploadForm() {
       } else {
         setNotes(r.data.text);
       }
+      setReadBatch({ files: docFiles, text: r.data.text });
       setThinExtract(tooLittleMaterial(r.data.text));
       // The model stopped before the file did. Said here rather than swallowed:
       // the box below is about to fill with text that ends mid-sentence, and
@@ -1540,6 +1589,7 @@ function UploadForm() {
     setEditFailed(false);
     setGenFailed(false);
     setConfirmRegen(false);
+    topicBehindPack.current = null;
     builtFromTopic.current = fromTopic;
     setRunIsTopic(fromTopic);
     const run = ++runSeq.current;
@@ -1723,16 +1773,26 @@ function UploadForm() {
         // card and the whole study guide, on a phone, before anything here
         // would say "Saved". See tests/pack-counts.test.ts.
         //
-        // Off the device before the insert goes out, and back on it only if the
-        // insert is refused: a page reloaded while the write is in the air
-        // must not come back offering a second copy of a pack that landed.
-        if (!abandoned()) unsaved.current = null;
-        clearUnsavedPack(uid);
+        // On the device through the insert, marked with the title it is sent
+        // under, and off it only when an id comes back. It used to be cleared
+        // first, so that a page reloaded with the write in the air would not
+        // offer a second copy — and a reload then, or a tab the phone dropped,
+        // came back to an empty form whenever the write had not landed. The
+        // mark is what stops the second copy now: a pack that carries it is
+        // looked for in the library before it is inserted again or offered as
+        // unsaved (`findSavedPack`). A run the screen walked away from still
+        // clears, because the copy on the device may be a newer run's.
+        const whole: HeldPack = { uid, pack: { ...holding(true), title: pack.title, sentAs: pack.title } };
+        if (abandoned()) clearUnsavedPack(uid);
+        else {
+          unsaved.current = null;
+          saveUnsavedPack(uid, whole.pack);
+        }
         const { data: savedData, error: saveError } = await supabase.from("packs")
           .insert({ user_id: uid, ...pack }).select("id").single();
         if (saveError) {
-          // A whole pack with no row: kept for a reload, as "isn't saved yet".
-          const whole: HeldPack = { uid, pack: { ...holding(true), title: pack.title } };
+          // A whole pack with no row this screen knows of: kept for a reload,
+          // as "isn't saved yet", still marked as sent.
           saveUnsavedPack(uid, whole.pack);
           if (!abandoned()) unsaved.current = whole;
           // PostgREST's own sentence used to be appended to this one. It names
@@ -1762,6 +1822,8 @@ function UploadForm() {
           // over the row.
           if (!abandoned()) {
             setPackId(savedData.id);
+            // The id is back: the copy kept on the device through the insert goes.
+            clearUnsavedPack(uid);
             // The account owns a pack now, so "New pack" brings the form back
             // without the ready-made offer the mount's read left standing.
             setOwnsPack(true);
@@ -1969,31 +2031,39 @@ function UploadForm() {
         return;
       }
       const row = packUpdate(title, studyGuide, keyConcepts, flashcards);
-      // Off the device for the length of the insert, as on the first save, and
-      // back on it if this attempt fails too.
-      const held: HeldPack = {
-        uid,
-        pack: {
-          title: row.title, steps: row.study_guide, concepts: row.key_concepts, cards: row.flashcards,
-          fromTopic: builtFromTopic.current, complete: !genFailed,
-          startedAt: unsaved.current?.pack.startedAt ?? Date.now(),
-        },
+      // The insert that already went out for this pack, if one did: the first
+      // save's, or an earlier press of this button. Its answer never arrived,
+      // which is not the same as its row never landing, so the library is
+      // asked for that row before another is written (`savePackOnce`).
+      const sent = savedLookupFor(uid, unsaved.current?.pack);
+      // On the device through the insert, as on the first save, and held again
+      // if this attempt fails too — marked with the title this attempt sends.
+      const shown: UnsavedPack = {
+        title: row.title, steps: row.study_guide, concepts: row.key_concepts, cards: row.flashcards,
+        fromTopic: builtFromTopic.current, complete: !genFailed,
+        startedAt: unsaved.current?.pack.startedAt ?? Date.now(),
       };
+      const held: HeldPack = { uid, pack: { ...shown, sentAs: row.title } };
       keepAgain = () => { unsaved.current = held; keepHeld(unsaved); };
       unsaved.current = null;
-      clearUnsavedPack(uid);
+      // While the library is being asked, the copy keeps the title the earlier
+      // insert went out under (a reload then must still look for that row), or
+      // no mark at all when nothing was ever sent.
+      saveUnsavedPack(uid, sent ? { ...shown, sentAs: sent.title } : shown);
       // The id and nothing else, for the reason the first save says. This one
       // is worse to get wrong: it is the second attempt at a pack the student
       // has already paid a monthly generation for, pressed on a connection
       // that has already dropped one save.
-      const { data: savedData, error: saveError } = await supabase.from("packs")
-        .insert({ user_id: uid, ...row }).select("id").single();
-      if (saveError) {
-        console.error("[upload] retry save failed:", saveError);
+      const once = await savePackOnce(supabase, {
+        userId: uid, row, sent, beforeInsert: () => { saveUnsavedPack(uid, held.pack); },
+      });
+      if (!once.ok) {
+        console.error("[upload] retry save failed:", once.error);
         keepAgain();
         setError(t("upload.errSaveFailed"));
-      } else if (savedData) {
-        setPackId(savedData.id);
+      } else {
+        clearUnsavedPack(uid);
+        setPackId(once.id);
         setOwnsPack(true);
         setSaved(true);
         trackFirstPack(uid);
@@ -2001,11 +2071,14 @@ function UploadForm() {
         clearCheckoutDraft(uid);
         draftSpent.current = true;
         clearUploadDraft(uid);
-        written.current = stamp(row);
+        // A row just written matches the screen. One found in the library is
+        // the pack as it was first sent, and may be behind what the student
+        // has rewritten since: no stamp, so the autosave sends the screen.
+        written.current = once.adopted ? null : stamp(row);
         // Same as the first save path: the notes are still in the box, and
         // this is the row they belong to — unless the pack came from a topic,
         // when whatever is in the box had nothing to do with it.
-        if (!builtFromTopic.current) void saveSourceText(supabase, savedData.id, uid, notes);
+        if (!builtFromTopic.current) void saveSourceText(supabase, once.id, uid, notes);
       }
     } catch (e) {
       // The last chance at keeping a pack that has already been paid for in
@@ -2020,6 +2093,9 @@ function UploadForm() {
   }
 
   const hasContent = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;
+  // The selected files are the ones last read and their text is still in the
+  // notes box, so reading them again would only say it twice.
+  const filesRead = alreadyRead(readBatch, docFiles, notes);
   // The row being read stays on its pixel while the pack is written above it
   // and while the banners swap at the end — lib/hold-place.ts.
   useHoldPlace({ showing: hasContent || streaming, streaming, saved });
@@ -2524,9 +2600,10 @@ function UploadForm() {
                   </div>
                 )}
                 {docFiles.length > 0 && (
-                  <button onClick={extractFromFiles} disabled={extracting}
+                  <button onClick={extractFromFiles} disabled={extracting || filesRead}
                     className="btn-glow px-5 py-2.5 mt-4 text-sm disabled:opacity-60">
-                    {extracting ? t("upload.extracting") : t("upload.extractText")}
+                    {extracting ? t("upload.extracting")
+                      : filesRead ? t("uploads.alreadyRead") : t("upload.extractText")}
                   </button>
                 )}
               </div>
@@ -2965,8 +3042,11 @@ function UploadForm() {
                   unsaved.current = null;
                   setNowPaid(null);
                   setStudyGuide([]); setKeyConcepts([]); setFlashcards([]); setNotes(""); setSaved(false); setYoutubeUrl(""); setDocFiles([]); setPackId(null); setEditFailed(false);
-                  // Back to the notes box, which is where every pack starts.
-                  setTopic(""); setTopicOpen(false);
+                  // Back to the notes box, which is where every pack starts —
+                  // or to the subject that arrived behind a pack put back.
+                  const box = topicBoxAfterNewPack(topicBehindPack.current);
+                  topicBehindPack.current = null;
+                  setTopic(box.topic); setTopicOpen(box.open);
                   // An empty form, kept as it is typed from here on.
                   setRestoredForm(null); draftSpent.current = false; clearUploadDraft(userId);
                 }}

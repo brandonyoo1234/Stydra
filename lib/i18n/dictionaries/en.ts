@@ -1942,6 +1942,10 @@ const en = {
     dropFile: "Drop a PDF, slides or photos here",
     browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
     selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },
+    // upload-save-once: the button under a selection whose text is already in
+    // the notes box. Pressing "Get the text" again used to read the same files
+    // a second time and put the same text in twice.
+    alreadyRead: "Already in your notes",
     readingPhotos: "Reading your photos — this takes a few seconds longer than text.",
     mixedTypes: "Upload one document, or photos — not both at once.",
     ignoredExtra: "Only {kept} will be read — one document at a time. Not read: {names}. Upload those separately.",

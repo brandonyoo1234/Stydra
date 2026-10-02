@@ -1419,6 +1419,8 @@ const zh: Dictionary = {
     dropFile: "把 PDF、幻灯片或照片拖到这里",
     browseHint: "PDF、PowerPoint、Word，或你笔记的照片——手写也能识别",
     selectedPhotos: { other: "已选择 {count} 张照片" },
+    // upload-save-once
+    alreadyRead: "已在你的笔记中",
     readingPhotos: "正在读取你的照片——这比纯文字要多花几秒。",
     mixedTypes: "上传一个文档，或者照片——不要同时上传两种。",
     ignoredExtra: "只会读取 {kept}——一次一个文档。未读取：{names}。请分开上传这些文件。",

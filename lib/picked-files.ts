@@ -119,3 +119,46 @@ export function ignoredFor<F extends PickedFile>(
 ): F[] {
   return ignored.filter((i) => i.why === why).map((i) => i.file);
 }
+
+/** What tells one picked file from another without reading it. */
+export type BatchFile = Pick<File, "name" | "size" | "lastModified">;
+
+/**
+ * Whether two selections are the same files: the same names, sizes and
+ * modified times, in any order. Two empty selections are not a batch at all.
+ *
+ * The files stay selected after "Get the text" has read them, and the button
+ * stayed live beside them: a second press sent the same files to a metered
+ * route again and put the same text in the notes box twice. The browser hands
+ * over a new `File` object on every pick, so identity cannot answer this and
+ * these three fields can. Order is left out because five photos picked again
+ * in another order are still the five pages already read.
+ */
+export function sameBatch(a: readonly BatchFile[], b: readonly BatchFile[]): boolean {
+  if (a.length === 0 || a.length !== b.length) return false;
+  const key = (f: BatchFile) => JSON.stringify([f.name, f.size, f.lastModified]);
+  const left = a.map(key).sort();
+  const right = b.map(key).sort();
+  return left.every((k, i) => k === right[i]);
+}
+
+/** The last selection read, and the text that reading put in the notes box. */
+export type ReadBatch<F extends BatchFile = BatchFile> = { files: readonly F[]; text: string };
+
+/**
+ * Whether reading `picked` again would only repeat what the notes box holds.
+ *
+ * The same batch as the one last read, with that reading's text still in the
+ * box. A student who cleared the box, or took the extraction back out with
+ * "Put my notes back", has asked for the text again, and a different selection
+ * is new material: both are read.
+ */
+export function alreadyRead(
+  read: ReadBatch | null,
+  picked: readonly BatchFile[],
+  notes: string,
+): boolean {
+  if (read === null || !sameBatch(read.files, picked)) return false;
+  const text = read.text.trim();
+  return text.length > 0 && notes.includes(text);
+}

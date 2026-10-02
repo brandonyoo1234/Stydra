@@ -1564,6 +1564,8 @@ const ko: Dictionary = {
     dropFile: "PDF나 슬라이드, 사진을 여기에 놓으세요",
     browseHint: "PDF, PowerPoint, Word, 또는 필기 사진 — 손글씨도 됩니다",
     selectedPhotos: { other: "사진 {count}장 선택됨" },
+    // upload-save-once
+    alreadyRead: "이미 필기에 들어 있어요",
     readingPhotos: "사진을 읽는 중입니다 — 텍스트보다 몇 초 더 걸립니다.",
     mixedTypes: "문서 하나나 사진 중 하나만 올려 주세요 — 둘을 한꺼번에 올릴 수는 없습니다.",
     ignoredExtra: "{kept}만 읽습니다 — 문서는 한 번에 하나씩. 읽지 않음: {names}. 이 파일들은 따로 올려 주세요.",

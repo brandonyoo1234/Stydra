@@ -234,7 +234,17 @@ test("a generated pack is stamped as it is inserted", () => {
   // this holds is that the stamp is of whatever actually went to Postgres, not
   // that it is called anything in particular.
   const inserts = [...PAGE.matchAll(/\.insert\(\{ user_id: \w+, \.\.\.(\w+) \}\)/g)];
-  assert.equal(inserts.length, 2, "both inserts — the generation and the retry — have to be here to stamp");
+  // One insert is written here, the generation's. The retry's went into
+  // `savePackOnce` (lib/unsaved-pack.ts), which looks for the row an earlier
+  // insert left before writing another — and a row it found is the pack as
+  // first sent, not the screen, so that one is deliberately left unstamped
+  // for the autosave to bring up to date.
+  assert.equal(inserts.length, 1, "the generation's insert has to be here to stamp");
+  assert.match(PAGE, /const once = await savePackOnce\(supabase, \{\s*userId: uid, row, sent,/, "the retry no longer saves through savePackOnce");
+  assert.ok(
+    PAGE.includes("written.current = once.adopted ? null : stamp(row);"),
+    "the retry doesn't stamp the row it inserted, or stamps one it only found",
+  );
   for (const [, local] of inserts) {
     assert.ok(
       PAGE.includes(`written.current = stamp(${local});`),

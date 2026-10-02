@@ -243,7 +243,9 @@ test("the draft comes back for the account that left it, into an empty box, and 
   // The demo's draft is the demo's again: only `?draft=try` reads it.
   assert.match(PAGE, /const \[draftCarried\] = useState\(\(\) =>\s*searchParams\.get\("draft"\) === "try" \? readPendingNotes\(\) : null,\s*\);/);
   const spends = [...PAGE.matchAll(/clearCheckoutDraft\(uid\);/g)];
-  assert.equal(spends.length, 2, "one save path doesn't spend the checkout draft");
+  // Three saves land a pack on this screen: the generation's insert, the
+  // retry, and the mount finding the row a lost insert left behind.
+  assert.equal(spends.length, 3, "one save path doesn't spend the checkout draft");
   for (const c of spends) {
     assert.match(PAGE.slice(Math.max(0, c.index - 200), c.index), /setSaved\(true\)/, "the checkout draft is spent somewhere other than a save that landed");
   }

@@ -206,17 +206,28 @@ test("every place a first pack lands says so, on the insert and not before", () 
     assert.ok(body.includes(call), `${file} never counts the pack it just wrote`);
     // After the row came back. A pack that streamed and then failed to save is
     // not a pack this account has.
+    if (file !== "app/claim/page.tsx") continue;
     const fired = body.indexOf(call);
     const insert = body.indexOf(".insert(");
     assert.ok(insert > 0 && fired > insert, `${file} counts the pack before the insert answers`);
   }
-  // /upload writes a pack twice — the save after a generation and the retry
-  // after that save failed — and both are somebody's first.
-  assert.equal(
-    (withoutComments(src("app/upload/page.tsx")).match(/trackFirstPack\(uid\);/g) ?? []).length,
-    2,
-    "one of /upload's two save paths doesn't count",
-  );
+  // /upload lands a pack three ways — the save after a generation, the retry
+  // after that save failed, and the mount finding the row an insert left when
+  // its answer was lost — and each is somebody's first. Each call sits behind
+  // the line that says a row exists: the insert's own answer, the retry's
+  // (`savePackOnce`, which inserts or finds), or the id the lookup returned.
+  const upload = withoutComments(src("app/upload/page.tsx"));
+  const landed = ["} else if (savedData) {", "if (!once.ok) {", "if (savedAs === null) {"];
+  const fires = [...upload.matchAll(/trackFirstPack\(uid\);/g)];
+  assert.equal(fires.length, 3, "one of /upload's three save paths doesn't count");
+  const behind = fires.map((m) => {
+    const before = upload.slice(0, m.index);
+    const at = landed.map((mark) => before.lastIndexOf(mark));
+    const nearest = Math.max(...at);
+    assert.ok(nearest !== -1 && m.index - nearest < 900, "app/upload/page.tsx counts the pack before the insert answers");
+    return landed[at.indexOf(nearest)];
+  });
+  assert.deepEqual([...behind].sort(), [...landed].sort(), "a pack is counted somewhere other than behind a row that exists");
   // Not on an auth event anywhere, and not on the canned sample pack: both are
   // one tap away for everyone, and the event exists to count the accounts that
   // got past them to material of their own.

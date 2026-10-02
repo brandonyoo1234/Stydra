@@ -1477,6 +1477,8 @@ const si: Dictionary = {
     dropFile: "PDF, ස්ලයිඩ හෝ ඡායාරූප මෙතැනට දමන්න",
     browseHint: "PDF, PowerPoint, Word, හෝ ඔබේ සටහන්වල ඡායාරූප — අත් අකුරු ද ක්‍රියා කරයි",
     selectedPhotos: { one: "ඡායාරූප {count}ක් තෝරා ගත්තා", other: "ඡායාරූප {count}ක් තෝරා ගත්තා" },
+    // upload-save-once
+    alreadyRead: "දැනටමත් ඔබේ සටහන්වල ඇත",
     readingPhotos: "ඔබේ ඡායාරූප කියවමින් — මෙයට පෙළට වඩා තප්පර කිහිපයක් වැඩිපුර ගත වේ.",
     mixedTypes: "එක් ලේඛනයක්, නැතහොත් ඡායාරූප උඩුගත කරන්න — දෙකම එකවර නොවේ.",
     ignoredExtra: "කියවෙන්නේ {kept} පමණයි — වරකට එක් ලේඛනයක්. නොකියවූ: {names}. ඒවා වෙන වෙනම උඩුගත කරන්න.",

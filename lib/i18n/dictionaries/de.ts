@@ -1474,6 +1474,8 @@ const de: Dictionary = {
     dropFile: "PDF, Folien oder Fotos hier ablegen",
     browseHint: "PDF, PowerPoint, Word oder Fotos deiner Notizen — Handschrift funktioniert",
     selectedPhotos: { one: "{count} Foto ausgewählt", other: "{count} Fotos ausgewählt" },
+    // upload-save-once
+    alreadyRead: "Schon in deinen Notizen",
     readingPhotos: "Wir lesen deine Fotos — das dauert ein paar Sekunden länger als Text.",
     mixedTypes: "Lade ein Dokument hoch oder Fotos — nicht beides gleichzeitig.",
     ignoredExtra: "Es wird nur {kept} gelesen — ein Dokument auf einmal. Nicht gelesen: {names}. Lade diese einzeln hoch.",

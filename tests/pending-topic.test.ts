@@ -661,13 +661,17 @@ test("every way out of the mount's allowance read settles the carried subject", 
   // The read goes through the settle, which answers in a `finally` — the
   // throw included — and holds on anything but a clean plan and count.
   assert.match(then,
-    /await settleCarriedTopic\(\s*readAllowance\(supabase, uid, "generate", PLAN_PACK_QUOTA\),\s*carriedTopic,\s*setTopicCarry,?\s*\);/);
+    /await settleCarriedTopic\(\s*readAllowance\(supabase, uid, "generate", PLAN_PACK_QUOTA\),\s*carriedTopic,\s*(?:\/\/[^\n]*\s*)?\(carry\) => setTopicCarry\(carryBesideHeldPack\(carry, lost !== null\)\),?\s*\);/);
   assert.equal((then.match(/readAllowance\(/g) ?? []).length, 1, "a second mount read the settle does not see");
 
   // Nothing else says "start". The only other writer is the no-user path, and
   // it can only hold.
   const calls = [...UPLOAD.matchAll(/\bsetTopicCarry\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.deepEqual(calls, ['"hold"'], "topicCarry is written somewhere the settle does not decide");
+  // The settle's answer passes through `carryBesideHeldPack`, which can only
+  // turn a start into a hold: beside an unsaved pack put back on this visit
+  // the subject waits, because a run would delete that pack.
+  assert.deepEqual([...calls].sort(), ['"hold"', "carryBesideHeldPack(carry, lost !== null"],
+    "topicCarry is written somewhere the settle does not decide");
   assert.equal((UPLOAD.match(/\bsetTopicCarry\b/g) ?? []).length, 3,
     "the declaration, the settle and the no-user hold — and nothing else");
 });

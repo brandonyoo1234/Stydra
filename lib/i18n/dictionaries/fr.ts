@@ -1475,6 +1475,8 @@ const fr: Dictionary = {
     dropFile: "Déposez ici un PDF, des diapositives ou des photos",
     browseHint: "PDF, PowerPoint, Word ou photos de vos notes — l’écriture manuscrite fonctionne",
     selectedPhotos: { one: "{count} photo sélectionnée", other: "{count} photos sélectionnées" },
+    // upload-save-once
+    alreadyRead: "Déjà dans vos notes",
     readingPhotos: "Lecture de vos photos — cela prend quelques secondes de plus que du texte.",
     mixedTypes: "Importez un document, ou des photos — pas les deux à la fois.",
     ignoredExtra: "Seul {kept} sera lu — un document à la fois. Non lu : {names}. Importez-les séparément.",

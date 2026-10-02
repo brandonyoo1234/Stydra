@@ -29,6 +29,7 @@
  * Every operation swallows storage failures: private mode, a full quota or a
  * blocked context degrade to what the screen did before.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { scopedKey } from "@/lib/user-scope";
 import {
   coerceCards,
@@ -66,6 +67,14 @@ export type UnsavedPack = {
   complete: boolean;
   /** When the run began, on this device's clock. */
   startedAt: number;
+  /**
+   * The title an insert for this pack went out under, when one has: the copy
+   * is "saving", and the row may be in the library although no answer said so.
+   * Absent on a pack no insert was ever sent for. The title and not a flag,
+   * because the student can rename the pack on screen while it waits, and the
+   * row to look for is the one that was sent. See `findSavedPack`.
+   */
+  sentAs?: string;
 };
 
 /** Steps, concepts or cards: something a student would want back. */
@@ -141,6 +150,7 @@ function parse(raw: string, now: number): UnsavedPack | null {
     fromTopic: o.fromTopic === true,
     complete: o.complete === true,
     startedAt,
+    ...(typeof o.sentAs === "string" ? { sentAs: o.sentAs } : {}),
   };
   return hasContent(pack) ? pack : null;
 }
@@ -178,4 +188,123 @@ export function restorableUnsavedPack(input: {
  */
 export function unsavedWriteDue(lastWriteAt: number | null, now: number): boolean {
   return lastWriteAt === null || now - lastWriteAt >= UNSAVED_PACK_WRITE_EVERY_MS;
+}
+
+/** The row an insert may have left behind: whose, under which title, since when. */
+export type SavedLookup = { userId: string; title: string; startedAt: number };
+
+/**
+ * What to look for before this pack is inserted again or offered as unsaved,
+ * or null when there is nothing to look for.
+ *
+ * Only a pack an insert went out for (`sentAs`). One that stopped partway, or
+ * is still arriving, was never sent, and a lookup for it could only find some
+ * other pack of the same name.
+ */
+export function savedLookupFor(
+  userId: string | null | undefined,
+  pack: UnsavedPack | null | undefined,
+): SavedLookup | null {
+  if (!userId || !pack || typeof pack.sentAs !== "string") return null;
+  return { userId, title: pack.sentAs, startedAt: pack.startedAt };
+}
+
+/**
+ * The id of the row an earlier insert left, or null.
+ *
+ * An insert whose answer never arrived is not an insert that failed: the
+ * connection can drop after the row is written, and the page can be reloaded
+ * while the write is in the air. "Save again" used to insert a second copy on
+ * top of it. So the library is asked first — this account's pack with the
+ * title that was sent, created since the run began. The run began before the
+ * stream did, so a pack of the same name from last week is not it.
+ *
+ * Null on no row, on a refused read and on a throw: all three leave the
+ * caller where it was before this existed, which is to insert.
+ */
+export async function findSavedPack(
+  db: SupabaseClient,
+  sent: SavedLookup,
+): Promise<number | null> {
+  try {
+    const { data, error } = await db
+      .from("packs")
+      .select("id")
+      .eq("user_id", sent.userId)
+      .eq("title", sent.title)
+      .gte("created_at", new Date(sent.startedAt).toISOString())
+      .order("created_at", { ascending: true })
+      .limit(1);
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+    const id = (data[0] as { id?: unknown }).id;
+    return typeof id === "number" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A pack in the library: the row found (`adopted`) or the one just inserted. */
+export type SavedOnce =
+  | { ok: true; id: number; adopted: boolean }
+  | { ok: false; error: unknown };
+
+/**
+ * Save a pack that may already have been saved: look first, and insert only
+ * when the look finds nothing. `sent` null is a pack no insert ever went out
+ * for, and goes straight to the insert.
+ *
+ * `beforeInsert` runs only when an insert is about to go out, and before it
+ * does: it is where the caller marks the device copy with the title this
+ * insert is sent under, so a reload from here on looks for this row.
+ */
+export async function savePackOnce(
+  db: SupabaseClient,
+  input: {
+    userId: string;
+    row: { title: string } & Record<string, unknown>;
+    sent: SavedLookup | null;
+    beforeInsert?: () => void;
+  },
+): Promise<SavedOnce> {
+  if (input.sent !== null) {
+    const found = await findSavedPack(db, input.sent);
+    if (found !== null) return { ok: true, id: found, adopted: true };
+  }
+  input.beforeInsert?.();
+  const { data, error } = await db
+    .from("packs")
+    .insert({ user_id: input.userId, ...input.row })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error };
+  const id = (data as { id?: unknown } | null)?.id;
+  if (typeof id !== "number") return { ok: false, error: new Error("the insert answered without an id") };
+  return { ok: true, id, adopted: false };
+}
+
+/**
+ * What a subject carried in from onboarding does when this account also has an
+ * unsaved pack on the device.
+ *
+ * The subject used to win: it started by itself, and the first thing a run
+ * does is clear the pack it replaces — so a pack already paid for with one of
+ * the month's generations was deleted by an arrival the student never pressed
+ * anything on. With a pack held, the pack goes on screen as it would have and
+ * the subject is held in its box, started only by a press.
+ */
+export function carryBesideHeldPack(carry: "start" | "hold", held: boolean): "start" | "hold" {
+  return held ? "hold" : carry;
+}
+
+/**
+ * The subject box after "+ New pack": empty and closed, as it always was —
+ * unless a carried subject has been waiting behind a pack that was put back.
+ *
+ * The form is not drawn while a pack is on screen, so the box that subject was
+ * put in is one the student has not seen yet. "+ New pack" is how they reach
+ * it, and it used to empty every box on its way there.
+ */
+export function topicBoxAfterNewPack(waiting: string | null): { topic: string; open: boolean } {
+  const subject = waiting?.trim() ? waiting : "";
+  return { topic: subject, open: subject !== "" };
 }

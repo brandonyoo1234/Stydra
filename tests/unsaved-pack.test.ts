@@ -14,9 +14,13 @@
  * the screen did before; what comes out of storage is coerced like a line from
  * the model; and it never goes over a pack that is on screen or arriving.
  *
- * And the page is held to it by source, because this suite has no DOM: both
- * inserts take the pack off the device before they go out and put it back when
- * they fail, so a reload never offers a second copy of a pack that landed.
+ * And the page is held to it by source, because this suite has no DOM: the
+ * pack stays on the device through both saves, marked with the title its
+ * insert went out under, and comes off only when an id comes back; a pack that
+ * carries the mark is looked for in the library before it is inserted again or
+ * offered as unsaved, so "Save again" and a reload never make a second copy of
+ * a pack that landed; and a subject carried in from onboarding is held, not
+ * started, beside a pack this visit put back.
  */
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -25,6 +29,7 @@ import { join } from "node:path";
 
 import {
   saveUnsavedPack, readUnsavedPack, clearUnsavedPack, restorableUnsavedPack, unsavedWriteDue,
+  savedLookupFor, carryBesideHeldPack, topicBoxAfterNewPack,
   UNSAVED_PACK_KEY, UNSAVED_PACK_MAX_AGE_MS, UNSAVED_PACK_WRITE_EVERY_MS, type UnsavedPack,
 } from "../lib/unsaved-pack";
 import { scopedKey } from "../lib/user-scope";
@@ -215,48 +220,104 @@ test("a streaming pack is written on its first item and then once a second at mo
   assert.ok(UNSAVED_PACK_WRITE_EVERY_MS <= 2000, "more than a couple of cards can be lost to a dropped tab");
 });
 
+// ---- a pack whose insert went out ------------------------------------------
+
+test("the title an insert went out under survives the device, and only as a string", () => {
+  assert.equal(saveUnsavedPack(ALICE, pack({ complete: true, sentAs: "Enzymes, week 3" })), true);
+  assert.equal(readUnsavedPack(ALICE, NOW)?.sentAs, "Enzymes, week 3");
+  // An empty title is still a title that was sent.
+  saveUnsavedPack(ALICE, pack({ sentAs: "" }));
+  assert.equal(readUnsavedPack(ALICE, NOW)?.sentAs, "");
+  // A pack no insert went out for has no mark, and neither has one whose mark is not a string.
+  saveUnsavedPack(ALICE, pack());
+  assert.equal("sentAs" in readUnsavedPack(ALICE, NOW)!, false);
+  for (const junk of [true, 1, null, { title: "x" }]) {
+    localStorage.setItem(key(ALICE), JSON.stringify({ ...pack(), sentAs: junk }));
+    assert.equal("sentAs" in readUnsavedPack(ALICE, NOW)!, false, JSON.stringify(junk));
+  }
+});
+
+test("a restored pack is looked for in the library only when its insert went out", () => {
+  // Stopped partway, or still arriving: never sent, so nothing to look for.
+  assert.equal(savedLookupFor(ALICE, pack()), null);
+  assert.equal(savedLookupFor(ALICE, pack({ complete: true })), null);
+  assert.equal(savedLookupFor(ALICE, null), null);
+  // Sent: looked for under the title that was sent, not the one on screen
+  // now, for this account, since the run began.
+  assert.deepEqual(
+    savedLookupFor(ALICE, pack({ title: "Renamed since", sentAs: "Enzymes, week 3", startedAt: NOW - 40_000 })),
+    { userId: ALICE, title: "Enzymes, week 3", startedAt: NOW - 40_000 },
+  );
+  assert.deepEqual(savedLookupFor(ALICE, pack({ sentAs: "" })), { userId: ALICE, title: "", startedAt: NOW });
+  // And for nobody when nobody is signed in.
+  assert.equal(savedLookupFor(null, pack({ sentAs: "Enzymes, week 3" })), null);
+  assert.equal(savedLookupFor("", pack({ sentAs: "Enzymes, week 3" })), null);
+});
+
+test("a carried subject is held, never started, beside a pack that was put back", () => {
+  assert.equal(carryBesideHeldPack("start", true), "hold");
+  assert.equal(carryBesideHeldPack("hold", true), "hold");
+  // With no pack held it does what the reads said, as before.
+  assert.equal(carryBesideHeldPack("start", false), "start");
+  assert.equal(carryBesideHeldPack("hold", false), "hold");
+});
+
+test("New pack opens the subject box on a subject that waited behind a pack, and empties it otherwise", () => {
+  assert.deepEqual(topicBoxAfterNewPack("Photosynthesis light reactions"), { topic: "Photosynthesis light reactions", open: true });
+  assert.deepEqual(topicBoxAfterNewPack(null), { topic: "", open: false });
+  assert.deepEqual(topicBoxAfterNewPack(""), { topic: "", open: false });
+  assert.deepEqual(topicBoxAfterNewPack("   "), { topic: "", open: false });
+});
+
 // ---- the page, by source ---------------------------------------------------
 
 const page = withoutComments(readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8"));
 
-/** The page's two pack inserts, each with the code that leads up to and follows it. */
-function insertSites(): { before: string; after: string }[] {
+test("the first save keeps the pack on the device, marked as sent, until an id comes back", () => {
   const marker = ".insert({ user_id: uid, ...";
-  const sites: { before: string; after: string }[] = [];
-  for (let at = page.indexOf(marker); at !== -1; at = page.indexOf(marker, at + 1)) {
-    sites.push({ before: page.slice(Math.max(0, at - 900), at), after: page.slice(at, at + 2600) });
-  }
-  return sites;
-}
-
-test("both inserts take the pack off the device before they go out", () => {
-  const sites = insertSites();
-  assert.equal(sites.length, 2, "this test knows two inserts on /upload; a third needs the same care");
-  for (const [i, site] of sites.entries()) {
-    const cleared = site.before.lastIndexOf("clearUnsavedPack(uid)");
-    assert.notEqual(cleared, -1, `insert ${i + 1} leaves the pack on the device while it is in the air`);
-    // And nothing puts it back between the clear and the insert.
-    assert.doesNotMatch(site.before.slice(cleared), /saveUnsavedPack\(|keepHeld\(|keepAgain\(\)/,
-      `insert ${i + 1} writes the pack back before the insert`);
-    // The ref goes with it, so the flush on the way out has nothing to write.
-    assert.match(site.before, /unsaved\.current = null/, `insert ${i + 1} leaves the ref for pagehide to write`);
-  }
+  const at = page.indexOf(marker);
+  assert.notEqual(at, -1);
+  assert.equal(page.indexOf(marker, at + 1), -1,
+    "one insert is written on /upload; the retry goes through savePackOnce, which looks first");
+  const before = page.slice(Math.max(0, at - 700), at);
+  const after = page.slice(at, at + 2600);
+  // Written with the title it is sent under, after the last clear, and the ref
+  // goes so the flush on the way out does not write over the mark.
+  assert.match(before, /const whole: HeldPack = \{ uid, pack: \{ \.\.\.holding\(true\), title: pack\.title, sentAs: pack\.title \} \};/);
+  assert.match(before, /if \(abandoned\(\)\) clearUnsavedPack\(uid\);\s*else \{\s*unsaved\.current = null;\s*saveUnsavedPack\(uid, whole\.pack\);\s*\}\s*const \{ data: savedData, error: saveError \} = await supabase\.from\("packs"\)\s*$/,
+    "the pack is off the device, or unmarked, while its insert is in the air");
+  const fail = after.slice(after.indexOf("if (saveError)"), after.indexOf("else if (savedData)"));
+  assert.match(fail, /saveUnsavedPack\(uid, whole\.pack\);\s*if \(!abandoned\(\)\) unsaved\.current = whole;/,
+    "a failed first save leaves nothing for a reload, or leaves it unmarked");
+  assert.doesNotMatch(fail, /clearUnsavedPack\(/);
+  const ok = after.slice(after.indexOf("else if (savedData)"), after.indexOf("} catch"));
+  assert.match(ok, /if \(!abandoned\(\)\) \{\s*setPackId\(savedData\.id\);\s*clearUnsavedPack\(uid\);/,
+    "a pack that saved stays on the device and is offered again");
+  assert.doesNotMatch(ok, /saveUnsavedPack\(|keepHeld\(|keepAgain\(\)/, "a pack that saved is written back to the device");
 });
 
-test("both inserts put the pack back on the device when the save fails", () => {
-  const [first, retry] = insertSites();
-  const firstFail = first.after.slice(first.after.indexOf("if (saveError)"), first.after.indexOf("else if (savedData)"));
-  assert.match(firstFail, /saveUnsavedPack\(uid,/, "a failed first save leaves nothing for a reload");
-  assert.match(firstFail, /holding\(true\)/, "a whole pack whose save failed comes back as stopped partway");
-  const retryFail = retry.after.slice(retry.after.indexOf("if (saveError)"), retry.after.indexOf("else if (savedData)"));
-  assert.match(retryFail, /keepAgain\(\)/, "a failed retry leaves nothing for a reload");
-  const thrown = retry.after.slice(retry.after.indexOf("} catch"), retry.after.indexOf("} finally"));
+test("Save again looks for the row the earlier insert left before it writes another", () => {
+  const retry = page.slice(page.indexOf("async function runRetrySave()"), page.indexOf("const hasContent = "));
+  assert.doesNotMatch(retry, /\.insert\(/, "the retry inserts without looking first");
+  assert.doesNotMatch(retry, /clearUnsavedPack\(uid\);[\s\S]*savePackOnce\(/, "the retry takes the pack off the device before its save");
+  // What it looks for is read off the held pack before the ref is let go.
+  const lookup = retry.indexOf("const sent = savedLookupFor(uid, unsaved.current?.pack);");
+  const letGo = retry.indexOf("unsaved.current = null;");
+  const save = retry.indexOf("await savePackOnce(supabase, {");
+  assert.ok(lookup !== -1 && letGo !== -1 && save !== -1 && lookup < letGo && letGo < save);
+  assert.match(retry.slice(save, save + 160), /userId: uid, row, sent, beforeInsert: \(\) => \{ saveUnsavedPack\(uid, held\.pack\); \}/);
+  // On the device while the library is asked: under the earlier title when one was sent.
+  assert.match(retry.slice(letGo, save), /saveUnsavedPack\(uid, sent \? \{ \.\.\.shown, sentAs: sent\.title \} : shown\);/);
+  assert.match(retry, /const held: HeldPack = \{ uid, pack: \{ \.\.\.shown, sentAs: row\.title \} \};/);
+  const fail = retry.slice(retry.indexOf("if (!once.ok)"), retry.indexOf("} else {"));
+  assert.match(fail, /keepAgain\(\)/, "a failed retry leaves nothing for a reload");
+  const thrown = retry.slice(retry.indexOf("} catch"), retry.indexOf("} finally"));
   assert.match(thrown, /keepAgain\(\)/, "a retry that throws leaves nothing for a reload");
-  // And a saved pack is not written again by either branch.
-  for (const site of [first, retry]) {
-    const ok = site.after.slice(site.after.indexOf("else if (savedData)"), site.after.indexOf("} catch"));
-    assert.doesNotMatch(ok, /saveUnsavedPack\(|keepHeld\(|keepAgain\(\)/, "a pack that saved is written back to the device");
-  }
+  const ok = retry.slice(retry.indexOf("} else {"), retry.indexOf("} catch"));
+  assert.match(ok, /clearUnsavedPack\(uid\);\s*setPackId\(once\.id\);/);
+  assert.doesNotMatch(ok, /saveUnsavedPack\(|keepHeld\(|keepAgain\(\)/, "a pack that saved is written back to the device");
+  // A row that was found is the pack as first sent: no stamp, so the autosave sends the screen.
+  assert.match(ok, /written\.current = once\.adopted \? null : stamp\(row\);/);
 });
 
 test("the retry save is still one insert per press", () => {
@@ -286,15 +347,38 @@ test("it is restored on mount for the account that was read, into the stopped-pa
   const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
   assert.match(mount, /const uid = data\.user\?\.id \?\? null;/);
   assert.match(mount, /restorableUnsavedPack\(\{\s*pack: readUnsavedPack\(uid\),\s*streaming: arriving,\s*onScreen: /);
-  const restore = mount.slice(mount.indexOf("if (lost !== null)"));
+  const restore = mount.slice(mount.indexOf("const putBack = "), mount.indexOf("const sent = "));
   for (const set of [
-    "unsaved.current = { uid, pack: lost }", "setStudyGuide(lost.steps)", "setKeyConcepts(lost.concepts)",
-    "setFlashcards(lost.cards)", "setSaved(false)", "setPackId(null)", "setGenFailed(!lost.complete)",
-    "builtFromTopic.current = lost.fromTopic",
+    "unsaved.current = { uid, pack }", "setStudyGuide(pack.steps)", "setKeyConcepts(pack.concepts)",
+    "setFlashcards(pack.cards)", "setSaved(false)", "setPackId(null)", "setGenFailed(!pack.complete)",
+    "builtFromTopic.current = pack.fromTopic",
   ]) assert.ok(restore.includes(set), `the restore does not ${set}`);
+  // A pack no insert went out for goes straight back as unsaved.
+  assert.match(mount, /const sent = savedLookupFor\(uid, lost\);\s*if \(lost !== null && sent === null\) putBack\(lost, null\);/);
   // The panel's button is the single-flighted save, and its sentence is the
   // panel's own, not the arrival wall's.
   assert.match(page, /\(quota && wallAtTop \? null : error\)\s*\?\? \(genFailed \? t\("upload\.genStoppedBody"\) : t\("upload\.notSavedBody"\)\)/);
+});
+
+test("a restored pack whose insert went out is looked for before it is called unsaved", () => {
+  const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
+  // Decided again when the library answers, on what the screen holds by then.
+  assert.match(mount, /if \(sent !== null\) \{\s*void findSavedPack\(supabase, sent\)\.then\(\(id\) => \{\s*const still = restorable\(\);\s*if \(still !== null\) putBack\(still, id\);/);
+  const adopted = mount.slice(mount.indexOf("if (savedAs === null)"), mount.indexOf("const sent = "));
+  for (const set of ["clearUnsavedPack(uid)", "setPackId(savedAs)", "setSaved(true)", "setOwnsPack(true)", "clearUploadDraft(uid)"]) {
+    assert.ok(adopted.includes(set), `a pack found in the library does not ${set}`);
+  }
+});
+
+test("a carried subject no longer wins over a pack on the device", () => {
+  const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
+  assert.doesNotMatch(mount, /carriedTopic !== null \? null/, "the unsaved pack is skipped when a subject arrives");
+  assert.match(mount, /const lost = restorable\(\);/);
+  // The subject waits behind the pack, is handed over by "+ New pack", and is spent by a run.
+  assert.match(mount, /if \(lost !== null\) topicBehindPack\.current = carriedTopic;/);
+  assert.match(page, /const box = topicBoxAfterNewPack\(topicBehindPack\.current\);\s*topicBehindPack\.current = null;\s*setTopic\(box\.topic\); setTopicOpen\(box\.open\);/);
+  assert.match(page, /topicBehindPack\.current = null;\s*builtFromTopic\.current = fromTopic;/);
+  assert.match(mount, /settleCarriedTopic\(\s*readAllowance\(supabase, uid, "generate", PLAN_PACK_QUOTA\),\s*carriedTopic,\s*\(carry\) => setTopicCarry\(carryBesideHeldPack\(carry, lost !== null\)\),\s*\)/);
 });
 
 test("a new run and New pack both throw the stored pack away", () => {
