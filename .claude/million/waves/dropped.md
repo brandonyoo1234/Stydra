@@ -1,0 +1,19 @@
+/try topic carried through signup (first-visit #2): needs app/upload/page.tsx and app/try/page.tsx, both owned by stronger items; confidence 0.38.
+Onboarding step-2 reload lands on /dashboard (#7): real (step lives only in state) but confidence 0.3 and a rare reload; low yield for a worktree.
+.txt/.md notes files accepted in the browser (#8): conflicts with upload-save-once on app/upload/page.tsx and lib/picked-files.ts; confidence 0.3.
+Daily Review 'keep going' past the 20-new-card cap (#12): needs components/ReviewSession.tsx (calendar item) and app/review/page.tsx (review-fast-start); confidence 0.35; new key in ten locales.
+BrowserHint on the pack overview (#15): conflicts on app/pack/[id]/page.tsx and components/BrowserHint.tsx; dashboard-return covers the Back path; 0.35.
+Repeating calendar event / RRULE + utm (#16): device behaviour on add is unverifiable without an owner device; 0.25. Only its same-day past-slot fix was folded into calendar-apple-everywhere.
+YearlyAlt on the /upload 'Pro would make' link (part of #18): app/upload/page.tsx is owned by upload-save-once, kept scoped to save/extract correctness; home, settings and profile mounts were taken.
+rate_month_upgradable / rate_month_free (#20, #27, duplicates): evidence holds (single rate_month code, lib/rate-limit.ts:648-656) but needs app/upload/page.tsx and app/notes/page.tsx (both owned), a new code plus ten-locale key, and few accounts reach a monthly ceiling (3 ever hit the pack cap).
+/upgrade billing period carried through signup (#21): verified (:305 drops billing) but confidence 0.3 and tiny volume; lost the 16th slot to nav-short-labels.
+/share chrome in the reader's language at first paint (#24): M, needs lib/i18n/first-paint-script.ts plus a new layout and the same SharePackView three other fixes already change; sequence it after share-first-paint-save next wave.
+Quiz-result share link to the shared pack (#26): verified lib/result-card.ts:83-85 always sends /try, but confidence 0.3 and quiz-result shares are rare.
+Last rating lost at exit, EXIT_WAIT_MS 1500 vs retry 3.3 s (#30): constants verified, but the auditor had not confirmed soft navigations cut the retry; 0.3; needs a measurement first.
+Non-English second-question join trimming (#34): same file as meta-filter-false-positives; 0.3; cannot be judged without live generations, and the w33 frozen bar rides on oneAsk.
+Install banner over dashboard primary actions at 320 px in de/si/ko (#36): M with a timing heuristic in InstallPrompt; lib/install-boot.ts is owned by install-off-review; revisit after that lands.
+Sub-44 px tap-target sweep (#38): touches five page files owned by other items (pack, dashboard, upgrade, profile, settings); lines only partly located by the auditor. New controls in owned items carry a 44 px requirement instead.
+sharedGetUser sweep of /upload and 14 other pages (#42): verified 16 bare calls, but it collides with seven owned files; only /review (its own item) and / were taken. Do as a single sweep in a wave with no other page edits.
+profiles read four times per hard load / sharedPlan (#43): needs app/loading-wrapper.tsx (nav-short-labels); 0.35; no visible gain measured and risks masking a just-bought plan.
+Deep Dive link on the pack page (#46): conflicts on app/pack/[id]/page.tsx; 0.4; Pro-tool discovery is not the current wall.
+Duplicates merged rather than dropped: study #11 + a11y #35 (install bar on /review); first-own-pack #4 + reliability #29 (double insert); i18n #32 + features #44 (voice pre-check); share #22 + #23 + #25; monetise #17 + part of #18 + perf #40 + the home call site of return #14; monetise #19 + part of #18 + i18n #33.
