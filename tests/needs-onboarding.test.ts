@@ -55,15 +55,16 @@ test("both reads failed: still the dashboard", () => {
 });
 
 test("the answer agrees with /onboarding's own check, so the two cannot bounce", () => {
-  // /onboarding leaves for /dashboard on `row?.username` being truthy. Any
-  // value that is truthy there must be a "no" here, or the two screens send
-  // the account back and forth forever.
+  // /onboarding leaves for /dashboard — or, for a named account with no pack,
+  // stays on its own step 2 — on `row?.username` being truthy. Any value that
+  // is truthy there must be a "no" here, or the two screens send the account
+  // back and forth forever.
   for (const username of ["ada", " ", "0", "_"]) {
     assert.equal(Boolean(username), true);
     assert.equal(needsOnboarding({ ...LANDED, username }), false, JSON.stringify(username));
   }
   const onboarding = withoutComments(src("app/onboarding/page.tsx"));
-  assert.match(onboarding, /if \(row\?\.username\) \{ router\.replace\(next \?\? "\/dashboard"\); return; \}/,
+  assert.match(onboarding, /if \(row\?\.username\) \{\s*const destination = await namedAccountDestination\(next, \(\) => ownsAnyPack\(supabase, user\.id\)\);\s*if \(destination !== null\) \{ router\.replace\(destination\); return; \}/,
     "/onboarding's way out changed: re-read needsOnboarding against it");
 });
 
