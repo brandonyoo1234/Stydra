@@ -21,9 +21,10 @@ import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { BEFORE_FIRST_READ, readSettled, pressedRetry, saysItCouldNotRead, offersRetry, type ReloadState } from "@/lib/reload-state";
 import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
-import { managePlanUrl } from "@/lib/checkout";
+import { managePlanUrl, YEARLY_AVAILABLE } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { YearlyAlt } from "@/components/YearlyAlt";
 import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -40,6 +41,7 @@ import { useFunnelOnce } from "@/lib/use-funnel";
  */
 const SURFACE = "home";
 import { readProfile } from "@/lib/profile";
+import { takeHome } from "@/lib/home-reads";
 import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
 import { readStudyPacks } from "@/lib/study-packs";
@@ -49,7 +51,7 @@ import { ExamPill } from "@/components/ExamPill";
 import { storedCardCount } from "@/lib/pack-shape";
 import { buildReviewQueue, scheduledToday, type QueuePack, type QueueProgress } from "@/lib/review-queue";
 import { nextReviewAcross, reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
-import { googleCalendarUrl } from "@/lib/calendar-link";
+import { calendarFileHref, googleCalendarUrl, offersCalendarFile } from "@/lib/calendar-link";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { isInAppBrowser } from "@/lib/webview";
 import { PushAsk } from "@/components/PushAsk";
@@ -124,6 +126,54 @@ function ReminderAsk({ userId }: { userId: string }) {
     </div>
   );
 }
+
+/**
+ * The home's five reads: profile, packs, card progress, study sessions and exam
+ * dates.
+ *
+ * A function of the client and the student's id and nothing else, and exported,
+ * so that app/landing-page.tsx can start them beside its session check — as
+ * soon as this chunk is in the browser — instead of after the check has
+ * answered and this screen has mounted. See lib/home-reads.ts for who may take
+ * what is read that way. They are written here and not there so that each read
+ * stays in the file that checks its `error` and its `complete`.
+ */
+export async function readHome(supabase: Awaited<ReturnType<typeof loadSupabase>>, userId: string) {
+  const [profileRes, packsRes, progressRes, sessionsRes, examRes] = await Promise.all([
+    readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
+      supabase, userId, "plan, username, customer_portal_url"),
+    // Owned packs and joined ones — see lib/study-packs.ts. Which of the
+    // two a number below is counted over is not the same question for
+    // every number on this screen, and `sharedIds` is what tells them
+    // apart: the library total and the XP are the student's own work, and
+    // the review button is everything they study.
+    //
+    // Paged for the same reason as ever: packs owned, cards owned, the
+    // newest pack and the number on the review button are all derived
+    // from this one list, and past 1000 rows it arrives short in silence.
+    readStudyPacks(supabase, userId),
+    // Paged: PostgREST caps a select at 1000 rows silently, and cards due
+    // is the number on the button people come back for. Truncated, it reads
+    // low for exactly the users with the most to review.
+    fetchAllRows<QueueProgress>(() =>
+      supabase.from("card_progress").select("pack_id, card_index, next_review")
+        .eq("user_id", userId), "id",
+    ),
+    fetchAllRows<{ studied_at: string }>(() =>
+      supabase.from("study_sessions").select("studied_at").eq("user_id", userId), "id",
+    ),
+    // One date per pack — db/one-row-per-key.sql — and /dashboard reads
+    // it with exactly this select. Paged like the rest, though a library
+    // big enough to need it is not the case this is here for.
+    fetchAllRows<ExamRow>(() =>
+      supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", userId), "id",
+    ),
+  ]);
+  return { profileRes, packsRes, progressRes, sessionsRes, examRes };
+}
+
+/** What `readHome` answers with, and so what a primed read hands over. */
+type HomeReads = Awaited<ReturnType<typeof readHome>>;
 
 export default function SignedInHome({
   userId,
@@ -217,6 +267,24 @@ export default function SignedInHome({
   // a login page there, and components/SessionNextSteps.tsx leaves it out for
   // that reason; this screen leaves it out on the same test.
   const [inApp] = useState(() => typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent));
+  // Whether "add to calendar" is a calendar file here rather than Google's
+  // page. On Safari on an iPhone or iPad the Google link opens a sign-in for
+  // anyone whose diary is Apple's, and the file opens the phone's own "Add to
+  // Calendar" sheet with an alarm already on the event — which is what
+  // components/SessionNextSteps.tsx has offered at the end of a session since
+  // it learned to, while this screen, the one a student sees on the days
+  // nothing is due, still sent the same phone to Google. `offersCalendarFile`
+  // says which browsers and why not the rest. A lazy initializer, so the row
+  // is drawn once, as the link it is going to stay.
+  const [appleFile] = useState(
+    () =>
+      typeof navigator !== "undefined" &&
+      offersCalendarFile(
+        navigator.userAgent,
+        window.matchMedia("(display-mode: standalone)").matches ||
+          (navigator as unknown as { standalone?: boolean }).standalone === true,
+      ),
+  );
   const [reviewedToday, setReviewedToday] = useState(0);
   /**
    * The packs this student made, or `null` for a library nobody managed to
@@ -325,36 +393,14 @@ export default function SignedInHome({
     void (async () => {
       try {
         const supabase = await loadSupabase();
-        const [profileRes, packsRes, progressRes, sessionsRes, examRes] = await Promise.all([
-          readProfile<{ plan?: string; username?: string; customer_portal_url?: string }>(
-            supabase, userId, "plan, username, customer_portal_url"),
-          // Owned packs and joined ones — see lib/study-packs.ts. Which of the
-          // two a number below is counted over is not the same question for
-          // every number on this screen, and `sharedIds` is what tells them
-          // apart: the library total and the XP are the student's own work, and
-          // the review button is everything they study.
-          //
-          // Paged for the same reason as ever: packs owned, cards owned, the
-          // newest pack and the number on the review button are all derived
-          // from this one list, and past 1000 rows it arrives short in silence.
-          readStudyPacks(supabase, userId),
-          // Paged: PostgREST caps a select at 1000 rows silently, and cards due
-          // is the number on the button people come back for. Truncated, it reads
-          // low for exactly the users with the most to review.
-          fetchAllRows<QueueProgress>(() =>
-            supabase.from("card_progress").select("pack_id, card_index, next_review")
-              .eq("user_id", userId), "id",
-          ),
-          fetchAllRows<{ studied_at: string }>(() =>
-            supabase.from("study_sessions").select("studied_at").eq("user_id", userId), "id",
-          ),
-          // One date per pack — db/one-row-per-key.sql — and /dashboard reads
-          // it with exactly this select. Paged like the rest, though a library
-          // big enough to need it is not the case this is here for.
-          fetchAllRows<ExamRow>(() =>
-            supabase.from("exam_dates").select("pack_id, exam_date").eq("user_id", userId), "id",
-          ),
-        ]);
+        // The five reads, `readHome` above. On the first mount after a load of
+        // `/` they are already in flight: the landing page started them beside
+        // the session check that mounted this, for this id, and `takeHome`
+        // hands them over once. On a Retry, a second mount, or a mount nothing
+        // primed for, it answers null and they are read here, as they always
+        // were.
+        const { profileRes, packsRes, progressRes, sessionsRes, examRes } =
+          await (takeHome<HomeReads>(userId) ?? readHome(supabase, userId));
         if (!alive) return;
 
         // Left null on a failure, so the plan-shaped chrome below stands down
@@ -572,6 +618,12 @@ export default function SignedInHome({
   // Where the event sends them back to, days later and quite possibly on the
   // other device: the canonical origin, and the daily review rather than one
   // pack, because the count it names is across every pack.
+  // Safari on an iPhone or iPad gets the calendar file instead — see
+  // `appleFile`. The same day, and the daily review as the path the route puts
+  // this site's origin in front of.
+  const comeBackFile = comeBack && appleFile
+    ? calendarFileHref({ day: comeBack.day, path: "/review", locale })
+    : null;
   const comeBackCalendar = comeBack
     ? googleCalendarUrl({
         title: t("home.calendarReviewTitle", { count: comeBack.count }),
@@ -908,7 +960,17 @@ export default function SignedInHome({
                         <Icon name="calendar" size={16} style={{ color: S.primary }} />
                         {t("home.nextReviewOn", { count: comeBack.count, day: reviewDayLabel(locale, comeBack.day) })}
                       </p>
-                      {comeBackCalendar && !inApp && (
+                      {/* A plain anchor: the file is this site's own route and
+                          opens the phone's sheet over this page, not a tab.
+                          `min-h-11` because here the link is the reminder, and
+                          on a phone it wraps under the date onto its own
+                          line. */}
+                      {comeBackFile && (
+                        <a href={comeBackFile} className="relative tap flex min-h-11 items-center gap-1.5 underline" style={{ color: S.primary }}>
+                          <Icon name="plus" size={14} /> {t("pack.addReviewToAppleCalendar")}
+                        </a>
+                      )}
+                      {comeBackCalendar && !comeBackFile && !inApp && (
                         <NewTabLink href={comeBackCalendar} className="relative tap flex items-center gap-1.5 underline" style={{ color: S.primary }}>
                           <Icon name="plus" size={14} /> {t("pack.addReviewToCalendar")}
                         </NewTabLink>
@@ -1427,7 +1489,17 @@ export default function SignedInHome({
                 banner's own sentence into a column of single words — the same
                 trick, and the same reason, as the locked rows above. */}
             <div className="basis-full">
-              <CheckoutTrust className="mt-1" plan="pro" />
+              {/* The year, once, under the banner's button — not on each
+                  locked row above, where the same line three times over would
+                  be the loudest thing on the screen. Nothing at all unless a
+                  yearly variant is configured (components/YearlyAlt.tsx), and
+                  then the trust block keeps the margin it had. `mt-1` on top
+                  of the banner's 16px row gap is 20px under the button: the
+                  button's region grows 12px down and this one 8px up, so they
+                  meet. The 16px it grows down is the trust block's margin. */}
+              <YearlyAlt surface={SURFACE} userId={userId} email={userEmail}
+                className="mt-1 relative tap tap-tall-under block w-fit text-sm underline underline-offset-4" />
+              <CheckoutTrust className={YEARLY_AVAILABLE ? "mt-4" : "mt-1"} plan="pro" />
             </div>
           </div>
         )}

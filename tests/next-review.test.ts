@@ -140,7 +140,7 @@ test("the all-clear branch draws the next-review line and its calendar link", ()
   assert.ok(at > 0, "the line is drawn when comeBack is set");
   const line = HOME.slice(at, HOME.indexOf("</div>", at));
   assert.match(line, /t\("home\.nextReviewOn", \{ count: comeBack\.count, day: reviewDayLabel\(locale, comeBack\.day\) \}\)/);
-  assert.match(line, /comeBackCalendar && !inApp && \(\s*<NewTabLink href=\{comeBackCalendar\}/,
+  assert.match(line, /comeBackCalendar && !comeBackFile && !inApp && \(\s*<NewTabLink href=\{comeBackCalendar\}/,
     "the calendar link is not drawn in an in-app browser, where Google signs nobody in");
   // It sits in the hero's sentence block, after the all-clear sentence and
   // before the buttons row — not in the load-failed branch.

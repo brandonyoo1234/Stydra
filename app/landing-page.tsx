@@ -4,7 +4,7 @@ import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { addressCarriesSignIn, authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
@@ -33,6 +33,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
 import { launchPriceLabel } from "@/lib/launch-price";
+import { landingYearly } from "@/lib/landing-yearly";
 
 /**
  * The signed-in home is a different page that happens to share a URL. Loading
@@ -43,6 +44,34 @@ import { launchPriceLabel } from "@/lib/launch-price";
  * see and needs a session that only exists in the browser.
  */
 const SignedInHome = dynamic(() => import("./signed-in-home"), { ssr: false });
+type HomeView = typeof SignedInHome;
+/**
+ * The same chunk, asked for beside the session check rather than after it, and
+ * the component itself once it has been evaluated.
+ *
+ * Why the component is kept and not only the download: `dynamic` is a lazy
+ * boundary, and a lazy boundary suspends on its first render even when its
+ * module is already in memory. React then shows the empty fallback and holds
+ * what replaces it for about 300 ms, so that a fallback never flashes — which
+ * here was 300 ms of an empty page after every answer, with nothing to wait
+ * for. Rendered directly, the home is on screen in the commit that follows the
+ * answer. A chunk that fails to arrive leaves `homeNow` empty, and the page
+ * falls back to `SignedInHome`, which asks for it again and waits as it did.
+ *
+ * What the promise answers with is the home's own `readHome` — its five reads,
+ * which stay written in that file beside the code that checks each of them —
+ * so the session check can start them the moment the chunk is here instead of
+ * when the home mounts. Null when the chunk did not arrive: nothing is read
+ * early, and the home reads for itself.
+ */
+let homeNow: HomeView | null = null;
+const loadHome = () =>
+  import("./signed-in-home").then(
+    (m) => { homeNow = m.default; return m.readHome; },
+    () => { homeWarm = null; return null; },
+  );
+let homeWarm: ReturnType<typeof loadHome> | null = null;
+const warmHome = () => (homeWarm ??= loadHome());
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -401,6 +430,7 @@ const buildPlans = (t: TFn) => [
     // number is not the first thing a new account sees. Said under the price
     // rather than left for the reader to discover as a surprise on pack two.
     note: t("landing.pricing.freeFirstPack", { cards: PLAN_CARDS.pro }),
+    yearly: null,
     href: signupPath(),
     features: [
       t("landing.pricing.freeF1"),
@@ -425,6 +455,9 @@ const buildPlans = (t: TFn) => [
     period: t("landing.pricing.perMonth"),
     desc: t("landing.pricing.proDesc"),
     note: firstMonthNote(t, PRICE_USD.pro, t("landing.pricing.pricePro")),
+    // The year, under the month — lib/landing-yearly.ts. Null, and nothing is
+    // drawn, until a yearly checkout exists to back the sentence up.
+    yearly: landingYearly(t("landing.pricing.pricePro")),
     href: signupPath("/upgrade?plan=pro"),
     features: [
       t("landing.pricing.proF1"),
@@ -443,6 +476,7 @@ const buildPlans = (t: TFn) => [
     period: t("landing.pricing.perMonth"),
     desc: t("landing.pricing.maxDesc"),
     note: null,
+    yearly: null,
     href: signupPath("/upgrade?plan=max"),
     features: [
       t("landing.pricing.maxF1"),
@@ -483,6 +517,10 @@ export default function Home() {
    * `false` is exactly the defect: see `readSession`.
    */
   const [outage, setOutage] = useState(false);
+  // Whether a session check has already put the signed-in home on screen.
+  const homeUp = useRef(false);
+  // The home's own component when its chunk was here before the answer; see `warmHome`.
+  const [Home, setHome] = useState((): HomeView | null => null);
   const router = useRouter();
   // Opened from the home-screen icon rather than in a tab — see lib/standalone.
   // Read through the store so the server and the first client render agree
@@ -560,8 +598,32 @@ export default function Home() {
       return;
     }
     try {
-      const supabase = await loadSupabase();
-      const { data, error } = await supabase.auth.getUser();
+      // A browser holding a token is, nearly always, a student about to see the
+      // signed-in home, and that home was three waits in a row: this check,
+      // then its chunk, then its five reads. None of the last two needs the
+      // first one's answer to start — the chunk needs nothing, and the reads
+      // need the id the stored session already holds — so the chunk leaves now,
+      // the reads leave as soon as it is here (they are written in it), and
+      // the home takes what was read when it mounts (lib/home-reads.ts). The
+      // check is still what decides which page renders; a token the server
+      // refuses still ends below, and what was read for it is never shown.
+      //
+      // Only for the first look. A re-read while the home is up (another tab
+      // wrote the token) mounts nothing, so there is nobody to take the reads.
+      //
+      // Both imports are allowed to fail: without them this is the check it
+      // was, and the home fetches its own chunk and reads for itself.
+      const early = authHint() === "in" && !homeUp.current;
+      const warm = early ? warmHome() : null;
+      const [supabase, home] = await Promise.all([
+        loadSupabase(),
+        early ? import("@/lib/home-reads").then((m) => m, () => null) : null,
+      ]);
+      // Either the client itself, or the same question asked through
+      // `startHomeSession`, which starts the reads beside it and shares the
+      // answer with the shell — see lib/home-reads.ts.
+      const session = home && warm ? home.startHomeSession(supabase, warm) : supabase;
+      const { data, error } = await session.auth.getUser();
       if (!data.user) {
         if (isSessionOutage(error) && authHint() === "in") {
           console.error("[home] session check failed:", error);
@@ -571,6 +633,16 @@ export default function Home() {
         setLoggedIn(false);
         return;
       }
+      // Somebody is signed in, so the home is what renders next and its chunk
+      // is the only thing left to wait for. Waiting here costs what the lazy
+      // boundary would have waited, less its fallback (see `warmHome`); a re-read
+      // while the home is up changes nothing, or the home would mount again.
+      if (warm) {
+        await warm;
+        const view = homeNow;
+        if (view) setHome(() => view);
+      }
+      homeUp.current = true;
       setUser({ id: data.user.id, email: data.user.email ?? null, createdAt: data.user.created_at });
       setLoggedIn(true);
     } catch (error) {
@@ -671,7 +743,9 @@ export default function Home() {
   }
 
   if (loggedIn && user) {
-    return <SignedInHome userId={user.id} userEmail={user.email} accountCreated={user.createdAt} />;
+    return Home
+      ? <Home userId={user.id} userEmail={user.email} accountCreated={user.createdAt} />
+      : <SignedInHome userId={user.id} userEmail={user.email} accountCreated={user.createdAt} />;
   }
 
   // The installed app never draws the marketing page: by here it is either
@@ -1168,6 +1242,15 @@ export default function Home() {
                     {p.period}
                   </span>
                 </p>
+                {/* Text, not a second button: the card's one control stays
+                    the one below, and /upgrade, where it leads, offers the
+                    year first. In the body colour so the launch note under it
+                    keeps the accent to itself. */}
+                {p.yearly && (
+                  <p className="tnum mt-1.5 text-sm" style={{ color: S.prose }}>
+                    {t("common.orYearly", { price: p.yearly.price, percent: p.yearly.percent })}
+                  </p>
+                )}
                 {p.note && (
                   <p className="tnum mt-1.5 text-xs font-medium" style={{ color: S.primary }}>
                     {p.note}
