@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { signOutOfThisDevice } from "@/lib/sign-out";
 import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
@@ -96,7 +97,7 @@ export default function ProfilePage() {
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // Signed out is the gate's job; a failed read is this screen's. Returning
       // here with `loading` still true left the screen spinning for good.

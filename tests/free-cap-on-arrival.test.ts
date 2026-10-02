@@ -58,7 +58,7 @@ test("the page back from a checkout doesn't put the wall up, whatever its plan r
 });
 
 test("the mount puts the wall up from the same read that draws the meter", () => {
-  const at = UPLOAD.indexOf("supabase.auth.getUser().then(");
+  const at = UPLOAD.indexOf("sharedGetUser(supabase).then(");
   assert.ok(at > 0, "the mount's account read moved");
   const mount = block(UPLOAD, UPLOAD.indexOf("{", UPLOAD.indexOf("=>", at)));
   const meter = mount.indexOf("setUsage(now.allowance);");

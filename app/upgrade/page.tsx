@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
@@ -157,7 +158,7 @@ export default function UpgradePage() {
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // Signed out is a reader, not an error. This route left PROTECTED_ROUTES
       // (live#5): the one page in the app that names a price used to bounce

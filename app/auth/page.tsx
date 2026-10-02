@@ -443,6 +443,8 @@ function AuthForm() {
         return;
       }
       loadSupabase()
+        // Bare getUser(), not sharedGetUser: the sign-in screen's redirect
+        // decision gets its own answer (tests/signup-last-mile.test.ts).
         .then((supabase) => supabase.auth.getUser())
         .then(({ data, error: sessionError }) => {
           if (cancelled) return;

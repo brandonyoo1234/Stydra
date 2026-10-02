@@ -4,6 +4,7 @@ import { useState, useEffect, useId, useRef, useCallback, Suspense } from "react
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
 import { packIdFrom } from "@/lib/pack-id";
 import { hereNow, signInHref } from "@/lib/safe-path";
@@ -347,7 +348,7 @@ function VoiceTutorInner() {
     // a screen that has already loaded. Nothing this run read reaches the
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
-    supabase.auth.getUser().then(async ({ data, error: sessionError }) => {
+    sharedGetUser(supabase).then(async ({ data, error: sessionError }) => {
       if (!alive) return;
       if (!data.user) {
         // No user is two facts in one slot. `getUser()` is a network round

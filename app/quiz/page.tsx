@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import LoadFailed from "@/components/LoadFailed";
@@ -51,7 +52,7 @@ export default function QuizPickerPage() {
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // Signed out is handled once, globally, by the gate in
       // app/loading-wrapper.tsx — this route is in PROTECTED_ROUTES and gets

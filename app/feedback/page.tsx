@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { S } from "@/lib/theme-tokens";
@@ -90,7 +91,7 @@ function failureKey(status: number, code?: string): string {
  * out, and it is filed anonymously like any other signed-out report.
  */
 async function whoIsSignedIn() {
-  const { data, error } = await supabase.auth.getUser();
+  const { data, error } = await sharedGetUser(supabase);
   if (data.user) return data.user;
   if (authCheckResult(false, error) !== "failed") return null;
   console.error("[feedback] session lookup never got an answer:", error);

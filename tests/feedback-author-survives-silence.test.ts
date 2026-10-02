@@ -34,6 +34,7 @@ import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 
 import { authCheckResult } from "../lib/auth-screen";
+import { sharedGetUser } from "../lib/shared-user";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -115,14 +116,20 @@ function lift() {
   assert.ok(at > 0, "/feedback no longer has one place that decides who is reporting");
   const body = block(CODE, CODE.indexOf("{", at));
   assert.ok(body.length < 700, `the function scanned is ${body.length} chars — the walk overran`);
-  const compiled = new Function(
-    "supabase", "authCheckResult", "console",
+  // The page asks through `sharedGetUser` (lib/shared-user.ts), so the real
+  // one is handed in: it reads the token out of the same client's storage and
+  // passes the read through, and every case below is a fresh client.
+  const run = new Function(
+    "supabase", "authCheckResult", "console", "sharedGetUser",
     `return (async () => ${body})();`,
   ) as (
     s: ReturnType<typeof clientWith>,
     a: typeof authCheckResult,
     c: Pick<Console, "error">,
+    g: typeof sharedGetUser,
   ) => Promise<{ id?: string; email?: string } | null>;
+  const compiled = (s: ReturnType<typeof clientWith>, a: typeof authCheckResult, c: Pick<Console, "error">) =>
+    run(s, a, c, sharedGetUser);
   return { body, compiled };
 }
 
@@ -282,7 +289,7 @@ test("the fallback is storage, and it is reached only through silence", async ()
   // The two halves of the rule, in the page's own text: the network read is
   // what decides, and `getSession` — which reads this browser's storage and
   // needs nothing from the network — is what answers when it couldn't.
-  assert.match(SCREEN.body, /auth\.getUser\(\)/, "the resolution asks nobody who is signed in");
+  assert.match(SCREEN.body, /sharedGetUser\(supabase\)/, "the resolution asks nobody who is signed in");
   assert.match(SCREEN.body, /auth\.getSession\(\)/, "silence has nothing to fall back on");
   const fallback = SCREEN.body.indexOf("auth.getSession()");
   const verdict = SCREEN.body.indexOf("authCheckResult(");
@@ -291,7 +298,7 @@ test("the fallback is storage, and it is reached only through silence", async ()
   // One question, one place. A second `getUser()` elsewhere in the file is a
   // second copy of this decision, and the copy is where it goes wrong.
   assert.equal(
-    CODE.split("auth.getUser(").length - 1, 1,
+    CODE.split("sharedGetUser(").length - 1 + CODE.split("auth.getUser(").length - 1, 1,
     "who is reporting is decided in more than one place",
   );
 });

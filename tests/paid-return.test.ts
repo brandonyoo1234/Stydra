@@ -200,7 +200,7 @@ test("the refresh measures against free until the mount's read answers", () => {
 });
 
 test("a fresh page back from the checkout says so too, from the later of its two plan reads", () => {
-  const at = PAGE.indexOf("supabase.auth.getUser().then(");
+  const at = PAGE.indexOf("sharedGetUser(supabase).then(");
   assert.ok(at > 0, "the mount's account read moved");
   const mount = block(PAGE, PAGE.indexOf("{", PAGE.indexOf("=>", at)));
   assert.match(
@@ -230,7 +230,7 @@ test("a checkout link pressed on /upload keeps what was typed, under the account
 });
 
 test("the draft comes back for the account that left it, into an empty box, and a saved pack spends it", () => {
-  const at = PAGE.indexOf("supabase.auth.getUser().then(");
+  const at = PAGE.indexOf("sharedGetUser(supabase).then(");
   const mount = block(PAGE, PAGE.indexOf("{", PAGE.indexOf("=>", at)));
   const noUser = mount.indexOf("if (!uid) return;");
   const take = mount.indexOf("const draft = takeCheckoutDraft(uid);");

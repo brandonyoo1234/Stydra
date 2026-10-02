@@ -289,9 +289,23 @@ type Screen = {
   branch: string;
 };
 
+/**
+ * The two spellings of the read: the client's own, and `sharedGetUser(client)`
+ * (lib/shared-user.ts), which answers in the same shape. A scan that knew only
+ * the first would read every screen that moved to the second as not asking.
+ */
+const READ = /auth\.getUser\(\)|sharedGetUser\(\w+\)/g;
+
+/** Where the next read starts at or after `from`, and how long it is. */
+function nextRead(code: string, from: number): { at: number; length: number } | null {
+  READ.lastIndex = from;
+  const m = READ.exec(code);
+  return m ? { at: m.index, length: m[0].length } : null;
+}
+
 /** The names bound to Supabase's two answers, whichever shape the read is in. */
-function bindings(code: string, at: number): { data: string | null; error: string | null } {
-  const after = at + "auth.getUser()".length;
+function bindings(code: string, at: number, length: number): { data: string | null; error: string | null } {
+  const after = at + length;
   // Two shapes in the tree, and the defect lived in the second one: a `const {
   // … } = await …getUser()`, and a `…getUser().then(({ … }) => {`. A scan that
   // only knows the first reads a screen doing the second as not asking at all.
@@ -335,11 +349,12 @@ function screens(): Screen[] {
   for (const [rel, raw] of sources()) {
     const code = withoutComments(raw);
     for (let from = 0; ;) {
-      const at = code.indexOf("auth.getUser()", from);
-      if (at < 0) break;
+      const read = nextRead(code, from);
+      if (!read) break;
+      const { at } = read;
       from = at + 1;
 
-      const { data, error: errName } = bindings(code, at);
+      const { data, error: errName } = bindings(code, at, read.length);
       if (!data) continue;
       const at2 = code.indexOf(`!${data}.user`, at);
       if (at2 < 0) continue;
@@ -402,7 +417,9 @@ test("no screen sends a reader away on a question that was never answered", () =
 });
 
 test("the population is every screen that answers a user-less read by leaving", () => {
-  assert.ok(SCREENS.length >= 2, `only ${SCREENS.length} screens send a reader to sign in`);
+  // Two on main before the sharedGetUser sweep, and the sweep changed how they
+  // ask, not whether they leave: the count is pinned, not floored.
+  assert.equal(SCREENS.length, 2, `${SCREENS.length} screens send a reader to sign in`);
   assert.ok(SCREENS.some((s) => s.rel === "app/voice-tutor/page.tsx"), "/voice-tutor fell out of the scan");
   assert.ok(SCREENS.some((s) => s.rel === "app/settings/page.tsx"), "/settings fell out of the scan");
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
@@ -90,7 +91,7 @@ function Onboarding() {
   }, [userId]);
 
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data, error: userError }) => {
+    sharedGetUser(supabase).then(async ({ data, error: userError }) => {
       const { user } = data;
       // `{ user: null }` is two facts sharing one slot. It is the answer when
       // the session has genuinely ended, and it is also what comes back when

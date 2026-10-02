@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { fetchAllRows } from "@/lib/paged";
 import { readExamDates } from "@/lib/exam-dates";
 import { flattenCards, ratedCardsByPack } from "@/lib/review-queue";
@@ -56,7 +57,7 @@ export default function WeakSpotsPage() {
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // The spinner did clear here, but on a failed session read the screen
       // then said the student has no weak spots — congratulating them on an

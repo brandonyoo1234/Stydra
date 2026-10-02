@@ -50,7 +50,9 @@ test("a session read written as a chain always says when it failed", () => {
     const bare = withoutComments(code);
     // `.then(` directly on the read. The awaited form stops at the await and is
     // the calling function's problem; this form has nothing after it at all.
-    for (const m of bare.matchAll(/auth\.get(?:User|Session)\(\)\s*\.then\s*\(/g)) {
+    // `sharedGetUser(client)` is the same read (lib/shared-user.ts) and
+    // rejects exactly as getUser() does.
+    for (const m of bare.matchAll(/(?:auth\.get(?:User|Session)\(\)|sharedGetUser\(\w+\))\s*\.then\s*\(/g)) {
       chains++;
       const after = bare.slice(closeParen(bare, m.index + m[0].length - 1));
       if (!/^\s*\.catch\s*\(/.test(after)) offenders.push(`${rel} (chain ${chains})`);

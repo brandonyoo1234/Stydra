@@ -28,6 +28,7 @@ import {
 } from "@/lib/pending-topic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { sampleNotesLocale, samplePackLocale } from "@/lib/sample-match";
 import { openSamplePack, samplePackHref } from "@/lib/open-demo-pack";
 import { S } from "@/lib/theme-tokens";
@@ -1077,7 +1078,7 @@ function UploadForm() {
     // The pack on screen when the account read comes back, for the restore
     // below — named out here because `draft` in there is the checkout's.
     const packOnScreen = () => draft.current;
-    supabase.auth.getUser().then(async ({ data }) => {
+    sharedGetUser(supabase).then(async ({ data }) => {
       const uid = data.user?.id ?? null;
       setUserId(uid);
       setUserEmail(data.user?.email ?? null);

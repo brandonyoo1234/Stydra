@@ -395,6 +395,8 @@ export default function LiveNotesPage() {
    * problem that isn't theirs.
    */
   async function savePack(pack: GeneratedPack): Promise<boolean> {
+    // Bare getUser(), not sharedGetUser: this is a write long after mount,
+    // and a fresh token check right before the insert is the point.
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return false;
 

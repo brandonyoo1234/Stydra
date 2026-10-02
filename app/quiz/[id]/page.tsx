@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect, useRef, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { NavLogo } from "@/components/NavLogo";
@@ -192,7 +193,7 @@ function QuizScreen({ id }: { id: string }) {
         // This screen has to know whose session this is, because it logs the
         // study day itself now. /upload links straight here, skipping the pack
         // screen that used to be the only thing logging it.
-        supabase.auth.getUser(),
+        sharedGetUser(supabase),
       ]);
       if (!alive) return;
       // "No user" is two answers and one of them is ours. Everything this

@@ -223,7 +223,7 @@ const code = withoutComments(src("app/onboarding/page.tsx"));
 
 /** The statements the session callback runs before it decides anything. */
 function callback() {
-  const at = code.indexOf("auth.getUser().then(");
+  const at = code.indexOf("sharedGetUser(supabase).then(");
   assert.ok(at > 0, "/onboarding no longer asks the auth server who is signed in");
   const open = code.indexOf("=> {", at);
   assert.ok(open > at, "the session read's callback is not in a shape this can follow");

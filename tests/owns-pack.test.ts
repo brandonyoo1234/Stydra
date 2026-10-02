@@ -268,13 +268,13 @@ test("the offer sits under the photo hint and above the paste box, on every tab"
 });
 
 test("the read runs on mount, once the account is known, apart from the monthly one", () => {
-  const getUser = UPLOAD.indexOf("supabase.auth.getUser().then(async ({ data }) => {");
+  const getUser = UPLOAD.indexOf("sharedGetUser(supabase).then(async ({ data }) => {");
   assert.ok(getUser >= 0, "the mount's auth read is gone");
   const effect = UPLOAD.lastIndexOf("useEffect(() => {", getUser);
   assert.ok(effect >= 0 && blockEnd(UPLOAD, UPLOAD.indexOf("{", effect)) > getUser, "the auth read left its effect");
   assert.match(UPLOAD.slice(blockEnd(UPLOAD, UPLOAD.indexOf("{", effect))), /^,\s*\[\]\)/, "that effect no longer runs once, on mount");
 
-  const body = block(UPLOAD, UPLOAD.indexOf("{", getUser + "supabase.auth.getUser().then(async ({ data }) =>".length));
+  const body = block(UPLOAD, UPLOAD.indexOf("{", getUser + "sharedGetUser(supabase).then(async ({ data }) =>".length));
   const guard = body.indexOf("if (!uid) return;");
   // `ownsAnyPack`, the read that counts the sample: the offer inserts one.
   const read = body.indexOf("void ownsAnyPack(supabase, uid).then(setOwnsPack);");

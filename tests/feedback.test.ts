@@ -109,7 +109,7 @@ test("a fast send waits for the auth lookup instead of filing anonymously", () =
   // answer.
   assert.match(
     code.slice(code.indexOf("async function whoIsSignedIn")),
-    /auth\.getUser\(\)/,
+    /sharedGetUser\(supabase\)/,
     "the resolution no longer asks the auth server anything",
   );
 });

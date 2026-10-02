@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import UpgradeWall from "@/components/UpgradeWall";
 import PlanUnknown from "@/components/PlanUnknown";
 import { S } from "@/lib/theme-tokens";
@@ -254,7 +255,7 @@ export default function PodcastPage() {
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // Signed out is the gate's job. A session read that *failed* is not that,
       // and it left `plan` null — the PlanUnknown branch below, whose loading

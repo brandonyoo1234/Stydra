@@ -344,7 +344,7 @@ test("the pack is written as it streams, when the stream stops, and on the way o
 });
 
 test("it is restored on mount for the account that was read, into the stopped-pack panel", () => {
-  const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
+  const mount = page.slice(page.indexOf("sharedGetUser(supabase).then("), page.indexOf(".catch(carry.lookupFailed)"));
   assert.match(mount, /const uid = data\.user\?\.id \?\? null;/);
   assert.match(mount, /restorableUnsavedPack\(\{\s*pack: readUnsavedPack\(uid\),\s*streaming: arriving,\s*onScreen: /);
   const restore = mount.slice(mount.indexOf("const putBack = "), mount.indexOf("const sent = "));
@@ -364,7 +364,7 @@ test("it is restored on mount for the account that was read, into the stopped-pa
 });
 
 test("a restored pack whose insert went out is looked for before it is called unsaved", () => {
-  const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
+  const mount = page.slice(page.indexOf("sharedGetUser(supabase).then("), page.indexOf(".catch(carry.lookupFailed)"));
   // Decided again when the library answers, on what the screen holds by then.
   assert.match(mount, /if \(sent !== null\) \{\s*void findSavedPackRow\(supabase, sent\)\.then\(\(row\) => \{\s*const still = restorable\(\);\s*if \(still !== null\) putBack\(still, row\);/);
   const adopted = mount.slice(mount.indexOf("if (arriving.savedAs === null)"), mount.indexOf("const sent = "));
@@ -377,7 +377,7 @@ test("a pack found in the library on arrival is the row on screen, stamped, so o
   // The copy is kept a day and the row can be edited on its own page in that
   // day. With the copy on screen as the saved pack and no stamp, the autosave
   // PATCHed the copy over those edits with no button pressed.
-  const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
+  const mount = page.slice(page.indexOf("sharedGetUser(supabase).then("), page.indexOf(".catch(carry.lookupFailed)"));
   const restore = mount.slice(mount.indexOf("const putBack = "), mount.indexOf("const sent = "));
   // Nothing of the copy's content reaches the screen except through the helper.
   assert.doesNotMatch(restore, /pack\.(steps|concepts|cards|title)\b/, "the device copy's content is put on screen directly");
@@ -394,7 +394,7 @@ test("a pack found in the library on arrival is the row on screen, stamped, so o
 });
 
 test("a carried subject no longer wins over a pack on the device", () => {
-  const mount = page.slice(page.indexOf("supabase.auth.getUser().then("), page.indexOf(".catch(carry.lookupFailed)"));
+  const mount = page.slice(page.indexOf("sharedGetUser(supabase).then("), page.indexOf(".catch(carry.lookupFailed)"));
   assert.doesNotMatch(mount, /carriedTopic !== null \? null/, "the unsaved pack is skipped when a subject arrives");
   assert.match(mount, /const lost = restorable\(\);/);
   // The subject waits behind the pack, is handed over by "+ New pack", and is spent by a run.

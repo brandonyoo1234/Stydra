@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import UpgradeWall from "@/components/UpgradeWall";
 import PlanUnknown from "@/components/PlanUnknown";
 import { S } from "@/lib/theme-tokens";
@@ -98,7 +99,7 @@ export default function DeepDivePage() {
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       // Signed out is handled once, globally, by the gate in app/loading-wrapper
       // .tsx — this route is in PROTECTED_ROUTES and gets sent to /auth. A

@@ -641,7 +641,7 @@ test("only onboarding and the sample's summary stash a subject, and only /upload
 
 /** The body of the mount's `getUser().then(…)`, and the effect around it. */
 function mountEffect(): { then: string; effect: string } {
-  const head = "supabase.auth.getUser().then(async ({ data }) =>";
+  const head = "sharedGetUser(supabase).then(async ({ data }) =>";
   const at = UPLOAD.indexOf(head);
   assert.ok(at >= 0, "the mount's auth read moved");
   const open = UPLOAD.indexOf("{", at + head.length);

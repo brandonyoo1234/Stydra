@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { sharedGetUser } from "@/lib/shared-user";
 import { signOutOfThisDevice } from "@/lib/sign-out";
 import { readProfile, saveProfile, isUsernameTaken, DUPLICATE_KEY } from "@/lib/profile";
 import Link from "next/link";
@@ -194,7 +195,11 @@ export default function SettingsPage() {
     // screen once the run has been replaced. See tests/stale-effect.test.ts.
     let alive = true;
     async function load() {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      // Shared with the language provider's read (lib/shared-user.ts). Fine
+      // because this runs only on mount and Retry: a re-read within 10 s of
+      // `updateUser({ email })`, same token, would get the held answer with
+      // the old email in it.
+      const { data: userData, error: userError } = await sharedGetUser(supabase);
       if (!alive) return;
       if (!userData.user) {
         // No user is two different facts in one slot. `getUser()` is a network
