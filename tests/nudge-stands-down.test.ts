@@ -131,7 +131,7 @@ test("the screen that changes the plan under it keeps it mounted", () => {
   // plan, and still home's setPlan the answer lands in.
   assert.match(
     home,
-    /usePlanRefresh\(userId, plan(?: \?\? \(fromCheckout \? "free" : null\))?, setPlan\)/,
+    /usePlanRefresh\(userId, plan(?: \?\? \(fromCheckout \? "free" : null\))?, setPlan[,)]/,
     "the home screen no longer re-reads the plan after a checkout",
   );
   assert.match(

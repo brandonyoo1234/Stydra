@@ -518,6 +518,9 @@ const ja: Dictionary = {
     onProSuffix: "——今月の未使用分は自動的に充当されます。",
     upgradedToPro: "あなたは Pro です——すべてのパックを作成できます",
     upgradedToMax: "あなたは Max です——すべてのパックを作成でき、全機能がアンロックされています",
+    // checkout-pending-home
+    upgradePending: "お支払いを受け取りました——プランを有効にしています。1分ほどかかることがあります。",
+    upgradeLate: "まだ有効になりませんか？このページを再読み込みするか、メールでご連絡ください：",
     tkPacksTitle: "マイパック", tkPacksDesc: "作成したすべてのパック、いつでも復習可能。",
     tkKnowledgeTitle: "知識マップ", tkKnowledgeDesc: "学んだすべてを一望。",
     tkNotesTitle: "ライブノート", tkNotesDesc: "講義を録音して、フラッシュカードを取得。",

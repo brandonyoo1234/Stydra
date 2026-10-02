@@ -155,7 +155,7 @@ test("handed Free, the schedule waits through a slow webhook; handed nothing, it
   assert.deepEqual(await answersTaken(null, answers), ["free"]);
   assert.match(
     HOME,
-    /usePlanRefresh\(userId, plan \?\? \(fromCheckout \? "free" : null\), setPlan\)/,
+    /usePlanRefresh\(userId, plan \?\? \(fromCheckout \? "free" : null\), setPlan,/,
     "home hands the hook a plan that ends the wait at the first read",
   );
 });

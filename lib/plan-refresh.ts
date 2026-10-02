@@ -20,6 +20,7 @@
  * it — the listeners, and nothing else worth getting wrong.
  */
 import { writtenWithin } from "./dates";
+import { planRank } from "./plan";
 
 /**
  * Every host lib/checkout.ts sends people to: the two checkout links, the
@@ -40,6 +41,20 @@ export const UPGRADE_KEY = "stydra-upgrade-started";
  * pick it up anyway.
  */
 export const RETRY_DELAYS = [0, 2_000, 4_000, 8_000, 15_000] as const;
+
+/**
+ * The wait for one arrival only: `/?upgraded=1`, Lemon Squeezy's confirmation
+ * button, on app/signed-in-home.tsx.
+ *
+ * Everywhere else "a slow webhook is indistinguishable from an abandoned
+ * checkout" is true and RETRY_DELAYS is right to stop at half a minute. Here it
+ * is not: this address is only ever reached from a receipt, so the student has
+ * paid, and a screen that stops asking after 29 s leaves them on Free until
+ * they think to reload. The same five reads first, then four more at widening
+ * gaps — 59 s, ~2 min, ~4 min and ~9 min after arriving — which is nine reads
+ * in nine minutes, not a poll.
+ */
+export const CHECKOUT_RETURN_DELAYS = [...RETRY_DELAYS, 30_000, 60_000, 120_000, 300_000] as const;
 
 /** How stale a plan has to be before an ordinary tab switch is worth a read. */
 export const STALE_MS = 10_000;
@@ -184,6 +199,12 @@ export type ScheduleOptions = {
   /** Called for a read that threw. The schedule carries on regardless. */
   onError?: (e: unknown) => void;
   delays?: readonly number[];
+  /**
+   * Called once, when the last delay's read has answered and the plan still
+   * has not moved. Never for a schedule that was cancelled, and never for one
+   * that ended because the plan did move.
+   */
+  onExhausted?: () => void;
   setTimer?: (fn: () => void, ms: number) => TimerHandle;
   clearTimer?: (handle: TimerHandle) => void;
 };
@@ -210,6 +231,7 @@ export function scheduleReads(read: () => Promise<boolean>, opts: ScheduleOption
   const {
     onError = () => {},
     delays = RETRY_DELAYS,
+    onExhausted = () => {},
     setTimer = (fn, ms) => setTimeout(fn, ms),
     clearTimer = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
   } = opts;
@@ -218,7 +240,13 @@ export function scheduleReads(read: () => Promise<boolean>, opts: ScheduleOption
   let handle: TimerHandle;
 
   function step(i: number): void {
-    if (cancelled || i >= delays.length) return;
+    if (cancelled) return;
+    if (i >= delays.length) {
+      // Only reachable from a read that answered: an empty list has nothing
+      // to run out of, and `step(0)` on one says nothing.
+      if (i > 0) onExhausted();
+      return;
+    }
     handle = setTimer(() => {
       read().then(
         (moved) => {
@@ -275,4 +303,19 @@ export function urlWithoutUpgradedParam(href: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Has this arrival paid for a plan no read has shown yet?
+ *
+ * `fromCheckout` is `arrivedFromCheckout` for the load, and `plan` is whatever
+ * the screen holds: "free", a paid plan, or null for a read that failed or has
+ * not answered. Free and unread are both "not yet" — the receipt is the
+ * evidence and the row is late — and while that stands the screen must not
+ * sell the plan again, or count an offer it should not be making. By rank, so
+ * a tier this build has not heard of (which ranks above Max) is not kept
+ * waiting for a plan it already has.
+ */
+export function checkoutPending(fromCheckout: boolean, plan: string | null | undefined): boolean {
+  return fromCheckout && planRank(plan) <= planRank("free");
 }

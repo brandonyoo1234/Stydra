@@ -534,6 +534,9 @@ const fr: Dictionary = {
     onProSuffix: "— la partie non utilisée de votre mois est créditée automatiquement.",
     upgradedToPro: "Vous êtes sur Pro — vous pouvez créer tous vos packs",
     upgradedToMax: "Vous êtes sur Max — vous pouvez créer tous vos packs, avec toutes les fonctionnalités débloquées",
+    // checkout-pending-home
+    upgradePending: "Paiement reçu — nous débloquons votre plan. Cela peut prendre une minute.",
+    upgradeLate: "Toujours pas débloqué ? Rechargez cette page ou écrivez-nous :",
     tkPacksTitle: "Mes packs", tkPacksDesc: "Tous les packs que vous avez créés, prêts à réviser.",
     tkKnowledgeTitle: "Carte des connaissances", tkKnowledgeDesc: "Tout ce que vous avez appris, en une seule vue.",
     tkNotesTitle: "Notes en direct", tkNotesDesc: "Enregistrez un cours, récupérez des cartes.",

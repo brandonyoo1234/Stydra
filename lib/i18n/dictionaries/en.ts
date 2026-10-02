@@ -731,6 +731,11 @@ const en = {
     // second half is settings.onMax's "every feature unlocked".
     upgradedToPro: "You’re on Pro — every pack is yours to build",
     upgradedToMax: "You’re on Max — every pack is yours to build, every feature unlocked",
+    // checkout-pending-home: the same arrival before any read says paid. The
+    // first names no plan, because none is confirmed; the second replaces it
+    // when the long wait ran out, and is followed by the support address.
+    upgradePending: "Payment received — unlocking your plan. This can take a minute.",
+    upgradeLate: "Still not unlocked? Reload this page, or email us:",
     tkPacksTitle: "My packs", tkPacksDesc: "Every pack you’ve built, ready to review.",
     tkKnowledgeTitle: "Knowledge map", tkKnowledgeDesc: "Everything you’ve learned, in one view.",
     tkNotesTitle: "Live notes", tkNotesDesc: "Record a lecture, get flashcards back.",

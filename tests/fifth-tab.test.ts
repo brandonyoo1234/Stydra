@@ -131,8 +131,10 @@ test("the home still records a free student's arrival, pack or no pack", () => {
   // surface here is judged by. Gating it on a pack would move the measurement
   // along with the thing being measured.
   const s = withoutComments(src(HOME));
+  // w38: except the one arrival that is a receipt. A buyer whose webhook is
+  // late is offered nothing, so nothing is counted (tests/checkout-pending).
   assert.ok(
-    s.includes('const offersUpgrade = ready && plan === "free";'),
+    s.includes('const offersUpgrade = ready && plan === "free" && !pending;'),
     "offersUpgrade changed — the home's upgrade_shown no longer counts every free arrival",
   );
 });

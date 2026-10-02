@@ -552,6 +552,9 @@ const ko: Dictionary = {
     onProSuffix: "— 이번 달의 남은 기간은 자동으로 적립됩니다.",
     upgradedToPro: "Pro를 이용 중입니다 — 이제 모든 팩을 만들 수 있습니다",
     upgradedToMax: "Max를 이용 중입니다 — 이제 모든 팩을 만들 수 있고, 모든 기능이 열려 있습니다",
+    // checkout-pending-home
+    upgradePending: "결제가 확인되었습니다 — 요금제를 적용하고 있습니다. 1분 정도 걸릴 수 있습니다.",
+    upgradeLate: "아직 적용되지 않았나요? 이 페이지를 새로고침하거나 이메일로 알려 주세요:",
     tkPacksTitle: "내 팩", tkPacksDesc: "지금까지 만든 모든 팩, 바로 복습할 수 있습니다.",
     tkKnowledgeTitle: "지식 지도", tkKnowledgeDesc: "배운 모든 것을 한 화면에서.",
     tkNotesTitle: "실시간 필기", tkNotesDesc: "강의를 녹음하면 플래시카드가 돌아옵니다.",

@@ -534,6 +534,9 @@ const de: Dictionary = {
     onProSuffix: "— der ungenutzte Teil deines Monats wird automatisch gutgeschrieben.",
     upgradedToPro: "Du bist auf Pro — du kannst jetzt alle deine Pakete erstellen",
     upgradedToMax: "Du bist auf Max — du kannst jetzt alle deine Pakete erstellen, alle Funktionen freigeschaltet",
+    // checkout-pending-home
+    upgradePending: "Zahlung erhalten — dein Plan wird freigeschaltet. Das kann eine Minute dauern.",
+    upgradeLate: "Noch nicht freigeschaltet? Lade diese Seite neu oder schreib uns:",
     tkPacksTitle: "Meine Pakete", tkPacksDesc: "Alle Pakete, die du erstellt hast, bereit zum Wiederholen.",
     tkKnowledgeTitle: "Wissenskarte", tkKnowledgeDesc: "Alles, was du gelernt hast, in einer Ansicht.",
     tkNotesTitle: "Live-Notizen", tkNotesDesc: "Nimm eine Vorlesung auf, erhalte Karteikarten.",

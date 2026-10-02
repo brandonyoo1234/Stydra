@@ -19,6 +19,7 @@ import { join, relative } from "node:path";
 
 import {
   BILLING_DOMAIN,
+  CHECKOUT_RETURN_DELAYS,
   MARK_TTL_MS,
   RETRY_DELAYS,
   STALE_MS,
@@ -488,7 +489,7 @@ test("the hook lets the schedule decide when to stop", () => {
   // without a DOM — which is why the swallowed error sat there. If it moves
   // back, these tests stop covering the thing they are named after.
   const src = readFileSync(join(ROOT, "lib", "use-plan-refresh.ts"), "utf8");
-  assert.match(src, /scheduleReads\(read, \{ onError/);
+  assert.match(src, /scheduleReads\(read, \{\s*onError/);
   assert.ok(!/RETRY_DELAYS/.test(src), "the hook is walking the delays itself again");
   assert.ok(!/setTimeout/.test(src), "the hook is scheduling its own reads again");
 });
@@ -501,4 +502,113 @@ test("starting a second schedule cancels the first", () => {
   assert.ok(at > -1, "the schedule is no longer held for cancelling");
   assert.match(src.slice(Math.max(0, at - 200), at), /stopSchedule\?\.\(\)/);
   assert.match(src, /cancelled = true;\s*\n\s*stopSchedule\?\.\(\)/, "unmount leaves it running");
+});
+
+// ── The wait after a receipt ───────────────────────────────────────────────
+
+test("the wait after a receipt keeps asking for nine minutes, not half of one", async () => {
+  // `/?upgraded=1` is only reached from Lemon Squeezy's receipt, so a webhook
+  // slower than 29 s is a student who paid and still reads as Free. The first
+  // five reads are the ordinary ones, then four more at widening gaps.
+  assert.deepEqual([...RETRY_DELAYS], [0, 2_000, 4_000, 8_000, 15_000], "the ordinary wait changed");
+  assert.deepEqual(CHECKOUT_RETURN_DELAYS.slice(0, RETRY_DELAYS.length), [...RETRY_DELAYS]);
+
+  const clock = fakeClock();
+  const { read, calls } = scriptedRead([]);
+  scheduleReads(read, { delays: CHECKOUT_RETURN_DELAYS, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run(40);
+  assert.equal(calls.n, 9);
+  let at = 0;
+  const times = clock.delays.map((ms) => (at += ms) / 1000);
+  assert.deepEqual(times, [0, 2, 6, 14, 29, 59, 119, 239, 539]);
+  assert.equal(clock.waiting, 0);
+});
+
+test("a webhook that lands at 45 s is seen by the read at 59 s", async () => {
+  let now = 0;
+  let reads = 0;
+  const read = async () => {
+    reads++;
+    return now >= 45_000;
+  };
+  const long = fakeClock();
+  scheduleReads(read, {
+    delays: CHECKOUT_RETURN_DELAYS,
+    setTimer: (fn, ms) => long.setTimer(() => { now += ms; fn(); }, ms),
+    clearTimer: long.clearTimer,
+  });
+  await long.run(40);
+  assert.equal(now, 59_000);
+  assert.equal(reads, 6);
+  // On the ordinary wait the same purchase is never seen.
+  now = 0;
+  reads = 0;
+  const short = fakeClock();
+  scheduleReads(read, {
+    setTimer: (fn, ms) => short.setTimer(() => { now += ms; fn(); }, ms),
+    clearTimer: short.clearTimer,
+  });
+  await short.run(40);
+  assert.equal(now, 29_000);
+  assert.equal(reads, 5);
+});
+
+test("a wait that ran its whole length says so, once, and only then", async () => {
+  const clock = fakeClock();
+  let exhausted = 0;
+  const { read, calls } = scriptedRead([]);
+  scheduleReads(read, {
+    delays: [0, 5, 50],
+    onExhausted: () => exhausted++,
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+  });
+  await clock.tick();
+  await clock.tick();
+  assert.equal(exhausted, 0, "said so with a read still to come");
+  await clock.run();
+  assert.equal(calls.n, 3);
+  assert.equal(exhausted, 1);
+  await clock.run();
+  assert.equal(exhausted, 1);
+});
+
+test("a last read that throws still ends the wait out loud", async () => {
+  const clock = fakeClock();
+  let exhausted = 0;
+  const { read } = scriptedRead([false, new Error("offline")]);
+  scheduleReads(read, { delays: [0, 1], onExhausted: () => exhausted++, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run();
+  assert.equal(exhausted, 1);
+});
+
+test("a wait the purchase ended, or the screen left, never reports running out", async () => {
+  // Moved on the last read: the plan is paid, and "still not unlocked" would
+  // be said to a student looking at their own Pro.
+  const clock = fakeClock();
+  let exhausted = 0;
+  const landed = scriptedRead([false, true]);
+  scheduleReads(landed.read, { delays: [0, 1], onExhausted: () => exhausted++, setTimer: clock.setTimer, clearTimer: clock.clearTimer });
+  await clock.run();
+  assert.equal(landed.calls.n, 2);
+  assert.equal(exhausted, 0, "reported a wait the purchase ended");
+
+  // Cancelled with the last read in flight.
+  const gone = fakeClock();
+  let settle: (moved: boolean) => void = () => {};
+  const cancel = scheduleReads(() => new Promise<boolean>((r) => { settle = r; }), {
+    delays: [0],
+    onExhausted: () => exhausted++,
+    setTimer: gone.setTimer,
+    clearTimer: gone.clearTimer,
+  });
+  await gone.tick();
+  cancel();
+  settle(false);
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  assert.equal(exhausted, 0, "reported to a screen that had gone");
+
+  // And nothing to wait for is not a wait that ran out.
+  scheduleReads(async () => false, { delays: [], onExhausted: () => exhausted++, setTimer: gone.setTimer, clearTimer: gone.clearTimer });
+  assert.equal(exhausted, 0);
 });

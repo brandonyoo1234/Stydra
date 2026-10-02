@@ -197,7 +197,7 @@ test("the upgrade nudge and the rail count packs the student made", () => {
   assert.ok(at >= 0, "the nudge is gone from the home");
   assert.match(S.slice(at, S.indexOf("/>", at)), /\bpacksCount=\{packsCount\}/,
     "the nudge is told a count that includes the sample");
-  assert.match((guardsAt(S, at)[0] ?? "").trim(), /^plan && packsCount !== null &&/);
+  assert.match((guardsAt(S, at)[0] ?? "").trim(), /^plan && (?:!pending && )?packsCount !== null &&/);
   assert.match(S, /\[packsCount === null \? "—" : formatNumber\(locale, packsCount\), t\("home\.packsBuilt"\)\]/,
     "\"packs built\" counts something other than the packs the student built");
 });

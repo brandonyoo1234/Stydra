@@ -534,6 +534,9 @@ const es: Dictionary = {
     onProSuffix: "— la parte no usada de tu mes se abona automáticamente.",
     upgradedToPro: "Estás en Pro — ya puedes crear todos tus packs",
     upgradedToMax: "Estás en Max — ya puedes crear todos tus packs, con todas las funciones desbloqueadas",
+    // checkout-pending-home
+    upgradePending: "Pago recibido — estamos desbloqueando tu plan. Puede tardar un minuto.",
+    upgradeLate: "¿Aún no se ha desbloqueado? Recarga esta página o escríbenos:",
     tkPacksTitle: "Mis packs", tkPacksDesc: "Todos los packs que has creado, listos para repasar.",
     tkKnowledgeTitle: "Mapa de conocimiento", tkKnowledgeDesc: "Todo lo que has aprendido, en una vista.",
     tkNotesTitle: "Apuntes en vivo", tkNotesDesc: "Graba una clase y recibe tarjetas.",

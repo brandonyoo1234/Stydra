@@ -114,6 +114,17 @@ function clearLeftWith(): void {
 const recordedPresses = new WeakSet<object>();
 
 /**
+ * What one screen may ask of the post-checkout wait that the others do not.
+ * Nobody but app/signed-in-home.tsx passes this, and only on `/?upgraded=1`.
+ */
+export type PlanRefreshOptions = {
+  /** The delays between reads after a checkout; the ordinary ones when absent. */
+  delays?: readonly number[];
+  /** The wait ran its whole length and no read showed the purchase. */
+  onExhausted?: () => void;
+};
+
+/**
  * Keep a screen's `plan` honest across tab switches, and especially across a
  * purchase. See lib/plan-refresh.ts for why this is needed at all.
  *
@@ -130,18 +141,21 @@ const recordedPresses = new WeakSet<object>();
 export function usePlanRefresh(
   userId: string | null | undefined,
   plan: string | null | undefined,
-  onPlan: (plan: string) => void
+  onPlan: (plan: string) => void,
+  options?: PlanRefreshOptions
 ): void {
   // Refs, so a plan change doesn't tear down the listeners and restart a
   // half-finished retry schedule — which is exactly when the plan changes.
   const planRef = useRef(plan);
   const onPlanRef = useRef(onPlan);
+  const optionsRef = useRef(options);
   // In an effect rather than during render: a ref written while rendering is
   // read by a concurrent render that never commits. No dependency array, so
   // this is simply "after every render, these are current".
   useEffect(() => {
     planRef.current = plan;
     onPlanRef.current = onPlan;
+    optionsRef.current = options;
   });
 
   useEffect(() => {
@@ -221,7 +235,15 @@ export function usePlanRefresh(
       // Once per mark, per instance — and every instance gets its turn.
       if (shouldStartSchedule(memory)) {
         stopSchedule?.();
-        stopSchedule = scheduleReads(read, { onError: logFailure });
+        // The options are read when the schedule starts, which is after the
+        // effect above has made them current — it is declared first.
+        stopSchedule = scheduleReads(read, {
+          onError: logFailure,
+          delays: optionsRef.current?.delays,
+          onExhausted: () => {
+            if (!cancelled) optionsRef.current?.onExhausted?.();
+          },
+        });
       } else if (isStale(lastReadAt)) {
         read().catch(logFailure);
       }

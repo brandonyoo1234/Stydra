@@ -517,6 +517,9 @@ const zh: Dictionary = {
     onProSuffix: "——你本月未使用的部分会自动抵扣。",
     upgradedToPro: "你正在 Pro——现在你可以创建所有学习包",
     upgradedToMax: "你正在 Max——现在你可以创建所有学习包，全部功能已解锁",
+    // checkout-pending-home
+    upgradePending: "已收到付款——正在解锁你的方案。这可能需要一分钟。",
+    upgradeLate: "还没有解锁？请刷新此页面，或发邮件给我们：",
     tkPacksTitle: "我的学习包", tkPacksDesc: "你创建的所有学习包，随时可复习。",
     tkKnowledgeTitle: "知识地图", tkKnowledgeDesc: "你学过的一切，一览无余。",
     tkNotesTitle: "实时笔记", tkNotesDesc: "录一节课，拿回抽认卡。",

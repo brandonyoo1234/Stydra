@@ -29,7 +29,8 @@ import { firstPaymentOf, PRICE_KEY } from "@/lib/launch-price";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
 import { markArrivedFromCheckout, usePlanRefresh } from "@/lib/use-plan-refresh";
-import { arrivedFromCheckout, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
+import { CHECKOUT_RETURN_DELAYS, arrivedFromCheckout, checkoutPending, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
+import { CopyEmail } from "@/components/CopyEmail";
 import { useFunnelOnce } from "@/lib/use-funnel";
 
 /**
@@ -236,7 +237,22 @@ export default function SignedInHome({
   // answer that differs from the plan it is handed as the purchase landing and
   // stops there, so handed `null` it would stop at its first read, which is
   // Free whenever the webhook is slower than the page.
-  usePlanRefresh(userId, plan ?? (fromCheckout ? "free" : null), setPlan);
+  //
+  // And on that arrival alone the wait is the long one, with an end that is
+  // reported: this address is only reached from a receipt, so a webhook slower
+  // than the usual half minute is a student who paid and is still being read
+  // as Free, not an abandoned checkout. Every other visit passes nothing and
+  // waits exactly as it did.
+  const [waitedOut, setWaitedOut] = useState(false);
+  usePlanRefresh(userId, plan ?? (fromCheckout ? "free" : null), setPlan,
+    fromCheckout ? { delays: CHECKOUT_RETURN_DELAYS, onExhausted: () => setWaitedOut(true) } : undefined);
+  // Paid, by the receipt that sent them here, and not yet by any read. While
+  // this stands nothing on the screen sells a plan and no offer is counted:
+  // the first thing a buyer saw used to be the Free badge and four live buy
+  // buttons, which is a second subscription or a refund waiting to happen.
+  // It ends the moment a read says paid, and a reload ends it too — the
+  // parameter is gone from the address by then, so that is an ordinary visit.
+  const pending = checkoutPending(fromCheckout, plan);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState<number | null>(0);
@@ -692,7 +708,10 @@ export default function SignedInHome({
   // to compute the exclusion here, because its third condition (the dismissal)
   // is a localStorage read that lives inside it. Same shape as app/upload,
   // which keeps `LastFreePack` and its own line apart.
-  const offersUpgrade = ready && plan === "free";
+  //
+  // Not while a purchase is pending: nothing below is drawn then, so there is
+  // no offer to count, and the row would put a buyer in the denominator.
+  const offersUpgrade = ready && plan === "free" && !pending;
   useFunnelOnce("upgrade_shown", offersUpgrade, { userId, email: userEmail ?? undefined, refusalCode: SURFACE });
   // The two price surfaces above the fold — the header's Upgrade and the phone
   // banner — wait for a pack. Eight of September's thirteen sign-ups never
@@ -705,7 +724,7 @@ export default function SignedInHome({
   // `null`, a library nobody managed to read, holds them back too, which is
   // the smaller wrong. The event above is untouched: it is still the home's
   // only record that a free student arrived.
-  const sellsPlan = plan === "free" && packsCount !== null && packsCount > 0;
+  const sellsPlan = plan === "free" && !pending && packsCount !== null && packsCount > 0;
 
   // Which of the two sites below draws the way-back strip: under the hero for
   // a library read whole and found holding no pack the student made — the
@@ -844,6 +863,24 @@ export default function SignedInHome({
           <p role="status" className="mb-6 rounded-xl px-4 py-3 text-sm font-semibold"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.text }}>
             {plan === "max" ? t("home.upgradedToMax") : t("home.upgradedToPro")}
+          </p>
+        )}
+        {/* The same place, for the wait before that read: the receipt says
+            they paid and no read says a plan yet, so this says the payment
+            arrived and names no plan — the rule above is kept. Once the long
+            wait has run out it stops promising a minute and says what to do,
+            with the address to write to. The address is a 44px line of its
+            own: one tap opens a composer and copies it (components/CopyEmail). */}
+        {pending && (
+          <p role="status" className="mb-6 rounded-xl px-4 py-3 text-sm font-semibold"
+            style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.text }}>
+            {waitedOut ? t("home.upgradeLate") : t("home.upgradePending")}
+            {waitedOut && (
+              <span className="block">
+                <CopyEmail className="inline-flex min-h-[44px] items-center break-all" style={{ color: S.accent }}
+                  words={{ ok: t("pack.copied"), failed: t("pack.copyFailed") }} />
+              </span>
+            )}
           </p>
         )}
 
@@ -1186,7 +1223,7 @@ export default function SignedInHome({
             the library: the sample was never a request against the monthly
             limit — lib/usage-month.ts counts requests, and we wrote that row —
             so counting it brought the nudge one pack early. */}
-        {plan && packsCount !== null && (
+        {plan && !pending && packsCount !== null && (
           <UpgradeNudge plan={plan} packsCount={packsCount} userId={userId} email={userEmail} reported={offersUpgrade} />
         )}
 
@@ -1410,7 +1447,10 @@ export default function SignedInHome({
                     asked for the heaviest object among eight destinations.
                     `ml-8` is 32px, the 18px icon plus the 14px `gap-x-3.5`, so
                     it begins under the name and not under the icon. */}
-                <span className="ml-8 w-full sm:ml-0 sm:w-auto sm:shrink-0">
+                {/* No price while a purchase is pending: the row stays locked
+                    until a read unlocks it, and it does not ask for the money
+                    a second time. */}
+                {!pending && <span className="ml-8 w-full sm:ml-0 sm:w-auto sm:shrink-0">
                   {/* Anybody already paying who reaches for Max goes through the
                       portal, which prorates what they've already paid. A second
                       checkout would charge them twice for overlapping months —
@@ -1447,7 +1487,7 @@ export default function SignedInHome({
                       <Icon name="arrowRight" weight={2.25} aria-hidden size={11} />
                     </CheckoutLink>
                   )}
-                </span>
+                </span>}
               </li>
             );
           })}
@@ -1455,8 +1495,9 @@ export default function SignedInHome({
         </div>{/* end toolkit column */}
         </div>{/* end action zone grid */}
 
-        {/* Plan banner */}
-        {plan === "free" && (
+        {/* Plan banner. Not while a purchase is pending, like every other price
+            on this screen. */}
+        {plan === "free" && !pending && (
           <div className="rounded-xl p-5 flex items-center justify-between gap-4 flex-wrap"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
             <div>
