@@ -563,6 +563,10 @@ test("the key-parity number the handoff quotes is the number of keys", async () 
   const handoff = readFileSync(join(ROOT, "HANDOFF-CONVERSION.md"), "utf8");
   const quoted = total.toLocaleString("en-US");
   assert.match(handoff, new RegExp(`confirms ${quoted}/${quoted} keys`), `en.ts has ${total} keys`);
+  // Every place the claim is made, not just one of them: a second sentence
+  // quoting last wave's count would sit beside the right one and still be read.
+  const claims = [...handoff.matchAll(/confirms ([\d,]+)\/([\d,]+) keys/g)].flatMap((m) => [m[1], m[2]]);
+  assert.deepEqual(claims.filter((n) => n !== quoted), [], `en.ts has ${total} keys`);
 });
 
 test("the checks AGENTS.md names are the checks that exist", () => {
