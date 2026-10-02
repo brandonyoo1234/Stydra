@@ -88,6 +88,15 @@ const ko: Dictionary = {
     upgrade: "업그레이드",
     sections: "섹션",
   },
+  // w37 nav-short-labels — the bottom bar's words; see en.ts.
+  navShort: {
+    home: "홈",
+    review: "복습",
+    upload: "만들기",
+    quiz: "퀴즈",
+    tutor: "튜터",
+    upgrade: "업그레이드",
+  },
   // The AI tutor chat — desktop sidebar and mobile bottom sheet share this copy.
   tutor: {
     title: "AI 튜터",

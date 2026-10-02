@@ -79,6 +79,15 @@ const zh: Dictionary = {
     settings: "设置",
     language: "语言",
   },
+  // w37 nav-short-labels — the bottom bar's words; see en.ts.
+  navShort: {
+    home: "主页",
+    review: "复习",
+    upload: "创建",
+    quiz: "测验",
+    tutor: "导师",
+    upgrade: "升级",
+  },
   tutor: {
     title: "AI 导师",
     greeting: "你好！我是你的 Stydra AI 导师。关于学习内容，随便问我。",

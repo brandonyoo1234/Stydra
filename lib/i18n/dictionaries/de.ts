@@ -85,6 +85,15 @@ const de: Dictionary = {
     settings: "Einstellungen",
     language: "Sprache",
   },
+  // w37 nav-short-labels — the bottom bar's words; see en.ts.
+  navShort: {
+    home: "Startseite",
+    review: "Üben",
+    upload: "Erstellen",
+    quiz: "Quiz",
+    tutor: "Tutor",
+    upgrade: "Upgrade",
+  },
   tutor: {
     title: "KI-Tutor",
     greeting: "Hi! Ich bin dein Stydra-KI-Tutor. Frag mich alles zu deinem Lernstoff.",

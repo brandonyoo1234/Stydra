@@ -132,12 +132,21 @@ function LoadingScreen({ exiting }: { exiting: boolean }) {
   );
 }
 
-/** Mobile bottom nav bar */
-const NAV_ITEMS: { href: string; icon: IconName; labelKey: string }[] = [
-  { href: "/dashboard", icon: "home", labelKey: "nav.home" },
-  { href: "/review", icon: "bolt", labelKey: "nav.review" },
-  { href: "/upload", icon: "spark", labelKey: "nav.upload" },
-  { href: "/quiz", icon: "quiz", labelKey: "nav.quiz" },
+/**
+ * Mobile bottom nav bar.
+ *
+ * Two keys a tab. `labelKey` is the tab's name — what a screen reader says and
+ * what every other screen calls that place. `shortKey` is the word drawn under
+ * the icon, from `navShort`: the same word wherever it fits in 51 px, and a
+ * shorter one where it does not ("Wiederholen" is 57 px, "පුනරීක්ෂණය" 63).
+ * See tests/nav-labels.test.ts.
+ */
+type NavItem = { href: string; icon: IconName; labelKey: string; shortKey: string };
+const NAV_ITEMS: NavItem[] = [
+  { href: "/dashboard", icon: "home", labelKey: "nav.home", shortKey: "navShort.home" },
+  { href: "/review", icon: "bolt", labelKey: "nav.review", shortKey: "navShort.review" },
+  { href: "/upload", icon: "spark", labelKey: "nav.upload", shortKey: "navShort.upload" },
+  { href: "/quiz", icon: "quiz", labelKey: "nav.quiz", shortKey: "navShort.quiz" },
 ];
 
 /**
@@ -145,8 +154,8 @@ const NAV_ITEMS: { href: string; icon: IconName; labelKey: string }[] = [
  * loop as the other four rather than beside it: as a hand-written copy it had
  * drifted to its own inactive opacity, and it was going to keep drifting.
  */
-const TUTOR_ITEM: { href: string; icon: IconName; labelKey: string } =
-  { href: "/voice-tutor", icon: "mic", labelKey: "nav.tutor" };
+const TUTOR_ITEM: NavItem =
+  { href: "/voice-tutor", icon: "mic", labelKey: "nav.tutor", shortKey: "navShort.tutor" };
 
 /**
  * What the free plan gets in that slot instead.
@@ -163,8 +172,8 @@ const TUTOR_ITEM: { href: string; icon: IconName; labelKey: string } =
  * And not before the account owns a pack the student built — the ready-made
  * sample is not one: see lib/fifth-tab.ts.
  */
-const UPGRADE_ITEM: { href: string; icon: IconName; labelKey: string } =
-  { href: "/upgrade", icon: "crown", labelKey: "nav.upgrade" };
+const UPGRADE_ITEM: NavItem =
+  { href: "/upgrade", icon: "crown", labelKey: "nav.upgrade", shortKey: "navShort.upgrade" };
 
 function BottomNav({
   loggedIn, plan, builtPack,
@@ -230,7 +239,12 @@ function BottomNav({
             // surface it sits on, and halving it left the four labels a student
             // taps on a phone at 2.25:1 — the least readable text in the app,
             // in every theme. See tests/theme-contrast.test.ts.
+            //
+            // The name is the full word and the word drawn below may be a
+            // shorter one, so the link says its own name: a screen reader hears
+            // "Wiederholen", not the "Üben" that fits under the icon.
             <Link key={item.href} href={item.href} prefetch={prefetch}
+              aria-label={t(item.labelKey)}
               aria-current={active ? "page" : undefined}
               className="relative flex flex-col items-center justify-center gap-0.5">
               {active && (
@@ -251,9 +265,13 @@ function BottomNav({
                   ("Wiederholen", 57.2px). On a 320px screen it doesn't, and an
                   unbroken word with nothing holding it in bleeds across the tab
                   beside it. An ellipsis is legible; two overlapping words are
-                  not. */}
+                  not.
+
+                  It is a guard now and not the plan: the word here is the
+                  tab's `shortKey`, chosen to fit this cell at 320px in every
+                  locale, so nothing is expected to reach the ellipsis. */}
               <span className="text-[10px] w-full text-center truncate"
-                style={{ color: active ? S.primary : S.muted }}>{t(item.labelKey)}</span>
+                style={{ color: active ? S.primary : S.muted }}>{t(item.shortKey)}</span>
             </Link>
           );
         })}

@@ -85,6 +85,15 @@ const fr: Dictionary = {
     settings: "Paramètres",
     language: "Langue",
   },
+  // w37 nav-short-labels — the bottom bar's words; see en.ts.
+  navShort: {
+    home: "Accueil",
+    review: "Réviser",
+    upload: "Créer",
+    quiz: "Quiz",
+    tutor: "Tuteur",
+    upgrade: "Améliorer",
+  },
   tutor: {
     title: "Tuteur IA",
     greeting: "Bonjour ! Je suis votre tuteur IA Stydra. Posez-moi n’importe quelle question sur vos cours.",

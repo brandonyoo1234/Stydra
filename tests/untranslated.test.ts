@@ -113,6 +113,11 @@ const SAME_AS_ENGLISH: Record<string, string> = {
   "nav.quiz": "de fr pt", // "Quiz"
   "nav.tutor": "de es pt", // "Tutor"
   "nav.upgrade": "de", // "Upgrade" — das Upgrade; "Hochstufen" is nobody's button
+  // The bottom bar's words repeat the three above wherever they fit the bar,
+  // which is all of these (tests/nav-labels.test.ts).
+  "navShort.quiz": "de fr pt", // "Quiz"
+  "navShort.tutor": "de es pt", // "Tutor"
+  "navShort.upgrade": "de", // "Upgrade"
   "notes.flashcards": "pt", // "🃏 Flashcards ({count})"
   "pack.flashcards": "pt", // "Flashcards"
   "pack.quiz": "de fr pt", // "Quiz"

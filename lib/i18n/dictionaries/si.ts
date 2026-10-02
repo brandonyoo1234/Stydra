@@ -85,6 +85,15 @@ const si: Dictionary = {
     settings: "සැකසුම්",
     language: "භාෂාව",
   },
+  // w37 nav-short-labels — the bottom bar's words; see en.ts.
+  navShort: {
+    home: "මුල් පිටුව",
+    review: "පුහුණුව",
+    upload: "සාදන්න",
+    quiz: "ප්‍රශ්න",
+    tutor: "ගුරුවරයා",
+    upgrade: "උසස්",
+  },
   tutor: {
     title: "AI ගුරුවරයා",
     greeting: "හෙලෝ! මම ඔබේ Stydra AI ගුරුවරයා. ඔබේ පාඩම් ගැන ඕනෑම දෙයක් අහන්න.",

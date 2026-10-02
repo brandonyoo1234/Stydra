@@ -79,6 +79,15 @@ const ja: Dictionary = {
     settings: "設定",
     language: "言語",
   },
+  // w37 nav-short-labels — the bottom bar's words; see en.ts.
+  navShort: {
+    home: "ホーム",
+    review: "復習",
+    upload: "作成",
+    quiz: "クイズ",
+    tutor: "チューター",
+    upgrade: "プラン",
+  },
   tutor: {
     title: "AI チューター",
     greeting: "こんにちは！Stydra の AI チューターです。学習内容について何でも聞いてください。",

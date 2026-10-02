@@ -144,6 +144,20 @@ const en = {
     upgrade: "Upgrade",
     sections: "Sections",
   },
+  // w37 nav-short-labels — the words under the phone's bottom bar, and only
+  // those. Five tabs share a 320 px screen at 51 px each and a label there is
+  // one line that cannot wrap, so a word that does not fit gets a shorter one
+  // here and keeps its full one in `nav` (the link's accessible name, and
+  // every other screen). A word that fits is repeated as it is.
+  // tests/nav-labels.test.ts holds each of these to its locale's budget.
+  navShort: {
+    home: "Home",
+    review: "Review",
+    upload: "Create",
+    quiz: "Quiz",
+    tutor: "Tutor",
+    upgrade: "Upgrade",
+  },
   // The AI tutor chat — desktop sidebar and mobile bottom sheet share this copy.
   tutor: {
     title: "AI Tutor",

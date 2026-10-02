@@ -82,6 +82,15 @@ const hi: Dictionary = {
     settings: "सेटिंग्स",
     language: "भाषा",
   },
+  // w37 nav-short-labels — the bottom bar's words; see en.ts.
+  navShort: {
+    home: "होम",
+    review: "समीक्षा",
+    upload: "बनाएँ",
+    quiz: "क्विज़",
+    tutor: "ट्यूटर",
+    upgrade: "अपग्रेड",
+  },
   tutor: {
     title: "AI ट्यूटर",
     greeting: "नमस्ते! मैं आपका Stydra AI ट्यूटर हूँ। अपनी पढ़ाई के बारे में कुछ भी पूछें।",
