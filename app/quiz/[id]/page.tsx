@@ -133,8 +133,11 @@ function QuizScreen({ id }: { id: string }) {
   // The results replace the question block, and the button that finished the
   // quiz was in it — so focus fell to <body> and a keyboard user's next Tab
   // started again from the top of the page. See lib/focus-on-arrival.ts.
-  // `finished` is only ever set by `handleNext`; a resumed run never restores
-  // it (the run is cleared at that moment), so this cannot fire on load.
+  // `finished` goes true in two places now: `handleNext`, and the load that
+  // restores a run the student had already finished. Both are arrivals — the
+  // flag is false at mount either way, behind the spinner — and the score is
+  // the first thing on the screen in both, so a reload lands a keyboard or a
+  // screen reader on "7/10" rather than on <body> above a page that changed.
   const scoreRef = useFocusOnArrival<HTMLHeadingElement>(finished);
 
   // Is a question on screen being asked? The question block, its four options
@@ -232,6 +235,15 @@ function QuizScreen({ id }: { id: string }) {
         // exists to stop.
         setSelected(resumed.answers[resumed.current] ?? null);
         setGeneratedAt(resumed.at);
+        // A run the student had already seen the results of comes back as its
+        // results: the score and the list of what was missed, which is the
+        // screen they left to go and look something up. Nothing else that
+        // finishing does is done again — the study day was logged by the
+        // answers and is not inserted a second time, the streak is not read
+        // back (the pill stays off rather than claiming a day this visit did
+        // not check), and no explanation is bought. It is a read of what is
+        // already in the browser and costs nothing.
+        if (resumed.finished) setFinished(true);
       }
       setLoading(false);
     }
@@ -253,13 +265,19 @@ function QuizScreen({ id }: { id: string }) {
   // mover and not think of the save; this cannot miss one, because it is the
   // state itself that triggers it.
   //
-  // Nothing is written once the quiz is finished: `handleNext` removes the run
-  // at that moment, and re-saving it here would drop the student back into the
-  // last question of a quiz they have already seen the results of.
+  // Finishing is the fourth point, and it is written like the other three. It
+  // used to remove the run instead, so a reload of the results screen — or a
+  // phone discarding the tab while the student looked a missed answer up —
+  // came back to Start, whose only button buys ten different questions. The
+  // run is kept with `finished` on it and the load above puts the results
+  // back. Retake is what removes it.
   useEffect(() => {
     if (!userId || packId === null || generatedAt === null) return;
-    if (finished || questions.length === 0) return;
-    saveQuizRun(userId, packId, { questions, answers, current, at: generatedAt });
+    if (questions.length === 0) return;
+    saveQuizRun(userId, packId, {
+      questions, answers, current, at: generatedAt,
+      ...(finished ? { finished: true as const } : {}),
+    });
   }, [userId, packId, questions, answers, current, finished, generatedAt]);
 
   // One at a time — see lib/single-flight.ts. `generating` disables the start
@@ -407,11 +425,10 @@ function QuizScreen({ id }: { id: string }) {
       setSelected(null);
       return;
     }
+    // The run is not cleared: the save effect writes it down as finished, so a
+    // reload of this screen shows these results again instead of a Start button
+    // that buys another quiz. See lib/quiz-run-store.ts.
     setFinished(true);
-    // Nothing left to resume: the study day is logged and the streak is about
-    // to be read back. Cleared here rather than left to expire so the room goes
-    // back now, and so a reload of the results screen doesn't reopen the quiz.
-    clearQuizRun(userId, packId);
     if (userId) showStreak(userId);
   }
 
@@ -876,7 +893,8 @@ function QuizScreen({ id }: { id: string }) {
             <div className="mt-8 flex flex-wrap gap-3 justify-center">
               {/* Retake buys a new quiz, so the old run has to go with the old
                   questions — otherwise the load effect restores it over the
-                  start screen the moment this page is opened again. */}
+                  start screen the moment this page is opened again. It is the
+                  only thing that removes a finished run. */}
               <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); clearQuizRun(userId, packId); }}
                 className="btn-ghost px-5 py-2.5 text-sm">
                 {t("quiz.retakeQuiz")}

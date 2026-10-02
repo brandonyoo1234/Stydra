@@ -303,8 +303,57 @@ test("only the four fields it names are written down", () => {
   ]);
 });
 
-test("finishing forgets the run", () => {
+test("a finished quiz comes back finished", () => {
+  // The results screen is the one a student leaves to look something up, and
+  // it used to be the one screen a reload could not bring back: the run was
+  // removed the moment the score appeared, so what returned was Start — whose
+  // only button buys ten different questions.
+  const done = run({ answers: [0, 1, 3], current: 2, finished: true });
+  saveQuizRun(USER, PACK, done);
+  assert.equal(JSON.parse(storage.store.get(KEY)!).finished, true, "written down");
+  assert.deepEqual(readQuizRun(USER, PACK, NOW), done);
+  assert.equal(readQuizRun(USER, PACK, NOW)?.finished, true);
+});
+
+test("a run written before there was such a thing still reads, as unfinished", () => {
+  // Every run in every browser today has the four fields and no fifth.
+  stored({ questions: QUESTIONS, answers: [2, null, null], current: 1, at: NOW });
+  const back = readQuizRun(USER, PACK, NOW);
+  assert.deepEqual(back, run());
+  assert.equal(back && "finished" in back, false);
+});
+
+test("and an unfinished run is still written as the four fields it was", () => {
   saveQuizRun(USER, PACK, run());
+  assert.equal("finished" in JSON.parse(storage.store.get(KEY)!), false);
+});
+
+test("only `true` finishes a quiz", () => {
+  // A results screen over a quiz with questions unanswered marks them wrong.
+  // So anything that is not the one value this module writes reads as a quiz
+  // still in progress, which costs a press on Next and nothing else.
+  for (const finished of [false, "true", 1, null, {}, "yes"]) {
+    stored({ questions: QUESTIONS, answers: [0, 1, 3], current: 2, at: NOW, finished });
+    const back = readQuizRun(USER, PACK, NOW);
+    assert.ok(back, `${JSON.stringify(finished)}: still a run`);
+    assert.equal("finished" in back, false, `${JSON.stringify(finished)}: not finished`);
+  }
+});
+
+test("a finished quiz gets the same week and the same room as any other", () => {
+  const done = run({ answers: [0, 1, 3], current: 2, finished: true });
+  saveQuizRun(USER, PACK, done);
+  assert.ok(readQuizRun(USER, PACK, NOW + MAX_AGE_MS), "on the last day");
+  assert.equal(readQuizRun(USER, PACK, NOW + MAX_AGE_MS + 1), null, "a moment past it");
+  assert.equal(storage.store.has(KEY), false);
+
+  const huge = [{ ...q(0), options: ["A", "B", "C", "x".repeat(100_000)] }];
+  saveQuizRun(USER, PACK, { questions: huge, answers: [0], current: 0, at: NOW, finished: true });
+  assert.equal(storage.store.size, 0);
+});
+
+test("Retake forgets the run", () => {
+  saveQuizRun(USER, PACK, run({ finished: true }));
   clearQuizRun(USER, PACK);
   assert.equal(storage.store.has(KEY), false);
   assert.equal(readQuizRun(USER, PACK, NOW), null);
@@ -349,13 +398,13 @@ test("the screen goes through this module rather than spelling a key itself", ()
   assert.match(QUIZ_PAGE, /from "@\/lib\/quiz-run-store"/);
 });
 
-test("every moment a run stops being one takes the stored copy with it", () => {
-  // Both of them, derived rather than named: the quiz is over when `finished`
-  // goes true, and it is replaced when Retake empties the questions. Leaving
-  // either behind reopens a quiz the student has already seen the results of,
-  // on the next visit to a pack they thought they were done with.
-  const overs = [...QUIZ_PAGE.matchAll(/setFinished\(true\)|setQuestions\(\[\]\)/g)];
-  assert.ok(overs.length >= 2, "found the moments a run ends");
+test("the moment a run stops being one takes the stored copy with it", () => {
+  // Derived rather than named: a run is replaced when the questions are
+  // emptied, which is Retake. Leaving the old one behind restores it over the
+  // start screen on the next visit. (This used to count `setFinished(true)`
+  // too. Finishing no longer ends a run — see the two tests below.)
+  const overs = [...QUIZ_PAGE.matchAll(/setQuestions\(\[\]\)/g)];
+  assert.ok(overs.length >= 1, "found the moments a run ends");
   let cleared = 0;
   for (const over of overs) {
     const after = QUIZ_PAGE.slice(over.index, over.index + 500);
@@ -377,4 +426,31 @@ test("a resumed answer is not given a paid explanation nobody asked for", () => 
   const box = QUIZ_PAGE.match(/selected !== questions\[current\]\.correct &&[^\n]*\n\s*<div className="mb-4 rounded-xl p-4"/);
   assert.ok(box, "found the wrong-answer panel");
   assert.match(box[0], /loadingExplanation \|\| explanation/);
+});
+
+test("finishing keeps the run, marked finished, instead of removing it", () => {
+  const next = QUIZ_PAGE.match(/function handleNext\(\) \{[\s\S]*?\n  \}\n/);
+  assert.ok(next, "found handleNext");
+  assert.match(next[0], /setFinished\(true\)/);
+  assert.doesNotMatch(next[0], /clearQuizRun\(/, "the results are not thrown away as they appear");
+
+  // And the write that keeps it: the save effect no longer stands down once
+  // the quiz is finished, and says so in what it writes.
+  const save = QUIZ_PAGE.match(/saveQuizRun\(userId, packId, \{[\s\S]*?\}\);/);
+  assert.ok(save, "found the save");
+  assert.match(save[0], /finished \? \{ finished: true/);
+  const effect = QUIZ_PAGE.slice(QUIZ_PAGE.lastIndexOf("useEffect(", save.index), save.index);
+  assert.doesNotMatch(effect, /if \(finished/, "nothing skips the save at the end");
+
+  // Exactly one thing removes it.
+  assert.equal([...QUIZ_PAGE.matchAll(/clearQuizRun\(/g)].length, 1);
+});
+
+test("a finished run is restored as its results, and buys nothing on the way", () => {
+  const load = QUIZ_PAGE.match(/const resumed = [^\n]*readQuizRun\([\s\S]*?\n      \}\n/);
+  assert.ok(load, "found the restore");
+  assert.match(load[0], /if \(resumed\.finished\) setFinished\(true\)/);
+  // The study day went in with the answers, the streak belongs to the visit
+  // that earned it, and an explanation is a metered call.
+  assert.doesNotMatch(load[0], /showStreak|study_sessions|logStudy|fetchExplanation|quiz-explain/);
 });

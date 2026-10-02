@@ -27,7 +27,8 @@ import { coerceQuizQuestions, type QuizQuestion } from "@/lib/quiz-shape";
 const QUIZ_PREFIX = "stydra-quiz-run-";
 
 /**
- * How long an unfinished quiz is still worth resuming, in milliseconds.
+ * How long a quiz is still worth coming back to, in milliseconds — finished or
+ * not.
  *
  * Counted from when it was generated rather than from the last visit, so a
  * quiz that gets opened and abandoned every day doesn't live forever. A week
@@ -57,6 +58,21 @@ export type StoredQuiz = {
   current: number;
   /** When the quiz was generated, as `Date.now()`. */
   at: number;
+  /**
+   * The student has seen the results of this run.
+   *
+   * Present and `true`, or absent — never `false` — so a run written before
+   * this field existed reads exactly as it did: a quiz still being taken.
+   *
+   * A finished run used to be removed on the spot, on the reasoning that there
+   * was nothing left to resume. There was: the score, and the list of what was
+   * got wrong, which is the screen a student leaves to go and look something
+   * up. A phone that discarded the tab meanwhile brought them back to Start,
+   * whose only button buys ten different questions. The results are the thing
+   * the generation was paid for, so they are kept for as long as the questions
+   * would have been.
+   */
+  finished?: true;
 };
 
 /**
@@ -106,11 +122,17 @@ function coerceRun(raw: string | null): StoredQuiz | null {
   const at = o.at;
   if (typeof at !== "number" || !Number.isFinite(at)) return null;
 
-  return { questions, answers: picked, current: current as number, at };
+  const run: StoredQuiz = { questions, answers: picked, current: current as number, at };
+  // Only the one value that means it. Anything else in the slot — `false`, a
+  // string, a 1 — is a run this module did not write, and reading it as
+  // finished would show a results screen over a quiz with questions unanswered.
+  if (o.finished === true) run.finished = true;
+  return run;
 }
 
 /**
- * Is a stored run still one this student could sit back down to?
+ * Is a stored run still one this student could sit back down to — to finish
+ * it, or to read what it said about them?
  *
  * Everything the question needs is inside the run, which is what lets it be
  * asked about a pack nobody is looking at — see the sweep below.
@@ -123,8 +145,8 @@ function resumable(run: StoredQuiz | null, now: number): run is StoredQuiz {
 }
 
 /**
- * The quiz this account left unfinished on this pack, if it is still worth
- * resuming.
+ * The quiz this account left on this pack — part-way through, or finished and
+ * showing its results — if it is still worth coming back to.
  *
  * Removes what it rejects, and — because this screen is the only thing in the
  * app that ever knows one of these keys exists — the runs this account left on
@@ -172,10 +194,16 @@ export function saveQuizRun(
   if (!key) return;
   const { questions, answers, current, at } = run;
   try {
-    // The four fields by name rather than the object as handed over. The caller
+    // The fields by name rather than the object as handed over. The caller
     // is a component holding a whole pack, and the day somebody passes this the
     // wrong object the deck goes into the shared store with the quiz.
-    const json = JSON.stringify({ questions, answers, current, at });
+    //
+    // `finished` is written only when it is true, so an unfinished run is the
+    // same four fields it has always been. It costs fourteen characters and is
+    // held to the same cap and the same week as the rest.
+    const json = JSON.stringify(
+      run.finished === true ? { questions, answers, current, at, finished: true } : { questions, answers, current, at },
+    );
     if (json.length > MAX_QUIZ_CHARS) return;
     localStorage.setItem(key, json);
   } catch {
@@ -186,10 +214,9 @@ export function saveQuizRun(
 /**
  * Forget the run.
  *
- * For finishing and for Retake, which are the two ways a run stops being one.
- * A finished quiz has nothing left to resume — the study day is already logged
- * and the streak already read — and leaving it behind would drop the student
- * back into the last question of a quiz they have seen the results of.
+ * For Retake, which is the one way a run stops being one. Finishing is not: a
+ * finished run is kept, marked `finished`, so a reload of the results screen
+ * shows the results again rather than a Start button that buys another quiz.
  */
 export function clearQuizRun(userId: string | null | undefined, packId: number | null): void {
   if (packId === null) return;
