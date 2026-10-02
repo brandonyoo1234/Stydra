@@ -60,7 +60,13 @@ const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 /** The tables /review reads: packs and memberships (readStudyPacks), ratings, exam dates. */
 const TABLES = ["packs", "pack_members", "card_progress", "exam_dates"];
 
-type Sent = { method: string; path: string; table: string | null; uid: string | null; n: number };
+/**
+ * `depth` is how many round trips in a row the request sits behind: 1 when
+ * nothing had come back before it left, otherwise one more than the deepest
+ * request that had. It is the waterfall a network panel draws, counted, and it
+ * does not move with how busy the machine running the test is.
+ */
+type Sent = { method: string; path: string; table: string | null; uid: string | null; n: number; depth: number };
 
 function bearer(input: RequestInfo | URL, init?: RequestInit): string {
   const h = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
@@ -98,12 +104,13 @@ function world({
     };
   };
 
-  const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  let deepestBack = 0;
+  const answer = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     const table = url.pathname.startsWith("/rest/v1/") ? url.pathname.slice("/rest/v1/".length) : null;
     const uid = (url.searchParams.get("user_id") ?? "").replace(/^eq\./, "") || null;
     const method = (init?.method ?? "GET").toUpperCase();
-    sent.push({ method, path: url.pathname, table, uid, n: ++n });
+    sent.push({ method, path: url.pathname, table, uid, n: ++n, depth: deepestBack + 1 });
     if (url.pathname === "/auth/v1/user") {
       const who = bearer(input, init);
       await held;
@@ -139,6 +146,14 @@ function world({
       return json(200, [{ id: 1, pack_id: packId, exam_date: "2099-06-01" }], { "Content-Range": "0-0/*" });
     }
     return json(200, [], { "Content-Range": "*/0" });
+  };
+  const fetchStub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const mine = sent.length;
+    try {
+      return await answer(input, init);
+    } finally {
+      deepestBack = Math.max(deepestBack, sent[mine].depth);
+    }
   };
 
   const seed = new Map<string, string>(stored ? [[AUTH_KEY, JSON.stringify(session(stored, token))]] : []);
@@ -280,6 +295,47 @@ test("with a stored session the packs, the ratings and the exam dates leave befo
   assert.deepEqual(r.queue().map((c) => c.question), ["ada q1", "ada q2"]);
   assert.equal(r.last("setLoadFailed"), false);
   assert.equal(r.last("setLoading"), false);
+});
+
+/**
+ * The size of what this change buys, as a count and not as a stopwatch reading.
+ *
+ * A cold /review was two round trips in a row before the queue could be built:
+ * the session check, then the reads. With a stored session it is now one. That
+ * one round trip is the whole saving, and how long it is belongs to the
+ * network: measured with the old and the new build served side by side and
+ * run in turn (4x CPU, fake Supabase), the session check to a pressable Show
+ * answer came about 0.3 s sooner on Fast 4G (medians 760 ms -> 440 ms over six
+ * pairs) and about 1.0-1.4 s sooner on Slow 4G (two pairs). An earlier figure
+ * of 0.9 s on Fast 4G came from a before batch and an after batch run twenty
+ * minutes apart on a machine under different load, and did not reproduce.
+ *
+ * So nothing here times anything. The claim that can be held is the depth.
+ */
+test("a cold /review with a stored session is one round trip deep; without one it is the two it always was", async () => {
+  const deepest = (w: { sent: Sent[] }) => Math.max(...w.sent.map((x) => x.depth));
+  const user = (w: { sent: Sent[] }) => w.sent.find((x) => x.path === "/auth/v1/user")!;
+
+  const stored = world();
+  const r = await review(stored.client);
+  assert.deepEqual(r.queue().map((c) => c.question), ["ada q1", "ada q2"]);
+  assert.equal(user(stored).depth, 1);
+  for (const table of TABLES) {
+    const read = stored.reads(ADA.id).find((x) => x.table === table);
+    assert.ok(read, `no ${table} read`);
+    assert.equal(read.depth, 1, `the ${table} read left behind another request's answer instead of beside the session check`);
+  }
+  assert.equal(deepest(stored), 1, "a cold /review with a stored session waits on more than one round trip in a row");
+
+  // No stored id: nothing can be started early, and the load is as deep as it
+  // was before: the reads one round trip behind the session check. The gap
+  // between the two cases is the saving, and it is exactly one.
+  const bare = world();
+  const r2 = await review(withoutStoredId(bare.client));
+  assert.equal(r2.queue().length, 2);
+  assert.equal(user(bare).depth, 1);
+  for (const read of bare.reads(ADA.id)) assert.equal(read.depth, 2, `the ${read.table} read left before the id was known`);
+  assert.equal(deepest(bare) - deepest(stored), 1, "the stored session saves something other than one round trip");
 });
 
 test("nothing read early is drawn until the auth server has named the same student", async () => {
