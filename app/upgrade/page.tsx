@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -22,6 +22,7 @@ import { CheckoutLink, CopyCheckoutLink } from "@/components/CheckoutLink";
 import { CopyEmail } from "@/components/CopyEmail";
 import { SUPPORT_EMAIL } from "./tap-sizes";
 import { TrustLine } from "./trust-line";
+import { BILLING_PREPAINT_CSS, billingPrepaintScript, showAskedBilling } from "./billing-prepaint";
 import LoadFailed from "@/components/LoadFailed";
 import { NewTabLink } from "@/components/NewTabLink";
 import { BillingHint } from "@/components/BillingHint";
@@ -138,6 +139,15 @@ export default function UpgradePage() {
   const [chosen, setBilling] = useState<Billing | null>(null);
   const asked = billingNamed(useSyncExternalStore(neverChanges, billingAsked, nothingAskedYet));
   const billing: Billing = chosen ?? openingBilling(asked);
+  // "The pass after" is a pass the reader can see: the year's card, painted,
+  // and then the month's in its place. Until the store has answered, a mark on
+  // <html> is what puts the month on screen — the inline script at the top of
+  // the page sets it on a hard load, and this sets it on a client-side
+  // navigation, where that script never runs. A layout effect, because it runs
+  // after the router has moved the address and before the browser paints; the
+  // store's own correction is a passive effect, which is after. It sets no
+  // state. See ./billing-prepaint.
+  useLayoutEffect(() => { showAskedBilling(asked); }, [asked]);
   // Someone who pays in the checkout tab comes back to this one: the card
   // flips to "your current plan" instead of keeping a live buy button up.
   // Through useCheckoutPlanRefresh, so the hook's own first read — which can
@@ -228,11 +238,32 @@ export default function UpgradePage() {
   // their current plan — a period they are not on and cannot switch to here.
   const yearly = YEARLY_AVAILABLE && offering && billing === "yearly";
   const proLabel = t("landing.pricing.pricePro");
-  // The per-month equivalent, in the translator's own notation, falling back to
-  // the monthly label if this locale wrote one no numeral can be found in.
-  const proPrice = (yearly ? priceLabel(yearlyPerMonthUsd(), proLabel) : null) ?? proLabel;
-  const proUsd = listPriceUsd("pro", yearly ? "yearly" : "monthly");
-  const yearlyTotal = yearly ? priceLabel(PRICE_YEARLY_USD, proLabel) : null;
+  /**
+   * Everything Pro's card quotes, for one period — a function of the period
+   * rather than a set of constants, because until the link has been read the
+   * card is drawn for both (see `twin` below) and the two drawings have to be
+   * the same arithmetic.
+   */
+  const proAt = (byYear: boolean) => ({
+    // The per-month equivalent, in the translator's own notation, falling back
+    // to the monthly label if this locale wrote one no numeral can be found in.
+    price: (byYear ? priceLabel(yearlyPerMonthUsd(), proLabel) : null) ?? proLabel,
+    usd: listPriceUsd("pro", byYear ? "yearly" : "monthly"),
+    total: byYear ? priceLabel(PRICE_YEARLY_USD, proLabel) : null,
+    firstKey: byYear ? "upgrade.firstYear" : "upgrade.firstMonth",
+  });
+  const pro = proAt(yearly);
+  const proPrice = pro.price;
+  // The month's copy of the quote, drawn hidden beside the year's while the
+  // page is on the year only because nothing has been heard from the link: the
+  // prerender, the hydration pass, and the first pass of a client-side
+  // navigation. If the address turns out to say `billing=monthly`, this copy
+  // is the one displayed until React draws the month itself — the reader never
+  // sees the year first. `plan === null && !signedOut` ends it once the session
+  // read lands, which is always after the store has answered, so a reader who
+  // asked for nothing does not carry a hidden second price around the page.
+  const twin = YEARLY_AVAILABLE && chosen === null && asked === null && plan === null && !signedOut
+    ? proAt(false) : null;
   // And the one button that asks for the money says what it will take. The
   // discount is announced above it and then applied two screens away, on a
   // form most of this traffic reaches through an in-app browser; carrying the
@@ -242,7 +273,7 @@ export default function UpgradePage() {
   // it is drawn while the plan is still unread, and the reader it is drawn for
   // may turn out to be a subscriber, for whom a first-payment discount is not
   // an offer at all. The standing price is true of everyone.
-  const proFirst = launchPriceLabel(proUsd, proLabel);
+  const proFirst = launchPriceLabel(pro.usd, proLabel);
   const proCta = proFirst ? `${t("landing.pricing.proCta")} · ${proFirst}` : t("landing.pricing.proCta");
   // Max's card announces a first-month price too, so its button carries the
   // same number Pro's does. A discount stated on one card and withheld from
@@ -346,13 +377,13 @@ export default function UpgradePage() {
    * offer being made: a subscriber is not choosing a billing period on a
    * pricing page, they are changing one in the portal.
    */
-  const billingChoice = YEARLY_AVAILABLE && offering ? (
+  const billingChoice = (inForce: Billing) => YEARLY_AVAILABLE && offering ? (
     <div className="mt-4 inline-flex rounded-lg p-0.5" style={{ border: LINE }}>
       {(["yearly", "monthly"] as const).map((option) => (
-        <button key={option} type="button" aria-pressed={billing === option}
+        <button key={option} type="button" aria-pressed={inForce === option}
           onClick={() => setBilling(option)}
           className="tap relative rounded-md px-3 py-1.5 text-xs font-medium"
-          style={billing === option
+          style={inForce === option
             ? { background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }
             : { border: "1px solid transparent", color: S.muted }}>
           {t(option === "yearly" ? "upgrade.billingYearly" : "upgrade.billingMonthly")}
@@ -365,9 +396,9 @@ export default function UpgradePage() {
   // as. Both numbers are the same one fact and the smaller one is the one that
   // sells, but a plan whose real charge is only in the checkout form is the
   // bait-and-switch this page's discount line was written to end.
-  const yearlyNote = yearlyTotal ? (
+  const yearlyNote = pro.total ? (
     <p className="tnum mt-1.5 text-xs" style={{ color: S.muted }}>
-      {t("upgrade.yearlyNote", { total: yearlyTotal, percent: yearlySavingsPercent() })}
+      {t("upgrade.yearlyNote", { total: pro.total, percent: yearlySavingsPercent() })}
     </p>
   ) : null;
 
@@ -383,8 +414,8 @@ export default function UpgradePage() {
    * a button invites a tap that answers nothing. The price rides on it so the
    * silhouette still says what a tap will cost once it wakes.
    */
-  const skeleton = (cta: string, price: string, primary: boolean) => (
-    <span role="button" aria-disabled="true" aria-busy={!planFailed || undefined}
+  const skeleton = (cta: string, price: string, primary: boolean, view?: Billing) => (
+    <span role="button" aria-disabled="true" aria-busy={!planFailed || undefined} data-billing-view={view}
       className={`${primary ? primaryClass : ghostClass} opacity-60 select-none`}>
       {cta} · {price} {t("landing.pricing.perMonth")}
     </span>
@@ -476,6 +507,31 @@ export default function UpgradePage() {
     );
   };
 
+  // The anchor line, for one price. Drawn twice while `twin` stands, like the
+  // quote below it, because it argues the price the card is showing.
+  const anchor = (price: string, view?: Billing) => (
+    <p className="tnum mt-3 text-sm font-medium" style={{ color: S.text }} data-billing-view={view}>
+      {t("upgrade.anchor", { cards: PLAN_CARDS.pro, price })}
+    </p>
+  );
+
+  // What a card says it costs: the toggle where there is one, the price, what
+  // the year really bills, and the first payment.
+  const quote = (p: {
+    usd: number; price: string; period: string; paid: boolean;
+    switcher?: ReactNode; note?: ReactNode; firstKey?: string;
+  }) => (
+    <>
+      {p.switcher}
+      <p className="mt-4 flex items-baseline gap-1.5">
+        <span className="font-display tnum text-3xl font-bold" style={{ color: S.text }}>{p.price}</span>
+        <span className="text-sm whitespace-nowrap" style={{ color: S.muted }}>{p.period}</span>
+      </p>
+      {p.note}
+      {p.paid && offering && discountLine(p.usd, p.price, p.firstKey)}
+    </>
+  );
+
   // `order` is the phone's reading order. The cards stack on a phone, and the
   // stack used to open on Free: a student who tapped Upgrade in the nav was
   // shown the plan they already had, at length, before the one they came for
@@ -496,6 +552,8 @@ export default function UpgradePage() {
     key: string; name: string; usd: number; price: string; period: string; desc: string;
     features: string[]; highlight: boolean; paid: boolean; cta: ReactNode; order: string; display: string;
     switcher?: ReactNode; note?: ReactNode; firstKey?: string;
+    // The same card's quote for the month, while both are drawn. See `twin`.
+    twin?: { usd: number; price: string; switcher: ReactNode; firstKey: string };
   }[] = [
     {
       key: "free", usd: PRICE_USD.free,
@@ -516,7 +574,7 @@ export default function UpgradePage() {
       cta: <>{plan === "free" && currentPill}</>,
     },
     {
-      key: "pro", usd: proUsd,
+      key: "pro", usd: pro.usd,
       name: t("landing.pricing.proName"), price: proPrice,
       period: t("landing.pricing.perMonth"), desc: t("landing.pricing.proDesc"),
       features: [t("landing.pricing.proF1"), t("landing.pricing.proF2"), t("landing.pricing.proF3"), t("landing.pricing.proF4"), t("landing.pricing.proF5"), t("landing.pricing.proF6")],
@@ -524,12 +582,14 @@ export default function UpgradePage() {
       order: "order-1 sm:order-none", display: "flex",
       // The year is quoted per month, which is the number it is chosen on —
       // and the two lines under it say what is actually charged and when.
-      switcher: billingChoice, note: yearlyNote,
-      firstKey: yearly ? "upgrade.firstYear" : "upgrade.firstMonth",
+      switcher: billingChoice(billing), note: yearlyNote,
+      firstKey: pro.firstKey,
+      twin: twin ? { usd: twin.usd, price: twin.price, switcher: billingChoice("monthly"), firstKey: twin.firstKey } : undefined,
       cta: (
         <>
           {plan === "pro" && currentPill}
-          {!signedOut && plan === null && skeleton(t("landing.pricing.proCta"), proPrice, true)}
+          {!signedOut && plan === null && skeleton(t("landing.pricing.proCta"), proPrice, true, twin ? "yearly" : undefined)}
+          {twin && skeleton(t("landing.pricing.proCta"), twin.price, true, "monthly")}
           {(signedOut || plan === "free") && buy("pro", proCta, primaryClass)}
           {offering && objections}
         </>
@@ -565,6 +625,12 @@ export default function UpgradePage() {
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+      {/* Which copy of Pro's quote is displayed before React has read the
+          link — see ./billing-prepaint. Above the cards, so the script has run
+          before the first of them is parsed; and only where there is a year,
+          because without one the page has a single period to open on. */}
+      {YEARLY_AVAILABLE && <style dangerouslySetInnerHTML={{ __html: BILLING_PREPAINT_CSS }} />}
+      {YEARLY_AVAILABLE && <script dangerouslySetInnerHTML={{ __html: billingPrepaintScript() }} />}
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
         <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
@@ -626,9 +692,8 @@ export default function UpgradePage() {
               reader is actually looking at — and when they are looking at the
               year, that is the smaller, better number. What the year really
               bills, and when, is the line under the card. */}
-          <p className="tnum mt-3 text-sm font-medium" style={{ color: S.text }}>
-            {t("upgrade.anchor", { cards: PLAN_CARDS.pro, price: proPrice })}
-          </p>
+          {anchor(proPrice, twin ? "yearly" : undefined)}
+          {twin && anchor(twin.price, "monthly")}
         </div>
 
         {/* A read that failed leaves the buttons asleep and says so here,
@@ -650,13 +715,19 @@ export default function UpgradePage() {
                     <span className="label" style={{ color: S.primary }}>{t("landing.pricing.mostPopular")}</span>
                   )}
                 </div>
-                {p.switcher}
-                <p className="mt-4 flex items-baseline gap-1.5">
-                  <span className="font-display tnum text-3xl font-bold" style={{ color: S.text }}>{p.price}</span>
-                  <span className="text-sm whitespace-nowrap" style={{ color: S.muted }}>{p.period}</span>
-                </p>
-                {p.note}
-                {p.paid && offering && discountLine(p.usd, p.price, p.firstKey)}
+                {/* `contents`, so the wrapper is not a box and the quote lays
+                    out exactly as it did without one. It is always here — a
+                    toggle that was pressed must not be remounted under the
+                    finger that pressed it — and is marked only while the
+                    month's copy stands beside it. */}
+                <div className="contents" data-billing-view={p.twin ? "yearly" : undefined}>
+                  {quote(p)}
+                </div>
+                {p.twin && (
+                  <div className="contents" data-billing-view="monthly">
+                    {quote({ ...p, ...p.twin, note: null })}
+                  </div>
+                )}
                 <p className="mt-3 text-sm leading-relaxed" style={{ color: S.prose }}>{p.desc}</p>
               </div>
               {/* On a phone the list comes after the button — see the docblock. */}

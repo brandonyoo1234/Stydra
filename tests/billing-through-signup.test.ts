@@ -149,3 +149,125 @@ test("the locale landings quote the month and send the buyer to the month", () =
   ]);
   for (const link of links) assert.equal(arrivesAt(signupPath(link)).get("billing"), "monthly");
 });
+
+/*
+ * And the reader who arrives on `?billing=monthly` is not shown the year first.
+ *
+ * Reading the link is not the same as opening on it. The page is static and
+ * its first drawing is the year; the store that reads `?billing=` answers on
+ * the pass after, and the pass before it is painted. Measured per frame on a
+ * production build at 390 px: the year's card stood for 0.6 s on a fast hard
+ * load and 3.5 s on Slow 4G, and for a frame to a second on the way in from
+ * /onboarding, and then everything under the price moved up 22 px. What stops
+ * that is app/upgrade/billing-prepaint.ts, and each piece of it is pinned
+ * here: the script that marks <html> while the HTML is parsed, the layout
+ * effect that does the same for a page React drew, the stylesheet that reads
+ * the mark, and the month's copy of the quote it has to have something to show.
+ */
+type Prepaint = typeof import("../app/upgrade/billing-prepaint");
+const prepaint = async (): Promise<Prepaint> => import("../app/upgrade/billing-prepaint");
+
+/** A stand-in for <html>: the attributes set on it. */
+function fakeRoot() {
+  const attrs = new Map<string, string>();
+  return {
+    attrs,
+    setAttribute: (name: string, value: string) => { attrs.set(name, value); },
+    removeAttribute: (name: string) => { attrs.delete(name); },
+  };
+}
+
+const SEARCHES: [string, boolean][] = [
+  ["?plan=pro&billing=monthly", true],
+  ["?billing=monthly", true],
+  ["?plan=pro&billing=yearly", false],
+  ["?plan=pro&billing=junk", false],
+  ["?plan=pro&billing=Monthly", false],
+  ["?plan=pro", false],
+  ["?monthly=billing", false],
+  ["", false],
+];
+
+test("the inline script marks <html> for the month, and for nothing else", async () => {
+  const { billingPrepaintScript, asksForMonthly, ASKED_ATTR } = await prepaint();
+  const script = billingPrepaintScript();
+  for (const [search, marked] of SEARCHES) {
+    const root = fakeRoot();
+    new Function("location", "document", script)({ search }, { documentElement: root });
+    assert.equal(root.attrs.get(ASKED_ATTR), marked ? "monthly" : undefined, `the script, on ${JSON.stringify(search)}`);
+    // The script is a second copy of this test, written out for a browser with no modules.
+    assert.equal(asksForMonthly(search), marked, `asksForMonthly(${JSON.stringify(search)})`);
+  }
+  // An address that cannot be read costs the page nothing: no mark, no throw.
+  const root = fakeRoot();
+  const unreadable = { get search(): string { throw new Error("no address"); } };
+  assert.doesNotThrow(() => new Function("location", "document", script)(unreadable, { documentElement: root }));
+  assert.equal(root.attrs.size, 0);
+  // It runs while the HTML is parsed, in whatever browser the advert opened.
+  assert.doesNotMatch(script, /=>|\bconst\b|\blet\b|`/, "the inline script is not ES5");
+});
+
+test("the mark goes up only until React has read the link, and then comes off", async () => {
+  const { showAskedBilling, ASKED_ATTR } = await prepaint();
+  const host = (search: string, root = fakeRoot()) => ({ root, host: { location: { search }, document: { documentElement: root } } });
+  for (const [search, marked] of SEARCHES) {
+    // Nothing heard from the store yet: the address decides.
+    const before = host(search);
+    showAskedBilling(null, before.host);
+    assert.equal(before.root.attrs.get(ASKED_ATTR), marked ? "monthly" : undefined, `unsettled, on ${JSON.stringify(search)}`);
+  }
+  // The store has answered — React draws the period itself — so the mark the
+  // script or an earlier pass left comes off, whatever the address says.
+  for (const settled of ["monthly", "yearly"] as const) {
+    const after = host("?plan=pro&billing=monthly");
+    after.root.attrs.set(ASKED_ATTR, "monthly");
+    showAskedBilling(settled, after.host);
+    assert.equal(after.root.attrs.has(ASKED_ATTR), false, `settled on ${settled}, the mark is still up`);
+  }
+  // And a mark left by the last visit does not outlive an address that asks for nothing.
+  const stale = host("?plan=pro");
+  stale.root.attrs.set(ASKED_ATTR, "monthly");
+  showAskedBilling(null, stale.host);
+  assert.equal(stale.root.attrs.has(ASKED_ATTR), false);
+});
+
+test("the stylesheet shows exactly one copy of the quote, whichever way the mark stands", async () => {
+  const { BILLING_PREPAINT_CSS, ASKED_ATTR, VIEW_ATTR } = await prepaint();
+  const rules = BILLING_PREPAINT_CSS.split("}").filter(Boolean).map((rule) => `${rule}}`);
+  assert.deepEqual(rules, [
+    // No mark: the month's copy is not displayed.
+    `html:not([${ASKED_ATTR}="monthly"]) [${VIEW_ATTR}="monthly"]{display:none}`,
+    // Marked: the year's copy is not displayed.
+    `html[${ASKED_ATTR}="monthly"] [${VIEW_ATTR}="yearly"]{display:none}`,
+  ]);
+});
+
+test("/upgrade draws the month beside the year until the link has been read, and marks <html> before paint", async () => {
+  const { VIEW_ATTR } = await prepaint();
+  const page = src("app/upgrade/page.tsx");
+  // Before paint, and after the router has moved the address: a layout effect.
+  // A plain effect is the passive pass the store already corrects itself on.
+  assert.match(page, /useLayoutEffect\(\(\) => \{ showAskedBilling\(asked\); \}, \[asked\]\);/,
+    "the mark is not set in a layout effect on what the store has said");
+  // The script and its stylesheet are in the HTML, above the first card, and
+  // only where there is a year to be wrong about.
+  const style = page.indexOf("{YEARLY_AVAILABLE && <style dangerouslySetInnerHTML={{ __html: BILLING_PREPAINT_CSS }} />}");
+  const script = page.indexOf("{YEARLY_AVAILABLE && <script dangerouslySetInnerHTML={{ __html: billingPrepaintScript() }} />}");
+  const firstView = page.indexOf(`${VIEW_ATTR}=`, page.indexOf("return (\n    <div className=\"min-h-screen"));
+  assert.ok(style > 0, "the stylesheet is not rendered");
+  assert.ok(script > style, "the inline script is not rendered");
+  assert.ok(firstView > script, "the script is not above everything it decides");
+  // The month's copy exists exactly while the page is on the year unasked.
+  assert.match(page,
+    /const twin = YEARLY_AVAILABLE && chosen === null && asked === null && plan === null && !signedOut\s*\? proAt\(false\) : null;/,
+    "the month's copy is not drawn while the link is unread, or outlives the session read");
+  // Each thing that quotes Pro's price is drawn for both periods: the card's
+  // quote (toggle, price, first payment), the sleeping button, the anchor line.
+  assert.match(page, /<div className="contents" data-billing-view=\{p\.twin \? "yearly" : undefined\}>\s*\{quote\(p\)\}/);
+  assert.match(page, /\{p\.twin && \(\s*<div className="contents" data-billing-view="monthly">\s*\{quote\(\{ \.\.\.p, \.\.\.p\.twin, note: null \}\)\}/);
+  assert.match(page, /twin: twin \? \{ usd: twin\.usd, price: twin\.price, switcher: billingChoice\("monthly"\), firstKey: twin\.firstKey \} : undefined/);
+  assert.match(page, /skeleton\(t\("landing\.pricing\.proCta"\), proPrice, true, twin \? "yearly" : undefined\)\}\s*\{twin && skeleton\(t\("landing\.pricing\.proCta"\), twin\.price, true, "monthly"\)\}/);
+  assert.match(page, /\{anchor\(proPrice, twin \? "yearly" : undefined\)\}\s*\{twin && anchor\(twin\.price, "monthly"\)\}/);
+  // The page writes the attribute out; it is the one the stylesheet reads.
+  assert.equal(VIEW_ATTR, "data-billing-view");
+});
