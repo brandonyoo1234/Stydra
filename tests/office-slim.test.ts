@@ -401,8 +401,8 @@ test("/upload's one door for a big file sends a deck to the Office route", async
   // lib/supabase.ts builds its client as it loads. Pointed at nothing: there is
   // no session here, so it never makes a request, and `fetch` below refuses
   // anything that is not the route.
-  process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:9";
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "test";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:9";
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test";
 
   const original = zip(deck(8, 6));
   const seen: { url: string; method?: string; file: File }[] = [];

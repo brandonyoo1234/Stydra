@@ -32,6 +32,8 @@
  * the refund is now conditional on `visionBilled`. The meter itself is driven
  * end to end in tests/vision-void.test.ts; what stays here is the shape.
  */
+// First, so the routes below load into the unconfigured state on any machine.
+import { refusedRequests } from "./unconfigured";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../app/api/try/photo/route";
@@ -93,7 +95,6 @@ function translator(dict: unknown) {
 // ── what a refusal costs ───────────────────────────────────────────────────
 
 test("a photo declared past the bound is refused before it is read", async () => {
-  assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL, undefined, "this suite runs in the repo's own unconfigured state");
   const bound = maxBodyBytes();
   for (const declared of [String(bound + 1), String(bound * 20), "999999999999"]) {
     const request = headerOnly(declared);
@@ -140,6 +141,10 @@ test("with the meter down, no photo is read at all", async () => {
   const res = await POST(withFile(photo(2048)));
   assert.equal(res.status, 503, "an unmeterable photo was read anyway");
   assert.equal(await code(res), "demo_unavailable");
+  // Unconfigured means no client at all: the meter was never sent the claim.
+  // Before ./unconfigured, a machine with the real project's URL and service
+  // key exported wrote this claim to it.
+  assert.deepEqual(refusedRequests, [], "the meter tried to reach a backend");
 });
 
 test("every refusal is one the page can say, in every locale", async () => {

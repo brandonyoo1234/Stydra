@@ -20,6 +20,8 @@
  * holds the refusal that happens before either, and that the refusal is one
  * the page can say in every locale.
  */
+// First, so the routes below load into the unconfigured state on any machine.
+import { refusedRequests } from "./unconfigured";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../app/api/try/route";
@@ -67,7 +69,6 @@ test("a body declared past the bound is refused before it is read", async () => 
   // Without Supabase configured the demo fails closed at `claimDemo` with a
   // 503, and a parse failure is a 400: the 413 is the only status that means
   // the header check ran first, before either.
-  assert.equal(process.env.NEXT_PUBLIC_SUPABASE_URL, undefined, "this suite runs in the repo's own unconfigured state");
   const bound = maxBodyBytes();
   for (const declared of [String(bound + 1), String(bound * 50), "999999999999"]) {
     const request = tryRequest(declared);
@@ -79,6 +80,7 @@ test("a body declared past the bound is refused before it is read", async () => 
     assert.ok((body.error as string).length > 0, "the English sentence for logs is missing");
     assert.equal(request.bodyUsed, false, `the body was read for content-length ${declared}`);
   }
+  assert.deepEqual(refusedRequests, [], "the route reached for a backend before refusing");
 });
 
 test("the bound is a bound: at it, and without a header, the body is read as before", async () => {

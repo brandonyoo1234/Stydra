@@ -15,6 +15,11 @@
  */
 import type { TestContext } from "node:test";
 
+import { loadSupabase } from "../lib/supabase-lazy";
+
+/** The one host the stand-in answers for; whatever the machine's env says, the client is built for this. */
+export const STUB_HOST = "supabase.stub.test";
+
 export const USER = "33333333-3333-4333-8333-333333333333";
 
 /**
@@ -45,11 +50,11 @@ function target(which: keyof typeof listeners, extra: Record<string, unknown> = 
 
 /** Install the stand-ins. Call from `before`. */
 export async function installPlanStub(): Promise<void> {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://supabase.stub.test";
+  process.env.NEXT_PUBLIC_SUPABASE_URL = `http://${STUB_HOST}`;
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "stub-publishable";
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-    if (url.hostname !== "supabase.stub.test") throw new Error(`unexpected request to ${url.origin}`);
+    if (url.hostname !== STUB_HOST) throw new Error(`unexpected request to ${url.origin}`);
     if (url.pathname === "/rest/v1/profiles") {
       db.reads++;
       if (db.failNext > 0) {
@@ -68,9 +73,31 @@ export async function installPlanStub(): Promise<void> {
   }) as typeof fetch;
   // The client is built and its auth settled while there is no `window`, so it
   // takes itself for a server and starts no refresh timer that would outlive
-  // the test. The hook reaches the same module instance through loadSupabase.
-  const { supabase } = await import("../lib/supabase");
+  // the test.
+  //
+  // Built through `loadSupabase`, the very loader the hook calls, and not by
+  // importing ../lib/supabase directly. The loader caches its `import()`, and
+  // only a call to it fills that cache: a direct import loads the module but
+  // leaves the hook's first `loadSupabase()` to run an `import()` of its own.
+  // Under tsx that import goes through module hooks on another thread even for
+  // a module already loaded, and comes back after 35 to 65 turns of the event
+  // loop on Node 22 here, while `advance(t, 0)` lets about 40 pass. So a
+  // test's first read after a checkout landed in the step it was asserted in,
+  // or did not, by the scheduler's whim: "the hook never read the plan after a
+  // checkout" and "the wall is still up after the first poll back from
+  // checkout" were that race, never the hook. Warmed here, every later call is
+  // one turn (tests/plan-refresh-stub.test.ts holds it).
+  const supabase = await loadSupabase();
   await supabase.auth.getSession();
+  // The pin above has to be the URL the client was built with. A module that
+  // imported ../lib/supabase statically before `before` ran would have built
+  // it from whatever the machine's env held, and every read would then be
+  // refused by the fetch above instead of answered — or, with a fetch that
+  // did not refuse, sent to that project.
+  const builtFor = String((supabase as unknown as { supabaseUrl: unknown }).supabaseUrl);
+  if (new URL(builtFor).hostname !== STUB_HOST) {
+    throw new Error("the Supabase client was built before the stub pinned its URL; import the code under test after installPlanStub");
+  }
 
   for (const k of ["window", "document", "sessionStorage", "Element"]) saved[k] = (globalThis as Record<string, unknown>)[k];
   Object.assign(globalThis, {

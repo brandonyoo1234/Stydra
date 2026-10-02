@@ -35,8 +35,8 @@ import { hookHost } from "./hook-host";
 delete process.env.NEXT_PUBLIC_CHECKOUT_PRO_YEARLY;
 // components/CheckoutLink imports the browser Supabase client, which refuses to
 // construct without a URL. Nothing here makes a request; the port is closed.
-process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:9";
-process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "test-key";
+process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:9";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-key";
 
 // Loaded after the environment above is settled, not hoisted above it.
 const load = async () => ({

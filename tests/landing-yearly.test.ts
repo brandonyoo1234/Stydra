@@ -15,8 +15,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 process.env.NEXT_PUBLIC_CHECKOUT_PRO_YEARLY = "https://yearly.localhost/checkout/buy/yearly-placeholder";
-process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:9";
-process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??= "test-key";
+process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:9";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-key";
 
 const load = async () => ({
   ...(await import("../lib/landing-yearly")),
