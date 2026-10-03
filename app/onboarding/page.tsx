@@ -85,10 +85,15 @@ function Onboarding() {
   // after one that failed. Asked as soon as the account is known rather than
   // when step 2 opens, so the answer is usually there before the screen is.
   const [ownsPack, setOwnsPack] = useState<boolean | null>(null);
-  // Whether the username read failed every time it was asked, which puts a
-  // Retry where the form was; and the press that asks it again. See the
-  // effect below.
-  const [lookupFailed, setLookupFailed] = useState(false);
+  // What stands where the name form goes. `held` until the username read has
+  // answered: the form's Continue writes a name and a language and reports a
+  // registration, and it does not wait on that read — it finds the account in
+  // storage — so a form drawn before the answer is a form a returning account
+  // can overwrite itself with. `failed` when the read failed every time it was
+  // asked, which puts a Retry there instead; `open` once the database has said
+  // this account has no name (or the session read went unanswered: see the
+  // effect below). And the press that asks the read again.
+  const [nameForm, setNameForm] = useState<"held" | "failed" | "open">("held");
   const retryLookup = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -124,6 +129,7 @@ function Onboarding() {
         // the session for itself out of local storage, so a form standing on
         // an unanswered read still works.
         console.error("[onboarding] session lookup never got an answer:", userError);
+        setNameForm("open");
         return;
       }
       // Someone who already has a username has nothing to do here, and this
@@ -155,11 +161,11 @@ function Onboarding() {
           return { row, error };
         });
         if (found.kind === "answered") { row = found.row; break; }
-        setLookupFailed(true);
+        setNameForm("failed");
         // Until Retry is pressed. Nothing else on the screen can be done
         // without knowing the answer, so there is nothing else to wait for.
         await new Promise<void>((resolve) => { retryLookup.current = resolve; });
-        setLookupFailed(false);
+        setNameForm("held");
       }
       if (row?.username) {
         // Unless they have not finished here. Step 2 sends a student away
@@ -186,6 +192,9 @@ function Onboarding() {
         setStep(2);
         return;
       }
+      // The database has answered, and this account has no name: the one
+      // case the form is for.
+      setNameForm("open");
       setUserId(user.id);
       // Only into an empty box. The input is autoFocused and this lands a
       // round trip after mount; a student already typing keeps what they
@@ -203,6 +212,7 @@ function Onboarding() {
       // the same one, for the same reason: `userId` stays null, the form
       // stands, and the save resolves the session for itself.
       console.error("[onboarding] session lookup failed:", e);
+      setNameForm((now) => (now === "held" ? "open" : now));
     });
     // No cancel flag. The only thing after the await is a navigation, and a
     // flag that can drop it is how /claim used to strand a new account.
@@ -560,9 +570,9 @@ function Onboarding() {
               is how /upload has offered it for as long as it has: the button
               inserts a pack, and an account that already holds one has either
               made its own or taken this one. This screen is not only reached
-              by brand-new accounts: a failed username read leaves the form up
-              for an account that already has a name, and an account can
-              build on /upload before it ever names itself. Not while the read
+              by brand-new accounts: an unanswered session read leaves the
+              form up for an account that may already have a name, and an
+              account can build on /upload before it ever names itself. Not while the read
               is out and not after it failed: `false`, not "not true". The
               divider and the line under the button go with it. */}
           {ownsPack === false && (
@@ -607,7 +617,13 @@ function Onboarding() {
               `chooseUsername` still has a job: when the suggestion came back
               empty the box really is theirs to fill, and claiming we picked
               something would be a sentence contradicted by the field under
-              it. */}
+              it.
+
+              None of the three while the username read is out or after it
+              failed: "Choose your username" over a returning account that
+              already has one is the sentence that invited it to pick
+              another. The pack heading is true either way. */}
+          {(packSaved || nameForm === "open") && (<>
           <h1 className="font-display text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>
             {packSaved
               ? t("onboarding.packSavedHeading")
@@ -622,18 +638,27 @@ function Onboarding() {
                 ? t("onboarding.namePickedSub")
                 : t("onboarding.chooseUsernameSub")}
           </p>
+          </>)}
         </div>
 
-        {lookupFailed ? (
+        {nameForm === "failed" && (
           // In place of the form, not above it: its Continue would write a
-          // name over one this account may already have. The heading above
-          // still says what the screen is for.
+          // name over one this account may already have.
           <LoadFailed onRetry={() => {
             const retry = retryLookup.current;
             retryLookup.current = null;
             retry?.();
           }} />
-        ) : (
+        )}
+        {nameForm === "held" && (
+          // Nor while the read is out. Continue finds the account in storage
+          // and would not wait for the answer, and three slow asks of it can
+          // take most of a minute on the data this screen is opened on.
+          <div className="panel p-8 text-center text-sm" role="status" style={{ color: S.muted }}>
+            {t("common.loading")}
+          </div>
+        )}
+        {nameForm === "open" && (
         <div className="panel p-8">
           <label htmlFor="onboarding-username" className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
             {t("onboarding.username")}

@@ -33,8 +33,11 @@ export type Reply = { status: number; body: unknown };
 /** How the stand-in answers. Replace a field to change what the next request gets. */
 export const backend = {
   seen: [] as Seen[],
-  /** The profiles GET. Called once per read, so it can answer each one differently. */
-  profiles: (): Reply => ({ status: 200, body: [] }),
+  /**
+   * The profiles GET. Called once per read, so it can answer each one
+   * differently — and a promise holds that read out until it settles.
+   */
+  profiles: (): Reply | Promise<Reply> => ({ status: 200, body: [] }),
   /** Every other GET under /rest/v1. */
   otherRead: (): Reply => ({ status: 200, body: [] }),
   user: { id: USER_ID, user_metadata: {} as Record<string, unknown>, email: "kasun@example.com" },
@@ -98,7 +101,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     return json({ status: 200, body: { ...backend.user, aud: "authenticated", role: "authenticated", app_metadata: {}, created_at: new Date().toISOString() } });
   }
   if (url.pathname === "/rest/v1/profiles") {
-    if (method === "GET") return json(backend.profiles());
+    if (method === "GET") return json(await backend.profiles());
     // A write: PATCH matched the row, so the insert after it never happens.
     return json({ status: 200, body: [{ user_id: USER_ID }] });
   }

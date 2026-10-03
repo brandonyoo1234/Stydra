@@ -178,11 +178,43 @@ test("onboarding: a read that keeps failing is said, with Retry, and Retry asks 
   assert.ok(reads >= 2 && reads <= 4, `bounded retries: ${reads} reads`);
   assert.deepEqual(suggestionsAsked(), []);
   assert.doesNotMatch(page.text(), /onboarding\.continue/, "the name form stands under a read nobody answered");
-  backend.profiles = () => ({ status: 200, body: [{ username: "kasun", plan: "free" }] });
+  assert.doesNotMatch(page.text(), /onboarding\.(chooseUsername|namePicked)/, "the screen asks for a name it may already have");
+  // Retry's own read is held out, and the form does not come back under it.
+  let answer: (r: { status: number; body: unknown }) => void = () => {};
+  backend.profiles = () => new Promise((resolve) => { answer = resolve; });
   page.press("common.retry");
+  await until("Retry asked again", () => profileReads().length === reads + 1);
+  await settle(200);
+  assert.doesNotMatch(page.text(), /onboarding\.continue|common\.loadFailed/, "Retry put the form up before its read answered");
+  answer({ status: 200, body: [{ username: "kasun", plan: "free" }] });
   await until("Retry found the name and sent them on", () => page.replaced.length > 0);
   assert.deepEqual(page.replaced, ["/dashboard"]);
   assert.deepEqual(profileWrites(), []);
+  page.leave();
+});
+
+// The window before the answer, which is the longer one: three asks, each up
+// to the read deadline, with pauses between. Continue does not wait on the
+// read — it finds the account in storage, and its own taken-check excludes
+// this account's row — so a form drawn in that window writes a name and a
+// language over a returning account's and reports its registration again.
+test("onboarding: while the read is out there is no form to press", async () => {
+  resetBackend();
+  local.clear();
+  signIn();
+  let answer: (r: { status: number; body: unknown }) => void = () => {};
+  backend.profiles = () => new Promise((resolve) => { answer = resolve; });
+  const page = await openOnboarding();
+  await until("the screen asked for the row", () => profileReads().length === 1);
+  await settle(300);
+  assert.doesNotMatch(page.text(), /onboarding\.continue/, "Continue is up before the read has said this account has no name");
+  assert.doesNotMatch(page.text(), /onboarding\.(chooseUsername|namePicked)/, "the screen asks a returning account to choose a name");
+  assert.match(page.text(), /common\.loading/, "the screen says nothing while it waits");
+  answer({ status: 200, body: [{ username: "kasun", plan: "free" }] });
+  await until("the answer sent them on", () => page.replaced.length > 0);
+  assert.deepEqual(page.replaced, ["/dashboard"]);
+  assert.deepEqual(profileWrites(), []);
+  assert.deepEqual(suggestionsAsked(), []);
   page.leave();
 });
 
@@ -194,5 +226,6 @@ test("onboarding, control: a confirmed empty row gets the form and a suggested n
   const page = await openOnboarding();
   await until("a name was suggested", () => suggestionsAsked().length > 0);
   assert.deepEqual(page.replaced, []);
+  await until("a confirmed empty row got the form", () => /onboarding\.continue/.test(page.text()));
   page.leave();
 });
