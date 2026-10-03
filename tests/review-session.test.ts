@@ -674,3 +674,46 @@ test("the session state has one home rather than five", () => {
   assert.doesNotMatch(REVIEW, /setCurrent\(/);
   assert.doesNotMatch(REVIEW, /setFlipped\(/);
 });
+
+// ── the card is a new card on every advance ───────────────────────────
+
+/**
+ * The flip card's inner div animates its rotation (240ms). Rating sets the next
+ * card and `flipped: false` in one render, so an unkeyed card turned the same
+ * node back from 180deg to 0 while its back face — the side facing the student
+ * for the first half of that turn — already held the NEXT card's answer. A
+ * headless run at 390px caught two or three such frames on every rating of
+ * /review and /weak-spots. The pack overlay never had it: `<button
+ * key={current}` remounts its card. Keyed on the step rather than `current`
+ * because a second look can deal the index that was just rated.
+ */
+test("the flip card is remounted on every advance, so it never turns back over the next card's answer", () => {
+  const at = REVIEW.indexOf("onClick={() => setSession(flipCard)} aria-expanded={flipped}");
+  assert.ok(at >= 0, "the flip card has moved");
+  const card = tag(REVIEW, REVIEW.lastIndexOf("<button", at));
+  assert.match(card, /\bkey=\{step\}/, "the card keeps its node across a rating and animates the next answer into view");
+  assert.match(REVIEW, /const step = sessionStep\(session\);/);
+});
+
+test("the step the card is keyed on changes on every rating, a second look of the same index included", () => {
+  // One card, rated Forgot: the second look deals index 0 again, so `current`
+  // stays put — a key on `current` would keep the node and leak the answer.
+  let s: SessionState = { ...START, flipped: true };
+  const next = rateCard(s, "hard", 1);
+  assert.ok(next && !next.finished);
+  assert.equal(next.current, s.current, "the lap no longer re-deals the same index; this test needs a new case");
+  assert.notEqual(sessionStep(next), sessionStep(s));
+
+  // And across a whole session with a lap, strictly increasing.
+  const eases: Ease[] = ["hard", "medium", "hard", "easy", "hard", "medium", "hard"];
+  s = START;
+  const seen = [sessionStep(s)];
+  for (let i = 0; !s.finished; i++) {
+    const r = rateCard({ ...s, flipped: true }, eases[i % eases.length], 4);
+    assert.ok(r);
+    s = r;
+    if (!s.finished) seen.push(sessionStep(s));
+  }
+  assert.ok(seen.length > 4, "the session never reached its lap");
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i] > seen[i - 1], `step repeated: ${seen.join(",")}`);
+});

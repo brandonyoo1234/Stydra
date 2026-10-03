@@ -703,8 +703,14 @@ export function ReviewSession({
       {/* Card */}
       {/* Both faces stay mounted for the 3D flip, so without aria-hidden a
           screen reader reads the answer straight after the question and the
-          card stops being a flashcard at all. */}
-      <button ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full min-w-0 [perspective:1200px] text-left">
+          card stops being a flashcard at all.
+          `key={step}` remounts the card on every advance, the way the pack
+          overlay keys its card on `current`. Without it the rating turned the
+          same node back from 180deg over 240ms while its back face already held
+          the NEXT card's answer — two or three frames of the answer the student
+          was about to be asked to recall. `step` rather than `current` because a
+          second look deals an index twice. */}
+      <button key={step} ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full min-w-0 [perspective:1200px] text-left">
         <div className={`transition-transform duration-base ease-out relative grid min-h-[min(18rem,40svh)] w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl sm:min-h-80 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
