@@ -692,9 +692,17 @@ export default function UpgradePage() {
               the price to an hour of tutoring should compare the price the
               reader is actually looking at — and when they are looking at the
               year, that is the smaller, better number. What the year really
-              bills, and when, is the line under the card. */}
-          {anchor(proPrice, twin ? "yearly" : undefined)}
-          {twin && anchor(twin.price, "monthly")}
+              bills, and when, is the line under the card.
+
+              From `sm` up only. On a phone it is two to five lines between
+              the heading and the card, and at 360x620 those lines were what
+              pushed Get Pro under the tab bar: the reader saw a price and no
+              button. There the same sentence follows the cards instead — see
+              the copy after the grid, and tests/upgrade-buy-above-fold.test.ts. */}
+          <div className="hidden sm:block">
+            {anchor(proPrice, twin ? "yearly" : undefined)}
+            {twin && anchor(twin.price, "monthly")}
+          </div>
         </div>
 
         {/* A read that failed leaves the buttons asleep and says so here,
@@ -704,7 +712,10 @@ export default function UpgradePage() {
           <LoadFailed onRetry={() => { setPlanFailed(false); setReloadKey((k) => k + 1); }} />
         )}
 
-        <div className="mt-8 grid items-stretch gap-6 sm:mt-12 sm:grid-cols-3 lg:gap-8">
+        {/* `mt-6` on a phone, where the heading is all that stands above the
+            cards now: at 320x568 in Sinhala the last 8px of it were what still
+            put the bottom of Get Pro under the tab bar. */}
+        <div className="mt-6 grid items-stretch gap-6 sm:mt-12 sm:grid-cols-3 lg:gap-8">
           {cards.map((p) => (
             <div key={p.key} className={`${p.highlight ? "panel " : ""}p-6 sm:p-7 ${p.display} h-full flex-col ${p.order}`}
               style={p.highlight ? { borderColor: TINT_BORDER } : { borderTop: LINE }}>
@@ -729,8 +740,14 @@ export default function UpgradePage() {
                     {quote({ ...p, ...p.twin, note: null })}
                   </div>
                 )}
-                <p className="mt-3 text-sm leading-relaxed" style={{ color: S.prose }}>{p.desc}</p>
+                <p className="hidden sm:block mt-3 text-sm leading-relaxed" style={{ color: S.prose }}>{p.desc}</p>
               </div>
+              {/* On a phone the description follows the button, as the list
+                  does: the quote is what the button is pressed on, and the
+                  sentence about who the plan is for was the last thing between
+                  it and the tab bar. `order-3` like the list, and written
+                  before it, so it reads first of the two. */}
+              <p className="sm:hidden order-3 mt-5 text-sm leading-relaxed" style={{ color: S.prose }}>{p.desc}</p>
               {/* On a phone the list comes after the button — see the docblock. */}
               <ul className="order-3 sm:order-2 mt-5 flex-1 space-y-2.5 text-sm sm:mt-6" style={{ color: S.text }}>
                 {p.features.map((f) => (
@@ -763,6 +780,16 @@ export default function UpgradePage() {
                 : t("upgrade.freeStrip", { packs: PLAN_PACK_QUOTA.free, cards: PLAN_CARDS.free })}
             </p>
           )}
+        </div>
+
+        {/* The anchor, on a phone: after the cards rather than above them, so
+            the button is on the first screen and the sentence that weighs the
+            price is still the next thing read. The same two calls as above,
+            so the year's and the month's copies keep their `data-billing-view`
+            and the prepaint stylesheet decides between them here too. */}
+        <div className="sm:hidden mt-3">
+          {anchor(proPrice, twin ? "yearly" : undefined)}
+          {twin && anchor(twin.price, "monthly")}
         </div>
 
         {/* The cards above sell packs, tutoring and more as "Unlimited", and
