@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
 import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
@@ -50,6 +50,8 @@ import { reviewDayLabel, type ScheduledReview } from "@/lib/next-review";
 import { pushDismissed, pushSupport } from "@/lib/push-client";
 import { isInAppBrowser } from "@/lib/webview";
 import { useNewDay } from "@/lib/use-new-day";
+import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
+import { isShareCancel, streakShareUrl } from "@/lib/streak-share";
 
 /**
  * The day the next cards come back, and the ways to be brought back on it.
@@ -141,8 +143,38 @@ function ComeBack({ review, userId }: { review: ScheduledReview; userId: string 
  * somewhere underneath.
  */
 function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const dialogRef = useFullscreenDialog<HTMLDivElement>(onClose);
+  const [copied, setCopied] = useState<CopyState>("idle");
+  // The link, once the clipboard has refused it, so it can be copied by hand —
+  // nothing else in this dialog shows it. See components/InviteClassmate.tsx.
+  const [handCopy, setHandCopy] = useState<string | null>(null);
+  const copyTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (copyTimer.current !== null) window.clearTimeout(copyTimer.current); }, []);
+
+  /**
+   * The proudest moment the app has, and the one success screen that used to
+   * end on a button that only closed it. Text and a link only, built here in
+   * the press: nothing is fetched first, so the share sheet still has the tap's
+   * user activation. The same three rules as InviteClassmate — the sheet, the
+   * clipboard where there is none, and a cancelled sheet counts as handled.
+   * Sharing leaves the dialog up; the CTA is still what closes it.
+   */
+  async function share() {
+    const text = t("dashboard.milestoneShareText", { count: days });
+    const url = streakShareUrl(window.location.origin, locale);
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "Stydra", text, url });
+        return;
+      } catch (e) {
+        if (isShareCancel(e)) return;
+      }
+    }
+    const ok = await copyText(`${text}\n\n${url}`);
+    if (!ok) setHandCopy(url);
+    reportCopy(copyTimer, setCopied, ok ? "ok" : "failed");
+  }
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-6"
@@ -169,6 +201,25 @@ function MilestoneModal({ days, onClose }: { days: number; onClose: () => void }
         <button onClick={onClose} className="btn-glow mt-6 w-full px-5 py-2.5 text-sm">
           {t("dashboard.milestoneCta")}
         </button>
+        <button
+          onClick={() => void share()}
+          className="btn-ghost mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 px-5 py-2 text-sm"
+        >
+          <Icon name="share" size={16} aria-hidden />
+          {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.share")}
+        </button>
+        {handCopy && (
+          <input
+            readOnly
+            name="streak-share-link"
+            inputMode="none"
+            aria-label={t("pack.shareLink")}
+            value={handCopy}
+            onFocus={(e) => e.currentTarget.select()}
+            className="mt-2 w-full min-w-0 rounded-lg px-3 py-2 text-sm"
+            style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}
+          />
+        )}
       </div>
     </div>
   );

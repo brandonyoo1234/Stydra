@@ -517,6 +517,7 @@ test("the pill over the pack list counts the pack list", () => {
     // here opens them. Both say "N cards"; see lib/pack-counts.ts.
     "flashcardsCount = cardCount(pack)",
     "flashcardsCount = pack.flashcards.length",
+    "milestoneShareText = days",
     "milestoneTitle = days",
     "studiedOn = studiedDates.size",
     // Not `packs.length`, which is the size of the array the screen is holding

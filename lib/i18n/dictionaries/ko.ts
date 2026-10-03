@@ -581,6 +581,9 @@ const ko: Dictionary = {
     milestone7: "일주일을 온전히 채웠습니다. 습관이 자리 잡고 있어요.",
     milestoneDefault: "흐름을 만들어 가고 있습니다. 이대로 이어 가세요!",
     milestoneCta: "연속 기록 이어 가기 →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "Stydra에서 {count}일 연속 공부를 달성했어요 🔥 노트를 플래시카드로 바꿔 줘요 — 무료로 써 보세요:",
     // Welcome-back hero
     goodMorning: "좋은 아침이에요",
     goodAfternoon: "좋은 오후예요",

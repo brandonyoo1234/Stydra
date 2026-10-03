@@ -566,6 +566,9 @@ const si: Dictionary = {
     milestone7: "සතියක් පුරාම ශක්තිමත්ව. පුරුද්ද හැදෙමින් තිබේ.",
     milestoneDefault: "ඔබ ගම්‍යතාව ගොඩනගමින් සිටී. දිගටම කරගෙන යන්න!",
     milestoneCta: "අඛණ්ඩ පෙළ රැක ගන්න →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "මම Stydra හි දින {count}ක අඛණ්ඩ ඉගෙනුම් පෙළක් සම්පූර්ණ කළා 🔥 එය ඔබේ සටහන් ෆ්ලෑෂ්කාඩ් බවට පත් කරයි — නොමිලේ උත්සාහ කරන්න:",
     goodMorning: "සුබ උදෑසනක්",
     goodAfternoon: "සුබ දහවලක්",
     goodEvening: "සුබ සැන්දෑවක්",

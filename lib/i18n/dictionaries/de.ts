@@ -560,6 +560,9 @@ const de: Dictionary = {
     milestone7: "Eine ganze Woche stark. Die Gewohnheit bildet sich.",
     milestoneDefault: "Du baust Schwung auf. Bleib dran!",
     milestoneCta: "Halte die Serie am Leben →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "Ich habe gerade eine Lernserie von {count} Tagen auf Stydra geschafft 🔥 Es macht aus deinen Notizen Karteikarten — probier es kostenlos:",
     goodMorning: "Guten Morgen",
     goodAfternoon: "Guten Tag",
     goodEvening: "Guten Abend",

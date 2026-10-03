@@ -560,6 +560,9 @@ const pt: Dictionary = {
     milestone7: "Uma semana inteira firme. O hábito está se formando.",
     milestoneDefault: "Você está ganhando embalo. Continue assim!",
     milestoneCta: "Mantenha a sequência viva →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "Acabei de chegar a uma sequência de {count} dias de estudo no Stydra 🔥 Ele transforma suas anotações em flashcards — experimente grátis:",
     goodMorning: "Bom dia",
     goodAfternoon: "Boa tarde",
     goodEvening: "Boa noite",

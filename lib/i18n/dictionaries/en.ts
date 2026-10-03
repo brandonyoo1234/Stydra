@@ -763,6 +763,9 @@ const en = {
     milestone7: "A whole week strong. The habit is forming.",
     milestoneDefault: "You’re building momentum. Keep it going!",
     milestoneCta: "Keep the streak alive →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "I just hit a {count}-day study streak on Stydra 🔥 It turns your notes into flashcards — try it free:",
     // Welcome-back hero
     goodMorning: "Good morning",
     goodAfternoon: "Good afternoon",

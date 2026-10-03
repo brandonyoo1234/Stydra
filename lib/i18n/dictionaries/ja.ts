@@ -544,6 +544,9 @@ const ja: Dictionary = {
     milestone7: "1週間まるごと継続。習慣ができつつあります。",
     milestoneDefault: "勢いがついてきました。この調子で！",
     milestoneCta: "連続記録を守る →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "Stydraで{count}日連続の学習を達成しました 🔥 ノートを単語カードに変えてくれます — 無料で試してみて：",
     goodMorning: "おはようございます",
     goodAfternoon: "こんにちは",
     goodEvening: "こんばんは",

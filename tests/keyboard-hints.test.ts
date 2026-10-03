@@ -131,6 +131,9 @@ const FIELDS: Record<string, Kind> = {
   // The same again for the "Invite a classmate" link on /friends and
   // /leaderboard — components/InviteClassmate.tsx.
   "friend-invite-link": "untyped",
+  // And for the streak milestone dialog's Share, once the clipboard refused
+  // it — app/dashboard/page.tsx.
+  "streak-share-link": "untyped",
 };
 
 /** The values `enterKeyHint` actually accepts. A typo here is silently ignored. */

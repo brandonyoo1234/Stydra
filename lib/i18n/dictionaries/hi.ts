@@ -557,6 +557,9 @@ const hi: Dictionary = {
     milestone7: "पूरा एक हफ़्ता मज़बूती से। आदत बन रही है।",
     milestoneDefault: "आप रफ़्तार बना रहे हैं। इसे जारी रखें!",
     milestoneCta: "स्ट्रीक ज़िंदा रखें →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "मैंने अभी Stydra पर {count} दिन की पढ़ाई की स्ट्रीक पूरी की 🔥 यह आपके नोट्स को फ़्लैशकार्ड में बदल देता है — मुफ़्त में आज़माएँ:",
     goodMorning: "सुप्रभात",
     goodAfternoon: "नमस्कार",
     goodEvening: "शुभ संध्या",

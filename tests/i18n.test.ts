@@ -269,6 +269,9 @@ test("translate picks the singular, in every language that has one", () => {
  */
 const NOT_COUNTED = new Set([
   "dashboard.milestoneTitle",
+  // "a 7-day study streak": the same compound adjective, and a milestone is
+  // never fewer than three days (STREAK_MILESTONES in lib/daily.ts).
+  "dashboard.milestoneShareText",
   "dashboard.dailyReview",
   "dashboard.weakSpotsCta",
   "dashboard.currentStreak",

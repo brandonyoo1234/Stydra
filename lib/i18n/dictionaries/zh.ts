@@ -543,6 +543,9 @@ const zh: Dictionary = {
     milestone7: "坚持了一整周。习惯正在形成。",
     milestoneDefault: "你正在积累势头。继续保持！",
     milestoneCta: "让连续记录延续下去 →",
+    // streak-milestone-share: the text beside the /try link the milestone
+    // dialog's Share sends. Read by a classmate, so it says what Stydra does.
+    milestoneShareText: "我刚在 Stydra 上达成了连续学习 {count} 天 🔥 它能把你的笔记变成闪卡——免费试试：",
     goodMorning: "早上好",
     goodAfternoon: "下午好",
     goodEvening: "晚上好",
