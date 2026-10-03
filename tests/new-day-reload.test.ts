@@ -16,6 +16,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { withoutComments } from "./strip-comments";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -134,10 +135,44 @@ const SCREENS: { file: string; call: RegExp; why: string }[] = [
   { file: "app/review/page.tsx", call: /useNewDay\(retry\);/, why: "Retry, which deals today's queue" },
   {
     file: "app/dashboard/page.tsx",
-    call: /useNewDay\(\(\) => setReloadKey\(\(k\) => k \+ 1\)\);/,
-    why: "a bare reload-key bump: no skeleton, no packTotal reset",
+    call: /useNewDay\(\(\) => \{/,
+    why: "its own callback: last night's error cleared, then a reload-key bump",
   },
 ];
+
+// The dashboard's morning callback, body only. Code only: a commented-out line
+// must not pass a pin (Session 49 (d)).
+function dashboardNewDay(): string {
+  const src = withoutComments(read("app/dashboard/page.tsx"));
+  const open = "useNewDay(() => {";
+  const at = src.indexOf(open);
+  assert.ok(at > 0, "the dashboard should call useNewDay with a block callback");
+  assert.equal(src.indexOf("useNewDay(", at + 1), -1, "the dashboard should call useNewDay once");
+  const end = src.indexOf("});", at);
+  assert.ok(end > at, "the callback should close with `});`");
+  return src.slice(at + open.length, end);
+}
+
+test("the dashboard's morning re-read clears last night's 'couldn't load' banner", () => {
+  // An evening read that failed set loadError, and only Retry and the
+  // banner's close button cleared it: the fixed alert stayed over a library
+  // the morning read loaded fine. If the morning read fails too, the loader
+  // sets it again.
+  const body = dashboardNewDay();
+  assert.match(body, /setLoadError\(null\);/, "the new-day callback should clear loadError");
+  assert.match(body, /setReloadKey\(\(k\) => k \+ 1\);/, "the new-day callback should bump reloadKey");
+  assert.ok(
+    body.indexOf("setLoadError(null)") < body.indexOf("setReloadKey("),
+    "loadError should be cleared before the re-read starts",
+  );
+});
+
+test("the dashboard's morning re-read keeps the library up: no skeleton, no packTotal reset", () => {
+  const body = dashboardNewDay();
+  assert.doesNotMatch(body, /setLoading\(/, "a new day should not put the skeleton back");
+  assert.doesNotMatch(body, /setPackTotal\(/, "a new day should not reset packTotal as Retry does");
+  assert.doesNotMatch(body, /\bretry\(/, "a new day should not call Retry, which does both");
+});
 
 for (const { file, call, why } of SCREENS) {
   test(`${file} re-reads on a new day with ${why}`, () => {

@@ -207,6 +207,10 @@ test("restarting the read puts the screen back to not knowing", () => {
           if (loaders.some((e) => m.index >= e.open && m.index < e.end)) continue;
           restarts++;
           if (raises(flag).test(enclosingBlock(code, m.index))) continue;
+          // The dashboard's morning re-read keeps the library on screen on
+          // purpose; tests/new-day-reload pins that callback and that it
+          // never puts the skeleton back.
+          if (/useNewDay\(\(\) => \{\s*$/.test(code.slice(0, code.lastIndexOf("{", m.index) + 1))) continue;
           stale.push(`${rel}: ${setterFor(dep)} starts the read again with ${flag} still saying it finished`);
         }
       }

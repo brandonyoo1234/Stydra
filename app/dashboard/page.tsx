@@ -601,8 +601,13 @@ export default function Dashboard() {
   // last night's reads: "Nothing due right now" over a morning's queue. The
   // loader runs again with no skeleton: the library on screen is still the
   // student's and only the schedule is a day old, so neither the spinner nor
-  // Retry's `packTotal` reset is wanted. See lib/use-new-day.ts.
-  useNewDay(() => setReloadKey((k) => k + 1));
+  // Retry's `packTotal` reset is wanted. Last night's "couldn't load" banner
+  // is cleared, as Retry clears it, or it stays over a morning read that
+  // worked; a morning read that fails sets it again. See lib/use-new-day.ts.
+  useNewDay(() => {
+    setLoadError(null);
+    setReloadKey((k) => k + 1);
+  });
 
   // Derived, not stored. Mirroring this into state meant every keystroke
   // rendered the old list once before the effect corrected it.
