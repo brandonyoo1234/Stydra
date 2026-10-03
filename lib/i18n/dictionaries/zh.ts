@@ -517,6 +517,8 @@ const zh: Dictionary = {
     onProSuffix: "——你本月未使用的部分会自动抵扣。",
     upgradedToPro: "你正在 Pro——现在你可以创建所有学习包",
     upgradedToMax: "你正在 Max——现在你可以创建所有学习包，全部功能已解锁",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "回到刚才的页面",
     // checkout-pending-home
     upgradePending: "已收到付款——正在解锁你的方案。这可能需要一分钟。",
     upgradeLate: "还没有解锁？请刷新此页面，或发邮件给我们：",

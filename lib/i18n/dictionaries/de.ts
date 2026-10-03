@@ -534,6 +534,8 @@ const de: Dictionary = {
     onProSuffix: "— der ungenutzte Teil deines Monats wird automatisch gutgeschrieben.",
     upgradedToPro: "Du bist auf Pro — du kannst jetzt alle deine Pakete erstellen",
     upgradedToMax: "Du bist auf Max — du kannst jetzt alle deine Pakete erstellen, alle Funktionen freigeschaltet",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "Zurück dahin, wo du warst",
     // checkout-pending-home
     upgradePending: "Zahlung erhalten — dein Plan wird freigeschaltet. Das kann eine Minute dauern.",
     upgradeLate: "Noch nicht freigeschaltet? Lade diese Seite neu oder schreib uns:",

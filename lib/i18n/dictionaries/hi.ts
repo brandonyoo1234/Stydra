@@ -531,6 +531,8 @@ const hi: Dictionary = {
     onProSuffix: "— आपके महीने का बिना इस्तेमाल हुआ हिस्सा अपने आप क्रेडिट हो जाता है।",
     upgradedToPro: "आप Pro पर हैं — अब आप अपने सारे पैक बना सकते हैं",
     upgradedToMax: "आप Max पर हैं — अब आप अपने सारे पैक बना सकते हैं, हर फ़ीचर अनलॉक",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "जहाँ थे, वहीं वापस जाएँ",
     // checkout-pending-home
     upgradePending: "भुगतान मिल गया — आपका प्लान अनलॉक हो रहा है। इसमें एक मिनट लग सकता है।",
     upgradeLate: "अभी भी अनलॉक नहीं हुआ? यह पेज रीलोड करें, या हमें ईमेल करें:",

@@ -552,6 +552,8 @@ const ko: Dictionary = {
     onProSuffix: "— 이번 달의 남은 기간은 자동으로 적립됩니다.",
     upgradedToPro: "Pro를 이용 중입니다 — 이제 모든 팩을 만들 수 있습니다",
     upgradedToMax: "Max를 이용 중입니다 — 이제 모든 팩을 만들 수 있고, 모든 기능이 열려 있습니다",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "보던 곳으로 돌아가기",
     // checkout-pending-home
     upgradePending: "결제가 확인되었습니다 — 요금제를 적용하고 있습니다. 1분 정도 걸릴 수 있습니다.",
     upgradeLate: "아직 적용되지 않았나요? 이 페이지를 새로고침하거나 이메일로 알려 주세요:",

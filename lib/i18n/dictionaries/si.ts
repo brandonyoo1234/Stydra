@@ -540,6 +540,8 @@ const si: Dictionary = {
     onProSuffix: "— ඔබේ මාසයේ භාවිත නොකළ කොටස ස්වයංක්‍රීයව බැර වේ.",
     upgradedToPro: "ඔබ Pro හි සිටී — දැන් ඔබට ඔබේ සියලු පැකේජ සෑදිය හැක",
     upgradedToMax: "ඔබ Max හි සිටී — දැන් ඔබට ඔබේ සියලු පැකේජ සෑදිය හැක, සෑම විශේෂාංගයක්ම විවෘතයි",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "ඔබ සිටි තැනට ආපසු යන්න",
     // checkout-pending-home
     upgradePending: "ගෙවීම ලැබුණා — ඔබේ සැලැස්ම විවෘත කරමින් සිටී. මෙයට විනාඩියක් ගත විය හැක.",
     upgradeLate: "තවමත් විවෘත වී නැද්ද? මෙම පිටුව නැවත පූරණය කරන්න, නැතහොත් අපට ඊමේල් කරන්න:",

@@ -731,6 +731,8 @@ const en = {
     // second half is settings.onMax's "every feature unlocked".
     upgradedToPro: "You’re on Pro — every pack is yours to build",
     upgradedToMax: "You’re on Max — every pack is yours to build, every feature unlocked",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "Back to where you were",
     // checkout-pending-home: the same arrival before any read says paid. The
     // first names no plan, because none is confirmed; the second replaces it
     // when the long wait ran out, and is followed by the support address.

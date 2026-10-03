@@ -145,6 +145,11 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // and /upload to a second account on the same tab. Written behind the sign-in
   // gate, per tab, taken as it is read (lib/checkout-draft.ts).
   "stydra-checkout-draft": "PER_USER",
+  // The page a signed-in student pressed Buy on, for the one link back to it
+  // the home draws under "You're on Pro" (lib/checkout-origin.ts). A path can
+  // name a pack, so scoped: the next account to pay on this browser is not
+  // sent to somebody else's. Two hours, dropped once the link is drawn.
+  "stydra-checkout-origin": "PER_USER",
   // What a signed-in student has typed into /upload and not yet made a pack
   // of, kept so a reload, the dashboard and back, or a dropped tab doesn't
   // empty the box (lib/upload-draft.ts). A student's own notes, so scoped for

@@ -7,6 +7,7 @@ import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { billingFor, checkoutUrl, firstPaymentUsd, type Billing, type CheckoutMeta, type PaidPlan } from "@/lib/checkout";
 import { useSingleFlight } from "@/lib/single-flight";
 import { markUpgradeStarted } from "@/lib/plan-refresh";
+import { rememberCheckoutOrigin } from "@/lib/checkout-origin";
 import { hereNow, signInHref } from "@/lib/safe-path";
 import { NewTabLink } from "@/components/NewTabLink";
 import { listPriceUsd } from "@/lib/plan";
@@ -225,6 +226,7 @@ export function CheckoutLink({
         // poll instead of a stale Free badge.
         markUpgradeStarted();
         recordCheckout(plan, user.id, user.email, period, surface);
+        rememberCheckoutOrigin(user.id, hereNow());
         window.location.href = checkoutUrl(plan, user.id, user.email, metaCookies(), period);
         return;
       }
@@ -250,10 +252,14 @@ export function CheckoutLink({
      * the root layout, which is a lot of distance between a press and the
      * thing that has to notice it. The mark is idempotent and consumed once,
      * so saying it here as well costs nothing and removes the distance.
+     *
+     * Beside it, the page this press came from (lib/checkout-origin.ts), so
+     * the home the receipt sends them to can offer the way back to it.
      */
     const press = () => {
       markUpgradeStarted();
       recordCheckout(plan, userId, email, period, surface);
+      rememberCheckoutOrigin(userId, hereNow());
     };
 
     /**

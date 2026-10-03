@@ -518,6 +518,8 @@ const ja: Dictionary = {
     onProSuffix: "——今月の未使用分は自動的に充当されます。",
     upgradedToPro: "あなたは Pro です——すべてのパックを作成できます",
     upgradedToMax: "あなたは Max です——すべてのパックを作成でき、全機能がアンロックされています",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "さっきのページに戻る",
     // checkout-pending-home
     upgradePending: "お支払いを受け取りました——プランを有効にしています。1分ほどかかることがあります。",
     upgradeLate: "まだ有効になりませんか？このページを再読み込みするか、メールでご連絡ください：",

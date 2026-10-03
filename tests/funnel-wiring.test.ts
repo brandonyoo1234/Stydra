@@ -169,7 +169,7 @@ test("every checkout branch reports, and none invents a price", () => {
   // is the other half of shown→checkout. A branch that reports the checkout
   // and drops the label lands a row the rate cannot divide, which is the exact
   // defect the label was added to fix, one step further along.
-  assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email, period, surface\);\s*\};/,
+  assert.match(CHECKOUT, /const press = \(\) => \{\s*markUpgradeStarted\(\);\s*recordCheckout\(plan, userId, email, period, surface\);\s*(?:rememberCheckoutOrigin\(userId, hereNow\(\)\);\s*)?\};/,
     "the anchor branch opens a checkout nobody counted, or counted without saying which offer it was");
   assert.equal(CHECKOUT.match(/onClick=\{press\}/g)?.length, 2,
     "one of the two anchor branches opens a checkout nobody counted");

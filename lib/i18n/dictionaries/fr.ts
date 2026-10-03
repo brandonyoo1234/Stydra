@@ -534,6 +534,8 @@ const fr: Dictionary = {
     onProSuffix: "— la partie non utilisée de votre mois est créditée automatiquement.",
     upgradedToPro: "Vous êtes sur Pro — vous pouvez créer tous vos packs",
     upgradedToMax: "Vous êtes sur Max — vous pouvez créer tous vos packs, avec toutes les fonctionnalités débloquées",
+    // checkout-return-origin: under that line, back to the page Buy was pressed on.
+    backToWhereYouWere: "Revenir là où vous étiez",
     // checkout-pending-home
     upgradePending: "Paiement reçu — nous débloquons votre plan. Cela peut prendre une minute.",
     upgradeLate: "Toujours pas débloqué ? Rechargez cette page ou écrivez-nous :",

@@ -31,6 +31,7 @@ import { BillingHint } from "@/components/BillingHint";
 import { markArrivedFromCheckout, usePlanRefresh } from "@/lib/use-plan-refresh";
 import { CHECKOUT_RETURN_DELAYS, arrivedFromCheckout, checkoutPending, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
 import { CopyEmail } from "@/components/CopyEmail";
+import { forgetCheckoutOrigin, peekCheckoutOrigin } from "@/lib/checkout-origin";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { useNewDay } from "@/lib/use-new-day";
 
@@ -254,6 +255,19 @@ export default function SignedInHome({
   // It ends the moment a read says paid, and a reload ends it too — the
   // parameter is gone from the address by then, so that is an ordinary visit.
   const pending = checkoutPending(fromCheckout, plan);
+  // The page the buy button was pressed on (lib/checkout-origin.ts), for a
+  // way back drawn under the "You're on Pro" line below. Inside Instagram's
+  // browser the checkout replaced that page, so without this the buyer lands
+  // here and has to find the feature they just paid for again.
+  //
+  // Peeked in the initializer and forgotten once the line is drawn, not taken
+  // here: a record read while the plan is still pending has to survive until
+  // a read says paid, and a reload after that is the plain line on its own.
+  const [checkoutOrigin] = useState(() => (fromCheckout ? peekCheckoutOrigin(userId) : null));
+  const paidFromCheckout = fromCheckout && isPlan(plan) && planRank(plan) > planRank("free");
+  useEffect(() => {
+    if (paidFromCheckout && checkoutOrigin) forgetCheckoutOrigin(userId);
+  }, [paidFromCheckout, checkoutOrigin, userId]);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState<number | null>(0);
@@ -864,11 +878,21 @@ export default function SignedInHome({
             lands inside the wait, this says nothing rather than claim a plan
             no read has confirmed. Paid is the rank question the billing hint
             below asks too, and it sits behind isPlan because the line names
-            the plan: a tier this build has not heard of is not told Pro. */}
+            the plan: a tier this build has not heard of is not told Pro.
+            Under it, when the buy button left a record of where it was
+            pressed, one 44px link back there (lib/checkout-origin.ts). */}
         {fromCheckout && isPlan(plan) && planRank(plan) > planRank("free") && (
           <p role="status" className="mb-6 rounded-xl px-4 py-3 text-sm font-semibold"
             style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.text }}>
             {plan === "max" ? t("home.upgradedToMax") : t("home.upgradedToPro")}
+            {checkoutOrigin && (
+              <span className="block mt-3">
+                <Link href={checkoutOrigin}
+                  className="btn-glow inline-flex min-h-[44px] items-center gap-2 px-5 py-2.5 text-sm">
+                  {t("home.backToWhereYouWere")}
+                </Link>
+              </span>
+            )}
           </p>
         )}
         {/* The same place, for the wait before that read: the receipt says
