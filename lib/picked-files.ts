@@ -26,8 +26,9 @@
  * Client-safe, like lib/upload-file-kind.ts and for the same reason: this is
  * the naming, not the reading.
  */
-import { isDoc, type PickedFile } from "./upload-file-kind";
+import { isDoc, isTextNotes, type PickedFile } from "./upload-file-kind";
 import { normalizeImageMime } from "./image-mime";
+import { MAX_NOTES_CHARS } from "./notes-limits";
 
 /** Why a file the student picked is not going to be read. */
 export type IgnoredWhy =
@@ -87,11 +88,16 @@ export function sortPicked<F extends PickedFile>(
 
   const docs = picked.filter((f) => isDoc(f));
   const photos = picked.filter((f) => isPhoto(f));
+  const texts = picked.filter((f) => isTextNotes(f));
 
   // Checked in this order because each refusal is about a thing the one after
   // it cannot see: a mixed drag has no single kind to count, and a selection
   // with nothing readable in it has no kind at all.
   if (docs.length > 0 && photos.length > 0) return { ok: false, reason: "mixed" };
+  // A notes file is read into the box (see `textNotesIn`), so beside a
+  // document or photos it is one more kind in one drag — the same refusal as
+  // a deck with photos, not a silent drop and not "unsupported".
+  if (texts.length > 0 && docs.length + photos.length > 0) return { ok: false, reason: "mixed" };
   if (docs.length === 0 && photos.length === 0) return { ok: false, reason: "unsupported" };
 
   // Merging several documents would have to happen server-side; take the first.
@@ -111,6 +117,23 @@ export function sortPicked<F extends PickedFile>(
 
   return { ok: true, chosen, ignored };
 }
+
+/**
+ * The notes file to read into the box, when the selection is notes files and
+ * nothing else — the first of them, as a drag of three decks reads the first.
+ * Null for anything else, which goes to `sortPicked`.
+ */
+export function textNotesIn<F extends PickedFile>(picked: readonly F[]): F | null {
+  if (picked.length === 0 || !picked.every((f) => isTextNotes(f))) return null;
+  return picked[0];
+}
+
+/**
+ * How much of a notes file /upload reads: enough bytes for the box's whole
+ * ceiling in any script (UTF-8 is at most four bytes a character), and no more,
+ * so a 2 GB log dropped by mistake is not read into a phone's memory.
+ */
+export const NOTES_FILE_READ_BYTES = MAX_NOTES_CHARS * 4;
 
 /** The files ignored for one reason, in picked order — empty when there are none. */
 export function ignoredFor<F extends PickedFile>(

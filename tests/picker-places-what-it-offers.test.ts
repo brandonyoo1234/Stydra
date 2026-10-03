@@ -41,13 +41,16 @@ import {
   DOC_EXTS,
   OFFICE_EXTS,
   PDF_MIME,
+  TEXT_EXTS,
   UPLOAD_ACCEPT,
   isDoc,
+  isTextNotes,
   uploadFileKind,
   type PickedFile,
   type UploadFileKind,
 } from "../lib/upload-file-kind";
-import { sortPicked } from "../lib/picked-files";
+import { NOTES_FILE_READ_BYTES, sortPicked, textNotesIn } from "../lib/picked-files";
+import { MAX_NOTES_CHARS } from "../lib/notes-limits";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -70,7 +73,14 @@ const REALISTIC: Readonly<Record<string, string>> = {
   pdf: PDF_MIME,
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  txt: "text/plain",
+  md: "text/markdown",
+  markdown: "text/markdown",
 };
+
+/** Every extension the picker offers: the documents, then the notes files (w40). */
+const ALL_EXTS = [...DOC_EXTS, ...TEXT_EXTS];
+const isTextToken = (token: string) => (TEXT_EXTS as readonly string[]).includes(token.slice(1));
 
 /**
  * What a browser that recognises nothing reports. Every one of these is
@@ -115,7 +125,7 @@ const OFFERED: Offered[] = [
  * the page's own two lines by the tree scan at the bottom — a proxy nobody
  * checks is a proxy that stops being the thing it stands for.
  */
-const placed = (f: PickedFile) => isDoc(f) || normalizeImageMime(f.type) !== null;
+const placed = (f: PickedFile) => textNotesIn([f]) !== null || isDoc(f) || normalizeImageMime(f.type) !== null;
 
 /**
  * How a PDF was recognised before: by what the browser said, and only that.
@@ -134,12 +144,12 @@ test("the offer is a list of real tokens, and the corpus is built from all of th
   assert.equal(EXT_TOKENS.length + MIME_TOKENS.length, TOKENS.length, `"${UPLOAD_ACCEPT}" holds a token that is neither an extension nor a media type`);
   assert.ok(EXT_TOKENS.length >= 3, `only ${EXT_TOKENS.length} extensions offered — the document half of the picker went missing`);
   assert.ok(MIME_TOKENS.length >= 4, `only ${MIME_TOKENS.length} media types offered — the photo half of the picker went missing`);
-  assert.deepEqual(EXT_TOKENS, DOC_EXTS.map((e) => `.${e}`), "the picker offers documents the kind detector does not list");
+  assert.deepEqual(EXT_TOKENS, ALL_EXTS.map((e) => `.${e}`), "the picker offers documents or notes files the kind detector does not list");
   assert.deepEqual(MIME_TOKENS, [...IMAGE_MIME], "the picker offers photo formats the vision API does not take");
 
   // Every offered extension is exercised under a type a browser would really
   // report for it, as well as under the ones that report nothing.
-  for (const ext of DOC_EXTS) {
+  for (const ext of ALL_EXTS) {
     assert.ok(REALISTIC[ext], `.${ext} is offered and this test has no idea what a browser calls it`);
     for (const type of [...UNKNOWN_TYPES, REALISTIC[ext]]) {
       assert.ok(
@@ -186,7 +196,15 @@ test("every file the picker offers is a file the screen takes", () => {
 test("every file the picker offers is a file the screen can name", () => {
   for (const { file, token, why } of OFFERED) {
     const kind = uploadFileKind([file]);
+    // A notes file is not an upload: it is read into the box and posted
+    // nowhere, so it has no route kind, and it has to be the box's.
+    if (isTextToken(token)) {
+      assert.equal(kind, null, `"${file.name}" (${why}) is a notes file and was given the upload kind ${kind}`);
+      assert.equal(isTextNotes(file), true, `"${file.name}" (${why}) is offered as notes and not read as notes`);
+      continue;
+    }
     assert.notEqual(kind, null, `"${file.name}" (${why}) is accepted and then has no kind — a spinner with no sentence beside it`);
+    assert.equal(isTextNotes(file), false, `"${file.name}" (${why}) would be read into the notes box as text`);
     // And named as the thing it was offered as, not as some other thing: the
     // kind chooses the extraction route as well as the sentence, so a .pdf
     // read as photos is a PDF posted to the vision API.
@@ -250,7 +268,12 @@ test("every kind the picker can produce is posted to a route that exists", () =>
   // matched — a gate checked by the text it is spelled in stops being checked
   // the day someone renames a variable).
   assert.match(page, /sortPicked\(picked,\s*MAX_PHOTOS\)/, "/upload no longer sorts its selection with sortPicked — `placed` above has stopped being the gate");
+  // Notes files are taken before the sort ever sees them (the branch is
+  // pinned in the next test); everything else is the sort's.
+  assert.ok(page.indexOf("textNotesIn(picked)") >= 0 && page.indexOf("textNotesIn(picked)") < page.indexOf("sortPicked(picked, MAX_PHOTOS)"),
+    "/upload no longer takes a notes file before it sorts the selection");
   for (const { file, why } of OFFERED) {
+    if (textNotesIn([file]) !== null) continue;
     const one = sortPicked([file], 5);
     assert.ok(one !== null && one.ok, `"${file.name}" (${why}) is offered by the picker and the sort turns it away`);
   }
@@ -267,7 +290,7 @@ test("every kind the picker can produce is posted to a route that exists", () =>
   const routes = routesIn(body);
   assert.ok(routes.size >= 3, `routeFor maps only ${routes.size} kinds — the extraction routes stopped being read off the kind`);
 
-  const kinds = new Set(OFFERED.map((o) => uploadFileKind([o.file])));
+  const kinds = new Set(OFFERED.filter((o) => !isTextNotes(o.file)).map((o) => uploadFileKind([o.file])));
   assert.deepEqual([...kinds].sort(), ["office", "pdf", "photos"], "the picker cannot produce one of the three kinds");
   for (const kind of kinds) {
     const route = routes.get(String(kind)) ?? routes.get("*");
@@ -277,4 +300,44 @@ test("every kind the picker can produce is posted to a route that exists", () =>
       `a ${kind} the picker offers is posted to ${route}, which does not exist`,
     );
   }
+});
+
+test("a notes file is read into the box, not refused and not posted", () => {
+  // The near misses first: a name with a notes extension inside it, a document
+  // that arrived claiming to be text, and the name-less text a share sheet hands
+  // over.
+  assert.equal(isTextNotes({ name: "notes.txt.zip", type: "application/zip" }), false, "a zip with .txt in its name read as notes");
+  assert.equal(isTextNotes({ name: "lecture.pdf", type: "text/plain" }), false, "a PDF reported as text/plain read as notes");
+  assert.equal(isTextNotes({ name: "slides.pptx", type: "text/markdown" }), false);
+  assert.equal(isTextNotes({ name: "IMG_0001.jpg", type: "image/jpeg" }), false);
+  assert.equal(isTextNotes({ name: "README", type: "text/plain; charset=utf-8" }), true, "text with no extension is still notes");
+  assert.equal(isTextNotes({ name: "Cells.MD", type: "" }), true, "a shouted .MD with no type is notes");
+
+  // Only a selection that is notes and nothing else is read; the first of them.
+  const a = { name: "a.md", type: "" }, b = { name: "b.txt", type: "text/plain" };
+  assert.equal(textNotesIn([a, b]), a);
+  assert.equal(textNotesIn([]), null);
+  assert.equal(textNotesIn([a, { name: "p.jpg", type: "image/jpeg" }]), null);
+  // Beside photos or a document, one kind too many: the screen's refusal for
+  // a mixed drag, not a silent drop and not "unsupported".
+  for (const other of [{ name: "p.jpg", type: "image/jpeg" }, { name: "deck.pptx", type: "" }, { name: "x.pdf", type: PDF_MIME }]) {
+    const sorted = sortPicked([a, other], 5);
+    assert.ok(sorted !== null && !sorted.ok && sorted.reason === "mixed", `a notes file with ${other.name} is not refused as mixed`);
+  }
+  assert.ok(NOTES_FILE_READ_BYTES >= MAX_NOTES_CHARS * 4, "the read stops short of the box's ceiling in a four-byte script");
+
+  // The page: the branch reads the file, fills the box, opens the notes tab and
+  // returns before the sort, the size check or any route.
+  const page = withoutComments(src("app/upload/page.tsx"));
+  const from = page.indexOf("async function acceptFiles(");
+  const to = page.indexOf("sortPicked(picked, MAX_PHOTOS)", from);
+  assert.ok(from >= 0 && to > from, "acceptFiles moved");
+  const head = page.slice(from, to);
+  assert.ok(head.includes("const notesFile = textNotesIn(picked);"), "acceptFiles does not look for a notes file");
+  const branch = head.slice(head.indexOf("const notesFile = textNotesIn(picked);"));
+  assert.match(branch, /notesFile\.slice\(0, NOTES_FILE_READ_BYTES\)\.text\(\)/, "the notes file is not read, or not with a bound");
+  assert.match(branch, /if \(seq !== pickSeq\.current\) return;/, "a later pick can be overwritten by this read");
+  assert.match(branch, /setNotes\(/, "the notes file never reaches the box");
+  assert.match(branch, /setMode\("text"\);\s*setTopicOpen\(false\);\s*return;\s*\}/, "the box is not shown, or the branch falls through to the sort");
+  assert.doesNotMatch(branch, /fetch|setDocFiles|\/api\//, "a notes file is posted or held as an upload");
 });

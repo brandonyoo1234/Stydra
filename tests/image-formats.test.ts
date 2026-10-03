@@ -29,7 +29,7 @@ import { withoutComments } from "./strip-comments";
 import { LOCALES } from "../lib/i18n/config";
 import { IMAGE_MIME, IMAGE_ACCEPT, IMAGE_LABEL, imageFormats } from "../lib/image-mime";
 import { AVATAR_TYPES, AVATAR_ACCEPT } from "../lib/avatar-store";
-import { DOC_EXTS, UPLOAD_ACCEPT } from "../lib/upload-file-kind";
+import { DOC_EXTS, TEXT_EXTS, UPLOAD_ACCEPT } from "../lib/upload-file-kind";
 import en from "../lib/i18n/dictionaries/en";
 import de from "../lib/i18n/dictionaries/de";
 import es from "../lib/i18n/dictionaries/es";
@@ -127,7 +127,8 @@ test("every picker offers exactly what its check accepts", () => {
   // often as not, and it reports "" for a .pdf on a machine with no PDF reader.
   // The image half is still lib's, whole, and the document half is now the same
   // list the screen recognises files by rather than a second copy of it.
-  assert.equal(UPLOAD_ACCEPT, [...DOC_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(","));
+  // The notes files (w40) are extensions too: a .md is "" almost everywhere.
+  assert.equal(UPLOAD_ACCEPT, [...DOC_EXTS.map((e) => `.${e}`), ...TEXT_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(","));
   const upload = sources().find(([rel]) => rel === "app/upload/page.tsx")?.[1] ?? "";
   assert.doesNotMatch(withoutComments(upload), /const ACCEPT =/, "/upload built its own picker list again");
 });

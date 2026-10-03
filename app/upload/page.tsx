@@ -44,7 +44,7 @@ import { formatList } from "@/lib/i18n/format";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { imageFormats } from "@/lib/image-mime";
 import { readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
-import { alreadyRead, ignoredFor, sortPicked, type Ignored, type ReadBatch } from "@/lib/picked-files";
+import { alreadyRead, ignoredFor, sortPicked, textNotesIn, NOTES_FILE_READ_BYTES, type Ignored, type ReadBatch } from "@/lib/picked-files";
 import {
   notesHint,
   canGenerate,
@@ -1330,6 +1330,34 @@ function UploadForm() {
   async function acceptFiles(list: FileList | null) {
     const picked = Array.from(list ?? []);
     const seq = ++pickSeq.current;
+    // A .txt or .md is already the notes: read here and put in the box, with
+    // no route and no extraction (lib/upload-file-kind.ts `isTextNotes`). A
+    // bounded read, since a file is not a paste: anything past the box's
+    // ceiling meets the box's own "Use the first N characters" below it.
+    const notesFile = textNotesIn(picked);
+    if (notesFile) {
+      let read: string;
+      try {
+        read = (await notesFile.slice(0, NOTES_FILE_READ_BYTES).text()).replace(/^﻿/, "");
+      } catch (err) {
+        console.error("[upload] reading a notes file failed:", err);
+        if (seq === pickSeq.current) setError(t("uploads.failed"));
+        return;
+      }
+      if (seq !== pickSeq.current) return;
+      clearForNewInput();
+      setIgnored([]);
+      setCutShortAt(null);
+      if (read.trim()) {
+        // Under what is there, as an extraction is, and over the sample notes.
+        const box = notesRef.current;
+        setReplacedNotes(box.trim() ? box : null);
+        setNotes(box.trim() && sampleNotesLocale(box) === null ? `${box.trimEnd()}\n\n${read}` : read);
+      }
+      setMode("text");
+      setTopicOpen(false);
+      return;
+    }
     // Sorted in one place, and totally: every file the student picked comes
     // back either chosen or ignored-with-a-reason. See lib/picked-files.ts for
     // what the two halves of this used to do in silence.

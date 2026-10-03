@@ -47,6 +47,21 @@ export const OFFICE_EXTS = ["pptx", "docx"] as const;
  */
 export const DOC_EXTS = ["pdf", ...OFFICE_EXTS] as const;
 
+/**
+ * Plain-text notes: what a student typed in Notes, Obsidian or a code editor
+ * and saved. Not a fourth upload kind — nothing is posted and nothing is
+ * extracted. /upload reads the file in the browser and puts its text in the
+ * notes box, which is where it was going to end up anyway. Before this the
+ * picker greyed these out and a drop was refused as "unsupported" under a
+ * sentence listing image formats, for a file that is already the notes.
+ */
+export const TEXT_EXTS = ["txt", "md", "markdown"] as const;
+
+/** What a browser calls those, when it calls them anything. */
+export const TEXT_MIMES = ["text/plain", "text/markdown", "text/x-markdown"] as const;
+
+const TEXT_EXT = new RegExp(`\\.(${TEXT_EXTS.join("|")})$`, "i");
+
 // Browsers are inconsistent about the MIME type they report for these files
 // (Windows especially often sends ""), so match on the extension too.
 const OFFICE_EXT = new RegExp(`\\.(${OFFICE_EXTS.join("|")})$`, "i");
@@ -65,7 +80,7 @@ export const PDF_MIME = "application/pdf";
  * the list it can place are now the same list, and `tests/picker-places-what-
  * it-offers.test.ts` holds them to it.
  */
-export const UPLOAD_ACCEPT = [...DOC_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(",");
+export const UPLOAD_ACCEPT = [...DOC_EXTS.map((e) => `.${e}`), ...TEXT_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].join(",");
 
 /**
  * Just enough of a `File` to answer any of this — a name and a reported type.
@@ -74,6 +89,20 @@ export const UPLOAD_ACCEPT = [...DOC_EXTS.map((e) => `.${e}`), IMAGE_ACCEPT].joi
  * a DOM to build one in.
  */
 export type PickedFile = Pick<File, "name" | "type">;
+
+/**
+ * Whether this is a plain-text notes file, to be read into the notes box.
+ *
+ * By name, whatever the type says (a .md is "" on most machines), or by a text
+ * type when the name says nothing. A document never counts, whatever type it
+ * arrived with: `notes.pdf` reported as text/plain is still a PDF.
+ */
+export function isTextNotes(f: PickedFile): boolean {
+  if (isDoc(f)) return false;
+  if (TEXT_EXT.test(f.name)) return true;
+  const type = f.type.split(";")[0].trim().toLowerCase();
+  return (TEXT_MIMES as readonly string[]).includes(type);
+}
 
 /** The three things the file tab can be holding. */
 export type UploadFileKind = "pdf" | "office" | "photos";

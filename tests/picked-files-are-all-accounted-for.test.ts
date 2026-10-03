@@ -38,7 +38,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { sortPicked, ignoredFor, type PickedOutcome } from "../lib/picked-files";
-import { isDoc, type PickedFile } from "../lib/upload-file-kind";
+import { isDoc, isTextNotes, type PickedFile } from "../lib/upload-file-kind";
 import { normalizeImageMime } from "../lib/image-mime";
 
 const MAX_PHOTOS = 5;
@@ -60,7 +60,7 @@ function rng(seed: number): () => number {
  * reports "" for .pptx, and a drag out of an application often supplies no type
  * at all. `image/jpg` and a charset suffix are what phones actually send.
  */
-const SHAPES: { file: PickedFile; kind: "doc" | "photo" | "neither" }[] = [
+const SHAPES: { file: PickedFile; kind: "doc" | "photo" | "notes" | "neither" }[] = [
   { file: { name: "week1.pdf", type: "application/pdf" }, kind: "doc" },
   { file: { name: "handout.pdf", type: "" }, kind: "doc" },
   { file: { name: "lecture.pptx", type: "" }, kind: "doc" },
@@ -70,7 +70,10 @@ const SHAPES: { file: PickedFile; kind: "doc" | "photo" | "neither" }[] = [
   { file: { name: "page2.jpg", type: "image/jpg" }, kind: "photo" },
   { file: { name: "board.png", type: "image/png; charset=binary" }, kind: "photo" },
   { file: { name: "scan.webp", type: "image/webp" }, kind: "photo" },
-  { file: { name: "notes.txt", type: "text/plain" }, kind: "neither" },
+  // Read into the notes box by /upload before this sort (w40), so beside a
+  // document or photos they are one kind too many.
+  { file: { name: "notes.txt", type: "text/plain" }, kind: "notes" },
+  { file: { name: "Cells.md", type: "" }, kind: "notes" },
   { file: { name: "syllabus.pages", type: "" }, kind: "neither" },
   { file: { name: "deck.key", type: "application/x-iwork-keynote-sffkey" }, kind: "neither" },
   { file: { name: "old.ppt", type: "application/vnd.ms-powerpoint" }, kind: "neither" },
@@ -88,7 +91,7 @@ test("the corpus knows what each of its files is", () => {
   for (const { file, kind } of SHAPES) {
     const doc = isDoc(file);
     const photo = !doc && normalizeImageMime(file.type) !== null;
-    const actual = doc ? "doc" : photo ? "photo" : "neither";
+    const actual = doc ? "doc" : photo ? "photo" : isTextNotes(file) ? "notes" : "neither";
     assert.equal(actual, kind, `${file.name} is ${actual}, corpus says ${kind}`);
   }
 });
@@ -123,7 +126,7 @@ function selection(next: () => number): Picked[] {
 }
 
 const kindOf = (f: PickedFile) =>
-  isDoc(f) ? "doc" : normalizeImageMime(f.type) !== null ? "photo" : "neither";
+  isDoc(f) ? "doc" : normalizeImageMime(f.type) !== null ? "photo" : isTextNotes(f) ? "notes" : "neither";
 
 test("a file the student picked is either read or named, never dropped in silence", () => {
   const next = rng(20260818);
@@ -141,6 +144,7 @@ test("a file the student picked is either read or named, never dropped in silenc
 
     const docs = picked.filter((f) => kindOf(f) === "doc");
     const photos = picked.filter((f) => kindOf(f) === "photo");
+    const notes = picked.filter((f) => kindOf(f) === "notes");
 
     if (!out.ok) {
       refused[out.reason]++;
@@ -148,7 +152,8 @@ test("a file the student picked is either read or named, never dropped in silenc
       // check happened to fire — "up to 5 photos" about a mixed drag would be
       // an answer to a question the student didn't ask.
       if (out.reason === "mixed") {
-        assert.ok(docs.length > 0 && photos.length > 0, `deck ${i}: mixed without both kinds`);
+        const kinds = [docs, photos, notes].filter((k) => k.length > 0).length;
+        assert.ok(kinds >= 2 && docs.length + photos.length > 0, `deck ${i}: mixed without two kinds`);
       } else {
         assert.equal(out.reason, "unsupported", `deck ${i}: refused for ${String(out.reason)}`);
         assert.equal(docs.length + photos.length, 0, `deck ${i}: unsupported with something readable`);
