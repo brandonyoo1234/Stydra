@@ -10309,3 +10309,178 @@ New owner calls from w40:
 5. **Carried from Session 49 (d)3–5**, minus what w40 landed (YearlyAlt on
    /upload, .txt / .md notes, the quiz's missed cards, the locale landings'
    year).
+
+## Session 51 — w41, six fixes for the study loop and a small phone: the next card's question, not its answer, after each rating, "Weak spots drilled" when nothing was retired, the landing in the reader's language from the first frame, /try's empty-box press answered, Get Pro above the tab bar at 360x620, the /solve wall's 40 as solves in es, pt and de, and a dashboard morning re-read that clears last night's banner
+
+**Where it ran.** The cloud container again (4 CPUs, Node 22, ~2 agents at
+once). Three auditors (Session 50's leftovers, the study loop, a 320 px
+phone on a slow network), 12 candidates, a plan of seven; 21 agents, about
+3 h 40 min of workflow wall time.
+
+Gate at `dfd1e67` (the integrator's merged tree, before the briefs commit):
+tsc 0 · eslint silent · **7509 pass / 0 fail / 0 skipped** (Session 50:
+7478; +31), run as `STYDRA_GATE=1 npm test` after the build · build
+**87/87** (unchanged, AGENTS.md untouched). Six of seven items landed,
+cherry-picked onto `c180c8b` with no conflicts; en.ts **1,627** keys
+(Session 50: 1,626; +1 `weakSpots.drilled`), set in HANDOFF-CONVERSION.md
+by review-card-key. Two items had blocking review findings and fix agents:
+dashboard-new-day-error (both fixed, landed) and upload-box-in-reach (one
+fixed, one confirmed and not fixed; held back, see (c)).
+- `review-card-key` 19ff9fe → 31b9f96, bd4b6e1 → 51913d7 ·
+  `landing-first-paint` 093474e → ebd1187 · `try-empty-press` dbbe1ca →
+  3a9b9f6 · `upgrade-buy-above-fold` 13064ad → c8d21c0 ·
+  `solve-wall-locales` f1739c5 → e5874bc · `dashboard-new-day-error`
+  fb37ac8 → 49960ff, fad437d → dfd1e67 · wave script c180c8b · briefs
+  359de2b (`.claude/million/waves/w41-briefs/`).
+- The integrator's task text was cut off partway through
+  solve-wall-locales; it took the last two items' reviews, notes and fix
+  reports from the workflow journal.
+- Its report carried a harness note that the safety classifier timed out
+  while reviewing it. The main session checked: `c180c8b..359de2b` touches
+  only app/, components/, lib/, tests/, the w41 briefs and
+  HANDOFF-CONVERSION.md's key-count line; no settings, config or package
+  files; nothing pushed by the integrator.
+
+**Deploy.** The owner was asked and chose "Push to main"; the main session
+pushed `39faa95..359de2b` at 14:17:04 UTC on 2026-10-03 (also
+`origin/main-f77con`). Seen only by curl: the `/` chunk fingerprint
+`1d055617…` (14:17:10, 14:17:55) → `2a6a2278…` at 14:18:41 UTC; `/` now
+carries the Korean first-paint hero "다시 읽지 마세요" in its HTML (2
+lines). `/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`,
+`/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade` has 149.99 (1
+line). `npm run indexnow` once: "IndexNow 200: submitted 23 URLs for
+stydra.xyz". /api/generate and /api/try were never called on production;
+no browser touched production.
+
+**Every before/after read of w41 starts from about 14:19 UTC on 2026-10-03.**
+Evidence is under `scratchpad/w41/<item>/` in session
+24b36ffa-f628-50bc-b835-facd0977b989 (does not survive the container; the
+briefs are in the repo).
+
+### (a) What shipped, before → after
+
+Before = a local production build of `39faa95`; after = the branch on the
+same harness; "merged" = the integrator's production build on :3797 (fake
+Supabase :3798, kill switch before any page; 0 requests blocked, 0
+/api/generate or /api/try).
+
+1. **The daily review shows the next card's question after a rating**
+   (31b9f96). Another card's answer on screen in 2, 2, 2 frames over three
+   ratings on /review, 3, 2, 2 on /weak-spots → 0, 0, 0 on both (the flip
+   card takes `key={step}`). Merged: 0, 0, 0.
+2. **/weak-spots says "drilled" when no card left the list** (51913d7).
+   "Weak spots crushed" over "retired 0" → "Weak spots drilled"; "crushed"
+   still when one card retires. One key, ten locales. Merged: same.
+3. **The landing paints in the reader's language from the first frame**
+   (ebd1187). Fast 3G, CPU 4x, Android UA: h1 English at ~1.5 s, swap at
+   5.2–5.3 s in 8/8 runs (si, hi, ko, es at 360x740 and 320x568), CLS si
+   0.29, hi 0.18 → target language in the first frame in 8/8, no swap, CLS
+   es/ko < 0.001, hi 0.037, si 320 0; si 360 keeps main's 0.127 font shift.
+   Cost: / HTML +7.3 KB gzipped for every reader. Merged: si and ko h1 and
+   Log in with external JS blocked.
+4. **/try answers a press on an empty box** (3a9b9f6). A disabled button,
+   no alert, focus to MAIN → dimmed but pressable; "Add 80 more characters
+   — …" in the page's language (also for a press before hydration) and the
+   caret in `#try-notes`; 0 /api/try. Merged: en and si, same.
+5. **/upgrade's Get Pro above the tab bar at 360x620** (c8d21c0). Signed-in
+   Free, yearly: 599–643 against 555 (en, si) → 421–465; 320x568 si 635–679
+   → 457–501 against 503. All 36 phone cases clear, CLS 0; desktop
+   screenshots byte-identical. Merged: en, si yearly 421–465, monthly
+   399–443.
+6. **/solve's wall reads 40 as solves in es, pt, de** (e5874bc). "Pasa a
+   Pro para tener 40 al mes" → "Pro te da 40 resoluciones al mes"; pt
+   "resoluções por mês", de "Aufgabenlösungen im Monat"; an all-locale
+   guard on a bare month phrase. Copy only. Merged: in the built chunks.
+7. **The dashboard's morning re-read clears last night's banner** (49960ff,
+   dfd1e67). "Some of your progress didn't load" stayed over a library that
+   loaded → cleared; after a failed pack read the morning goes to Retry
+   (skeleton), never "Let's build your first pack". Merged (clock moved
+   from 20:00 to morning, pack read slowed to 1.5 s): "build your first
+   pack" in 0 of 100 samples, banner cleared.
+
+**Also on the merged tree:** `/` and `/try` in en and si without hydration
+warnings; one `auth/v1/user` per hard load of /dashboard and /upload;
+/upgrade 39.99 and 149.99 yearly, 19.99 and 39.99 monthly. `.next` rebuilt
+with the normal env (87/87), no file naming the fake.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl.
+- **Headless Chromium in the container only**: no WebKit, no real Android,
+  no real Instagram webview (the keyboard and OS scroll on /try's focused
+  box are unseen).
+- The nine `weakSpots.drilled` translations and the es/pt/de solve
+  sentences have had no native reader.
+- dashboard-new-day-error had no browser run until the integrator's.
+  solve-wall-locales had none (copy only).
+- landing-first-paint's FCP cost (~50–100 ms) is from unpaired runs.
+- Anything the reviews' nonblocking notes leave open ((d)5).
+
+### (c) Still open
+
+**Owner items**, Session 50's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). 13 still holds: w41 was deployed on
+the owner's explicit yes.
+
+Carried owner calls from Sessions 46–50, unchanged.
+
+**Decided in w41: upload-box-in-reach held for a redesign.** A new Sinhala
+account at 320x568 sees 0 px of the notes box (box top 544 vs tab bar 503),
+same in es/fr/pt/de; the integrator held it back. The owner was asked and
+chose "Hold for a redesign": it stays off main on branch
+`million/w41-upload-box-in-reach` (b189c5c, fix 7e67cfc) and goes to w42 as
+a 320 px phone-header item.
+
+New owner calls from w41:
+- **The landing is in the reader's language from the first frame**, at
+  +7.3 KB gzipped HTML for every reader, English included. Landing bounce
+  is not comparable across 14:19 UTC 10-03.
+- **/upgrade on phones puts Get Pro before each plan's description**, and
+  the price-to-tutoring sentence after the cards. Phone checkouts from
+  /upgrade are not comparable across 14:19 UTC 10-03.
+- **/try's main button is never disabled for an empty box**; it is dimmed
+  and answers with the character count.
+- **/weak-spots says "Weak spots drilled"** when no card was retired.
+- **/solve's es wall is a statement** ("Pro te da 40 resoluciones al mes"),
+  no longer a call to action.
+
+### (d) Next candidates
+
+1. **Phone-header redesign at 320 px, first in w42** (upload-box-in-reach):
+   es, fr, pt, de and si arrive at /upload with 0 px of the box (si heading
+   four lines, tabs two or three rows; a smaller heading alone gave si 7–15
+   px, es/fr/pt 0). The branch's tab-press focus and phone offer order are
+   tested (7492 / 0) and ride along.
+2. **Measure handoff, w30–w41 after a week** (Session 50's list and dates,
+   w41 10-10 from 14:19 UTC 10-03), read-only SQL with hashed ids, plus:
+   landing bounce by locale; /try empty presses followed by a paste; phone
+   checkouts from /upgrade; /weak-spots sessions.
+3. **Review Session 48 (d)2's list**, with mutants.
+4. **Dropped by the w41 planner:** the review session's mid-session Exit /
+   Back guard; the /auth login-first frame (welcomeBack prepaint);
+   `rate_month_upgradable` (dropped w39–w41); the /try topic carried through
+   signup (dropped by four planners).
+5. **Left non-blocking by the w41 reviews:**
+   - review-card-key: `data-key={step}` fools the remount pin; nothing tests
+     that the computed title is shown; focus falls to `<body>` after a
+     keyboard rating; a `// w41 review-card-key` line in each dictionary.
+   - landing-first-paint: FCP ~50–100 ms later for every reader; si 360's
+     0.127 font shift (fallback-font metrics); "Skip to content" English
+     before hydration.
+   - try-empty-press: `TryNotice`'s docblock sits inside `usableBottom`'s
+     (page.tsx:263–273); the `box: null` replay case is unpinned; tests
+     slice source by offsets; si's 32 px pre-hydration button shift (also
+     on main).
+   - upgrade-buy-above-fold: the `mt-6` that gives si 320 its clearance is
+     untested; at 320x480 (an IG webview guess) Get Pro still misses;
+     descriptions and anchor doubled in the HTML; signed-in desktop CLS
+     0.10–0.18 (as on main).
+   - solve-wall-locales: plan-quota.test.ts:417–418's comment is stale; pt
+     mixes "te" with "seus"; the guard misses "ao mês", "pro Monat",
+     "monatlich".
+   - dashboard-new-day-error: a dead-code `setReloadKey` mutant survives;
+     the pin slices to the first `});`.
+6. **Carried from Session 50 (d)4–5**, minus what w41 landed (the solve
+   wall's es/pt/de noun and its stale quotes, the dashboard's evening
+   banner).
