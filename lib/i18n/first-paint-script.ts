@@ -594,6 +594,23 @@ export async function shareFirstPaintTable(counts: Partial<Record<string, number
   return table;
 }
 
+/**
+ * /auth's font wait, except that a heading keeps the display face for the
+ * letters it has. A shared pack's heading is the pack's own name, nearly
+ * always Latin, and Bricolage is in the page's first fonts for everyone; held
+ * in the system stack instead, "Cell biology basics" was two lines in Hindi at
+ * 390 px until `load` and one after, and the cards under it jumped 36 px up.
+ * Bricolage has no Sinhala or Devanagari, so naming it fetches neither file.
+ */
+export function shareFirstPaintStyle(): string {
+  return Object.entries(FONT_WAIT)
+    .map(([locale, stack]) => {
+      const root = `html[${FP_FONT_ATTR}][data-lang="${locale}"]`;
+      return `${root} body{font-family:${stack}}${root} .font-display{font-family:var(--font-display),${stack}}`;
+    })
+    .join("");
+}
+
 /** The same script as /auth's, reading the shared pack's table. It splits nothing. */
 export function shareFirstPaintScript(table: Record<string, Array<string | null>>): string {
   return firstPaintScript(table, SHARE_FIRST_PAINT_KEYS);

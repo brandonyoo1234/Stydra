@@ -47,7 +47,9 @@ import {
   authFirstPaintTable,
   shareFirstPaintRow,
   shareFirstPaintScript,
+  shareFirstPaintStyle,
   shareFirstPaintTable,
+  FP_FONT_ATTR,
 } from "../lib/i18n/first-paint-script";
 import { FP_GLOBAL, FP_TEXT_ATTR } from "../lib/i18n/first-paint";
 import { GUESS_HIDDEN } from "../app/share/[share_id]/first-paint";
@@ -388,7 +390,7 @@ test("the layout sends the script after the page, outside the shell, from the pa
   assert.match(LAYOUT, /\{children\}\s*<Suspense fallback=\{null\}>\s*<ShareFirstPaint params=\{params\} \/>\s*<\/Suspense>/);
   assert.match(
     LAYOUT,
-    /<style dangerouslySetInnerHTML=\{\{ __html: authFirstPaintStyle\(\) \}\} \/>\s*<script dangerouslySetInnerHTML=\{\{ __html: shareFirstPaintScript\(table\) \}\} \/>/,
+    /<style dangerouslySetInnerHTML=\{\{ __html: shareFirstPaintStyle\(\) \}\} \/>\s*<script dangerouslySetInnerHTML=\{\{ __html: shareFirstPaintScript\(table\) \}\} \/>/,
   );
   // One read for the metadata, the page and the layout: the same cached
   // function, from one module.
@@ -401,6 +403,23 @@ test("the layout sends the script after the page, outside the shell, from the pa
   assert.match(PAGE, /flashcards: coerceStoredCards\(share\.pack\.flashcards\)/);
   assert.match(LAYOUT, /"share\.flashcardCount": coerceStoredCards\(share\.pack\.flashcards\)\.length/);
   assert.match(VIEW, /t\("share\.flashcardCount", \{ count: pack\.flashcards\.length \}\)/);
+});
+
+test("while a Sinhala or Hindi reader's web font waits, the pack's name keeps its display face and no rule fetches the font", () => {
+  // The heading is the pack's own name, nearly always Latin. Held in the
+  // system stack, as /auth's style holds every heading, "Cell biology basics"
+  // was two lines in Hindi at 390 px until `load` and one line after it, and
+  // everything under it jumped 36 px (CLS 0.035 against 0.004 on main).
+  const css = shareFirstPaintStyle();
+  for (const lang of ["si", "hi"]) {
+    const root = `html\\[${FP_FONT_ATTR}\\]\\[data-lang="${lang}"\\]`;
+    const body = new RegExp(`${root} body\\{font-family:([^}]*)\\}`).exec(css);
+    const display = new RegExp(`${root} \\.font-display\\{font-family:([^}]*)\\}`).exec(css);
+    assert.ok(body && display, `${lang}: no rule outranks globals.css's body and .font-display rules`);
+    assert.match(display[1], /^var\(--font-display\),/, `${lang}: the heading loses its display face while the font waits`);
+    for (const stack of [body[1], display[1]]) assert.doesNotMatch(stack, /--font-(sinhala|devanagari)/, `${lang}: the wait names the web font it waits for`);
+  }
+  assert.doesNotMatch(css, /data-lang="(ko|en)"/);
 });
 
 test("no other page's inline table grew the shared pack's words", () => {

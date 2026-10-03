@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { authFirstPaintStyle, shareFirstPaintScript, shareFirstPaintTable } from "@/lib/i18n/first-paint-script";
+import { shareFirstPaintScript, shareFirstPaintStyle, shareFirstPaintTable } from "@/lib/i18n/first-paint-script";
 import { coerceStoredCards } from "@/lib/pack-shape";
 import { readShare } from "./read-share";
 
@@ -23,7 +23,8 @@ import { readShare } from "./read-share";
  * After the page, so the words exist when the script runs, and in its own
  * Suspense boundary so its bytes are not in the HTML's shell and the page
  * does not wait on it; app/auth/layout.tsx says what that costs. The style is
- * /auth's: a Sinhala or Hindi reader's web font waits for `load` here too.
+ * /auth's font wait with the heading left in its display face: a Sinhala or
+ * Hindi reader's web font waits for `load` here too.
  */
 export default function ShareLayout({
   children,
@@ -51,7 +52,7 @@ async function ShareFirstPaint({ params }: { params: Promise<{ share_id: string 
   const table = await shareFirstPaintTable(counts);
   return (
     <>
-      <style dangerouslySetInnerHTML={{ __html: authFirstPaintStyle() }} />
+      <style dangerouslySetInnerHTML={{ __html: shareFirstPaintStyle() }} />
       <script dangerouslySetInnerHTML={{ __html: shareFirstPaintScript(table) }} />
     </>
   );
