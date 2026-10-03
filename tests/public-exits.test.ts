@@ -73,9 +73,11 @@ const ALLOWED: Record<string, { hrefs: string[]; why: string }> = {
     hrefs: ["/voice-tutor"],
     why: "the tutor sidebar's header link; app/loading-wrapper.tsx mounts the chrome only when loggedIn && plan !== 'free'",
   },
+  // The 'done' phase's link is `afterResetPath(search)` now (the vetted
+  // destination, else /dashboard), which this walk reads as no literal at all.
   "app/reset-password/page.tsx": {
-    hrefs: ["/dashboard", "/settings"],
-    why: "the 'signedIn' and 'done' phases, neither of which exists without a session",
+    hrefs: ["/settings"],
+    why: "the 'signedIn' phase, which does not exist without a session",
   },
   "app/share/[share_id]/SharePackView.tsx": {
     hrefs: ["/upload"],

@@ -362,6 +362,7 @@ const si: Dictionary = {
     errSamePassword: "ඔබ දැනටමත් භාවිත කරන මුරපදයමයි. වෙනත් එකක් තෝරන්න.",
     errReauthNeeded: "ආරක්ෂාව සඳහා, මෙය වෙනස් කිරීමට පෙර නැවත පිවිසෙන්න.",
     errSignedOut: "ඔබ පිටවී ඇත. එම වෙනස කිරීමට නැවත පිවිසෙන්න.",
+    googleInWebview: "ඔබේ ගිණුම Google සමඟ සෑදුවාද? මෙම යෙදුමේ බ්‍රවුසරය තුළ Google පිවිසුම ක්‍රියා නොකරයි — Stydra Safari හෝ Chrome තුළ විවෘත කරන්න, නැතහොත් මුරපදයක් එක් කිරීමට පිවිසුම් පෝරමයේ “මුරපදය අමතකද?” තට්ටු කරන්න.",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

@@ -484,6 +484,8 @@ const en = {
     errSamePassword: "That’s the password you already have. Pick a different one.",
     errReauthNeeded: "For security, sign in again before changing this.",
     errSignedOut: "You’ve been signed out. Sign in again to make that change.",
+    // auth-way-back: under a failed email sign-in inside an app’s browser, where the Google button is hidden.
+    googleInWebview: "Made your account with Google? Google sign-in doesn’t work in this app’s browser — open Stydra in Safari or Chrome, or tap “Forgot password?” on the login form to add a password.",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

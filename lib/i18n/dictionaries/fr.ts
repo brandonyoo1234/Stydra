@@ -362,6 +362,7 @@ const fr: Dictionary = {
     errSamePassword: "C’est le mot de passe que vous avez déjà. Choisissez-en un autre.",
     errReauthNeeded: "Par sécurité, reconnectez-vous avant de modifier ceci.",
     errSignedOut: "Vous avez été déconnecté. Reconnectez-vous pour faire cette modification.",
+    googleInWebview: "Compte créé avec Google ? La connexion Google ne fonctionne pas dans le navigateur de cette appli : ouvre Stydra dans Safari ou Chrome, ou touche « Mot de passe oublié ? » sur le formulaire de connexion pour ajouter un mot de passe.",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

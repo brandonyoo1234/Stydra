@@ -210,7 +210,8 @@ test("the emailed links say the language the reader asked for", () => {
   // Both links Supabase sends open a fresh page, often in another browser.
   const reset = /resetPasswordForEmail\([^,]+,\s*\{\s*redirectTo:\s*([^\n]*)\n/.exec(AUTH);
   assert.ok(reset, "the reset call moved");
-  assert.match(reset[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\/reset-password`, wanted\),$/,
+  // The path is /reset-password plus the vetted destination (lib/auth-way-back.ts).
+  assert.match(reset[1], /^withReadersLanguage\(`\$\{window\.location\.origin\}\$\{resetLandingPath\(redirect\)\}`, wanted\),$/,
     "the password-reset link carries no language");
   const confirm = /emailRedirectTo:\s*([^\n]*)\n/.exec(AUTH);
   assert.ok(confirm, "the signup call no longer sets emailRedirectTo");

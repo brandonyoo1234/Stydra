@@ -90,10 +90,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
     count: 1,
     why: "the nine translated homepages' header 'Log in', for an account that already exists — the same link the English homepage's nav keeps. Every signup on those pages carries a destination: /upload, or /upgrade for the paid plans",
   },
-  "app/reset-password/page.tsx": {
-    count: 1,
-    why: "the expired-link card's loginPath(). /auth is where 'forgot password' lives, and the stale link is the thing being left behind, not carried",
-  },
   "app/auth/layout.tsx": {
     count: 1,
     why: "the canonical URL in the route's own metadata",

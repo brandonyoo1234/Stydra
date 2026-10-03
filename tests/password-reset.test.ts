@@ -26,6 +26,8 @@ import { LOCALES } from "../lib/i18n/config";
 import en from "../lib/i18n/dictionaries/en";
 import { loadDictionary, translate } from "../lib/i18n";
 import { MIN_PASSWORD } from "../lib/password";
+import { afterResetPath, resetAskAgainHref, resetLandingPath, resetReturnsSomewhere } from "../lib/auth-way-back";
+import { withReadersLanguage } from "../lib/i18n/account-language";
 
 const ROOT = join(import.meta.dirname, "..");
 const src = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -51,8 +53,10 @@ test("both reset links land somewhere that doesn't ask for the old password", ()
     const code = src(file);
     assert.match(
       code,
-      // /auth wraps it in withReadersLanguage, which only appends ?lang=.
-      /resetPasswordForEmail\([\s\S]{0,600}?redirectTo: (?:withReadersLanguage\()?`\$\{window\.location\.origin\}\/reset-password`/,
+      // /auth wraps it in withReadersLanguage, which only appends ?lang=, and
+      // builds the path with resetLandingPath, which is /reset-password plus
+      // the destination (pinned below).
+      /resetPasswordForEmail\([\s\S]{0,800}?redirectTo: (?:withReadersLanguage\()?`\$\{window\.location\.origin\}(?:\/reset-password|\$\{resetLandingPath\(redirect\)\})`/,
       `${file} sends the reset link somewhere else`,
     );
     assert.doesNotMatch(
@@ -93,7 +97,7 @@ test("an expired link says so instead of showing a form that will fail", () => {
     "the session the lookup found never reaches the decision",
   );
   assert.match(code, /t\("reset\.expired"\)/);
-  assert.match(code, /phase === "expired"[\s\S]{0,900}href=\{loginPath\(\)\}/, "the dead end has no way out of it");
+  assert.match(code, /phase === "expired"[\s\S]{0,900}href=\{resetAskAgainHref\(search\)\}/, "the dead end has no way out of it");
 });
 
 // ── Enter works ────────────────────────────────────────────────────────────
@@ -264,4 +268,73 @@ test("the reset form says the same thing whether or not the account exists", () 
   assert.notEqual(body.length, 0);
   assert.match(body, /setMessage\(t\("auth\.resetSent"\)\)/);
   assert.doesNotMatch(body, /user_not_found|no account|doesn't exist/i);
+});
+
+// ── The reset ends where the student was going ─────────────────────────────
+
+/**
+ * w42 auth-way-back. Every other door into an account carries the vetted
+ * `?redirect=`; "Forgot password?" sent the email to a bare /reset-password and
+ * that page's done link was a hard-coded /dashboard. A student who pressed Buy
+ * signed out and couldn't remember the password ended on the dashboard with
+ * the purchase forgotten.
+ */
+test("the reset email's link carries the destination, and the language still merges in", () => {
+  assert.equal(resetLandingPath("/upgrade"), "/reset-password?redirect=%2Fupgrade");
+  assert.equal(resetLandingPath("/pack/101?tab=quiz"), "/reset-password?redirect=%2Fpack%2F101%3Ftab%3Dquiz");
+  assert.equal(resetLandingPath(null), "/reset-password");
+  // Vetted on the way into the email too: an absolute or protocol-relative
+  // value is dropped, not mailed.
+  assert.equal(resetLandingPath("https://evil.example"), "/reset-password");
+  assert.equal(resetLandingPath("//evil.example"), "/reset-password");
+
+  // The exact string /auth hands Supabase: ?lang= joins the query rather than
+  // starting a second one.
+  const url = new URL(withReadersLanguage(`https://stydra.xyz${resetLandingPath("/upgrade")}`, "si"));
+  assert.equal(url.pathname, "/reset-password");
+  assert.equal(url.searchParams.get("redirect"), "/upgrade");
+  assert.equal(url.searchParams.get("lang"), "si");
+  assert.equal(url.href.split("?").length, 2, "two query strings on one URL");
+});
+
+test("/auth builds the reset link from the vetted redirect, not the raw param", () => {
+  const code = src(AUTH);
+  const body = code.slice(code.indexOf("async function handleForgot"), code.indexOf("async function handleAuth"));
+  assert.match(
+    body,
+    /redirectTo: withReadersLanguage\(`\$\{window\.location\.origin\}\$\{resetLandingPath\(redirect\)\}`, wanted\)/,
+    "the reset email forgets where the student was going",
+  );
+  // `redirect` is the one already through safeInternalPath.
+  assert.match(code, /const redirect = safeInternalPath\(searchParams\.get\("redirect"\)\);/);
+});
+
+test("the done link goes to the vetted destination, else the dashboard", () => {
+  assert.equal(afterResetPath("?redirect=%2Fpack%2F101"), "/pack/101");
+  assert.equal(afterResetPath("?redirect=%2Fupgrade&lang=si"), "/upgrade");
+  assert.equal(afterResetPath(""), "/dashboard");
+  assert.equal(afterResetPath("?lang=si"), "/dashboard");
+  for (const evil of ["https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)", "/\tx"]) {
+    assert.equal(afterResetPath(`?redirect=${encodeURIComponent(evil)}`), "/dashboard", evil);
+  }
+  // The label follows: "Go to my dashboard" over a link to a pack is a lie.
+  assert.equal(resetReturnsSomewhere("?redirect=%2Fpack%2F101"), true);
+  assert.equal(resetReturnsSomewhere("?redirect=%2Fdashboard"), false);
+  assert.equal(resetReturnsSomewhere("?redirect=%2F%2Fevil.example"), false);
+  assert.equal(resetReturnsSomewhere(""), false);
+
+  const code = src(RESET);
+  const done = code.slice(code.indexOf('{phase === "done" && ('), code.indexOf('{phase === "ready" && ('));
+  assert.ok(done.length > 0, "the done panel moved");
+  assert.match(done, /href=\{afterResetPath\(search\)\}/, "the done link is hard-coded again");
+  assert.doesNotMatch(done, /href="\/dashboard"/);
+  assert.match(done, /resetReturnsSomewhere\(search\) \? t\("home\.backToWhereYouWere"\) : t\("reset\.toDashboard"\)/);
+  // Read from the address the page was opened on.
+  assert.match(code, /useState\(\(\) => \(typeof window === "undefined" \? "" : window\.location\.search\)\)/);
+});
+
+test("an expired link's way out still carries the destination", () => {
+  assert.equal(resetAskAgainHref("?redirect=%2Fpack%2F101"), "/auth?redirect=%2Fpack%2F101");
+  assert.equal(resetAskAgainHref(""), "/auth");
+  assert.equal(resetAskAgainHref("?redirect=https%3A%2F%2Fevil.example"), "/auth");
 });

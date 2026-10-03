@@ -30,8 +30,14 @@ test("the reset link Settings sends says the language the reader asked for", () 
   assert.equal(sent, "withReadersLanguage(`${window.location.origin}/reset-password`, wanted),",
     "the Settings reset link carries no language");
 
-  // Word for word the link /auth sends, so the two cannot drift apart.
-  assert.equal(sent, resetRedirect(AUTH), "Settings and /auth send different reset links");
+  // Word for word the link /auth sends, so the two cannot drift apart — but
+  // for the destination /auth also carries (w42 auth-way-back: a reset ends
+  // where the student was going). Settings has no `?redirect=` to carry.
+  assert.equal(
+    sent.replace("/reset-password`", "${resetLandingPath(redirect)}`"),
+    resetRedirect(AUTH),
+    "Settings and /auth send different reset links",
+  );
 
   // `wanted` is the provider's, and it is not `locale`: see
   // lib/i18n/account-language.ts for what `locale` got wrong.

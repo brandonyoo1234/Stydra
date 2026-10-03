@@ -359,6 +359,7 @@ const hi: Dictionary = {
     errSamePassword: "यह वही पासवर्ड है जो पहले से है। कोई दूसरा चुनें।",
     errReauthNeeded: "सुरक्षा के लिए, इसे बदलने से पहले दोबारा साइन इन करें।",
     errSignedOut: "आप साइन आउट हो गए हैं। वह बदलाव करने के लिए दोबारा साइन इन करें।",
+    googleInWebview: "क्या आपने Google से खाता बनाया था? इस ऐप के ब्राउज़र में Google से साइन-इन काम नहीं करता — Stydra को Safari या Chrome में खोलें, या पासवर्ड जोड़ने के लिए लॉग-इन फ़ॉर्म पर “पासवर्ड भूल गए?” दबाएँ।",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

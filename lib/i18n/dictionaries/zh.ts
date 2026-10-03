@@ -354,6 +354,7 @@ const zh: Dictionary = {
     errSamePassword: "这就是你现在的密码，请换一个。",
     errReauthNeeded: "为了安全，修改前请重新登录。",
     errSignedOut: "你已退出登录。请重新登录后再修改。",
+    googleInWebview: "是用 Google 创建的账号吗？在此应用的内置浏览器中无法使用 Google 登录——请在 Safari 或 Chrome 中打开 Stydra，或在登录表单中点按“忘记密码？”来添加密码。",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

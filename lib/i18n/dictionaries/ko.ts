@@ -385,6 +385,7 @@ const ko: Dictionary = {
     errSamePassword: "지금 쓰고 있는 비밀번호와 같습니다. 다른 것을 골라 주세요.",
     errReauthNeeded: "보안을 위해 다시 로그인한 뒤 변경해 주세요.",
     errSignedOut: "로그아웃되었습니다. 다시 로그인한 뒤 변경해 주세요.",
+    googleInWebview: "Google로 계정을 만드셨나요? 이 앱의 브라우저에서는 Google 로그인이 되지 않아요. Safari나 Chrome에서 Stydra를 열거나, 로그인 화면의 “비밀번호를 잊으셨나요?”를 눌러 비밀번호를 추가하세요.",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

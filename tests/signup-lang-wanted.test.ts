@@ -32,6 +32,7 @@ import { sharedGetUser } from "../lib/shared-user";
 import { readProfile, saveProfile } from "../lib/profile";
 import { DEFAULT_LOCALE, STORAGE_KEY, detectLocale, isLocale, localeFromSearch, urlWithoutLangParam } from "../lib/i18n";
 import { languageForEmptyProfile, withReadersLanguage } from "../lib/i18n/account-language";
+import { resetLandingPath } from "../lib/auth-way-back";
 
 const PROVIDER = withoutComments(src("app/language-provider.tsx"));
 const AUTH = withoutComments(src("app/auth/page.tsx"));
@@ -103,6 +104,7 @@ const PICK_NAMES = [
 ];
 const FORM_NAMES = [
   "window", "withReadersLanguage", "wanted", "signupDestination", "redirect", "attributionFields", "firstTouch",
+  "resetLandingPath",
 ];
 const makeMount = lift(`() => ${MOUNT_BODY}`, MOUNT_NAMES, "provider-mount.tsx");
 const makePick = lift(PICK_FN, PICK_NAMES, "provider-pick.tsx");
@@ -216,6 +218,7 @@ function page({ search = "", stored = null, browser = "en-US", adopt = async (l)
     window, withReadersLanguage, wanted: p.wanted,
     signupDestination: () => "/onboarding", redirect: null,
     attributionFields: (touch: unknown) => touch, firstTouch: () => ({ utm_source: "ig" }),
+    resetLandingPath,
   });
   p.mount = () => (makeMount(values) as () => () => void)();
   p.pick = makePick(values) as (l: string) => void;

@@ -44,6 +44,7 @@ import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
 import { fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { withReadersLanguage } from "@/lib/i18n/account-language";
+import { googleInWebviewHint, resetLandingPath } from "@/lib/auth-way-back";
 
 /**
  * Google sign-in is hidden until the provider is actually configured.
@@ -323,6 +324,12 @@ function AuthForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"login" | "signup" | "google" | "reset" | null>(null);
   const [error, setError] = useState<FieldMsg | null>(null);
+  /**
+   * The failed sign-in that also gets the line about Google, by identity: any
+   * later `setError` is a different object, so the line can never outlive the
+   * answer it was written under. See `googleInWebviewHint`.
+   */
+  const [googleHintFor, setGoogleHintFor] = useState<FieldMsg | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   /**
    * What this browser's storage and address said when the page opened, read
@@ -532,7 +539,10 @@ function AuthForm() {
     try {
       const supabase = await loadSupabase();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
-        redirectTo: withReadersLanguage(`${window.location.origin}/reset-password`, wanted),
+        // Carrying `redirect`, so the reset ends where the student was going —
+        // the Buy they pressed signed out, the shared pack — and not on a
+        // generic dashboard. lib/auth-way-back.ts.
+        redirectTo: withReadersLanguage(`${window.location.origin}${resetLandingPath(redirect)}`, wanted),
       });
       if (resetError) throw resetError;
       setMessage(t("auth.resetSent"));
@@ -651,7 +661,12 @@ function AuthForm() {
       // English on a page that ships in nine languages — at the one gate every
       // customer passes through exactly once. See lib/auth-errors.ts.
       console.error(`[auth] ${action} failed:`, err);
-      setError(authFieldError(err));
+      const failure = authFieldError(err);
+      setError(failure);
+      // Inside Instagram the Google button is hidden, so a Google-made account
+      // is told "no such login" and "already taken" in turn, each pointing at
+      // the other. Say what the way in is.
+      if (googleInWebviewHint(err, { googleEnabled: GOOGLE_AUTH_ENABLED, inAppBrowser })) setGoogleHintFor(failure);
     } finally {
       setLoading(null);
     }
@@ -1000,6 +1015,11 @@ function AuthForm() {
         {error && (
           <p id="auth-error" role="alert" className="mt-6 rounded-lg px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
             {error.text}
+            {googleHintFor === error && (
+              <span className="mt-2 block">
+                {t("auth.googleInWebview")}
+              </span>
+            )}
           </p>
         )}
 

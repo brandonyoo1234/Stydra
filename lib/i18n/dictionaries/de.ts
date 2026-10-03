@@ -362,6 +362,7 @@ const de: Dictionary = {
     errSamePassword: "Das ist das Passwort, das du schon hast. Wähl ein anderes.",
     errReauthNeeded: "Aus Sicherheitsgründen: melde dich neu an, bevor du das änderst.",
     errSignedOut: "Du wurdest abgemeldet. Melde dich neu an, um das zu ändern.",
+    googleInWebview: "Konto mit Google erstellt? Die Google-Anmeldung funktioniert im Browser dieser App nicht – öffne Stydra in Safari oder Chrome oder tippe im Anmeldeformular auf „Passwort vergessen?“, um ein Passwort hinzuzufügen.",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

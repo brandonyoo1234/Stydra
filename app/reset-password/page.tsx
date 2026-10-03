@@ -8,7 +8,7 @@ import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
 import { useSingleFlight } from "@/lib/single-flight";
-import { loginPath } from "@/lib/auth-intent";
+import { afterResetPath, resetAskAgainHref, resetReturnsSomewhere } from "@/lib/auth-way-back";
 import { authErrorMessage, rejects } from "@/lib/auth-errors";
 import { type FieldMsg, groupFieldError } from "@/lib/field-error";
 import { MIN_PASSWORD } from "@/lib/password";
@@ -65,6 +65,15 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState<FieldMsg | null>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef<HTMLHeadingElement>(null);
+  /**
+   * The address this page was opened on, read once in the browser.
+   *
+   * /auth puts the vetted `?redirect=` on the reset link, so the done link
+   * goes where the student was going — the Buy they pressed signed out, the
+   * shared pack — instead of a generic dashboard (lib/auth-way-back.ts). Empty
+   * on the server, which never renders the panels that read it.
+   */
+  const [search] = useState(() => (typeof window === "undefined" ? "" : window.location.search));
 
   useEffect(() => {
     let cancelled = false;
@@ -194,7 +203,7 @@ export default function ResetPasswordPage() {
             {/* /auth is where the "forgot password" control lives, so this is
                 one tap from a fresh link rather than a dead end. */}
             <Link
-              href={loginPath()}
+              href={resetAskAgainHref(search)}
               className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm"
             >
               {t("reset.askAgain")}
@@ -249,10 +258,10 @@ export default function ResetPasswordPage() {
               {t("reset.done")}
             </h1>
             <Link
-              href="/dashboard"
+              href={afterResetPath(search)}
               className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm"
             >
-              {t("reset.toDashboard")}
+              {resetReturnsSomewhere(search) ? t("home.backToWhereYouWere") : t("reset.toDashboard")}
             </Link>
           </div>
         )}

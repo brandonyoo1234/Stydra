@@ -355,6 +355,7 @@ const ja: Dictionary = {
     errSamePassword: "今と同じパスワードです。別のものにしてください。",
     errReauthNeeded: "安全のため、変更する前にもう一度サインインしてください。",
     errSignedOut: "サインアウトされました。変更するにはもう一度サインインしてください。",
+    googleInWebview: "Google でアカウントを作成しましたか？このアプリ内のブラウザでは Google ログインが使えません。Safari か Chrome で Stydra を開くか、ログイン画面の「パスワードをお忘れですか？」からパスワードを追加してください。",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).

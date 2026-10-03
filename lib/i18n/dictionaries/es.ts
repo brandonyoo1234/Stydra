@@ -362,6 +362,7 @@ const es: Dictionary = {
     errSamePassword: "Esa es la contraseña que ya tienes. Elige otra.",
     errReauthNeeded: "Por seguridad, vuelve a iniciar sesión antes de cambiar esto.",
     errSignedOut: "Se cerró tu sesión. Inicia sesión de nuevo para hacer ese cambio.",
+    googleInWebview: "¿Creaste tu cuenta con Google? El inicio de sesión con Google no funciona en el navegador de esta app: abre Stydra en Safari o Chrome, o toca «¿Olvidaste tu contraseña?» en el formulario de inicio de sesión para añadir una contraseña.",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).
