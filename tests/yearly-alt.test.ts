@@ -48,6 +48,9 @@ const HOSTS = [
   { rel: "components/UpgradePrompt.tsx", surface: "quota_prompt", primary: 't("common.upgradeProFirst"' },
   { rel: "components/LastFreePack.tsx", surface: "last_free_pack", primary: 't("nudge.ctaFirst"' },
   { rel: "components/UpgradeNudge.tsx", surface: "nudge", primary: 't("nudge.ctaFirst"' },
+  // w40: the offer under a free pack just saved on /upload — the most frequent
+  // in-app paid surface, and the last of them with the month alone.
+  { rel: "app/upload/page.tsx", surface: "upload_offer", primary: 't("common.upgradeProFirst"' },
 ] as const;
 
 type Dict = Record<string, Record<string, unknown>>;
@@ -118,7 +121,8 @@ test("each in-app offer draws the year under its buy button, labelled as itself"
     const { at, open } = yearlyTag(code, rel);
     assert.match(open, /\bsurface=\{SURFACE\}/, `${rel}: the year is not labelled with this surface: ${open}`);
     assert.match(open, /\buserId=\{userId\}/, `${rel}: the year does not carry the buyer: ${open}`);
-    assert.match(open, /\bemail=\{email\}/, `${rel}: the year does not carry the buyer's email: ${open}`);
+    // /upload holds the address as `userEmail`, the same value under its own name.
+    assert.match(open, /\bemail=\{(?:email|userEmail)\}/, `${rel}: the year does not carry the buyer's email: ${open}`);
     assert.match(open, /\/>$/, `${rel}: YearlyAlt wraps something, so its host changes shape: ${open}`);
 
     const buy = code.indexOf(primary);
@@ -177,6 +181,7 @@ const ABOVE: Record<string, { tag: string; marker: string }[]> = {
     { tag: "CheckoutLink", marker: 't("nudge.ctaFirst"' },
     { tag: "button", marker: 't("nudge.later")' },
   ],
+  "app/upload/page.tsx": [{ tag: "CheckoutLink", marker: 't("common.upgradeProFirst"' }],
 };
 
 test("the year answers a 44px thumb and takes no part of the button above it", () => {

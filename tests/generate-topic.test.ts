@@ -728,5 +728,10 @@ test("a topic run's first line is choosing what to cover, not reading material t
     /builtFromTopic\.current = fromTopic;\s*setRunIsTopic\(fromTopic\);/,
     "the line follows the box, not the run"
   );
-  assert.equal((UPLOAD.match(/setRunIsTopic\(/g) ?? []).length, 1, "something else decides which line a run opens on");
+  // The one other writer is a pack put back after a reload, which is never
+  // streaming, and sets it beside the same ref from the pack it restores — so
+  // the saved-pack offer (lib/upload-offer-truth.ts, w40) reads that pack's
+  // answer and not the last run's.
+  assert.match(UPLOAD, /builtFromTopic\.current = pack\.fromTopic;\s*setRunIsTopic\(pack\.fromTopic\);/, "a restored pack sets it from something else");
+  assert.equal((UPLOAD.match(/setRunIsTopic\(/g) ?? []).length, 2, "something else decides which line a run opens on");
 });

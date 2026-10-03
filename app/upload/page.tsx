@@ -74,6 +74,9 @@ import { saveSourceText } from "@/lib/pack-source";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
+import { YearlyAlt } from "@/components/YearlyAlt";
+import { claimsCutCards } from "@/lib/upload-offer-truth";
+import { isStudyable } from "@/lib/review-queue";
 import { StartStudyingBar } from "@/components/StartStudyingBar";
 import { HOLD_ATTR, HOLD_CARD, HOLD_ROW } from "@/lib/hold-place";
 import { useHoldPlace } from "@/lib/use-hold-place";
@@ -914,6 +917,12 @@ function UploadForm() {
    * denominator as an offer nobody was made.
    */
   const firstFreePack = offersUpgrade && firstEverPack;
+  /**
+   * Whether the offer may say this deck was cut short — see
+   * lib/upload-offer-truth.ts. `runIsTopic` and not `builtFromTopic`: the same
+   * fact, readable while the screen renders.
+   */
+  const claimsCut = claimsCutCards({ studyable: flashcards.filter(isStudyable).length, fromTopic: runIsTopic });
   // Only where a price is actually drawn. The event's whole contract is that it
   // counts screens that showed one, and the first pack now shows none — left
   // as it was, it would report an offer to twenty-five students who were never
@@ -1144,6 +1153,7 @@ function UploadForm() {
         const arriving = savedPackOnArrival(pack, row);
         const shownTitle = arriving.title || tRef.current("upload.untitledPack");
         builtFromTopic.current = pack.fromTopic;
+        setRunIsTopic(pack.fromTopic);
         setTitle(shownTitle);
         setStudyGuide(arriving.steps);
         setKeyConcepts(arriving.concepts);
@@ -2908,9 +2918,9 @@ function UploadForm() {
                 {offersUpgrade && !firstFreePack && (
                   <div className="mb-5 max-w-[var(--measure)]">
                   <p className="text-sm" style={{ color: S.prose }}>
-                    {/* Every free pack that isn't the reverse-trial one gets
-                        the same sentence, because that is the only one this
-                        screen can say and still be telling the truth.
+                    {/* No sentence here about the account's first pack,
+                        because there is none this branch can say and still be
+                        telling the truth.
                         "That was your first pack, built at full Pro size" used
                         to live here, keyed off `usage.used === 2`. It read as
                         a fact about the account and it is not one: `usage` is
@@ -2927,7 +2937,12 @@ function UploadForm() {
                         route's `X-First-Pack` header — but this branch is the
                         one it is false on, so there is still nothing true to
                         say here about a first pack. */}
-                    {t("upload.proWouldMake", { count: PLAN_CARDS.pro })}{" "}
+                    {/* Only about a deck the generator stopped at the free
+                        ceiling, built from notes (lib/upload-offer-truth.ts).
+                        Six cards from thin notes were not cut, and a topic has
+                        no notes: under those, the line that is true of every
+                        free account. */}
+                    {claimsCut ? t("upload.proWouldMake", { count: PLAN_CARDS.pro }) : t("home.planBannerSub")}{" "}
                     <CheckoutLink plan="pro" userId={userId} email={userEmail} surface={SURFACE}
                       className="relative tap underline underline-offset-4"
                       style={{ color: S.primary }}>
@@ -2947,6 +2962,14 @@ function UploadForm() {
                       exactly two screens since signing up. Nothing new is
                       promised: every sentence in the block is one the pricing
                       page already makes, from the same keys. */}
+                  {/* The year, under the month — the line every other in-app
+                      offer draws (components/YearlyAlt.tsx). `mt-5` because
+                      the monthly link's `.tap` reaches 6px down out of the
+                      sentence and this one reaches 8px up; the capture-phase
+                      `stashAtCheckout` above keeps the draft for its href as
+                      it does for the month's. */}
+                  <YearlyAlt surface={SURFACE} userId={userId} email={userEmail}
+                    className="mt-5 relative tap tap-tall-under block w-fit text-sm underline underline-offset-4" />
                   <CheckoutTrust className="mt-2" plan="pro" />
                   </div>
                 )}
