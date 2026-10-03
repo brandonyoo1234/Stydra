@@ -25,7 +25,8 @@ import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, flipCard, onSecondLook, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
+import { START, armsBackGuard, flipCard, onSecondLook, rateCard, retired, reviewExit, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
+import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 import { Icon, type IconName } from "@/components/Icon";
 
@@ -230,6 +231,25 @@ export function ReviewSession({
   );
 
   /**
+   * A summary on the way out, before the last card.
+   *
+   * This screen's only summary used to be the one after the last card, and
+   * that panel is where the return day, the calendar link and the app's one
+   * notification ask live. A student who stopped part-way left by the phone's
+   * Back or the page's link and saw none of them — the most common way to
+   * stop, on the screen where most ratings happen. Now the first Exit, or the
+   * first Back, pauses on that same panel; the next one leaves. The pack
+   * overlay's rule, through `reviewExit`.
+   */
+  const [paused, setPaused] = useState(false);
+  const pausedOnce = useRef(false);
+  const summaryOnce = useRef(false);
+  // The history entry that makes the platform Back an Exit; see
+  // lib/session-back-guard.ts. Pushed by the first rating's own click or key
+  // press, in `rate` below.
+  const backGuard = useBackGuard();
+
+  /**
    * On to the next new cards, once this session's ratings have landed.
    *
    * The page rebuilds its queue from `card_progress` read fresh, and a card
@@ -273,7 +293,10 @@ export function ReviewSession({
   const [iosHint] = useState(offersIosHomeScreen);
 
   const total = cards.length;
-  const { current, flipped, finished } = session;
+  const { current, flipped, finished: ended } = session;
+  // What the rest of this component means by finished: the summary is on
+  // screen and the card is not — the session's end, or a pause before it.
+  const finished = ended || paused;
   const card = cards[current];
   // The card on screen is still to do — see `sessionProgress`.
   const { left, percent } = sessionProgress(session, total);
@@ -298,12 +321,20 @@ export function ReviewSession({
       // step straight over the one after it.
       if (!next || ratedAt.current === step) return;
       ratedAt.current = step;
+      // The first rating is where Back starts meaning Exit. Inside the press,
+      // never from an effect: Chrome's Back skips an entry pushed by a page
+      // nobody touched (lib/session-back-guard.ts).
+      if (armsBackGuard(session)) backGuard.arm();
 
       // The card moves now; the write follows it. Awaiting the write here is
       // what used to hold a rated card on screen for the length of a slow
       // round trip, with its answer still showing and its buttons still live.
       setSession(next);
       if (next.finished) setConfetti(true);
+      // The finished panel is the summary itself, so the guard has nothing
+      // left to stop: stepped off in this same press, so the next Back leaves
+      // the screen instead of landing on it again.
+      if (next.finished) backGuard.release();
 
       // A second look moves the card and nothing else. Its first rating, a
       // moment ago, already wrote the schedule, the day and the count; under
@@ -381,8 +412,37 @@ export function ReviewSession({
         }
       }, failed);
     },
-    [userId, card, session, current, step, secondLook, total, raise, examDates]
+    [userId, card, session, current, step, secondLook, total, raise, examDates, backGuard]
   );
+
+  /**
+   * Exit and the platform Back, which decide alike and differ only in how
+   * they leave. The button is a link to the dashboard and leaves by `leave`,
+   * waiting on the ratings still in flight. Back has already stepped off the
+   * guard by the time this hears of it, so leaving is one more step back, to
+   * wherever the student came from — after the same capped wait.
+   */
+  const decideExit = useCallback(() => {
+    const decision = reviewExit(session, {
+      paused, pausedOnce: pausedOnce.current, summaryShown: summaryOnce.current,
+    });
+    if (decision === "pause") pausedOnce.current = true;
+    else if (decision === "summary") summaryOnce.current = true;
+    if (decision !== "leave") setPaused(true);
+    return decision;
+  }, [session, paused]);
+  const onExitClick = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (decideExit() === "leave") { leave(e); return; }
+      e.preventDefault();
+    },
+    [decideExit, leave],
+  );
+  const onBack = useCallback(() => {
+    if (decideExit() !== "leave") return;
+    void settleWithin(saves.current, EXIT_WAIT_MS).then(() => window.history.back());
+  }, [decideExit]);
+  useBackGuardPop(backGuard, onBack);
 
   // Showing the answer swaps Show answer for the three ratings. The row is
   // sticky on a phone, so this is the fallback: with the row scrolled out
@@ -525,22 +585,28 @@ export function ReviewSession({
 
   // Outside the branch below: tests/review-complete-return.test.ts reads any
   // ternary inside it as a condition in front of the return strip.
-  const completionTitle =
-    typeof completionTitleFor === "function" ? completionTitleFor(session) : completionTitleFor;
+  // A pause before the pass is over; with every first-pass card rated it is
+  // the finished pass's own summary, second looks still to come.
+  const pausedEarly = paused && !ended && !session.lap;
+  const completionTitle = pausedEarly
+    ? t("pack.sessionPaused")
+    : typeof completionTitleFor === "function" ? completionTitleFor(session) : completionTitleFor;
 
   if (finished) {
     return (
       <>
         <Confetti fire={confetti} onDone={() => setConfetti(false)} />
         <div className="panel mt-12 p-8 text-center sm:p-10" style={{ borderColor: TINT_BORDER }}>
-          <Icon name={completionIcon} aria-hidden size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
+          <Icon name={pausedEarly ? "clock" : completionIcon} aria-hidden size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
           <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{completionTitle}</h1>
           <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
             {/* `retired` — every rating but Forgot — not `session.easy`. The
                 middle button reads "Got it", so eight of those read "You
                 reviewed 8 cards and locked in 0". The tile below is the
                 "mastered" count and stays on Easy. */}
-            {completionSubtitle
+            {pausedEarly
+              ? t("pack.ratedSoFar", { done: session.rated, total })
+              : completionSubtitle
               ? completionSubtitle(session)
               : t("review.completeSub", { rated: session.rated, easy: retired(session) })}
           </p>
@@ -584,11 +650,28 @@ export function ReviewSession({
               so a long label stays on one line. Everything about coming back
               another day stays below. Never over a queue that is knowingly
               short; `moreToOffer` says why. */}
-          {moreCount > 0 && (
-            <button type="button" data-keep-going onClick={keepGoing} aria-busy={leaving || undefined}
-              className="btn-ghost mt-6 inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm sm:w-auto">
-              {t("review.keepGoing", { count: moreCount })}
+          {/* Back to the card the pause was taken on, where the more-cards
+              offer sits on a finished session — the same reach on a phone.
+              Nothing to push or take down: a pause by Exit left the guard
+              standing and a pause by Back already spent it, so the next Back
+              leaves either way — the pack overlay's rule. */}
+          {paused && !ended && (
+            <button type="button" data-resume onClick={() => setPaused(false)}
+              className="btn-glow mt-6 inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm sm:w-auto">
+              {t("pack.keepStudying")}
             </button>
+          )}
+          {/* Not on a pause: there are still cards in this queue to come back
+              to, and the button above is the way to them. */}
+          {!paused && (
+            <>
+              {moreCount > 0 && (
+                <button type="button" data-keep-going onClick={keepGoing} aria-busy={leaving || undefined}
+                  className="btn-ghost mt-6 inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm sm:w-auto">
+                  {t("review.keepGoing", { count: moreCount })}
+                </button>
+              )}
+            </>
           )}
           <div className="mx-auto mt-6 grid max-w-xs grid-cols-2" style={{ borderTop: LINE, borderBottom: LINE }}>
             <div className="py-3">
@@ -700,7 +783,18 @@ export function ReviewSession({
               )}
             </p>
           </div>
-          <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{counter.at} / {counter.of}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Once something is rated: before that there is nothing for a
+                pause to say, and the page's own link already leaves. A link,
+                so a new tab still works; the first press stops on the pause. */}
+            {session.rated > 0 && (
+              <a href="/dashboard" data-exit onClick={onExitClick} aria-busy={leaving || undefined}
+                className="btn-ghost inline-flex min-h-11 items-center whitespace-nowrap px-3 text-sm">
+                {t("pack.exit")}
+              </a>
+            )}
+            <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{counter.at} / {counter.of}</span>
+          </div>
         </div>
         <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
           <div className="h-1.5 rounded-full"

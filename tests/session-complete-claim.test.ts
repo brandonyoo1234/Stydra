@@ -138,8 +138,12 @@ test("nothing on the summary offers to fetch the queue again", () => {
     "Keep going is no longer withheld over a queue that is knowingly short");
   const gated = /\{moreCount > 0 && \(\s*<button type="button" data-keep-going onClick=\{keepGoing\}/;
   assert.match(FINISHED, gated, "Keep going is drawn without its count deciding");
+  //
+  // And, since w42, the paused panel's Keep studying, which only puts the card
+  // the pause was taken on back on screen — the same queue, no read.
   const summary = FINISHED
     .replace('<a href="/dashboard" onClick={leave}', '<a href="/dashboard"')
+    .replace("data-resume onClick={() => setPaused(false)}", "data-resume")
     .replace(gated, "");
   for (const control of ["onRetry", "onClick", "LoadFailed"]) {
     assert.ok(!summary.includes(control), `the summary draws a ${control} over the panel it is qualifying`);

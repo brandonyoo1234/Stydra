@@ -371,21 +371,25 @@ test("the one label that does offer it is drawn inside the session it resumes", 
 
     const printed = TREE.filter(([, body]) =>
       new RegExp(`t\\("${key.replace(/\./g, "\\.")}"[,)]`).test(withoutComments(body)));
-    assert.deepEqual(printed.map(([path]) => path), ["app/pack/[id]/page.tsx"],
-      `${key} is printed from ${printed.length} files; the exemption covers the session overlay only`);
+    // The pack's overlays and, since w42, the daily review's own pause
+    // (/review and /weak-spots) — each a paused panel inside a mounted session.
+    assert.deepEqual(printed.map(([path]) => path), ["app/pack/[id]/page.tsx", "components/ReviewSession.tsx"],
+      `${key} is printed from ${printed.length} files; the exemption covers the two sessions' pauses only`);
 
-    // Every occurrence sits in the handler that returns to the card. The
-    // overlay is still mounted at that point — `pausedOnce` is what makes the
-    // paused panel a once-per-session interposition rather than a screen.
-    const body = withoutComments(printed[0][1]);
-    assert.match(body, /pausedOnce/,
-      `${printed[0][0]} prints ${key} without the paused-session guard the exemption rests on`);
-    const uses = [...body.matchAll(new RegExp(`t\\("${key.replace(/\./g, "\\.")}"[,)]`, "g"))];
-    assert.ok(uses.length > 0, `${key}: the scan found no printed use to check`);
-    for (const use of uses) {
-      const before = body.slice(Math.max(0, use.index - 220), use.index);
-      assert.match(before, /setPaused\(false\)/,
-        `${key} is printed somewhere that does not go back to the card it claims to resume`);
+    for (const [path, source] of printed) {
+      // Every occurrence sits in the handler that returns to the card. The
+      // session is still mounted at that point — `pausedOnce` is what makes the
+      // paused panel a once-per-session interposition rather than a screen.
+      const body = withoutComments(source);
+      assert.match(body, /pausedOnce/,
+        `${path} prints ${key} without the paused-session guard the exemption rests on`);
+      const uses = [...body.matchAll(new RegExp(`t\\("${key.replace(/\./g, "\\.")}"[,)]`, "g"))];
+      assert.ok(uses.length > 0, `${key}: the scan found no printed use to check`);
+      for (const use of uses) {
+        const before = body.slice(Math.max(0, use.index - 220), use.index);
+        assert.match(before, /setPaused\(false\)/,
+          `${key} is printed somewhere that does not go back to the card it claims to resume`);
+      }
     }
   }
 });

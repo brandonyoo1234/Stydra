@@ -28,6 +28,7 @@
  */
 
 import type { Ease } from "@/lib/spaced-repetition";
+import { exitDecision, type ExitDecision } from "@/lib/study-deck";
 
 export type SessionState = {
   /** Index into the queue of the card on screen. */
@@ -208,4 +209,47 @@ export function sessionProgress(s: SessionState, total: number): {
   // for each Hard so far.
   const steps = total + s.again.length;
   return { done, left, percent: steps > 0 ? ((steps - left) / steps) * 100 : 0 };
+}
+
+/**
+ * What Exit — or the phone's Back — does to a daily review or a /weak-spots
+ * session.
+ *
+ * Those two screens had no Exit at all, and their only summary was the one at
+ * the end. A student who stopped after six cards left by the platform Back or
+ * the page's own link, and never saw what the finished panel exists to say:
+ * the day the cards come back, a calendar link for it, and the app's one
+ * notification ask. The ratings were saved; the reasons to return were not
+ * shown. The pack overlay had already learnt to stop on a paused summary at the
+ * first Exit (lib/study-deck.ts, `exitDecision`), and this is the same rule fed
+ * from this session's state, so the two can't drift apart:
+ *
+ * - nothing rated leaves at once — there is nothing to summarise;
+ * - the first press pauses on the summary, with a way back to the card;
+ * - every first-pass card rated (second looks still owed) is the summary of a
+ *   finished pass rather than a pause, owed once on its own;
+ * - a panel on screen, a finished session, or a pause already shown: leave.
+ */
+export function reviewExit(
+  s: SessionState,
+  shown: { paused: boolean; pausedOnce: boolean; summaryShown: boolean },
+): ExitDecision {
+  return exitDecision({
+    allDone: s.finished,
+    passDone: s.lap,
+    paused: shown.paused,
+    done: s.rated,
+    pausedOnce: shown.pausedOnce,
+    summaryShown: shown.summaryShown,
+  });
+}
+
+/**
+ * Does this rating push the Back guard (lib/session-back-guard.ts)? The first
+ * one of the session, and only that one: before it there is nothing for a
+ * pause to say, so Back may leave as it always did. Read off the state the
+ * rating was made in, not the one it produced.
+ */
+export function armsBackGuard(before: SessionState): boolean {
+  return before.rated === 0 && !before.lap && !before.finished;
 }
