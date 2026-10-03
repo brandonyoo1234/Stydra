@@ -1511,8 +1511,8 @@ const es: Dictionary = {
     topicPlaceholder: "p. ej. Biología: respiración celular",
     topicCaveat: "Este pack sale de conocimientos generales, no de tu clase, así que compáralo con lo que se vio en clase. Un pack hecho con tu propio material de clase se ajustará mejor a ella.",
     topicBack: "Al final sí tengo algo que pegar",
-    dropFile: "Arrastra aquí un PDF, diapositivas o fotos",
-    browseHint: "PDF, PowerPoint, Word o fotos de tus apuntes — la letra a mano funciona",
+    dropFile: "Arrastra aquí un PDF, diapositivas, fotos o un archivo de texto",
+    browseHint: "PDF, PowerPoint, Word, .txt/.md o fotos de tus apuntes — vale a mano",
     selectedPhotos: { one: "{count} foto seleccionada", other: "{count} fotos seleccionadas" },
     // upload-save-once
     alreadyRead: "Ya está en tus apuntes",
@@ -1522,7 +1522,7 @@ const es: Dictionary = {
     ignoredKind: "No se leerá: {names}. Esta pantalla admite un PDF, .pptx, .docx o una foto.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Se leerán las primeras {n} fotos. Aún sin leer: {names}. Súbelas después: su texto se añadirá debajo de este.",
-    unsupported: "Archivo no compatible. Sube un PDF, .pptx, .docx o una foto ({formats}).",
+    unsupported: "Archivo no compatible. Sube un PDF, .pptx, .docx, .txt, .md o una foto ({formats}).",
     failed: "No pudimos leer ese archivo.",
     tooBig: "Ese archivo ocupa {size} y el límite de subida es {limit}. Divídelo en archivos más pequeños —un capítulo o una clase en cada uno— y además obtendrás mejores tarjetas.",
     photosTooBig: "Esas fotos suman {size} y el límite de subida es {limit}. Envía menos de una vez.",

@@ -323,6 +323,7 @@ const LATIN_OK: Record<string, string> = {
   // ── File types and units. Latin in every language. ──
   doc: "*", docx: "*", GIF: "*", JPG: "*", MB: "*", PDF: "*", PNG: "*",
   ppt: "*", pptx: "*", txt: "*", WebP: "*",
+  md: "*", // uploads.browseHint / unsupported — .md notes go into the box (w40)
   CSV: "*", // landing.faq.a2 — the export downloads as a .csv (app/pack/[id])
   URL: "hi ja si", // zh writes 网址
 

@@ -1603,8 +1603,8 @@ const ko: Dictionary = {
     topicPlaceholder: "예: 수능 생명과학 세포 호흡",
     topicCaveat: "이 팩은 수업 내용이 아니라 일반 지식으로 만들어지므로, 수업에서 다룬 내용과 맞는지 확인하세요. 내 수업 자료로 만든 팩이 수업에 더 잘 맞습니다.",
     topicBack: "붙여 넣을 게 있어요",
-    dropFile: "PDF나 슬라이드, 사진을 여기에 놓으세요",
-    browseHint: "PDF, PowerPoint, Word, 또는 필기 사진 — 손글씨도 됩니다",
+    dropFile: "PDF, 슬라이드, 사진, 텍스트 파일을 놓으세요",
+    browseHint: "PDF, PowerPoint, Word, .txt/.md, 또는 필기 사진 — 손글씨도 됩니다",
     selectedPhotos: { other: "사진 {count}장 선택됨" },
     // upload-save-once
     alreadyRead: "이미 필기에 들어 있어요",
@@ -1614,7 +1614,7 @@ const ko: Dictionary = {
     ignoredKind: "읽지 않음: {names}. 이 화면은 PDF, .pptx, .docx 또는 사진을 받습니다.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "처음 {n}장의 사진을 읽습니다. 아직 읽지 않음: {names}. 이어서 추가하면 그 텍스트가 이 아래에 붙습니다.",
-    unsupported: "지원하지 않는 파일입니다. PDF, .pptx, .docx 또는 사진({formats})을 올려 주세요.",
+    unsupported: "지원하지 않는 파일입니다. PDF, .pptx, .docx, .txt, .md 또는 사진({formats})을 올려 주세요.",
     failed: "그 파일을 읽지 못했습니다.",
     tooBig: "그 파일은 {size}이고 업로드 한도는 {limit}입니다. 장이나 강의 단위로 나눠 올리면 카드도 더 좋아집니다.",
     photosTooBig: "그 사진들은 합쳐서 {size}이고 업로드 한도는 {limit}입니다. 한 번에 더 적게 보내 주세요.",

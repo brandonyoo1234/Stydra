@@ -1458,8 +1458,8 @@ const zh: Dictionary = {
     topicPlaceholder: "例如：高中生物 细胞呼吸",
     topicCaveat: "这个学习包来自通用知识，并非出自你的课堂，请对照课上实际讲过的内容核对。用你自己的课程材料生成的学习包会更贴合你的课程。",
     topicBack: "其实我有内容可以粘贴",
-    dropFile: "把 PDF、幻灯片或照片拖到这里",
-    browseHint: "PDF、PowerPoint、Word，或你笔记的照片——手写也能识别",
+    dropFile: "把 PDF、幻灯片、照片或文本文件拖到这里",
+    browseHint: "PDF、PowerPoint、Word、.txt/.md，或你笔记的照片——手写也能识别",
     selectedPhotos: { other: "已选择 {count} 张照片" },
     // upload-save-once
     alreadyRead: "已在你的笔记中",
@@ -1469,7 +1469,7 @@ const zh: Dictionary = {
     ignoredKind: "未读取：{names}。此页面接受 PDF、.pptx、.docx 或照片。",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "将读取前 {n} 张照片。尚未读取：{names}。接着再添加它们——文字会接在这批下面。",
-    unsupported: "不支持这个文件。请上传 PDF、.pptx、.docx 或照片（{formats}）。",
+    unsupported: "不支持这个文件。请上传 PDF、.pptx、.docx、.txt、.md 或照片（{formats}）。",
     failed: "读不了这个文件。",
     tooBig: "该文件为 {size}，上传上限是 {limit}。请拆成更小的文件——每份一章或一节课——生成的卡片也会更好。",
     photosTooBig: "这些照片共 {size}，上传上限是 {limit}。请一次少传几张。",

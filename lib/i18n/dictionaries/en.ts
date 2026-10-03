@@ -1990,8 +1990,8 @@ const en = {
     // Back to the notes box, which kept whatever was typed in it. Named by
     // what the box takes, a paste, for the reason above.
     topicBack: "I have something to paste after all",
-    dropFile: "Drop a PDF, slides or photos here",
-    browseHint: "PDF, PowerPoint, Word, or photos of your notes — handwriting works",
+    dropFile: "Drop a PDF, slides, photos or a text file here",
+    browseHint: "PDF, PowerPoint, Word, .txt/.md, or photos of your notes — handwriting works",
     selectedPhotos: { one: "{count} photo selected", other: "{count} photos selected" },
     // upload-save-once: the button under a selection whose text is already in
     // the notes box. Pressing "Get the text" again used to read the same files
@@ -2003,7 +2003,7 @@ const en = {
     ignoredKind: "Not read: {names}. This screen takes a PDF, .pptx, .docx or a photo.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Reading the first {n} photos. Not read yet: {names}. Add those next — their text goes under this batch.",
-    unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, or a photo ({formats}).",
+    unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, .txt, .md, or a photo ({formats}).",
     failed: "Couldn’t read that file.",
     tooBig: "That file is {size} and uploads are capped at {limit}. Split it into smaller files — a chapter or a lecture each — and you’ll get better cards anyway.",
     photosTooBig: "Those photos come to {size} and uploads are capped at {limit}. Send fewer at a time.",

@@ -1513,8 +1513,8 @@ const de: Dictionary = {
     topicPlaceholder: "z. B. Biologie: Zellatmung",
     topicCaveat: "Dieses Paket beruht auf Allgemeinwissen, nicht auf deinem Unterricht — gleiche es also mit dem ab, was im Unterricht dran war. Ein Paket aus deinem eigenen Kursmaterial passt besser zu deinem Kurs.",
     topicBack: "Ich habe doch etwas zum Einfügen",
-    dropFile: "PDF, Folien oder Fotos hier ablegen",
-    browseHint: "PDF, PowerPoint, Word oder Fotos deiner Notizen — Handschrift funktioniert",
+    dropFile: "PDF, Folien, Fotos oder Textdatei hier ablegen",
+    browseHint: "PDF, PowerPoint, Word, .txt/.md oder Fotos deiner Notizen — auch Handschrift",
     selectedPhotos: { one: "{count} Foto ausgewählt", other: "{count} Fotos ausgewählt" },
     // upload-save-once
     alreadyRead: "Schon in deinen Notizen",
@@ -1524,7 +1524,7 @@ const de: Dictionary = {
     ignoredKind: "Nicht gelesen: {names}. Dieser Bildschirm nimmt ein PDF, .pptx, .docx oder ein Foto.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Die ersten {n} Fotos werden gelesen. Noch nicht gelesen: {names}. Füge sie als Nächstes hinzu — ihr Text kommt unter diesen.",
-    unsupported: "Nicht unterstützte Datei. Lade ein PDF, .pptx, .docx oder ein Foto ({formats}) hoch.",
+    unsupported: "Nicht unterstützte Datei. Lade ein PDF, .pptx, .docx, .txt, .md oder ein Foto ({formats}) hoch.",
     failed: "Diese Datei konnte nicht gelesen werden.",
     tooBig: "Diese Datei ist {size} groß, Uploads sind auf {limit} begrenzt. Teile sie in kleinere Dateien auf — je ein Kapitel oder eine Vorlesung — dann werden die Karten auch besser.",
     photosTooBig: "Diese Fotos ergeben zusammen {size}, Uploads sind auf {limit} begrenzt. Schick weniger auf einmal.",

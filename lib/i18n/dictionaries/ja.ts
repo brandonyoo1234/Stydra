@@ -1460,8 +1460,8 @@ const ja: Dictionary = {
     topicPlaceholder: "例：高校生物 細胞呼吸",
     topicCaveat: "このパックは授業の内容ではなく一般的な知識から作られます。授業で扱った内容と照らし合わせて確認してください。自分の教材から作ったパックのほうが授業に合います。",
     topicBack: "やっぱり貼り付けるものがある",
-    dropFile: "PDF・スライド・写真をここにドロップ",
-    browseHint: "PDF、PowerPoint、Word、またはノートの写真——手書きでも大丈夫です",
+    dropFile: "PDF・スライド・写真・テキストをここにドロップ",
+    browseHint: "PDF、PowerPoint、Word、.txt/.md、ノートの写真——手書きでも大丈夫",
     selectedPhotos: { other: "写真を {count} 枚選択中" },
     // upload-save-once
     alreadyRead: "ノートに取り込み済みです",
@@ -1471,7 +1471,7 @@ const ja: Dictionary = {
     ignoredKind: "未読み込み：{names}。この画面が扱えるのは PDF、.pptx、.docx、写真です。",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "最初の{n}枚の写真を読み込みます。まだ読み込んでいない写真：{names}。続けて追加すると、その文字はこの下に足されます。",
-    unsupported: "対応していないファイルです。PDF、.pptx、.docx、または写真（{formats}）をアップロードしてください。",
+    unsupported: "対応していないファイルです。PDF、.pptx、.docx、.txt、.md、または写真（{formats}）をアップロードしてください。",
     failed: "そのファイルを読み取れませんでした。",
     tooBig: "そのファイルは {size} で、アップロードの上限は {limit} です。章や講義ごとに小さく分けると、カードの出来もよくなります。",
     photosTooBig: "写真の合計が {size} で、アップロードの上限は {limit} です。一度に送る枚数を減らしてください。",

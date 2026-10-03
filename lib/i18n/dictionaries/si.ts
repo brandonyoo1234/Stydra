@@ -1516,8 +1516,8 @@ const si: Dictionary = {
     topicPlaceholder: "උදා: ජීව විද්‍යාව සෛලීය ශ්වසනය",
     topicCaveat: "මෙම පැකේජය සාදන්නේ සාමාන්‍ය දැනුමෙන් මිස ඔබේ පන්තියෙන් නොවේ, එබැවින් පන්තියේ ඉගැන්වූ දේ සමඟ එය සසඳා බලන්න. ඔබේම පාඩම් වලින් සාදන පැකේජයක් ඔබේ පන්තියට වඩා හොඳින් ගැලපේ.",
     topicBack: "මට අලවන්න දෙයක් තියෙනවා",
-    dropFile: "PDF, ස්ලයිඩ හෝ ඡායාරූප මෙතැනට දමන්න",
-    browseHint: "PDF, PowerPoint, Word, හෝ ඔබේ සටහන්වල ඡායාරූප — අත් අකුරු ද ක්‍රියා කරයි",
+    dropFile: "PDF, ස්ලයිඩ, ඡායාරූප, පෙළ ගොනු මෙතැනට දමන්න",
+    browseHint: "PDF, PowerPoint, Word, .txt/.md, හෝ සටහන්වල ඡායාරූප — අත් අකුරු ද ක්‍රියා කරයි",
     selectedPhotos: { one: "ඡායාරූප {count}ක් තෝරා ගත්තා", other: "ඡායාරූප {count}ක් තෝරා ගත්තා" },
     // upload-save-once
     alreadyRead: "දැනටමත් ඔබේ සටහන්වල ඇත",
@@ -1527,7 +1527,7 @@ const si: Dictionary = {
     ignoredKind: "නොකියවූ: {names}. මෙම තිරය PDF, .pptx, .docx හෝ ඡායාරූපයක් භාර ගනී.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "පළමු ඡායාරූප {n} කියවනු ලැබේ. තවම නොකියවූ: {names}. ඒවා ඊළඟට එකතු කරන්න — ඒවායේ පෙළ මෙයට පහළින් එකතු වේ.",
-    unsupported: "සහාය නොදක්වන ගොනුවක්. PDF, .pptx, .docx, හෝ ඡායාරූපයක් ({formats}) උඩුගත කරන්න.",
+    unsupported: "සහාය නොදක්වන ගොනුවක්. PDF, .pptx, .docx, .txt, .md, හෝ ඡායාරූපයක් ({formats}) උඩුගත කරන්න.",
     failed: "එම ගොනුව කියවිය නොහැකි විය.",
     tooBig: "එම ගොනුව {size} ක් වන අතර උඩුගත කිරීමේ සීමාව {limit} කි. පරිච්ඡේදයක් හෝ දේශනයක් බැගින් කුඩා ගොනු වලට බෙදන්න — කාඩ්පත් ද වඩා හොඳ වේවි.",
     photosTooBig: "එම ඡායාරූප එකතුව {size} කි; උඩුගත කිරීමේ සීමාව {limit} කි. එක වර අඩුවෙන් එවන්න.",

@@ -1514,8 +1514,8 @@ const fr: Dictionary = {
     topicPlaceholder: "ex. Respiration cellulaire (SVT)",
     topicCaveat: "Ce pack s’appuie sur des connaissances générales, pas sur votre cours : vérifiez-le par rapport à ce qui a été vu en classe. Un pack tiré de vos propres supports de cours y collera mieux.",
     topicBack: "J’ai de quoi coller, finalement",
-    dropFile: "Déposez ici un PDF, des diapositives ou des photos",
-    browseHint: "PDF, PowerPoint, Word ou photos de vos notes — l’écriture manuscrite fonctionne",
+    dropFile: "Déposez ici un PDF, des diapositives, des photos ou un fichier texte",
+    browseHint: "PDF, PowerPoint, Word, .txt/.md ou photos de vos notes — l’écriture manuscrite fonctionne",
     selectedPhotos: { one: "{count} photo sélectionnée", other: "{count} photos sélectionnées" },
     // upload-save-once
     alreadyRead: "Déjà dans vos notes",
@@ -1525,7 +1525,7 @@ const fr: Dictionary = {
     ignoredKind: "Non lu : {names}. Cet écran accepte un PDF, .pptx, .docx ou une photo.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Les {n} premières photos seront lues. Pas encore lues : {names}. Ajoutez-les ensuite — leur texte viendra à la suite.",
-    unsupported: "Fichier non pris en charge. Importez un PDF, .pptx, .docx ou une photo ({formats}).",
+    unsupported: "Fichier non pris en charge. Importez un PDF, .pptx, .docx, .txt, .md ou une photo ({formats}).",
     failed: "Impossible de lire ce fichier.",
     tooBig: "Ce fichier fait {size} et les envois sont limités à {limit}. Découpez-le en fichiers plus petits — un chapitre ou un cours chacun — vous aurez de meilleures cartes en prime.",
     photosTooBig: "Ces photos totalisent {size} et les envois sont limités à {limit}. Envoies-en moins à la fois.",

@@ -1504,8 +1504,8 @@ const hi: Dictionary = {
     topicPlaceholder: "जैसे: जीवविज्ञान कोशिकीय श्वसन",
     topicCaveat: "यह पैक सामान्य ज्ञान से बना है, आपकी क्लास से नहीं, इसलिए इसे क्लास में पढ़ाई गई बातों से मिलाकर देखें। आपकी क्लास के अपने मटीरियल से बना पैक उससे बेहतर मेल खाएगा।",
     topicBack: "मेरे पास पेस्ट करने के लिए कुछ है",
-    dropFile: "PDF, स्लाइड या फ़ोटो यहाँ छोड़ें",
-    browseHint: "PDF, PowerPoint, Word या अपने नोट्स की फ़ोटो — हाथ की लिखावट भी चलती है",
+    dropFile: "PDF, स्लाइड, फ़ोटो या टेक्स्ट फ़ाइल यहाँ छोड़ें",
+    browseHint: "PDF, PowerPoint, Word, .txt/.md या अपने नोट्स की फ़ोटो — हाथ की लिखावट भी चलती है",
     selectedPhotos: { one: "{count} फ़ोटो चुनी गई", other: "{count} फ़ोटो चुनी गईं" },
     // upload-save-once
     alreadyRead: "पहले से आपके नोट्स में है",
@@ -1515,7 +1515,7 @@ const hi: Dictionary = {
     ignoredKind: "नहीं पढ़ा गया: {names}। यह स्क्रीन PDF, .pptx, .docx या फ़ोटो लेती है।",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "पहली {n} फ़ोटो पढ़ी जाएँगी। अभी नहीं पढ़ी गईं: {names}। इन्हें इसके बाद जोड़ें — इनका टेक्स्ट इसके नीचे जुड़ जाएगा।",
-    unsupported: "यह फ़ाइल समर्थित नहीं है। PDF, .pptx, .docx या फ़ोटो ({formats}) अपलोड करें।",
+    unsupported: "यह फ़ाइल समर्थित नहीं है। PDF, .pptx, .docx, .txt, .md या फ़ोटो ({formats}) अपलोड करें।",
     failed: "वह फ़ाइल पढ़ी नहीं जा सकी।",
     tooBig: "वह फ़ाइल {size} की है और अपलोड की सीमा {limit} है। इसे छोटी फ़ाइलों में बाँटें — हर एक में एक अध्याय या एक लेक्चर — और कार्ड भी बेहतर बनेंगे।",
     photosTooBig: "उन तस्वीरों का कुल आकार {size} है और अपलोड की सीमा {limit} है। एक बार में कम भेजें।",
