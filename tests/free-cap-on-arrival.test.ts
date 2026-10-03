@@ -125,9 +125,13 @@ test("a tab, the topic box or a picked file doesn't take the wall down", () => {
   const at = UPLOAD.indexOf("function clearForNewInput(");
   assert.ok(at > 0, "clearForNewInput moved");
   assert.match(block(UPLOAD, UPLOAD.indexOf("{", at)), /^\{\s*if \(quota !== "free"\) setError\(null\);\s*\}$/);
-  for (const move of ["setMode(m.key); ", 'setMode("pdf"); ', "setTopicOpen(true); ", "setTopicOpen(false); "]) {
+  for (const move of ['setMode("pdf"); ', "setTopicOpen(true); ", "setTopicOpen(false); "]) {
     assert.ok(UPLOAD.includes(`onClick={() => { ${move}clearForNewInput(); }}`), `${move.trim()} clears the wall again`);
   }
+  // The tab row goes through `pressTab` (w41), whose switch is the same move.
+  const press = block(UPLOAD, UPLOAD.indexOf("{", UPLOAD.indexOf("function pressTab(")));
+  assert.match(press, /setMode\(key\); clearForNewInput\(\);/, "a tab clears the wall again");
+  assert.ok(!press.includes("setError("), "a tab clears the wall again");
   const pick = block(UPLOAD, UPLOAD.indexOf("{", UPLOAD.indexOf("async function acceptFiles(")));
   assert.ok(pick.includes("clearForNewInput();"), "a picked file no longer clears the last file's complaint");
   assert.ok(!pick.includes("setError(null)"), "a picked file clears the wall again");

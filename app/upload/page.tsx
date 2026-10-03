@@ -95,6 +95,7 @@ import { stamp, type PendingWrite } from "@/lib/autosave";
 import { editWrite, type EditDraft } from "@/lib/upload-autosave";
 import { MOVED_BY_HAND, revealsCards } from "@/lib/reveal-cards";
 import { scrollBehavior } from "@/lib/reduced-motion";
+import { bringIntoReach, tabPress, useBelowSm } from "@/lib/upload-box-reach";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon } from "@/components/Icon";
@@ -536,6 +537,17 @@ function UploadForm() {
   const topicBehindPack = useRef<string | null>(null);
   /** Where focus goes when a carried subject is held rather than started. */
   const topicGenerateButton = useRef<HTMLButtonElement>(null);
+  /**
+   * The notes box, for a press on the notes tab that is already showing it —
+   * see `tabPress` in lib/upload-box-reach.ts. On a 320px phone a new
+   * account's box arrived under the bottom nav, and the bright green tab above
+   * it, the obvious thing to press, did nothing anyone could see.
+   */
+  const notesBox = useRef<HTMLTextAreaElement>(null);
+  /** Set by a notes-tab press that closed the topic entry: the box isn't drawn yet. */
+  const notesBoxNext = useRef(false);
+  /** Below `sm` the ready-made pack offer goes under the box, not above it. */
+  const offerAfterBox = useBelowSm();
   // A PDF (one) or photos of notes (up to MAX_PHOTOS) — never a mix, since the
   // two go to different extraction routes.
   const [docFiles, setDocFiles] = useState<File[]>([]);
@@ -1466,6 +1478,25 @@ function UploadForm() {
     if (quota !== "free") setError(null);
   }
 
+  function pressTab(key: InputMode) {
+    const press = tabPress(mode, key, topicOpen);
+    if (press === "focus") return bringIntoReach(notesBox.current);
+    if (press === "closeTopic") {
+      // The topic entry's own way back, and then the box, once it is drawn.
+      notesBoxNext.current = true;
+      setTopicOpen(false); clearForNewInput();
+      return;
+    }
+    setMode(key); clearForNewInput();
+  }
+
+  // After a notes-tab press closed the topic entry: the box is drawn now.
+  useEffect(() => {
+    if (topicOpen || !notesBoxNext.current) return;
+    notesBoxNext.current = false;
+    bringIntoReach(notesBox.current);
+  }, [topicOpen]);
+
   async function runExtractFromFiles() {
     if (docFiles.length === 0) return;
     // These files, already read, their text still in the box: the button is
@@ -2267,6 +2298,34 @@ function UploadForm() {
   const asking = !saved && (studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0);
 
   /**
+   * The way out for a student with no notes at all, paper included.
+   * Onboarding's big button sends everybody here, and the no-notes offer sat
+   * below it after an "or" — so the student who pressed it with nothing to
+   * paste found a 200-character floor and a file picker, and no card anywhere.
+   * The same component and the same line as onboarding, so it stays the same
+   * offer.
+   *
+   * Only to an account that owns no pack, the sample included: one that holds
+   * any has made its own or already taken this one, and a second tap would
+   * write the same sample twice. Not while the read is out or after it failed
+   * — `false`, not "not true". And not beside either carry notice:
+   * `carry=lost` already carries this button, and `carry=notyours` came
+   * holding cards.
+   *
+   * Written once and drawn in one of two places (`offerAfterBox`): above the
+   * notes box from `sm` up, and under the box and its Generate row on a phone.
+   * Above it on a 320px phone, it was the block that pushed the box the new
+   * account came for wholly under the bottom nav. One place at a time, never
+   * one shown and one hidden by CSS: the button writes a pack.
+   */
+  const noNotesOffer = ownsPack === false && !carryLost && !carryNotYours ? (
+    <div className={offerAfterBox ? "mt-6" : "mb-6"}>
+      <p className="mb-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("onboarding.noNotesHint")}</p>
+      <DemoPackOffer userId={userId} />
+    </div>
+  ) : null;
+
+  /**
    * The free wall, written once and drawn in one of two places (`wallAtTop`).
    * Still the only place `upgrade_shown` is fired from on this screen — the
    * event counts how often the wall is reached, so moving the box must not
@@ -2444,7 +2503,7 @@ function UploadForm() {
                 { key: "pdf", label: t("uploads.tabFile") },
                 { key: "youtube", label: t("upload.tabYoutube") },
               ] as const).map((m) => (
-                <button key={m.key} onClick={() => { setMode(m.key); clearForNewInput(); }}
+                <button key={m.key} onClick={() => pressTab(m.key)}
                   className={`${mode === m.key ? "btn-glow" : "btn-ghost"} px-4 py-2 text-sm whitespace-nowrap`}>
                   {m.label}
                 </button>
@@ -2493,25 +2552,8 @@ function UploadForm() {
               </button>
             )}
 
-            {/* The way out for a student with no notes at all, paper
-                included. Onboarding's big button sends everybody here, and the
-                no-notes offer sat below it after an "or" — so the student who
-                pressed it with nothing to paste found a 200-character floor and
-                a file picker, and no card anywhere. The same component and the
-                same line as onboarding, so it stays the same offer.
-
-                Only to an account that owns no pack, the sample included: one
-                that holds any has made its own or already taken this one, and a
-                second tap would write the same sample twice. Not while the
-                read is out or after it failed — `false`, not "not true". And
-                not beside either carry notice: `carry=lost` already carries
-                this button, and `carry=notyours` came holding cards. */}
-            {ownsPack === false && !carryLost && !carryNotYours && (
-              <div className="mb-6">
-                <p className="mb-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{t("onboarding.noNotesHint")}</p>
-                <DemoPackOffer userId={userId} />
-              </div>
-            )}
+            {/* The ready-made pack, here from `sm` up — `noNotesOffer`. */}
+            {!offerAfterBox && noNotesOffer}
 
             {/* What an earlier visit left in this form, put back — and said,
                 because a box that fills itself is otherwise a mystery, and
@@ -2579,7 +2621,7 @@ function UploadForm() {
                     the tab above it already says what this is to anyone who
                     can see it. */}
                 <label htmlFor="upload-notes" className="sr-only">{t("upload.notesLabel")}</label>
-                <textarea id="upload-notes" value={notes}
+                <textarea id="upload-notes" ref={notesBox} value={notes}
                   onChange={(e) => { setNotes(e.target.value); setReplacedNotes(null); }}
                   placeholder={t("upload.notesPlaceholder")}
                   aria-describedby="upload-notes-hint"
@@ -2797,6 +2839,10 @@ function UploadForm() {
                 </button>
               </div>
             )}
+
+            {/* And here on a phone, under whichever tab's input is open: the
+                box, then its Generate row, then the way out for no notes. */}
+            {offerAfterBox && noNotesOffer}
 
             {/* Amber and `status`, not red and `alert`: nothing failed and there
                 is nothing to retry. It sits above the notes it is about and

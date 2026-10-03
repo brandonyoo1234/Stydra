@@ -237,9 +237,13 @@ test("the page offers the ready-made pack in exactly two places", () => {
 
   // Exactly this gate, conjunct by conjunct. `!== true` would draw it while
   // the read is out and after it failed; without `!carryLost` a claim-lost
-  // visit gets the same button twice.
-  assert.equal(gateAround(UPLOAD, outside[0]), GATE, "the offer under the tabs is drawn under a different gate");
-  assert.equal(all(UPLOAD, `{${GATE} && (`).length, 1);
+  // visit gets the same button twice. Written once as `noNotesOffer` (w41)
+  // and drawn in one of two places — see the next test.
+  const decl = UPLOAD.indexOf(`const noNotesOffer = ${GATE} ? (`);
+  assert.ok(decl >= 0, "the offer under the tabs is drawn under a different gate");
+  const declEnd = UPLOAD.indexOf(") : null;", decl);
+  assert.ok(outside[0] > decl && outside[0] < declEnd, "the offer under the tabs is not the one behind the gate");
+  assert.equal(all(UPLOAD, GATE).length, 1);
 
   // And the one in the notice asks the same question (w22). It used to be
   // drawn for anyone whose carried pack went missing, so a student who
@@ -252,19 +256,29 @@ test("the page offers the ready-made pack in exactly two places", () => {
   assert.equal(gateAround(UPLOAD, UPLOAD.indexOf('t("upload.carryLost")', noticeStart)), "carryLost", "the carry-lost sentence went behind the ownership gate");
 });
 
-test("the offer sits under the photo hint and above the paste box, on every tab", () => {
-  const gate = UPLOAD.indexOf(`{${GATE} && (`);
+test("the offer sits under the photo hint and above the paste box, on every tab — under the box on a phone", () => {
+  // Drawn in exactly two places, on opposite answers to one question, so one
+  // of them and never both: the button writes a pack (w41).
+  const above = UPLOAD.indexOf("{!offerAfterBox && noNotesOffer}");
+  const below = UPLOAD.indexOf("{offerAfterBox && noNotesOffer}");
+  assert.equal(all(UPLOAD, "noNotesOffer}").length, 2, "the offer is drawn somewhere else as well");
+  assert.match(UPLOAD, /const offerAfterBox = useBelowSm\(\);/);
   const hint = UPLOAD.indexOf('t("uploads.photoHint")');
   const box = UPLOAD.indexOf('id="upload-notes"');
-  assert.ok(gate >= 0 && hint >= 0 && box >= 0, "one of the three anchors is gone");
-  assert.ok(hint < gate, "the offer moved above the photo hint");
-  assert.ok(gate < box, "the offer moved below the paste box");
+  const youtube = UPLOAD.indexOf('{mode === "youtube" && (');
+  assert.ok(above >= 0 && below >= 0 && hint >= 0 && box >= 0 && youtube >= 0, "one of the anchors is gone");
+  assert.ok(hint < above, "the offer moved above the photo hint");
+  assert.ok(above < box, "from sm up, the offer moved below the paste box");
+  assert.ok(below > blockEnd(UPLOAD, youtube), "on a phone, the offer is still above a tab's input");
   // Its own expression rather than inside the text tab's: the student with
   // no notes may be on any tab when they give up.
-  assert.equal(gateAround(UPLOAD, gate - 1), "!hasContent && !streaming",
+  assert.equal(gateAround(UPLOAD, above - 1), "!hasContent && !streaming",
+    "the offer is nested inside another gate, such as one tab's");
+  assert.equal(gateAround(UPLOAD, below - 1), "!hasContent && !streaming",
     "the offer is nested inside another gate, such as one tab's");
   // Onboarding's sentence, in the language the page already has for it.
-  assert.match(block(UPLOAD, gate), /\{t\("onboarding\.noNotesHint"\)\}/, "the offer lost its one line of explanation");
+  const decl = UPLOAD.indexOf("const noNotesOffer = ");
+  assert.match(UPLOAD.slice(decl, UPLOAD.indexOf(") : null;", decl)), /\{t\("onboarding\.noNotesHint"\)\}/, "the offer lost its one line of explanation");
 });
 
 test("the read runs on mount, once the account is known, apart from the monthly one", () => {
