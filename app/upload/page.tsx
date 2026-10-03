@@ -96,6 +96,7 @@ import { editWrite, type EditDraft } from "@/lib/upload-autosave";
 import { MOVED_BY_HAND, revealsCards } from "@/lib/reveal-cards";
 import { scrollBehavior } from "@/lib/reduced-motion";
 import { bringIntoReach, tabPress, useBelowSm } from "@/lib/upload-box-reach";
+import { UploadTabLabel } from "@/components/UploadPhoneHeader";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon } from "@/components/Icon";
@@ -2341,7 +2342,8 @@ function UploadForm() {
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-      <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
+      {/* `py-2` below `sm`: part of the phone header — see the heading below. */}
+      <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-2 sm:py-6">
         <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={40} />
           <span className="truncate text-xl font-semibold">Stydra</span>
@@ -2390,9 +2392,17 @@ function UploadForm() {
                 </div>
               </div>
             )}
-            <div className="mb-8">
-              <h1 className="font-display text-3xl sm:text-4xl font-bold">{t("upload.heading")}</h1>
-              <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
+            {/* The phone header. Onboarding sends every new account here, and
+                at 320x568 the nav, a 30px heading (four lines in Sinhala), its
+                sentence and a tab row two or three rows deep put the notes box
+                they came for wholly under the bottom nav in all ten locales.
+                Below `sm`: the nav at `py-2`, the heading at `text-2xl`, its
+                sentence left to the tabs and the box (which say the same),
+                `mb-4` under it, and the tabs one row of three. From `sm` up
+                nothing moves. tests/upload-phone-header.test.ts. */}
+            <div className="mb-4 sm:mb-8">
+              <h1 className="font-display text-2xl sm:text-4xl font-bold">{t("upload.heading")}</h1>
+              <p className="mt-2 hidden max-w-[var(--measure)] text-base sm:block" style={{ color: S.prose }}>
                 {t("upload.headingSub")}
               </p>
               {/* Nothing spent, nothing to meter. "0 of 3 packs" is a true
@@ -2496,16 +2506,25 @@ function UploadForm() {
                 Japanese — and German is wider than even that floor, so the last
                 tab painted past the viewport and the whole page scrolled
                 sideways into nothing. A second row is the cheaper thing to
-                spend; `whitespace-nowrap` is what makes the row take it. */}
-            <div className="flex flex-wrap gap-2 mb-6">
+                spend; `whitespace-nowrap` is what makes the row take it.
+
+                That is the row from `sm` up. Below it the second and third rows
+                were what kept a new account's notes box under the bottom nav
+                (the phone header, above), so there the row is three equal
+                segments — `grid-cols-3` is `minmax(0, 1fr)`, so nothing paints
+                past 288px — each the emoji over words that wrap inside it
+                (`wrap-anywhere` for a word longer than its third), and at least
+                44px tall. Every phone class is `max-sm:`, so the `sm` row is
+                the class list it always was. */}
+            <div className="flex flex-wrap gap-2 mb-6 max-sm:grid max-sm:grid-cols-3">
               {([
                 { key: "text", label: t("upload.tabNotes") },
                 { key: "pdf", label: t("uploads.tabFile") },
                 { key: "youtube", label: t("upload.tabYoutube") },
               ] as const).map((m) => (
                 <button key={m.key} onClick={() => pressTab(m.key)}
-                  className={`${mode === m.key ? "btn-glow" : "btn-ghost"} px-4 py-2 text-sm whitespace-nowrap`}>
-                  {m.label}
+                  className={`${mode === m.key ? "btn-glow" : "btn-ghost"} px-4 py-2 text-sm whitespace-nowrap max-sm:grid max-sm:min-h-11 max-sm:content-center max-sm:px-1 max-sm:text-xs max-sm:whitespace-normal max-sm:wrap-anywhere`}>
+                  <UploadTabLabel label={m.label} />
                 </button>
               ))}
             </div>

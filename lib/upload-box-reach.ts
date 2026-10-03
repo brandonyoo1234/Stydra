@@ -81,3 +81,24 @@ export function bringIntoReach(box: HTMLElement | null): void {
   box.focus({ preventScroll: true });
   box.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
 }
+
+/**
+ * A tab label split into its emoji and its words, for the phone tab row.
+ *
+ * Every locale writes the three tab labels as one emoji, a space and the
+ * words ("📝 Paste notes", "📷 Foto / archivo"). From `sm` up they stay one
+ * line, as they always were. Below `sm` the row is a three-segment control
+ * and each segment stacks the emoji over the words, which may wrap inside
+ * their third of the 288px row: on a 320px phone the old wrapping row of
+ * pills took two or three rows in es, fr, pt, de and si and, with the heading
+ * above it, put the notes box a new account came for under the bottom nav.
+ *
+ * Only a leading token with no letter or digit in it counts as the icon, so a
+ * label a translator writes without one comes back whole, as words.
+ */
+export function tabFace(label: string): { icon: string; text: string } {
+  const whole = label.trim();
+  const m = /^(\S+)\s+(\S[\s\S]*)$/u.exec(whole);
+  if (!m || /[\p{L}\p{N}]/u.test(m[1])) return { icon: "", text: whole };
+  return { icon: m[1], text: m[2] };
+}
