@@ -17,7 +17,8 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bringIntoReach, tabPress, BELOW_SM_QUERY } from "../lib/upload-box-reach";
+import * as React from "react";
+import { bringIntoReach, tabPress, useBelowSm, BELOW_SM_QUERY } from "../lib/upload-box-reach";
 import { block, blockEnd, src } from "./source-scan";
 import { withoutComments, withoutCssComments } from "./strip-comments";
 
@@ -142,4 +143,116 @@ test("from sm up the offer stays above the box, and one copy is mounted at any w
   assert.equal(UPLOAD.split("<DemoPackOffer userId={userId} />").length - 1, 2);
   // The margin faces the box it sits beside.
   assert.match(declText, /className=\{offerAfterBox \? "mt-6" : "mb-6"\}/);
+});
+
+// ── useBelowSm, run ───────────────────────────────────────────────────────
+//
+// The two places the offer can go are chosen by this hook alone, so a hook
+// that answers "no" on every phone, answers the opposite question, or stops
+// listening after the first read puts the offer back over the box — and every
+// source pin above still passes. So the real hook is called, under a stand-in
+// for React's dispatcher that hands back the store it was given, and that
+// store is driven against a window whose width we set.
+
+type Store = { subscribe: (cb: () => void) => () => void; get: () => boolean; server: () => boolean };
+
+function storeOfUseBelowSm(): Store {
+  const internals = (React as unknown as {
+    __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown };
+  }).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  let store: Store | null = null;
+  const was = internals.H;
+  internals.H = {
+    useSyncExternalStore: (subscribe: Store["subscribe"], get: () => boolean, server: () => boolean) => {
+      store = { subscribe, get, server };
+      return get();
+    },
+  };
+  // Called outside a component on purpose: the dispatcher above is what makes
+  // the call legal, and it is the store, not a render, that is under test.
+  const hook: () => boolean = useBelowSm;
+  try { hook(); } finally { internals.H = was; }
+  assert.ok(store, "useBelowSm no longer reads an external store");
+  return store;
+}
+
+/** A window of a given width whose media queries answer, and fire `change`, the way a browser's do. */
+function phoneWindow(width: number) {
+  const lists: Array<{ media: string; matches: boolean; listeners: Set<() => void>; test: (w: number) => boolean }> = [];
+  let w = width;
+  const parse = (q: string): ((w: number) => boolean) => {
+    const m = /^\((max|min)-width:\s*([\d.]+)px\)$/.exec(q);
+    if (!m) throw new Error(`phoneWindow: a query it cannot answer: ${q}`);
+    const px = Number(m[2]);
+    return m[1] === "max" ? (x) => x <= px : (x) => x >= px;
+  };
+  const win = {
+    matchMedia(media: string) {
+      const test = parse(media);
+      const listeners = new Set<() => void>();
+      const list = {
+        media, listeners, test,
+        get matches() { return test(w); },
+        addEventListener: (type: string, cb: () => void) => { if (type === "change") listeners.add(cb); },
+        removeEventListener: (type: string, cb: () => void) => { if (type === "change") listeners.delete(cb); },
+      };
+      lists.push(list as (typeof lists)[number]);
+      return list;
+    },
+  };
+  return {
+    win,
+    /** Rotate: a new width, and `change` on every list whose answer flipped. */
+    resize(next: number) {
+      const before = lists.map((l) => l.test(w));
+      w = next;
+      lists.forEach((l, k) => { if (l.test(w) !== before[k]) for (const cb of [...l.listeners]) cb(); });
+    },
+    listening: () => lists.reduce((n, l) => n + l.listeners.size, 0),
+  };
+}
+
+function inWindow<T>(win: unknown, fn: () => T): T {
+  const g = globalThis as { window?: unknown };
+  const had = "window" in g;
+  const before = g.window;
+  g.window = win;
+  try { return fn(); } finally { if (had) g.window = before; else delete g.window; }
+}
+
+test("useBelowSm answers yes on a phone and no from sm up", () => {
+  for (const [width, below] of [[320, true], [360, true], [639, true], [640, false], [768, false], [1280, false]] as const) {
+    const { win } = phoneWindow(width);
+    const store = inWindow(win, storeOfUseBelowSm);
+    assert.equal(inWindow(win, store.get), below, `at ${width}px the offer would be drawn ${below ? "above" : "under"} the box`);
+  }
+});
+
+test("useBelowSm follows a rotation across sm, and lets go when unmounted", () => {
+  const phone = phoneWindow(568);
+  const store = inWindow(phone.win, storeOfUseBelowSm);
+  let told = 0;
+  const unsubscribe = inWindow(phone.win, () => store.subscribe(() => { told++; }));
+  assert.equal(phone.listening(), 1, "useBelowSm does not listen for the width to change");
+  assert.equal(inWindow(phone.win, store.get), true);
+  phone.resize(800);
+  assert.equal(told, 1, "turning the phone past sm did not tell React");
+  assert.equal(inWindow(phone.win, store.get), false, "after the turn the offer is still drawn for a phone");
+  phone.resize(400);
+  assert.equal(told, 2);
+  assert.equal(inWindow(phone.win, store.get), true);
+  unsubscribe();
+  assert.equal(phone.listening(), 0, "useBelowSm keeps listening after unmount");
+});
+
+test("useBelowSm draws the sm-up order where there is no window, on the server and without matchMedia", () => {
+  const store = inWindow({}, storeOfUseBelowSm);
+  assert.equal(store.server(), false, "the server's answer would mismatch the sm-up markup it draws");
+  assert.equal(inWindow({}, store.get), false);
+  assert.doesNotThrow(() => inWindow({}, () => store.subscribe(() => {}))());
+  const g = globalThis as { window?: unknown };
+  const had = "window" in g;
+  const before = g.window;
+  delete g.window;
+  try { assert.equal(store.get(), false); } finally { if (had) g.window = before; }
 });
