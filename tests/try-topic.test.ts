@@ -555,7 +555,9 @@ test("the topic box is labelled, capped at the route's ceiling, and gates the bu
   const input = tag(PAGE, open);
   assert.ok(input.includes("maxLength={TOPIC_MAX_CHARS}"), "the topic box takes more than the route will");
   assert.ok(input.includes('placeholder={t("uploads.topicPlaceholder")}'));
-  assert.match(PAGE, /disabled=\{[^\n]*topicOpen \? !topicFits\(topic\) : notes\.trim\(\)\.length === 0/, "the button stopped holding a topic to topicFits");
+  // Since w41 (try-empty-press) an empty notes box no longer disables it;
+  // only a topic that does not fit does.
+  assert.match(PAGE, /disabled=\{[^\n]*mounted && topicOpen && !topicFits\(topic\)\)\}/, "the button stopped holding a topic to topicFits");
   for (const key of ["uploads.topicHint", "uploads.topicBack", "uploads.topicCaveat", "uploads.topicLabel"]) {
     assert.ok(PAGE.includes(`t("${key}")`), `${key} is no longer said on /try`);
   }

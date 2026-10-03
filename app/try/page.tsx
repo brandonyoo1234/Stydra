@@ -260,6 +260,18 @@ const ASK_BOTTOM_FRACTION = 0.92;
  * collapse the usable screen to nothing. Anything else, and the whole viewport
  * is usable.
  */
+/**
+ * The page's notice, with the "add N more characters" count kept as a number.
+ *
+ * `text` is translated when the notice is raised. For every other notice that
+ * is after a round trip or a stream, by which time the dictionary is in. The
+ * count is raised the instant a press lands — and a press on an empty box made
+ * before hydration lands with React, ahead of the reader's dictionary, so a
+ * Sinhala reader was told in English. With `needMore` the alert translates the
+ * count when it draws. `text` stays for the topic offer's comparison.
+ */
+type TryNotice = DemoNotice & { needMore?: number };
+
 function usableBottom(): number {
   const height = window.innerHeight;
   const probe = document.elementFromPoint(Math.floor(window.innerWidth / 2), height - 8);
@@ -566,7 +578,7 @@ export default function TryPage() {
    *
    * See `noticeSurvivingEdit` in lib/demo-limits.ts for which half goes.
    */
-  const [error, setError] = useState<DemoNotice | null>(null);
+  const [error, setError] = useState<TryNotice | null>(null);
   // Whether the failure on screen is one an account would get past. Set from
   // the status rather than from a single code: a 400 is something the visitor
   // can fix by editing what they pasted, and pushing a signup button at
@@ -852,13 +864,16 @@ export default function TryPage() {
   /**
    * Whether React is live on this page yet.
    *
-   * One thing reads it, and that thing has to redraw the moment it moves: the
-   * primary button's `disabled`. Server-rendered HTML has an empty `notes`,
-   * so an empty-box guard written against `notes` alone ships the one button
-   * the advert paid for to the phone already disabled — for the whole of the
-   * hydration window, which the paste rescue below says is long enough to
-   * paste into. A disabled button dispatches no click at all, so React's
-   * replay of a tap made during that window never happens either.
+   * What reads it has to redraw the moment it moves: the primary button's
+   * topic guard in `disabled`, and `emptyBox`, its quieter look while the box
+   * is empty. Server-rendered HTML has an empty `notes`, so a guard written
+   * against `notes` alone ships the one button the advert paid for to the
+   * phone already disabled — for the whole of the hydration window, which the
+   * paste rescue below says is long enough to paste into. A disabled button
+   * dispatches no click at all, so React's replay of a tap made during that
+   * window never happens either. (Since 2026-10-03 an empty box disables
+   * nothing: a press on one is answered by `generate`. It only dims, and
+   * only from here, so first paint draws the button at full strength.)
    *
    * So: enabled on the server, guarded the instant hydration lands. Not a
    * `useState` flipped from a mount effect, which says the same thing and is
@@ -869,6 +884,10 @@ export default function TryPage() {
    * wrong: see `onServer` / `onClient` above.
    */
   const mounted = useSyncExternalStore(neverChanges, onClient, onServer);
+  // The box is empty and the button is for the notes: drawn quieter, never
+  // disabled — see the button. Read from `mounted` so the server HTML and the
+  // pre-hydration tap get the button at full strength.
+  const emptyBox = mounted && !topicOpen && notes.trim().length === 0;
 
   // Fetched rather than imported — see lib/supabase-lazy.ts. The ad lands a
   // stranger here on a phone, and the auth SDK was 57 KB of the critical path
@@ -1515,6 +1534,9 @@ export default function TryPage() {
         text: t("growth.try.needMore", { count: demoCharsToGo(typed) }),
         // A count of what is in the box right now, and true of nothing else.
         aboutNotes: true,
+        // Kept as the number too, so the line is said in the reader's language
+        // even when the press beat the dictionary — see `TryNotice`.
+        needMore: demoCharsToGo(typed),
       });
       // And when what is in the box is the name of a subject rather than a
       // short note, the way to cards from it — see `looksLikeTopic`. Only
@@ -1528,6 +1550,14 @@ export default function TryPage() {
       setOfferAccount(false);
       setOfferRetry(false);
       revealError("nearest");
+      // A press on an empty box is the first thing an advert's visitor does
+      // before they have pasted anything, so it is answered here rather than
+      // by a disabled button that ignores it: the count above, and the caret
+      // in the box, so a phone raises its keyboard on the place to paste. Only
+      // for an empty box — a short note may have the topic offer under it,
+      // which a keyboard would cover. No scroll of its own: `revealError` is
+      // the one that moves the page.
+      if (typed.trim() === "") notesRef.current?.focus({ preventScroll: true });
       return;
     }
     attempted.current = true;
@@ -2452,16 +2482,18 @@ export default function TryPage() {
                wraps an action in, so it runs `generate` the way a click does.
                It reads the box, not `notes`: the paste rescue may not have
                written the state yet, and `generate` falls back to the box for
-               the same reason. An empty box, or a topic that does not fit,
-               makes no run — the button React has just drawn is disabled for
-               that, at the same size. No press left to replay when the demo
+               the same reason. A topic that does not fit makes no run — the
+               button React has just drawn is disabled for that, at the same
+               size. An empty box goes to `generate` like a hydrated tap on one
+               does, which answers it with the count and the caret in the box
+               and sends nothing. No press left to replay when the demo
                turned out to be spent: the button is gone and so is the ref.
                `contents`, so the form draws no box and nothing moves. */
             <form
               action={() => {
                 setTimeout(() => {
                   if (!pressRef.current) return;
-                  if (topicOpen ? !topicFits(topic) : !notesRef.current?.value.trim()) return;
+                  if (topicOpen && !topicFits(topic)) return;
                   void generate();
                 }, 0);
               }}
@@ -2471,18 +2503,21 @@ export default function TryPage() {
               onClick={(e) => { e.preventDefault(); void generate(); }}
               type="submit"
               ref={pressRef}
-              /* `mounted` is the whole of it — see the value above. The empty
-                 box is still refused, by the same rule and the same read of
-                 `notes`; it is refused from the moment React can read the box
-                 rather than from first paint, when `notes` is empty because
-                 nothing has run yet rather than because the box is. */
+              /* An empty box is not a reason to disable it. A disabled button
+                 dispatches no click, so the visitor who presses before
+                 pasting — the natural first move — got a grey button that
+                 ignored them. The press goes to `generate`, which answers an
+                 empty box with the count and the caret in the box and sends
+                 nothing. The button only looks quieter while the box is
+                 empty (`emptyBox`, below), and only once `mounted` says React
+                 can read the box — see the value above. */
               /* `justRefused` is the live refusal, above; the mount case never
                  reaches this button at all, having replaced it. */
               /* A topic is held to the route's own rule, `topicFits`, rather
                  than to "not empty": one character is a press the route would
                  answer with topic_length, and the button is where that is
                  said without a round trip. */
-              disabled={streaming || reading || justRefused || (mounted && (topicOpen ? !topicFits(topic) : notes.trim().length === 0))}
+              disabled={streaming || reading || justRefused || (mounted && topicOpen && !topicFits(topic))}
               /* `min-h-11` because `py-3 text-sm` is not the 46px it adds up
                  to. `.btn-glow` sets `line-height: 1.2` outside any layer in
                  globals.css, which beats the 20px Tailwind pairs with
@@ -2491,7 +2526,7 @@ export default function TryPage() {
                  primary on this page carries it for the same reason, and
                  tests/tap-target.test.ts measures them the way the sheet
                  draws them. */
-              className="btn-glow min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+              className={`btn-glow min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed${emptyBox ? " opacity-60" : ""}`}
               /* Marked only for the label the HTML carries; "Building…" is
                  never in it. */
               {...(streaming ? {} : fpText("growth.try.cta"))}
@@ -2743,7 +2778,7 @@ export default function TryPage() {
               color: "#F87171",
             }}
           >
-            <p>{error.text}</p>
+            <p>{error.needMore === undefined ? error.text : t("growth.try.needMore", { count: error.needMore })}</p>
             {/* `wrap-anywhere`: the quote is what the visitor typed, and a
                 flex button is as wide as its longest unbreakable run — body's
                 `break-word` does not shorten that, so one long token took the

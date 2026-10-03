@@ -134,10 +134,13 @@ test("the replayed press runs once, a macrotask after React hands it over", () =
   assert.equal(r.runs, 1, "a press made before hydration, with notes in the box, starts no run");
 });
 
-test("the replay reads the box, and an empty one starts nothing", () => {
-  assert.equal(replay({ box: "", press: true }).runs, 0, "an empty box started a run");
-  assert.equal(replay({ box: "  \n\t ", press: true }).runs, 0, "a box of whitespace started a run");
-  assert.equal(replay({ box: null, press: true }).runs, 0, "no box at all started a run");
+// PREMISE UPDATED 2026-10-03 (w41 try-empty-press): an empty box used to make
+// the replay return without a word. It goes to `generate` now, as a hydrated
+// tap on one does, and `generate` answers it with the count and the caret in
+// the box before anything is sent — tests/try-empty-press.test.ts.
+test("the replay hands an empty box to generate, which answers it", () => {
+  assert.equal(replay({ box: "", press: true }).runs, 1, "a press on an empty box made before hydration is dropped without a word");
+  assert.equal(replay({ box: "  \n\t ", press: true }).runs, 1, "a press on a box of whitespace is dropped without a word");
 });
 
 test("a topic is held to the route's rule, the way the button is", () => {

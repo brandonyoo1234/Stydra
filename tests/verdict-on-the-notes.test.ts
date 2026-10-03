@@ -244,11 +244,15 @@ test("a failure counts as a verdict on the notes exactly when an edit could fix 
 });
 
 test("the notice on screen is a sentence and what it is about, not a sentence alone", () => {
-  assert.match(TRY, /const \[error, setError\] = useState<DemoNotice \| null>\(null\)/,
+  // `TryNotice` since w41 (try-empty-press): a DemoNotice that also keeps the
+  // "add N more" count as a number, so the alert can say it in the reader's
+  // language when the press beat the dictionary.
+  assert.match(TRY, /const \[error, setError\] = useState<(?:DemoNotice|TryNotice) \| null>\(null\)/,
     "the demo's notice is a bare string again — there is nothing left to decide what may outlive an edit");
+  assert.match(TRY, /type TryNotice = DemoNotice & \{ needMore\?: number \};/, "the page's notice is no longer a DemoNotice");
 
   const at = TRY.indexOf("{error && (");
   assert.ok(at > 0, "the demo's alert moved");
   const alert = TRY.slice(at, blockEnd(TRY, at));
-  assert.match(alert, /\{error\.text\}/, "the alert stopped printing the notice's sentence");
+  assert.match(alert, /\{error\.text\}|\? error\.text :/, "the alert stopped printing the notice's sentence");
 });

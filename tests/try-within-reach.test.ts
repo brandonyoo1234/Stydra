@@ -71,18 +71,25 @@ test("the demo's button is not born disabled", () => {
   //
   // PREMISE UPDATED 2026-09-07: the photo button gave the press a second thing
   // to wait for (`reading`), so the guard is a chain now rather than one flag
-  // and a parenthesis. What is pinned is unchanged: whatever else is in front
-  // of it, the last clause is the empty-box test, and that test reads
-  // `mounted`.
+  // and a parenthesis.
+  //
+  // PREMISE UPDATED 2026-10-03 (w41 try-empty-press): an empty box no longer
+  // disables the button at all. A disabled button ignores the press, and
+  // `generate` answers an empty box with the count and the caret in the box
+  // (tests/try-empty-press.test.ts). What is left of the guard is the topic
+  // rule, and the empty box only dims the button. Both still read `mounted`:
+  // whatever the box does to the button, it does from hydration, never from
+  // first paint.
   const s = page();
   const disabled = /disabled=\{streaming(?: \|\| \w+)* \|\| \(([\s\S]{0,80}?)\)\}/.exec(s);
-  assert.ok(disabled, "the primary button stopped guarding the empty box, or stopped saying how");
-  assert.match(
-    disabled[1],
-    /\bmounted\b/,
-    "the empty-box guard is decided before React can read the box",
-  );
-  assert.match(disabled[1], /notes\.trim\(\)\.length === 0/, "the empty box is no longer refused");
+  assert.ok(disabled, "the primary button stopped guarding the topic, or stopped saying how");
+  assert.match(disabled[1], /\bmounted\b/, "the topic guard is decided before React can read the box");
+  assert.doesNotMatch(disabled[1], /notes/, "an empty box disables the button again, and a press on it is ignored");
+  const dim = /const emptyBox = ([^;]+);/.exec(s);
+  assert.ok(dim, "the empty box's quieter look is no longer one named value");
+  assert.match(dim[1], /^mounted && /, "the empty box dims the button before React can read the box");
+  assert.match(dim[1], /notes\.trim\(\)\.length === 0/, "the dim is no longer about the empty box");
+  assert.match(s, /\$\{emptyBox \? " opacity-60" : ""\}/, "the button no longer draws the empty box quieter");
 });
 
 test("what makes the guard live is hydration itself, not the paste rescue", () => {
