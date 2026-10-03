@@ -72,7 +72,7 @@ test("a known code beats the server's English sentence", async () => {
   const vars = { quota: 5, pro: PLAN_SOLVE_QUOTA.pro };
   const r = await failure(
     json(403, {
-      error: `You've used all 5 free problem solves this month. Upgrade to Pro for ${PLAN_SOLVE_QUOTA.pro} a month.`,
+      error: `You've used all 5 free problem solves this month. Pro gives you ${PLAN_SOLVE_QUOTA.pro} solves a month — your packs and progress stay exactly as they are.`,
       code: "quota_solve_free",
       vars,
     })

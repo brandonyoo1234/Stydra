@@ -430,6 +430,26 @@ test("Pro's allowance on the /solve wall reads as solves, not as a price", () =>
   assert.ok(sinhala.includes(`විසඳුම් ${pro}`), `si: ${sinhala}`);
   const hindi = render(dict.get("hi")!);
   assert.ok(hindi.includes(`${pro} हल`), `hi: ${hindi}`);
+  // Spanish, Portuguese and German had the same bare number as English:
+  // "tener 40 al mes", "tenha 40 por mês", "sind es 40 im Monat" — each one
+  // how those languages write a price, too.
+  const nouns: Record<string, string> = {
+    es: `${pro} resoluciones`,
+    pt: `${pro} resoluções`,
+    de: `${pro} Aufgabenlösungen`,
+  };
+  for (const [locale, phrase] of Object.entries(nouns)) {
+    const sentence = render(dict.get(locale)!);
+    assert.ok(sentence.includes(phrase), `${locale} has no noun beside ${pro}: ${sentence}`);
+  }
+  // The general form, for all ten: what comes right after {pro} is never only
+  // "a month". French is not on the list because its "en avoir {pro} par mois"
+  // carries the noun in "en", before the number.
+  const bareMonth = /^\s*(a month|per month|al mes|por mês|im Monat)\b/u;
+  for (const [locale, source] of dictionaries()) {
+    const after = entry(source, "quotaSolveFree").split("{pro}")[1] ?? "";
+    assert.doesNotMatch(after, bareMonth, `${locale} reads {pro} as a price: ${after}`);
+  }
 
   // And the route's own English sentence — what logs and non-UI callers see —
   // is the dictionary's, filled the same way.

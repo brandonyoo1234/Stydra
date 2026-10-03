@@ -160,8 +160,8 @@ export default function SolvePage() {
   const [subject, setSubject] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   // Set only when the solve quota is what failed, so the error banner can offer
-  // the upgrade the message talks about. Free users used to be told "Upgrade to
-  // Pro for 40 a month" on a screen with nothing to click.
+  // the upgrade the message talks about ("Pro gives you 40 solves a month").
+  // Free users used to be told about Pro on a screen with nothing to click.
   const [upsell, setUpsell] = useState<"free" | "plan" | null>(null);
 
   /**

@@ -706,7 +706,7 @@ const de: Dictionary = {
     offline: "Du scheinst offline zu sein. Prüfe deine Verbindung und versuch es noch einmal.",
     badRequest: "Das wurde nicht richtig gesendet. Versuch es noch einmal.",
     failed: "Das hat nicht geklappt. Bitte versuch es noch einmal.",
-    quotaSolveFree: "Du hast alle {quota} kostenlosen Aufgabenlösungen dieses Monats genutzt. Mit Pro sind es {pro} im Monat — deine Pakete und dein Fortschritt bleiben genau so, wie sie sind.",
+    quotaSolveFree: "Du hast alle {quota} kostenlosen Aufgabenlösungen dieses Monats genutzt. Mit Pro bekommst du {pro} Aufgabenlösungen im Monat — deine Pakete und dein Fortschritt bleiben genau so, wie sie sind.",
     quotaSolvePlan: "Du hast die {quota} Aufgabenlösungen dieses Monats in Pro erreicht. Mit Max gibt es unbegrenzt viele.",
     quotaChatFree:
       "Du hast alle {quota} kostenlosen Tutor-Antworten dieses Monats genutzt. Mit Pro gibt es unbegrenztes Tutoring — deine Pakete und dein Fortschritt bleiben genau so, wie sie sind.",
