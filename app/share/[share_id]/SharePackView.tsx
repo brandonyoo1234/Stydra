@@ -664,7 +664,7 @@ export default function SharePackView({
             the nav 12 px taller for a signed-in reader until hydration took
             the button away and the page jumped up. */}
         {(hinted === null || signedIn !== null) && (
-          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? `${GUESS_HIDDEN} ${GUESS_OUT_OF_ROW}` : ""}`}
+          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? GUESS_HIDDEN : ""} ${hinted === null ? GUESS_OUT_OF_ROW : ""}`}
             {...(signedIn ? {} : fpText("share.signUpFree"))}>
             {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
           </Link>
