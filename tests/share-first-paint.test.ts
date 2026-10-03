@@ -50,6 +50,7 @@ import {
   shareFirstPaintTable,
 } from "../lib/i18n/first-paint-script";
 import { FP_GLOBAL, FP_TEXT_ATTR } from "../lib/i18n/first-paint";
+import { GUESS_HIDDEN } from "../app/share/[share_id]/first-paint";
 import { DEFAULT_LOCALE, LOCALES, loadDictionary, translate, type Locale } from "../lib/i18n";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -262,6 +263,24 @@ test("the English HTML is the English it always was, under the marks", async () 
   assert.equal(h1.getAttribute(FP_TEXT_ATTR), null, "a pack's own name is marked for rewriting");
   const untitled = elements(await html("untitled", true)).find((e) => e.tagName === "H1")!;
   assert.equal(untitled.getAttribute(FP_TEXT_ATTR), "upload.untitledPack");
+});
+
+test("the nav's guessed sign-up button, hidden for a signed-in reader, is out of the row while hidden", async () => {
+  // The script writes the reader's language into it whoever is reading. At
+  // 320 px "Sign up free" in Sinhala, in the fallback font the style holds
+  // until load, is two lines: 12 px more nav above every card for a reader
+  // who never sees the button, gone when hydration takes it away. Out of the
+  // row while the head script guesses "signed in", its words cannot move
+  // anything, and a signed-out reader's button is where it always was.
+  for (const name of Object.keys(CASES)) {
+    const els = elements(await html(name, true));
+    const nav = els.find((e) => e.tagName === "NAV")!;
+    const guessed = els.filter((e) => e.tagName === "A" && (e.attrs.class ?? "").split(" ").includes(GUESS_HIDDEN) && nav.children.includes(e));
+    assert.equal(guessed.length, 1, `${name}: the nav's guessed button`);
+    const [button] = guessed;
+    assert.equal(button.getAttribute(FP_TEXT_ATTR), "share.signUpFree", `${name}: the button the script writes into`);
+    assert.ok(button.attrs.class.split(" ").includes("[html[data-auth=in]_&]:absolute"), `${name}: hidden, it still takes room in the nav`);
+  }
 });
 
 test("every key is in all ten dictionaries, and every locale's row has every word, filled with the pack's count", async () => {

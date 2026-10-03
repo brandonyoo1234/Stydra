@@ -33,6 +33,13 @@ import { fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { displayText } from "@/lib/model-json";
 
 /**
+ * Takes the nav's guessed sign-up button out of the row while the head script
+ * guessed a signed-in reader, so the words written into a button nobody sees
+ * cannot make the nav taller. A literal for the same reason as GUESS_HIDDEN.
+ */
+const GUESS_OUT_OF_ROW = "[html[data-auth=in]_&]:absolute";
+
+/**
  * lib/supabase, when it is needed and not before.
  *
  * Nothing on this page needs it to draw the cards: they arrive in the HTML
@@ -651,9 +658,13 @@ export default function SharePackView({
         {/* In the server's HTML as the signed-out button, hidden only where
             the layout's script guessed a signed-in reader — so a friend can
             press it at first paint and an owner never sees it. After that it
-            is drawn once somebody is known to be reading. */}
+            is drawn once somebody is known to be reading. Hidden, it is also
+            out of the row: the script writes the reader's language into it,
+            and at 320 px Sinhala in the fallback font is two lines, which made
+            the nav 12 px taller for a signed-in reader until hydration took
+            the button away and the page jumped up. */}
         {(hinted === null || signedIn !== null) && (
-          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? GUESS_HIDDEN : ""}`}
+          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? `${GUESS_HIDDEN} ${GUESS_OUT_OF_ROW}` : ""}`}
             {...(signedIn ? {} : fpText("share.signUpFree"))}>
             {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
           </Link>
