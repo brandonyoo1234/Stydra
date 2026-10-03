@@ -20,6 +20,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { ThemePicker } from "@/components/ThemePicker";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
+import { fpLabel, fpLang, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { NavLogo } from "@/components/NavLogo";
 import { LegalLinks, SupportContact } from "@/components/PublicFooter";
 import { ScrollStory } from "@/components/ScrollStory";
@@ -194,16 +195,18 @@ function AppPreview() {
           className="mono flex items-center justify-between px-4 py-2.5 text-[11px]"
           style={{ borderBottom: LINE, color: S.muted }}
         >
-          <span>{t("landing.preview.newPack")}</span>
+          <span {...fpText("landing.preview.newPack")}>{t("landing.preview.newPack")}</span>
           <span className="inline-flex items-center gap-1.5" style={{ color: phase >= 2 ? S.primary : S.muted }}>
             <span className="h-1.5 w-1.5 rounded-full" style={{ background: dot }} />
-            {statusLabel}
+            {/* Its own span for the first-paint script, which marks only the
+                first beat: that is the one in the HTML. */}
+            <span {...(phase <= 0 ? fpText("landing.preview.ready") : {})}>{statusLabel}</span>
           </span>
         </div>
         <div className="grid sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" style={{ minHeight: "22rem" }}>
           <div className="border-b p-4 sm:border-b-0 sm:border-r sm:p-5" style={{ borderColor: S.border }}>
-            <p className="label">{t("landing.preview.yourNotes")}</p>
-            <p className="mt-2 text-[13px] leading-relaxed" style={{ color: phase === 1 ? S.muted : S.text }}>
+            <p className="label" {...fpText("landing.preview.yourNotes")}>{t("landing.preview.yourNotes")}</p>
+            <p className="mt-2 text-[13px] leading-relaxed" style={{ color: phase === 1 ? S.muted : S.text }} {...fpText("landing.preview.notesSample")}>
               {t("landing.preview.notesSample")}
             </p>
             <div className="mt-3 space-y-1.5">
@@ -508,7 +511,13 @@ const buildFaqs = (t: TFn) => LANDING_FAQ.map((f) => ({ q: t(f.qKey), a: t(f.aKe
 const buildSubjects = (t: TFn) => Array.from({ length: 18 }, (_, i) => t(`landing.subjects.s${i + 1}`));
 
 export default function Home() {
-  const { t, locale } = useI18n();
+  const { t, locale, ready } = useI18n();
+  // The words app/page.tsx's first-paint script wrote go back to English if
+  // the page settles in English after all: the reader's dictionary never
+  // arrived. See settleFirstPaint.
+  useEffect(() => {
+    if (ready) settleFirstPaint(locale);
+  }, [ready, locale]);
   const plans = buildPlans(t);
   const faqs = buildFaqs(t);
   const subjects = buildSubjects(t);
@@ -797,11 +806,18 @@ export default function Home() {
   // data-anon-home is what globals.css hides while the auth hint says a
   // returning user is signed in. It stays in the HTML either way, which is the
   // whole point: crawlers read the DOM, not the stylesheet.
+  //
+  // Every word of the bar and the hero carries an fp mark, so the script
+  // app/page.tsx inlines can write the reader's language into them before
+  // hydration (lib/i18n/first-paint.ts). `lang` the same way: the script sets
+  // the reader's here, and React writes the page's once ready.
   return (
     <div
       data-anon-home
       className="min-h-screen font-sans overflow-x-clip"
       style={{ background: S.bg, color: S.text, "--font-mono": SYSTEM_MONO } as CSSProperties}
+      lang={ready ? locale : undefined}
+      {...fpLang()}
     >
       {/* Before React is awake, the stylesheet is the only thing that can keep
           this page unpainted in the installed app — see the constant. `href`
@@ -861,16 +877,16 @@ export default function Home() {
             </span>
           </Link>
           <div className="ml-6 hidden items-center gap-6 text-sm font-medium lg:flex" style={{ color: S.muted }}>
-            <a href="#how" className="relative tap transition-colors hover:opacity-80">
+            <a href="#how" className="relative tap transition-colors hover:opacity-80" {...fpText("landing.nav.howItWorks")}>
               {t("landing.nav.howItWorks")}
             </a>
-            <a href="#toolkit" className="relative tap transition-colors hover:opacity-80">
+            <a href="#toolkit" className="relative tap transition-colors hover:opacity-80" {...fpText("landing.nav.toolkit")}>
               {t("landing.nav.toolkit")}
             </a>
-            <a href="#pricing" className="relative tap transition-colors hover:opacity-80">
+            <a href="#pricing" className="relative tap transition-colors hover:opacity-80" {...fpText("landing.nav.pricing")}>
               {t("landing.nav.pricing")}
             </a>
-            <a href="#faq" className="relative tap transition-colors hover:opacity-80">
+            <a href="#faq" className="relative tap transition-colors hover:opacity-80" {...fpText("landing.nav.faq")}>
               {t("landing.nav.faq")}
             </a>
           </div>
@@ -879,7 +895,7 @@ export default function Home() {
               exists. The theme picker is a preference nobody arrives to set, so
               it waits for a screen with room; signup is one tap into the demo. */}
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <LanguageSelector />
+            <LanguageSelector firstPaint />
             <div className="hidden sm:block">
               <ThemePicker />
             </div>
@@ -887,6 +903,7 @@ export default function Home() {
               href={loginPath()}
               className="relative tap whitespace-nowrap px-2 py-2 text-sm font-medium sm:px-3"
               style={{ color: S.text }}
+              {...fpText("landing.nav.login")}
             >
               {t("landing.nav.login")}
             </Link>
@@ -894,6 +911,7 @@ export default function Home() {
               href={signupPath()}
               className="relative tap hidden whitespace-nowrap px-3 py-2 text-sm font-medium md:block"
               style={{ color: S.text }}
+              {...fpText("landing.nav.getStarted")}
             >
               {t("landing.nav.getStarted")}
             </Link>
@@ -901,7 +919,7 @@ export default function Home() {
                 alone drew it 35px tall — `.btn-glow`'s own line-height
                 undercuts the one `text-sm` brings — so the floor is stated
                 rather than hoped for; the bar is 56px and has the room. */}
-            <Link href="/try" className="btn-glow inline-flex min-h-11 items-center whitespace-nowrap px-3 py-2 text-sm sm:px-4">
+            <Link href="/try" className="btn-glow inline-flex min-h-11 items-center whitespace-nowrap px-3 py-2 text-sm sm:px-4" {...fpText("landing.nav.tryShort")}>
               {t("landing.nav.tryShort")}
             </Link>
           </div>
@@ -909,22 +927,24 @@ export default function Home() {
       </nav>
 
       <main id="main" tabIndex={-1}>
-        <section aria-label={t("landing.hero.eyebrow")} className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-24 sm:pt-20">
+        <section aria-label={t("landing.hero.eyebrow")} {...fpLabel("landing.hero.eyebrow")} className="mx-auto max-w-6xl px-6 pb-16 pt-12 sm:pb-24 sm:pt-20">
           <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-6">
-              <p className="mb-4 text-sm font-semibold" style={{ color: S.primary }}>
+              <p className="mb-4 text-sm font-semibold" style={{ color: S.primary }} {...fpText("landing.hero.eyebrow")}>
                 {t("landing.hero.eyebrow")}
               </p>
               <h1
                 className="font-display text-[2.5rem] font-bold leading-[1.04] sm:text-5xl lg:text-[3.5rem]"
                 style={{ color: S.text }}
               >
-                {t("landing.hero.titleLine1")}
+                {/* Each part in its own span, so the first-paint script can
+                    write each one: it replaces an element's whole text. */}
+                <span {...fpText("landing.hero.titleLine1")}>{t("landing.hero.titleLine1")}</span>
                 <br />
-                {t("landing.hero.titleStart")}
-                <span style={{ color: S.primary }}>{t("landing.hero.titleHighlight")}</span>
+                <span {...fpText("landing.hero.titleStart")}>{t("landing.hero.titleStart")}</span>
+                <span style={{ color: S.primary }} {...fpText("landing.hero.titleHighlight")}>{t("landing.hero.titleHighlight")}</span>
               </h1>
-              <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }}>
+              <p className="mt-6 max-w-[var(--measure)] text-lg leading-relaxed" style={{ color: S.prose }} {...fpText("landing.hero.subtitle")}>
                 {t("landing.hero.subtitle")}
               </p>
               {/* The demo leads and signup follows: a stranger sees the
@@ -935,17 +955,18 @@ export default function Home() {
                   href="/try"
                   className="btn-glow inline-flex items-center justify-center gap-2 px-5 py-3 text-base"
                 >
-                  {t("landing.hero.ctaSecondary")}
+                  <span {...fpText("landing.hero.ctaSecondary")}>{t("landing.hero.ctaSecondary")}</span>
                   <Icon name="arrowRight" aria-hidden size={16} weight={2.25} />
                 </Link>
                 <Link
                   href={signupPath()}
                   className="btn-ghost inline-flex items-center justify-center px-5 py-3 text-base"
+                  {...fpText("landing.hero.ctaPrimary")}
                 >
                   {t("landing.hero.ctaPrimary")}
                 </Link>
               </div>
-              <p className="mt-4 text-sm" style={{ color: S.muted }}>
+              <p className="mt-4 text-sm" style={{ color: S.muted }} {...fpText("landing.hero.reassurance")}>
                 {t("landing.hero.reassurance")}
               </p>
               {/* The third road out of the hero, and deliberately the quiet
@@ -954,7 +975,7 @@ export default function Home() {
                   the only one of the three who is asked for nothing at all, not
                   even notes. See app/example/page.tsx. */}
               <p className="mt-2 text-sm">
-                <Link href="/example" className="underline underline-offset-4" style={{ color: S.muted }}>
+                <Link href="/example" className="underline underline-offset-4" style={{ color: S.muted }} {...fpText("example.heroLink")}>
                   {t("example.heroLink")}
                 </Link>
               </p>
@@ -964,11 +985,11 @@ export default function Home() {
               <p className="tnum mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs" style={{ color: S.muted }}>
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="clock" aria-hidden size={13} />
-                  {t("landing.badges.generate")}
+                  <span {...fpText("landing.badges.generate")}>{t("landing.badges.generate")}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="flame" aria-hidden size={13} />
-                  {t("landing.badges.streak")}
+                  <span {...fpText("landing.badges.streak")}>{t("landing.badges.streak")}</span>
                 </span>
               </p>
             </div>

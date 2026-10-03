@@ -437,3 +437,86 @@ export function tryFirstPaintTable(): Record<string, Array<string | null>> {
 export function tryFirstPaintScript(table: Record<string, Array<string | null>>): string {
   return firstPaintScript(table, TRY_FIRST_PAINT_KEYS, TRY_SPLIT_PATTERN);
 }
+
+/* ── / (the signed-out landing) ──────────────────────────────────────── */
+
+/**
+ * Every key the landing's prerendered first screen marks: the bar at the top,
+ * the hero, and the demo window beside it as its first beat draws it.
+ *
+ * Instagram's bio link, a shared link and search all land on `/`, and its
+ * HTML is English. On Fast 3G with a 4x slower CPU a Sinhala, Hindi, Korean
+ * or Spanish phone read that English from about 1.5 s until hydration swapped
+ * it at about 5.2 s, and the swap was the page's layout shift: CLS 0.29 in
+ * Sinhala at 360x740 and 0.18 in Hindi, the hero's first button moving 30 to
+ * 100 px under the thumb.
+ *
+ * A list of its own, like /try's, and only what a signed-out visitor sees on
+ * arrival: everything under the hero is below a phone's fold and is left to
+ * hydration, which keeps the bytes every reader pays for, English included,
+ * to these words in nine languages. The demo window is in it because its
+ * notes sample grows by lines in Sinhala, which was most of that shift.
+ * tests/landing-first-paint.test.ts renders the page and fails if a
+ * translated word above the marquee is unmarked, or a key here is marked
+ * nowhere.
+ */
+export const LANDING_FIRST_PAINT_KEYS = [
+  "landing.nav.howItWorks",
+  "landing.nav.toolkit",
+  "landing.nav.pricing",
+  "landing.nav.faq",
+  "nav.language",
+  "landing.nav.login",
+  "landing.nav.getStarted",
+  "landing.nav.tryShort",
+  "landing.hero.eyebrow",
+  "landing.hero.titleLine1",
+  "landing.hero.titleStart",
+  "landing.hero.titleHighlight",
+  "landing.hero.subtitle",
+  "landing.hero.ctaSecondary",
+  "landing.hero.ctaPrimary",
+  "landing.hero.reassurance",
+  "example.heroLink",
+  "landing.preview.newPack",
+  "landing.preview.ready",
+  "landing.preview.yourNotes",
+  "landing.preview.notesSample",
+  "landing.badges.generate",
+  "landing.badges.streak",
+] as const;
+
+/** What the landing shows for `key` in `locale`, given the dictionary's `value`. */
+export function landingFirstPaintWord(key: string, value: string, locale: Locale): string {
+  return key === "nav.language" ? languageButtonLabel(value, LOCALE_NAMES[locale]) : value;
+}
+
+/**
+ * One locale's strings, in the order of LANDING_FIRST_PAINT_KEYS. Null, so the
+ * English stays, when the key is missing in that locale or in English, is not
+ * a plain string, or leaves anything in braces: none of these is filled with a
+ * value, so a `{count}` would be printed raw.
+ */
+export function landingFirstPaintRow(dictionary: unknown, english: unknown, locale: Locale): Array<string | null> {
+  return LANDING_FIRST_PAINT_KEYS.map((key) => {
+    const value = lookup(dictionary, key);
+    if (typeof value !== "string" || typeof lookup(english, key) !== "string") return null;
+    const word = landingFirstPaintWord(key, value, locale);
+    return /\{\w+\}/.test(word) ? null : word;
+  });
+}
+
+/** Every locale's row for `/`. English has none; the HTML is already English. */
+export function landingFirstPaintTable(): Record<string, Array<string | null>> {
+  const table: Record<string, Array<string | null>> = {};
+  for (const locale of LOCALES) {
+    if (locale === DEFAULT_LOCALE) continue;
+    table[locale] = landingFirstPaintRow(DICTIONARIES[locale], DICTIONARIES[DEFAULT_LOCALE], locale);
+  }
+  return table;
+}
+
+/** The same script as /auth's, reading the landing's table. It splits nothing. */
+export function landingFirstPaintScript(table: Record<string, Array<string | null>>): string {
+  return firstPaintScript(table, LANDING_FIRST_PAINT_KEYS);
+}

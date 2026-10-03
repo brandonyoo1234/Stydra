@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import LandingPage from "./landing-page";
+import { authFirstPaintStyle, landingFirstPaintScript, landingFirstPaintTable } from "@/lib/i18n/first-paint-script";
 import en from "@/lib/i18n/dictionaries/en";
 import { LANDING_FAQ } from "@/lib/faq";
 import { canonicalUrl, hreflangAlternates, shareMeta } from "@/lib/public-pages";
@@ -72,6 +74,13 @@ const jsonLd = {
 };
 
 export default function Page() {
+  // Rewrites the prerendered English hero and bar in the reader's language
+  // before the JavaScript arrives (lib/i18n/first-paint.ts), as
+  // app/try/layout.tsx does for /try. After the page, so the words it marks
+  // have been parsed when it runs, and in a Suspense boundary of its own, so
+  // its bytes come after the page's boundary rather than pushing that
+  // boundary over React's inline-chunk budget (app/auth/layout.tsx).
+  const script = landingFirstPaintScript(landingFirstPaintTable());
   return (
     <>
       {/* Escaping `<` guards against HTML injection if dictionary copy ever
@@ -81,6 +90,10 @@ export default function Page() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <LandingPage />
+      <Suspense fallback={null}>
+        <style dangerouslySetInnerHTML={{ __html: authFirstPaintStyle() }} />
+        <script dangerouslySetInnerHTML={{ __html: script }} />
+      </Suspense>
     </>
   );
 }
