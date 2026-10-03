@@ -1258,6 +1258,9 @@ const hi: Dictionary = {
     percentCorrect: "{percent}% सही",
     resultExcellent: "बढ़िया काम! आप वाकई यह जानते हैं।",
     resultGood: "अच्छा काम! जो चूके उन्हें पढ़ते रहें।",
+    // quiz-missed-cards: the results screen's way into the cards behind the
+    // wrong answers, dealt on the pack page.
+    studyMissed: { one: "जो {count} कार्ड चूका, उसे पढ़ें", other: "जो {count} कार्ड चूके, उन्हें पढ़ें" },
     resultKeep: "लगे रहें — पैक की समीक्षा करें और फिर कोशिश करें!",
     streakSafe: "🔥 {count} दिन की स्ट्रीक — आज दर्ज हो गया",
     streakDayNotSaved: "🔥 {count} दिन की स्ट्रीक — पर आज दर्ज नहीं हो सका। अपना कनेक्शन जाँचें।",
@@ -1309,6 +1312,9 @@ const hi: Dictionary = {
     studyToday: { one: "आज के {count} कार्ड पढ़ें", other: "आज के {count} कार्ड पढ़ें" },
     studyAll: "सभी पढ़ें",
     todayLabel: { one: "आज — {count} कार्ड", other: "आज — {count} कार्ड" },
+    // quiz-missed-cards: the heading over the cards the quiz's "Study the N
+    // you missed" deals on this page.
+    missedLabel: { one: "क्विज़ में चूका — {count} कार्ड", other: "क्विज़ में चूके — {count} कार्ड" },
     quiz: "क्विज़",
     recall: "स्मरण",
     exit: "← बाहर निकलें",

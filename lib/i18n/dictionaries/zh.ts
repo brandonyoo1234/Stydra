@@ -1228,6 +1228,9 @@ const zh: Dictionary = {
     percentCorrect: "{percent}% 正确",
     resultExcellent: "干得漂亮！你真的掌握了。",
     resultGood: "做得不错！继续复习你答错的那些。",
+    // quiz-missed-cards: the results screen's way into the cards behind the
+    // wrong answers, dealt on the pack page.
+    studyMissed: { other: "学习答错的 {count} 张卡" },
     resultKeep: "继续加油——复习学习包再试一次！",
     streakSafe: "🔥 连续 {count} 天 —— 今天已计入",
     streakDayNotSaved: "🔥 连续 {count} 天 —— 但今天没有保存。请检查网络。",
@@ -1279,6 +1282,9 @@ const zh: Dictionary = {
     studyToday: { other: "学习今天的 {count} 张卡" },
     studyAll: "全部学习",
     todayLabel: { other: "今天——{count} 张卡" },
+    // quiz-missed-cards: the heading over the cards the quiz's "Study the N
+    // you missed" deals on this page.
+    missedLabel: { other: "测验中答错——{count} 张卡" },
     quiz: "测验",
     recall: "回忆",
     exit: "← 退出",

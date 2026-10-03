@@ -1270,6 +1270,9 @@ const si: Dictionary = {
     percentCorrect: "{percent}% නිවැරදියි",
     resultExcellent: "විශිෂ්ට වැඩක්! ඔබ මෙය ඇත්තටම දන්නවා.",
     resultGood: "හොඳ වැඩක්! ඔබ මගහැරුණු ඒවා දිගටම පාඩම් කරන්න.",
+    // quiz-missed-cards: the results screen's way into the cards behind the
+    // wrong answers, dealt on the pack page.
+    studyMissed: { one: "මගහැරුණු කාඩ්පත් {count} පාඩම් කරන්න", other: "මගහැරුණු කාඩ්පත් {count} පාඩම් කරන්න" },
     resultKeep: "දිගටම කරගෙන යන්න — පැකේජය පුනරීක්ෂණය කර නැවත උත්සාහ කරන්න!",
     streakSafe: "🔥 දින {count} අඛණ්ඩතාව — අද ලකුණු කර ඇත",
     streakDayNotSaved: "🔥 දින {count} අඛණ්ඩතාව — නමුත් අද සුරැකුණේ නැත. ඔබේ සම්බන්ධතාවය පරීක්ෂා කරන්න.",
@@ -1321,6 +1324,9 @@ const si: Dictionary = {
     studyToday: { one: "අද කාඩ්පත් {count}ක් අධ්‍යයනය කරන්න", other: "අද කාඩ්පත් {count}ක් අධ්‍යයනය කරන්න" },
     studyAll: "සියල්ල අධ්‍යයනය",
     todayLabel: { one: "අද — කාඩ්පත් {count}ක්", other: "අද — කාඩ්පත් {count}ක්" },
+    // quiz-missed-cards: the heading over the cards the quiz's "Study the N
+    // you missed" deals on this page.
+    missedLabel: { one: "ප්‍රශ්නාවලියේ මගහැරුණු — කාඩ්පත් {count}ක්", other: "ප්‍රශ්නාවලියේ මගහැරුණු — කාඩ්පත් {count}ක්" },
     quiz: "ප්‍රශ්නාවලිය",
     recall: "සිහිකැඳවීම",
     exit: "← ඉවත් වන්න",

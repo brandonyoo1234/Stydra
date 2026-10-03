@@ -1230,6 +1230,9 @@ const ja: Dictionary = {
     percentCorrect: "{percent}% 正解",
     resultExcellent: "素晴らしい！本当に理解しています。",
     resultGood: "よくできました！間違えたものを引き続き学びましょう。",
+    // quiz-missed-cards: the results screen's way into the cards behind the
+    // wrong answers, dealt on the pack page.
+    studyMissed: { other: "間違えた{count}枚を学習" },
     resultKeep: "その調子——パックを復習してもう一度挑戦！",
     streakSafe: "🔥 {count} 日連続 — 今日はカウント済み",
     streakDayNotSaved: "🔥 {count} 日連続 — でも今日は保存されませんでした。接続を確認してください。",
@@ -1281,6 +1284,9 @@ const ja: Dictionary = {
     studyToday: { other: "今日の{count}枚を学習" },
     studyAll: "すべて学習",
     todayLabel: { other: "今日——{count}枚のカード" },
+    // quiz-missed-cards: the heading over the cards the quiz's "Study the N
+    // you missed" deals on this page.
+    missedLabel: { other: "クイズで間違えた——{count}枚のカード" },
     quiz: "クイズ",
     recall: "想起",
     exit: "← 終了",

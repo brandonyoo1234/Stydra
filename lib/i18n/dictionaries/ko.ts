@@ -1356,6 +1356,9 @@ const ko: Dictionary = {
     percentCorrect: "{percent}% 정답",
     resultExcellent: "훌륭해요! 정말 잘 알고 있네요.",
     resultGood: "잘했어요! 놓친 부분만 더 봐 두세요.",
+    // quiz-missed-cards: the results screen's way into the cards behind the
+    // wrong answers, dealt on the pack page.
+    studyMissed: { other: "틀린 {count}장 학습" },
     resultKeep: "조금만 더 — 팩을 복습하고 다시 도전해 보세요!",
     streakSafe: "🔥 {count}일 연속 — 오늘은 확정됐습니다",
     streakDayNotSaved: "🔥 {count}일 연속 — 하지만 오늘은 저장되지 않았습니다. 연결 상태를 확인해 주세요.",
@@ -1407,6 +1410,9 @@ const ko: Dictionary = {
     studyToday: { other: "오늘의 {count}장 학습" },
     studyAll: "전체 학습",
     todayLabel: { other: "오늘 — 카드 {count}장" },
+    // quiz-missed-cards: the heading over the cards the quiz's "Study the N
+    // you missed" deals on this page.
+    missedLabel: { other: "퀴즈에서 틀림 — 카드 {count}장" },
     quiz: "퀴즈",
     recall: "인출",
     exit: "← 나가기",

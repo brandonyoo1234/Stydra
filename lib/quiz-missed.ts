@@ -22,16 +22,11 @@
  *
  * Pure, so the pairing can be tested without a screen.
  *
- * **Nothing renders this yet.** The results screen was going to deal these
- * cards through the review session in place, and a session cannot be hosted
- * inside app/quiz/[id]/page.tsx as that page stands: every screen that renders
- * one is held to being nothing but the session inside its `<main>`
- * (tests/session-banner.test.ts), to dealing it cards that came out of
- * lib/review-queue.ts (tests/rating-controls.test.ts), and to telling it when
- * its queue came up short. Those rules are right, and the quiz screen — a
- * start screen, ten questions and a results list in one `<main>` — meets none
- * of them. So the session wants a screen of its own that reads the finished
- * run back out of lib/quiz-run-store.ts (which keeps it now) and calls this.
+ * Rendered by the quiz's results screen (app/quiz/[id]/page.tsx) as "Study
+ * the N you missed", a link to `/pack/<id>?study=missed&cards=…` that the pack
+ * page reads back with `missedFromUrl` and deals through its own session — so
+ * no session is hosted inside the quiz screen, and every rating is keyed on
+ * the card's real index.
  */
 import { cardsFor } from "@/lib/card-context";
 import { isStudyable } from "@/lib/review-queue";
@@ -82,4 +77,55 @@ export function missedCards(
     missed.push(card);
   });
   return missed.sort((a, b) => a.cardIndex - b.cardIndex);
+}
+
+/** The `?study=` value the results screen's link carries. */
+export const STUDY_MISSED = "missed";
+
+/** The link the results screen offers for `missed` (what `missedCards` gave). */
+export function missedStudyHref(packId: string | number, missed: readonly { cardIndex: number }[]): string {
+  return `/pack/${packId}?study=${STUDY_MISSED}&cards=${missed.map((m) => m.cardIndex).join(",")}`;
+}
+
+/**
+ * `?cards=` read back on the pack page: the stored-deck indices to deal.
+ *
+ * The address bar is not trusted with an index — a link kept after the deck
+ * was edited, one pasted from another pack, one typed by hand — so every entry
+ * has to earn its place: a plain non-negative integer, inside the deck the page
+ * holds, on a card with two faces (`isStudyable`, as `missedCards` requires),
+ * and not already taken. Never more than the deck has; deck order, as
+ * `missedCards` gives it.
+ *
+ * Empty when nothing survives, and the caller falls back to `?study=1`'s deal
+ * rather than open an empty session.
+ */
+export function missedFromUrl(
+  raw: string | null | undefined,
+  cards: readonly { question: string; answer: string }[],
+): number[] {
+  if (!raw) return [];
+  const picked = new Set<number>();
+  for (const part of raw.split(",")) {
+    if (!/^\d{1,6}$/.test(part)) continue;
+    const i = Number(part);
+    if (i >= cards.length || !isStudyable(cards[i])) continue;
+    picked.add(i);
+    if (picked.size >= cards.length) break;
+  }
+  return [...picked].sort((a, b) => a - b);
+}
+
+/**
+ * What the pack page deals for its query string: the `missedFromUrl` cards
+ * paired with their stored-deck index (the shape `rateCard` keys on), when the
+ * query is `?study=missed`. Empty for any other `study`, and for a `cards`
+ * with nothing in it worth dealing — both mean the page's usual `?study=1`.
+ */
+export function missedDeal<C extends { question: string; answer: string }>(
+  params: URLSearchParams,
+  cards: readonly C[],
+): { card: C; idx: number }[] {
+  if (params.get("study") !== STUDY_MISSED) return [];
+  return missedFromUrl(params.get("cards"), cards).map((idx) => ({ card: cards[idx], idx }));
 }

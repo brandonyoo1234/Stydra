@@ -1265,6 +1265,9 @@ const pt: Dictionary = {
     percentCorrect: "{percent}% correto",
     resultExcellent: "Excelente trabalho! Você sabe mesmo.",
     resultGood: "Bom trabalho! Continue estudando as que errou.",
+    // quiz-missed-cards: the results screen's way into the cards behind the
+    // wrong answers, dealt on the pack page.
+    studyMissed: { one: "Estude o {count} cartão que errou", other: "Estude os {count} que errou" },
     resultKeep: "Continue — revise o pacote e tente de novo!",
     streakSafe: "🔥 Sequência de {count} dias — hoje está garantido",
     streakDayNotSaved: "🔥 Sequência de {count} dias — mas a sessão de hoje não foi salva. Verifique sua conexão.",
@@ -1316,6 +1319,9 @@ const pt: Dictionary = {
     studyToday: { one: "Estudar o {count} cartão de hoje", other: "Estudar os {count} cartões de hoje" },
     studyAll: "Estudar todos",
     todayLabel: { one: "Hoje — {count} cartão", other: "Hoje — {count} cartões" },
+    // quiz-missed-cards: the heading over the cards the quiz's "Study the N
+    // you missed" deals on this page.
+    missedLabel: { one: "Errado no quiz — {count} cartão", other: "Errados no quiz — {count} cartões" },
     quiz: "Quiz",
     recall: "Evocar",
     exit: "← Sair",

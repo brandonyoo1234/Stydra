@@ -1642,6 +1642,9 @@ const en = {
     percentCorrect: "{percent}% correct",
     resultExcellent: "Excellent work! You really know this.",
     resultGood: "Good job! Keep studying the ones you missed.",
+    // quiz-missed-cards: the results screen's way into the cards behind the
+    // wrong answers, dealt on the pack page.
+    studyMissed: { one: "Study the {count} card you missed", other: "Study the {count} cards you missed" },
     resultKeep: "Keep going — review the pack and try again!",
     streakSafe: "🔥 {count} day streak — today is locked in",
     streakDayNotSaved: "🔥 {count} day streak — but today didn’t save. Check your connection.",
@@ -1693,6 +1696,9 @@ const en = {
     studyToday: { one: "Study today's {count} card", other: "Study today's {count} cards" },
     studyAll: "Study all",
     todayLabel: { one: "Today — {count} card", other: "Today — {count} cards" },
+    // quiz-missed-cards: the heading over the cards the quiz's "Study the N
+    // you missed" deals on this page.
+    missedLabel: { one: "Missed in the quiz — {count} card", other: "Missed in the quiz — {count} cards" },
     quiz: "Quiz",
     recall: "Recall",
     exit: "← Exit",

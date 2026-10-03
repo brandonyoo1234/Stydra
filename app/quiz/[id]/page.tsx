@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useRef, use } from "react";
+import { useState, useEffect, useMemo, useRef, use } from "react";
 import { supabase, getAuthHeaders } from "@/lib/supabase";
 import { sharedGetUser } from "@/lib/shared-user";
 import { S } from "@/lib/theme-tokens";
@@ -26,6 +26,7 @@ import { packIdFrom } from "@/lib/pack-id";
 import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
 import { quizSource } from "@/lib/quiz-source";
+import { missedCards, missedStudyHref } from "@/lib/quiz-missed";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
 import { Icon } from "@/components/Icon";
@@ -156,6 +157,14 @@ function QuizScreen({ id }: { id: string }) {
   // the same question, because `coerceStoredCards` leaves a malformed row as a
   // blank card and a deck of blanks counts.
   const source = quizSource(pack?.flashcards);
+
+  // The cards behind the wrong answers, for the results screen's "Study the N
+  // you missed" (lib/quiz-missed.ts). Only once the run is over: mid-quiz the
+  // unanswered questions would all read as misses.
+  const missed = useMemo(
+    () => (finished && pack ? missedCards(questions, answers, pack.flashcards) : []),
+    [finished, pack, questions, answers],
+  );
 
   // The four options stop being controls the moment one is picked. Three of
   // them were never going to do anything and the fourth has already done it —
@@ -927,9 +936,20 @@ function QuizScreen({ id }: { id: string }) {
                   puts the real session summary in front of them, which is the
                   only screen in the app that asks for notification permission
                   (components/PushAsk.tsx) — so the streak this page just drew
-                  becomes something we can defend tomorrow. */}
+                  becomes something we can defend tomorrow.
+
+                  With a miss on the sheet, the bright button is the cards
+                  behind those misses (lib/quiz-missed.ts), dealt on the pack
+                  page by `?study=missed` — "Keep studying the ones you missed"
+                  with a way to — and Start studying steps back to a ghost. */}
+              {missed.length > 0 && (
+                <Link href={missedStudyHref(id, missed)}
+                  className="btn-glow inline-flex min-h-11 items-center px-5 py-2.5 text-sm">
+                  {t("quiz.studyMissed", { count: missed.length })}
+                </Link>
+              )}
               <Link href={`/pack/${id}?study=1`}
-                className="btn-glow px-5 py-2.5 text-sm">
+                className={`${missed.length > 0 ? "btn-ghost" : "btn-glow"} inline-flex min-h-11 items-center px-5 py-2.5 text-sm`}>
                 {t("pack.startStudying")}
               </Link>
             </div>

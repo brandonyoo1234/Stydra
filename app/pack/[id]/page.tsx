@@ -21,6 +21,7 @@ import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
 import { incrementReviewedToday } from "@/lib/daily";
 import { dueCards, isStudyable, progressForCard, ratedCards, studyableCards, todayDeckFor, unseenCards, type QueuedCard } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
+import { missedDeal } from "@/lib/quiz-missed";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { isPlanDayHeading } from "@/lib/study-plan-text";
 import { dayKey, localDateKey } from "@/lib/dates";
@@ -1601,7 +1602,7 @@ function PackScreen({ id }: { id: string }) {
   const [studyDeal, setStudyDeal] = useState<{
     pairs: { card: Flashcard; idx: number }[];
     /** Which entrance this was, for the label the overlay's header prints. */
-    kind: "all" | "unrated" | "due" | "today";
+    kind: "all" | "unrated" | "due" | "today" | "missed";
   } | null>(null);
   const [recallMode, setRecallMode] = useState(false);
   const [weakSpotsMode, setWeakSpotsMode] = useState(false);
@@ -2112,10 +2113,18 @@ function PackScreen({ id }: { id: string }) {
     // with nothing due and nothing unseen, keeps `resumeOrderOf`: the whole
     // pack, unseen first, the honest answer to "study anyway".
     const todays = todayDeckFor(row, cardProgress, localDateKey());
+    // `?study=missed&cards=1,4,7` is the quiz's "Study the N you missed": the
+    // cards behind its wrong answers (lib/quiz-missed.ts), dealt here so they
+    // are rated through `rateCard` on their real index like any other session.
+    // A `cards` with nothing in it that survives `missedFromUrl` — a deck
+    // edited since, a hand-typed link — falls back to `?study=1`'s deal below.
+    const missed = missedDeal(params, flashcards);
     dealtFromUrl.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (the address bar), which has no value during render
-    setStudyDeal(todays ? todayDealOf(todays) : { pairs: deck, kind: "all" });
+    if (missed.length > 0) setStudyDeal({ pairs: missed, kind: "missed" });
+    else setStudyDeal(todays ? todayDealOf(todays) : { pairs: deck, kind: "all" });
     params.delete("study");
+    params.delete("cards");
     const query = params.toString();
     window.history.replaceState(null, "",
       `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
@@ -3155,7 +3164,9 @@ function PackScreen({ id }: { id: string }) {
               ? t("pack.dueTodayLabel", { count: studyDeal.pairs.length })
               : studyDeal.kind === "today"
                 ? t("pack.todayLabel", { count: studyDeal.pairs.length })
-                : t("pack.allCards")}
+                : studyDeal.kind === "missed"
+                  ? t("pack.missedLabel", { count: studyDeal.pairs.length })
+                  : t("pack.allCards")}
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
