@@ -327,7 +327,16 @@ export type InviteFirstPaintCounts = Partial<Record<string, number>>;
  * `{placeholder}` is left after filling: a raw `{count}` is never printed.
  */
 export function inviteFirstPaintRow(locale: Locale, counts: InviteFirstPaintCounts): Array<string | null> {
-  return INVITE_FIRST_PAINT_KEYS.map((key) => {
+  return countedRow(INVITE_FIRST_PAINT_KEYS, locale, counts);
+}
+
+/**
+ * One locale's strings for `keys`, each through `translate` and filled with
+ * its number from `counts` where its sentence has one. What
+ * `inviteFirstPaintRow` says, for any page's list.
+ */
+function countedRow(keys: readonly string[], locale: Locale, counts: Partial<Record<string, number>>): Array<string | null> {
+  return keys.map((key) => {
     const own = lookup(DICTIONARIES[locale], key);
     if (typeof own !== "string" && !(own && typeof own === "object")) return null;
     const count = counts[key];
@@ -519,4 +528,73 @@ export function landingFirstPaintTable(): Record<string, Array<string | null>> {
 /** The same script as /auth's, reading the landing's table. It splits nothing. */
 export function landingFirstPaintScript(table: Record<string, Array<string | null>>): string {
   return firstPaintScript(table, LANDING_FIRST_PAINT_KEYS);
+}
+
+/* ── /share/[share_id] ───────────────────────────────────────────────── */
+
+/**
+ * Every key a shared pack's server HTML marks, as it is drawn for a reader
+ * nobody has identified yet: the nav's sign-up, the heading's label and count,
+ * Share, the Save panel's sentence and its two doors, each card's four labels,
+ * and the closing panel. Plus "Loading pack…", which is the whole screen when
+ * the server could not read the pack, and upload.untitledPack, the heading of a pack
+ * with no name of its own.
+ *
+ * A shared pack is opened by a friend, nearly always in a chat app's browser
+ * on a phone, and its HTML is English. On Fast 3G with a 4x slower CPU a
+ * Sinhala, Korean or Hindi reader read "Sign up free", "Shared study pack",
+ * "Create free account" and "Question" over each card from about 0.9 s until
+ * hydration swapped them at about 3.1 s, and in Sinhala at 360 px the swap
+ * was the page's layout shift. With the JavaScript blocked, English for good.
+ *
+ * A list of its own, like /invite's: only what that HTML shows. Not Save,
+ * "Open my copy", the owner's panel or a failed load's retry, which only a
+ * reader the route has answered for is ever drawn. Each card's labels are one
+ * entry, written into every card, so the table does not grow with the pack.
+ * tests/share-first-paint.test.ts renders the page and fails if a translated
+ * word in it is unmarked, or if a key here is marked nowhere.
+ */
+export const SHARE_FIRST_PAINT_KEYS = [
+  "share.signUpFree",
+  "share.loadingPack",
+  "share.sharedPack",
+  "upload.untitledPack",
+  "share.flashcardCount",
+  "pack.share",
+  "share.saveIntro",
+  "share.createFreeAccount",
+  "share.logIn",
+  "pack.question",
+  "pack.clickToReveal",
+  "pack.answer",
+  "share.clickToSeeQuestion",
+  "share.ctaTitle",
+  "share.ctaBody",
+  "share.ctaButton",
+] as const;
+
+/**
+ * One locale's strings for one shared pack, in the order of
+ * SHARE_FIRST_PAINT_KEYS. Through `translate`, the page's own `t()`, so the
+ * card count is in the reader's plural form and digits; null, so the English
+ * stays, when the locale has no such key or the count is not known.
+ */
+export function shareFirstPaintRow(locale: Locale, counts: Partial<Record<string, number>>): Array<string | null> {
+  return countedRow(SHARE_FIRST_PAINT_KEYS, locale, counts);
+}
+
+/** Every locale's row for one shared pack. English has none. */
+export async function shareFirstPaintTable(counts: Partial<Record<string, number>>): Promise<Record<string, Array<string | null>>> {
+  await Promise.all(LOCALES.map((locale) => loadDictionary(locale)));
+  const table: Record<string, Array<string | null>> = {};
+  for (const locale of LOCALES) {
+    if (locale === DEFAULT_LOCALE) continue;
+    table[locale] = shareFirstPaintRow(locale, counts);
+  }
+  return table;
+}
+
+/** The same script as /auth's, reading the shared pack's table. It splits nothing. */
+export function shareFirstPaintScript(table: Record<string, Array<string | null>>): string {
+  return firstPaintScript(table, SHARE_FIRST_PAINT_KEYS);
 }

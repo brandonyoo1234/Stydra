@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
-import { readSharedPack } from "@/lib/shared-pack";
+import { readShare } from "./read-share";
 import { canonicalUrl } from "@/lib/public-pages";
 import { listedDescription, listedShare, sharePath } from "@/lib/public-library";
 import { packName } from "@/lib/pack-name";
@@ -19,14 +18,7 @@ import SharePackView from "./SharePackView";
  * need exactly this material). The OG image is generated in opengraph-image.tsx.
  */
 
-/**
- * One read of the pack per request, shared by the metadata and the page.
- *
- * Both need it — the metadata to name the pack, the page to answer a dead link
- * with a real 404 — and `readSharedPack` goes through supabase-js rather than a
- * bare `fetch`, so nothing memoizes it for us.
- */
-const readShare = cache((shareId: string) => readSharedPack("share-page", shareId));
+// One read of the pack per request, shared with ./layout.tsx: see ./read-share.ts.
 
 export async function generateMetadata({
   params,

@@ -221,7 +221,7 @@ function renders(chain: Guard[], s: State): boolean {
 // The two panels, named by the claim each one makes rather than by its markup.
 const OWN_CLAIM = guardChain(only("invite.ownPack"));
 const OWN_LINK = guardChain(only("/pack/${pack.id}"));
-const OFFER_INTRO = guardChain(only("share.saveIntro"));
+const OFFER_INTRO = guardChain(only(`{t("share.saveIntro")}`));
 const OFFER_BUTTON = guardChain(only("share.saveToMyPacks"));
 const OFFER_COPY = guardChain(only("share.openMyCopy"));
 const OFFERS = [OFFER_INTRO, OFFER_BUTTON, OFFER_COPY];

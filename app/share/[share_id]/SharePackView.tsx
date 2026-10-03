@@ -29,6 +29,8 @@ import { claimAutoSave, hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSav
 import { claimShareMark, shareArrival, shareSavedLabel } from "./share-arrival";
 import { addressCarriesSignIn, authHint, readerBeforeAsking, subscribeAuthHint } from "@/lib/auth-hint";
 import { GUESS_HIDDEN, doorSlot, doorSlotClass, shareReader } from "./first-paint";
+import { fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
+import { displayText } from "@/lib/model-json";
 
 /**
  * lib/supabase, when it is needed and not before.
@@ -137,15 +139,15 @@ function FlashcardItem({ question, answer }: Flashcard) {
         style={{ border: LINE }}>
         <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>
-          <span className="label">{t("pack.question")}</span>
+          <span className="label" {...fpText("pack.question")}>{t("pack.question")}</span>
           <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
-          <span className="label">{t("pack.clickToReveal")}</span>
+          <span className="label" {...fpText("pack.clickToReveal")}>{t("pack.clickToReveal")}</span>
         </div>
         <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
           style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
-          <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
+          <span className="label" style={{ color: S.primary }} {...fpText("pack.answer")}>{t("pack.answer")}</span>
           <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
-          <span className="label">{t("share.clickToSeeQuestion")}</span>
+          <span className="label" {...fpText("share.clickToSeeQuestion")}>{t("share.clickToSeeQuestion")}</span>
         </div>
       </div>
     </button>
@@ -181,7 +183,7 @@ export default function SharePackView({
   initialPack?: InitialPack | null;
 }) {
   const leaveSignal = useLeaveSignal();
-  const { t, locale } = useI18n();
+  const { t, locale, ready } = useI18n();
   const router = useRouter();
   // The server's read, until the route's answer replaces it. `id` is absent
   // until then, and so is everything that depends on who is reading.
@@ -299,10 +301,10 @@ export default function SharePackView({
   // server's HTML, and — unseen — holding their room. See the Save panel.
   const saveDoors = (
     <>
-      <Link href={saveSignUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm">
+      <Link href={saveSignUpHref} className="btn-glow inline-flex items-center px-4 py-2 text-sm" {...fpText("share.createFreeAccount")}>
         {t("share.createFreeAccount")}
       </Link>
-      <Link href={saveLogInHref} className="btn-ghost inline-flex items-center px-4 py-2 text-sm">
+      <Link href={saveLogInHref} className="btn-ghost inline-flex items-center px-4 py-2 text-sm" {...fpText("share.logIn")}>
         {t("share.logIn")}
       </Link>
     </>
@@ -600,6 +602,9 @@ export default function SharePackView({
   // below is not drawn while `pack` is null, so the fallback is only ever what
   // the heading would have shown.
   const packTitle = packName(pack?.title, t("upload.untitledPack"));
+  // The heading's first-paint mark, only when the heading is ours: a pack's
+  // own name is its owner's, and not the script's to rewrite.
+  const headingMark = displayText(pack?.title) === null ? fpText("upload.untitledPack") : {};
 
   async function shareLink() {
     const url = window.location.href;
@@ -613,6 +618,15 @@ export default function SharePackView({
     }
     reportCopy(copyTimer, setCopied, (await copyText(url)) ? "ok" : "failed");
   }
+
+  // The server's HTML is English, and ./layout.tsx's script has written the
+  // reader's language into every element marked `fpText` before this code
+  // arrived. Once the page's language is known, that goes back to English if
+  // English is what the page turned out to be in — a reader whose dictionary
+  // never arrived. See settleFirstPaint.
+  useEffect(() => {
+    if (ready) settleFirstPaint(locale);
+  }, [ready, locale]);
 
   const doors = doorSlot({ hinted, signedIn, answered });
   // Where "make my own" and the logo go. The signed-out destination in the
@@ -639,14 +653,15 @@ export default function SharePackView({
             press it at first paint and an owner never sees it. After that it
             is drawn once somebody is known to be reading. */}
         {(hinted === null || signedIn !== null) && (
-          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? GUESS_HIDDEN : ""}`}>
+          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? GUESS_HIDDEN : ""}`}
+            {...(signedIn ? {} : fpText("share.signUpFree"))}>
             {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
           </Link>
         )}
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-6 pb-24 pt-8">
-        {loading && !pack && <p className="text-sm" style={{ color: S.muted }}>{t("share.loadingPack")}</p>}
+        {loading && !pack && <p className="text-sm" style={{ color: S.muted }} {...fpText("share.loadingPack")}>{t("share.loadingPack")}</p>}
 
         {!loading && !pack && loadError && (
           <div className="text-center mt-16">
@@ -676,9 +691,9 @@ export default function SharePackView({
           <>
             <div className="flex items-start justify-between">
               <div>
-                <p className="label mb-1">{t("share.sharedPack")}</p>
-                <h1 className="font-display text-3xl sm:text-4xl font-bold">{packTitle}</h1>
-                <p className="mt-2 text-sm tnum" style={{ color: S.muted }}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
+                <p className="label mb-1" {...fpText("share.sharedPack")}>{t("share.sharedPack")}</p>
+                <h1 className="font-display text-3xl sm:text-4xl font-bold" {...headingMark}>{packTitle}</h1>
+                <p className="mt-2 text-sm tnum" style={{ color: S.muted }} {...fpText("share.flashcardCount")}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
               </div>
               {/* "Share", not "Copy link", and the same word the pack screen's
                   own share button carries. The press is the sheet wherever
@@ -686,7 +701,8 @@ export default function SharePackView({
                   changes to "Copied!" to say so — which is the right order to
                   learn it in. A label naming the clipboard on a phone would
                   describe the one thing the press no longer does there. */}
-              <button onClick={() => void shareLink()} className="btn-ghost px-4 py-2 text-sm shrink-0">
+              <button onClick={() => void shareLink()} className="btn-ghost px-4 py-2 text-sm shrink-0"
+                {...(copied === "idle" ? fpText("pack.share") : {})}>
                 {copied === "ok" ? t("pack.copied") : copied === "failed" ? t("pack.copyFailed") : t("pack.share")}
               </button>
             </div>
@@ -753,7 +769,7 @@ export default function SharePackView({
             <div className="mt-6 rounded-xl p-4"
               style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm leading-relaxed" style={{ color: S.prose }}>
+                <p className="text-sm leading-relaxed" style={{ color: S.prose }} {...fpText("share.saveIntro")}>
                   {t("share.saveIntro")}
                 </p>
                 {/* A copy is a row in somebody's library, so a reader with no
@@ -829,10 +845,10 @@ export default function SharePackView({
             {/* Closing conversion CTA — the reader just got value from someone
                 else's notes; offer them the same for their own material. */}
             <div className="panel mt-10 p-6 text-center sm:p-8">
-              <p className="font-display text-lg font-bold" style={{ color: S.text }}>
+              <p className="font-display text-lg font-bold" style={{ color: S.text }} {...fpText("share.ctaTitle")}>
                 {t("share.ctaTitle")}
               </p>
-              <p className="mx-auto mt-2 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+              <p className="mx-auto mt-2 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }} {...fpText("share.ctaBody")}>
                 {t("share.ctaBody")}
               </p>
               {/* Two destinations for one promise. A reader with an account
@@ -841,11 +857,11 @@ export default function SharePackView({
                   would bounce them to a sign-in form, and "free" followed by
                   a form is the promise broken on the first screen. */}
               {outExits ? (
-                <Link href={SIGNED_OUT_CTA} className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
+                <Link href={SIGNED_OUT_CTA} className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm" {...fpText("share.ctaButton")}>
                   {t("share.ctaButton")}
                 </Link>
               ) : (
-                <Link href="/upload" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm">
+                <Link href="/upload" className="btn-glow mt-6 inline-flex items-center justify-center px-5 py-2.5 text-sm" {...fpText("share.ctaButton")}>
                   {t("share.ctaButton")}
                 </Link>
               )}
