@@ -49,6 +49,7 @@ import { useCampaignCarry } from "@/lib/use-campaign-carry";
 import { NavLogo } from "@/components/NavLogo";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useI18n } from "@/app/language-provider";
+import { fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { savePendingPack, clearPendingPack } from "@/lib/pending-pack";
 // A second line from the same module rather than a third name on the first:
 // tests/pending-pack.test.ts pins that line verbatim as the proof that /try
@@ -307,7 +308,9 @@ function UploadNudge({ className, topic }: { className: string; topic: boolean }
   const carry = useCampaignCarry();
   const { t } = useI18n();
   return (
-    <p className={className} style={{ color: S.muted }}>
+    // Marked for the first-paint script in the notes arm, the one the HTML
+    // carries; see TRY_FIRST_PAINT_KEYS.
+    <p className={className} style={{ color: S.muted }} {...(topic ? {} : fpSplit("growth.try.uploadNudge"))}>
       {(topic
         ? t("growth.try.topicUploadNudge").split(/(\{signup\})/)
         : t("growth.try.uploadNudge").split(/(\{signup\})/)
@@ -318,11 +321,12 @@ function UploadNudge({ className, topic }: { className: string; topic: boolean }
             href={carry(UPLOAD_SIGNUP)}
             className="underline transition hover:opacity-70"
             style={{ color: S.accent }}
+            {...fpText("growth.try.uploadNudgeCta")}
           >
             {t("growth.try.uploadNudgeCta")}
           </Link>
         ) : (
-          <span key={i}>{part}</span>
+          <span key={i} {...fpPart()}>{part}</span>
         ),
       )}
     </p>
@@ -487,7 +491,13 @@ function readerLocale(fallback: Locale): Locale {
 export default function TryPage() {
   const leaveSignal = useLeaveSignal();
   const router = useRouter();
-  const { locale, t } = useI18n();
+  const { locale, ready, t } = useI18n();
+  // Once the page's language is known, the first-paint script's words go back
+  // to English if that is what the page turned out to be in: a reader whose
+  // dictionary never arrived. See settleFirstPaint.
+  useEffect(() => {
+    if (ready) settleFirstPaint(locale);
+  }, [ready, locale]);
   /**
    * Puts the advert back on every link out of this page.
    *
@@ -2099,10 +2109,12 @@ export default function TryPage() {
         className="underline transition hover:opacity-70"
         style={{ color: S.muted }}
       >
-        {t("landing.footer.privacy")}
+        {/* Its own span, so the script's write leaves the link's
+            "opens in a new tab" line alone. */}
+        <span {...fpText("landing.footer.privacy")}>{t("landing.footer.privacy")}</span>
       </NewTabLink>
     ) : (
-      <span key={i}>{part}</span>
+      <span key={i} {...fpPart()}>{part}</span>
     );
   /**
    * Grey placeholders for the cards still to come, so the six the button
@@ -2125,7 +2137,16 @@ export default function TryPage() {
   const hint = demoNotesHint(notes);
 
   return (
-    <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
+    // Every word the prerendered first screen shows carries an fp mark, so the
+    // script app/try/layout.tsx inlines can write the advert's language into
+    // it before hydration (lib/i18n/first-paint.ts). `lang` the same way: the
+    // script sets the reader's here, and React writes the page's once ready.
+    <div
+      className="min-h-screen font-sans"
+      style={{ background: S.bg, color: S.text }}
+      lang={ready ? locale : undefined}
+      {...fpLang()}
+    >
       {/* Tighter on a phone: the ad's traffic is a 375-wide webview with about
           700px of usable height, and everything above the textarea is a tax
           on the one thing the visitor came to do. `prefetch={false}` on the
@@ -2143,7 +2164,7 @@ export default function TryPage() {
             and the word was the child that gave, which on the page every paid
             visitor lands on is the last thing that should. */}
         <div className="flex items-center gap-2 sm:gap-3">
-          <LanguageSelector />
+          <LanguageSelector firstPaint />
           {/* "Log in" is the wrong thing to offer somebody who already is.
               34.8px, a 32.8 padding box inside the border; `.tap` grows that
               to 44.8. Its region reaches 8px left, the row's gap, so it meets
@@ -2151,6 +2172,7 @@ export default function TryPage() {
           <Link
             href={accountId ? "/dashboard" : carry(loginPath())}
             className="relative tap btn-ghost px-3 py-2 text-sm sm:px-4"
+            {...(accountId ? {} : fpText("growth.try.login"))}
           >
             {accountId ? t("growth.try.signedInNav") : t("growth.try.login")}
           </Link>
@@ -2159,7 +2181,7 @@ export default function TryPage() {
 
       <main id="main" tabIndex={-1} className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-24">
         <div className="pt-4 sm:pt-8">
-          <p className="label mb-2.5">{t("growth.try.eyebrow")}</p>
+          <p className="label mb-2.5" {...fpText("growth.try.eyebrow")}>{t("growth.try.eyebrow")}</p>
           {/* Two lines at 375 instead of three: this heading is the tax every
               ad click pays before it can reach the button, and text-3xl put
               36px of it on screen three times over. A laptop still gets the
@@ -2167,7 +2189,10 @@ export default function TryPage() {
           {/* The box's mode, not the pack's: this line says what the box
               under it wants, and a visitor who opened the topic box has said
               they have no notes to paste. */}
-          <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight">
+          <h1
+            className="font-display text-2xl sm:text-4xl font-bold tracking-tight"
+            {...(topicOpen ? {} : fpText("growth.try.heading"))}
+          >
             {topicOpen ? t("growth.try.topicHeading") : t("growth.try.heading")}
           </h1>
           {/* Kept for the screens with room for it, hidden on the one the ad
@@ -2177,7 +2202,7 @@ export default function TryPage() {
               webview. Not in topic mode: a topic is not the visitor's own
               material, and the caveat under the topic box says what it is. */}
           {!topicOpen && (
-            <p className="mt-3 hidden max-w-[var(--measure)] sm:block text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
+            <p className="mt-3 hidden max-w-[var(--measure)] sm:block text-sm sm:text-base leading-relaxed" style={{ color: S.prose }} {...fpText("growth.try.sub")}>
               {t("growth.try.sub")}
             </p>
           )}
@@ -2297,6 +2322,7 @@ export default function TryPage() {
             htmlFor="try-notes"
             className="block mb-2 text-sm font-medium"
             style={{ color: S.accent }}
+            {...fpText("growth.try.label")}
           >
             {t("growth.try.label")}
           </label>
@@ -2358,6 +2384,7 @@ export default function TryPage() {
             disabled={streaming}
             aria-describedby={hint ? "try-notes-hint" : undefined}
             placeholder={t("growth.try.placeholder")}
+            {...fpPlaceholder("growth.try.placeholder")}
             className="w-full rounded-lg px-4 py-3 text-sm leading-relaxed outline-none transition-colors disabled:opacity-60 sm:min-h-[224px]"
             style={{ background: S.surface, border: `1px solid ${S.border}`, color: S.text }}
           />
@@ -2465,6 +2492,9 @@ export default function TryPage() {
                  tests/tap-target.test.ts measures them the way the sheet
                  draws them. */
               className="btn-glow min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+              /* Marked only for the label the HTML carries; "Building…" is
+                 never in it. */
+              {...(streaming ? {} : fpText("growth.try.cta"))}
             >
               {streaming ? t("growth.try.building") : t("growth.try.cta")}
             </button>
@@ -2524,6 +2554,7 @@ export default function TryPage() {
                   disabled={streaming || reading}
                   className="mt-1 flex min-h-11 items-center text-left text-sm underline underline-offset-4 disabled:opacity-60 disabled:cursor-not-allowed"
                   style={{ color: S.primary }}
+                  {...fpText("uploads.topicHint")}
                 >
                   {t("uploads.topicHint")}
                 </button>
@@ -2629,6 +2660,7 @@ export default function TryPage() {
                     photoRef.current?.click();
                   }}
                   className="btn-ghost mt-2 inline-flex min-h-11 w-full sm:w-auto cursor-pointer items-center justify-center px-5 py-3 text-center text-sm select-none aria-disabled:pointer-events-none aria-disabled:opacity-60"
+                  {...(reading ? {} : fpText("growth.try.photoCta"))}
                 >
                   {reading ? t("growth.try.photoReading") : t("growth.try.photoCta")}
                 </label>
@@ -2659,6 +2691,7 @@ export default function TryPage() {
                 onClick={(e) => { e.preventDefault(); doorTaken.current = true; startSample(); }}
                 disabled={streaming || reading}
                 className="btn-ghost mt-2 min-h-11 w-full sm:w-auto px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                {...fpText("growth.try.sampleCta")}
               >
                 {t("growth.try.sampleCta")}
               </button>
@@ -2682,7 +2715,11 @@ export default function TryPage() {
               Split on the hole the way /auth does its terms line. Under the
               topic box it says "type", not "paste": the same promise about
               what the box holds, and /api/try keeps no topic either. */}
-          <p className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed" style={{ color: S.muted }}>
+          <p
+            className="mt-3 max-w-[var(--measure)] text-xs leading-relaxed"
+            style={{ color: S.muted }}
+            {...(topicOpen ? {} : fpSplit("growth.try.trustLine"))}
+          >
             {topicOpen
               ? t("growth.try.topicTrustLine").split(/(\{privacy\})/).map(trustPart)
               : t("growth.try.trustLine").split(/(\{privacy\})/).map(trustPart)}
@@ -3360,8 +3397,12 @@ export default function TryPage() {
           is a straight win. Last thing on the page, below the footer, because
           it must never compete with the button the advert paid for. Nothing in
           a real browser (see lib/webview.ts), and nothing for an account,
-          which is already signed in wherever it signed in. */}
-      {!hasPack && !accountId && (
+          which is already signed in wherever it signed in. Nor while a paste
+          is stashed for signup (`draftStashed`): that draft is in this
+          webview's storage too, and it is what a refusal's "Create a free
+          account" carries. The real browser the strip opens has neither the
+          draft nor a different IP to be refused from. */}
+      {!hasPack && !accountId && !draftStashed && (
         <div className="relative mx-auto max-w-3xl px-4 sm:px-6 pb-8">
           <BrowserHint />
         </div>

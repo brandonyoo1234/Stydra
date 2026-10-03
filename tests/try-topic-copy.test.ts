@@ -79,7 +79,12 @@ function lines(locale: Locale) {
 
 const all = (source: string, needle: string) => {
   const out: number[] = [];
-  for (let at = source.indexOf(needle); at >= 0; at = source.indexOf(needle, at + 1)) out.push(at);
+  // A needle that starts a name starts it: `t("growth.try.heading")` is not
+  // the tail of the first-paint mark `fpText("growth.try.heading")`.
+  const bounded = /^\w/.test(needle);
+  for (let at = source.indexOf(needle); at >= 0; at = source.indexOf(needle, at + 1)) {
+    if (!bounded || !/\w/.test(source[at - 1] ?? "")) out.push(at);
+  }
   return out;
 };
 

@@ -48,6 +48,7 @@ import { block, src, tag, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { isSubmitEnter } from "../lib/keyboard";
 import { topicFits } from "../lib/notes-limits";
+import { fpText } from "../lib/i18n/first-paint";
 import { isLocale, LOCALES, STORAGE_KEY, type Locale } from "../lib/i18n/config";
 import { preHydrationLanguageScript } from "../lib/i18n/pre-hydration";
 
@@ -513,8 +514,9 @@ function photoLabel(streaming: boolean, reading: boolean): { html: string; cls: 
   const jsx = ts.transpileModule(`${tag(PAGE, PHOTO)}>x</label>`, {
     compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 },
   }).outputText.trim().replace(/;$/, "");
-  const make = compile(jsx, ["React", "streaming", "reading", "photoRef"]);
-  const html = renderToString(make({ createElement: h }, streaming, reading, { current: null }) as ReturnType<typeof h>);
+  // `fpText`: the label carries its first-paint mark (lib/i18n/first-paint.ts).
+  const make = compile(jsx, ["React", "streaming", "reading", "photoRef", "fpText"]);
+  const html = renderToString(make({ createElement: h }, streaming, reading, { current: null }, fpText) as ReturnType<typeof h>);
   return { html, cls: /\sclass="([^"]*)"/.exec(html)?.[1] ?? "" };
 }
 

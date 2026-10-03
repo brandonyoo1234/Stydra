@@ -107,8 +107,8 @@ function lookup(dictionary: unknown, key: string): unknown {
 }
 
 /** The placeholders of a split sentence, in order: "{terms},{privacy}". */
-function placeholderOrder(s: string): string {
-  return (s.match(new RegExp(FP_SPLIT_PATTERN.source, "g")) ?? []).join(",");
+function placeholderOrder(s: string, pattern: RegExp = FP_SPLIT_PATTERN): string {
+  return (s.match(new RegExp(pattern.source, "g")) ?? []).join(",");
 }
 
 /**
@@ -205,8 +205,15 @@ export function authFirstPaintScript(table: Record<string, Array<string | null>>
   return firstPaintScript(table, AUTH_FIRST_PAINT_KEYS);
 }
 
-/** The script for a table whose rows are in the order of `keys`. */
-function firstPaintScript(table: Record<string, Array<string | null>>, keys: readonly string[]): string {
+/**
+ * The script for a table whose rows are in the order of `keys`. `split` is
+ * the holes an `fpSplit` sentence on that page is cut around.
+ */
+function firstPaintScript(
+  table: Record<string, Array<string | null>>,
+  keys: readonly string[],
+  split: RegExp = FP_SPLIT_PATTERN,
+): string {
   const T = inlineJson(table);
   const K = inlineJson(keys);
   const t = JSON.stringify(FP_TEXT_ATTR);
@@ -218,7 +225,7 @@ function firstPaintScript(table: Record<string, Array<string | null>>, keys: rea
   const G = JSON.stringify(FP_GLOBAL);
   const F = inlineJson(Object.keys(FONT_WAIT));
   // Without the capture group: the text parts only, which are the spans.
-  const cut = new RegExp(FP_SPLIT_PATTERN.source.replace(/^\(|\)$/g, "")).toString();
+  const cut = new RegExp(split.source.replace(/^\(|\)$/g, "")).toString();
   return [
     "(function(){try{",
     `var T=${T},K=${K},d=document,g=d.documentElement.getAttribute("data-lang");`,
@@ -345,4 +352,88 @@ export async function inviteFirstPaintTable(counts: InviteFirstPaintCounts): Pro
 /** The same script as /auth's, reading the invitation's table. */
 export function inviteFirstPaintScript(table: Record<string, Array<string | null>>): string {
   return firstPaintScript(table, INVITE_FIRST_PAINT_KEYS);
+}
+
+/* ── /try ────────────────────────────────────────────────────────────── */
+
+/**
+ * How /try's `fpSplit` sentences are cut: the trust line around its
+ * `{privacy}` link, the upload line around its `{signup}` one. The page writes
+ * each split inline, one hole per `t()` call, because tests/i18n-vars.test.ts
+ * and tests/plan-quota.test.ts read the holes a screen fills from those
+ * literals; this is the union of them, and tests/try-first-paint.test.ts fails
+ * if the page splits a marked sentence on a hole that is not in it.
+ */
+export const TRY_SPLIT_PATTERN = /(\{privacy\}|\{signup\})/;
+
+/**
+ * Every key /try's prerendered HTML marks. Every Meta advert lands here, on
+ * `/try?lang=CODE`, and the HTML is English: on 1.6 Mbps a Spanish, Hindi or
+ * Sinhala reader read that English from about 0.7 s to about 3.2 s, until
+ * their dictionary arrived, and the swap was the page's only layout shift. In
+ * Sinhala the heading grew a line, the box moved 50 px and the button with it,
+ * so a tap aimed at the English button landed in the box.
+ *
+ * A list of its own, like /invite's: it is inlined into every /try HTML,
+ * English included, so it holds what that HTML shows a signed-out visitor on
+ * arrival and nothing more: the nav, the heading, the box and its four
+ * buttons, and the two lines under them. Not the footer, below the fold on a
+ * phone, nor what only a run, a refusal or the topic box draws.
+ * tests/try-first-paint.test.ts renders the page and fails if a translated
+ * word in its first screen is unmarked, or if a key here is marked nowhere.
+ */
+export const TRY_FIRST_PAINT_KEYS = [
+  "growth.try.login",
+  "nav.language",
+  "growth.try.eyebrow",
+  "growth.try.heading",
+  "growth.try.sub",
+  "growth.try.label",
+  "growth.try.placeholder",
+  "growth.try.cta",
+  "uploads.topicHint",
+  "growth.try.photoCta",
+  "growth.try.sampleCta",
+  "growth.try.uploadNudge",
+  "growth.try.uploadNudgeCta",
+  "growth.try.trustLine",
+  "landing.footer.privacy",
+] as const;
+
+/** What /try shows for `key` in `locale`, given the dictionary's `value`. */
+export function tryFirstPaintWord(key: string, value: string, locale: Locale): string {
+  return key === "nav.language" ? languageButtonLabel(value, LOCALE_NAMES[locale]) : value;
+}
+
+/**
+ * One locale's strings, in the order of TRY_FIRST_PAINT_KEYS. Null, so the
+ * English stays, when the key is missing or not a string, when a split
+ * sentence's holes differ from English's, or when anything but a split hole is
+ * left in braces: none of these keys is filled with a value, so a `{count}`
+ * would be printed raw.
+ */
+export function tryFirstPaintRow(dictionary: unknown, english: unknown, locale: Locale): Array<string | null> {
+  return TRY_FIRST_PAINT_KEYS.map((key) => {
+    const value = lookup(dictionary, key);
+    const source = lookup(english, key);
+    if (typeof value !== "string" || typeof source !== "string") return null;
+    if (placeholderOrder(value, TRY_SPLIT_PATTERN) !== placeholderOrder(source, TRY_SPLIT_PATTERN)) return null;
+    const word = tryFirstPaintWord(key, value, locale);
+    return /\{\w+\}/.test(word.replace(new RegExp(TRY_SPLIT_PATTERN.source, "g"), "")) ? null : word;
+  });
+}
+
+/** Every locale's row for /try. English has none; the HTML is already English. */
+export function tryFirstPaintTable(): Record<string, Array<string | null>> {
+  const table: Record<string, Array<string | null>> = {};
+  for (const locale of LOCALES) {
+    if (locale === DEFAULT_LOCALE) continue;
+    table[locale] = tryFirstPaintRow(DICTIONARIES[locale], DICTIONARIES[DEFAULT_LOCALE], locale);
+  }
+  return table;
+}
+
+/** The same script as /auth's, reading /try's table and cutting on its holes. */
+export function tryFirstPaintScript(table: Record<string, Array<string | null>>): string {
+  return firstPaintScript(table, TRY_FIRST_PAINT_KEYS, TRY_SPLIT_PATTERN);
 }

@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { authFirstPaintStyle, tryFirstPaintScript, tryFirstPaintTable } from "@/lib/i18n/first-paint-script";
 import en from "@/lib/i18n/dictionaries/en";
 import { SITE_ORIGIN, canonicalUrl, shareMeta } from "@/lib/public-pages";
 
@@ -86,6 +88,13 @@ const jsonLd = {
 };
 
 export default function TryLayout({ children }: { children: React.ReactNode }) {
+  // Rewrites the prerendered English in the advert's language before the
+  // JavaScript arrives (lib/i18n/first-paint.ts). After the page, so the words
+  // it marks have been parsed when it runs, and in a Suspense boundary of its
+  // own, so its bytes are sent after the page's boundary rather than pushing
+  // that boundary over React's inline-chunk budget: app/auth/layout.tsx says
+  // what that cost /auth before it was done this way.
+  const script = tryFirstPaintScript(tryFirstPaintTable());
   return (
     <>
       {/* Escaping `<` guards against HTML injection if dictionary copy ever
@@ -95,6 +104,10 @@ export default function TryLayout({ children }: { children: React.ReactNode }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       {children}
+      <Suspense fallback={null}>
+        <style dangerouslySetInnerHTML={{ __html: authFirstPaintStyle() }} />
+        <script dangerouslySetInnerHTML={{ __html: script }} />
+      </Suspense>
     </>
   );
 }

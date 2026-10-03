@@ -259,7 +259,7 @@ test("the globe and /try's log-in button split the gap between them", () => {
   // the globe's own taps. The globe's region is painted under "Log in" and
   // takes nothing from it today; it is held to the gap too, so that stays true
   // if "Log in" ever loses `relative` and drops below it.
-  const row = classAt(TRY, TRY.lastIndexOf("<div", TRY.indexOf("<LanguageSelector />")));
+  const row = classAt(TRY, TRY.lastIndexOf("<div", TRY.indexOf("<LanguageSelector ")));
   assert.match(row, /(?<![\w:-])gap-2\b/, "/try's header row changed its gap");
   const reach = (cls: string) => inset(cls.split(/\s+/).find((c) => VARIANTS.includes(c)) ?? "tap");
   const globe = classAt(SELECTOR, SELECTOR.lastIndexOf("<button", SELECTOR.indexOf("ref={triggerRef}")));
