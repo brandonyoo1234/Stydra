@@ -173,7 +173,7 @@ test("the card draws its words and nothing else, each laid out explicitly", () =
 });
 
 test("the card sends a friend to the demo, tagged as a shared result", () => {
-  const url = new URL(resultShareUrl("https://example.test"));
+  const url = new URL(resultShareUrl("https://example.test", "en"));
   assert.equal(url.pathname, "/try");
   assert.equal(url.searchParams.get("utm_source"), "quiz_result");
   assert.equal(url.searchParams.get("utm_medium"), "share");
@@ -235,7 +235,7 @@ test("the share handler reaches navigator.share with nothing awaited first", () 
   // clipboard refuses that as well.
   assert.doesNotMatch(body.slice(calls[0]), /copyText\(/, "a failed share falls through to a copy that cannot succeed");
   assert.match(body, /AbortError/, "a cancelled sheet is reported as a failure");
-  assert.match(body, /resultShareUrl\(window\.location\.origin\)/);
+  assert.match(body, /resultShareUrl\(window\.location\.origin, locale\)/);
 });
 
 test("the card is a file before the press, and only where the sheet takes one", () => {

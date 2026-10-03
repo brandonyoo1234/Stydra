@@ -32,8 +32,11 @@ test("the sheet is opened on the link that was just minted, not on the state", (
   assert.match(PAGE, /\n\s*return url;/, "the caller doesn't");
 
   const share = PAGE.slice(PAGE.indexOf("async function sharePack"));
-  assert.match(share, /const url = shareUrl \?\? \(await generateShareLink\(\)\);/);
-  assert.match(share, /if \(!url\) return false;/, "a failed write must not open a sheet on nothing");
+  // Then the owner's language on top, which is not stored with it — see
+  // tests/share-link-language.test.ts.
+  assert.match(share, /const stored = shareUrl \?\? \(await generateShareLink\(\)\);/);
+  assert.match(share, /if \(!stored\) return false;/, "a failed write must not open a sheet on nothing");
+  assert.match(share, /const url = shareLinkFor\(stored, locale\);/);
   assert.match(share, /navigator\.share\(\{ title, url \}\)/, "the minted URL, not the stale state");
 });
 

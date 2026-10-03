@@ -31,7 +31,7 @@ import { PartialAnswer } from "@/components/PartialAnswer";
 import { ExamPill } from "@/components/ExamPill";
 import { NavLogo } from "@/components/NavLogo";
 import { useI18n } from "@/app/language-provider";
-import { localeFromSearch, DEFAULT_LOCALE } from "@/lib/i18n/config";
+import { localeFromSearch, DEFAULT_LOCALE, shareLinkFor } from "@/lib/i18n/config";
 import { readApi, apiErrorMessage, apiTextOr } from "@/lib/api-response";
 import { fetchWithDeadline, AI_REQUEST_DEADLINE_MS } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
@@ -1609,6 +1609,10 @@ function PackScreen({ id }: { id: string }) {
   const [weakSpotsPairs, setWeakSpotsPairs] = useState<{ card: Flashcard; idx: number }[]>([]);
   const [dueMode, setDueMode] = useState(false);
   const [duePairs, setDuePairs] = useState<{ card: Flashcard; idx: number }[]>([]);
+  // The bare /share address. Every place it leaves this screen — the field,
+  // the copy, the sheet — goes through `shareLinkFor`, which adds the owner's
+  // `?lang=` when that isn't English: their classmate's phone is likely set to
+  // English, and the link is what tells it otherwise. Likewise `inviteLink.url`.
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   // Three states, not two. "Copied!" used to show whether or not anything was
   // copied, which is the worst of the three outcomes: the student stops
@@ -2638,8 +2642,10 @@ function PackScreen({ id }: { id: string }) {
    * and there the copy is the whole point of the press.
    */
   async function sharePack(): Promise<boolean> {
-    const url = shareUrl ?? (await generateShareLink());
-    if (!url) return false;
+    const stored = shareUrl ?? (await generateShareLink());
+    if (!stored) return false;
+    // In the sharer's language, added here rather than stored — see `shareLinkFor`.
+    const url = shareLinkFor(stored, locale);
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title, url });
@@ -2686,7 +2692,7 @@ function PackScreen({ id }: { id: string }) {
    */
   async function copyLink() {
     if (!shareUrl) return;
-    const ok = await copyText(shareUrl);
+    const ok = await copyText(shareLinkFor(shareUrl, locale));
     if (!ok) shareField.current?.focus();
     reportCopy(copyTimer, setCopied, ok ? "ok" : "failed");
   }
@@ -2869,7 +2875,7 @@ function PackScreen({ id }: { id: string }) {
   // The same refusal, the same answer — see `copyLink` above.
   async function copyInviteLink() {
     if (!inviteLink) return;
-    const ok = await copyText(inviteLink.url);
+    const ok = await copyText(shareLinkFor(inviteLink.url, locale));
     if (!ok) inviteField.current?.focus();
     reportCopy(inviteCopyTimer, setInviteCopied, ok ? "ok" : "failed");
   }
@@ -3642,7 +3648,7 @@ function PackScreen({ id }: { id: string }) {
                     name="pack-share-link"
                     inputMode="none"
                     aria-label={t("pack.shareLink")}
-                    value={shareUrl}
+                    value={shareLinkFor(shareUrl, locale)}
                     onFocus={(e) => e.currentTarget.select()}
                     className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-sm"
                     style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}
@@ -3812,7 +3818,7 @@ function PackScreen({ id }: { id: string }) {
                       name="pack-invite-link"
                       inputMode="none"
                       aria-label={t("pack.inviteLink")}
-                      value={inviteLink.url}
+                      value={shareLinkFor(inviteLink.url, locale)}
                       onFocus={(e) => e.currentTarget.select()}
                       className="w-full rounded-lg px-3 py-2.5 text-sm"
                       style={{ background: S.bg, border: `1px solid ${S.border}`, color: S.accent }}

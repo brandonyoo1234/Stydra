@@ -188,6 +188,34 @@ export function urlWithLangParam(href: string, locale: Locale): string {
   }
 }
 
+/**
+ * A link the app hands to somebody else, in the language of the person handing
+ * it over — and, for English, exactly as it was.
+ *
+ * Every share the app builds — a pack's /share link and its study-group
+ * /invite, a quiz result, a friend invite, /try's "Send these cards" — goes to
+ * a classmate, and a classmate of a Sinhala or Hindi reader is likely to hold
+ * a phone set to English (see `LANG_PARAM`). Without the parameter that friend
+ * gets English chrome, an English sign-up and an account whose reminders are
+ * English, on the one channel that costs nothing.
+ *
+ * English is left off rather than written out. It is what a link with no
+ * parameter already falls back to for most readers, and `?lang=en` on an
+ * English sharer's link would overrule a Spanish friend's own browser — the
+ * sharer's language is a hint worth sending only when it is the one a phone
+ * would not guess. Set rather than appended, like `urlWithLangParam`: a link
+ * built from an address that already carries `?lang=` (the /try a visitor
+ * arrived at from an ad) says the sharer's current language once.
+ *
+ * Applied when the link is drawn, not when it is stored, so a share_id minted
+ * before this existed needs no rewrite, and a sharer who changes language
+ * afterwards hands out the new one. `href` back unchanged when it won't parse.
+ */
+export function shareLinkFor(href: string, locale: Locale): string {
+  if (locale === DEFAULT_LOCALE) return href;
+  return urlWithLangParam(href, locale);
+}
+
 /** The locale a URL's query string asks for, or null. */
 export function localeFromSearch(search: string | null | undefined): Locale | null {
   if (!search) return null;

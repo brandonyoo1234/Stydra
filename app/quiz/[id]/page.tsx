@@ -548,7 +548,7 @@ function QuizScreen({ id }: { id: string }) {
    */
   function shareResult() {
     const text = t("quiz.shareText", { score: result.score, total: result.total });
-    const url = resultShareUrl(window.location.origin);
+    const url = resultShareUrl(window.location.origin, locale);
     if (!canSend) {
       void copyText(`${text}\n\n${url}`).then((ok) => reportCopy(copyTimer, setCopied, ok ? "ok" : "failed"));
       return;

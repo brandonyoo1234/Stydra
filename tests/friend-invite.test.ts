@@ -84,18 +84,19 @@ test("the invite takes nothing that could name its sender", () => {
     const bare = (page.match(/<InviteClassmate \/>/g) ?? []).length;
     assert.equal(bare, all, `${file} passes something to InviteClassmate`);
   }
-  // And the builder's arity is its contract — a second argument is where a
-  // username would go.
-  assert.equal(friendInviteUrl.length, 1, "friendInviteUrl takes more than the origin");
+  // And the builder's arity is its contract — a third argument is where a
+  // username would go. The second is the inviter's language, which is what the
+  // classmate reads, not who sent it (tests/share-link-language.test.ts).
+  assert.equal(friendInviteUrl.length, 2, "friendInviteUrl takes more than the origin and the language");
   const calls = [...COMPONENT.matchAll(/friendInviteUrl\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.deepEqual(calls, ["window.location.origin"], "the invite link is built from something other than the origin");
+  assert.deepEqual(calls, ["window.location.origin, locale"], "the invite link is built from something other than the origin and the language");
   for (const [name, text] of [["components/InviteClassmate.tsx", COMPONENT], ["lib/friend-invite.ts", BUILDER]]) {
     assert.doesNotMatch(text, /username|user_id|\bref\b|utm_content/, `${name} puts the sender into the link`);
   }
 });
 
 test("the link lands on /try with the two tags that count it, and nothing else", () => {
-  const url = new URL(friendInviteUrl("https://stydra.xyz"));
+  const url = new URL(friendInviteUrl("https://stydra.xyz", "en"));
   assert.equal(url.origin, "https://stydra.xyz");
   assert.equal(url.pathname, "/try");
   // A link to a sign-in wall is the dead end again, one hop later.
@@ -115,6 +116,15 @@ test("the link lands on /try with the two tags that count it, and nothing else",
   });
   // The one source `firstTouch` throws away.
   assert.notEqual(url.searchParams.get("utm_source"), APP_LAUNCH_SOURCE);
+
+  // A Sinhala inviter's link adds the language and only that, behind the same
+  // two tags, which the funnel still reads the same way.
+  const si = new URL(friendInviteUrl("https://stydra.xyz", "si"));
+  assert.deepEqual([...si.searchParams.keys()], ["utm_source", "utm_medium", "lang"]);
+  assert.equal(si.searchParams.get("lang"), "si");
+  const seen = parseAttribution(si.search, si.pathname, now);
+  assert.equal(seen?.utm_source, "friend_invite");
+  assert.equal(seen?.utm_medium, "friends");
 });
 
 test("the invite shares like every other share, and says when it couldn't", () => {

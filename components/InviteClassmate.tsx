@@ -24,7 +24,7 @@ import { Icon } from "@/components/Icon";
  * The parent is a wrapping flex row; the field below takes a whole line of it.
  */
 export function InviteClassmate() {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [copied, setCopied] = useState<CopyState>("idle");
   /**
    * The link, once the clipboard has refused it — drawn in a read-only field so
@@ -40,7 +40,7 @@ export function InviteClassmate() {
 
   async function invite() {
     const text = t("friends.inviteText");
-    const url = friendInviteUrl(window.location.origin);
+    const url = friendInviteUrl(window.location.origin, locale);
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: "Stydra", text, url });

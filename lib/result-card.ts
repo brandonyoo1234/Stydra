@@ -23,6 +23,7 @@
  *   can hold them all to it.
  */
 import { SITE_ORIGIN } from "./public-pages";
+import { shareLinkFor, type Locale } from "./i18n/config";
 
 /**
  * The largest total the card will draw. A quiz asks for ten questions today;
@@ -78,10 +79,11 @@ export function resultCardPath(score: number, total: number): string {
 /**
  * Where a shared result sends a friend: the demo, which builds a pack with no
  * account, rather than the homepage, which asks for one first. Tagged so the
- * funnel can tell these visitors from everybody else.
+ * funnel can tell these visitors from everybody else, and in the sharer's
+ * language unless that is English (see `shareLinkFor`).
  */
-export function resultShareUrl(origin: string): string {
-  return `${origin}/try?utm_source=quiz_result&utm_medium=share`;
+export function resultShareUrl(origin: string, locale: Locale): string {
+  return shareLinkFor(`${origin}/try?utm_source=quiz_result&utm_medium=share`, locale);
 }
 
 /** Rounded the way `quizResult` rounds it, so the card and the screen say the same number. */

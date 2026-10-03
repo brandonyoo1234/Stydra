@@ -1,3 +1,5 @@
+import { shareLinkFor, type Locale } from "./i18n/config";
+
 /**
  * Where an "Invite a classmate" link lands, and the two tags that say it was one.
  *
@@ -17,12 +19,14 @@
  * read without a new funnel event (a CHECK-constraint change the owner has to
  * run) or a new column.
  *
- * The origin is the only thing it takes, and that is deliberate. No `?ref`, no
- * `utm_content` with the inviter's username: a link that is forwarded on is a
- * link that says who sent it to everyone it reaches, and the one thing that
- * would buy — sending the inviter a friend request from the new account — is
- * not built. Add the name when that is, and not before.
+ * The origin and the inviter's language are the only things it takes, and
+ * that is deliberate. No `?ref`, no `utm_content` with the inviter's username:
+ * a link that is forwarded on is a link that says who sent it to everyone it
+ * reaches, and the one thing that would buy — sending the inviter a friend
+ * request from the new account — is not built. Add the name when that is, and
+ * not before. The language is not the sender: it is what the classmate reads,
+ * and it is left off for English (see `shareLinkFor`).
  */
-export function friendInviteUrl(origin: string): string {
-  return `${origin}/try?utm_source=friend_invite&utm_medium=friends`;
+export function friendInviteUrl(origin: string, locale: Locale): string {
+  return shareLinkFor(`${origin}/try?utm_source=friend_invite&utm_medium=friends`, locale);
 }

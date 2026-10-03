@@ -63,7 +63,7 @@ import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pen
 import { demoSpent, markDemoSpent } from "@/lib/demo-spent";
 import { EN_SAMPLE_NOTES, sampleNotes } from "@/lib/demo-packs/sample-notes";
 import { sampleNotesLocale, samplePackLocale } from "@/lib/sample-match";
-import { isLocale, type Locale } from "@/lib/i18n/config";
+import { isLocale, shareLinkFor, type Locale } from "@/lib/i18n/config";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { STOPPED_T } from "@/lib/pack-stream";
 import { coerceCard, coerceTitle, flashcardsAsText, type Flashcard } from "@/lib/pack-shape";
@@ -1255,7 +1255,7 @@ export default function TryPage() {
    */
   async function sendCards() {
     const name = title || t("upload.untitledPack");
-    const url = `${window.location.origin}${window.location.pathname}?utm_source=demo_share&utm_medium=cards`;
+    const url = shareLinkFor(`${window.location.origin}${window.location.pathname}?utm_source=demo_share&utm_medium=cards`, locale);
     try {
       await navigator.share({ title: name, text: flashcardsAsText(name, cards), url });
       setSendFailed(false);
@@ -1268,7 +1268,7 @@ export default function TryPage() {
   async function shareCards() {
     const name = title || t("upload.untitledPack");
     const text = flashcardsAsText(name, cards);
-    const url = `${window.location.origin}${window.location.pathname}?utm_source=demo_share&utm_medium=cards`;
+    const url = shareLinkFor(`${window.location.origin}${window.location.pathname}?utm_source=demo_share&utm_medium=cards`, locale);
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: name, text, url });

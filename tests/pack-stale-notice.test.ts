@@ -211,7 +211,7 @@ test("the copy state has one way back to idle and it is short", () => {
   // now does two things with it — focus the field the owner can copy by hand,
   // and say so — and a second `await copyText` to get the same answer twice
   // would put the link on the clipboard twice and ask iOS for two gestures.
-  assert.match(fn, /const ok = await copyText\(inviteLink\.url\);/,
+  assert.match(fn, /const ok = await copyText\(shareLinkFor\(inviteLink\.url, locale\)\);/,
     "the copy button no longer asks the clipboard whether it worked");
   assert.match(fn, /reportCopy\([\s\S]{0,80}?setInviteCopied,\s*ok \? "ok" : "failed"\)/,
     "the copy button no longer reports what actually happened");
