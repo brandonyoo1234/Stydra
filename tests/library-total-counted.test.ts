@@ -203,10 +203,15 @@ test("restarting the read puts the total back to not knowing", () => {
   const deps = /,\s*\[reloadKey(?:, router)?\]\s*\)/;
   assert.match(DASH, deps, `${DASH_PATH}'s loader no longer reruns on reloadKey — the scan has lost the retry`);
 
-  // The morning re-read keeps last night's total up on purpose: the library is
-  // still the student's, only the schedule is a day old. tests/new-day-reload
-  // pins that callback, including that it never resets the total.
-  const newDay = [...DASH.matchAll(/useNewDay\(\(\) => \{[\s\S]*?\n\s*\}\);/g)].map((n) => [n.index, n.index + n[0].length]);
+  // The morning re-read keeps last night's total up on purpose while last
+  // night's library is on screen: only the schedule is a day old, and the
+  // loader replaces the total when the read lands. When last night's pack read
+  // failed there is no library up and the total is unknown, and that case
+  // has to go to Retry, which resets it (Retry's own restart is checked
+  // below). tests/new-day-reload pins the rest of that callback.
+  const newDay = [...DASH.matchAll(
+    /useNewDay\(\(\) => \{\s*if \(loadError === "loadFailed" && packs\.length === 0 && sharedPacks\.length === 0\) \{\s*retry\(\);\s*return;\s*\}[\s\S]*?\n\s*\}\);/g,
+  )].map((n) => [n.index, n.index + n[0].length]);
   let restarts = 0;
   for (const m of DASH.matchAll(/\bsetReloadKey\s*\(/g)) {
     restarts++;

@@ -178,6 +178,28 @@ function enclosingBlock(code: string, at: number): string {
   return open === undefined ? "" : block(code, open);
 }
 
+/**
+ * The dashboard's morning re-read restarts the library read without the
+ * skeleton, on purpose: the library on screen is still the student's. That is
+ * only true when a library is on screen. When last night's pack read failed,
+ * what is on screen is the LoadFailed panel, and a quiet restart that clears
+ * the error draws "Let's build your first pack" over an intact library until
+ * the read lands. So the quiet restart passes only behind a first statement
+ * that sends exactly that case to Retry, and only if Retry raises the flag.
+ */
+function quietMorningReread(rel: string, code: string, handler: string, flag: string): boolean {
+  if (rel !== "app/dashboard/page.tsx" || flag !== "loading") return false;
+  const at = code.indexOf(handler);
+  if (at < 0 || !/useNewDay\(\(\) => $/.test(code.slice(0, at))) return false;
+  const failedFirst =
+    /^\{\s*if \(loadError === "loadFailed" && packs\.length === 0 && sharedPacks\.length === 0\) \{\s*retry\(\);\s*return;\s*\}/;
+  if (!failedFirst.test(handler)) return false;
+  // And the panel it stands in for is drawn on that same question.
+  if (!/!loading && studyPacks\.length === 0 && \(\s*loadError === "loadFailed" \?\s*\(?\s*<LoadFailed onRetry=\{retry\} \/>/.test(code)) return false;
+  const retryAt = code.indexOf("const retry = () => {");
+  return retryAt >= 0 && raises(flag).test(block(code, code.indexOf("{", retryAt)));
+}
+
 test("nothing invites a student to build their first pack before their packs have been read", () => {
   const screens = scan();
   const sites = screens.reduce((n, s) => n + s.sites, 0);
@@ -206,11 +228,9 @@ test("restarting the read puts the screen back to not knowing", () => {
           // second run being asked for.
           if (loaders.some((e) => m.index >= e.open && m.index < e.end)) continue;
           restarts++;
-          if (raises(flag).test(enclosingBlock(code, m.index))) continue;
-          // The dashboard's morning re-read keeps the library on screen on
-          // purpose; tests/new-day-reload pins that callback and that it
-          // never puts the skeleton back.
-          if (/useNewDay\(\(\) => \{\s*$/.test(code.slice(0, code.lastIndexOf("{", m.index) + 1))) continue;
+          const handler = enclosingBlock(code, m.index);
+          if (raises(flag).test(handler)) continue;
+          if (quietMorningReread(rel, code, handler, flag)) continue;
           stale.push(`${rel}: ${setterFor(dep)} starts the read again with ${flag} still saying it finished`);
         }
       }

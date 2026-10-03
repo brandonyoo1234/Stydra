@@ -603,8 +603,17 @@ export default function Dashboard() {
   // student's and only the schedule is a day old, so neither the spinner nor
   // Retry's `packTotal` reset is wanted. Last night's "couldn't load" banner
   // is cleared, as Retry clears it, or it stays over a morning read that
-  // worked; a morning read that fails sets it again. See lib/use-new-day.ts.
+  // worked; a morning read that fails sets it again. Except when last night's
+  // pack read failed outright: then no library is on screen, only the
+  // LoadFailed panel, and clearing the error without the skeleton draws
+  // "Let's build your first pack" over an intact library until the read
+  // lands. That one is a Retry. See lib/use-new-day.ts.
   useNewDay(() => {
+    // `studyPacks`, the gate's own list, is declared further down.
+    if (loadError === "loadFailed" && packs.length === 0 && sharedPacks.length === 0) {
+      retry();
+      return;
+    }
     setLoadError(null);
     setReloadKey((k) => k + 1);
   });
