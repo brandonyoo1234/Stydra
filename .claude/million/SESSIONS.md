@@ -9975,3 +9975,173 @@ New owner calls from w38:
 7. **Carried from Session 47 (d)5–10**, unchanged: Session 46 (d)3–4,
    Session 45 (d)3–5 and Session 44 (d)3, Session 43 (d)2–3, the landing
    residuals, Android for Sinhala, and en.ts in the shared chunk.
+
+## Session 49 — w39, six fixes from the cloud container: a suite that stays green on any machine and off the real Supabase, one auth read per load on the fifteen app screens, a home, dashboard and /review that notice the morning, a pack's bright Study that deals today's cards, the English landing's Get Pro and Get Max on the month they quote, and Keep going above the tab bar with focus on the first card
+
+**Where it ran.** A Claude Code cloud container (4 CPUs, 15 GB, Node 22),
+not the owner's Mac; only ~2 agents ran at once, and builds and suites were
+serialised behind a flock. On main `46aa79b` the suite here was **7397 pass
+/ 4 fail** with the container's env (production
+`NEXT_PUBLIC_SUPABASE_URL`/`KEY` set) and **7400 / 1** with them unset;
+`suite-any-machine` fixed that (item 1). The container restarted once
+mid-wave; the run resumed from its journal with nothing lost.
+
+Gate at `3040710` (the integrator's merged tree): tsc 0 · eslint silent ·
+**7436 pass / 0 fail / 0 skipped** (Session 48: 7401; +35), run as
+`STYDRA_GATE=1 npm test` after the build with the process env as given ·
+build **87/87** (unchanged, AGENTS.md untouched). Six items landed,
+cherry-picked oldest first onto `bb11c0e`; none held back, no conflicts, no
+blocking review findings, no fix agents ran. en.ts is now **1,621** keys
+(Session 48: 1,616). tsc and each item's own tests ran after each pick.
+- `suite-any-machine` bf48eaa → 80667ce · `shared-user-sweep` 02092a4 →
+  4f52ea1 · `new-day-reload` 03d8fc0 → 3400da5 · `pack-study-today`
+  ee08ac1 → e2f2324 · `landing-billing-monthly` 0e837f9 → 04f5fa9 ·
+  `review-keep-going-fold` c33fdb9 → 3040710 · wave script bb11c0e ·
+  briefs 504b1b8 (`.claude/million/waves/w39-briefs/`).
+- All six were reviewed; every verdict was shippable. Under the
+  container's load the reviewers' own full-suite totals varied (7395–7412)
+  only by the plan-refresh timing tests; the merged run was clean.
+
+**Deploy.** The integrator's `git push origin main` was blocked by the
+session's permission guard as a production deploy; the work was saved to
+`main-f77con`, the owner was asked, chose "Push to main", and the main
+session pushed `bb11c0e..504b1b8` at about 04:57 UTC on 2026-10-03
+(504b1b8 also on `origin/main-f77con`). Seen only by curl (no Vercel CLI,
+no logs): the home page's chunk fingerprint changed from `e325ca14…` to
+`101605a5…` at 04:58:42 UTC; `/` now carries `billing%3Dmonthly` twice and
+`billing%3Dyearly` once (zero of each before). `/api/health/ai`
+`{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99 (1 line). `npm run indexnow`:
+"IndexNow 200: submitted 23 URLs for stydra.xyz" — run **twice**, because
+the first run's status line was filtered out by a grep. /api/generate and
+/api/try were never called on production; no browser touched production.
+
+**Every before/after read of w39 starts from about 04:59 UTC on 2026-10-03.**
+Evidence is under `scratchpad/w39/{<item>,integrate}/` in session
+24b36ffa-f628-50bc-b835-facd0977b989 (the container's scratchpad, which
+does not survive it; the briefs are in the repo).
+
+### (a) What shipped, before → after
+
+Before = a local production build of `bb11c0e`; after = the branch on the
+same harness; "merged" = the integrator's production build of the merged
+tree on :3797 (fake Supabase :3798, kill switch, 0 requests blocked, 0
+reaching /api/generate or /api/try in any run).
+
+1. **The suite is green on any machine and stays off the real Supabase**
+   (80667ce, tests only). What each failure did with the URL: in
+   funnel-try-body-cap and try-photo test 1 the "failure" was only an
+   assertion that the URL was unset — the routes answered 413/400 first, no
+   client, no request. The real exposure was try-photo's "meter down" test:
+   with the URL **and** a service key exported, it wrote `POST
+   /rest/v1/anon_try_usage` twice per run (measured on a local listener) —
+   writes to the production demo meter. checkout-plan-refresh was not env
+   at all but the same race as plan-refresh-surfaces: the stub imported
+   `lib/supabase` directly while the hook reads through `loadSupabase()`,
+   and a fresh `import()` under tsx on Node 22 takes 35–65 turns against
+   `advance(t, 0)`'s ~40. → `tests/unconfigured.ts` empties the backend env
+   and refuses fetch in-process; the stub warms `loadSupabase()`;
+   `tests/suite-env.test.ts` fails any test that reads a backend var it
+   never sets without importing `./unconfigured` first. Full suite against
+   the listener with full fake credentials: 7409 / 0, 0 requests (main: 2).
+2. **One `GET /auth/v1/user` per signed-in hard load** (4f52ea1). 14 app
+   screens made 2 (≈10–30 ms apart, two chances at two answers) → all 15
+   go through `sharedGetUser`; /auth and notes' `savePack` stay bare, with a
+   comment why. Merged: 1 on /dashboard, /upload, /settings, /profile.
+3. **A home, dashboard or /review left open overnight shows the morning**
+   (3400da5). A 08:30 resume of a tab or PWA opened at 21:00 made 0 reads
+   and kept "Nothing is due" → `useNewDay` re-reads on visibilitychange,
+   pageshow or focus when the date has changed. Merged: same-day resume 0
+   re-reads; next-day 2, "Good evening" → "Good morning".
+4. **A pack's bright Study deals today's cards** (e2f2324). A pack of 4
+   due, 4 not due, 4 unseen dealt 1 / 12 from card one (and `?study=1` the
+   whole pack from the unseen) → "Study today's 8 cards", due first then new
+   up to twenty, with Study all beside it; never-rated, nothing-due and
+   calendar packs as before. Three keys (five leaves). Merged: "Today — 8
+   cards", 1 / 8, from the button and `?study=1`.
+5. **The English landing's Get Pro and Get Max open the month they quote**
+   (04f5fa9). Both opened /upgrade on $149.99 with Yearly pressed (305/305
+   frames) → `billing=monthly`, 0/305 frames showing 149.99; "or
+   $149.99/year" is now its own link to the year. Merged: the three hrefs.
+6. **Keep going above the tab bar, focus on the first card** (3040710). At
+   320x568 the fold is the tab bar's top (503): de and si 513/568, en
+   481/536, focus on BODY after the press → drawn above the tally, de and si
+   435/490, en 403/458; focus on the first card's flip button. Merged: de
+   435–490, tap at centre hits the button.
+
+**Also on the merged tree:** `/`, `/try`, `/si` in en and si with the right
+`lang`, no hydration or page errors; /upgrade 19.99, 39.99, 149.99 signed
+out and in. `.next` rebuilt with the normal env after (87/87).
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; the
+  deploy is known only by fingerprint and curl.
+- **Everything is headless Chromium in the container**: no WebKit, no real
+  Android, no real Instagram webview, no real overnight PWA.
+- The three new `pack-study-today` keys in nine languages have had no
+  native reader (the de/es/pt singulars read stiffly).
+- The reviews had no second reader where relevant.
+- `suite-any-machine`: calendar-ics, calendar, generate-notes-body,
+  health-ai and try-topic-copy still do not pin the env; none was run with
+  `ANTHROPIC_API_KEY` set (health-ai deserves a look on a machine that
+  exports it).
+- Anything the reviews' nonblocking notes leave open ((d)4).
+
+### (c) Still open
+
+**Owner items**, Session 48's list unchanged (4, 5, 6, 8, 9, 10, 11 open;
+1, 2, 3, 7, 12 done or decided), plus:
+
+13. **The cloud session's permission guard blocks pushes to `main`**, so
+    each wave's deploy needs the owner's yes (or a settings allow rule)
+    when run from the cloud.
+
+Carried owner calls from Sessions 46–48, unchanged.
+
+New owner calls from w39:
+- **A pack's bright Study now deals today's cards** (due, then up to twenty
+  new), not the whole pack; the whole pack is Study all. Pack-page study
+  counts are not comparable across 04:59 UTC 10-03.
+- **The English landing's Get Pro and Get Max now open monthly**; the year
+  is one link under Pro. Monthly vs yearly checkout mix from `/` is not
+  comparable across 04:59 UTC 10-03. The nine locale landings show the year
+  with no link to it.
+- **A Daily Review in progress across midnight is re-dealt** on return.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w39 after a week** (Session 48's list and dates,
+   w39 10-10 from 04:59 UTC 10-03), read-only SQL with hashed ids, plus:
+   pack-page study sessions and their length; monthly vs yearly checkouts
+   opened from `/`; Daily Reviews started the morning after an open tab.
+2. **Review Session 48 (d)2's list**, with mutants.
+3. **Dropped by the w39 planner:** YearlyAlt on /upload's Pro offer
+   (first in w40); .txt / .md notes files; the quiz's "Study the N you
+   missed"; `rate_month_upgradable`; PWA `start_url` early chunks
+   (measure first); `sw.js` navigate on an exact match (left out: it would
+   reload a session in progress).
+4. **Left non-blocking by the w39 reviews:**
+   - suite-any-machine: the stub guard test catches its regression ~7 of 8
+     runs; funnel-try-body-cap's `refusedRequests` assertion cannot fail on
+     the 413 path; the stub reads a supabase-js internal (`supabaseUrl`).
+   - shared-user-sweep: the sweep test scans `.tsx` and components only,
+     not `app/**/*.ts` or lib/.
+   - new-day-reload: a commented-out `useNewDay(retry);` passes the pins
+     (eslint catches it); the hook's cleanup is untested; the dashboard's
+     evening error banner survives a good morning re-read; /review's
+     re-deal does not wait on in-flight rating saves.
+   - pack-study-today: a pack whose today deck is the whole pack orders
+     and labels the bright Study and `?study=1` differently; the ghost
+     "Study mode" by the card grid still deals the whole pack; the page
+     pins are literal regexes; `todayDeckFor` is not in blank-cards' ASK.
+   - landing-billing-monthly: a button rendering something other than
+     `p.href` survives the tests; the yearly link's tap region reaches
+     ~6 px into the monthly price; it hard-codes `plan=pro`.
+   - review-keep-going-fold: the comment says the label stays on one line
+     (de, si, en wrap at 320); si in IG fits with 5 px to spare; an empty
+     re-deal spends the note, and a failed reload lets a ReviewSession
+     within 30 s take focus once.
+5. **Carried from Session 48 (d)3–7**, minus what w39 landed (the
+   `sharedGetUser` sweep, the landing's Pro/Max billing, Keep going below
+   the fold and its focus).
