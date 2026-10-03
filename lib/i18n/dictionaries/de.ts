@@ -1199,6 +1199,8 @@ const de: Dictionary = {
     },
     crushed: "Schwachstellen bezwungen",
     crushedSub: "Du hast {rated} schwere Karten geübt und {retired} aus deinen Schwachstellen entfernt. Genau da passiert echter Fortschritt.",
+    // w41 review-card-key: the summary's headline when no card left the list.
+    drilled: "Schwachstellen geübt",
   },
   review: {
     dashboardNav: "← Dashboard",

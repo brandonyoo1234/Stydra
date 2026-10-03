@@ -70,7 +70,7 @@ export function ReviewSession({
   userId,
   cards,
   title,
-  completionTitle = "Session complete",
+  completionTitle: completionTitleFor = "Session complete",
   completionIcon = "check",
   completionSubtitle,
   empty,
@@ -99,7 +99,12 @@ export function ReviewSession({
    * would put that back one screen at a time. `useSessionWarnings` above.
    */
   warnings: SessionWarningsControl;
-  completionTitle?: string;
+  /**
+   * A string, or a function of the session for a screen whose headline depends
+   * on how it went: /weak-spots said "Weak spots crushed" over "retired 0" to a
+   * student who rated every card Forgot. lib/weak-spots-title.ts.
+   */
+  completionTitle?: string | ((session: SessionState) => string);
   completionIcon?: IconName;
   /**
    * The session's own counters, not a pair of numbers picked out here: the
@@ -517,6 +522,11 @@ export function ReviewSession({
         appleFile,
       )
     : null;
+
+  // Outside the branch below: tests/review-complete-return.test.ts reads any
+  // ternary inside it as a condition in front of the return strip.
+  const completionTitle =
+    typeof completionTitleFor === "function" ? completionTitleFor(session) : completionTitleFor;
 
   if (finished) {
     return (

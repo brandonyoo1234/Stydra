@@ -1574,6 +1574,8 @@ const en = {
     },
     crushed: "Weak spots crushed",
     crushedSub: "You drilled {rated} tough cards and retired {retired} from your weak spots. That’s where real progress happens.",
+    // w41 review-card-key: the summary's headline when no card left the list.
+    drilled: "Weak spots drilled",
   },
   review: {
     dashboardNav: "← Dashboard",

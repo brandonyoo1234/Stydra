@@ -27,6 +27,7 @@ import { START, rateCard, retired, type SessionState } from "../lib/review-sessi
 import { ratedCardsByPack, type QueuePack, type QueueProgress } from "../lib/review-queue";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import { src } from "./source-scan";
+import { weakSpotsTitle } from "../lib/weak-spots-title";
 
 import en, { type Dictionary } from "../lib/i18n/dictionaries/en";
 import de from "../lib/i18n/dictionaries/de";
@@ -160,6 +161,45 @@ test("no language tells a student that Easy is the way out of the journal", () =
         `${locale} ${plural}: "${sentence}" never says what put the card here`,
       );
     }
+  }
+});
+
+// ── The headline agrees with the number under it ───────────────────────────
+
+/** `t` over the English dictionary, for the two keys the headline can ask for. */
+const enT = (key: "weakSpots.crushed" | "weakSpots.drilled") => en.weakSpots[key === "weakSpots.crushed" ? "crushed" : "drilled"];
+
+test("a session that retired nothing is not headed 'Weak spots crushed'", () => {
+  // Every card Forgot: "…and retired 0 from your weak spots" under "crushed"
+  // was the screen contradicting itself for the students struggling most.
+  let session: SessionState = START;
+  for (let i = 0; i < 3; i++) session = rateCard({ ...session, flipped: true }, "hard", 3)!;
+  assert.equal(retired(session), 0);
+  assert.equal(weakSpotsTitle(session, enT), en.weakSpots.drilled);
+  assert.notEqual(weakSpotsTitle(session, enT), en.weakSpots.crushed);
+});
+
+test("one card retired is enough for 'crushed'", () => {
+  let session = rateCard({ ...START, flipped: true }, "medium", 2)!;
+  session = rateCard({ ...session, flipped: true }, "hard", 2)!;
+  assert.equal(retired(session), 1);
+  assert.equal(weakSpotsTitle(session, enT), en.weakSpots.crushed);
+});
+
+test("the page asks the session for its headline instead of passing a fixed one", () => {
+  const page = src("app/weak-spots/page.tsx");
+  assert.match(page, /completionTitle=\{\(s\) => weakSpotsTitle\(s, t\)\}/);
+  assert.doesNotMatch(page, /completionTitle=\{t\("weakSpots\.crushed"\)\}/);
+  // And the component calls it with the session it ended on.
+  assert.match(
+    src("components/ReviewSession.tsx"),
+    /typeof completionTitleFor === "function" \? completionTitleFor\(session\) : completionTitleFor/,
+  );
+  // The two headlines are different words in every language, or the choice is
+  // invisible there.
+  for (const locale of LOCALES) {
+    const { crushed, drilled } = DICTS[locale].weakSpots;
+    assert.ok(drilled && drilled !== crushed, `${locale}: drilled reads the same as crushed`);
   }
 });
 

@@ -1200,6 +1200,8 @@ const fr: Dictionary = {
     },
     crushed: "Points faibles maîtrisés",
     crushedSub: "Vous avez travaillé {rated} cartes difficiles et retiré {retired} de vos points faibles. C’est là que le vrai progrès se produit.",
+    // w41 review-card-key: the summary's headline when no card left the list.
+    drilled: "Points faibles travaillés",
   },
   review: {
     dashboardNav: "← Tableau de bord",

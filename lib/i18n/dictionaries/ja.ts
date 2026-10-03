@@ -1165,6 +1165,8 @@ const ja: Dictionary = {
     journalSub: { other: "全パックから集めた、あなたが「忘れた」と印を付けた{count}枚のカード。「忘れた」以外で評価すれば、その時点でここから外れます。" },
     crushed: "弱点を克服",
     crushedSub: "難しいカードを{rated}枚練習し、弱点から{retired}枚外しました。本当の進歩はここで起こります。",
+    // w41 review-card-key: the summary's headline when no card left the list.
+    drilled: "弱点を特訓",
   },
   review: {
     dashboardNav: "← ダッシュボード",

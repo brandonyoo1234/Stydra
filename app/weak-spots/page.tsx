@@ -13,6 +13,7 @@ import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
 import { ReviewSession, useSessionWarnings, type SessionCard } from "@/components/ReviewSession";
 import { retired } from "@/lib/review-session";
+import { weakSpotsTitle } from "@/lib/weak-spots-title";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
@@ -255,7 +256,7 @@ export default function WeakSpotsPage() {
           cards={queue}
           title={t("weakSpots.mistakeJournal")}
           completionIcon="barbell"
-          completionTitle={t("weakSpots.crushed")}
+          completionTitle={(s) => weakSpotsTitle(s, t)}
           completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}

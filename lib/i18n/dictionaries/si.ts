@@ -1205,6 +1205,8 @@ const si: Dictionary = {
     },
     crushed: "දුර්වල තැන් පරාජය කළා",
     crushedSub: "ඔබ අමාරු කාඩ්පත් {rated}ක් අභ්‍යාස කර ඔබේ දුර්වල තැන් වලින් {retired}ක් ඉවත් කළා. සැබෑ ප්‍රගතිය සිදුවන්නේ එතැනයි.",
+    // w41 review-card-key: the summary's headline when no card left the list.
+    drilled: "දුර්වල තැන් පුහුණු කළා",
   },
   review: {
     dashboardNav: "← උපකරණ පුවරුව",

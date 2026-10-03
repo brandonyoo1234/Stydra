@@ -1200,6 +1200,8 @@ const es: Dictionary = {
     },
     crushed: "Puntos débiles superados",
     crushedSub: "Practicaste {rated} tarjetas difíciles y retiraste {retired} de tus puntos débiles. Ahí es donde ocurre el progreso real.",
+    // w41 review-card-key: the summary's headline when no card left the list.
+    drilled: "Puntos débiles practicados",
   },
   review: {
     dashboardNav: "← Panel",
