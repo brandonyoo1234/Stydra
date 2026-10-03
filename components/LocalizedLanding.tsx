@@ -8,6 +8,7 @@ import { loginPath, signupPath } from "@/lib/auth-intent";
 import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
 import { launchPriceLabel } from "@/lib/launch-price";
+import { landingYearly } from "@/lib/landing-yearly";
 import { SITE_CARD, SITE_NAME, canonicalUrl, localeAlternates } from "@/lib/public-pages";
 import {
   DEFAULT_LOCALE,
@@ -191,6 +192,7 @@ function Plan({
   price,
   per,
   note,
+  yearly,
   features,
   cta,
   href,
@@ -203,6 +205,8 @@ function Plan({
   per: string;
   /** One line under the price — the launch discount, or the first pack's size. */
   note?: string | null;
+  /** The year, under the month — Pro only, and null with no yearly checkout. */
+  yearly?: { price: string; percent: number } | null;
   features: string[];
   cta: string;
   href: string;
@@ -243,6 +247,21 @@ function Plan({
             {per}
           </span>
         </p>
+        {/* A link, not a second button, as on the English landing: the card's
+            button is the month it quotes (`billing=monthly`), so without this
+            the year would be offered nowhere before checkout. Inside the
+            price's element so the subgrid keeps its five rows; `tap tap-tall`
+            makes it 44px for a thumb without moving anything on the card. */}
+        {yearly && (
+          <LangLink
+            href={signupPath("/upgrade?plan=pro&billing=yearly")}
+            locale={locale}
+            className="tnum relative tap tap-tall mt-1.5 block w-fit text-sm underline underline-offset-4"
+            style={{ color: S.prose }}
+          >
+            {translate(locale, "common.orYearly", { price: yearly.price, percent: yearly.percent })}
+          </LangLink>
+        )}
         {note && (
           <p className="tnum mt-1.5 text-xs font-medium" style={{ color: S.primary }}>
             {note}
@@ -440,6 +459,9 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
   const proNote = proFirst
     ? translate(locale, "upgrade.firstMonth", { first: proFirst, percent: DISCOUNT_PERCENT })
     : null;
+  // The year under Pro's month, in this locale's notation — lib/landing-yearly.ts.
+  // Null, and the card is as it was, until a yearly checkout exists.
+  const proYearly = landingYearly(L.pricing.pricePro);
 
   return (
     // `lang` on the wrapper as well as on <html>: the document's own attribute
@@ -668,6 +690,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
               price={L.pricing.pricePro}
               per={L.pricing.perMonth}
               note={proNote}
+              yearly={proYearly}
               features={planFeatures(pricing, "pro")}
               cta={L.pricing.proCta}
               // `billing=monthly` because the month is what this card quotes:

@@ -143,11 +143,23 @@ test("the locale landings quote the month and send the buyer to the month", () =
   assert.match(landing, /price=\{L\.pricing\.pricePro\}\s*per=\{L\.pricing\.perMonth\}/);
   assert.match(landing, /price=\{L\.pricing\.priceMax\}\s*per=\{L\.pricing\.perMonth\}/);
   const links = [...landing.matchAll(/signupPath\("(\/upgrade\?[^"]*)"\)/g)].map((m) => m[1]);
+  // Plan's own "or $X/year" line comes first in the file (Plan is defined
+  // above the page), then the two cards' buttons.
   assert.deepEqual(links, [
+    "/upgrade?plan=pro&billing=yearly",
     "/upgrade?plan=pro&billing=monthly",
     "/upgrade?plan=max&billing=monthly",
   ]);
-  for (const link of links) assert.equal(arrivesAt(signupPath(link)).get("billing"), "monthly");
+  const [yearly, ...buttons] = links;
+  for (const link of buttons) assert.equal(arrivesAt(signupPath(link)).get("billing"), "monthly");
+  // The year is its own door, the line under Pro's price, drawn only when
+  // there is a year to sell — tests/landing-yearly.test.ts.
+  assert.equal(arrivesAt(signupPath(yearly)).get("billing"), "yearly");
+  assert.match(
+    landing,
+    /\{yearly && \(\s*<LangLink\s+href=\{signupPath\("\/upgrade\?plan=pro&billing=yearly"\)\}[^>]*>\s*\{translate\(locale, "common\.orYearly"/,
+    "the yearly link is not the yearly line",
+  );
 });
 
 test("the English landing quotes the month and sends the buyer to the month", () => {

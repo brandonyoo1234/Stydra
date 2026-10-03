@@ -84,3 +84,29 @@ test("the landing page draws that line on the Pro card and types no price of its
   // bundle every signed-out visitor downloads.
   assert.doesNotMatch(source, /YearlyAlt|CheckoutLink/, "the landing page imports the in-app checkout");
 });
+
+const localized = () => readFileSync(join(__dirname, "..", "components/LocalizedLanding.tsx"), "utf8");
+
+test("the nine locale landings draw the same line on their Pro card, linked to the year", () => {
+  const source = localized();
+  // Asked once, of the same label the English landing passes: Pro's monthly
+  // price in the locale's own notation.
+  assert.equal(source.match(/landingYearly\(/g)?.length, 1, "the year is offered on more than one card, or on none");
+  assert.match(source, /const proYearly = landingYearly\(L\.pricing\.pricePro\);/, "the Pro card no longer asks for the yearly offer");
+  assert.equal(source.match(/yearly=\{proYearly\}/g)?.length, 1, "the yearly offer is not handed to exactly one card");
+  // Drawn only when there is an offer, as the app's own sentence, as a link
+  // to the year through sign-up.
+  const line =
+    /\{yearly && \(\s*<LangLink\s+href=\{signupPath\("\/upgrade\?plan=pro&billing=yearly"\)\}\s+locale=\{locale\}[^>]*>\s*\{translate\(locale, "common\.orYearly", \{ price: yearly\.price, percent: yearly\.percent \}\)\}\s*<\/LangLink>\s*\)\}/;
+  assert.match(source, line, "the yearly line is no longer a conditional link to billing=yearly with the app's sentence");
+  // Inside the price's element: a sixth child would give the subgrid a row
+  // the parent grid never declared.
+  const open = source.indexOf('<div className="mt-4">');
+  const price = source.slice(open, source.indexOf("</div>", open));
+  assert.match(price, line, "the yearly line left the price's element");
+  // The cards' own buttons still name the month they quote.
+  assert.match(source, /href=\{signupPath\("\/upgrade\?plan=pro&billing=monthly"\)\}/);
+  assert.match(source, /href=\{signupPath\("\/upgrade\?plan=max&billing=monthly"\)\}/);
+  assert.doesNotMatch(source, /\b149\b|PRICE_YEARLY_USD\s*=/, "a yearly price is typed into the locale landing");
+  assert.doesNotMatch(source, /YearlyAlt|CheckoutLink/, "the locale landing imports the in-app checkout");
+});
