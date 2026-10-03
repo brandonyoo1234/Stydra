@@ -931,7 +931,7 @@ export async function enforceSolveQuota(
   return enforcePlanQuota(req, userId, "solve", PLAN_SOLVE_QUOTA, (plan, quota) =>
     plan === "free"
       ? {
-          error: `You've used all ${quota} free problem solves this month. Upgrade to Pro for ${PLAN_SOLVE_QUOTA.pro} a month — your packs and progress stay exactly as they are.`,
+          error: `You've used all ${quota} free problem solves this month. Pro gives you ${PLAN_SOLVE_QUOTA.pro} solves a month — your packs and progress stay exactly as they are.`,
           code: "quota_solve_free",
           vars: { pro: PLAN_SOLVE_QUOTA.pro },
         }

@@ -410,6 +410,38 @@ test("the sentence that upsells Pro is handed Pro's allowance too", () => {
   }
 });
 
+test("Pro's allowance on the /solve wall reads as solves, not as a price", () => {
+  // The wall sits right above "Upgrade to Pro — $13.99 first month" and the
+  // $19.99/month line. "Upgrade to Pro for 40 a month" is how English writes a
+  // price, so a free student read a third, higher price there (above Max's
+  // $39.99). The number needs its noun next to it — in English, and in the two
+  // locales whose sentence had no noun beside it either.
+  const pro = PLAN_SOLVE_QUOTA.pro;
+  const render = (source: string) =>
+    entry(source, "quotaSolveFree")
+      .replace("{quota}", String(PLAN_SOLVE_QUOTA.free))
+      .replace("{pro}", String(pro));
+  const dict = new Map(dictionaries());
+  const english = render(dict.get("en")!);
+  assert.ok(english.includes(`${pro} solves a month`), `en: ${english}`);
+  assert.doesNotMatch(english, new RegExp(`for ${pro} a month`), `en reads as a price: ${english}`);
+  // Sinhala puts the noun before the number, as the {quota} half already does.
+  const sinhala = render(dict.get("si")!);
+  assert.ok(sinhala.includes(`විසඳුම් ${pro}`), `si: ${sinhala}`);
+  const hindi = render(dict.get("hi")!);
+  assert.ok(hindi.includes(`${pro} हल`), `hi: ${hindi}`);
+
+  // And the route's own English sentence — what logs and non-UI callers see —
+  // is the dictionary's, filled the same way.
+  const route = src("lib/rate-limit.ts");
+  const m = /error: `([^`]*)`,\s*code: "quota_solve_free"/.exec(route);
+  assert.ok(m, "enforceSolveQuota's free sentence is missing");
+  const sent = m[1]
+    .replace("${quota}", String(PLAN_SOLVE_QUOTA.free))
+    .replace("${PLAN_SOLVE_QUOTA.pro}", String(pro));
+  assert.equal(sent, english.replace(/’/g, "'"));
+});
+
 test("the recap counter shows how many of how many", () => {
   // `{used}/{quota}` — the numerator was already passed in; the denominator was
   // the `7` that started all this, baked into nine translations of "/7".
