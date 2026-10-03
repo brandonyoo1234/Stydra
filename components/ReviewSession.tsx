@@ -25,7 +25,7 @@ import { useI18n } from "@/app/language-provider";
 import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, armsBackGuard, flipCard, onSecondLook, rateCard, retired, reviewExit, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
+import { START, armsBackGuard, flipCard, followsInTab, leaveBy, onSecondLook, pressExit, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
 import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 import { Icon, type IconName } from "@/components/Icon";
@@ -221,11 +221,18 @@ export function ReviewSession({
   const [leaving, setLeaving] = useState(false);
   const leave = useCallback(
     (e: MouseEvent<HTMLAnchorElement>) => {
-      const exit = holdExit(e, saves.current, {
-        leaving,
-        go: () => window.location.assign("/dashboard"),
-      });
+      // Standing on the Back guard — a pause taken by Exit — the dashboard
+      // takes the guard's place in history instead of going on top of it, or
+      // Back from the dashboard lands on the guard and does nothing. See
+      // `leaveBy`.
+      const by = leaveBy(window.history.state);
+      const go = by === "replace"
+        ? () => window.location.replace("/dashboard")
+        : () => window.location.assign("/dashboard");
+      const exit = holdExit(e, saves.current, { leaving, go });
       if (exit === "waiting") setLeaving(true);
+      // Nothing in flight: the link would follow itself, and push.
+      else if (exit === "through" && by === "replace" && followsInTab(e)) { e.preventDefault(); go(); }
     },
     [leaving],
   );
@@ -423,12 +430,12 @@ export function ReviewSession({
    * wherever the student came from — after the same capped wait.
    */
   const decideExit = useCallback(() => {
-    const decision = reviewExit(session, {
+    const { decision, shown } = pressExit(session, {
       paused, pausedOnce: pausedOnce.current, summaryShown: summaryOnce.current,
     });
-    if (decision === "pause") pausedOnce.current = true;
-    else if (decision === "summary") summaryOnce.current = true;
-    if (decision !== "leave") setPaused(true);
+    pausedOnce.current = shown.pausedOnce;
+    summaryOnce.current = shown.summaryShown;
+    setPaused(shown.paused);
     return decision;
   }, [session, paused]);
   const onExitClick = useCallback(
@@ -786,13 +793,16 @@ export function ReviewSession({
           <div className="flex shrink-0 items-center gap-2">
             {/* Once something is rated: before that there is nothing for a
                 pause to say, and the page's own link already leaves. A link,
-                so a new tab still works; the first press stops on the pause. */}
-            {session.rated > 0 && (
-              <a href="/dashboard" data-exit onClick={onExitClick} aria-busy={leaving || undefined}
-                className="btn-ghost inline-flex min-h-11 items-center whitespace-nowrap px-3 text-sm">
-                {t("pack.exit")}
-              </a>
-            )}
+                so a new tab still works; the first press stops on the pause.
+                In the layout from the first card, hidden until then: drawn on
+                the first rating, it took its width from the title, which
+                wrapped a line further and pushed the card down under the
+                student's thumb — 80 px in Sinhala on a 320 px phone. */}
+            <a href="/dashboard" data-exit onClick={onExitClick} aria-busy={leaving || undefined}
+              aria-hidden={session.rated > 0 ? undefined : true} tabIndex={session.rated > 0 ? undefined : -1}
+              className={`btn-ghost inline-flex min-h-11 items-center whitespace-nowrap px-3 text-sm${session.rated > 0 ? "" : " invisible"}`}>
+              {t("pack.exit")}
+            </a>
             <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{counter.at} / {counter.of}</span>
           </div>
         </div>

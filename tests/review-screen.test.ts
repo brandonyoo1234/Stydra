@@ -338,7 +338,9 @@ test("Back to dashboard is the link that waits, on the writes a rating makes", (
   // behaviour is held above, this holds that the screen is wired to it.
   assert.match(
     CODE,
-    /const leave = useCallback\(\s*\(e: MouseEvent<HTMLAnchorElement>\) => \{\s*const exit = holdExit\(e, saves\.current, \{\s*leaving,\s*go: \(\) => window\.location\.assign\("\/dashboard"\),\s*\}\);\s*if \(exit === "waiting"\) setLeaving\(true\);\s*\},\s*\[leaving\],\s*\);/,
+    // `go` is the dashboard by `location.assign`, or by `location.replace`
+    // off the Back guard — tests/review-exit-summary.test.ts holds which.
+    /const leave = useCallback\(\s*\(e: MouseEvent<HTMLAnchorElement>\) => \{[^]*?const go = by === "replace"\s*\? \(\) => window\.location\.replace\("\/dashboard"\)\s*: \(\) => window\.location\.assign\("\/dashboard"\);\s*const exit = holdExit\(e, saves\.current, \{ leaving, go \}\);\s*if \(exit === "waiting"\) setLeaving\(true\);[^]*?\},\s*\[leaving\],\s*\);/,
     "leave no longer hands the click and the session's writes to holdExit",
   );
   // Both writes a rating makes are tracked.

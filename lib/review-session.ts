@@ -29,6 +29,8 @@
 
 import type { Ease } from "@/lib/spaced-repetition";
 import { exitDecision, type ExitDecision } from "@/lib/study-deck";
+import type { ExitClick } from "@/lib/pending-saves";
+import { GUARD_KEY } from "@/lib/session-back-guard";
 
 export type SessionState = {
   /** Index into the queue of the card on screen. */
@@ -230,10 +232,9 @@ export function sessionProgress(s: SessionState, total: number): {
  *   finished pass rather than a pause, owed once on its own;
  * - a panel on screen, a finished session, or a pause already shown: leave.
  */
-export function reviewExit(
-  s: SessionState,
-  shown: { paused: boolean; pausedOnce: boolean; summaryShown: boolean },
-): ExitDecision {
+export type ExitShown = { paused: boolean; pausedOnce: boolean; summaryShown: boolean };
+
+export function reviewExit(s: SessionState, shown: ExitShown): ExitDecision {
   return exitDecision({
     allDone: s.finished,
     passDone: s.lap,
@@ -252,4 +253,57 @@ export function reviewExit(
  */
 export function armsBackGuard(before: SessionState): boolean {
   return before.rated === 0 && !before.lap && !before.finished;
+}
+
+/**
+ * One press of Exit, or one Back off the guard: the decision, and what the
+ * screen has shown once it is acted on. The component keeps `pausedOnce` and
+ * `summaryShown` in refs and `paused` in state; this is the whole of how they
+ * move, so the second press can't be a pause again (a button that never
+ * exits) and the finished pass's summary is still owed after an early pause.
+ */
+export function pressExit(s: SessionState, shown: ExitShown): { decision: ExitDecision; shown: ExitShown } {
+  const decision = reviewExit(s, shown);
+  if (decision === "leave") return { decision, shown };
+  return {
+    decision,
+    shown: {
+      paused: true,
+      pausedOnce: shown.pausedOnce || decision === "pause",
+      summaryShown: shown.summaryShown || decision === "summary",
+    },
+  };
+}
+
+/**
+ * How a button leaves the review for the dashboard, given the history entry
+ * the student is standing on.
+ *
+ * On the Back guard — a pause taken by Exit leaves them there — a plain link
+ * would push the dashboard on top of it, and Back from the dashboard would
+ * land on the guard: the same page, the same address, a press that changes
+ * nothing (lib/session-back-guard.ts). The pack overlay steps back off its
+ * guard before it closes, but this leaves the document: a `back()` racing the
+ * navigation is a coin toss over where the student ends up. Replacing the
+ * guard's entry with the dashboard takes it out of history in the same step,
+ * so Back goes dashboard, review, wherever they came from — as it did before
+ * there was a guard. Anything else (no guard pushed, or a Back that paused
+ * already stepped off it) is an ordinary navigation that keeps the review
+ * entry under the dashboard.
+ *
+ * A stale guard from an earlier page load counts too: replacing it is one
+ * dead Back fewer.
+ */
+export function leaveBy(state: unknown): "replace" | "assign" {
+  return state !== null && typeof state === "object" && GUARD_KEY in state ? "replace" : "assign";
+}
+
+/**
+ * A click the link would follow itself in this tab: the left button, no
+ * modifier, nobody else's preventDefault. The rest — a new tab, a new window —
+ * stay the browser's, guard or no guard.
+ */
+export function followsInTab(click: ExitClick): boolean {
+  return !click.defaultPrevented && click.button === 0
+    && !(click.metaKey || click.ctrlKey || click.shiftKey || click.altKey);
 }

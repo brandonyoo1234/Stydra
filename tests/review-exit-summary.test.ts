@@ -19,8 +19,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { START, armsBackGuard, rateCard, reviewExit, type SessionState } from "../lib/review-session";
-import { backGuard, type HistoryLike } from "../lib/session-back-guard";
+import { START, armsBackGuard, followsInTab, leaveBy, pressExit, rateCard, reviewExit, type ExitShown, type SessionState } from "../lib/review-session";
+import { GUARD_KEY, backGuard, type HistoryLike } from "../lib/session-back-guard";
 import { block, closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -65,6 +65,33 @@ test("every card rated with second looks owed is the finished pass's summary, ow
   assert.equal(reviewExit(s, { ...NONE, pausedOnce: true, summaryShown: true }), "leave");
 });
 
+test("a press moves the flags: a pause is spent once, the pass's summary once, and leaving moves nothing", () => {
+  const s = rated(2, 5);
+  const first = pressExit(s, NONE);
+  assert.deepEqual(first, { decision: "pause", shown: { paused: true, pausedOnce: true, summaryShown: false } });
+  // Keep studying clears `paused` only; the next press must leave.
+  const again = pressExit(rated(3, 5), { ...first.shown, paused: false });
+  assert.equal(again.decision, "leave");
+  assert.deepEqual(again.shown, { paused: false, pausedOnce: true, summaryShown: false });
+  let lap = rated(4, 5);
+  lap = rateCard({ ...lap, flipped: true }, "hard", 5)!;
+  const summary = pressExit(lap, { paused: false, pausedOnce: true, summaryShown: false });
+  assert.deepEqual(summary, { decision: "summary", shown: { paused: true, pausedOnce: true, summaryShown: true } });
+});
+
+test("a button leaves by replacing the guard's entry, and by an ordinary navigation off it", () => {
+  assert.equal(leaveBy({ __NA: true, [GUARD_KEY]: 17 }), "replace");
+  assert.equal(leaveBy({ __NA: true }), "assign");
+  assert.equal(leaveBy(null), "assign");
+  assert.equal(leaveBy("/review"), "assign");
+  const click = { defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {} };
+  assert.equal(followsInTab(click), true);
+  for (const k of ["metaKey", "ctrlKey", "shiftKey", "altKey", "defaultPrevented"] as const) {
+    assert.equal(followsInTab({ ...click, [k]: true }), false, `${k} is the browser's`);
+  }
+  assert.equal(followsInTab({ ...click, button: 1 }), false, "a middle click opens a tab");
+});
+
 test("the guard is pushed by the first rating only", () => {
   assert.equal(armsBackGuard(START), true);
   assert.equal(armsBackGuard(rated(1, 5)), false);
@@ -74,13 +101,25 @@ test("the guard is pushed by the first rating only", () => {
 // ── Against a history ───────────────────────────────────────────────────────
 
 function stack() {
-  const entries: unknown[] = ["/dashboard", { __NA: true }];
+  const entries: unknown[] = ["/previous", { __NA: true }];
   let at = 1;
   const listeners: ((state: unknown) => void)[] = [];
   const pop = () => { for (const l of listeners) l(entries[at]); };
-  const h: HistoryLike & { at: () => number; length: () => number; onPop(l: (s: unknown) => void): void } = {
+  const h: HistoryLike & {
+    at: () => number; length: () => number; onPop(l: (s: unknown) => void): void;
+    /** A navigation to another document: `location.assign` or `location.replace`. */
+    go(url: string, by: "assign" | "replace"): void;
+    entry: () => unknown;
+  } = {
     get state() { return entries[at]; },
     pushState(state: unknown) { entries.splice(at + 1, Infinity, state); at++; },
+    go(url, by) {
+      if (by === "replace") entries.splice(at, Infinity, url);
+      else { entries.splice(at + 1, Infinity, url); at++; }
+      // A new document: nothing of this page's is listening any more.
+      listeners.length = 0;
+    },
+    entry: () => entries[at],
     back() { if (at > 0) { at--; pop(); } },
     at: () => at,
     length: () => entries.length,
@@ -98,28 +137,30 @@ function review(total: number) {
   const h = stack();
   const guard = backGuard(h);
   let s = START;
-  let paused = false;
-  let pausedOnce = false;
-  let summaryShown = false;
+  let shown: ExitShown = NONE;
   const decide = () => {
-    const d = reviewExit(s, { paused, pausedOnce, summaryShown });
-    if (d === "pause") pausedOnce = true;
-    if (d === "summary") summaryShown = true;
-    if (d !== "leave") paused = true;
-    return d;
+    const press = pressExit(s, shown);
+    shown = press.shown;
+    return press.decision;
   };
+  // The component's `leave`: the dashboard, by whichever way `leaveBy` says.
+  const leave = () => h.go("/dashboard", leaveBy(h.state));
   h.onPop((state) => { if (guard.popped(state) && decide() === "leave") h.back(); });
   return {
     h,
+    /** Exit in the header: a pause, or out through `leave`. */
+    exitButton() { if (decide() === "leave") leave(); },
+    /** "Back to dashboard" on the panel. */
+    leave,
     rate() {
       const next = rateCard({ ...s, flipped: true }, "medium", total)!;
       if (armsBackGuard(s)) guard.arm();
       s = next;
       if (next.finished) guard.release();
     },
-    resume() { paused = false; },
+    resume() { shown = { ...shown, paused: false }; },
     exit: decide,
-    get paused() { return paused; },
+    get paused() { return shown.paused; },
   };
 }
 
@@ -161,6 +202,54 @@ test("nothing rated: no entry, and Back leaves", () => {
   assert.equal(r.paused, false);
 });
 
+/**
+ * Back from the dashboard, after leaving by a button: the review once, then
+ * wherever the student came from — what it did before the guard existed. A
+ * guard left standing under the dashboard was a Back that changed nothing.
+ */
+function backFromDashboard(r: ReturnType<typeof review>) {
+  assert.equal(r.h.entry(), "/dashboard");
+  r.h.back();
+  assert.ok(typeof r.h.entry() === "object" && !(GUARD_KEY in (r.h.entry() as object)), "Back lands on the review, not its guard");
+  r.h.back();
+  assert.equal(r.h.entry(), "/previous", "and the next Back leaves it");
+}
+
+test("Exit, then Back to dashboard on the pause: Back from the dashboard is never a dead press", () => {
+  const r = review(5);
+  r.rate(); r.rate();
+  r.exitButton();
+  assert.equal(r.paused, true);
+  r.leave();
+  backFromDashboard(r);
+});
+
+test("Exit, Keep studying, a card, Exit again: out to the dashboard, and Back works from there", () => {
+  const r = review(5);
+  r.rate(); r.rate();
+  r.exitButton();
+  r.resume();
+  r.rate();
+  r.exitButton();
+  backFromDashboard(r);
+});
+
+test("a pause by Back, then Back to dashboard: an ordinary navigation keeps the review under it", () => {
+  const r = review(5);
+  r.rate(); r.rate();
+  r.h.back();
+  assert.equal(r.paused, true);
+  r.leave();
+  backFromDashboard(r);
+});
+
+test("a finished session's Back to dashboard: the guard is already down", () => {
+  const r = review(5);
+  for (let i = 0; i < 5; i++) r.rate();
+  r.leave();
+  backFromDashboard(r);
+});
+
 // ── The component ───────────────────────────────────────────────────────────
 
 const SESSION = withoutComments(src("components/ReviewSession.tsx"));
@@ -196,8 +285,20 @@ test("Back is Exit: the pop runs the same decision, and the pause is the summary
   assert.match(SESSION, /useBackGuardPop\(backGuard, onBack\);/);
   assert.match(callback("onBack"), /decideExit\(\)/);
   assert.match(callback("onExitClick"), /decideExit\(\)/);
-  assert.match(callback("decideExit"), /reviewExit\(session,/);
-  assert.match(callback("decideExit"), /setPaused\(true\)/);
+  // The flags move exactly as `pressExit` moves them — the function the
+  // history tests above run.
+  const decide = callback("decideExit");
+  assert.match(decide, /const \{ decision, shown \} = pressExit\(session, \{\s*paused, pausedOnce: pausedOnce\.current, summaryShown: summaryOnce\.current,\s*\}\);/);
+  assert.match(decide, /pausedOnce\.current = shown\.pausedOnce;/);
+  assert.match(decide, /summaryOnce\.current = shown\.summaryShown;/);
+  assert.match(decide, /setPaused\(shown\.paused\);/);
+  assert.match(decide, /return decision;/);
+  // Exit stops on the pause: the link's own navigation is cancelled unless
+  // the decision is to leave.
+  assert.match(callback("onExitClick"), /if \(decideExit\(\) === "leave"\) \{ leave\(e\); return; \}\s*e\.preventDefault\(\);/);
+  // Back has stepped off the guard already; leaving is one more step back,
+  // after the ratings in flight.
+  assert.match(callback("onBack"), /if \(decideExit\(\) !== "leave"\) return;\s*void settleWithin\(saves\.current, EXIT_WAIT_MS\)\.then\(\(\) => window\.history\.back\(\)\);/);
   // The pause draws the finished branch — the one with the return day, the
   // calendar link and the push ask — not a panel of its own.
   assert.match(SESSION, /const finished = ended \|\| paused;/);
@@ -220,6 +321,23 @@ test("Exit sits in the header once a card is rated, and the second press leaves 
   const anchor = SESSION.slice(open, at);
   assert.match(anchor, /href="\/dashboard"/);
   assert.match(anchor, /onClick=\{onExitClick\}/);
-  assert.match(SESSION.slice(open - 40, open), /\{session\.rated > 0 && \(\s*$/);
+  // In the layout from the first card, hidden until a rating: drawn late it
+  // took its width from the title, which wrapped and pushed the card down.
+  assert.doesNotMatch(SESSION.slice(open - 40, open), /&&\s*\(\s*$/, "the Exit is mounted on the first rating again");
+  assert.match(anchor, /className=\{`[^`]*\$\{session\.rated > 0 \? "" : " invisible"\}`\}/);
+  assert.match(anchor, /aria-hidden=\{session\.rated > 0 \? undefined : true\}/);
+  assert.match(anchor, /tabIndex=\{session\.rated > 0 \? undefined : -1\}/);
   assert.match(callback("onExitClick"), /leave\(e\)/);
+});
+
+test("leaving by a button takes the guard's entry with it", () => {
+  const leave = callback("leave");
+  assert.match(leave, /const by = leaveBy\(window\.history\.state\);/);
+  assert.match(leave, /by === "replace"\s*\? \(\) => window\.location\.replace\("\/dashboard"\)\s*: \(\) => window\.location\.assign\("\/dashboard"\)/);
+  assert.match(leave, /holdExit\(e, saves\.current, \{ leaving, go \}\)/);
+  // With nothing in flight holdExit lets the link through, and the link pushes.
+  assert.match(leave, /else if \(exit === "through" && by === "replace" && followsInTab\(e\)\) \{ e\.preventDefault\(\); go\(\); \}/);
+  // Both of the review's ways to the dashboard by a button go through it.
+  assert.equal(SESSION.split('href="/dashboard"').length - 1, 2);
+  assert.match(SESSION, /<a href="\/dashboard" onClick=\{leave\}/);
 });
