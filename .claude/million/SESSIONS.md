@@ -10145,3 +10145,167 @@ New owner calls from w39:
 5. **Carried from Session 48 (d)3–7**, minus what w39 landed (the
    `sharedGetUser` sweep, the landing's Pro/Max billing, Keep going below
    the fold and its focus).
+
+## Session 50 — w40, six fixes for the first visit and the paid value: /upload's Pro offer with the year and a claim only when true, .txt and .md notes read into the box, /try in the advert's language from the first frame, the year on the nine locale landings, a link back to where the buyer pressed Buy, the quiz's missed cards studied on their own, and a /solve wall whose 40 reads as solves
+
+**Where it ran.** The cloud container again (4 CPUs, Node 22, ~2 agents at
+once). Three auditors (leftovers, first visit, paid value), 12 candidates, a
+plan of six; 17 agents, about 2 h 50 min of workflow wall time.
+
+Gate at `3aa3686` (the integrator's merged tree): tsc 0 · eslint silent ·
+**7478 pass / 0 fail / 0 skipped** (Session 49: 7436; +42), run as
+`STYDRA_GATE=1 npm test` after the build · build **87/87** (unchanged,
+AGENTS.md untouched). Six items landed, cherry-picked oldest first onto
+`530f951`; none held back, no blocking review findings, no fix agents ran.
+One mechanical conflict: the en.ts key-count line in HANDOFF-CONVERSION.md,
+set to **1,626** (Session 49: 1,621; +1 checkout, +4 quiz leaves). tsc and each
+item's own tests ran after each pick.
+- `upload-offer-year-and-text` 711d754 → cac603a, 0eec27b → fdeaad4 ·
+  `try-first-paint` 0fba8c2 → 265cbe8 · `locale-landing-yearly` 98d7fc4 →
+  acdb206 · `checkout-return-origin` 3140c71 → 939a961 · `quiz-missed-cards`
+  67147fa → 8e3c697 · `solve-wall-sentence` 1b3f9d2 → 6370616 · wave script
+  530f951 · briefs 3aa3686 (`.claude/million/waves/w40-briefs/`).
+- The integrator found HEAD on `main-f77con` (the main session had switched
+  the checkout there for a stop hook about an unpushed commit), landed the
+  first two picks there, then fast-forwarded main; harmless.
+
+**Deploy.** The owner was asked and chose "Push to main"; the main session
+pushed `d174a79..3aa3686` at 08:11:26 UTC on 2026-10-03 (also
+`origin/main-f77con`). Seen only by curl: `/es` carried `billing%3Dyearly`
+from the poll after 08:13:02 UTC (0 at 08:11:30, 08:12:16, 08:13:02).
+`/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard` all 200; `/try?lang=es` has "Pega tus apuntes" (2
+lines); all nine locale landings carry `billing%3Dyearly` with the localized
+line (fr "149,99 $/an — économisez 37 %", ko "149.99/년 — 37% 절약"). A
+first quick pass read 0 on /fr, /ko and on /upgrade's "149.99"; re-fetched
+seconds later, /upgrade has "149.99 billed" and /fr, /ko 2 each — an
+edge/fetch artefact, recorded as seen. `npm run indexnow` once: "IndexNow
+200: submitted 23 URLs for stydra.xyz". /api/generate and /api/try were
+never called on production; no browser touched production.
+
+**Every before/after read of w40 starts from about 08:14 UTC on 2026-10-03.**
+Evidence is under `scratchpad/w40/<item>/` in session
+24b36ffa-f628-50bc-b835-facd0977b989 (does not survive the container; the
+briefs are in the repo).
+
+### (a) What shipped, before → after
+
+Before = a local production build of `d174a79`; after = the branch on the
+same harness; "merged" = the integrator's production build on :3797 (fake
+Supabase :3798, dummy yearly variant, kill switch before any page; 1
+request blocked, to Lemon Squeezy; 0 page errors, 0 hydration warnings).
+
+1. **/upload's Pro offer sells the year and claims the cut only when true**
+   (cac603a). No YearlyAlt; "Pro would have made 25 cards from these notes"
+   under a 10-card notes pack, a 6-card one and a 10-card topic pack → "or
+   $149.99/year — save 37%" under the monthly link (191–207 / 229–249 at
+   390, both hit-test), and the claim only on a notes pack stopped at the
+   free ten; otherwise `home.planBannerSub`. No new keys. Merged: same.
+2. **A .txt or .md notes file goes into the box** (fdeaad4). A dropped .md
+   → "Unsupported file… a photo (JPG, PNG, GIF, or WebP)" → read into the
+   box (appended under typed text, with Put my notes back), 0
+   `/api/extract-*`; .md + photo is refused as mixed. Merged: same.
+3. **/try paints in the advert's language from the first frame** (265cbe8).
+   IG iOS UA, 1.6 Mbps: English at ~0.7 s, swap at 3.1–3.3 s, CLS es 0.048,
+   pt 0.116, si 0.177 (320 px up to 0.24) → target language at ~0.7 s in 8/8
+   runs, no swap, CLS 0 in es/pt/hi, si 0.0241 (the font swap main also
+   has). "Open this in your browser" leaves once a paste is stashed. Cost:
+   /try HTML 30 → 56 KB raw (~7.4 → ~15 KB gzipped). Merged: /try?lang=es
+   h1 Spanish with JS blocked.
+4. **The nine locale landings offer the year** (acdb206). 0 `billing=yearly`
+   and no 149.99 on any → one link per page in the locale's notation, inside
+   the price block; CTA tops equal at 1024, CLS 0. Merged: nine of nine.
+5. **After paying, one link back to where the buyer pressed Buy** (939a961).
+   /solve wall press → `/?upgraded=1`: "You're on Pro", 0 links → "Back to
+   where you were" (href /solve, 44 px), once, per user (2 h TTL); none
+   while pending, none from /, /auth or /upgrade. One key. Merged: lands on
+   /solve.
+6. **A quiz's misses studied on their own** (8e3c697). Results offered only
+   Start studying → 'All cards', 1 / 12 → "Study the 3 cards you missed"
+   → `/pack/201?study=missed&cards=1,4,7`, clean URL, "Missed in the quiz
+   — 3 cards", card_progress on 1, 4, 7. Two keys (four leaves). Merged: same.
+7. **The /solve wall's 40 reads as solves** (6370616). "Upgrade to Pro for
+   40 a month" above the $13.99 button → "Pro gives you 40 solves a month";
+   en, si, hi and the route's English error. Merged: same.
+
+**Also on the merged tree:** `/` and `/try` in en and si without hydration
+warnings; one `auth/v1/user` per hard load of /dashboard and /upload;
+/upgrade 39.99, 149.99 and, after Monthly, 19.99, all in the server HTML.
+`.next` rebuilt with the normal env (87/87), no static file naming the fake.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl.
+- **Headless Chromium in the container only**: no WebKit, no real Android,
+  no real Instagram webview.
+- The new keys (`home.backToWhereYouWere`, `quiz.studyMissed`,
+  `pack.missedLabel`; five leaves) and the si/hi solve sentence have had no native reader
+  (es/pt quiz forms drop the noun or read stiffly).
+- checkout-return-origin: only the /solve wall was driven; Pro → Max is
+  untested. quiz-missed-cards: only a never-rated pack end to end.
+- solve-wall-sentence had no browser run (copy only).
+- Anything the reviews' nonblocking notes leave open ((d)4).
+
+### (c) Still open
+
+**Owner items**, Session 49's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). 13 still holds: w40 was deployed on
+the owner's explicit yes.
+
+Carried owner calls from Sessions 46–49, unchanged, with one correction:
+Session 49 (c) said the nine locale landings showed the year with no link;
+as the w40 planner noted, they showed no year at all. Since w40 they show
+it, linked.
+
+New owner calls from w40:
+- **/upload no longer says "Pro would have made 25 cards"** under packs the
+  free ceiling did not cut; those get the neutral Pro line. Upload-offer
+  conversions are not comparable across 08:14 UTC 10-03, and the year is
+  now offered there (`upload_offer_yearly`).
+- **After paying, "Back to where you were"** sits under "You're on Pro"
+  (the brief's "Pick up where you left off" is barred by
+  resumed-session-claim).
+- **/solve's free wall is reworded** to "Pro gives you 40 solves a month"
+  in en, si, hi; es, pt, de still have no noun next to 40.
+- **A quiz's results lead with the missed cards**; Start studying is the
+  ghost button beside them.
+- **/try's language comes from the HTML**; first-visit bounce on non-English
+  ads is not comparable across 08:14 UTC 10-03.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w40 after a week** (Session 49's list and dates,
+   w40 10-10 from 08:14 UTC 10-03), read-only SQL with hashed ids, plus:
+   yearly vs monthly checkouts from /upload and the locale landings;
+   "Back to where you were" presses; missed-card study sessions and
+   whether they turn into due reviews; /try bounce on non-English ads.
+2. **Review Session 48 (d)2's list**, with mutants.
+3. **Dropped by the w40 planner:** `rate_month_upgradable` (needs
+   /upload, a new code and a ten-locale key; few accounts reach it); /try
+   empty-box press feedback (after try-first-paint); /try topic carried
+   through signup (small volume).
+4. **Left non-blocking by the w40 reviews:**
+   - upload-offer-year-and-text: the append-under-typed-text path is
+     unpinned; a literal U+FEFF in the BOM regex (page.tsx:1341);
+     uploads.unsupported / dropFile / browseHint don't name .txt/.md; the
+     text branch doesn't reset `preparing` (as the doc path on main); a
+     byte-sliced read can end in one U+FFFD.
+   - try-first-paint: si CLS 0.0241 needs fallback-font metrics; the table
+     is sent twice (dropping growth.try.sub would trim it); the page div's
+     React `lang` is unpinned (as on /auth); BrowserHint now hides after any
+     typed paste.
+   - locale-landing-yearly: the pin misses `tap tap-tall` and the colour,
+     and a spaced second `yearly={ proYearly }`; the line wraps at 1024.
+   - checkout-return-origin: home and button coverage is source pins; the
+     funnel-wiring pin is looser; Pro → Max untested; the link is read out
+     inside role=status.
+   - quiz-missed-cards: the `i >= cards.length` boundary is unpinned (add
+     `missedFromUrl("5", FIVE)` → []); the overlay label wraps at 320; the
+     results row mixes 39 and 44 px.
+   - solve-wall-sentence: es/pt/de have no noun next to 40;
+     api-response.test.ts:75 and a comment at solve/page.tsx:164 quote the
+     old sentence.
+5. **Carried from Session 49 (d)3–5**, minus what w40 landed (YearlyAlt on
+   /upload, .txt / .md notes, the quiz's missed cards, the locale landings'
+   year).
