@@ -500,7 +500,15 @@ const TAKES_THE_ERROR = [
   // used to read the plan alone, through readPlan.
   "app/deepdive/page.tsx",
   "app/friends/page.tsx",
+  // A failed read writes nothing and leaves the language this device chose;
+  // it used to be taken as "never set" and this device's guess written over
+  // the account's own (tests/profile-read-error.test.ts).
+  "app/language-provider.tsx",
   "app/leaderboard/page.tsx",
+  // A failed username read is asked again and then said, with a Retry; it
+  // used to be taken as "no name yet" and offered a suggested one over the
+  // handle the account already had (tests/profile-read-error.test.ts).
+  "app/onboarding/page.tsx",
   "app/podcast/page.tsx",
   "app/profile/page.tsx",
   "app/settings/page.tsx",
@@ -511,10 +519,6 @@ const TAKES_THE_ERROR = [
 ];
 
 const MAY_DROP_IT: Record<string, string> = {
-  "app/language-provider.tsx":
-    "falls back to the locale storage or the browser already chose — the same one an account that never set a language gets.",
-  "app/onboarding/page.tsx":
-    "a name it can't read is treated as not yet set, which leaves the student on the form they are already on.",
   "app/claim/page.tsx":
     "the same fall-through, to onboarding, which reads the profile again itself.",
   "lib/purchase.ts":

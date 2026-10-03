@@ -69,6 +69,14 @@ const LanguageContext = createContext<I18nCtx>({
  */
 const LinkLanguageContext = createContext<(asked: Locale) => void>(() => {});
 
+/**
+ * How `HtmlLanguage` tells the provider that a navigation happened, so that a
+ * sign-in inside this document gets the account read its mount skipped. Its
+ * own context for the reasons the one above has: one callback that never
+ * changes, and not something a page may call.
+ */
+const SignInContext = createContext<() => void>(() => {});
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
   const [ready, setReady] = useState(false);
@@ -112,6 +120,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
    * at mount, and this press came after.
    */
   const followed = useRef<Locale | null>(null);
+  /**
+   * The account read the mount effect skipped because nobody was signed in,
+   * kept to run once if somebody signs in without the document reloading.
+   * Null when nothing is owed: the mount read the row, or had no business to
+   * (a `?lang=` link, a pick), or the debt has been paid. See the effect.
+   */
+  const owedSync = useRef<(() => void) | null>(null);
 
   // Restore locale on mount: localStorage first, else auto-detect from the
   // browser language. Then sync from the user's saved profile preference if
@@ -198,7 +213,30 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // app/loading-wrapper.tsx and app/try/page.tsx make the same call. An
       // address finishing a sign-in still goes through, because its token is
       // not in storage yet and the sync is what that account is owed.
-      if (authHint() === "out" && !finishingSignIn) return;
+      //
+      // Skipped, but owed. /auth signs in with a password and then moves on
+      // with `router.push`, a client-side navigation inside this document, so
+      // this effect never runs again: a Sinhala account on an English phone
+      // read every screen after its sign-in in English, and generated its packs
+      // in it, until something reloaded the page. `HtmlLanguage` hears every
+      // navigation and calls `signedInSince` below, which runs this once the
+      // first time storage holds a session — under the same guards as here,
+      // asked again then, because a pick or a followed link in between is the
+      // reader's word and outranks the row.
+      if (authHint() === "out" && !finishingSignIn) {
+        owedSync.current = () => {
+          if (cancelled || picked.current || followed.current) return;
+          // It catches its own failures; this is for one that escapes them.
+          fromAccount().catch((e) => {
+            console.error("[language] the account's language could not be read:", e);
+          });
+        };
+        return;
+      }
+      await fromAccount();
+    })();
+
+    async function fromAccount() {
       try {
         // After the dictionary is applied, deliberately: this is a
         // cross-device refinement, and the page must not wait on an auth SDK
@@ -211,8 +249,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         const supabase = await loadSupabase();
         const { data: userData } = await sharedGetUser(supabase);
         if (!userData.user) return;
-        const { row: profile } = await readProfile<{ language?: string | null }>(
+        const { row: profile, error: readError } = await readProfile<{ language?: string | null }>(
           supabase, userData.user.id, "language");
+        // A read that failed is not an empty row. Taken as one, the branch
+        // below wrote this device's guess over whatever the account had said —
+        // a Sinhala student on an English phone, one slow read on mobile data,
+        // and `profiles.language` said English from then on, which is the
+        // column every reminder mail is written from. Nothing was learned, so
+        // nothing changes: the language this device already chose stands, and
+        // the next load asks again.
+        if (readError) return;
         const remote = profile?.language;
         // Nothing stored, so there is nothing to be overridden by — tell the
         // row what this browser is reading instead, and stop.
@@ -279,10 +325,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // not signed in / column missing — local preference stands
       }
-    })();
+    }
 
     return () => {
       cancelled = true;
+      owedSync.current = null;
     };
   }, []);
 
@@ -363,6 +410,18 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // A navigation happened. If the mount skipped the account's language for a
+  // visitor with no session and storage now holds one, this is a sign-in
+  // inside this document, and the read is run now, once. Only `authHint()`
+  // is asked — localStorage, no network — so a signed-out visitor moving
+  // between pages still never loads the auth SDK.
+  const signedInSince = useCallback(() => {
+    const owed = owedSync.current;
+    if (!owed || authHint() !== "in") return;
+    owedSync.current = null;
+    owed();
+  }, []);
+
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars),
     [locale],
@@ -371,7 +430,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   return (
     <LanguageContext.Provider value={{ locale, wanted, setLocale, t, ready }}>
       <LinkLanguageContext.Provider value={followLink}>
-        <HtmlLanguage />
+        <SignInContext.Provider value={signedInSince}>
+          <HtmlLanguage />
+        </SignInContext.Provider>
       </LinkLanguageContext.Provider>
       {children}
     </LanguageContext.Provider>
@@ -427,6 +488,7 @@ function HtmlLanguage() {
   const { locale, ready } = useI18n();
   const pathname = usePathname();
   const followLink = useContext(LinkLanguageContext);
+  const signedInSince = useContext(SignInContext);
 
   useEffect(() => {
     if (!ready) return;
@@ -437,7 +499,10 @@ function HtmlLanguage() {
       asked = localeFromSearch(window.location.search);
     } catch {}
     if (asked) followLink(asked);
-  }, [ready, pathname, followLink]);
+    // After the link, so a `?lang=` on the very page a sign-in lands on is
+    // claimed first and the account read then stands down for it.
+    signedInSince();
+  }, [ready, pathname, followLink, signedInSince]);
 
   useEffect(() => {
     if (!ready) return;

@@ -302,7 +302,9 @@ test("the language sync asks the hint before it asks the network", () => {
   // land on: the dictionary applied, and then the auth chunk and a `getUser()`
   // round trip to find there was no account to sync a language for.
   const effect = languageSync();
-  const gate = effect.indexOf('if (authHint() === "out" && !finishingSignIn) return;');
+  // The gate returns before the read; what it leaves behind for a later
+  // sign-in (tests/account-language-on-sign-in.test.ts) loads nothing itself.
+  const gate = effect.indexOf('if (authHint() === "out" && !finishingSignIn) {');
   assert.ok(gate > 0, "every signed-out visitor is downloading the auth SDK to sync nobody's language");
   const load = effect.indexOf("await loadSupabase()");
   assert.ok(load > 0, "the sync stopped loading the client — this test is about that load");

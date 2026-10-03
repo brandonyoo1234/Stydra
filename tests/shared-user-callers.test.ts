@@ -169,7 +169,7 @@ const MOUNT_NAMES = [
   "localeFromSearch", "localStorage", "STORAGE_KEY", "isLocale", "navigator", "detectLocale",
   "addressCarriesSignIn", "adoptLocale", "setLocaleState", "setReady", "setWanted", "picked", "authHint",
   "loadSupabase", "sharedGetUser", "readProfile", "saveProfile", "DEFAULT_LOCALE", "window",
-  "languageForEmptyProfile", "followed",
+  "languageForEmptyProfile", "followed", "owedSync",
 ];
 const PICK_NAMES = [
   "picked", "localStorage", "STORAGE_KEY", "urlWithoutLangParam", "window", "setLocaleState", "setWanted",
@@ -214,6 +214,7 @@ function provider(client: unknown, { hint = "in", search = "", stored = "en", pr
     setWanted: () => {},
     picked: { current: false },
     followed: p.followed,
+    owedSync: { current: null },
     authHint: () => hint,
     loadSupabase: async () => {
       p.loads++;

@@ -37,7 +37,7 @@ import {
 } from "@supabase/supabase-js";
 import { authCheckResult } from "../lib/auth-screen";
 import { isSessionOutage, NO_SESSION } from "../lib/supabase-errors";
-import { sources, block, blockEnd, closeParen } from "./source-scan";
+import { sources, src, block, blockEnd, closeParen } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 /* ------------------------------------------------------------------ corpus */
@@ -129,6 +129,25 @@ type Screen = {
 };
 
 /**
+ * Screens whose `<LoadFailed>` is for a different read, and whose answer to a
+ * silent session read is held by another file. Keyed on the file, and checked
+ * below to still have the banner, so an entry cannot outlive its reason.
+ */
+const BANNER_FOR_ANOTHER_READ: Record<string, string> = {
+  // The banner is the username lookup's (tests/profile-read-error.test.ts). A
+  // session read that went unanswered leaves the name form standing, because
+  // the save resolves the session from storage for itself — that rule, and
+  // the sign-in redirect it guards, are tests/onboarding-session-answer.test.ts.
+  "app/onboarding/page.tsx": "the username lookup's banner; session silence is onboarding-session-answer.test.ts",
+};
+
+test("each screen let off this rule still draws the banner it was let off for", () => {
+  for (const rel of Object.keys(BANNER_FOR_ANOTHER_READ)) {
+    assert.match(src(rel), /<LoadFailed/, `${rel} no longer has a banner; drop it from BANNER_FOR_ANOTHER_READ`);
+  }
+});
+
+/**
  * Every screen that has somewhere to put a failed read — a `<LoadFailed>` —
  * and that asks the auth server who is signed in. A screen with a retry banner
  * and no reason to draw it is the shape this defect took.
@@ -137,6 +156,7 @@ function screens(): Screen[] {
   const out: Screen[] = [];
   for (const [rel, raw] of sources()) {
     if (!raw.includes("<LoadFailed")) continue;
+    if (rel in BANNER_FOR_ANOTHER_READ) continue;
     const code = withoutComments(raw);
     // Asked directly or through `sharedGetUser` (lib/shared-user.ts), which is
     // the same request shared with the language provider. Both count: a screen

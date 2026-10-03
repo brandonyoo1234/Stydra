@@ -95,7 +95,7 @@ const MOUNT_NAMES = [
   "localeFromSearch", "localStorage", "STORAGE_KEY", "isLocale", "navigator", "detectLocale",
   "addressCarriesSignIn", "adoptLocale", "setLocaleState", "setReady", "setWanted", "picked", "authHint",
   "loadSupabase", "sharedGetUser", "readProfile", "saveProfile", "DEFAULT_LOCALE", "window",
-  "languageForEmptyProfile", "followed",
+  "languageForEmptyProfile", "followed", "owedSync",
 ];
 const PICK_NAMES = [
   "picked", "localStorage", "STORAGE_KEY", "urlWithoutLangParam", "window", "setLocaleState", "setWanted",
@@ -206,6 +206,7 @@ function page({ search = "", stored = null, browser = "en-US", adopt = async (l)
     setWanted: (l: string | null) => { p.wanted = l; },
     picked: { current: false },
     followed: { current: null },
+    owedSync: { current: null },
     authHint: () => hint,
     loadSupabase: async () => client,
     sharedGetUser, readProfile, saveProfile, urlWithoutLangParam, languageForEmptyProfile,

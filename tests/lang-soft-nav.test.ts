@@ -193,7 +193,7 @@ test("what the navigation calls is the link's path, not the picker's", () => {
   assert.match(follow, /show: setLocaleState,/);
   assert.match(follow, /latest: \(\) => followed\.current/);
 
-  assert.match(PROVIDER, /<LinkLanguageContext\.Provider value=\{followLink\}>\s*<HtmlLanguage \/>/,
+  assert.match(PROVIDER, /<LinkLanguageContext\.Provider value=\{followLink\}>\s*<SignInContext\.Provider value=\{signedInSince\}>\s*<HtmlLanguage \/>/,
     "HtmlLanguage is handed the context's default, which does nothing");
 });
 

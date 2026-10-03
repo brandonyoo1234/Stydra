@@ -2,7 +2,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { sharedGetUser } from "@/lib/shared-user";
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
@@ -35,6 +35,8 @@ import { type KeyedFieldMsg, soleFieldError } from "@/lib/field-error";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon } from "@/components/Icon";
+import LoadFailed from "@/components/LoadFailed";
+import { lookUpUsername } from "@/lib/username-lookup";
 import { saveExamIntent } from "@/lib/exam-intent";
 import { localDateKey } from "@/lib/dates";
 import { TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
@@ -83,6 +85,11 @@ function Onboarding() {
   // after one that failed. Asked as soon as the account is known rather than
   // when step 2 opens, so the answer is usually there before the screen is.
   const [ownsPack, setOwnsPack] = useState<boolean | null>(null);
+  // Whether the username read failed every time it was asked, which puts a
+  // Retry where the form was; and the press that asks it again. See the
+  // effect below.
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const retryLookup = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!userId) return;
     let alive = true;
@@ -129,40 +136,55 @@ function Onboarding() {
       // who thinks the name is gone picks a different one, and that write
       // replaces the handle friend search and the leaderboard find them by.
       //
-      // A failed read falls through to the form rather than blocking: showing
-      // it to someone who didn't need it costs one skippable screen, and the
-      // save below handles a name that turns out to be taken.
-      try {
-        const { row } = await readProfile<{ username?: string | null }>(
-          supabase, user.id, "username"
-        );
-        if (row?.username) {
-          // Unless they have not finished here. Step 2 sends a student away
-          // to fetch their notes, and the tab that comes back is often a
-          // reloaded one — which starts at step 1, finds the name saved a
-          // minute ago, and used to leave for a dashboard with one button on
-          // it, taking the subject box and the sample with it. A named
-          // account that owns no pack and came for nothing in particular is
-          // on step 2 (lib/onboarding-draft.ts); every other one goes where
-          // it always went, and `?next=` is not asked about its library.
-          const destination = await namedAccountDestination(next, () => ownsAnyPack(supabase, user.id));
-          if (destination !== null) { router.replace(destination); return; }
-          // Step 2 as the save leaves it — the name it greets them by, the
-          // account id its buttons need — and with what they had typed. The
-          // sample still waits on the read above this effect, which the
-          // account id sets off: one answer decides that button, and it is
-          // not this one. Nothing here reports a registration: that is the
-          // save's, and this account has made it.
-          const draft = readOnboardingDraft(user.id);
-          setUsername(row.username);
-          setExamInput(draft.exam);
-          setTopic(draft.topic);
-          setUserId(user.id);
-          setStep(2);
-          return;
-        }
-      } catch (e) {
-        console.error("[onboarding] username lookup failed:", e);
+      // Only a read that answered decides it. A failed one used to fall
+      // through to the form, on the theory that it cost one skippable screen.
+      // It cost more: the form arrives with a suggested name in the box, and
+      // Continue writes it — replacing the handle this account already had,
+      // rewriting its language, and reporting a second complete_registration
+      // from a device without the first one's mark. Every Google sign-in
+      // passes here, on whatever connection it has. So a failed read is asked
+      // again (lib/username-lookup.ts), and when it still fails the screen
+      // says so with a Retry in place of the form; the form is for an account
+      // the database has said has no name.
+      let row: { username?: string | null } | null = null;
+      for (;;) {
+        const found = await lookUpUsername(async () => {
+          const { row, error } = await readProfile<{ username?: string | null }>(
+            supabase, user.id, "username"
+          );
+          return { row, error };
+        });
+        if (found.kind === "answered") { row = found.row; break; }
+        setLookupFailed(true);
+        // Until Retry is pressed. Nothing else on the screen can be done
+        // without knowing the answer, so there is nothing else to wait for.
+        await new Promise<void>((resolve) => { retryLookup.current = resolve; });
+        setLookupFailed(false);
+      }
+      if (row?.username) {
+        // Unless they have not finished here. Step 2 sends a student away
+        // to fetch their notes, and the tab that comes back is often a
+        // reloaded one — which starts at step 1, finds the name saved a
+        // minute ago, and used to leave for a dashboard with one button on
+        // it, taking the subject box and the sample with it. A named
+        // account that owns no pack and came for nothing in particular is
+        // on step 2 (lib/onboarding-draft.ts); every other one goes where
+        // it always went, and `?next=` is not asked about its library.
+        const destination = await namedAccountDestination(next, () => ownsAnyPack(supabase, user.id));
+        if (destination !== null) { router.replace(destination); return; }
+        // Step 2 as the save leaves it — the name it greets them by, the
+        // account id its buttons need — and with what they had typed. The
+        // sample still waits on the read above this effect, which the
+        // account id sets off: one answer decides that button, and it is
+        // not this one. Nothing here reports a registration: that is the
+        // save's, and this account has made it.
+        const draft = readOnboardingDraft(user.id);
+        setUsername(row.username);
+        setExamInput(draft.exam);
+        setTopic(draft.topic);
+        setUserId(user.id);
+        setStep(2);
+        return;
       }
       setUserId(user.id);
       // Only into an empty box. The input is autoFocused and this lands a
@@ -602,6 +624,16 @@ function Onboarding() {
           </p>
         </div>
 
+        {lookupFailed ? (
+          // In place of the form, not above it: its Continue would write a
+          // name over one this account may already have. The heading above
+          // still says what the screen is for.
+          <LoadFailed onRetry={() => {
+            const retry = retryLookup.current;
+            retryLookup.current = null;
+            retry?.();
+          }} />
+        ) : (
         <div className="panel p-8">
           <label htmlFor="onboarding-username" className="block text-sm font-medium mb-2" style={{ color: S.accent }}>
             {t("onboarding.username")}
@@ -644,6 +676,7 @@ function Onboarding() {
             {saving ? t("onboarding.saving") : t("onboarding.continue")}
           </button>
         </div>
+        )}
       </div>
     </main>
   );
