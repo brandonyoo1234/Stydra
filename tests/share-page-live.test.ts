@@ -223,6 +223,11 @@ test("a friend with no account: the doors can be pressed before the route answer
   const was = { row: row.getAttribute("class"), hiddenFromReaders: row.getAttribute("aria-hidden"), doors: before.map((a) => [a.getAttribute("class"), a.textContent]) };
   assert.equal(was.hiddenFromReaders, null);
   assert.match((row.parentNode as FakeElement).getAttribute("class") ?? "", /\bshrink-0\b/, "the slot takes the doors' full width, as the doors do");
+  // And no wider than the row it sits in. A shrink-0 box with nothing capping
+  // it is as wide as both doors side by side on any screen, so their flex-wrap
+  // never wraps: on main "Anmelden" ended at 418 px and "Se connecter" at 411
+  // on 320-390 px phones, and the page scrolled sideways under a cut-off "Log in".
+  assert.match((row.parentNode as FakeElement).getAttribute("class") ?? "", /(^|\s)max-w-full(\s|$)/, "the doors' slot can grow past the screen, so on a phone the second door runs off it instead of wrapping");
 
   v.answer(packAnswer({ signedIn: false }));
   await settle();
@@ -272,6 +277,7 @@ test("a stored token is a guess: the doors keep their room unseen, and Save is n
   assert.ok(sizerClass.includes("invisible"), "`invisible` keeps the box; `hidden` would give the room back");
   assert.ok(!sizerClass.includes("hidden"));
   assert.match((sizer.parentNode as FakeElement).getAttribute("class") ?? "", /\bshrink-0\b/);
+  assert.match((sizer.parentNode as FakeElement).getAttribute("class") ?? "", /(^|\s)max-w-full(\s|$)/, "the held room is wider than a phone, so the doors shown after it run off the screen");
   assert.equal(v.asked.length, 1);
   assert.match(v.asked[0] ?? "", /^Bearer /, "the token is how the route knows who is reading");
 

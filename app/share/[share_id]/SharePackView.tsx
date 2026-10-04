@@ -806,9 +806,16 @@ export default function SharePackView({
                     "signed in". A failed load for a reader who may be signed
                     in puts its retry in the same cell, on top. A signed-out
                     reader is shown no failure: the cards in front of them are
-                    the server's and the doors need nothing the route sends. */}
+                    the server's and the doors need nothing the route sends.
+
+                    `shrink-0` holds that room; `max-w-full` caps it at the
+                    row. Without the cap the slot is as wide as both doors side
+                    by side whatever the screen, so the doors' own flex-wrap
+                    never wraps: "Anmelden" ended at 418 px on a 320, 360 or 390 px
+                    phone, "Se connecter" at 411 on a 390 px iPhone, and the
+                    page scrolled sideways under a half-cut "Log in". */}
                 {doors !== "save" ? (
-                  <div className="grid shrink-0">
+                  <div className="grid max-w-full shrink-0">
                     <div aria-hidden={doors === "held" ? "true" : undefined}
                       className={`col-start-1 row-start-1 flex flex-wrap gap-2 ${doorSlotClass(doors)}`}>
                       {saveDoors}
