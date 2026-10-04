@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { useState, useEffect, useCallback, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import type { Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
+import { useOutboxFlush } from "@/lib/use-outbox-flush";
 import { trackFirstStudy } from "@/lib/first-study";
 import { gradeQueuedCard, moreToOffer, type QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
@@ -188,6 +189,20 @@ export function ReviewSession({
   // destroys everything held in here, and neither of these is a claim that
   // stops being true because the queue was reloaded. See `useSessionWarnings`.
   const { raised, raise } = warnings;
+  /**
+   * The ratings and the study day this browser couldn't send, sent again on
+   * mount, on `online` and on the way out (lib/rating-outbox.ts). A flush that
+   * puts today on record answers `dayMissed` with the fact that outranks it;
+   * `left.ratings` is what the notice below reads to tell "still unsaved"
+   * from "saved now".
+   */
+  const { left: outboxLeft, flush: flushOutbox } = useOutboxFlush(
+    supabase,
+    userId,
+    useCallback((result: { daysRecorded: string[] }) => {
+      if (result.daysRecorded.includes(localDateKey())) raise("dayRecorded");
+    }, [raise]),
+  );
   // Not `!raised.dayMissed`. That reads "we have not heard back yet" as "the
   // day is safe", and those are the two things the summary's streak line is
   // choosing between — so a one-card session, which reaches this panel in the
@@ -226,6 +241,9 @@ export function ReviewSession({
       // Back from the dashboard lands on the guard and does nothing. See
       // `leaveBy`.
       const by = leaveBy(window.history.state);
+      // What the outbox holds goes out with the session's own writes, under
+      // the same capped wait. Offline it answers at once.
+      trackSave(saves.current, flushOutbox());
       const go = by === "replace"
         ? () => window.location.replace("/dashboard")
         : () => window.location.assign("/dashboard");
@@ -234,7 +252,7 @@ export function ReviewSession({
       // Nothing in flight: the link would follow itself, and push.
       else if (exit === "through" && by === "replace" && followsInTab(e)) { e.preventDefault(); go(); }
     },
-    [leaving],
+    [leaving, flushOutbox],
   );
 
   /**
@@ -364,6 +382,7 @@ export function ReviewSession({
       // Both arms raise. The success one is not decoration: without it the
       // summary has no way to tell an answer of "recorded" apart from no answer
       // at all, and it was reading the second as the first.
+      // A day that didn't land is kept and sent again (lib/rating-outbox.ts).
       trackSave(saves.current, logStudySession(supabase, userId)).then((recorded) => {
         raise(recorded ? "dayRecorded" : "dayMissed");
       });
@@ -392,7 +411,11 @@ export function ReviewSession({
       // The queue is built once when the page loads, and this screen draws from
       // every pack at once, so it is exactly the place where that flag goes
       // stale under an open pack page in another tab. See `saveCardRating`.
+      //
+      // A rating the connection lost is kept by the outbox and sent again
+      // (`queued`); one the database refused is not, and says so for good.
       const failed = () => raise("writeFailed");
+      const refused = () => { raise("writeFailed"); raise("writeRefused"); };
       trackSave(saves.current, saveCardRating(supabase, {
         userId,
         packId: card.packId,
@@ -400,11 +423,11 @@ export function ReviewSession({
         ease,
         reviewCount,
         nextReview,
-      })).then(({ error, created }) => {
+      })).then(({ error, created, queued }) => {
         // Sticky, and only ever set. Clearing it on the next card that saved
         // said "saved" about a card that wasn't — and the student walks away
         // believing a schedule that lost one.
-        if (error) failed();
+        if (error) (queued ? failed : refused)();
         else {
           // Most ratings in this app happen on this screen, so most first
           // studies are reported from here. Fire-and-forget; see
@@ -417,7 +440,7 @@ export function ReviewSession({
           // one. A queue position is unique by construction.
           setLanded((rows) => [...rows, { card_index: current, next_review: nextReview }]);
         }
-      }, failed);
+      }, refused);
     },
     [userId, card, session, current, step, secondLook, total, raise, examDates, backGuard]
   );
@@ -447,8 +470,9 @@ export function ReviewSession({
   );
   const onBack = useCallback(() => {
     if (decideExit() !== "leave") return;
+    trackSave(saves.current, flushOutbox());
     void settleWithin(saves.current, EXIT_WAIT_MS).then(() => window.history.back());
-  }, [decideExit]);
+  }, [decideExit, flushOutbox]);
   useBackGuardPop(backGuard, onBack);
 
   // Showing the answer swaps Show answer for the three ratings. The row is
@@ -512,7 +536,21 @@ export function ReviewSession({
    * `S.surface`, which is what the old banner used for its own, and a warning
    * the same colour as the panel it sits in is one more way of not saying it.
    */
-  const notice = raised.writeFailed && (
+  //
+  // Until the outbox has sent every rating it holds, that is. A failure it
+  // holds is still a failure, and the notice stays; once nothing is left and
+  // nothing was refused, every rating this screen warned about is in the
+  // database, and the sentence becomes the one that is true now.
+  const sentSince = !raised.writeRefused && outboxLeft.ratings === 0;
+  const notice = raised.writeFailed && (sentSince ? (
+    <p role="status" className="mb-4 rounded-lg px-4 py-3 text-sm" style={{
+      background: `color-mix(in srgb, ${S.primary} 12%, var(--bg))`,
+      border: `1px solid ${S.primary}`,
+      color: S.primary,
+    }}>
+      {t("ratingOutbox.savedNow")}
+    </p>
+  ) : (
     <p
       role="status"
       className="mb-4 rounded-lg px-4 py-3 text-sm"
@@ -524,7 +562,7 @@ export function ReviewSession({
     >
       {t("pack.progressNotSaved")}
     </p>
-  );
+  ));
 
   /**
    * "Daily review complete ✅", over a queue that was never all of it.

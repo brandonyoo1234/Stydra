@@ -184,6 +184,6 @@ test("both screens that rate a card report the first one", () => {
   for (const rel of ["app/pack/[id]/page.tsx", "components/ReviewSession.tsx"]) {
     const code = withoutComments(src(rel));
     assert.match(code, /trackFirstStudy\(supabase, userId, created\)/, `${rel}: passes the insert flag`);
-    assert.match(code, /\bcreated\b[^\n]*=\s*await saveCardRating|\{ error, created \}/, `${rel}: takes it from the save`);
+    assert.match(code, /\bcreated\b[^\n]*=\s*await saveCardRating|\{ error, created(?:, queued)? \}/, `${rel}: takes it from the save`);
   }
 });

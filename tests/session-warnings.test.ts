@@ -41,7 +41,7 @@ test("nothing lowers a warning", () => {
   // All three start down, `dayRecorded` included. It is the flag that says the
   // study day is on record, and starting it up would be the defect it was added
   // to fix written a second way: a claim the screen makes before it has heard.
-  assert.deepEqual(NO_WARNINGS, { writeFailed: false, dayMissed: false, dayRecorded: false });
+  assert.deepEqual(NO_WARNINGS, { writeFailed: false, dayMissed: false, dayRecorded: false, writeRefused: false });
 });
 
 test("raising one leaves the others alone", () => {
@@ -49,13 +49,13 @@ test("raising one leaves the others alone", () => {
   // schedule, a lost study day costs the streak. A single flag would have the
   // summary reporting the wrong one.
   assert.deepEqual(raiseWarning(NO_WARNINGS, "writeFailed"),
-    { writeFailed: true, dayMissed: false, dayRecorded: false });
+    { writeFailed: true, dayMissed: false, dayRecorded: false, writeRefused: false });
   assert.deepEqual(raiseWarning(NO_WARNINGS, "dayMissed"),
-    { writeFailed: false, dayMissed: true, dayRecorded: false });
+    { writeFailed: false, dayMissed: true, dayRecorded: false, writeRefused: false });
   assert.deepEqual(raiseWarning(NO_WARNINGS, "dayRecorded"),
-    { writeFailed: false, dayMissed: false, dayRecorded: true });
+    { writeFailed: false, dayMissed: false, dayRecorded: true, writeRefused: false });
   const both = raiseWarning(raiseWarning(NO_WARNINGS, "writeFailed"), "dayMissed");
-  assert.deepEqual(both, { writeFailed: true, dayMissed: true, dayRecorded: false });
+  assert.deepEqual(both, { writeFailed: true, dayMissed: true, dayRecorded: false, writeRefused: false });
 });
 
 test("a day recorded after a failed attempt keeps both flags", () => {
@@ -66,13 +66,13 @@ test("a day recorded after a failed attempt keeps both flags", () => {
   // decision, and it takes `dayRecorded`, because the row existing is a fact
   // about the database and the failed attempt is only history.
   const after = raiseWarning(raiseWarning(NO_WARNINGS, "dayMissed"), "dayRecorded");
-  assert.deepEqual(after, { writeFailed: false, dayMissed: true, dayRecorded: true });
+  assert.deepEqual(after, { writeFailed: false, dayMissed: true, dayRecorded: true, writeRefused: false });
 });
 
 test("raising doesn't disturb what it was given", () => {
-  const before = { writeFailed: false, dayMissed: false, dayRecorded: false };
+  const before = { writeFailed: false, dayMissed: false, dayRecorded: false, writeRefused: false };
   raiseWarning(before, "writeFailed");
-  assert.deepEqual(before, { writeFailed: false, dayMissed: false, dayRecorded: false },
+  assert.deepEqual(before, { writeFailed: false, dayMissed: false, dayRecorded: false, writeRefused: false },
     "the caller's warnings were mutated");
 });
 

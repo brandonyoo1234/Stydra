@@ -340,7 +340,7 @@ test("Back to dashboard is the link that waits, on the writes a rating makes", (
     CODE,
     // `go` is the dashboard by `location.assign`, or by `location.replace`
     // off the Back guard — tests/review-exit-summary.test.ts holds which.
-    /const leave = useCallback\(\s*\(e: MouseEvent<HTMLAnchorElement>\) => \{[^]*?const go = by === "replace"\s*\? \(\) => window\.location\.replace\("\/dashboard"\)\s*: \(\) => window\.location\.assign\("\/dashboard"\);\s*const exit = holdExit\(e, saves\.current, \{ leaving, go \}\);\s*if \(exit === "waiting"\) setLeaving\(true\);[^]*?\},\s*\[leaving\],\s*\);/,
+    /const leave = useCallback\(\s*\(e: MouseEvent<HTMLAnchorElement>\) => \{[^]*?const go = by === "replace"\s*\? \(\) => window\.location\.replace\("\/dashboard"\)\s*: \(\) => window\.location\.assign\("\/dashboard"\);\s*const exit = holdExit\(e, saves\.current, \{ leaving, go \}\);\s*if \(exit === "waiting"\) setLeaving\(true\);[^]*?\},\s*\[leaving(?:, flushOutbox)?\],\s*\);/,
     "leave no longer hands the click and the session's writes to holdExit",
   );
   // Both writes a rating makes are tracked.

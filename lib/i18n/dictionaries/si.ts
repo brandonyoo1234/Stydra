@@ -1816,6 +1816,10 @@ const si: Dictionary = {
     collab: { title: "එකට වඩා හොඳයි", desc: "බෙදාගත් පැකේජයකට එකතු වෙන්න" },
     scholar: { title: "විද්වතා", desc: "XP {n}ක් උපයන්න" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "නැවත සම්බන්ධ විය — සුරැකී නොතිබූ ශ්‍රේණිගත කිරීම් දැන් සුරැකී ඇත.",
+  },
 };
 
 export default si;

@@ -64,7 +64,7 @@ test("a rating the database refused schedules nothing", () => {
   // Read out of the source because nothing else can see it: the value is built
   // inside a closure in an event handler, and the only way to reach it at
   // runtime is a signed-in pack page with a database that says no.
-  const setter = PAGE.slice(PAGE.indexOf("const { error, created } = await saveCardRating("));
+  const setter = PAGE.slice(PAGE.indexOf("const { error, created, queued } = await saveCardRating("));
   const row = setter.slice(0, setter.indexOf("incrementReviewedToday"));
 
   assert.match(

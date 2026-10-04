@@ -1728,6 +1728,10 @@ const zh: Dictionary = {
     collab: { title: "一起更好", desc: "加入一个共享学习包" },
     scholar: { title: "学者", desc: "获得 {n} XP" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "已恢复联网，之前未保存的评分现已保存。",
+  },
 };
 
 export default zh;

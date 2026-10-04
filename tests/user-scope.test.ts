@@ -90,6 +90,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // issued on every rating, and an unscoped one would answer that question for
   // the wrong student.
   "stydra-first-study": "PER_USER",
+  // Ratings and study days a review couldn't send, kept until the connection
+  // is back (lib/rating-outbox.ts). One student's own work, replayed into
+  // their own `card_progress`, so the flush must only ever find the signed-in
+  // student's box: on the school computer the next student's session holds
+  // nothing it could send for somebody else.
+  "stydra-outbox": "PER_USER",
   // The local day this account was last seen on this browser, which is what
   // makes the next visit a return rather than a second page. One student's own
   // history and nothing else, and unscoped it would be read as somebody's

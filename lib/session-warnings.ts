@@ -36,9 +36,21 @@ export type SessionWarnings = {
   dayMissed: boolean;
   /** Today's `study_sessions` row is on record. Outranks `dayMissed`. */
   dayRecorded: boolean;
+  /**
+   * A rating failed in a way lib/rating-outbox.ts won't send again: a refusal
+   * (RLS, an expired token, a constraint) rather than the connection.
+   *
+   * `writeFailed` is history — a write did fail. Whether the screen still says
+   * so is this flag and the outbox together: a rating the outbox holds is still
+   * unsaved until it is sent, and once every held rating has landed the only
+   * failures left to warn about are the ones it was never given. Nothing here
+   * comes down: the outbox emptying is a fact about the database, read where
+   * the warning is drawn, the same way `dayRecorded` outranks `dayMissed`.
+   */
+  writeRefused: boolean;
 };
 
-export const NO_WARNINGS: SessionWarnings = { writeFailed: false, dayMissed: false, dayRecorded: false };
+export const NO_WARNINGS: SessionWarnings = { writeFailed: false, dayMissed: false, dayRecorded: false, writeRefused: false };
 
 /**
  * Raise one. Sticky by construction — there is no lowering function, because

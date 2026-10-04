@@ -2447,6 +2447,12 @@ const en = {
     collab: { title: "Better Together", desc: "Join a shared pack" },
     scholar: { title: "Scholar", desc: "Earn {n} XP" },
   },
+  // w43 rating-outbox: the line that replaces "That rating didn’t save" once
+  // every rating the outbox held has been sent (components/ReviewSession.tsx,
+  // app/pack/[id]/page.tsx).
+  ratingOutbox: {
+    savedNow: "Back online — the ratings that didn’t save are saved now.",
+  },
 } as const;
 
 export default en;

@@ -1814,6 +1814,10 @@ const fr: Dictionary = {
     collab: { title: "Mieux à plusieurs", desc: "Rejoindre un pack partagé" },
     scholar: { title: "Érudit", desc: "Gagner {n} XP" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "Connexion rétablie : les évaluations qui n’avaient pas été enregistrées le sont maintenant.",
+  },
 };
 
 export default fr;

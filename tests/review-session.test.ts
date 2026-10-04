@@ -598,11 +598,17 @@ test("the card on a second look says so, in the words the pack screen uses", () 
 test("a rating that never saved is recorded rather than shrugged off", () => {
   // It used to be cleared by the next card that saved, which told a student
   // their schedule was fine about the one card it had lost.
-  assert.match(RATE, /if \(error\) failed\(\);/);
+  //
+  // Since w43 a failure the outbox kept (`queued`) raises the flag alone, and
+  // one it didn't — a refusal — raises `writeRefused` with it, which nothing
+  // sends again (lib/rating-outbox.ts). Either way the flag goes up.
+  assert.match(RATE, /if \(error\) \(queued \? failed : refused\)\(\);/);
+  assert.match(RATE, /const refused = \(\) => \{ raise\("writeFailed"\); raise\("writeRefused"\); \};/);
   assert.doesNotMatch(RATE, /setWriteError\([^)]*null\)/);
   // A write that rejects outright is the same failure as one that reports an
-  // error, and used to be an unhandled rejection with nothing on screen.
-  assert.match(RATE, /\}, failed\);/);
+  // error, and used to be an unhandled rejection with nothing on screen. It
+  // was never queued, so it is a refusal.
+  assert.match(RATE, /\}, refused\);/);
 });
 
 /**

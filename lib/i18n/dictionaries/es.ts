@@ -1811,6 +1811,10 @@ const es: Dictionary = {
     collab: { title: "Mejor en equipo", desc: "Únete a un pack compartido" },
     scholar: { title: "Erudito", desc: "Gana {n} XP" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "Conexión recuperada: las valoraciones que no se guardaron ya están guardadas.",
+  },
 };
 
 export default es;

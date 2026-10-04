@@ -298,7 +298,7 @@ test("Back is Exit: the pop runs the same decision, and the pause is the summary
   assert.match(callback("onExitClick"), /if \(decideExit\(\) === "leave"\) \{ leave\(e\); return; \}\s*e\.preventDefault\(\);/);
   // Back has stepped off the guard already; leaving is one more step back,
   // after the ratings in flight.
-  assert.match(callback("onBack"), /if \(decideExit\(\) !== "leave"\) return;\s*void settleWithin\(saves\.current, EXIT_WAIT_MS\)\.then\(\(\) => window\.history\.back\(\)\);/);
+  assert.match(callback("onBack"), /if \(decideExit\(\) !== "leave"\) return;\s*(?:trackSave\(saves\.current, flushOutbox\(\)\);\s*)?void settleWithin\(saves\.current, EXIT_WAIT_MS\)\.then\(\(\) => window\.history\.back\(\)\);/);
   // The pause draws the finished branch — the one with the return day, the
   // calendar link and the push ask — not a panel of its own.
   assert.match(SESSION, /const finished = ended \|\| paused;/);

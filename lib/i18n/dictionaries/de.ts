@@ -1813,6 +1813,10 @@ const de: Dictionary = {
     collab: { title: "Gemeinsam besser", desc: "Tritt einem geteilten Paket bei" },
     scholar: { title: "Gelehrter", desc: "Verdiene {n} XP" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "Wieder online – die Bewertungen, die nicht gespeichert wurden, sind jetzt gespeichert.",
+  },
 };
 
 export default de;

@@ -10,6 +10,7 @@ import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } f
 import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
+import { useOutboxFlush } from "@/lib/use-outbox-flush";
 import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
 import { needsOnboarding, ONBOARDING_PATH } from "@/lib/needs-onboarding";
@@ -306,6 +307,10 @@ export default function Dashboard() {
     userId: userId ?? undefined,
     refusalCode: "app_dashboard",
   });
+  // The ratings and study days a review done offline couldn't send, sent the
+  // moment the student is back here online — the place they land after closing
+  // the tab on the train (lib/rating-outbox.ts). Not for the `?mock` preview.
+  useOutboxFlush(supabase, userId === "mock" ? null : userId);
   const [hoveredExam, setHoveredExam] = useState<number | null>(null);
   const [sharedPacks, setSharedPacks] = useState<SharedPack[]>([]);
   const [streak, setStreak] = useState<number | null>(0);

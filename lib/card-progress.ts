@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadFailure } from "@/lib/supabase-errors";
 import { updateOrInsert } from "@/lib/upsert";
 import type { Ease } from "@/lib/spaced-repetition";
+import { dropRating, queueRating } from "@/lib/rating-outbox";
 
 /** Where a rating goes and what it says. */
 export type CardRating = {
@@ -117,8 +118,51 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
  *   the new one, so a call stops retrying the moment a newer rating for the
  *   same card has started, and answers with no error: the newer call owns the
  *   card and reports for it.
+ *
+ * KEPT WHEN THE TRIES RUN OUT
+ *
+ * Three tries inside 3.3 seconds cover a blip, not a tunnel. A failure that is
+ * still the connection after the last one goes to lib/rating-outbox.ts, which
+ * outlives the tab and is sent again once the browser is back online
+ * (lib/outbox-flush.ts); `queued: true` says so. The error is still handed
+ * back, because nothing has landed yet and the screen keeps saying so until it
+ * has. A refusal comes back `queued: false` and is not kept. And a rating
+ * starting drops whatever an earlier one left queued for its card, so the
+ * replay can never write the older rating over this one.
  */
 export async function saveCardRating(
+  client: SupabaseClient,
+  rating: CardRating,
+  options: { sleep?: (ms: number) => Promise<void> } = {}
+): Promise<{ error: ReadFailure | null; created: boolean; queued?: boolean }> {
+  const card = `${rating.userId}/${rating.packId}/${rating.cardIndex}`;
+  const ratedAt = Math.max(Date.now(), (started.get(card) ?? 0) + 1);
+  started.set(card, ratedAt);
+  dropRating(rating.userId, rating.packId, rating.cardIndex);
+  const result = await sendCardRating(client, rating, options);
+  if (!result.error) {
+    // An older rating of this card that gave up while this one was out may
+    // have queued itself after the drop above. This one landed, so that one
+    // must never be replayed over it.
+    dropRating(rating.userId, rating.packId, rating.cardIndex, ratedAt);
+    return result;
+  }
+  // Kept only while nothing newer has started for the card: a newer rating
+  // owns it, and keeps itself if it fails too.
+  const queued = worthRetrying(result.error);
+  if (queued && started.get(card) === ratedAt) queueRating(rating, ratedAt);
+  return { ...result, queued };
+}
+
+/** When the newest rating per card started, as the outbox orders them. */
+const started = new Map<string, number>();
+
+/**
+ * `saveCardRating` without the outbox: the update-or-insert and its retries,
+ * and nothing kept when they fail. The outbox's own replay sends through this,
+ * so a replay that fails stays the entry it was rather than queuing itself.
+ */
+export async function sendCardRating(
   client: SupabaseClient,
   { userId, packId, cardIndex, ease, reviewCount, nextReview }: CardRating,
   { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {}

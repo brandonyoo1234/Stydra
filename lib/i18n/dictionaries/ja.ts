@@ -1730,6 +1730,10 @@ const ja: Dictionary = {
     collab: { title: "みんなで強くなる", desc: "共有パックに参加する" },
     scholar: { title: "学徒", desc: "{n} XP を獲得する" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "オンラインに戻りました。保存できなかった評価は保存されました。",
+  },
 };
 
 export default ja;

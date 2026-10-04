@@ -132,7 +132,12 @@ test("both arms of the write raise, from the one place that hears back", () => {
   assert.match(SESSION, /raise\(recorded \? "dayRecorded" : "dayMissed"\);/);
   // A `raise("dayRecorded")` anywhere else would be a screen deciding the day
   // is safe from something other than the answer — which is the defect.
-  assert.equal([...SESSION.matchAll(/raise\("dayRecorded"\)/g)].length, 0);
+  //
+  // One exception, and it is an answer too: the outbox's flush reports the days
+  // it wrote to `study_sessions`, and today among them is the row existing
+  // (lib/outbox-flush.ts). Pinned to that shape so it can't become a guess.
+  const elsewhere = [...SESSION.matchAll(/^.*raise\("dayRecorded"\).*$/gm)].map((m) => m[0].trim());
+  assert.deepEqual(elsewhere, ['if (result.daysRecorded.includes(localDateKey())) raise("dayRecorded");']);
   assert.equal([...SESSION.matchAll(/raise\("dayMissed"\)/g)].length, 0);
 });
 

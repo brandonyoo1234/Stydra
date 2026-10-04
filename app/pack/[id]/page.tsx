@@ -14,6 +14,7 @@ import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
 import { saveCardRating } from "@/lib/card-progress";
+import { useOutboxFlush } from "@/lib/use-outbox-flush";
 import { trackFirstStudy } from "@/lib/first-study";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
@@ -1632,6 +1633,23 @@ function PackScreen({ id }: { id: string }) {
   // progress didn't persist, which is worth interrupting them for.
   const [writeError, setWriteError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  /**
+   * Ratings the connection lost go to lib/rating-outbox.ts and are sent again
+   * on mount and on `online`. The banner above stays until they have all
+   * landed, then says so — unless this screen also refused a write the outbox
+   * was never given (no session, a failed history read, an RLS answer), which
+   * nothing will send and the banner keeps saying.
+   */
+  const ratingQueued = useRef(false);
+  const ratingRefused = useRef(false);
+  const [ratingsSavedNow, setRatingsSavedNow] = useState(false);
+  useOutboxFlush(supabase, userId, useCallback((result: { ratingsLeft: number }) => {
+    if (result.ratingsLeft > 0 || !ratingQueued.current || ratingRefused.current) return;
+    ratingQueued.current = false;
+    const notSaved = t("pack.progressNotSaved");
+    setWriteError((shown) => (shown === notSaved ? null : shown));
+    setRatingsSavedNow(true);
+  }, [t]));
   // The address, read out of the same session object the id comes from, so the
   // Lemon Squeezy form the offer below opens arrives with it already filled in.
   // A lookup on the click would be a round-trip standing in front of a
@@ -2220,6 +2238,7 @@ function PackScreen({ id }: { id: string }) {
     // we couldn't read the session, and this says so on the first card rather
     // than at the end of forty.
     if (!userId) {
+      ratingRefused.current = true;
       setWriteError(t("pack.progressNotSaved"));
       return;
     }
@@ -2230,6 +2249,7 @@ function PackScreen({ id }: { id: string }) {
     // cheaper of the two: the banner above the deck offers the retry that gets
     // the history back, and this is the same sentence a refused write gets.
     if (historyFailed) {
+      ratingRefused.current = true;
       setWriteError(t("pack.progressNotSaved"));
       return;
     }
@@ -2268,10 +2288,19 @@ function PackScreen({ id }: { id: string }) {
     // `existing` still decides the interval — that's what the row is read for —
     // but no longer decides INSERT versus UPDATE. `saveCardRating` settles that
     // against the database instead of against this page's snapshot of it.
-    const { error, created } = await saveCardRating(supabase, {
+    //
+    // A rating the connection lost is `queued` — kept and sent again when the
+    // browser is back online (lib/rating-outbox.ts) — and the banner says it
+    // didn't save until it has.
+    const { error, created, queued } = await saveCardRating(supabase, {
       userId, packId: pack.id, cardIndex, ease, reviewCount, nextReview,
     });
-    if (error) setWriteError(t("pack.progressNotSaved"));
+    if (error) {
+      if (queued) ratingQueued.current = true;
+      else ratingRefused.current = true;
+      setRatingsSavedNow(false);
+      setWriteError(t("pack.progressNotSaved"));
+    }
     // The account's first recall, if it is one. Not awaited: it costs a count
     // query the first time and nothing afterwards, and a rating must never wait
     // on a measurement. See lib/first-study.ts.
@@ -3152,6 +3181,21 @@ function PackScreen({ id }: { id: string }) {
             <span className="flex-1">{writeError}</span>
             {/* Full opacity — see the matching banner on the dashboard. */}
             <button onClick={() => setWriteError(null)} aria-label={t("common.close")}
+              className="shrink-0 font-medium"><Icon name="x" size={16} weight={2} /></button>
+          </div>
+        </div>
+      )}
+      {/* The same place, once the outbox has sent every rating that banner
+          was about. */}
+      {!writeError && ratingsSavedNow && (
+        <div role="status" className="fixed inset-x-0 top-0 z-[60] flex items-start justify-center px-4 pt-4 safe-top">
+          <div className="pop flex max-w-md items-start gap-3 px-4 py-3 text-sm" style={{
+            background: `color-mix(in srgb, ${S.primary} 14%, var(--surface))`,
+            border: `1px solid color-mix(in srgb, ${S.primary} 45%, var(--surface))`,
+            color: S.primary,
+          }}>
+            <span className="flex-1">{t("ratingOutbox.savedNow")}</span>
+            <button onClick={() => setRatingsSavedNow(false)} aria-label={t("common.close")}
               className="shrink-0 font-medium"><Icon name="x" size={16} weight={2} /></button>
           </div>
         </div>

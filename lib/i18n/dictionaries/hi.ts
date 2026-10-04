@@ -1804,6 +1804,10 @@ const hi: Dictionary = {
     collab: { title: "साथ मिलकर बेहतर", desc: "किसी साझा पैक में शामिल हों" },
     scholar: { title: "विद्वान", desc: "{n} XP कमाएँ" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "फिर से ऑनलाइन — जो रेटिंग सेव नहीं हुई थीं, वे अब सेव हो गई हैं।",
+  },
 };
 
 export default hi;

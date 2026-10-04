@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { fetchAllRows } from "@/lib/paged";
+import { worthRetrying } from "@/lib/card-progress";
+import { dropStudyDay, queueStudyDay } from "@/lib/rating-outbox";
 
 /**
  * The client comes in rather than being reached for.
@@ -94,6 +96,12 @@ export function logStudySession(
     })
     .then((recorded) => {
       if (!recorded) onRecord.delete(userId);
+      // The next card retries a day that failed, but the last card of a
+      // session has no next card — so a day that didn't land is kept, under
+      // its own date, and sent again when the browser is back online
+      // (lib/rating-outbox.ts). One that did land needs nothing kept.
+      if (recorded) dropStudyDay(userId, today);
+      else queueStudyDay(userId, today);
       return recorded;
     });
   onRecord.set(userId, attempt);
@@ -102,35 +110,63 @@ export function logStudySession(
 
 /** Whether the day ends up on record: found already there, or written now. */
 async function recordStudyDay(supabase: SupabaseClient, userId: string, today: string): Promise<boolean> {
-  // A list read, not .single(): PostgREST fails .single() with PGRST116 for
-  // "more than one row" as well as for "no rows", so an existing duplicate
-  // read as "not logged yet" and this added a third.
-  const { data: existing, error: readErr } = await supabase
-    .from("study_sessions")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("studied_at", today);
+  return (await recordStudyDayAt(supabase, userId, today)).recorded;
+}
 
-  if (existing && existing.length > 0) return true;
-  // A read we don't trust isn't a reason to write a duplicate, and supabase-js
-  // returns { data: null, error } rather than throwing — so an unchecked read
-  // looked exactly like "not logged yet". A list read has no "no rows" error to
-  // exempt: an empty result is data, so anything in `error` is a real failure.
-  if (readErr) {
-    console.error("[streak] couldn't check today's session:", readErr);
-    return false;
-  }
+/**
+ * Put one named day on record, and say whether a failure is worth asking again.
+ *
+ * The same read-then-insert as `logStudySession` makes, without its memo. That
+ * memo is about *today*: a call for another day empties it (see `recordedDay`),
+ * so replaying yesterday through `logStudySession` would throw away what this
+ * tab already knows about today. lib/rating-outbox.ts replays a study day that
+ * an offline session couldn't write, possibly hours or a midnight later, so it
+ * comes here with the day it queued — `studied_at` is written explicitly, and
+ * that is what lands the day on the date the student actually studied.
+ *
+ * `retry` reads the failure the way `worthRetrying` reads a rating's: the
+ * connection or the platform is worth another go, an answer (an RLS refusal,
+ * an expired token) is not. A throw counts as the connection.
+ */
+export async function recordStudyDayAt(
+  supabase: SupabaseClient,
+  userId: string,
+  day: string,
+): Promise<{ recorded: boolean; retry: boolean }> {
+  try {
+    // A list read, not .single(): PostgREST fails .single() with PGRST116 for
+    // "more than one row" as well as for "no rows", so an existing duplicate
+    // read as "not logged yet" and this added a third.
+    const { data: existing, error: readErr } = await supabase
+      .from("study_sessions")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("studied_at", day);
 
-  const { error: writeErr } = await supabase.from("study_sessions").insert({
-    user_id: userId,
-    studied_at: today,
-  });
-  // A duplicate means a second tab won the race — today is logged either way.
-  if (writeErr && writeErr.code !== DUPLICATE) {
-    console.error("[streak] couldn't log today's session:", writeErr);
-    return false;
+    if (existing && existing.length > 0) return { recorded: true, retry: false };
+    // A read we don't trust isn't a reason to write a duplicate, and supabase-js
+    // returns { data: null, error } rather than throwing — so an unchecked read
+    // looked exactly like "not logged yet". A list read has no "no rows" error to
+    // exempt: an empty result is data, so anything in `error` is a real failure.
+    if (readErr) {
+      console.error("[streak] couldn't check today's session:", readErr);
+      return { recorded: false, retry: worthRetrying(readErr) };
+    }
+
+    const { error: writeErr } = await supabase.from("study_sessions").insert({
+      user_id: userId,
+      studied_at: day,
+    });
+    // A duplicate means a second tab won the race — the day is logged either way.
+    if (writeErr && writeErr.code !== DUPLICATE) {
+      console.error("[streak] couldn't log today's session:", writeErr);
+      return { recorded: false, retry: worthRetrying(writeErr) };
+    }
+    return { recorded: true, retry: false };
+  } catch (err) {
+    console.error("[streak] couldn't log a study day:", err);
+    return { recorded: false, retry: true };
   }
-  return true;
 }
 
 /**

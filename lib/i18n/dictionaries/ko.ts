@@ -1875,6 +1875,10 @@ const ko: Dictionary = {
     collab: { title: "함께라서 더", desc: "공유 팩에 참여하기" },
     scholar: { title: "학자", desc: "{n} XP 모으기" },
   },
+  // w43 rating-outbox
+  ratingOutbox: {
+    savedNow: "다시 연결되었어요. 저장되지 않았던 평가가 이제 저장되었어요.",
+  },
 };
 
 export default ko;
