@@ -36,6 +36,11 @@ const zh: Dictionary = {
     cancel: "取消",
     close: "关闭",
     retry: "重试",
+    // w43 dictionary-load-failure: the line shown when this language's own
+    // dictionary failed to download, beside common.retry, which reloads. A
+    // reader only ever sees it in English, since their own words are what
+    // failed; {language} is the language's name in itself (LOCALE_NAMES).
+    languageLoadFailed: "无法加载{language}。",
     confirm: "确认",
     free: "免费",
     signIn: "登录",

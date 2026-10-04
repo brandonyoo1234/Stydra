@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { sharedGetUser } from "@/lib/shared-user";
@@ -8,9 +8,13 @@ import { readProfile, saveProfile } from "@/lib/profile";
 import { addressCarriesSignIn, authHint } from "@/lib/auth-hint";
 import {
   DEFAULT_LOCALE,
+  LOCALE_NAMES,
   STORAGE_KEY,
   adoptLocale,
   detectLocale,
+  dictionaryFailed,
+  dictionaryFailures,
+  subscribeDictionaryFailures,
   isLocale,
   localeFromSearch,
   pageLanguage,
@@ -77,11 +81,21 @@ const LinkLanguageContext = createContext<(asked: Locale) => void>(() => {});
  */
 const SignInContext = createContext<() => void>(() => {});
 
+/** Nothing has failed on the server, which fetches no chunks. */
+const noFailures = () => 0;
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
   const [ready, setReady] = useState(false);
   // See `wanted` on the context's type.
   const [wanted, setWanted] = useState<Locale | null>(null);
+  /**
+   * Bumped by lib/i18n each time a dictionary is marked failed or arrives, so
+   * the provider renders again when a download fails after mount — whichever
+   * of the adopt sites below asked for it, and without any of them having to
+   * remember to say so. What it renders is decided below from `wanted`.
+   */
+  const failures = useSyncExternalStore(subscribeDictionaryFailures, dictionaryFailures, noFailures);
   /**
    * The reader has opened the picker and chosen, so nothing below may choose
    * for them again.
@@ -427,6 +441,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     [locale],
   );
 
+  // The reader asked for a language whose dictionary did not arrive, and the
+  // page is showing English instead. Only then — nothing at all is rendered
+  // for a reader whose words loaded, so their layout does not move.
+  // `failures` is read so the line follows a failure that lands after mount.
+  // English is never failed, nor is a language whose words are in memory.
+  const lost = failures > 0 && wanted !== null && dictionaryFailed(wanted) ? wanted : null;
+
   return (
     <LanguageContext.Provider value={{ locale, wanted, setLocale, t, ready }}>
       <LinkLanguageContext.Provider value={followLink}>
@@ -434,8 +455,44 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
           <HtmlLanguage />
         </SignInContext.Provider>
       </LinkLanguageContext.Provider>
+      {lost && <DictionaryFailed language={lost} t={t} />}
       {children}
     </LanguageContext.Provider>
+  );
+}
+
+/**
+ * One line saying the reader's language did not download, with the one thing
+ * that fixes it.
+ *
+ * A failed dictionary chunk cannot be fetched again in the same document — the
+ * bundler hands every later `import()` the same rejected promise — so the
+ * picker, a navigation, waiting: none of it brings the words back. A reload
+ * does. It is offered, never done on its own: a phone that is offline would
+ * reload into the same failure, forever.
+ *
+ * The sentence is in English, because the reader's own words are what failed
+ * to arrive, but it names their language in itself ("සිංහල"), which is the
+ * part they will recognise. `role="status"`, not an alert: the page works, in
+ * the wrong language, and nothing is interrupted to say so.
+ */
+function DictionaryFailed({ language, t }: { language: Locale; t: I18nCtx["t"] }) {
+  const name = LOCALE_NAMES[language];
+  const [before, after = ""] = t("common.languageLoadFailed", { language: "\u0000" }).split("\u0000");
+  return (
+    <div role="status" data-dictionary-failed={language}
+      className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-sm"
+      style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)", color: "var(--text-secondary)" }}>
+      <span className="min-w-0">
+        {before}
+        <span lang={language}>{name}</span>
+        {after}
+      </span>
+      <button type="button" onClick={() => window.location.reload()}
+        className="btn-ghost shrink-0 px-3 py-1 text-xs">
+        {t("common.retry")}
+      </button>
+    </div>
   );
 }
 

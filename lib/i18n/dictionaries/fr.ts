@@ -39,6 +39,11 @@ const fr: Dictionary = {
     cancel: "Annuler",
     close: "Fermer",
     retry: "Réessayer",
+    // w43 dictionary-load-failure: the line shown when this language's own
+    // dictionary failed to download, beside common.retry, which reloads. A
+    // reader only ever sees it in English, since their own words are what
+    // failed; {language} is the language's name in itself (LOCALE_NAMES).
+    languageLoadFailed: "Impossible de charger {language}.",
     confirm: "Confirmer",
     free: "Gratuit",
     signIn: "Se connecter",

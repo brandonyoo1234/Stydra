@@ -35,6 +35,46 @@ const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ default: Dictionary
 
 const loaded: Partial<Record<Locale, Dictionary>> = { en };
 const inflight = new Map<Locale, Promise<void>>();
+/**
+ * Locales whose last fetch failed and that have not arrived since.
+ *
+ * `loadDictionary` resolves on a failed fetch, so the failure has to be written
+ * down somewhere or nothing can ever say it happened. And it is not a passing
+ * state: the bundler remembers a chunk whose load failed and hands the same
+ * rejected promise to every later `import()` of it, so a tab that lost its
+ * Sinhala once stays English until the document reloads. A Sinhala student on
+ * a train got every screen after that in English, with nothing on any of them
+ * saying why and a language picker that could not fix it. The provider reads
+ * this to offer the one thing that does fix it — a reload.
+ */
+const failed = new Set<Locale>();
+/** Counts changes to `failed`, for `useSyncExternalStore`. */
+let failures = 0;
+const failureListeners = new Set<() => void>();
+
+function markFailed(locale: Locale, isFailed: boolean): void {
+  if (failed.has(locale) === isFailed) return;
+  if (isFailed) failed.add(locale);
+  else failed.delete(locale);
+  failures++;
+  for (const listener of [...failureListeners]) listener();
+}
+
+/**
+ * Hear every change to what `dictionaryFailed` answers. Returns the
+ * unsubscribe. With `dictionaryFailures` it is a `useSyncExternalStore` pair.
+ */
+export function subscribeDictionaryFailures(listener: () => void): () => void {
+  failureListeners.add(listener);
+  return () => {
+    failureListeners.delete(listener);
+  };
+}
+
+/** A number that changes whenever what `dictionaryFailed` answers does. */
+export function dictionaryFailures(): number {
+  return failures;
+}
 
 /** True once `locale`'s dictionary is in memory and `translate` will use it. */
 export function isDictionaryLoaded(locale: Locale): boolean {
@@ -42,13 +82,30 @@ export function isDictionaryLoaded(locale: Locale): boolean {
 }
 
 /**
+ * True when `locale`'s dictionary was fetched and did not arrive, and has not
+ * arrived since. Never true for English, which is bundled, nor for a locale
+ * nobody has asked for yet.
+ */
+export function dictionaryFailed(locale: Locale): boolean {
+  return failed.has(locale);
+}
+
+/**
  * Fetch a locale's dictionary. Resolves immediately if already loaded, dedupes
  * concurrent calls, and resolves (rather than rejects) on a failed chunk fetch
- * — a flaky network should leave the UI in English, not break it.
+ * — a flaky network should leave the UI in English, not break it. A failure is
+ * recorded for `dictionaryFailed`, and a later arrival clears it.
+ *
+ * `fetchChunk` stands in for the locale's own `import()`, for a test: neither
+ * the bundler nor node will retry an `import()` that failed, so a later arrival
+ * cannot be staged with the real one. Callers in the app pass only `locale`.
  */
-export function loadDictionary(locale: Locale): Promise<void> {
+export function loadDictionary(
+  locale: Locale,
+  fetchChunk: (() => Promise<{ default: Dictionary }>) | undefined = LOADERS[locale as Exclude<Locale, "en">],
+): Promise<void> {
   if (loaded[locale]) return Promise.resolve();
-  const loader = LOADERS[locale as Exclude<Locale, "en">];
+  const loader = fetchChunk;
   if (!loader) return Promise.resolve();
 
   let pending = inflight.get(locale);
@@ -56,9 +113,12 @@ export function loadDictionary(locale: Locale): Promise<void> {
     pending = loader()
       .then((mod) => {
         loaded[locale] = mod.default;
+        markFailed(locale, false);
       })
       .catch(() => {
-        // Chunk failed to load — translate() keeps falling back to English.
+        // Chunk failed to load — translate() keeps falling back to English,
+        // and the provider is told so that it can offer a reload.
+        markFailed(locale, true);
       })
       .finally(() => {
         inflight.delete(locale);
