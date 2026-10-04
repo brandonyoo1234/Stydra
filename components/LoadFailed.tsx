@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/app/language-provider";
+import { retryOrReload } from "@/lib/chunk-error";
 
 /**
  * "We couldn't load this" — said out loud, above the content it applies to.
@@ -21,6 +22,13 @@ import { useI18n } from "@/app/language-provider";
  * Screens with something more specific to say — app/dashboard, app/pack/[id],
  * app/deepdive — say it themselves. This is for the ones whose only other
  * option is a silent lie.
+ *
+ * The retry reloads the page instead of calling `onRetry` once a chunk has
+ * failed to download in this tab (lib/chunk-error.ts): the build's runtime
+ * never asks for a failed chunk again, so a re-read in place gets the same
+ * rejection back with no request. That is how the signed-in home — the
+ * installed app's start screen, which has no reload button of its own — sat
+ * on this banner with a dead Try again after one dropped download.
  */
 export default function LoadFailed({ onRetry }: { onRetry?: () => void }) {
   const { t } = useI18n();
@@ -37,7 +45,7 @@ export default function LoadFailed({ onRetry }: { onRetry?: () => void }) {
           wrapped lines of a one-line message. */}
       <span className="flex-1 min-w-[12rem]">{t("common.loadFailed")}</span>
       {onRetry && (
-        <button onClick={onRetry} className="btn-ghost shrink-0 px-3 py-1.5 text-xs">
+        <button onClick={() => retryOrReload(onRetry)} className="btn-ghost shrink-0 px-3 py-1.5 text-xs">
           {t("common.retry")}
         </button>
       )}

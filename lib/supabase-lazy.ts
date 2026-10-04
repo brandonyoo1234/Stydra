@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { noteChunkFailure } from "./chunk-error";
 
 /**
  * The same one browser client as `@/lib/supabase`, fetched on demand.
@@ -47,9 +48,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * signed in shows a signed-in student the signed-out chrome — no bottom nav, no
  * tutor — and never sends a signed-out visitor to the sign-in page.
  *
- * So the promise is dropped when it rejects, and the next caller starts a real
- * request again. Success is still kept forever, which is the half that was
+ * So the promise is dropped when it rejects, and the next caller calls the
+ * loader again. Success is still kept forever, which is the half that was
  * always right: a module that loaded does not need loading twice.
+ *
+ * Calling the loader again is a real request under webpack (`next dev
+ * --webpack`), whose runtime forgets a failed chunk. It is not one under
+ * Turbopack, which builds production: its runtime keeps the rejected promise
+ * of a chunk for the life of the tab and hands it to every later `import()`
+ * with no request going out (lib/chunk-error.ts). Dropping the promise here
+ * is still right — it costs nothing, and it is the whole recovery under
+ * webpack — but under Turbopack the only way to fetch that file again is a
+ * new page. So the rejection is also recorded with `noteChunkFailure`, and a
+ * retry button that reads `chunkFailed()` (components/LoadFailed.tsx) reloads
+ * instead of calling back into this. Measured on main: the signed-in home
+ * with this chunk dropped once showed LoadFailed, and its Try again never
+ * requested the chunk again.
  *
  * Exported for tests. There is no way to exercise this through `loadSupabase`
  * without pulling in the SDK it exists to keep out of the bundle, and a rule
@@ -66,7 +80,7 @@ export function cachedWhileItWorks<T>(load: () => Promise<T>): () => Promise<T> 
     // Only one request is ever in flight — a caller that finds `pending` set
     // returns it rather than starting another — so this is the only thing that
     // ever clears the variable, and there is no newer attempt to clear.
-    started.catch(() => { pending = null; });
+    started.catch(() => { pending = null; noteChunkFailure(); });
     pending = started;
     return started;
   };

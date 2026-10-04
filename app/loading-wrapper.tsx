@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, type ComponentProps, type ComponentType } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import type TutorChrome from "./ai-tutor-chrome";
 import { usePathname, useRouter } from "next/navigation";
 import { loadSupabase } from "@/lib/supabase-lazy";
 import { addressCarriesSignIn, authHint, subscribeAuthHint } from "@/lib/auth-hint";
@@ -26,6 +27,7 @@ import { ownsScreen } from "@/lib/owns-screen";
 import { showsBottomNav } from "@/lib/bottom-nav";
 import { fifthTab } from "@/lib/fifth-tab";
 import { ownsBuiltPack } from "@/lib/owns-pack";
+import { noteChunkFailure } from "@/lib/chunk-error";
 
 /**
  * The tutor chrome, loaded when somebody signs in and not before. It only ever
@@ -57,9 +59,26 @@ const AITutorChrome = dynamic(importTutorChrome, { ssr: false });
  * twice). What the inline form buys — the server preloading the chunks of a
  * component it renders — is nothing under `ssr: false`, which it never
  * renders.
+ *
+ * A failed download resolves to no tutor rather than rejecting. The chrome
+ * mounts here, in the root layout, on every signed-in screen, so a rejection
+ * thrown from `dynamic` took the whole app down to app/global-error.tsx — and
+ * the build's runtime keeps a failed chunk's rejection for the life of the tab,
+ * so its Try again re-rendered into the same throw with no request (measured on
+ * main: /review, /dashboard, /upload and /pack/101 with this chunk dropped
+ * once). The tutor is optional chrome: the screen under it is the thing the
+ * student came for. The failure is recorded, so a retry button elsewhere on
+ * the page reloads (lib/chunk-error.ts), which brings the tutor back too.
  */
-function importTutorChrome() {
-  return import("./ai-tutor-chrome");
+function importTutorChrome(): Promise<{ default: ComponentType<ComponentProps<typeof TutorChrome>> }> {
+  return import("./ai-tutor-chrome").catch(() => {
+    noteChunkFailure();
+    return { default: NoTutor };
+  });
+}
+
+function NoTutor() {
+  return null;
 }
 
 /**

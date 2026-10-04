@@ -155,6 +155,29 @@ const snapshot = (): Lang => (cached ??= detect());
 const serverSnapshot = (): Lang => DEFAULT;
 const subscribe = () => () => {};
 
+/**
+ * A chunk that failed to download — lib/chunk-error.ts's `isChunkLoadError`,
+ * copied rather than imported for the reason at the top of the file;
+ * tests/chunk-load-recovery.test.ts holds the two to the same answers.
+ *
+ * It matters most here. The tutor chrome mounts from the root layout's
+ * loading wrapper, so a chunk the layout's tree could not fetch landed on this
+ * screen, and `unstable_retry()` re-rendered into the same failure: the build's
+ * runtime keeps a failed chunk's rejection for the life of the tab and never
+ * requests the file again. Measured on main, a hard load of /dashboard with
+ * that chunk dropped once: this screen, and Try again made 0 new requests. A
+ * reload is a fresh runtime. On a press only — never on its own, which offline
+ * would turn into a loop.
+ */
+const CHUNK_MESSAGE =
+  /Failed to load chunk|Loading chunk .* failed|Loading CSS chunk .* failed|error loading dynamically imported module|Failed to fetch dynamically imported module|Importing a module script failed/i;
+function isChunkLoadError(e: unknown): boolean {
+  if (!e || typeof e !== "object") return false;
+  const { name, message } = e as { name?: unknown; message?: unknown };
+  if (name === "ChunkLoadError") return true;
+  return typeof message === "string" && CHUNK_MESSAGE.test(message);
+}
+
 export default function GlobalError({
   error,
   unstable_retry,
@@ -237,7 +260,7 @@ export default function GlobalError({
           }}
         >
           <button
-            onClick={() => unstable_retry()}
+            onClick={() => (isChunkLoadError(error) ? window.location.reload() : unstable_retry())}
             style={{
               borderRadius: "9999px",
               padding: "0.75rem 1.5rem",

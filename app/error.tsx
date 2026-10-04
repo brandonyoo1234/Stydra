@@ -16,6 +16,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { readerBeforeAsking, readerNow, subscribeAuthHint } from "@/lib/auth-hint";
 import { crashExit } from "@/lib/protected-routes";
+import { retryOrReload } from "@/lib/chunk-error";
 import {
   DEFAULT_LOCALE,
   STORAGE_KEY,
@@ -102,7 +103,12 @@ export default function Error({
       </p>
 
       <div className="mt-8 flex flex-col items-center gap-4">
-        <button onClick={() => unstable_retry()} className="btn-glow px-5 py-2.5 text-sm">
+        {/* A re-render cannot recover a chunk that failed to download: the
+            runtime hands the same rejection to every later import with no
+            request (lib/chunk-error.ts). For that error, or after any failed
+            chunk in this tab, Try again is a reload; otherwise the in-place
+            retry, which keeps the rest of the page. */}
+        <button onClick={() => retryOrReload(unstable_retry, error)} className="btn-glow px-5 py-2.5 text-sm">
           {t("errors.retry")}
         </button>
         <Link

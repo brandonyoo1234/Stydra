@@ -252,7 +252,10 @@ test("the tutor chrome is warmed through the very import its mount makes", () =>
   // warmed a chunk the mount never asked for. One loader, used by both.
   const WRAPPER = withoutComments(src("app/loading-wrapper.tsx"));
   assert.equal((WRAPPER.match(/\bimport\("\.\/ai-tutor-chrome"\)/g) ?? []).length, 1, "the tutor chrome is imported from more than one place");
-  assert.match(WRAPPER, /function importTutorChrome\(\) \{\s*return import\("\.\/ai-tutor-chrome"\);\s*\}/);
+  // Its `.catch` (a failed download draws no tutor) is pinned in
+  // tests/chunk-load-recovery.test.ts; what matters here is that it is the one
+  // loader both callers go through.
+  assert.match(WRAPPER, /function importTutorChrome\(\)[^\n]* \{\s*return import\("\.\/ai-tutor-chrome"\)/);
   assert.match(WRAPPER, /const AITutorChrome = dynamic\(importTutorChrome, \{ ssr: false \}\);/, "the mount no longer loads through the shared loader");
   const at = WRAPPER.indexOf("export function loadTutorChrome(): void {");
   assert.ok(at > 0, "app/loading-wrapper.tsx no longer exports the loader onboarding warms");
