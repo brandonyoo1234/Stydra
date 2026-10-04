@@ -10484,3 +10484,199 @@ New owner calls from w41:
 6. **Carried from Session 50 (d)4–5**, minus what w41 landed (the solve
    wall's es/pt/de noun and its stale quotes, the dashboard's evening
    banner).
+
+## Session 52 — w42, eight fixes for a small phone, signing back in and sharing: the /upload notes box on a 320x568 screen in all ten languages, a failed profile read never taken as no profile, a review that pauses on a summary at Exit or Back, a password reset that returns where it was going, share links in the sharer's language, /share in the reader's language from the first frame, a Share on the streak milestone, and .txt and .md named on /upload's drop zone
+
+**Where it ran.** The cloud container again (4 CPUs, Node 22, ~2 agents at
+once). The held upload-box item as a phone-header redesign, plus three
+auditors (Session 51's leftovers, signing back in, sharing and inviting),
+13 candidates, a plan of eight; 24 agents, about 5 h 45 min.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **7625 pass
+/ 0 fail / 0 skipped** (Session 51: 7509; +116), run as `STYDRA_GATE=1 npm
+test` after the build · build **87/87** (AGENTS.md untouched). Eight of
+eight items landed; main fast-forwarded to `1fcace0` (the wave script),
+then cherry-picks. en.ts **1,629** keys (+1 `auth.googleInWebview`, +1
+`dashboard.milestoneShareText`): auth-way-back and streak-milestone-share
+each set HANDOFF-CONVERSION.md's count to 1,628, git merged the two
+identical edits silently, and the integrator corrected it to 1,629. Three
+items had blocking review findings and fix agents, five findings in all,
+all fixed: account-language 1, review-exit-summary 3, share-first-paint 1.
+- `upload-phone-header` 0ec1d4a → 916383a, 9a59c2a → ea8670b (w41's
+  b189c5c and 7e67cfc), 8778365 → d809669 · `account-language` b76ca8a →
+  713ee45, fix 20c46e4 → 0f0b4f6 · `review-exit-summary` ead6fcf →
+  af3150f, fix b2f95e8 → 3384cfd · `auth-way-back` d41fdab → 8294484 ·
+  `share-link-language` 0ef33b4 → ef9d2ad · `share-first-paint` c0c749a →
+  5f76978, fixes 8e1ae05 → 259d6c8, ee29715 → cefbc5a, cff2678 → 4356b94 ·
+  `streak-milestone-share` f105c11 → baae55d · `upload-text-formats`
+  575718a → d61ced2 · briefs 01080f9 (`.claude/million/waves/w42-briefs/`).
+- The integrator's task text was cut off partway through
+  share-link-language's review; it took items 6–8 and the planner's
+  dropped line from the workflow journal.
+- The main session checked the integrator's diff before asking the owner:
+  `9c0a936..01080f9` touches only app/, components/, lib/, tests/,
+  public/ or the w42 briefs, plus HANDOFF-CONVERSION.md's count line.
+
+**Deploy.** The owner was asked and chose "Push to main"; the main session
+pushed `9c0a936..01080f9` at 01:55:03 UTC on 2026-10-04 (also
+`origin/main-f77con`). Seen only by curl: the `/` chunk fingerprint
+`2a6a2278…` → `e797f92b…` at 01:56:23 UTC. `/api/health/ai`
+`{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99 (1 line). No item has a public
+signed-out marker except share-first-paint, which needs a live share id
+(not curled). `npm run indexnow` once: "IndexNow 200: submitted 23 URLs
+for stydra.xyz". /api/generate and /api/try were never called on
+production; no browser touched production.
+
+**Every before/after read of w42 starts from about 01:57 UTC on 2026-10-04.**
+Evidence is under `scratchpad/w42/<item>/` in session
+24b36ffa-f628-50bc-b835-facd0977b989 (does not survive the container; the
+briefs are in the repo).
+
+### (a) What shipped, before → after
+
+Before = a local production build of `9c0a936`; after = the branch on the
+same harness; "merged" = the integrator's production build on :3797 (fake
+Supabase :3798, kill switch; 0 requests blocked, 0 /api/generate or
+/api/try).
+
+1. **A new account's /upload notes box on a 320x568 screen**
+   (916383a, ea8670b, d809669). Box visible above the nav: 0 px in all ten
+   on main, 0 px in es/fr/pt/de/si on w41's branch → 124 (pt) to 208 px
+   (ko, zh); the whole box at 360x740 in all ten. Phone-only CSS: compact
+   nav, h1 and margins, headingSub hidden, the three tabs in one row. CLS
+   0; desktop 0 pixels differ in 20 screenshots. Merged: en 191, si 144,
+   pt 124 px, scrollWidth 320.
+2. **A failed profile read is not "no profile"; a password sign-in turns
+   the app to the account's language** (713ee45, 0f0b4f6). Profile reads
+   stalled past 15 s: "We picked a name for you" and a `language: "en"`
+   write with no press → /dashboard via retry, 0 profile writes; the name
+   form is held until the username read answers. Password login, en-US
+   browser, si account: html lang en → si from 1.5 s. Merged: lang si, h1
+   "මගේ පැකේජ", 0 profile writes.
+3. **The daily review and /weak-spots pause on a summary** (af3150f,
+   3384cfd). First Back after 2 ratings went to /dashboard with no return
+   day, calendar link or PushAsk → "Paused" with all three; the second Back
+   leaves. "← Exit" is in the header from the first card (hidden until a
+   rating), so it never moves the card. Merged: same on /review.
+4. **A password reset returns where the student was going; Google is named
+   inside Instagram** (8294484). `redirect_to` always
+   `/reset-password?lang=en`, done link /dashboard → carries a vetted
+   `?redirect=`, "Back to where you were"; unsafe redirects still go to
+   /dashboard. Instagram UA with Google on: a "Made your account with
+   Google?" line under both errors; Chrome unchanged. Merged:
+   `redirect=%2Fupgrade&lang=en`.
+5. **Share links carry the sharer's language** (ef9d2ad). A si owner's
+   /share link, quiz result, friend invite and /try demo share: no lang →
+   `?lang=si`; English links byte-identical. An en-US friend opening it:
+   "Sign up free" → Sinhala. Merged: `/share/…?lang=si` in field and
+   clipboard.
+6. **/share in the reader's language from the first frame** (5f76978,
+   259d6c8, cefbc5a, 4356b94). Throttled, signed out: English until ~3 s in
+   8/8 non-English runs, English with JS blocked → target language in the
+   first frame, CLS 0 (si 360 was 0.0369). Fixes: the hidden sign-up button
+   out of the row for a reader guessed signed in (si 320 nav 100 → 88 px);
+   Hindi 390's 36 px title shift (0.0348 → 0). Cost: /share HTML +9.3 KB
+   gzipped for every reader. Merged: si and ko with JS blocked.
+7. **A Share on the streak milestone** (baae55d). One button → a 44 px
+   Share: native sheet, or copy text and `/try?utm_source=streak&
+   utm_medium=share` (`&lang=` outside English); a cancel keeps the dialog.
+   Merged: en and si, 44 px.
+8. **.txt and .md named on /upload's drop zone** (d61ced2). Drop line,
+   browse hint and unsupported error in ten locales; at most one line
+   longer at 320 px. Copy only. Merged: the drop-zone line and ".txt/.md".
+
+**Also on the merged tree:** `/` and `/try` in en and si without hydration
+warnings; one `auth/v1/user` per hard load of /dashboard and /upload;
+/upgrade 19.99, 39.99, 149.99. `.next` rebuilt with the normal env
+(87/87).
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. share-first-paint's production marker not curled.
+- **Headless Chromium in the container only**: no WebKit, no real Android
+  Back button, no real Instagram webview.
+- auth-way-back against production GoTrue (a reset `redirect_to` with a
+  query; a Google-only account's error codes) and production's
+  `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`: unchecked; if Google is off there,
+  the new line never shows.
+- account-language's "Sinhala once only the onboarding read stalls" was not
+  run in Chrome; its fix agent used the node harness only.
+- The nine `auth.googleInWebview` and `dashboard.milestoneShareText`
+  translations and the reworded es, si, pt, ja drop-zone copy have had no
+  native reader.
+- Anything the reviews' nonblocking notes leave open ((d)5).
+
+### (c) Still open
+
+**Owner items**, Session 51's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). 13 still holds: w42 was deployed on
+the owner's explicit yes.
+
+Carried owner calls from Sessions 46–51, unchanged. **Done: the upload-box
+decision** — w41's held branch landed in w42 under the phone header.
+
+New owner calls from w42:
+- **The compact /upload header applies on phones to accounts with packs
+  too**, and hides the subtitle (headingSub) on phones in all ten
+  languages; the nav's tighter padding reaches the results view. /upload
+  starts on a phone are not comparable across 01:57 UTC 10-04.
+- **The signed-in Sinhala 320 px nav on /share still shifts 12 px** when
+  "My dashboard" mounts (two lines), as on main. A nav redesign is the
+  owner's call.
+- **/share HTML is +9.3 KB gzipped for every reader**, English included;
+  the script is sent twice, as on /try. /share bounce is not comparable
+  across 01:57 UTC 10-04.
+- **Share links carry `?lang=`** for every language but English.
+- **The review's pause shows "Paused"** with the return day; a long
+  title wraps from the first card (si /weak-spots 320: card at 474 px, was
+  394) so Exit never moves it.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w42 after a week** (Session 51's list and dates,
+   w42 10-11 from 01:57 UTC 10-04), read-only SQL with hashed ids, plus:
+   /upload starts to a pack on phones; password sign-ins in a non-English
+   account language; review pauses followed by a return; reset emails
+   ending off /dashboard; `utm_source=streak` visits; /share signups by
+   `?lang=`.
+2. **Review Session 48 (d)2's list**, with mutants.
+3. **Dropped by the w42 planner:** the /auth login-visit prepaint (size L,
+   near the 12,800-byte budget); `rate_month_upgradable` (dropped
+   w39–w42); the /try topic carried through signup (dropped by four
+   planners); the quiz result linking to the pack's /share.
+4. **The review's own "Dashboard" nav link** leaves the Back guard under
+   the dashboard (one dead Back press), on /review and /weak-spots.
+5. **Left non-blocking by the w42 reviews:**
+   - upload-phone-header: dropping `max-sm:text-xs` survives the test.
+   - account-language: two near-equivalent mutants survive; no test of a
+     `?lang=` soft navigation before a password sign-in; stale comment near
+     onboarding/page.tsx:563; a sign-out and sign-in as another account in
+     one tab still does not sync that account's language; session silence
+     or a throw still opens the name form.
+   - review-exit-summary: two guard tests loosened narrowly; Keep going
+     hidden while paused; si "Next review" date in English (as on main).
+   - auth-way-back: the expired panel's /auth link is outside the
+     auth-return scan (only password-reset.test.ts guards it); with real
+     GoTrue an existing Google address on Sign up may return 200; the
+     implementer's mutants.log and onmain.log were never written (the
+     reviewer's four mutants were killed); the line repeats BrowserHint.
+   - share-link-language: uses `locale` where the rule says `wanted`; a
+     signed-in en/es friend sees one flip to Sinhala and back; /share at
+     320 px overflows 9–15 px in the signed-out button row (also on main;
+     worth a ticket); the /share signup redirect drops `?lang=`; a re-share
+     passes on the sharer's `?lang=`, untested.
+   - share-first-paint: `share.ctaBody`/`share.saveIntro` could leave the
+     table to save bytes; the untitled one-card pack still shifts for si
+     390 (0.0277, main 0.0642); /auth, /, /try and /invite may have the
+     same Hindi heading-font shift.
+   - streak-milestone-share: three dashboard mutants survive (copied
+     label, hand-copy field, hidden Share); lib/streak-share.ts's JSDoc
+     sits above the wrong function.
+   - upload-text-formats: en at 390 and a few locales grow two lines (44
+     px; no shift or overflow); `uploads.ignoredKind` still omits .txt and
+     .md (ten-locale follow-up); si's error keeps an English "or" (as on
+     main).
+6. **Carried from Session 51 (d)5–6**, minus what w42 landed (the review's
+   mid-session Exit / Back guard, the 320 px phone header).
