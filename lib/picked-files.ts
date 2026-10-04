@@ -46,8 +46,11 @@ export type Ignored<F extends PickedFile> = { file: F; why: IgnoredWhy };
 /**
  * A selection this screen refuses whole, named by why rather than by sentence.
  *
- * These two were already refusals before this module existed and they stay
- * refusals: nothing is taken, so there is nothing for a notice to sit beside.
+ * "mixed" and "unsupported" were already refusals before this module existed
+ * and they stay refusals: nothing is taken, so there is nothing for a notice to
+ * sit beside. "textWithFile" is a .txt or .md picked beside a document or
+ * photos (w43): the notes file is read on its own, so that drag is refused too,
+ * and told so in a sentence of its own.
  *
  * A third, "tooManyPhotos", is gone. Seven pages of a chapter photographed in
  * one go used to be refused whole — "Up to 5 photos at a time" and nothing
@@ -56,7 +59,7 @@ export type Ignored<F extends PickedFile> = { file: F; why: IgnoredWhy };
  * as extras, which is the rule three decks in one drag already had: read what
  * the screen can, and say which ones it left.
  */
-export type Refusal = "mixed" | "unsupported";
+export type Refusal = "mixed" | "textWithFile" | "unsupported";
 
 export type PickedOutcome<F extends PickedFile> =
   | { ok: false; reason: Refusal }
@@ -95,9 +98,12 @@ export function sortPicked<F extends PickedFile>(
   // with nothing readable in it has no kind at all.
   if (docs.length > 0 && photos.length > 0) return { ok: false, reason: "mixed" };
   // A notes file is read into the box (see `textNotesIn`), so beside a
-  // document or photos it is one more kind in one drag — the same refusal as
-  // a deck with photos, not a silent drop and not "unsupported".
-  if (texts.length > 0 && docs.length + photos.length > 0) return { ok: false, reason: "mixed" };
+  // document or photos it is one more kind in one drag: refused, not dropped in
+  // silence and not "unsupported". Its own reason rather than "mixed", whose
+  // sentence is about a document *and photos* — a student who dragged a PDF
+  // and notes.md picked no photo, and was told not to mix in one. After the
+  // check above, so a drag with all three still hears about the photos first.
+  if (texts.length > 0 && docs.length + photos.length > 0) return { ok: false, reason: "textWithFile" };
   if (docs.length === 0 && photos.length === 0) return { ok: false, reason: "unsupported" };
 
   // Merging several documents would have to happen server-side; take the first.

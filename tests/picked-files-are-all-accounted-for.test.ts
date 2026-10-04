@@ -40,6 +40,11 @@ import assert from "node:assert/strict";
 import { sortPicked, ignoredFor, type PickedOutcome } from "../lib/picked-files";
 import { isDoc, isTextNotes, type PickedFile } from "../lib/upload-file-kind";
 import { normalizeImageMime } from "../lib/image-mime";
+import { isDictionaryLoaded, loadDictionary, LOCALES, translate } from "../lib/i18n";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "..");
 
 const MAX_PHOTOS = 5;
 
@@ -135,7 +140,7 @@ test("a file the student picked is either read or named, never dropped in silenc
   let withExtra = 0;
   let withKind = 0;
   let withExtraPhotos = 0;
-  const refused = { mixed: 0, unsupported: 0 };
+  const refused = { mixed: 0, textWithFile: 0, unsupported: 0 };
 
   for (let i = 0; i < 400; i++) {
     const picked = selection(next);
@@ -152,8 +157,12 @@ test("a file the student picked is either read or named, never dropped in silenc
       // check happened to fire — "up to 5 photos" about a mixed drag would be
       // an answer to a question the student didn't ask.
       if (out.reason === "mixed") {
-        const kinds = [docs, photos, notes].filter((k) => k.length > 0).length;
-        assert.ok(kinds >= 2 && docs.length + photos.length > 0, `deck ${i}: mixed without two kinds`);
+        // "mixed" is the sentence about a document *and photos*, so both are
+        // in the drag — a notes file beside one of them has its own reason.
+        assert.ok(docs.length > 0 && photos.length > 0, `deck ${i}: mixed without a document and a photo`);
+      } else if (out.reason === "textWithFile") {
+        assert.ok(notes.length > 0 && docs.length + photos.length > 0, `deck ${i}: textWithFile without notes beside a file`);
+        assert.ok(docs.length === 0 || photos.length === 0, `deck ${i}: a document with photos told only about the notes`);
       } else {
         assert.equal(out.reason, "unsupported", `deck ${i}: refused for ${String(out.reason)}`);
         assert.equal(docs.length + photos.length, 0, `deck ${i}: unsupported with something readable`);
@@ -229,6 +238,7 @@ test("a file the student picked is either read or named, never dropped in silenc
   assert.ok(withExtra >= 25, `only ${withExtra} selections had a second document`);
   assert.ok(withKind >= 25, `only ${withKind} selections carried an unreadable file`);
   assert.ok(refused.mixed >= 25, `only ${refused.mixed} mixed refusals`);
+  assert.ok(refused.textWithFile >= 10, `only ${refused.textWithFile} notes-beside-a-file refusals`);
   assert.ok(refused.unsupported >= 5, `only ${refused.unsupported} unsupported refusals`);
   assert.ok(withExtraPhotos >= 3, `only ${withExtraPhotos} selections went past the photo limit`);
 });
@@ -272,4 +282,61 @@ test("a file this screen can't read is named whether or not something readable c
 
 test("a drag carrying no files at all leaves the screen as it was", () => {
   assert.equal(sortPicked([], MAX_PHOTOS), null);
+});
+
+/**
+ * A notes file picked beside a document or photos (w43).
+ *
+ * It is read into the notes box on its own, so the drag is refused. It used to
+ * be refused as "mixed", whose sentence — "Upload one document, or photos — not
+ * both at once" — is about photos: a student who dragged lecture.pdf and
+ * notes.md had picked no photo, and was left to guess the notes go alone.
+ */
+test("a .txt or .md beside a document or photos is refused for being notes, not for photos", () => {
+  const md = { name: "notes.md", type: "" };
+  const txt = { name: "notes.txt", type: "text/plain" };
+  const pdf = { name: "lecture.pdf", type: "application/pdf" };
+  const deck = { name: "deck.pptx", type: "" };
+  const photo = { name: "page1.jpg", type: "image/jpeg" };
+  for (const picked of [[md, pdf], [pdf, txt], [txt, deck], [md, photo], [photo, photo, txt]]) {
+    const out = sortPicked(picked, MAX_PHOTOS);
+    assert.ok(out !== null && !out.ok, `${picked.map((f) => f.name).join(" + ")} was accepted`);
+    assert.equal(out.reason, "textWithFile", `${picked.map((f) => f.name).join(" + ")}`);
+  }
+  // A document with photos is still "mixed", notes or no notes: that sentence
+  // is the true one, and the photos are the first thing to take out.
+  for (const picked of [[pdf, photo], [md, pdf, photo]]) {
+    const out = sortPicked(picked, MAX_PHOTOS);
+    assert.ok(out !== null && !out.ok);
+    assert.equal(out.reason, "mixed");
+  }
+  // Notes beside something unreadable is still nothing this sort can read.
+  const rtf = sortPicked([md, { name: "x.rtf", type: "" }], MAX_PHOTOS);
+  assert.ok(rtf !== null && !rtf.ok);
+  assert.equal(rtf.reason, "unsupported");
+});
+
+test("/upload answers each refusal with its own sentence", () => {
+  const page = readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8");
+  const at = page.indexOf("const sorted = sortPicked(picked, MAX_PHOTOS)");
+  assert.ok(at >= 0, "/upload no longer sorts with sortPicked");
+  const branch = page.slice(at, page.indexOf("return;", page.indexOf("if (!sorted.ok)", at)));
+  assert.match(branch, /sorted\.reason === "mixed"\s*\?\s*t\("uploads\.mixedTypes"\)/);
+  assert.match(branch, /sorted\.reason === "textWithFile"\s*\?\s*t\("uploads\.textAlone"\)/,
+    "a notes file beside a document is not told uploads.textAlone");
+});
+
+test("every language names .txt and .md where /upload says what it takes", async () => {
+  for (const locale of LOCALES) {
+    // `translate` answers in English for a locale whose dictionary is not in
+    // memory, which would check en ten times over.
+    await loadDictionary(locale);
+    assert.ok(isDictionaryLoaded(locale), `${locale}'s dictionary did not load`);
+    const kind = translate(locale, "uploads.ignoredKind", { names: "data.xlsx" });
+    const alone = translate(locale, "uploads.textAlone");
+    for (const [key, text] of [["ignoredKind", kind], ["textAlone", alone]] as const) {
+      assert.ok(text.includes(".txt") && text.includes(".md"), `${locale} uploads.${key} leaves out .txt or .md: ${text}`);
+    }
+    assert.ok(kind.includes("data.xlsx"), `${locale} uploads.ignoredKind lost {names}`);
+  }
 });

@@ -1529,7 +1529,7 @@ const si: Dictionary = {
     readingPhotos: "ඔබේ ඡායාරූප කියවමින් — මෙයට පෙළට වඩා තප්පර කිහිපයක් වැඩිපුර ගත වේ.",
     mixedTypes: "එක් ලේඛනයක්, නැතහොත් ඡායාරූප උඩුගත කරන්න — දෙකම එකවර නොවේ.",
     ignoredExtra: "කියවෙන්නේ {kept} පමණයි — වරකට එක් ලේඛනයක්. නොකියවූ: {names}. ඒවා වෙන වෙනම උඩුගත කරන්න.",
-    ignoredKind: "නොකියවූ: {names}. මෙම තිරය PDF, .pptx, .docx හෝ ඡායාරූපයක් භාර ගනී.",
+    ignoredKind: "නොකියවූ: {names}. මෙම තිරය PDF, .pptx, .docx, .txt, .md හෝ ඡායාරූපයක් භාර ගනී.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "පළමු ඡායාරූප {n} කියවනු ලැබේ. තවම නොකියවූ: {names}. ඒවා ඊළඟට එකතු කරන්න — ඒවායේ පෙළ මෙයට පහළින් එකතු වේ.",
     unsupported: "සහාය නොදක්වන ගොනුවක්. PDF, .pptx, .docx, .txt, .md, හෝ ඡායාරූපයක් ({formats}) උඩුගත කරන්න.",
@@ -1539,6 +1539,8 @@ const si: Dictionary = {
     photoTooBig: "{name} {size} කි; තනි ඡායාරූපයක් {limit} ට වඩා අඩු විය යුතුය. අඩු විභේදනයකින් නැවත ගන්න, නැතහොත් ඔබ ඉගෙන ගන්නා කොටසට කපා ගන්න.",
     partial: "එය එක් වරකදී කියවීමට දිගු වැඩි වූ නිසා, පහත පෙළ මැදදී නවතී. ඉතිරි පිටු වෙනම ගොනුවක් ලෙස උඩුගත කරන්න.",
     tooLittleText: "එම ගොනුවේ පෙළ ඉතා අල්පයි — පැකේජයක් සෑදීමට ප්‍රමාණවත් නොවේ. ඉතිරි පිටු එක් කරන්න, නැතහොත් ඉතිරිය පහතින් ටයිප් කරන්න.",
+    // w43 upload-text-mixed
+    textAlone: ".txt හෝ .md ගොනුවක් වෙනම කියවේ — එය ලේඛනයෙන් හෝ ඡායාරූපවලින් වෙන්ව එක් කරන්න.",
   },
 
   // Conversion-funnel surfaces (public /try demo, Google sign-in, honest proof).

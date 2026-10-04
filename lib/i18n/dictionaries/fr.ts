@@ -1527,7 +1527,7 @@ const fr: Dictionary = {
     readingPhotos: "Lecture de vos photos — cela prend quelques secondes de plus que du texte.",
     mixedTypes: "Importez un document, ou des photos — pas les deux à la fois.",
     ignoredExtra: "Seul {kept} sera lu — un document à la fois. Non lu : {names}. Importez-les séparément.",
-    ignoredKind: "Non lu : {names}. Cet écran accepte un PDF, .pptx, .docx ou une photo.",
+    ignoredKind: "Non lu : {names}. Cet écran accepte un PDF, .pptx, .docx, .txt, .md ou une photo.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Les {n} premières photos seront lues. Pas encore lues : {names}. Ajoutez-les ensuite — leur texte viendra à la suite.",
     unsupported: "Fichier non pris en charge. Importez un PDF, .pptx, .docx, .txt, .md ou une photo ({formats}).",
@@ -1537,6 +1537,8 @@ const fr: Dictionary = {
     photoTooBig: "{name} fait {size}, et une seule photo doit rester sous {limit}. Reprenez-la en résolution plus basse, ou recadrez-la sur la partie que vous révisez.",
     partial: "C’était trop long à lire en une seule fois : le texte ci-dessous s’arrête en cours de route. Envoyez les pages restantes dans un fichier séparé pour avoir la suite.",
     tooLittleText: "Ce fichier contenait très peu de texte — pas de quoi faire un pack. Ajoutez les autres pages, ou saisissez le reste ci-dessous.",
+    // w43 upload-text-mixed
+    textAlone: "Un fichier .txt ou .md est lu à part — ajoutez-le séparément du document ou des photos.",
   },
 
   // Tunnel de conversion (démo publique /try, connexion Google, preuve honnête).

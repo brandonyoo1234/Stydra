@@ -318,11 +318,12 @@ test("a notes file is read into the box, not refused and not posted", () => {
   assert.equal(textNotesIn([a, b]), a);
   assert.equal(textNotesIn([]), null);
   assert.equal(textNotesIn([a, { name: "p.jpg", type: "image/jpeg" }]), null);
-  // Beside photos or a document, one kind too many: the screen's refusal for
-  // a mixed drag, not a silent drop and not "unsupported".
+  // Beside photos or a document, one kind too many: refused, not a silent drop
+  // and not "unsupported" — with its own reason since w43, not "mixed", whose
+  // sentence is about photos.
   for (const other of [{ name: "p.jpg", type: "image/jpeg" }, { name: "deck.pptx", type: "" }, { name: "x.pdf", type: PDF_MIME }]) {
     const sorted = sortPicked([a, other], 5);
-    assert.ok(sorted !== null && !sorted.ok && sorted.reason === "mixed", `a notes file with ${other.name} is not refused as mixed`);
+    assert.ok(sorted !== null && !sorted.ok && sorted.reason === "textWithFile", `a notes file with ${other.name} is not refused as notes beside a file`);
   }
   assert.ok(NOTES_FILE_READ_BYTES >= MAX_NOTES_CHARS * 4, "the read stops short of the box's ceiling in a four-byte script");
 

@@ -2005,7 +2005,7 @@ const en = {
     readingPhotos: "Reading your photos — this takes a few seconds longer than text.",
     mixedTypes: "Upload one document, or photos — not both at once.",
     ignoredExtra: "Only {kept} will be read — one document at a time. Not read: {names}. Upload those separately.",
-    ignoredKind: "Not read: {names}. This screen takes a PDF, .pptx, .docx or a photo.",
+    ignoredKind: "Not read: {names}. This screen takes a PDF, .pptx, .docx, .txt, .md, or a photo.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Reading the first {n} photos. Not read yet: {names}. Add those next — their text goes under this batch.",
     unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, .txt, .md, or a photo ({formats}).",
@@ -2020,6 +2020,11 @@ const en = {
     // the box, aimed at somebody whose material is on paper in front of them.
     // Amber, like `partial`: nothing failed and there is nothing to retry.
     tooLittleText: "There wasn’t much text in that file — not enough for a pack. Add the other pages, or type the rest in below.",
+    // w43 upload-text-mixed: a .txt or .md picked beside a document or photos.
+    // It is read into the notes box on its own, so the drag is refused — with
+    // this, not `mixedTypes`, which is about photos the student may never have
+    // picked.
+    textAlone: "A .txt or .md file is read on its own — add it separately from the document or photos.",
   },
 
   // Conversion-funnel surfaces added July 2026 (public /try demo, Google

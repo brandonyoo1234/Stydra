@@ -1524,7 +1524,7 @@ const es: Dictionary = {
     readingPhotos: "Leyendo tus fotos — esto tarda unos segundos más que el texto.",
     mixedTypes: "Sube un documento o fotos — no ambos a la vez.",
     ignoredExtra: "Solo se leerá {kept}: un documento a la vez. No se leerá: {names}. Súbelos por separado.",
-    ignoredKind: "No se leerá: {names}. Esta pantalla admite un PDF, .pptx, .docx o una foto.",
+    ignoredKind: "No se leerá: {names}. Esta pantalla admite un PDF, .pptx, .docx, .txt, .md o una foto.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Se leerán las primeras {n} fotos. Aún sin leer: {names}. Súbelas después: su texto se añadirá debajo de este.",
     unsupported: "Archivo no compatible. Sube un PDF, .pptx, .docx, .txt, .md o una foto ({formats}).",
@@ -1534,6 +1534,8 @@ const es: Dictionary = {
     photoTooBig: "{name} ocupa {size}, y cada foto debe pesar menos de {limit}. Vuelve a tomarla con menos resolución o recórtala a la parte que estás estudiando.",
     partial: "Eso era demasiado largo para leerlo de una vez, así que el texto de abajo se corta a la mitad. Sube las páginas restantes en un archivo aparte para cubrir el resto.",
     tooLittleText: "Ese archivo apenas tenía texto: no da para un pack. Añade las demás páginas o escribe el resto abajo.",
+    // w43 upload-text-mixed
+    textAlone: "Un archivo .txt o .md se lee por separado — añádelo aparte del documento o las fotos.",
   },
 
   // Embudo de conversión (demo pública /try, acceso con Google, prueba honesta).

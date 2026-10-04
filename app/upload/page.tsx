@@ -1381,6 +1381,7 @@ function UploadForm() {
       setIgnored([]);
       setError(
         sorted.reason === "mixed" ? t("uploads.mixedTypes")
+          : sorted.reason === "textWithFile" ? t("uploads.textAlone")
           : t("uploads.unsupported", { formats: imageFormats(locale) }),
       );
       return;

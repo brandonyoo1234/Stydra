@@ -1473,7 +1473,7 @@ const ja: Dictionary = {
     readingPhotos: "写真を読み取っています——テキストより数秒長くかかります。",
     mixedTypes: "書類か写真のどちらかをアップロードしてください——同時にはできません。",
     ignoredExtra: "読み込むのは {kept} だけです——書類は一度に一つまで。未読み込み：{names}。これらは別々にアップロードしてください。",
-    ignoredKind: "未読み込み：{names}。この画面が扱えるのは PDF、.pptx、.docx、写真です。",
+    ignoredKind: "未読み込み：{names}。この画面が扱えるのは PDF、.pptx、.docx、.txt、.md、写真です。",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "最初の{n}枚の写真を読み込みます。まだ読み込んでいない写真：{names}。続けて追加すると、その文字はこの下に足されます。",
     unsupported: "対応していないファイルです。PDF、.pptx、.docx、.txt、.md、または写真（{formats}）をアップロードしてください。",
@@ -1483,6 +1483,8 @@ const ja: Dictionary = {
     photoTooBig: "{name} は {size} で、写真 1 枚は {limit} 未満である必要があります。解像度を下げて撮り直すか、勉強している部分だけを切り取ってください。",
     partial: "一度に読み取るには長すぎたため、下のテキストは途中で終わっています。残りのページは別のファイルとしてアップロードしてください。",
     tooLittleText: "そのファイルにはテキストがほとんどありませんでした。パックを作るには足りません。残りのページを追加するか、下に続きを入力してください。",
+    // w43 upload-text-mixed
+    textAlone: ".txt や .md のファイルは単独で読み込みます——書類や写真とは別に追加してください。",
   },
 
   // コンバージョン導線（公開の /try デモ、Googleログイン、正直な根拠）。

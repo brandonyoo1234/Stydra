@@ -1616,7 +1616,7 @@ const ko: Dictionary = {
     readingPhotos: "사진을 읽는 중입니다 — 텍스트보다 몇 초 더 걸립니다.",
     mixedTypes: "문서 하나나 사진 중 하나만 올려 주세요 — 둘을 한꺼번에 올릴 수는 없습니다.",
     ignoredExtra: "{kept}만 읽습니다 — 문서는 한 번에 하나씩. 읽지 않음: {names}. 이 파일들은 따로 올려 주세요.",
-    ignoredKind: "읽지 않음: {names}. 이 화면은 PDF, .pptx, .docx 또는 사진을 받습니다.",
+    ignoredKind: "읽지 않음: {names}. 이 화면은 PDF, .pptx, .docx, .txt, .md 또는 사진을 받습니다.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "처음 {n}장의 사진을 읽습니다. 아직 읽지 않음: {names}. 이어서 추가하면 그 텍스트가 이 아래에 붙습니다.",
     unsupported: "지원하지 않는 파일입니다. PDF, .pptx, .docx, .txt, .md 또는 사진({formats})을 올려 주세요.",
@@ -1626,6 +1626,8 @@ const ko: Dictionary = {
     photoTooBig: "{name}은(는) {size}이고, 사진 한 장은 {limit} 미만이어야 합니다. 더 낮은 해상도로 다시 찍거나 공부하는 부분만 잘라 주세요.",
     partial: "한 번에 읽기에 너무 길어 아래 텍스트는 중간에서 끊깁니다. 남은 페이지는 별도 파일로 올려 주세요.",
     tooLittleText: "그 파일에는 텍스트가 거의 없었어요 — 팩을 만들기에는 부족합니다. 나머지 페이지를 추가하거나 아래에 직접 입력하세요.",
+    // w43 upload-text-mixed
+    textAlone: ".txt나 .md 파일은 따로 읽습니다 — 문서나 사진과 별도로 올려 주세요.",
   },
 
   // Conversion-funnel surfaces added July 2026 (public /try demo, Google

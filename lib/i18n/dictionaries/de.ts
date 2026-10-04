@@ -1526,7 +1526,7 @@ const de: Dictionary = {
     readingPhotos: "Wir lesen deine Fotos — das dauert ein paar Sekunden länger als Text.",
     mixedTypes: "Lade ein Dokument hoch oder Fotos — nicht beides gleichzeitig.",
     ignoredExtra: "Es wird nur {kept} gelesen — ein Dokument auf einmal. Nicht gelesen: {names}. Lade diese einzeln hoch.",
-    ignoredKind: "Nicht gelesen: {names}. Dieser Bildschirm nimmt ein PDF, .pptx, .docx oder ein Foto.",
+    ignoredKind: "Nicht gelesen: {names}. Dieser Bildschirm nimmt ein PDF, .pptx, .docx, .txt, .md oder ein Foto.",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Die ersten {n} Fotos werden gelesen. Noch nicht gelesen: {names}. Füge sie als Nächstes hinzu — ihr Text kommt unter diesen.",
     unsupported: "Nicht unterstützte Datei. Lade ein PDF, .pptx, .docx, .txt, .md oder ein Foto ({formats}) hoch.",
@@ -1536,6 +1536,8 @@ const de: Dictionary = {
     photoTooBig: "{name} ist {size} groß, ein einzelnes Foto darf höchstens {limit} haben. Mach es mit geringerer Auflösung neu oder schneide es auf den Teil zu, den du lernst.",
     partial: "Das war zu lang, um es in einem Durchgang zu lesen — der Text unten bricht deshalb mittendrin ab. Lade die restlichen Seiten als separate Datei hoch, um den Rest abzudecken.",
     tooLittleText: "In dieser Datei stand kaum Text — zu wenig für ein Lernpaket. Füge die übrigen Seiten hinzu oder tippe den Rest unten ein.",
+    // w43 upload-text-mixed
+    textAlone: "Eine .txt- oder .md-Datei wird für sich gelesen — füge sie getrennt vom Dokument oder den Fotos hinzu.",
   },
 
   // Conversion-Funnel (öffentliche /try-Demo, Google-Login, ehrlicher Beleg).

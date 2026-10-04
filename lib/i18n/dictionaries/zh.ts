@@ -1471,7 +1471,7 @@ const zh: Dictionary = {
     readingPhotos: "正在读取你的照片——这比纯文字要多花几秒。",
     mixedTypes: "上传一个文档，或者照片——不要同时上传两种。",
     ignoredExtra: "只会读取 {kept}——一次一个文档。未读取：{names}。请分开上传这些文件。",
-    ignoredKind: "未读取：{names}。此页面接受 PDF、.pptx、.docx 或照片。",
+    ignoredKind: "未读取：{names}。此页面接受 PDF、.pptx、.docx、.txt、.md 或照片。",
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "将读取前 {n} 张照片。尚未读取：{names}。接着再添加它们——文字会接在这批下面。",
     unsupported: "不支持这个文件。请上传 PDF、.pptx、.docx、.txt、.md 或照片（{formats}）。",
@@ -1481,6 +1481,8 @@ const zh: Dictionary = {
     photoTooBig: "{name} 有 {size}，单张照片必须小于 {limit}。请用更低的分辨率重拍，或裁剪到你正在学习的部分。",
     partial: "内容太长，一次读不完，下方的文字在中途就停住了。请把剩下的页面作为另一个文件上传。",
     tooLittleText: "那个文件里的文字太少，不够做一个学习包。再上传其余的页面，或者在下面把剩下的内容补上。",
+    // w43 upload-text-mixed
+    textAlone: ".txt 或 .md 文件会单独读取——请和文档或照片分开添加。",
   },
 
   // 转化漏斗（公开的 /try 演示、Google 登录、诚实的说明）。
