@@ -23,6 +23,7 @@ import { useI18n } from "@/app/language-provider";
 import { fpLabel, fpLang, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { NavLogo } from "@/components/NavLogo";
 import { LegalLinks, SupportContact } from "@/components/PublicFooter";
+import { LocaleLinks } from "@/components/LocaleLinks";
 import { ScrollStory } from "@/components/ScrollStory";
 import { startDrawing, useMotionKit } from "@/components/still-motion";
 import { useScrolled } from "@/lib/use-scrolled";
@@ -1587,6 +1588,15 @@ export default function Home() {
           </nav>
           </div>
         </div>
+        {/* The nine translated landings, linked from the page that holds the
+            link equity — the language selector's options are buttons that
+            exist only while it is open, so without this row the served HTML
+            of `/` named none of their URLs. A row under the columns rather
+            than a fourth column: nine short names wrap, a column of them
+            would be the longest in the footer. Every locale gets it, and
+            `current="en"` because `/` is English's landing whatever the
+            reader chose, so the server and client render the same hrefs. */}
+        <LocaleLinks current="en" label={t("nav.language")} className="mt-10" />
         {/* Who made it, on its own row rather than as a third item in the bar
             below.
 
