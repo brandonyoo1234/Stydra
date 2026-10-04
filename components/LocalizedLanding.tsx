@@ -24,6 +24,7 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { SINHALA_FALLBACK_ATTR, sinhalaLandingFontCss } from "@/lib/i18n/sinhala-fonts";
+import { seoMeta } from "@/lib/i18n/seo-meta";
 
 /**
  * The landing page, server-rendered, in one language.
@@ -401,20 +402,17 @@ function jsonLdFor(locale: Locale, dict: Dictionary, faqs: { q: string; a: strin
  * `hasOwnProperty` — so an `openGraph` block that names no images is a page
  * that unfurls as a blank rectangle, not one that inherits the site card.
  *
- * The title is the hero, translated, and goes through the root layout's
- * `%s · Stydra` template like every other page's. The description is the hero
- * subtitle: longer than the ~155 characters Google shows, which costs a tail
- * that gets truncated, and the alternative is a second sentence per language
- * that nobody would keep translated. A truncated true sentence beats a short
- * stale one.
+ * The title and description are the search-result line from
+ * lib/i18n/seo-meta.ts — the product named in that language's search words —
+ * not the hero, which stays the page's `<h1>`: a slogan is a headline nobody
+ * types into a search box. The title goes through the root layout's
+ * `%s · Stydra` template like every other page's.
  */
 export async function localeLandingMetadata(locale: Locale): Promise<Metadata> {
-  await loadDictionary(locale);
-  const L = getDictionary(locale).landing;
-  const title = `${L.hero.titleLine1} ${L.hero.titleStart}${L.hero.titleHighlight}`;
+  const { title, description } = seoMeta(locale);
   return {
     title,
-    description: L.hero.subtitle,
+    description,
     alternates: localeAlternates(locale),
     openGraph: {
       type: "website",
@@ -422,13 +420,13 @@ export async function localeLandingMetadata(locale: Locale): Promise<Metadata> {
       locale: bcp47(locale).replace("-", "_"),
       url: canonicalUrl(localeHomePath(locale)),
       title,
-      description: L.hero.subtitle,
+      description,
       images: [SITE_CARD],
     },
     twitter: {
       card: "summary_large_image",
       title,
-      description: L.hero.subtitle,
+      description,
       images: [SITE_CARD],
     },
   };

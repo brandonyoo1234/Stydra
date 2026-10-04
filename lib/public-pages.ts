@@ -71,7 +71,7 @@ export type PublicPage = {
  * itself the tell that nothing generated it but a build clock.
  */
 export const PUBLIC_PAGES: readonly PublicPage[] = [
-  { path: "/", updated: "2026-09-24", changeFrequency: "weekly", priority: 1 },
+  { path: "/", updated: "2026-10-04", changeFrequency: "weekly", priority: 1 },
   // The no-signup demo is the highest-intent entry point we have.
   { path: "/try", updated: "2026-08-25", changeFrequency: "weekly", priority: 0.9 },
   // The same proof without the demo's one condition — that you have notes on
@@ -123,7 +123,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
    */
   ...LOCALES.filter((l) => l !== "en").map((l) => ({
     path: localeHomePath(l),
-    updated: "2026-09-24",
+    updated: "2026-10-04",
     changeFrequency: "weekly" as const,
     priority: 0.8,
   })),

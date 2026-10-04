@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { LOCALES, localeHomePath } from "./lib/i18n/config";
 
 /**
  * Security headers, set here rather than in a proxy so they cost nothing per
@@ -58,11 +59,30 @@ const securityHeaders = [
  */
 const ID_IN_PATH = ["/pack/:path+", "/quiz/:path+", "/share/:path+", "/invite/:path+"];
 
+/**
+ * The language of each landing page's words, said in a response header.
+ *
+ * The served `<html lang>` is "en" on every page — the root layout is one
+ * static shell, and lib/i18n/pre-hydration.ts corrects it in the browser — so
+ * a crawler that runs no JavaScript (Bing, and Naver and Yandex through
+ * IndexNow; the AI crawlers) reads /ko and /si as English pages. A header is
+ * the one place a static page can state its language with no script: it is
+ * compiled into the route manifest like the ones above, so the pages stay
+ * prerendered. `/` is English. Built from `LOCALES`, so a language added to
+ * the app is a header here; tests/locale-pages.test.ts checks every one.
+ * Bare codes, the same ones the hreflang map uses.
+ */
+export const LANGUAGE_HEADERS = LOCALES.map((locale) => ({
+  source: localeHomePath(locale),
+  headers: [{ key: "Content-Language", value: locale }],
+}));
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
       ...ID_IN_PATH.map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "strict-origin" }] })),
+      ...LANGUAGE_HEADERS,
     ];
   },
 };

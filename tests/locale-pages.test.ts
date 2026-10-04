@@ -31,6 +31,13 @@ import {
 import { PUBLIC_PAGES, canonicalUrl, hreflangAlternates } from "../lib/public-pages";
 import { localeLandingMetadata } from "../components/LocalizedLanding";
 import { routesOnDisk, src } from "./source-scan";
+import { withoutComments } from "./strip-comments";
+import type { Metadata } from "next";
+import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
+import { modifyRouteRegex } from "next/dist/lib/redirect-status";
+import nextConfig from "../next.config";
+import { SEO_META } from "../lib/i18n/seo-meta";
+import { homeJsonLd } from "../lib/home-structured-data";
 
 const ROOT = join(import.meta.dirname, "..");
 const TRANSLATED = LOCALES.filter((l) => l !== DEFAULT_LOCALE);
@@ -213,4 +220,119 @@ test("a locale page states the language of its words, whoever is reading", () =>
       );
     }
   }
+});
+
+// ── the search-result line (w43 seo-head) ──────────────────────────────────
+
+/**
+ * The word each language searches for the product with. The ten titles used
+ * to be the hero slogan — "Stop re-reading. Start remembering.", "다시 읽지
+ * 마세요…" — and not one of them named flashcards in any language, which is
+ * the strongest on-page signal there is and the line a person clicks.
+ */
+const PRODUCT_TERM: Record<Locale, RegExp> = {
+  en: /flashcard/i,
+  es: /flashcards/i,
+  fr: /fiches de révision/i,
+  pt: /flashcards/i,
+  de: /Karteikarten/,
+  hi: /फ़्लैशकार्ड/,
+  zh: /闪卡/,
+  ja: /暗記カード|フラッシュカード/,
+  ko: /플래시카드/,
+  si: /ෆ්ලෑෂ්කාඩ්/,
+};
+
+/** What the page's `<title>` and meta description say, as Next resolves them. */
+async function headOf(locale: Locale): Promise<{ title: string; description: string; og: string; tw: string }> {
+  const meta: Metadata =
+    locale === DEFAULT_LOCALE ? (await import("../app/page")).metadata : await localeLandingMetadata(locale);
+  const og = meta.openGraph as { title?: unknown } | undefined;
+  const tw = meta.twitter as { title?: unknown } | undefined;
+  // `/` shares the root layout's segment, where `%s · Stydra` does not apply,
+  // so it writes the brand on itself; the nine below it get it from the template.
+  let title: string;
+  if (locale === DEFAULT_LOCALE) {
+    const absolute = (meta.title as { absolute?: unknown } | null)?.absolute;
+    assert.equal(typeof absolute, "string", "/'s title should be `absolute`, the template does not reach it");
+    assert.ok(String(absolute).endsWith(" · Stydra"), `/'s title "${absolute}" drops the brand`);
+    title = String(absolute).slice(0, -" · Stydra".length);
+  } else {
+    assert.equal(typeof meta.title, "string", `${localeHomePath(locale)}'s title should be a plain string through the template`);
+    title = String(meta.title);
+  }
+  return { title, description: String(meta.description ?? ""), og: String(og?.title ?? ""), tw: String(tw?.title ?? "") };
+}
+
+test("all ten landings name the product in their own language's search words, not the slogan", async () => {
+  const seen = new Map<string, Locale>();
+  for (const locale of LOCALES) {
+    const path = localeHomePath(locale);
+    const { title, description, og, tw } = await headOf(locale);
+    assert.match(title, PRODUCT_TERM[locale], `${path}'s <title> "${title}" does not name the product`);
+    assert.match(og, PRODUCT_TERM[locale], `${path}'s og:title does not name the product`);
+    assert.match(tw, PRODUCT_TERM[locale], `${path}'s twitter:title does not name the product`);
+    assert.match(description, PRODUCT_TERM[locale], `${path}'s description does not name the product`);
+    // The ` · Stydra` template adds 9; Google shows about 60 before cutting.
+    assert.ok([...title].length <= 60, `${path}'s title is ${[...title].length} characters before " · Stydra"`);
+    assert.ok(
+      [...description].length >= 50 && [...description].length <= 155,
+      `${path}'s description is ${[...description].length} characters — Google shows about 155`,
+    );
+    assert.doesNotMatch(title, /Stydra/, `${path}'s title names the brand, which the template already appends`);
+    const clash = seen.get(title);
+    assert.equal(clash, undefined, `${path} and ${clash && localeHomePath(clash)} share a title`);
+    seen.set(title, locale);
+  }
+  assert.notEqual(
+    (await headOf(DEFAULT_LOCALE)).title,
+    "Stydra — Stop re-reading. Start remembering.",
+    "/ is back on the layout's slogan default",
+  );
+});
+
+test("a locale landing keeps the hero as its h1 and the search line only in its head", async () => {
+  // The table is server-only: not a dictionary key, so the ten browser
+  // dictionaries do not carry it.
+  for (const locale of LOCALES) {
+    assert.ok(!src(`lib/i18n/dictionaries/${locale}.ts`).includes(SEO_META[locale].title), `${locale}.ts carries the SEO title`);
+  }
+  assert.doesNotMatch(src("components/LocalizedLanding.tsx"), /title = `\$\{L\.hero\.titleLine1\}/);
+});
+
+/** The headers next.config.ts sends on `path`, matched the way the server matches them. */
+async function headersAt(path: string): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const entry of await nextConfig.headers!()) {
+    const match = getPathMatch(entry.source, { strict: true, removeUnnamedParams: true, regexModifier: (r) => modifyRouteRegex(r), sensitive: false });
+    if (match(path) === false) continue;
+    for (const { key, value } of entry.headers) out.set(key.toLowerCase(), value);
+  }
+  return out;
+}
+
+test("each landing says its language in a Content-Language header, and no other page claims one", async () => {
+  // The served <html lang> is "en" on all ten (one static root layout,
+  // corrected in the browser by lib/i18n/pre-hydration.ts), so a crawler that
+  // runs no JavaScript reads /ko as English without this header.
+  for (const locale of LOCALES) {
+    const path = localeHomePath(locale);
+    assert.equal((await headersAt(path)).get("content-language"), locale, `${path} sends no Content-Language: ${locale}`);
+  }
+  for (const path of ["/try", "/auth", "/upload", "/es/x", "/kor", "/pdf-to-flashcards", "/share/ab12"]) {
+    assert.equal((await headersAt(path)).get("content-language"), undefined, `${path} claims a language it does not fix`);
+  }
+});
+
+test("/ tells search engines the site's name in a WebSite node", () => {
+  const graph = homeJsonLd({ "@type": "FAQPage", mainEntity: [] })["@graph"] as Array<Record<string, unknown>>;
+  const site = graph.filter((n) => n["@type"] === "WebSite");
+  assert.equal(site.length, 1, "/'s JSON-LD has no WebSite node");
+  assert.equal(site[0].name, "Stydra");
+  assert.equal(site[0].url, canonicalUrl("/"));
+  assert.equal(site[0].inLanguage, "en");
+  assert.equal(site[0].alternateName, "stydra.xyz");
+  assert.deepEqual(Object.keys(site[0]).sort(), ["@type", "alternateName", "inLanguage", "name", "url"], "nothing invented");
+  assert.ok(graph.some((n) => n["@type"] === "FAQPage") && graph.some((n) => n["@type"] === "SoftwareApplication"));
+  assert.match(withoutComments(src("app/page.tsx")), /const jsonLd = homeJsonLd\(\{ "@type": "FAQPage", mainEntity: faqs \}\);[^]*JSON\.stringify\(jsonLd\)/, "app/page.tsx does not emit homeJsonLd");
 });

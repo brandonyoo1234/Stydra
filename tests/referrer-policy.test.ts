@@ -46,6 +46,9 @@ test("a page with an id in its path sends no request the path", async () => {
 
 test("every other page keeps the site's policy, and the id pages keep every other header", async () => {
   const site = await headersAt("/");
+  // `/` alone of these also states its language; tests/locale-pages.test.ts owns that header.
+  assert.equal(site.get("content-language"), "en");
+  site.delete("content-language");
   assert.equal(site.get("referrer-policy"), "strict-origin-when-cross-origin");
   for (const path of ["/try", "/auth", "/onboarding", "/upload", "/dashboard", "/claim", "/packs", "/quizzes", "/quiz", "/quiz/", "/pack", "/sharex/ab12"]) {
     assert.deepEqual(await headersAt(path), site, `${path} lost or changed a header`);

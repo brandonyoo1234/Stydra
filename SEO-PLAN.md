@@ -37,8 +37,10 @@ sequence in [GROWTH-STRATEGY.md](GROWTH-STRATEGY.md).
 `/de`, `/hi`, `/zh`, `/ja`, `/ko`, `/si`. Before this the ten translations
 existed only behind `?lang=`, resolved in the browser — so the served HTML for
 every visitor on earth was English, and Google had one English page to rank in
-ten markets. Each URL now server-renders the full translated pitch, declares its
-own `lang`, carries its own `<title>` and description in that language, and
+ten markets. Each URL now server-renders the full translated pitch, states its
+language in a `Content-Language` header (`next.config.ts`), carries its own
+`<title>` and description in that language — the product named in that
+language's search words, from `lib/i18n/seo-meta.ts`, not the hero slogan — and
 emits `SoftwareApplication` + `FAQPage` structured data tagged `inLanguage`.
 One component, `components/LocalizedLanding.tsx`, behind nine explicit route
 files — not a `[locale]` dynamic segment, which would answer every unmatched
@@ -171,7 +173,12 @@ comparison pages and the intent pages, and those are exactly what shipped.
 
 ## Verified
 
-Built output for `/es` carries `lang="es-ES"`, `<link rel="canonical">` at
+Re-checked against a `next start` build on 2026-10-04 (w43). The served
+`<html lang>` is `"en"` on every page, `/es` included: the root layout is one
+static shell, and `lib/i18n/pre-hydration.ts` sets `lang="es"` only once a
+browser runs it. What a crawler without JavaScript gets instead is the
+`Content-Language: es` response header (and `ko`, `si`… on the other eight,
+`en` on `/`). Built output for `/es` carries `<link rel="canonical">` at
 `https://stydra.xyz/es`, the ten-way alternate set including `x-default`,
 `"inLanguage":"es-ES"` in the JSON-LD, and a Spanish `<h1>` in the served HTML
 rather than one swapped in after hydration. `npx tsc --noEmit`, `npm run build`

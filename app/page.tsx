@@ -2,28 +2,36 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import LandingPage from "./landing-page";
 import { authFirstPaintStyle, landingFirstPaintScript, landingFirstPaintTable } from "@/lib/i18n/first-paint-script";
-import en from "@/lib/i18n/dictionaries/en";
+import { SITE_NAME, hreflangAlternates, shareMeta } from "@/lib/public-pages";
 import { LANDING_FAQ } from "@/lib/faq";
-import { canonicalUrl, hreflangAlternates, shareMeta } from "@/lib/public-pages";
+import { homeJsonLd } from "@/lib/home-structured-data";
+import { seoMeta } from "@/lib/i18n/seo-meta";
 
 /**
- * No `title` or `description`: the homepage's are the root layout's defaults,
- * and restating them here would put them through the `%s · Stydra` template.
- * The share block is its own, through the one builder — the homepage is a page
- * like any other, and `og:url` belonging to it is exactly why it may not sit in
- * the layout above.
+ * The search-result line is the English row of lib/i18n/seo-meta.ts, the
+ * table the nine translated landings read theirs from, so all ten name the
+ * product — "AI flashcard maker" — rather than the layout's slogan default,
+ * which is a headline nobody searches for. `absolute`, with the brand written
+ * on: the root layout's `%s · Stydra` template applies to the segments below
+ * it, not to the page in its own segment, so a plain string here would go out
+ * without the brand a branded search matches. The share block is its own,
+ * through the one builder — the homepage is a page like any other, and
+ * `og:url` belonging to it is exactly why it may not sit in the layout above.
  */
+const seo = seoMeta("en");
+const title = `${seo.title} · ${SITE_NAME}`;
 const share = shareMeta({
   path: "/",
-  title: "Stydra — Stop re-reading. Start remembering.",
-  description:
-    "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your cards, and audio recaps.",
+  title,
+  description: seo.description,
   tweet:
     "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
 });
 
 export const metadata: Metadata = {
   ...share,
+  title: { absolute: title },
+  description: seo.description,
   /**
    * The English page is a member of the translated cluster, not its parent, so
    * it carries the same `languages` map the other nine do. hreflang is only
@@ -36,7 +44,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Structured data for the landing page.
+ * Structured data for the landing page: the graph is built in
+ * lib/home-structured-data.ts (SoftwareApplication, WebSite, FAQPage).
  *
  * The questions come from `LANDING_FAQ`, which is also the list the page below
  * renders — one array, mapped twice. It used to be `[1, 2, 3, 4, 5]` here and
@@ -51,27 +60,7 @@ const faqs = LANDING_FAQ.map((f) => ({
   acceptedAnswer: { "@type": "Answer", text: f.a },
 }));
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "SoftwareApplication",
-      name: "Stydra",
-      // The same call `alternates.canonical: "/"` above resolves to.
-      url: canonicalUrl("/"),
-      applicationCategory: "EducationalApplication",
-      operatingSystem: "Web",
-      description: en.landing.hero.subtitle,
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD",
-        description: "Free plan — create study packs with no credit card.",
-      },
-    },
-    { "@type": "FAQPage", mainEntity: faqs },
-  ],
-};
+const jsonLd = homeJsonLd({ "@type": "FAQPage", mainEntity: faqs });
 
 export default function Page() {
   // Rewrites the prerendered English hero and bar in the reader's language
