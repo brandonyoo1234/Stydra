@@ -14,6 +14,8 @@
  * every other function answers "what, if anything, of this is usable".
  */
 
+import { stripEmphasis } from "./markdown-inline";
+
 /**
  * A non-empty string safe to render, or null.
  *
@@ -180,4 +182,37 @@ export type Prose = { text: string; truncated: boolean };
  */
 export function readProse(value: unknown): Prose {
   return { text: proseText(value), truncated: hitCeiling(value) };
+}
+
+/**
+ * A model's prose with the markdown taken off, for a screen that draws it as
+ * plain text.
+ *
+ * `/api/quiz-explain` asks for plain sentences and mostly gets them. When it
+ * does not, the quiz page has no renderer to hide that: the student read
+ * `**consistent use**—just like retinol` with the four asterisks on screen and
+ * a dash joining two thoughts. The prompt is the first line of defence and
+ * this is the second, because a prompt is a request.
+ *
+ * What it takes off is only what cannot be content in a sentence: emphasis
+ * markers around something (`stripEmphasis`, so `3 * 4` keeps its operator),
+ * backticks, and a heading or bullet marker at the start of a line. A dash
+ * between words becomes a comma, which is what it was standing in for; a dash
+ * between digits is a range or a minus and stays.
+ */
+export function plainProse(text: string): string {
+  return text
+    .split("\n")
+    .map((line) =>
+      stripEmphasis(line.replace(/^\s*(?:#{1,6}\s+|[-•*]\s+)/, ""))
+        .replace(/`+/g, "")
+        .replace(/(?<=\S)\s*(?:—|\s–\s|\s--\s)\s*(?=\S)/g, ", ")
+        .replace(/\s*—\s*$/, "")
+        .replace(/ {2,}/g, " ")
+        .replace(/ ,/g, ",")
+        .trim(),
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }

@@ -13,7 +13,8 @@ import {
   AI_DEADLINE_MS,
   AI_MODEL,
 } from "@/lib/ai-error";
-import { readProse } from "@/lib/model-json";
+import { plainProse, readProse } from "@/lib/model-json";
+import { EXPLAIN_ASK, explainSystemPrompt } from "@/lib/explain-prompt";
 import { coerceCards } from "@/lib/pack-shape";
 import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 
@@ -98,7 +99,10 @@ export async function POST(req: Request) {
         // had never seen: this route is handed EXPLAIN_CARDS cards and nothing
         // else, and the notes are not kept once the pack is made
         // (lib/pack-source.ts). It may quote the cards; it may not cite notes.
-        system: `You are a study tutor explaining why a student got a quiz question wrong. Be brief (2-3 sentences max), warm, and specific. Ground it in the flashcards from their study pack below. Those cards are all you have of what they studied — you have not seen their notes — so if you refer to them, call them "your cards", never "your notes". Don't start with "I" or repeat the question back. Just explain clearly and move on.${langNote ? `\n\n${langNote}` : ""}`,
+        //
+        // The voice and the shape are lib/explain-prompt.ts: a friend who knows
+        // the subject, plain text, the point first.
+        system: explainSystemPrompt(langNote),
         messages: [
           {
             role: "user",
@@ -109,7 +113,7 @@ Correct answer: "${correctAnswer}"
 Flashcards from their study pack, for context:
 ${context.map((f) => `Q: ${f.question} | A: ${f.answer}`).join("\n")}
 
-Briefly explain why their answer was wrong and why the correct answer is right.`,
+${EXPLAIN_ASK}`,
           },
         ],
       }),
@@ -134,7 +138,12 @@ Briefly explain why their answer was wrong and why the correct answer is right.`
     // The tightest ceiling in the app: 200 tokens for "2-3 sentences max". A
     // model that writes five hits it, and what the student reads is an
     // explanation of their wrong answer that stops mid-word.
-    const { text: explanation, truncated } = readProse(await response.json());
+    //
+    // `plainProse` because the quiz draws this as text: a `**bold**` the model
+    // wrote anyway would reach the student as four asterisks.
+    const prose = readProse(await response.json());
+    const explanation = plainProse(prose.text);
+    const truncated = prose.truncated;
     if (!explanation) {
       await voidRateLimit(user.id, "quiz-explain");
       return aiEmptyResponse("quiz-explain");
