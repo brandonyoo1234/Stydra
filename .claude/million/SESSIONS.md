@@ -10680,3 +10680,207 @@ New owner calls from w42:
      main).
 6. **Carried from Session 51 (d)5–6**, minus what w42 landed (the review's
    mid-session Exit / Back guard, the 320 px phone header).
+
+## Session 53 — w43, eight fixes for failures and search: a signed-in screen kept up when a chunk fails, offline ratings and the study day sent once back online, /share's Save doors inside a phone screen, flashcards named in the search titles of / and the nine landings, the nine landings linked from the home footer, a failed language download said with a Try again, a notes file beside a PDF told to go on its own, and the top nav above a review taking the Back guard's place
+
+**Where it ran.** The cloud container again (4 CPUs, Node 22, ~2 agents at
+once). Three auditors (Session 52's leftovers, search traffic to the
+public pages, failure and offline states), 13 candidates, a plan of eight;
+23 agents finished. The first run stopped on 2026-10-04 when the account
+hit its weekly usage limit (7 of 8 items built; all 7 reviews, the 8th
+build review-nav-guard and the integrator failed with "You've hit your
+weekly limit"); after the reset it was resumed from its journal on
+2026-10-05 with nothing lost.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **7678 pass
+/ 0 fail / 0 skipped** (Session 52: 7625; +53 = 10 + 18 + 4 + 4 + 8 + 3 +
+6), run as `STYDRA_GATE=1 npm test` after the build · build **87/87**
+(AGENTS.md untouched). Eight of eight items landed; main fast-forwarded to
+`c0345c2` (the wave script), then cherry-picks, no conflicts. en.ts
+**1,632** keys (+1 `ratingOutbox.savedNow`, +1 `common.languageLoadFailed`,
++1 `uploads.textAlone`): three items each set HANDOFF-CONVERSION.md's
+count to 1,630, git merged the three identical edits silently, and the
+integrator's d686c8e corrected it to 1,632. Two items had one blocking
+finding each, both fixed: share-doors-overflow, dictionary-load-failure.
+- `chunk-load-recovery` 212c703 → 630d6e4 · `rating-outbox` d50c611 →
+  bc0b4c2 · `share-doors-overflow` 3318e23 → 0d8514b, fix fc1651f →
+  1c2c824 · `seo-head` a975a34 → 38e0921 · `home-locale-links` 789f11c →
+  ac6dcfd · `dictionary-load-failure` d707d03 → 18564fa, fix 71cc611 →
+  823d66b · `upload-text-mixed` 985d737 → 5afc655 · `review-nav-guard`
+  3a66c1e → a0bddf9 · count d686c8e · briefs eec5523
+  (`.claude/million/waves/w43-briefs/`).
+- The integrator's task text was cut off partway through
+  dictionary-load-failure; it took the last three items' reviews and fix
+  reports from the workflow journal.
+- The main session checked the diff `2d4e1fc..eec5523` before asking:
+  app/, components/, lib/, tests/, public/, the w43 briefs, plus
+  HANDOFF-CONVERSION.md's count, SEO-PLAN.md (seo-head's doc update) and
+  next.config.ts (Content-Language headers built from LOCALES).
+
+**Deploy.** The owner chose "Push to main"; the main session pushed
+`2d4e1fc..eec5523` at 09:46:58 UTC on 2026-10-05 (also
+`origin/main-f77con`). Seen only by curl: `/` served the new title "AI
+Flashcard Maker — Turn Notes & PDFs into Flashcards · Stydra" at 09:49:30
+UTC; `/ko` sends `content-language: ko`; `/` carries the footer's hrefLang
+links (en, es, fr, de, hi, ja, ko, … bare codes, beside the existing
+region-coded alternates). `/api/health/ai` `{"ok":true}`; `/`, `/try`,
+`/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade` has
+149.99. `npm run indexnow` once: "IndexNow 200: submitted 23 URLs for
+stydra.xyz". /api/generate and /api/try were never called on production;
+no browser on production.
+
+**Every before/after read of w43 starts from about 09:50 UTC on 2026-10-05.**
+Evidence is under `scratchpad/w43/<item>/` in session
+24b36ffa-f628-50bc-b835-facd0977b989 (does not survive the container; the
+briefs are in the repo).
+
+### (a) What shipped, before → after
+
+Before = a local production build of `2d4e1fc`; after = the branch on the
+same harness (headless Chromium, fake Supabase, kill switch, service
+worker blocked); "merged" = the integrator's build on :3797 (0 requests
+blocked, 0 /api/generate or /api/try).
+
+1. **A failed chunk no longer takes the screen down** (630d6e4). Tutor
+   chunk aborted once on a hard load: /review, /dashboard, /upload and
+   /pack/101 → global-error "Something went wrong.", and Try again
+   retried into the same failure (1 load) → each screen renders without
+   the tutor. Signed-in `/` with a failed chunk: LoadFailed's Try again now
+   reloads (2 loads) into the home with the tutor back. A non-chunk error
+   still retries without a reload. Merged: /dashboard shows "My packs".
+2. **Offline ratings and the study day are kept and sent** (bc0b4c2). 6
+   cards rated offline, back online: 0 card_progress writes, 0
+   study_sessions inserts, both warnings stuck → 6 writes, 1 insert,
+   "Back online — the ratings that didn't save are saved now.", "Your
+   streak is safe." A per-account localStorage queue
+   (`stydra-outbox::<uid>`), flushed on mount, `online` and leave; also
+   after closing the tab and opening /dashboard. Online: same writes as
+   main. Merged: 4 cards offline, 0 writes → all 4 and the day once online.
+3. **/share's signed-out Save doors stay on the screen** (0d8514b,
+   1c2c824). scrollWidth 418 (de 320–390), 411 (fr), 375 (es), 335 (si
+   320), 322 (en 320) → the viewport in all 32 cells; "Log in" wraps under
+   "Create free account". Fix: the review found the held room for a
+   verified signed-in reader grew to two lines, so the cards jumped 43–59
+   px when Save replaced it; the held row is now one clipped line (35/44
+   px), card top unmoved, CLS as main. Merged: de 320, de 360, fr 390, en
+   320 at the viewport.
+4. **Flashcards in the search titles** (38e0921). `/` "Stydra — Stop
+   re-reading. Start remembering." and slogan titles on the nine landings
+   → product-term titles ("Karteikarten mit KI erstellen — …", "AI
+   플래시카드 만들기 — …"), descriptions ≤155 chars, a WebSite JSON-LD node
+   on `/`, `Content-Language` on the ten pages (none before). Served
+   `<html lang>` stays "en". Merged: by curl.
+5. **The nine landings linked from the home footer** (ac6dcfd). `/` had 0
+   body links to /es…/si → 9, all with hreflang, 44 px taps, no new font
+   request, CLS as main. Merged: 9 links.
+6. **A failed language download is said** (18564fa, 823d66b). si account,
+   si chunk aborted once: the whole tab silently English → "Couldn’t load
+   සිංහල. Try again", which reloads into si with no line. Fix: the review
+   showed a provider showing the line during every non-English download
+   passed all tests; two tests now pin no line while pending. Merged: same,
+   2 loads.
+7. **A notes file beside a PDF is told to go on its own** (5afc655).
+   notes.txt + lecture.pdf: "Upload one document, or photos — not both at
+   once." → "A .txt or .md file is read on its own — add it separately
+   from the document or photos."; the "Not read" line names .txt and .md
+   in all ten. At most one line longer at 320 px. Merged: both lines.
+8. **The top nav above a review takes the Back guard's place** (a0bddf9).
+   After a rating, Dashboard or the logo on /review or /weak-spots: 3 Back
+   presses, 1 dead → 2, 0 dead (history 4 → 4). Nothing rated: still a
+   push. Merged: on /review.
+
+**Also on the merged tree:** `/` and `/try` in en and si without hydration
+warnings; one `auth/v1/user` per hard load of /dashboard and /upload;
+/upgrade 19.99, 39.99, 149.99. `.next` rebuilt with the normal env
+(87/87).
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. Six items have no signed-out production marker.
+- **Headless Chromium in the container only**, service worker blocked: a
+  chunk failure through `public/sw.js` was not measured, and
+  dictionary-load-failure's "chunk fetched a second time" is unproven (the
+  reload does land in si). No WebKit, no real Android.
+- rating-outbox's merged day insert first read 0; that was the integrator's
+  fake ignoring `studied_at`, fixed and rerun.
+- The new titles and descriptions (hi and si most of all) and the three new
+  keys in ten languages have had no native reader.
+- Anything the reviews' nonblocking notes leave open ((d)5).
+
+### (c) Still open
+
+**Owner items**, Session 52's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided). 13 still holds: w43 was deployed on
+the owner's explicit yes.
+
+Carried owner calls from Sessions 46–52, unchanged.
+
+New owner calls from w43:
+- **The home and nine locale titles and descriptions changed.** Search
+  impressions and click-through are not comparable across 09:50 UTC 10-05.
+- **Offline ratings now queue in localStorage per user** and send later.
+- **A failed language download now shows an English retry line.**
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w43 after a week** (Session 52's list and dates,
+   w43 10-12 from 09:50 UTC 10-05), read-only SQL with hashed ids, plus:
+   ratings landing later than their study day; /share signups on phones
+   (de, fr, es); impressions and clicks for `/` and the nine landings in
+   Search Console; visits from `/` to the nine landings.
+2. **Review Session 48 (d)2's list**, with mutants.
+3. **Dropped by the w43 planner:** `rate_month_upgradable` (dropped
+   w39–w43; ~3 accounts ever hit the cap, no paying customer); the /try
+   topic carried through signup (five planners; needs a pre-account stash);
+   the quiz result linking to an already shared pack's /share. Carried: the
+   /auth login-visit prepaint.
+4. **The same dead Back press through the mobile bottom nav** on /review
+   and /weak-spots (main and w43); the empty-state "Back to dashboard"
+   buttons are still plain Links.
+5. **Left non-blocking by the w43 reviews:**
+   - chunk-load-recovery: Try again on app/error.tsx reloads after any
+     failed chunk in the tab (deliberate); the tutor import's catch hides
+     real module bugs; two mutants survive; lib/funnel.ts and
+     lib/office-slim.ts failures not recorded; global-error English only.
+   - rating-outbox: one retryable failure holds back the queue and the
+     day; an older queued write can land after a newer one (no
+     `updated_at` on card_progress); opening /review straight after
+     reconnecting deals the offline-rated cards once more; /dashboard does
+     not re-read the streak after a flush; two mutants survive.
+   - share-doors-overflow: pins match a class name (`min-w-max` survives);
+     a stored token the route rejects now grows the box by one line; a
+     signed-in 1280 px reader's CLS ~0.1 (as on main).
+   - seo-head: og/twitter brand suffix inconsistent between `/` and the
+     landings; `/`'s twitter:description still the old line; weak hero-h1
+     test; CJK descriptions truncated by width.
+   - home-locale-links: the test renders only en (an en-only mutant and a
+     `hidden` nav survive); the nine links prefetch on scroll
+     (`prefetch={false}`?); si CTA cut off at 320 px and si `/` CLS 0.127
+     (both on main); LocalizedLanding.tsx keeps its own copy of the list.
+   - dictionary-load-failure: the line pushes `/` and `/si` down 41 px (CLS
+     0.056; /si 0.143 when failed); the English line is odd above the
+     server-rendered Sinhala /si.
+   - upload-text-mixed: `.markdown` and `.MD` get the message naming .txt
+     and .md; at 320 px the alert wraps to 3 lines in en and si; signed out
+     not measured in a browser.
+   - review-nav-guard: the source pin is a substring match (two mutants
+     survive).
+6. **Carried from Session 52 (d)5–6**, minus what w43 landed (the review's
+   Dashboard nav link; /share's 320 px door overflow; `uploads.ignoredKind`
+   without .txt and .md).
+
+### Handoff: back to local
+
+The owner asked on 2026-10-05 to stop running waves from the cloud after
+w43. This cloud run shipped w39–w43 (Sessions 49–53; five waves, 34 fixes:
+6 + 6 + 6 + 8 + 8). For the next wave on the owner's Mac:
+- The script template is `.claude/million/waves/w43.js`. Its cloud paths
+  (SP at `/tmp/claude-0/...`, the repo at `/home/user/Stydra`, the 2-agent
+  / flock setup, the integrator stopping before the push) go back to
+  w38.js's style: `/Users/brandon/memora`, the Mac scratchpad, higher
+  concurrency, and an integrator that pushes and uses the Vercel CLI as w38
+  did. BASELINE 7678.
+- The suite now pins its own stub env (w39 suite-any-machine), so a real
+  `.env.local` no longer leaks into tests.
+- `main-f77con` on origin mirrors main and can be deleted.
