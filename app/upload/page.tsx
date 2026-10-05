@@ -6,6 +6,7 @@ import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readStashedPack } from "@/lib/pending-pack";
 import PendingPackBanner from "@/components/PendingPackBanner";
 import { readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
+import { readTryTopic, clearTryTopic, tryTopicOnArrival } from "@/lib/try-topic";
 import { clearCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft } from "@/lib/checkout-draft";
 import { clearUploadDraft, readUploadDraft, restorableDraft, saveUploadDraft } from "@/lib/upload-draft";
 import {
@@ -441,9 +442,32 @@ function UploadForm() {
     searchParams.get("draft") === "try" ? readPendingNotes() : null,
   );
   const [notes, setNotes] = useState(draftCarried ?? "");
+  /**
+   * The subject a stranger typed into /try's topic box, on the same arrival.
+   *
+   * A visitor whose whole demo was one subject has no notes for the line above
+   * to carry: they landed here, one press after "now build the full one", on
+   * an empty notes box with a 200-character floor. So the subject crosses the
+   * signup in its own device key (lib/try-topic.ts) and opens the topic field
+   * below with itself in it, Generate under the thumb.
+   *
+   * Only at the same `?draft=try` mark, and only when no notes came with it —
+   * `tryTopicOnArrival` is the whole rule. And it only ever fills the field.
+   * This is not onboarding's `?draft=topic`, whose student pressed Build:
+   * nobody has pressed anything for this one, and a pack is a third of a free
+   * month, so nothing here sets `topicCarry` and nothing starts a run.
+   *
+   * Read at first render for the reason `draftCarried` is, and not taken as it
+   * is read: a reload must find it again. It goes when a pack saves.
+   */
+  const [tryTopicCarried] = useState(() => tryTopicOnArrival({
+    draftMark: searchParams.get("draft"),
+    notesCarried: draftCarried,
+    read: () => readTryTopic(),
+  }));
   // For the mount effect, which runs once and reads it after the account is:
   // notes carried in from /try outrank a draft left here (lib/upload-draft.ts).
-  const carriedFromTry = useRef(draftCarried !== null);
+  const carriedFromTry = useRef(draftCarried !== null || tryTopicCarried !== null);
   // Spent once a pack built from it has saved — not on being shown. A reload,
   // a failed generation, or a back-and-forth to the pack page would otherwise
   // find the box empty again. Leaving it after the save would refill this box
@@ -459,8 +483,8 @@ function UploadForm() {
    * already typed stay in `notes` while it is open, for "I have notes after
    * all" to give back.
    */
-  const [topicOpen, setTopicOpen] = useState(false);
-  const [topic, setTopic] = useState("");
+  const [topicOpen, setTopicOpen] = useState(tryTopicCarried !== null);
+  const [topic, setTopic] = useState(tryTopicCarried ?? "");
   /**
    * Whether the pack on screen was built from a topic. Fixed when a generation
    * starts, because the retry-save below runs later against whatever the form
@@ -1644,6 +1668,14 @@ function UploadForm() {
     else if (turn === "focus") topicGenerateButton.current?.focus();
   }, [topicCarry, error, handleGenerate, mode, topicOpen, topic]);
 
+  // A subject carried from /try's topic box gets the half of that turn that is
+  // safe to take for somebody who has pressed nothing: focus on Generate, once,
+  // on arrival. There is no start in this effect and no way to reach one from
+  // it — `tryTopicCarried` is not `topicCarry` (see where it is read).
+  useEffect(() => {
+    if (tryTopicCarried !== null) topicGenerateButton.current?.focus();
+  }, [tryTopicCarried]);
+
   // The offer under a short paste ("Make a pack on “cell respiration”
   // instead"), started once topic mode is open with the text in it. Declared
   // after `useSingleFlight` for the reason above: that is what points
@@ -1996,6 +2028,9 @@ function UploadForm() {
             setOwnsPack(true);
             setSaved(true);
             if (draftCarried && !fromTopic) clearPendingNotes();
+            // /try's subject too, whatever this pack was built from: a pack
+            // saved here is the end of the walk it was carried for.
+            clearTryTopic();
             clearCheckoutDraft(uid);
             draftSpent.current = true;
             clearUploadDraft(uid);
@@ -2248,6 +2283,7 @@ function UploadForm() {
         setSaved(true);
         trackFirstPack(uid);
         if (draftCarried && !builtFromTopic.current) clearPendingNotes();
+        clearTryTopic();
         clearCheckoutDraft(uid);
         draftSpent.current = true;
         clearUploadDraft(uid);

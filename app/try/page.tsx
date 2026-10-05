@@ -60,6 +60,7 @@ import { readStashedPack } from "@/lib/pending-pack";
 // carried across signup for a long time; the text it was built from had no way
 // across at all, so a refused press threw the paste away with it.
 import { savePendingNotes, readPendingNotes, clearPendingNotes } from "@/lib/pending-notes";
+import { saveTryTopic, clearTryTopic } from "@/lib/try-topic";
 import { demoSpent, markDemoSpent } from "@/lib/demo-spent";
 import { EN_SAMPLE_NOTES, sampleNotes } from "@/lib/demo-packs/sample-notes";
 import { sampleNotesLocale, samplePackLocale } from "@/lib/sample-match";
@@ -680,7 +681,9 @@ export default function TryPage() {
    * Its own state and never `notes`. The notes are what lib/pending-notes.ts
    * carries through signup to /upload's paste box, and a topic written there
    * would land a new account on /upload holding "Photosynthesis" as their
-   * lecture. The topic is kept for this visit only.
+   * lecture. A stranger's topic crosses the signup in a key of its own
+   * (lib/try-topic.ts), written at the press and read only by /upload's
+   * topic field, which never starts a pack from it.
    *
    * `topicOpen` is a mode rather than a guess made from what is typed: which
    * of the two the press sends is the visitor's choice, said by the control
@@ -1561,6 +1564,15 @@ export default function TryPage() {
       return;
     }
     attempted.current = true;
+    // The subject of a stranger's topic press, kept on the device for the far
+    // side of the signup: /upload?draft=try opens its topic field with it and
+    // waits for a press (lib/try-topic.ts). Here rather than where the stream
+    // ends, so a press the demo refuses carries it as well — the signup button
+    // is what that refusal answers with. Any other press takes it away: one
+    // with notes or the sample, because the last press is the one that counts,
+    // and an account's, which has /upload already and no handoff to make.
+    if (!accountId && asked !== null) saveTryTopic(asked);
+    else clearTryTopic();
     // The sample never reaches the route — see `runSample`. Decided after the
     // length rule, which the sample passes, and before the clears below, which
     // are for a run about to replace what is on screen with a real pack.
@@ -3219,6 +3231,9 @@ export default function TryPage() {
                       // rejected, and hands it to /claim if they sign up
                       // without generating a second one.
                       clearPendingPack();
+                      // And the subject it was made from, when it was made
+                      // from one: turned down with its pack.
+                      clearTryTopic();
                       window.scrollTo({ top: 0, behavior: scrollBehavior() });
                     }}
                     className="btn-ghost min-h-11 w-full sm:w-auto px-5 py-3 text-sm"
