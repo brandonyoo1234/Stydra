@@ -34,6 +34,45 @@ export function isRunMilestone(run: number): boolean {
   return RUN_MILESTONES.includes(run);
 }
 
+/**
+ * The eight sparks a milestone throws, as where each starts and where it goes.
+ *
+ * They used to start at the middle of the badge and fly out, which meant the
+ * first half of every burst was eight coloured squares crossing "3 in a row".
+ * Now each starts on the outside of the badge's edge, a gap clear of it, and
+ * only travels further away: one that leaves the top goes up, one that leaves
+ * the bottom goes down, the one on the left goes left. None starts on the
+ * right, and none travels far to the right, because the badge sits a rem from
+ * the panel's right edge and a spark past the edge of a phone would give the
+ * page a sideways scroll for half a second.
+ *
+ * `at` is how far along that side it starts, in percent. `dx` / `dy` are px.
+ */
+export type Spark = { side: "top" | "bottom" | "left"; at: number; dx: number; dy: number; color: string };
+
+export const SPARK_SIZE = 6;
+/** Clear of the edge by more than a 6px square gains when it turns on its corner. */
+export const SPARK_GAP = 4;
+
+export const SPARKS: readonly Spark[] = [
+  { side: "top", at: 8, dx: -12, dy: -18, color: "var(--primary)" },
+  { side: "top", at: 36, dx: -4, dy: -24, color: "#FBBF24" },
+  { side: "top", at: 64, dx: 4, dy: -24, color: "#60A5FA" },
+  { side: "top", at: 92, dx: 10, dy: -18, color: "var(--primary)" },
+  { side: "bottom", at: 86, dx: 8, dy: 18, color: "#F472B6" },
+  { side: "bottom", at: 50, dx: 0, dy: 24, color: "#FBBF24" },
+  { side: "bottom", at: 14, dx: -8, dy: 18, color: "#60A5FA" },
+  { side: "left", at: 50, dx: -22, dy: 0, color: "#F472B6" },
+];
+
+/** Where a spark rests before it moves: its box wholly outside the badge's. */
+export function sparkStart(spark: Spark): { left: string; top: string } {
+  const out = `-${SPARK_SIZE + SPARK_GAP}px`;
+  const along = `calc(${spark.at}% - ${SPARK_SIZE / 2}px)`;
+  if (spark.side === "left") return { left: out, top: along };
+  return { left: along, top: spark.side === "top" ? out : `calc(100% + ${SPARK_GAP}px)` };
+}
+
 /** A run is named from two: "1 in a row" is not a run. */
 export function showsRun(run: number): boolean {
   return run >= 2;

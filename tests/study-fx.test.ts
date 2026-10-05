@@ -13,7 +13,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, showsRun, RUN_MILESTONES,
+  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, showsRun, sparkStart,
+  RUN_MILESTONES, SPARKS, SPARK_GAP, SPARK_SIZE,
 } from "../lib/study-fx";
 import { START, flipCard, rateCard } from "../lib/review-session";
 import { withoutCssComments } from "./strip-comments";
@@ -156,6 +157,7 @@ test("every study-fx class a component wears is one the stylesheet defines", () 
   const files = [
     "app/quiz/[id]/page.tsx",
     "components/ReviewSession.tsx",
+    "app/pack/[id]/page.tsx",
     "lib/study-fx.ts",
     ...readdirSync(join(process.cwd(), "components/study-fx")).map((f) => `components/study-fx/${f}`),
   ];
@@ -195,4 +197,57 @@ test("the streak badge takes no room and replays only for a press made now", () 
   assert.match(badge, /<span key=\{run\} className=\{`study-fx-streak tnum\$\{live \? " study-fx-bump" : ""\}`\}>/);
   assert.match(badge, /\{live && isRunMilestone\(run\) && SPARKS\.map/);
   assert.match(OUTSIDE, /\.study-fx-streak \{\s*position: absolute;/);
+});
+
+test("a spark starts outside the badge and only moves further from it", () => {
+  // They started at the badge's centre, so the first half of every burst was
+  // eight squares crossing "3 in a row".
+  assert.equal(SPARKS.length, 8);
+  // A square turning on its corner reaches (√2 − 1) / 2 of its side further out.
+  assert.ok(SPARK_GAP > (SPARK_SIZE * (Math.SQRT2 - 1)) / 2 + 1, "a turning spark would touch the badge");
+  const out = `-${SPARK_SIZE + SPARK_GAP}px`;
+  for (const spark of SPARKS) {
+    const at = sparkStart(spark);
+    assert.ok(spark.at >= 0 && spark.at <= 100);
+    if (spark.side === "top") {
+      assert.equal(at.top, out);
+      assert.ok(spark.dy < 0, "a spark leaving the top comes back down over the words");
+    } else if (spark.side === "bottom") {
+      assert.equal(at.top, `calc(100% + ${SPARK_GAP}px)`);
+      assert.ok(spark.dy > 0, "a spark leaving the bottom comes back up over the words");
+    } else {
+      assert.equal(spark.side, "left", "no spark starts on the right: the badge is a rem from the edge of a phone");
+      assert.equal(at.left, out);
+      assert.ok(spark.dx < 0 && spark.dy === 0);
+    }
+    // The badge is 2rem from a phone's right edge; a spark stays well inside that.
+    assert.ok(spark.dx <= 12, `a spark travels ${spark.dx}px right, towards the edge of the screen`);
+  }
+  // The stylesheet leaves the placing to sparkStart: the old centre is gone.
+  const rule = /\.study-fx-spark \{([^}]*)\}/.exec(OUTSIDE)?.[1] ?? "";
+  assert.doesNotMatch(rule, /\b(top|left|margin)\s*:/, "the stylesheet puts the sparks back in the middle of the badge");
+  assert.match(MOTION, /\.study-fx-spark \{ animation: study-fx-spark 450ms ease-out; \}/);
+  assert.match(FX, /@keyframes study-fx-spark \{\s*0% \{ opacity: 1; transform: translate\(0, 0\)/, "a spark no longer starts where sparkStart put it");
+  const badge = src("components/study-fx/StreakBadge.tsx");
+  assert.match(badge, /style=\{\{ \.\.\.sparkStart\(spark\), background: spark\.color/);
+});
+
+test("the pack page's own study screen wears the review's feedback, and the same components", () => {
+  const page = src("app/pack/[id]/page.tsx");
+  const study = page.slice(page.indexOf("function StudyMode"), page.indexOf("function RecallMode"));
+  assert.ok(study.length > 1000, "StudyMode is not where this test looks for it");
+  assert.match(page, /import \{ RatingFlourish \} from "@\/components\/study-fx\/RatingFlourish";/);
+  assert.match(
+    study,
+    /<div className="study-fx-under relative h-1 w-full"[^>]*>\s*<div className="study-fx-fill h-full"[\s\S]{0,90}\/>\s*<RatingFlourish rated=\{deck\.done\} easy=\{tally\.easy\} hard=\{tally\.hard\} at=\{deck\.percent\} \/>/,
+  );
+  assert.match(study, /className="study-fx-card-in w-full max-w-xl \[perspective:1200px\] text-left"/);
+  assert.match(study, /<div className="study-fx-ratings flex gap-2 sm:gap-3 w-full max-w-xl">/);
+  assert.match(study, /className="study-fx-land mx-auto mb-3"/);
+  // Under the bar, not over the header's Exit button, and low enough that
+  // the 14px and 18px rises end below the bar.
+  const under = /\.study-fx-under > \.study-fx-flourish \{([^}]*)\}/.exec(OUTSIDE)?.[1] ?? "";
+  assert.match(under, /top: 100%;\s*bottom: auto;\s*margin-top: 1\.25rem;/);
+  // The rating buttons are direct children, which is what the press rule selects.
+  assert.match(study, /<div className="study-fx-ratings [^"]*">\s*<button onClick=\{\(\) => handleRate\("hard"\)\}/);
 });

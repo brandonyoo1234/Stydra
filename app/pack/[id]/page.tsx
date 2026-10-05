@@ -16,6 +16,7 @@ import { markFirstSessionDone } from "@/lib/install-boot";
 import { saveCardRating } from "@/lib/card-progress";
 import { useOutboxFlush } from "@/lib/use-outbox-flush";
 import { trackFirstStudy } from "@/lib/first-study";
+import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
@@ -734,9 +735,16 @@ function StudyMode({
         <span className="text-xs" style={{ color: S.muted }}>{t("pack.rated", { done: deck.done, total })}</span>
       </div>
 
-      <div className="h-1 w-full" style={{ background: S.border }}>
-        <div className="h-full"
+      {/* The same feedback a rating gets on /review (components/study-fx):
+          the bar eases to its new width, Got it and Easy each float a mark off
+          its tip, the next card rises in and the ratings give under a thumb.
+          Forgot floats nothing. All of it is CSS inside the reduced-motion
+          query and none of it is waited on. `study-fx-under` because the
+          header sits right on this bar: over it, the mark covered "Exit". */}
+      <div className="study-fx-under relative h-1 w-full" style={{ background: S.border }}>
+        <div className="study-fx-fill h-full"
           style={{ width: `${deck.percent}%`, background: S.primary }} />
+        <RatingFlourish rated={deck.done} easy={tally.easy} hard={tally.hard} at={deck.percent} />
       </div>
 
       {/*
@@ -765,7 +773,7 @@ function StudyMode({
         {showSummary ? (
           /* ── Session summary: finished, or paused on the way out ── */
           <div className="w-full max-w-md text-center" >
-            {!asking && <Icon name={passDone ? "burst" : "clock"} size={48} weight={1.3} className="mx-auto mb-3" style={{ color: S.primary }} />}
+            {!asking && <Icon name={passDone ? "burst" : "clock"} size={48} weight={1.3} className="study-fx-land mx-auto mb-3" style={{ color: S.primary }} />}
             <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
               {passDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}
             </h2>
@@ -883,7 +891,7 @@ function StudyMode({
         ) : (
           <>
             <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
-              className="w-full max-w-xl [perspective:1200px] text-left">
+              className="study-fx-card-in w-full max-w-xl [perspective:1200px] text-left">
               {/* One column no wider than the card, faces that may shrink
                   to it and words that break inside it: a 200-character URL
                   used to size the column to itself and push the card off a
@@ -928,7 +936,7 @@ function StudyMode({
               // them on, and `tap-y` grows each button's tap to 52px up and
               // down without reaching into the 8px between them, where the
               // neighbour painted later would take it (globals.css says both).
-              <div className="flex gap-2 sm:gap-3 w-full max-w-xl">
+              <div className="study-fx-ratings flex gap-2 sm:gap-3 w-full max-w-xl">
                 <button onClick={() => handleRate("hard")} aria-keyshortcuts="1"
                   className="relative tap tap-y rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="key-hint text-xs" aria-hidden>1</span></button>
