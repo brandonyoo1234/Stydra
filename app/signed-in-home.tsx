@@ -970,7 +970,7 @@ export default function SignedInHome({
         <div className="rounded-xl p-6 sm:p-8"
           style={{ background: S.surface, border: `1px solid ${dueCount > 0 ? TINT_BORDER : S.border}` }}>
           <div className="grid lg:grid-cols-[1fr_auto] gap-8 items-center">
-            <div>
+            <div className="min-w-0">
               <p className="label mb-2.5">{t("home.today")}</p>
               {/* The exam chip. Above the heading because it is context for it
                   and not an instruction beside it — this hero gets one call to
@@ -988,7 +988,7 @@ export default function SignedInHome({
                 <Link href={`/pack/${nextExam.packId}`}
                   className="inline-flex items-center gap-2 mb-3 max-w-full">
                   <ExamPill daysLeft={nextExam.days} />
-                  <span className="truncate text-xs font-semibold" style={{ color: S.muted }}>
+                  <span className="min-w-0 truncate text-xs font-semibold" style={{ color: S.muted }}>
                     {nextExam.title}
                   </span>
                 </Link>

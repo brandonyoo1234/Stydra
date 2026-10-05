@@ -446,7 +446,7 @@ export default function FriendsPage() {
     };
     return (
       <button onClick={onClick} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-        className={`${variant === "primary" ? "btn-glow" : "btn-ghost"} px-3 py-1.5 text-xs`} style={styles[variant]}>
+        className={`${variant === "primary" ? "btn-glow" : "btn-ghost"} shrink-0 px-3 py-1.5 text-xs`} style={styles[variant]}>
         {children}
       </button>
     );
@@ -541,9 +541,9 @@ export default function FriendsPage() {
                   <div className="rows" style={acceptedFriends.length > 0 ? { borderTop: LINE, borderBottom: LINE } : undefined}>
                     {acceptedFriends.map((f) => (
                       <div key={f.id} className="flex items-center justify-between gap-3 py-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <Avatar url={f.avatar_url} />
-                          <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
+                          <span className="min-w-0 wrap-anywhere font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                         </div>
                         <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.remove")}</HoverButton>
                       </div>
@@ -556,9 +556,9 @@ export default function FriendsPage() {
                     <div className="rows" style={{ borderTop: LINE, borderBottom: LINE }}>
                       {pendingSent.map((f) => (
                         <div key={f.id} className="flex items-center justify-between gap-3 py-3">
-                          <div className="flex items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
                             <Avatar url={f.avatar_url} />
-                            <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
+                            <span className="min-w-0 wrap-anywhere font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                           </div>
                           <span className="label shrink-0">{t("friends.pending")}</span>
                         </div>
@@ -580,11 +580,11 @@ export default function FriendsPage() {
                   <div className="rows" style={pendingReceived.length > 0 ? { borderTop: LINE, borderBottom: LINE } : undefined}>
                     {pendingReceived.map((f) => (
                       <div key={f.id} className="flex items-center justify-between gap-3 py-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <Avatar url={f.avatar_url} />
-                          <span className="font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
+                          <span className="min-w-0 wrap-anywhere font-medium" style={{ color: S.text }}>{displayName(f.username)}</span>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex shrink-0 gap-2">
                           <HoverButton onClick={() => void acceptRequest(f.friend_row_id)} variant="primary">{t("friends.accept")}</HoverButton>
                           <HoverButton onClick={() => void removeFriend(f.friend_row_id)} variant="danger">{t("friends.decline")}</HoverButton>
                         </div>
@@ -640,9 +640,9 @@ export default function FriendsPage() {
                     const control = planSearchRow(friends, user.user_id);
                     return (
                       <div key={user.user_id} className="flex items-center justify-between gap-3 py-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <Avatar url={user.avatar_url} />
-                          <span className="font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
+                          <span className="min-w-0 wrap-anywhere font-medium" style={{ color: S.text }}>{displayName(user.username)}</span>
                         </div>
                         {/* Nothing at all when the list was never read — the
                             same answer the two panels above give, for the same

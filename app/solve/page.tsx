@@ -754,11 +754,11 @@ export default function SolvePage() {
             {/* Subject + problem */}
             {subject && (
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="rounded-full px-3 py-1 text-xs font-medium"
+                <span className="max-w-full wrap-anywhere rounded-2xl px-3 py-1 text-xs font-medium"
                   style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
                   {plain(subject)}
                 </span>
-                {problem && <p className="text-sm" style={{ color: S.muted }}>{plain(problem)}</p>}
+                {problem && <p className="min-w-0 wrap-anywhere text-sm" style={{ color: S.muted }}>{plain(problem)}</p>}
               </div>
             )}
 

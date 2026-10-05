@@ -678,7 +678,7 @@ function Onboarding() {
               onKeyDown={(e) => { if (isSubmitEnter(e)) void saveUsername(); }}
               placeholder={t("onboarding.usernamePlaceholder")}
               maxLength={USERNAME_MAX}
-              className="flex-1 py-3 pr-4 text-sm bg-transparent outline-none"
+              className="min-w-0 flex-1 py-3 pr-4 text-sm bg-transparent outline-none"
               style={{ color: S.text }}
               autoFocus
             />

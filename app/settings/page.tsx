@@ -979,7 +979,7 @@ export default function SettingsPage() {
         <div className="panel p-6">
           <h2 className="font-display text-lg font-semibold mb-4" style={{ color: S.text }}>{t("settings.notifications")}</h2>
           <div className="flex items-center justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-medium" style={{ color: S.text }}>{t("settings.studyReminders")}</p>
               <p className="text-sm mt-0.5 max-w-[var(--measure)]" style={{ color: S.prose }}>
                 {t("settings.studyRemindersHint")}
@@ -999,7 +999,7 @@ export default function SettingsPage() {
                 here knows either way, so it says so and offers the Retry at the
                 top of the page. */}
             {loadFailed ? (
-              <p className="text-sm shrink-0 text-right max-w-[12rem]" style={{ color: S.muted }}>{t("common.loadFailed")}</p>
+              <p className="text-sm shrink-0 text-right w-2/5 max-w-[12rem]" style={{ color: S.muted }}>{t("common.loadFailed")}</p>
             ) : (
               <button
                 onClick={() => void toggleReminders()}
@@ -1054,7 +1054,7 @@ export default function SettingsPage() {
             <div
               className={`mt-6 pt-6 flex ${pushAnswers ? "flex-col gap-1.5" : "items-center justify-between gap-4"}`}
               style={{ borderTop: `1px solid ${S.border}` }}>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium" style={{ color: S.text }}>{t("settings.pushReminders")}</p>
                 <p className="text-sm mt-0.5 max-w-[var(--measure)]" style={{ color: S.prose }}>
                   {t("settings.pushRemindersHint")}
