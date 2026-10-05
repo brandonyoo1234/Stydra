@@ -547,7 +547,9 @@ test("the mark ends when the plan moves, or when it ages out", () => {
 
 test("the hook arms the poll by looking, not by taking", () => {
   const hook = withoutComments(src("lib/use-plan-refresh.ts"));
-  assert.match(hook, /if \(shouldStartSchedule\(memory\)\)/, "the mark is being consumed again");
+  // Asked on every look, before the start the home is owed with no mark
+  // (tests/paid-arrival.test.ts), so the mark is remembered either way.
+  assert.match(hook, /const marked = shouldStartSchedule\(memory\);\s*if \(marked \|\| owed\)/, "the mark is being consumed again");
   assert.ok(!hook.includes("takeUpgradeStarted"), "the one-shot reader is back in the hook");
   assert.match(
     hook, /clearUpgradeStarted\(\);\s*onPlanRef\.current\(next\);/,

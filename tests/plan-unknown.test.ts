@@ -275,7 +275,9 @@ test("nothing on the home screen reads an unknown plan as a plan it isn't", () =
   // `isPlan(plan)` is false for null as well as for a tier this build hasn't
   // heard of, so it stands the badge down in both cases — the one it was
   // written for here, and the one in tests/plan-unrecognised.test.ts.
-  assert.match(s, /\{isPlan\(plan\) && \(/, "the nav badge names a plan the screen may not know");
+  // `!pending` beside it is the buyer whose webhook is late
+  // (tests/checkout-pending.test.ts); `isPlan` still leads.
+  assert.match(s, /\{isPlan\(plan\) && !pending && \(/, "the nav badge names a plan the screen may not know");
   // `plan &&` still leads, which is what this line is about. What follows it
   // is the library count standing down for the same reason from the other
   // side: the nudge argues from a number of packs, and a library nobody could

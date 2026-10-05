@@ -156,6 +156,11 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // name a pack, so scoped: the next account to pay on this browser is not
   // sent to somebody else's. Two hours, dropped once the link is drawn.
   "stydra-checkout-origin": "PER_USER",
+  // That a receipt brought this account to the home, so a reload while the
+  // webhook is late still says "Payment received" (lib/paid-arrival.ts).
+  // Scoped: the next account on the tab has paid nothing. Per tab, one hour,
+  // dropped by the first read that says paid.
+  "stydra-paid-arrival": "PER_USER",
   // What a signed-in student has typed into /upload and not yet made a pack
   // of, kept so a reload, the dashboard and back, or a dropped tab doesn't
   // empty the box (lib/upload-draft.ts). A student's own notes, so scoped for

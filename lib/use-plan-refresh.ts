@@ -122,6 +122,17 @@ export type PlanRefreshOptions = {
   delays?: readonly number[];
   /** The wait ran its whole length and no read showed the purchase. */
   onExhausted?: () => void;
+  /**
+   * Start the wait when this screen mounts, whether or not there is a mark.
+   *
+   * Every schedule is started from the mark, and the mark is a sessionStorage
+   * write that private mode and some webviews refuse. On `/?upgraded=1` that
+   * left a buyer with no mark, so no schedule, so no reads and no ending: the
+   * home said "this can take a minute" for as long as the tab stayed open. The
+   * receipt is the evidence there, not the mark. Once per mount, and never a
+   * second schedule beside the one a standing mark has already started.
+   */
+  startWithoutMark?: boolean;
 };
 
 /**
@@ -185,6 +196,10 @@ export function usePlanRefresh(
      * changes `userId` starts a memory as empty as the screen it belongs to.
      */
     const memory: MarkMemory = { handled: null };
+    // The one schedule this mount is owed with no mark to start it from. Read
+    // here, after the effect above has made the options current, and spent by
+    // the first schedule to start, the mark's own included.
+    let owed = optionsRef.current?.startWithoutMark === true;
 
     function logFailure(e: unknown): void {
       console.error("[plan-refresh] couldn't re-read the plan:", e);
@@ -233,7 +248,11 @@ export function usePlanRefresh(
       // the plan this screen knows now, which is the best there is.
       if (upgradeStartedAt() !== null && leftWith() === null) recordLeftWith(planRef.current ?? "free");
       // Once per mark, per instance — and every instance gets its turn.
-      if (shouldStartSchedule(memory)) {
+      // Asked first and always, so the mark is remembered as answered even
+      // when the schedule is the owed one.
+      const marked = shouldStartSchedule(memory);
+      if (marked || owed) {
+        owed = false;
         stopSchedule?.();
         // The options are read when the schedule starts, which is after the
         // effect above has made them current — it is declared first.

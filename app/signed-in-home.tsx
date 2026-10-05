@@ -32,6 +32,7 @@ import { markArrivedFromCheckout, usePlanRefresh } from "@/lib/use-plan-refresh"
 import { CHECKOUT_RETURN_DELAYS, arrivedFromCheckout, checkoutPending, urlWithoutUpgradedParam } from "@/lib/plan-refresh";
 import { CopyEmail } from "@/components/CopyEmail";
 import { forgetCheckoutOrigin, peekCheckoutOrigin } from "@/lib/checkout-origin";
+import { forgetPaidArrival, paidArrivalStands, paidArrivalWaitedOut, recordPaidArrival, recordWaitedOut } from "@/lib/paid-arrival";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { useNewDay } from "@/lib/use-new-day";
 
@@ -219,19 +220,29 @@ export default function SignedInHome({
    * (app/landing-page.tsx loads it with `ssr: false`), and the effect below
    * takes the parameter out of the address, so a later render would not see it.
    */
-  const [fromCheckout] = useState(() => arrivedFromCheckout(window.location.search));
+  const [arrived] = useState(() => arrivedFromCheckout(window.location.search));
+  // And a mount after that one, inside the hour and before any read has said
+  // paid: a reload, or another screen and back. The address no longer says so,
+  // and the record the arrival left does (lib/paid-arrival.ts). `userId` is a
+  // prop, so the initializer already knows whose record to ask for and no
+  // render of this screen comes before the answer.
+  const [fromCheckout] = useState(() => arrived || paidArrivalStands(userId));
   // Declared before `usePlanRefresh` on purpose: effects run in the order they
   // are declared, so the mark is in storage by the time the hook's own mount
   // check looks for one, and it starts the same post-checkout schedule a click
   // on a buy button would have. That is the whole wait; there is no loop here.
+  //
+  // Only the arrival itself writes. A remount finds the mark and the record
+  // where the arrival left them, and a reload starts neither hour again.
   useEffect(() => {
-    if (!fromCheckout) return;
+    if (!arrived) return;
     markArrivedFromCheckout();
+    recordPaidArrival(userId);
     try {
       const once = urlWithoutUpgradedParam(window.location.href);
       if (once) window.history.replaceState(window.history.state, "", once);
     } catch {}
-  }, [fromCheckout]);
+  }, [arrived, userId]);
   // Someone who just paid in the checkout tab comes back to this one.
   //
   // Arriving from checkout, the plan this screen is waiting to leave is Free,
@@ -245,15 +256,25 @@ export default function SignedInHome({
   // than the usual half minute is a student who paid and is still being read
   // as Free, not an abandoned checkout. Every other visit passes nothing and
   // waits exactly as it did.
-  const [waitedOut, setWaitedOut] = useState(false);
-  usePlanRefresh(userId, plan ?? (fromCheckout ? "free" : null), setPlan,
-    fromCheckout ? { delays: CHECKOUT_RETURN_DELAYS, onExhausted: () => setWaitedOut(true) } : undefined);
+  //
+  // A remount inside the hour waits again, from the start. If the wait had
+  // already run out once it says so from its first paint, with the address,
+  // and keeps asking behind that. And the wait starts with or without the
+  // mark: a browser that refuses sessionStorage kept none, started no schedule,
+  // and left "this can take a minute" standing with nothing ever ending it.
+  const [waitedOut, setWaitedOut] = useState(() => !arrived && paidArrivalWaitedOut(userId));
+  usePlanRefresh(userId, plan ?? (fromCheckout ? "free" : null), setPlan, fromCheckout ? {
+    delays: CHECKOUT_RETURN_DELAYS,
+    onExhausted: () => { setWaitedOut(true); recordWaitedOut(userId); },
+    startWithoutMark: true,
+  } : undefined);
   // Paid, by the receipt that sent them here, and not yet by any read. While
   // this stands nothing on the screen sells a plan and no offer is counted:
   // the first thing a buyer saw used to be the Free badge and four live buy
   // buttons, which is a second subscription or a refund waiting to happen.
-  // It ends the moment a read says paid, and a reload ends it too — the
-  // parameter is gone from the address by then, so that is an ordinary visit.
+  // It ends the moment a read says paid. A reload does not end it: the
+  // parameter is gone from the address by then, and the record the arrival
+  // left is what `fromCheckout` was read from.
   const pending = checkoutPending(fromCheckout, plan);
   // The page the buy button was pressed on (lib/checkout-origin.ts), for a
   // way back drawn under the "You're on Pro" line below. Inside Instagram's
@@ -268,6 +289,11 @@ export default function SignedInHome({
   useEffect(() => {
     if (paidFromCheckout && checkoutOrigin) forgetCheckoutOrigin(userId);
   }, [paidFromCheckout, checkoutOrigin, userId]);
+  // The arrival's own record goes on the same read: the next mount is a paid
+  // home like any other, with no line and no wait.
+  useEffect(() => {
+    if (paidFromCheckout) forgetPaidArrival(userId);
+  }, [paidFromCheckout, userId]);
   const [portalUrl, setPortalUrl] = useState<string | null>(null);
   const [username, setUsername] = useState("");
   const [streak, setStreak] = useState<number | null>(0);
@@ -815,8 +841,9 @@ export default function SignedInHome({
           {/* `isPlan`, not `plan`: the ternary below ends in "Max", so a tier
               this build hasn't heard of wore the Max badge. A badge naming the
               wrong plan is worse than no badge — /settings and /profile draw
-              the same line. */}
-          {isPlan(plan) && (
+              the same line. And not while a purchase is pending: it read Free
+              then, beside a line saying the payment had arrived. */}
+          {isPlan(plan) && !pending && (
             <div className="hidden sm:block rounded-full px-3 py-1 text-xs font-medium"
               style={{ background: TINT, border: `1px solid ${TINT_BORDER}`, color: S.primary }}>
               {plan === "free" ? t("common.free") : plan === "pro" ? "Pro" : "Max"}

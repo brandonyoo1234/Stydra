@@ -80,6 +80,15 @@ test("the header's Upgrade and the phone banner stand down", () => {
   assert.equal(HOME.split("{sellsPlan && (").length - 1, 2);
 });
 
+test("the header's plan badge stands down too: it read Free beside the payment line", () => {
+  // A buyer on `/?upgraded=1` holds "free" until the webhook lands, and
+  // `isPlan("free")` is true, so the pill said Free a few pixels from
+  // "Payment received".
+  assert.match(HOME, /\{isPlan\(plan\) && !pending && \(\s*<div className="hidden sm:block rounded-full/);
+  // One badge, and it is the gated one.
+  assert.equal(HOME.split('plan === "free" ? t("common.free")').length - 1, 1);
+});
+
 test("the nudge stands down", () => {
   assert.match(HOME, /\{plan && !pending && packsCount !== null && \(\s*<UpgradeNudge /);
   assert.equal(HOME.split("<UpgradeNudge").length - 1, 1);
@@ -139,7 +148,7 @@ test("every language has both lines, and neither names a plan", () => {
 test("home asks for the long wait on the arrival, and nothing on any other visit", () => {
   assert.match(
     HOME,
-    /usePlanRefresh\(userId, plan \?\? \(fromCheckout \? "free" : null\), setPlan,\s*fromCheckout \? \{ delays: CHECKOUT_RETURN_DELAYS, onExhausted: \(\) => setWaitedOut\(true\) \} : undefined\);/,
+    /usePlanRefresh\(userId, plan \?\? \(fromCheckout \? "free" : null\), setPlan, fromCheckout \? \{\s*delays: CHECKOUT_RETURN_DELAYS,\s*onExhausted: \(\) => \{ setWaitedOut\(true\); recordWaitedOut\(userId\); \},\s*startWithoutMark: true,\s*\} : undefined\);/,
   );
   assert.ok(CHECKOUT_RETURN_DELAYS.length > RETRY_DELAYS.length);
 });
@@ -173,7 +182,7 @@ test("no other screen changed its wait", () => {
     const src = withoutComments(readFileSync(file, "utf8"));
     if (!src.includes("usePlanRefresh(")) continue;
     callers++;
-    const long = src.includes("CHECKOUT_RETURN_DELAYS") || src.includes("onExhausted");
+    const long = src.includes("CHECKOUT_RETURN_DELAYS") || src.includes("onExhausted") || src.includes("startWithoutMark");
     assert.equal(long, file.endsWith("app/signed-in-home.tsx"), `${file} asks for a different wait`);
   }
   assert.ok(callers >= 10, `only ${callers} screens found`);

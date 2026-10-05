@@ -113,7 +113,11 @@ test("home writes the mark before the hook's mount check, and waits with no loop
   assert.ok(effect > 0, "home no longer writes the mark on arrival");
   assert.ok(hook > effect, "the mark is written after usePlanRefresh has already looked for one");
   const body = HOME.slice(HOME.lastIndexOf("useEffect(", effect), hook);
-  assert.match(body, /if \(!fromCheckout\) return;/, "the mark is written on every visit, not only an arrival");
+  // `arrived` is the address saying so. A remount that only the arrival's
+  // record vouches for (lib/paid-arrival.ts) writes nothing: the mark's hour
+  // and the record's are both counted from the receipt, not from a reload.
+  assert.match(body, /if \(!arrived\) return;/, "the mark is written on every visit, not only an arrival");
+  assert.match(HOME, /const \[arrived\] = useState\(\(\) => arrivedFromCheckout\(window\.location\.search\)\);/);
   assert.match(body, /window\.history\.replaceState\(window\.history\.state, "", once\)/);
   assert.match(body, /urlWithoutUpgradedParam\(window\.location\.href\)/);
   // The wait is the hook's. A timer here would be a second schedule over the
