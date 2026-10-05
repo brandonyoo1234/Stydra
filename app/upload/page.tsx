@@ -14,7 +14,7 @@ import {
   type SavedPackRow, type UnsavedPack,
 } from "@/lib/unsaved-pack";
 import {
-  clearLastSavedPack, lastSavedAfterLookup, lastSavedAtFirstPaint, lastSavedForAccount, lastSavedRowOnArrival,
+  clearLastSavedPack, lastSavedAfterLookup, lastSavedAfterRun, lastSavedAtFirstPaint, lastSavedForAccount, lastSavedRowOnArrival,
   readLastSavedPack, writeLastSavedPack,
   type LastSavedPack,
 } from "@/lib/last-saved-pack";
@@ -1754,9 +1754,11 @@ function UploadForm() {
     const abandoned = () => run !== runSeq.current;
     cardsAsked.current = false;
     movedByHand.current = false;
-    // The row about the last pack saved here goes: this run is the pack this
-    // screen is about from now on, and its own save writes the marker again.
-    clearLastSavedPack(uid);
+    // The row about the last pack saved here comes down while this run is the
+    // pack the screen is about. Only the row: the marker stays in the tab, a
+    // save below writes over it, and a run that ends with no pack puts the row
+    // back (the `finally`). Removing the marker here left a refused or failed
+    // run on an empty form with nothing naming the pack that IS saved.
     setLastSaved(null);
     // Whatever unsaved pack this run replaces is gone from the device too: the
     // button that started it over an unsaved pack asked first. Ahead of the
@@ -2028,6 +2030,17 @@ function UploadForm() {
       setGenFailed(true);
     } finally {
       setStreaming(false);
+      // Every way out of the run, the refusals that return from inside the
+      // `try` included: the last-saved row back over the form when the run
+      // brought nothing, and not beside a pack it did bring. Not for a run the
+      // screen walked away from, whose form is no longer this one.
+      if (!abandoned()) {
+        setLastSaved(lastSavedAfterRun({
+          marker: readLastSavedPack(uid),
+          arrived: acc.steps.length > 0 || acc.concepts.length > 0 || acc.cards.length > 0,
+          unsavedHeld: unsaved.current !== null,
+        }));
+      }
     }
   }
 

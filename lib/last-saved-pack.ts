@@ -91,7 +91,10 @@ export function writeLastSavedPack(
   }
 }
 
-/** Forget it: a new pack is being made, the row was dismissed, or the pack is gone. */
+/**
+ * Forget it: the row was dismissed, or the pack is gone. Not when a new pack
+ * is started — a run that fails has replaced nothing (`lastSavedAfterRun`).
+ */
 export function clearLastSavedPack(uid: string | null | undefined, opts?: LastSavedOptions): void {
   const key = scopedKey(LAST_SAVED_PACK_KEY, uid);
   if (!key) return;
@@ -144,6 +147,36 @@ export function lastSavedRowOnArrival(state: {
 }): LastSavedPack | null {
   if (state.unsavedHeld || state.onScreen || state.streaming) return null;
   return state.marker;
+}
+
+/**
+ * The row once a generation started on this screen has ended.
+ *
+ * Starting a run used to remove the marker, on the reasoning that the run's
+ * own save writes it again. Only a run that saves does. A rate limit, a spent
+ * quota, an overloaded provider or a connection that dropped before the first
+ * card each left the empty form back on screen under an error, with no row and
+ * no marker — the state the note at the top calls "it is gone", arrived at by
+ * pressing Generate, and a reload could not bring it back.
+ *
+ * So the marker stays through the run and only the row is taken down while it
+ * streams. When the run ends this is asked, of the device again: a run that
+ * saved has written its own marker and has its pack on screen, so there is no
+ * row; a run that left part of a pack, or a whole one that would not save, is
+ * holding that pack unsaved and the row stays down beside it, for the reason
+ * arrival gives; and a run that brought nothing puts the row back over the
+ * form it came down from. In every one of them the marker is still in the tab
+ * for the next reload to read.
+ */
+export function lastSavedAfterRun(state: {
+  marker: LastSavedPack | null;
+  /** Whether anything of the run's pack is on screen: saved, partial or unsaved. */
+  arrived: boolean;
+  unsavedHeld: boolean;
+}): LastSavedPack | null {
+  return lastSavedRowOnArrival({
+    marker: state.marker, unsavedHeld: state.unsavedHeld, onScreen: state.arrived, streaming: false,
+  });
 }
 
 /**

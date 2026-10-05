@@ -16,7 +16,8 @@
  * unsaved; and a pack deleted or renamed on its own page is not misdescribed.
  *
  * And the page is held to it by source, because this suite has no DOM: every
- * place a save lands writes the marker, a new run clears it, the row sits in
+ * place a save lands writes the marker, a new run takes the row down and a run
+ * that brings no pack puts it back with the marker untouched, the row sits in
  * the empty-form view with a working Start studying link, and its dismiss
  * removes the marker as well as the row.
  *
@@ -33,7 +34,7 @@ import { join } from "node:path";
 
 import {
   writeLastSavedPack, readLastSavedPack, clearLastSavedPack, lastSavedRowOnArrival, lastSavedAfterLookup,
-  localSessionUid, lastSavedAtFirstPaint, lastSavedForAccount,
+  localSessionUid, lastSavedAtFirstPaint, lastSavedForAccount, lastSavedAfterRun,
   LAST_SAVED_PACK_KEY, LAST_SAVED_PACK_MAX_AGE_MS, type LastSavedPack,
 } from "../lib/last-saved-pack";
 import { scopedKey } from "../lib/user-scope";
@@ -241,6 +242,42 @@ test("the row is for an empty form: never beside a pack on screen, arriving, or 
   assert.equal(lastSavedRowOnArrival({ ...empty, marker: null }), null);
 });
 
+test("a run that brought nothing puts the row back; a run that brought a pack does not", () => {
+  // Refused (429, a spent quota), an overloaded provider, a stream that dropped
+  // before its first card: the form is back, and so is the row.
+  assert.equal(lastSavedAfterRun({ marker: MARKER, arrived: false, unsavedHeld: false }), MARKER);
+  // Part of a pack on screen, held unsaved, or a whole one whose save failed.
+  assert.equal(lastSavedAfterRun({ marker: MARKER, arrived: true, unsavedHeld: true }), null);
+  assert.equal(lastSavedAfterRun({ marker: MARKER, arrived: false, unsavedHeld: true }), null);
+  // A saved run: its pack is on screen and the marker is its own by now.
+  assert.equal(lastSavedAfterRun({ marker: { ...MARKER, packId: 413 }, arrived: true, unsavedHeld: false }), null);
+  // Nothing was saved here before the run either.
+  assert.equal(lastSavedAfterRun({ marker: null, arrived: false, unsavedHeld: false }), null);
+});
+
+test("a failed run leaves the marker where a reload finds it; a saved run names the new pack", () => {
+  // The run as the screen makes it: nothing is removed at the start, the row is
+  // decided from the tab again at the end, and only a save writes.
+  const storage = memoryStorage();
+  writeLastSavedPack(ALICE, 412, "Enzymes, week 3", { storage, now: NOW });
+  const afterRun = (arrived: boolean, unsavedHeld: boolean, now: number) =>
+    lastSavedAfterRun({ marker: readLastSavedPack(ALICE, { storage, now }), arrived, unsavedHeld });
+
+  // A 429 a minute later.
+  assert.equal(afterRun(false, false, NOW + 60_000)?.packId, 412);
+  // A stream cut midway: no row beside the half pack, and the marker still there
+  // for the reload after it is saved or thrown away.
+  assert.equal(afterRun(true, true, NOW + 120_000), null);
+  assert.equal(readLastSavedPack(ALICE, { storage, now: NOW + 120_000 })?.packId, 412);
+  // Then one that saves.
+  writeLastSavedPack(ALICE, 413, "Enzymes, week 4", { storage, now: NOW + 180_000 });
+  assert.equal(afterRun(true, false, NOW + 180_000), null);
+  assert.deepEqual(readLastSavedPack(ALICE, { storage, now: NOW + 181_000 }),
+    { uid: ALICE, packId: 413, title: "Enzymes, week 4", at: NOW + 180_000 });
+  // Half an hour is still half an hour: a failed run does not renew it.
+  assert.equal(afterRun(false, false, NOW + 180_000 + LAST_SAVED_PACK_MAX_AGE_MS + 1), null);
+});
+
 test("a pack deleted on its own page is not called saved; a failed read changes nothing", () => {
   assert.equal(lastSavedAfterLookup(MARKER, null), null);
   assert.equal(lastSavedAfterLookup(MARKER, undefined), MARKER);
@@ -355,15 +392,38 @@ test("every place a save lands writes the marker", () => {
 });
 
 test("the first save writes it only for a run the screen is still on", () => {
-  // An abandoned run's pack is not this screen's any more; a newer run cleared
-  // the marker when it started and must not have it put back by the older one.
+  // An abandoned run's pack is not this screen's any more: the marker is the
+  // newer run's to write, or stays the pack that was saved before both.
   const at = flat.indexOf("writeLastSavedPack(uid, savedData.id, pack.title)");
   const guard = flat.lastIndexOf("if (!abandoned()) {", at);
   assert.ok(guard > 0 && at - guard < 120, "the write sits directly inside `if (!abandoned())`");
 });
 
-test("a new run clears the marker and the row before it starts streaming", () => {
-  assert.match(flat, /const abandoned = \(\) => run !== runSeq\.current;.{0,120} clearLastSavedPack\(uid\); setLastSaved\(null\); .{0,200}setStreaming\(true\);/);
+test("a new run takes the row down before it streams, and leaves the marker in the tab", () => {
+  const start = flat.match(/const abandoned = \(\) => run !== runSeq\.current;(.{0,400}?)setStreaming\(true\);/);
+  assert.ok(start, "the run's start, from its `abandoned` to the streaming flag");
+  assert.match(start[1], / setLastSaved\(null\); /);
+  // Removing it here is what left a refused or failed run with no row and
+  // nothing for a reload to read.
+  assert.doesNotMatch(start[1], /clearLastSavedPack/);
+  // The two that remain: the library says the pack is gone, and the dismiss.
+  assert.equal(page.match(/clearLastSavedPack\(/g)?.length, 2);
+  assert.match(flat, /if \(now === null && readLastSavedPack\(uid\)\?\.packId === justSaved\.packId\) clearLastSavedPack\(uid\);/);
+  assert.match(flat, /onClick=\{\(\) => \{ clearLastSavedPack\(lastSaved\.uid\); setLastSaved\(null\); \}\}/);
+});
+
+test("every way out of a run decides the row again: the refusals, the catch and a save alike", () => {
+  // In the `finally`, so the quota refusal that returns from inside the `try`
+  // is covered along with every throw; from the tab's marker as it is now, so
+  // a save made by this run is the one read; and never for a run the screen
+  // has walked away from.
+  assert.match(flat, /\} finally \{ setStreaming\(false\); if \(!abandoned\(\)\) \{ setLastSaved\(lastSavedAfterRun\(\{ marker: readLastSavedPack\(uid\), arrived: acc\.steps\.length > 0 \|\| acc\.concepts\.length > 0 \|\| acc\.cards\.length > 0, unsavedHeld: unsaved\.current !== null, \}\)\); \} \} \}/);
+  // The refusal is a `return` inside that `try`, not a path of its own.
+  const refusal = flat.indexOf('if (!r.ok && r.code === "quota_packs_free") { setError(message, "free"); setStreaming(false); return; }');
+  const finallyAt = flat.indexOf("} finally { setStreaming(false); if (!abandoned())");
+  const startAt = flat.indexOf("const abandoned = () => run !== runSeq.current;");
+  assert.ok(startAt > 0 && refusal > startAt && finallyAt > refusal, "run start, then the refusal, then the finally");
+  assert.equal(page.match(/lastSavedAfterRun\(/g)?.length, 1);
 });
 
 test("arrival reads the marker for this account and offers it only over an empty form", () => {
@@ -371,9 +431,10 @@ test("arrival reads the marker for this account and offers it only over an empty
   // Set whether or not there is one: a row the first render drew that this
   // arrival does not offer comes down.
   assert.match(flat, /\}\); setLastSaved\(justSaved\); if \(justSaved !== null\) \{ void supabase\.from\("packs"\)/);
-  // Nothing else puts a row on screen: not a save, not New pack. The five are
-  // the account check, this, the library's answer, a new run and the dismiss.
-  assert.equal(page.match(/setLastSaved\(/g)?.length, 5);
+  // Nothing else puts a row on screen: not a save, not New pack. The six are
+  // the account check, this, the library's answer, a new run's start, its end
+  // and the dismiss.
+  assert.equal(page.match(/setLastSaved\(/g)?.length, 6);
 });
 
 test("the row is in the first render, not inserted above a form already painted", () => {
