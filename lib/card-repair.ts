@@ -251,43 +251,145 @@ export function oneAsk(question: string): string {
 // META
 
 /**
- * What a card says when it talks about itself, the pack, or the notes it was
- * made from instead of the subject. A match in the question or in the answer
- * is enough, so every pattern here is a whole statement about the pack, never
- * a noun on its own: a student's notes are allowed to be about a network
- * card, a credit card, a card game, a battery pack, or a feature that is out
- * of scope, and a card dropped here is gone without a word to them. "This
- * card" counts only with something said about it that no real card has said
- * of it ("is out of scope", "should not appear"); "out of scope" only of the
- * notes or the pack; "should not appear" only "in a valid pack", the one
- * wording a model has been seen to use, because a precipitate, a symptom and
- * an error message also should not appear, and a swollen cell should not be
- * in, be included in, or appear in this pack, the pack or your study pack.
- * Missing a META card leaves one odd card on the screen; a false match
- * deletes a real one.
+ * What a card says when it talks about itself or the pack instead of the
+ * subject. A match in the question or in the answer is enough, so every
+ * pattern here is a whole statement about the card, never a noun on its own:
+ * a student's notes are allowed to be about a network card, a credit card, a
+ * card game, a battery pack, or a feature that is out of scope, and a card
+ * dropped here is gone without a word to them. "This card" counts only with
+ * something said about it that no real card has said of it ("is out of
+ * scope", "should not appear"); "should not appear" only "in a valid pack",
+ * the one wording a model has been seen to use, because a precipitate, a
+ * symptom and an error message also should not appear, and a swollen cell
+ * should not be in, be included in, or appear in this pack, the pack or your
+ * study pack. Missing a META card leaves one odd card on the screen; a false
+ * match deletes a real one.
  */
 const META: RegExp[] = [
   /\bshould(?: not|n['’]t) appear in a valid pack\b/i,
-  /\bout[- ]of[- ]scope (?:of|for) (?:the|these|this|your) (?:notes?|pack|deck|material|source)\b/i,
-  /\b(?:outside|beyond) (?:of )?the scope of (?:this|the|these|your) (?:pack|notes?|cards?|deck|material|source)\b/i,
-  /\bnot (?:covered|mentioned|included|discussed) (?:in|by) (?:the|these|your) (?:notes|source|material|pack)\b/i,
-  /\b(?:the|these|your) notes (?:do not|don['’]t|did not|didn['’]t) (?:cover|mention|include|discuss|say)\b/i,
   /\bthis (?:flash)?card (?:is|was) (?:out[- ]of[- ]scope|a placeholder|not applicable|intentionally)\b/i,
   /\bthis (?:flash)?card (?:should(?: not|n['’]t) (?:appear|be (?:here|included))|cannot be answered|can['’]t be answered)\b/i,
-  // es / pt / de
-  /\bfuera del alcance de (?:las|estas|tus) notas\b/i,
-  /\bfora do escopo (?:das|destas|dessas) (?:suas )?(?:notas|anotações)\b|\bfora do escopo (?:do|deste) (?:pacote|material)\b/i,
-  /\bdiese Lernkarte\b/i,
-  // ko / ja / zh
-  /(?:노트|자료|필기)(?:에서|에는|에)\s*(?:다루지|나오지|언급되지|포함되지|없)/,
-  /(?:노트|자료|팩|카드|학습)\s*범위를\s*벗어/,
-  /(?:ノート|資料)(?:に|では)は?(?:含まれ|扱われ|触れられ|記載され)(?:てい)?ない/,
-  /(?:笔记|资料)(?:中|里)(?:没有|未)(?:涉及|提到|包含)/,
-  /超出(?:笔记|资料|本卡组)的?范围/,
+  // de: "diese Lernkarte" alone is what a Leitner box moves; it counts only with the refusal beside it.
+  /\bdiese (?:Lern|Kartei)karte (?:sollte nicht (?:erscheinen|vorkommen|enthalten sein)|ist (?:ein Platzhalter|nicht relevant)|kann nicht beantwortet werden)\b/i,
 ];
+
+/**
+ * The German card about the card: the question names "diese Lernkarte" and
+ * the answer is the refusal and nothing else. Either half alone is a real
+ * card — a Leitner card moves "diese Lernkarte" a box along, and a
+ * precipitate "sollte nicht erscheinen".
+ */
+const DE_THIS_CARD = /\bdiese (?:Lern|Kartei)karte\b/i;
+const DE_REFUSAL =
+  /^[^\p{L}\p{N}]*(?:nichts[^\p{L}\p{N}]+)?sie sollte nicht (?:erscheinen|vorkommen|enthalten sein)[^\p{L}\p{N}]*$/iu;
+
+/**
+ * "Not covered in the notes", "out of scope for these notes", "자료에 없는":
+ * the words a META card uses of the pack are the words a real card uses of
+ * its subject. Notes are musical, promissory, bank and the notes to the
+ * accounts; a source has limitations and a material has voids; 자료, 資料
+ * and 资料 are the ordinary exam words for data and documents. So this
+ * family is read far more narrowly than the list above:
+ *
+ * - never in the question. "What does an auditor do if a liability is not
+ *   mentioned in the notes?" and "資料に含まれない費目はどれか" are asks about
+ *   a subject, whatever follows them;
+ * - in the answer only when the statement opens it and the answer is short
+ *   (`META_ANSWER_MAX`): a long answer that goes on to say something is a
+ *   card with content, however it began;
+ * - only with nothing, or a word that stands for the card's own topic ("it",
+ *   "this topic"), where a subject would be. "Not covered in the notes." and
+ *   "It is not covered in the notes." are the pack talking; "Grain quotas are
+ *   not mentioned in the source." and "The notes do not include any sharps
+ *   or flats." are a historian and a music teacher;
+ * - where `unlessAsked` is set, not when the question itself names the noun:
+ *   a question about a source, the notes or 자료 has made it the subject;
+ * - "outside the scope of" only this, these or your pack, notes, cards or
+ *   deck, and nowhere "the notes payable", "the notes receivable" or "the
+ *   notes to the…";
+ * - in Korean, Japanese and Chinese the statement is the whole answer, so
+ *   "자료에 없는 정보를 근거로 판단하는 오류" is a definition and stays.
+ *
+ * That leaves "The Marne is not covered in the notes." on the screen. One
+ * odd card is the cheaper mistake.
+ */
+const META_ANSWER_MAX = 120;
+
+type AnswerRule = { says: RegExp; unlessAsked?: RegExp };
+
+/** Nothing, or a stand-in for the card's own topic, then "is" — where a real card names its subject. */
+const EN_IT =
+  "(?:(?:it|this|that|this (?:topic|question|term|concept|point|detail|information|content)|the answer)(?:\\s+(?:is|was)|['’]s)\\s+)?";
+/** "the notes payable account" and "the notes to the accounts" are bookkeeping. */
+const EN_NOT_LEDGER = "\\b(?!\\s+(?:payable|receivable|to the)\\b)";
+/** What "the notes do not cover …" is said of: the topic by a stand-in, or nothing at all. */
+const EN_THIS =
+  "(?:\\s+(?:it|this|that|anything|the answer|any of this|this (?:topic|question|term|concept|point|detail|information|content)))?\\s*(?:[.,;:!—–-]|$)";
+const EN_NOTES_ASKED = /\b(?:notes?|sources?|materials?|pack|deck)\b/i;
 
 /** `core` as the whole of a field, give or take punctuation and space — a digit is content. */
 const whole = (core: string): RegExp => new RegExp(`^[^\\p{L}\\p{N}]*(?:${core})[^\\p{L}\\p{N}]*$`, "iu");
+
+/** `core` at the start of the answer, give or take punctuation and space. */
+const opens = (core: string): RegExp => new RegExp(`^[^\\p{L}\\p{N}]*${core}`, "iu");
+
+const META_ANSWER: AnswerRule[] = [
+  { says: opens(`${EN_IT}out[- ]of[- ]scope (?:of|for) (?:the|these|this|your) (?:notes|pack|deck|cards)${EN_NOT_LEDGER}`) },
+  { says: opens(`${EN_IT}(?:outside|beyond) (?:of )?the scope of (?:this|these|your) (?:pack|notes|cards|deck)${EN_NOT_LEDGER}`) },
+  {
+    says: opens(
+      `${EN_IT}not (?:covered|mentioned|included|discussed) (?:in|by) (?:the|these|your) (?:notes|pack|deck|source material)${EN_NOT_LEDGER}`,
+    ),
+    unlessAsked: EN_NOTES_ASKED,
+  },
+  {
+    says: opens(`(?:the|these|your) notes (?:do not|don['’]t|did not|didn['’]t) (?:cover|mention|include|discuss|say)${EN_THIS}`),
+    unlessAsked: EN_NOTES_ASKED,
+  },
+  // es / pt
+  { says: opens("(?:(?:esto|eso|este tema)\\s+)?(?:(?:está|queda|es)\\s+)?fuera del alcance de (?:las|estas|tus) notas(?![\\p{L}\\p{N}])") },
+  {
+    says: opens(
+      "(?:(?:isto|isso|este (?:tema|tópico|assunto))\\s+)?(?:(?:está|fica|é)\\s+)?fora do escopo (?:(?:das|destas|dessas) (?:suas )?(?:notas|anotações)|(?:do|deste) pacote)(?![\\p{L}\\p{N}])",
+    ),
+  },
+  // ko / ja / zh
+  {
+    says: whole(
+      "(?:이\\s*(?:내용|주제|개념)[은는]\\s*)?(?:노트|자료|필기)(?:에서|에는|에)\\s*(?:(?:다루지|나오지|언급되지|포함되지)\\s*않(?:는다|습니다|았다|았습니다|음|는|은)?|없(?:다|습니다|음|는))(?:\\s*(?:내용|주제|부분)(?:이다|입니다|임)?)?",
+    ),
+    unlessAsked: /노트|자료|필기/,
+  },
+  {
+    says: whole(
+      "(?:이\\s*(?:내용|주제|개념)[은는]\\s*)?(?:노트|자료|팩|카드|학습)\\s*범위를\\s*벗어(?:난다|납니다|났다|남|난|나는)(?:\\s*(?:내용|주제|부분)(?:이다|입니다|임)?)?",
+    ),
+    unlessAsked: /노트|자료|팩|카드|학습|범위/,
+  },
+  {
+    says: whole(
+      "(?:(?:これ|それ|この(?:内容|トピック|項目))は、?)?(?:ノート|資料)(?:に|では)は?(?:含まれ|扱われ|触れられ|記載され)(?:てい)?(?:ない|ません)(?:内容(?:です|である|だ)?)?",
+    ),
+    unlessAsked: /ノート|資料/,
+  },
+  {
+    says: whole(
+      "(?:(?:这|此|该)个?(?:内容|主题|知识点|问题)?在?)?(?:笔记|资料)(?:中|里)(?:没有|未)(?:涉及|提到|提及|包含)(?:(?:这|此|该)个?(?:内容|主题|知识点|问题|一点)?)?",
+    ),
+    unlessAsked: /笔记|资料/,
+  },
+  {
+    says: whole("(?:(?:这|此|该)个?(?:内容|主题|知识点|问题)?)?超出了?(?:笔记|资料|本卡组)的?范围"),
+    unlessAsked: /笔记|资料|卡组|范围/,
+  },
+];
+
+/** The answer is the pack saying it has nothing on this, and the question was not about the notes. */
+function answersAboutThePack(card: Flashcard): boolean {
+  const answer = card.answer.trim();
+  if (answer.length > META_ANSWER_MAX) return false;
+  return META_ANSWER.some(({ says, unlessAsked }) => says.test(answer) && !unlessAsked?.test(card.question));
+}
 
 /**
  * The other shape a META card takes: a question that asks about the card and
@@ -327,6 +429,8 @@ const EMPTY_ANSWER: RegExp[] = [
 /** A card about the card, the pack or the notes rather than the subject. */
 export function isMetaCard(card: Flashcard): boolean {
   if (META.some((r) => r.test(card.question) || r.test(card.answer))) return true;
+  if (answersAboutThePack(card)) return true;
+  if (DE_THIS_CARD.test(card.question) && DE_REFUSAL.test(card.answer)) return true;
   return SELF_QUESTION.some((r) => r.test(card.question)) && EMPTY_ANSWER.some((r) => r.test(card.answer));
 }
 

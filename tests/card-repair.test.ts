@@ -272,6 +272,121 @@ test("a pack of real cards about cards, scope and packs comes back whole", () =>
   assert.equal(repairCards(cards).length, cards.length);
 });
 
+/**
+ * Real exam cards that use the words a META card uses of the pack — "not
+ * mentioned in the notes", "the notes do not include", "outside the scope
+ * of", 자료에 없는, 資料に含まれない, 资料中没有提到 — about their subject.
+ * The first fifteen are the auditor's probe: all fifteen were deleted while
+ * the filter read those words anywhere in a question or an answer. The rest
+ * hold each narrowing from the side the fifteen leave open.
+ */
+const NOTES_ARE_THE_SUBJECT: [string, string, string][] = [
+  ["music, the notes do not include", "Why is C major the easiest key to read?", "The notes do not include any sharps or flats."],
+  ["history, not mentioned in the source", "What is a limitation of Source B on the 1932 famine?", "Grain requisition quotas are not mentioned in the source."],
+  ["audit, the notes did not mention", "Which disclosure was missing from the 2008 Lehman 10-Q?", "The notes did not mention Repo 105 transactions."],
+  ["banknotes, the notes did not include", "Why were the 1923 Reichsbank notes redenominated?", "The notes did not include enough zeros to keep up with prices."],
+  ["materials, not included in the material", "Which cost is excluded from a composite's fibre volume fraction?", "Voids are not included in the material."],
+  ["audit, not mentioned in the notes, question", "What does an auditor do if a contingent liability is not mentioned in the notes?", "Qualify the opinion."],
+  ["promissory notes, the notes do not say", "Promissory notes: when is interest not payable?", "When the notes do not say a rate, none is implied before maturity."],
+  ["music, these notes do not include", "In a pentatonic scale, which degrees are missing?", "These notes do not include the 4th and 7th."],
+  ["ko 자료에 없는, question", "주어진 자료에 없는 정보를 근거로 판단하는 오류는?", "성급한 일반화"],
+  ["ko 자료에 포함되지 않은, question", "표본 자료에 포함되지 않은 값을 추정하는 방법은?", "외삽법"],
+  ["ja 資料に含まれない, question", "資料に含まれない費目はどれか", "減価償却費"],
+  ["zh 资料中没有提到, question", "史料解读：资料中没有提到的改革措施是什么？", "均田制"],
+  ["de diese Lernkarte, Leitner", "Was ist der Leitner-Kasten?", "Ein System, bei dem diese Lernkarte nach jeder richtigen Antwort ein Fach weiterwandert."],
+  ["logic, outside the scope of the material claim", "What makes an ad hominem argument fallacious?", "The attack is outside the scope of the material claim."],
+  ["accounting, beyond the scope of the notes payable", "Which liability is beyond the scope of the notes payable account?", "Accrued wages"],
+  // The statement opens the answer, but a subject sits where "it" would.
+  ["subject opens the answer", "What is missing from the chord chart?", "Passing tones are not included in the notes."],
+  ["the notes do not mention + a subject", "What did the examiner criticise in the 2019 accounts?", "The notes do not mention the going-concern doubt."],
+  ["the notes do not include this + a noun", "Why can a natural trumpet not play a written F?", "The notes do not include this pitch: it falls between two harmonics."],
+  // The question has made the notes its subject.
+  ["question names the notes", "Why is the Repo 105 liability missing from the notes?", "It is not included in the notes because Lehman booked it as a sale."],
+  ["question names the source", "Why can Source C not date the fire?", "It is not mentioned in the source material."],
+  ["question names the notes, they do not say", "What do the notes to the accounts say about the lease?", "The notes do not say."],
+  // A long answer went on to say something.
+  ["long answer", "What stopped the German advance in 1914?", "Not covered in the notes above, but in short: the Marne, where the French and British counter-attacked in September and ended the hope of a quick win."],
+  // Bookkeeping.
+  ["notes payable, answer", "Where does accrued bond interest sit before it is capitalised?", "It is not included in the notes payable balance."],
+  ["notes to the accounts, answer", "Where is an operating lease commitment shown?", "Not covered in the notes to the cash-flow statement; it is in the lease note."],
+  ["out of scope for the notes payable", "Does the covenant test count trade creditors?", "Out of scope for the notes payable covenant."],
+  // The scope of a thing that is not this pack.
+  ["beyond the scope of the notes", "Why can a reader not judge going concern from the footnotes alone?", "It is beyond the scope of the notes."],
+  ["outside the scope of the source", "Why does Source A say nothing of the peasantry?", "It is outside the scope of the source."],
+  ["scope, in the question", "Which topics fall outside the scope of these notes on Basel III?", "Operational risk and liquidity."],
+  ["scope, after a subject", "What is scope creep?", "Work that is out of scope for the deck of approved change requests."],
+  ["scope, opening a question", "Outside the scope of this deck, which cards does a tarot reader set aside?", "The minor arcana."],
+  // A source and a material are subjects even behind "it".
+  ["it is not mentioned in the source", "Why can historians not date the fire of 1666 to the hour?", "It is not mentioned in the source."],
+  ["it is not included in the material", "Why is porosity left out of a fibre volume fraction?", "It is not included in the material."],
+  ["pt fora do escopo do material, opening the answer", "Por que a fluência não aparece no ensaio de tração?", "Está fora do escopo do material ensaiado."],
+  ["de sie sollte nicht erscheinen, a real answer", "Was gilt für eine Fehlermeldung nach dem Fix?", "Sie sollte nicht erscheinen."],
+  // es / pt / de
+  ["es fuera del alcance, question", "¿Qué queda fuera del alcance de las notas de crédito?", "Las devoluciones en efectivo."],
+  ["es fuera del alcance, after a subject", "¿Qué límite tiene un pagaré?", "El aval queda fuera del alcance de las notas."],
+  ["pt fora do escopo do material", "O que limita um ensaio de tração?", "A fadiga está fora do escopo do material ensaiado."],
+  ["pt fora do escopo das notas, question", "O que está fora do escopo das notas explicativas?", "As projeções de resultados."],
+  ["de diese Lernkarte, question", "Wohin wandert diese Lernkarte nach einer falschen Antwort?", "Zurück ins erste Fach."],
+  ["de diese Lernkarte, a real nothing", "Was kostet diese Lernkarte im Leitner-Kasten?", "Nichts."],
+  // ko / ja / zh, in the answer
+  ["ko 자료에 없는, answer", "성급한 일반화의 오류란 무엇인가?", "자료에 없는 정보를 근거로 판단하는 오류"],
+  ["ko 자료에 포함되지 않은, answer", "외삽법이란 무엇인가?", "자료에 포함되지 않은 값을 추정하는 방법"],
+  ["ko 자료를 묻는 문제", "이 자료에서 2020년 수치를 읽을 수 없는 이유는?", "자료에 없다."],
+  ["ko 자료 범위를 벗어난, question", "자료 범위를 벗어난 값을 예측하는 것을 무엇이라 하는가?", "외삽"],
+  ["ko 자료 범위를 벗어난, answer", "외삽이란 무엇인가?", "자료 범위를 벗어난 구간의 값을 추정하는 것"],
+  ["ko 학습 범위를 벗어난", "분포 밖 입력이란 무엇인가?", "학습 범위를 벗어난 입력"],
+  ["ja 資料に含まれていない, answer", "簿外資産とは何か？", "資料に含まれていない資産"],
+  ["ja 資料を問う", "この資料から1930年の人口が読み取れないのはなぜか？", "資料には記載されていない。"],
+  ["zh 资料中没有提到, answer", "这道史料题问的是什么？", "资料中没有提到的改革措施"],
+  ["zh 超出资料范围, answer", "什么是外推？", "超出资料范围的推断"],
+  ["zh 超出资料的范围, question", "超出资料的范围作出的推断叫什么？", "外推"],
+];
+
+for (const [name, question, answer] of NOTES_ARE_THE_SUBJECT) {
+  test(`a real card about notes, a source or 자료 is kept: ${name}`, () => {
+    const card = { question, answer };
+    assert.equal(isMetaCard(card), false);
+    assert.equal(repairCard(card), card);
+  });
+}
+
+test("the auditor's fifteen exam cards come back as fifteen", () => {
+  const cards = NOTES_ARE_THE_SUBJECT.slice(0, 15).map(([, question, answer]) => ({ question, answer }));
+  assert.equal(repairCards(cards).length, 15);
+});
+
+test("an answer that is the pack saying it has nothing on this is still dropped", () => {
+  const meta: [string, string][] = [
+    ["Why is the Marne missing?", "Not covered in the notes."],
+    ["What was the Zimmermann telegram?", "This topic is not covered in the notes."],
+    ["What was the Zimmermann telegram?", "It's not mentioned in your notes."],
+    ["Who led the Arab Revolt?", "That is not discussed in the source material."],
+    ["Who led the Arab Revolt?", "The notes do not cover this topic."],
+    ["Who led the Arab Revolt?", "The notes don’t mention this."],
+    ["Who led the Arab Revolt?", "Your notes do not say."],
+    ["When did Italy join?", "It is beyond the scope of these notes."],
+    ["When did Italy join?", "Outside the scope of this pack."],
+    ["When did Italy join?", "Out-of-scope for this deck."],
+    ["¿Cuándo entró Italia?", "Eso está fuera del alcance de las notas."],
+    ["Quando entrou a Itália?", "Fora do escopo deste pacote."],
+    ["Quando entrou a Itália?", "Isso está fora do escopo das suas anotações."],
+    ["Wann trat Italien ein?", "Diese Lernkarte sollte nicht erscheinen."],
+    ["Was deckt diese Lernkarte ab?", "Sie sollte nicht erscheinen."],
+    ["이탈리아는 언제 참전했는가?", "노트에 없는 내용입니다."],
+    ["이탈리아는 언제 참전했는가?", "자료에 없음."],
+    ["이탈리아는 언제 참전했는가?", "이 내용은 필기에서 언급되지 않았다."],
+    ["이탈리아는 언제 참전했는가?", "노트 범위를 벗어난 내용이다."],
+    ["イタリアはいつ参戦したか？", "資料には記載されていません。"],
+    ["イタリアはいつ参戦したか？", "この内容はノートでは扱われていない。"],
+    ["意大利何时参战？", "资料中未提及。"],
+    ["意大利何时参战？", "该内容超出笔记的范围。"],
+  ];
+  for (const [question, answer] of meta) {
+    assert.equal(isMetaCard({ question, answer }), true, `${question} / ${answer}`);
+    assert.equal(repairCard({ question, answer }), null, `${question} / ${answer}`);
+  }
+});
+
 test("a card that says of itself that it does not belong is still dropped", () => {
   const meta: [string, string][] = [
     ["What does 'desirable difficulty' suggest about studying WWI?", "This card is out of scope — it is about study technique, not the topic."],
