@@ -270,7 +270,7 @@ const META: RegExp[] = [
   /\bthis (?:flash)?card (?:is|was) (?:out[- ]of[- ]scope|a placeholder|not applicable|intentionally)\b/i,
   /\bthis (?:flash)?card (?:should(?: not|n['’]t) (?:appear|be (?:here|included))|cannot be answered|can['’]t be answered)\b/i,
   // de: "diese Lernkarte" alone is what a Leitner box moves; it counts only with the refusal beside it.
-  /\bdiese (?:Lern|Kartei)karte (?:sollte nicht (?:erscheinen|vorkommen|enthalten sein)|ist (?:ein Platzhalter|nicht relevant)|kann nicht beantwortet werden)\b/i,
+  /\bdiese Lernkarte (?:sollte nicht (?:erscheinen|vorkommen|enthalten sein)|ist (?:ein Platzhalter|nicht relevant)|kann nicht beantwortet werden)\b/i,
 ];
 
 /**
@@ -279,7 +279,7 @@ const META: RegExp[] = [
  * card — a Leitner card moves "diese Lernkarte" a box along, and a
  * precipitate "sollte nicht erscheinen".
  */
-const DE_THIS_CARD = /\bdiese (?:Lern|Kartei)karte\b/i;
+const DE_THIS_CARD = /\bdiese Lernkarte\b/i;
 const DE_REFUSAL =
   /^[^\p{L}\p{N}]*(?:nichts[^\p{L}\p{N}]+)?sie sollte nicht (?:erscheinen|vorkommen|enthalten sein)[^\p{L}\p{N}]*$/iu;
 
@@ -310,6 +310,11 @@ const DE_REFUSAL =
  * - in Korean, Japanese and Chinese the statement is the whole answer, so
  *   "자료에 없는 정보를 근거로 판단하는 오류" is a definition and stays.
  *
+ * - and with no word the old list did not have. Nothing here drops a card
+ *   that list kept: a joker is "not included in the deck", a discard is "out
+ *   of scope for these cards", and the polite 記載されていません, 未提及 and
+ *   超出了…范围 were never matched, so they are not matched now.
+ *
  * That leaves "The Marne is not covered in the notes." on the screen. One
  * odd card is the cheaper mistake.
  */
@@ -334,11 +339,11 @@ const whole = (core: string): RegExp => new RegExp(`^[^\\p{L}\\p{N}]*(?:${core})
 const opens = (core: string): RegExp => new RegExp(`^[^\\p{L}\\p{N}]*${core}`, "iu");
 
 const META_ANSWER: AnswerRule[] = [
-  { says: opens(`${EN_IT}out[- ]of[- ]scope (?:of|for) (?:the|these|this|your) (?:notes|pack|deck|cards)${EN_NOT_LEDGER}`) },
+  { says: opens(`${EN_IT}out[- ]of[- ]scope (?:of|for) (?:the|these|this|your) (?:notes|pack|deck)${EN_NOT_LEDGER}`) },
   { says: opens(`${EN_IT}(?:outside|beyond) (?:of )?the scope of (?:this|these|your) (?:pack|notes|cards|deck)${EN_NOT_LEDGER}`) },
   {
     says: opens(
-      `${EN_IT}not (?:covered|mentioned|included|discussed) (?:in|by) (?:the|these|your) (?:notes|pack|deck|source material)${EN_NOT_LEDGER}`,
+      `${EN_IT}not (?:covered|mentioned|included|discussed) (?:in|by) (?:the|these|your) (?:notes|pack|source material)${EN_NOT_LEDGER}`,
     ),
     unlessAsked: EN_NOTES_ASKED,
   },
@@ -368,18 +373,18 @@ const META_ANSWER: AnswerRule[] = [
   },
   {
     says: whole(
-      "(?:(?:これ|それ|この(?:内容|トピック|項目))は、?)?(?:ノート|資料)(?:に|では)は?(?:含まれ|扱われ|触れられ|記載され)(?:てい)?(?:ない|ません)(?:内容(?:です|である|だ)?)?",
+      "(?:(?:これ|それ|この(?:内容|トピック|項目))は、?)?(?:ノート|資料)(?:に|では)は?(?:含まれ|扱われ|触れられ|記載され)(?:てい)?ない(?:内容(?:です|である|だ)?)?",
     ),
     unlessAsked: /ノート|資料/,
   },
   {
     says: whole(
-      "(?:(?:这|此|该)个?(?:内容|主题|知识点|问题)?在?)?(?:笔记|资料)(?:中|里)(?:没有|未)(?:涉及|提到|提及|包含)(?:(?:这|此|该)个?(?:内容|主题|知识点|问题|一点)?)?",
+      "(?:(?:这|此|该)个?(?:内容|主题|知识点|问题)?在?)?(?:笔记|资料)(?:中|里)(?:没有|未)(?:涉及|提到|包含)(?:(?:这|此|该)个?(?:内容|主题|知识点|问题|一点)?)?",
     ),
     unlessAsked: /笔记|资料/,
   },
   {
-    says: whole("(?:(?:这|此|该)个?(?:内容|主题|知识点|问题)?)?超出了?(?:笔记|资料|本卡组)的?范围"),
+    says: whole("(?:(?:这|此|该)个?(?:内容|主题|知识点|问题)?)?超出(?:笔记|资料|本卡组)的?范围"),
     unlessAsked: /笔记|资料|卡组|范围/,
   },
 ];

@@ -340,6 +340,15 @@ const NOTES_ARE_THE_SUBJECT: [string, string, string][] = [
   ["zh 资料中没有提到, answer", "这道史料题问的是什么？", "资料中没有提到的改革措施"],
   ["zh 超出资料范围, answer", "什么是外推？", "超出资料范围的推断"],
   ["zh 超出资料的范围, question", "超出资料的范围作出的推断叫什么？", "外推"],
+  // Words the list never had before the narrowing: these cards were kept then and are kept now.
+  ["a joker, it is not included in the deck", "Why is the probability of drawing a joker 0?", "It is not included in the deck."],
+  ["a joker, not included in the deck", "What is P(joker) from a standard 52-card draw?", "Not included in the deck."],
+  ["a discard, out of scope for these cards", "Why are jokers ignored?", "Out of scope for these cards."],
+  ["ja 記載されていません, polite", "この史料の限界は何か？", "資料には記載されていません。"],
+  ["zh 未提及", "为什么无法判断？", "资料中未提及"],
+  ["zh 超出了资料范围", "什么是X？", "超出了资料范围"],
+  ["de diese Karteikarte", "Was passiert mit einer aussortierten Karte?", "Diese Karteikarte sollte nicht erscheinen."],
+  ["de diese Karteikarte, question and refusal", "Was deckt diese Karteikarte ab?", "Sie sollte nicht erscheinen."],
 ];
 
 for (const [name, question, answer] of NOTES_ARE_THE_SUBJECT) {
@@ -376,9 +385,9 @@ test("an answer that is the pack saying it has nothing on this is still dropped"
     ["이탈리아는 언제 참전했는가?", "자료에 없음."],
     ["이탈리아는 언제 참전했는가?", "이 내용은 필기에서 언급되지 않았다."],
     ["이탈리아는 언제 참전했는가?", "노트 범위를 벗어난 내용이다."],
-    ["イタリアはいつ参戦したか？", "資料には記載されていません。"],
+    ["イタリアはいつ参戦したか？", "資料には記載されていない。"],
     ["イタリアはいつ参戦したか？", "この内容はノートでは扱われていない。"],
-    ["意大利何时参战？", "资料中未提及。"],
+    ["意大利何时参战？", "资料中未提到。"],
     ["意大利何时参战？", "该内容超出笔记的范围。"],
   ];
   for (const [question, answer] of meta) {
