@@ -19,7 +19,8 @@ import { fakeWriteClient, type Result } from "./fake-write-client";
 import { saveCardRating, type CardRating } from "../lib/card-progress";
 import { logStudySession } from "../lib/streak";
 import { flushOutbox } from "../lib/outbox-flush";
-import { pending, queueRating, readOutbox } from "../lib/rating-outbox";
+import { pending, queueRating, queueStudyDay, readOutbox } from "../lib/rating-outbox";
+import { SupabaseDeadlineError } from "../lib/supabase-deadline";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { scopedKey } from "../lib/user-scope";
@@ -29,6 +30,18 @@ const DROPPED: Result = { error: { code: "", message: "TypeError: Failed to fetc
 const REFUSED: Result = { error: { code: "42501", message: "new row violates row-level security policy" } };
 const EXPIRED: Result = { error: { code: "PGRST301", message: "JWT expired" } };
 const FOUND: Result = { data: [{ user_id: "x" }] };
+/**
+ * What postgrest-js makes of the app's own 30 s budget running out: the name,
+ * a colon, the message. Built from the real error so a rewording there is seen
+ * here. tests/card-progress-retry.test.ts sends one through the real client.
+ */
+const stalled = (where: string, ms = 30_000): Result => {
+  const e = new SupabaseDeadlineError(ms, where);
+  return { error: { code: "", message: `${e.name}: ${e.message}` } };
+};
+const STALLED = stalled("/rest/v1/card_progress");
+/** A caller's own cancel: the same name, and nothing that went wrong. */
+const CANCELLED: Result = { error: { code: "", message: "AbortError: This operation was aborted" } };
 const noWait = () => Promise.resolve();
 
 let n = 0;
@@ -201,6 +214,9 @@ const HOOK = withoutComments(src("lib/use-outbox-flush.ts"));
 
 test("the flush runs on mount and on online, on the three screens", () => {
   assert.match(HOOK, /window\.addEventListener\("online", flush\)/);
+  // On mount too, not only on the event: a student who reopens the app already
+  // online never gets an `online` event, and the box would wait for the next tunnel.
+  assert.match(HOOK, /const flush = \(\) => void flushOutbox\(client, userId\);\s*window\.addEventListener\("online", flush\);\s*flush\(\);\s*return \(\) => \{/);
   assert.match(HOOK, /window\.removeEventListener\("online", flush\)/);
   assert.match(REVIEW, /useOutboxFlush\(\s*supabase,\s*userId,/);
   assert.match(PACK, /useOutboxFlush\(supabase, userId,/);
@@ -277,4 +293,171 @@ test("an older rating that gives up after a newer one landed is not kept", async
   live.waiting[2].answer(DROPPED);
   assert.ok((await hard).error, "Hard did fail");
   assert.deepEqual(pending(r.userId), { ratings: 0, days: 0 }, "the older rating was kept over the newer one that landed");
+});
+
+// ---------------------------------------------------------------------------
+// The stalled connection. lib/supabase-deadline.ts cuts a write off at 30 s and
+// names the error "AbortError", so `worthRetrying` leaves it alone. Read as a
+// verdict, that one error threw away the rating on the way in and emptied the
+// whole box on the way out: three ratings and a day gone in four requests.
+// ---------------------------------------------------------------------------
+
+test("a rating whose write ran out its deadline is kept, and not tried a second time", async () => {
+  const r = rating();
+  const { client, calls } = fakeWriteClient([STALLED, FOUND]);
+  const result = await saveCardRating(client, r, { sleep: noWait });
+  assert.equal(result.error?.message, STALLED.error?.message, "the screen still hears that it failed");
+  assert.equal(calls.length, 1, "the live retry schedule changed: a spent deadline is not sent again at once");
+  assert.equal(result.queued, true, "a stalled write was read as a refusal");
+  assert.deepEqual(pending(r.userId), { ratings: 1, days: 0 });
+});
+
+test("a caller's own cancel is not kept", async () => {
+  const r = rating();
+  const { client } = fakeWriteClient([CANCELLED]);
+  const result = await saveCardRating(client, r, { sleep: noWait });
+  assert.equal(result.queued, false);
+  assert.deepEqual(pending(r.userId), { ratings: 0, days: 0 });
+});
+
+test("a flush answered by the deadline drops nothing and stops after one request", async () => {
+  const r = rating();
+  queueRating(r, 1);
+  queueRating({ ...r, cardIndex: 9 }, 2);
+  queueRating({ ...r, cardIndex: 10 }, 3);
+  queueStudyDay(r.userId, "2026-10-04");
+  const { client, calls } = fakeWriteClient([STALLED, STALLED, STALLED, STALLED, STALLED, STALLED]);
+  const result = await flushOutbox(client, r.userId);
+  assert.deepEqual(result, { ratingsLeft: 3, daysLeft: 1, daysRecorded: [] });
+  assert.deepEqual(pending(r.userId), { ratings: 3, days: 1 }, "a stalled connection emptied the box");
+  assert.equal(calls.length, 1, "the rest were sent down a connection that had just stalled for 30 s");
+
+  // And the connection back: everything that was kept lands.
+  const back = fakeWriteClient([FOUND, FOUND, FOUND, { data: [] }, { data: null }]);
+  assert.deepEqual(await flushOutbox(back.client, r.userId), { ratingsLeft: 0, daysLeft: 0, daysRecorded: ["2026-10-04"] });
+});
+
+test("a study day whose check or write ran out its deadline is kept", async () => {
+  const onRead = `user-${++n}`;
+  queueStudyDay(onRead, "2026-10-03");
+  queueStudyDay(onRead, "2026-10-04");
+  const reading = fakeWriteClient([stalled("/rest/v1/study_sessions", 15_000)]);
+  assert.deepEqual(await flushOutbox(reading.client, onRead), { ratingsLeft: 0, daysLeft: 2, daysRecorded: [] });
+  assert.equal(reading.calls.length, 1);
+
+  const onWrite = `user-${++n}`;
+  queueStudyDay(onWrite, "2026-10-04");
+  const writing = fakeWriteClient([{ data: [] }, stalled("/rest/v1/study_sessions")]);
+  assert.deepEqual(await flushOutbox(writing.client, onWrite), { ratingsLeft: 0, daysLeft: 1, daysRecorded: [] });
+  assert.deepEqual(writing.calls.map((c) => c.op), ["select", "insert"]);
+});
+
+test("a replay the database answers is still dropped, whatever the answer", async () => {
+  for (const code of ["42501", "PGRST301", "23505", "23514"]) {
+    const r = rating();
+    queueRating(r, 1);
+    queueRating({ ...r, cardIndex: 9 }, 2);
+    queueStudyDay(r.userId, "2026-10-04");
+    const refusal: Result = { error: { code, message: "no" } };
+    // Both ratings refused, then the day's read refused (a duplicate there is
+    // not an answer a read gives, so the day gets a plain refusal).
+    const { client, calls } = fakeWriteClient([refusal, refusal, REFUSED]);
+    const result = await flushOutbox(client, r.userId);
+    assert.deepEqual(result, { ratingsLeft: 0, daysLeft: 0, daysRecorded: [] }, code);
+    assert.equal(calls.length, 3, `${code}: a verdict stopped the pass`);
+  }
+});
+
+test("a cancelled replay is not held forever either", async () => {
+  const r = rating();
+  queueRating(r, 1);
+  const { client } = fakeWriteClient([CANCELLED]);
+  assert.equal((await flushOutbox(client, r.userId)).ratingsLeft, 0);
+});
+
+// ---------------------------------------------------------------------------
+// The flush's own rules, each pinned by a test that fails without it.
+// ---------------------------------------------------------------------------
+
+test("oldest first, whatever order the box holds them in", async () => {
+  // Queued newest first, which is the order a box is left in when an older
+  // rating gives up after a newer one of another card.
+  const r = rating();
+  queueRating({ ...r, cardIndex: 5, ease: "hard" }, 300);
+  queueRating({ ...r, cardIndex: 8, ease: "easy" }, 200);
+  queueRating(r, 100);
+  const { client, calls } = fakeWriteClient([FOUND, FOUND, FOUND]);
+  await flushOutbox(client, r.userId);
+  assert.deepEqual(calls.map((c) => c.payload.ease), ["medium", "easy", "hard"]);
+});
+
+test("a browser that says it is offline is not asked to try", async () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true });
+  const r = rating();
+  queueRating(r, 1);
+  queueStudyDay(r.userId, "2026-10-04");
+  try {
+    const { client, calls } = fakeWriteClient([FOUND, { data: [] }, { data: null }]);
+    const result = await flushOutbox(client, r.userId);
+    assert.equal(calls.length, 0, "a request was sent from a browser that knew it was offline");
+    assert.deepEqual(result, { ratingsLeft: 1, daysLeft: 1, daysRecorded: [] });
+
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: true }, configurable: true });
+    const online = fakeWriteClient([FOUND, { data: [] }, { data: null }]);
+    assert.deepEqual(await flushOutbox(online.client, r.userId), { ratingsLeft: 0, daysLeft: 0, daysRecorded: ["2026-10-04"] });
+  } finally {
+    if (before) Object.defineProperty(globalThis, "navigator", before);
+    else delete (globalThis as { navigator?: unknown }).navigator;
+  }
+});
+
+test("a day the connection dropped stops the pass, and every day is kept", async () => {
+  const userId = `user-${++n}`;
+  queueStudyDay(userId, "2026-10-04");
+  queueStudyDay(userId, "2026-10-03");
+  const { client, calls } = fakeWriteClient([DROPPED, { data: [] }, { data: null }]);
+  const result = await flushOutbox(client, userId);
+  assert.deepEqual(result, { ratingsLeft: 0, daysLeft: 2, daysRecorded: [] });
+  assert.equal(calls.length, 1, "the second day was tried over a connection that had just failed");
+  assert.deepEqual([...readOutbox(userId).days].sort(), ["2026-10-03", "2026-10-04"]);
+});
+
+test("a card rated again while the flush is out is not replayed from the flush's old copy", async () => {
+  const r = rating();
+  queueRating(r, 100);
+  queueRating({ ...r, cardIndex: 9, ease: "hard" }, 200);
+  const live = heldClient();
+  const flushing = flushOutbox(live.client, r.userId);
+  await tick();
+  assert.equal(live.waiting.length, 1, "the first card is out");
+  // Card 9 is rated Easy and that fails too: the box now holds the Easy.
+  queueRating({ ...r, cardIndex: 9, ease: "easy" }, 300);
+  live.waiting[0].answer(FOUND);
+  await tick();
+  await tick();
+  // Answer whatever else went out, so a wrong flush fails below instead of hanging.
+  for (const w of live.waiting.slice(1)) w.answer(FOUND);
+  await flushing;
+  assert.deepEqual(live.waiting.map((w) => w.ease), ["medium"], "the flush wrote the Hard it had read before the Easy was given");
+  assert.equal(readOutbox(r.userId).ratings["7/9"]?.ease, "easy", "the newer rating is still the one waiting");
+});
+
+test("a flush asked for during a flush goes round again for what was queued since", async () => {
+  const r = rating();
+  queueRating(r, 100);
+  const live = heldClient();
+  const first = flushOutbox(live.client, r.userId);
+  await tick();
+  assert.equal(live.waiting.length, 1);
+  // The last card of the session fails into the box, and the way out asks for a flush.
+  queueRating({ ...r, cardIndex: 9, ease: "hard" }, 200);
+  const second = flushOutbox(live.client, r.userId);
+  assert.equal(second, first, "one flush per account");
+  live.waiting[0].answer(FOUND);
+  await tick();
+  await tick();
+  assert.deepEqual(live.waiting.map((w) => w.ease), ["medium", "hard"], "what was queued during the flush was left for the next event");
+  live.waiting[1].answer(FOUND);
+  assert.deepEqual(await second, { ratingsLeft: 0, daysLeft: 0, daysRecorded: [] });
 });

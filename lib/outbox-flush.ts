@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sendCardRating, worthRetrying } from "@/lib/card-progress";
+import { sendCardRating, worthKeeping } from "@/lib/card-progress";
 import { recordStudyDayAt } from "@/lib/streak";
 import { cardKey, dropRating, dropStudyDay, pending, readOutbox } from "@/lib/rating-outbox";
 import type { ReadFailure } from "@/lib/supabase-errors";
@@ -41,8 +41,12 @@ export function onFlushed(listener: (userId: string, result: FlushResult) => voi
  * Oldest rating first. Each entry is re-read before it goes, and removed after
  * it lands only if it is still the same entry — a rating given while the flush
  * was out owns the card. The first failure that is the connection stops the
- * pass: the rest would fail the same way, and the next `online` asks again. A
- * refusal drops its entry, for the reason `saveCardRating` doesn't queue one.
+ * pass: the rest would fail the same way, and the next `online` asks again.
+ * That includes a request that ran out its deadline (`worthKeeping`): a stalled
+ * connection answers every entry that way, and read as a verdict it emptied the
+ * whole box in one pass. Only an answer from the database drops an entry, for
+ * the reason `saveCardRating` doesn't queue one. A stalled write that did
+ * commit is replayed next time, harmlessly: the values are absolute.
  * Retries inside a pass are immediate: `saveCardRating`'s waits are for a live
  * session, and the outbox *is* the wait.
  *
@@ -91,7 +95,7 @@ async function pass(client: SupabaseClient, userId: string, daysRecorded: string
     } catch (err) {
       error = { message: String(err), code: "" };
     }
-    if (error && worthRetrying(error)) return;
+    if (error && worthKeeping(error)) return;
     dropRating(userId, entry.packId, entry.cardIndex, ratedAt);
   }
   for (const day of [...readOutbox(userId).days].sort()) {

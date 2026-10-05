@@ -13,7 +13,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { RETRY_DELAYS_MS, saveCardRating, worthRetrying } from "../lib/card-progress";
+import { RETRY_DELAYS_MS, saveCardRating, worthKeeping, worthRetrying } from "../lib/card-progress";
+import { pending } from "../lib/rating-outbox";
 import { SupabaseDeadlineError } from "../lib/supabase-deadline";
 import { fakeWriteClient } from "./fake-write-client";
 
@@ -129,6 +130,30 @@ test("which failures are the connection or the platform", () => {
   ];
   for (const e of yes) assert.equal(worthRetrying(e), true, JSON.stringify(e));
   for (const e of no) assert.equal(worthRetrying(e), false, JSON.stringify(e));
+});
+
+test("which failures are kept for later: everything worth retrying, and a spent deadline", () => {
+  const yes = [
+    { message: "TypeError: Failed to fetch", code: "" },
+    { message: "<html>502 Bad Gateway</html>" },
+    { message: "Could not connect with the database", code: "PGRST000" },
+    { message: "too many connections", code: "53300" },
+    { message: "AbortError: Supabase request to /rest/v1/card_progress timed out after 30 s", code: "" },
+    { message: "AbortError: Supabase request to /rest/v1/study_sessions timed out after 15 s" },
+  ];
+  const no = [
+    { message: "new row violates row-level security policy", code: "42501" },
+    { message: "JWT expired", code: "PGRST301" },
+    { message: "duplicate key value", code: "23505" },
+    { message: "AbortError: This operation was aborted", code: "" },
+    { message: "AbortError: signal is aborted without reason" },
+    // An answer from the database that happens to use the words is still an answer.
+    { message: "AbortError: Supabase request to /rest/v1/card_progress timed out after 30 s", code: "42501" },
+  ];
+  for (const e of yes) assert.equal(worthKeeping(e), true, JSON.stringify(e));
+  for (const e of no) assert.equal(worthKeeping(e), false, JSON.stringify(e));
+  // The deadline is the one failure the two rules read differently.
+  assert.equal(worthRetrying(yes[4]), false, "a spent deadline is not sent again at once");
 });
 
 test("a first rating whose insert landed with its reply lost is still reported as created", async () => {
@@ -262,6 +287,22 @@ test("real client: an abort and the app's own deadline are asked once", async ()
     assert.equal(sent.length, 1);
     assert.deepEqual(waits, []);
   }
+});
+
+test("real client: the app's own deadline is kept for later and a cancel is not", async () => {
+  // The rule reads the words postgrest-js leaves of the real error, so this
+  // goes red if either the error or the client rewords them.
+  const stalled = realClient([new SupabaseDeadlineError(30_000, "/rest/v1/card_progress"), MATCHED]);
+  const kept = await saveCardRating(stalled.client, { ...RATING, userId: "deadline-real" }, recordedSleep());
+  assert.ok(kept.error && worthKeeping(kept.error), kept.error?.message);
+  assert.equal(kept.queued, true);
+  assert.equal(stalled.sent.length, 1);
+  assert.deepEqual(pending("deadline-real"), { ratings: 1, days: 0 });
+
+  const cancelled = realClient([new DOMException("This operation was aborted", "AbortError"), MATCHED]);
+  const letGo = await saveCardRating(cancelled.client, { ...RATING, userId: "cancel-real" }, recordedSleep());
+  assert.equal(letGo.queued, false);
+  assert.deepEqual(pending("cancel-real"), { ratings: 0, days: 0 });
 });
 
 test("real client: a first rating whose insert reply was lost is created, not failed", async () => {

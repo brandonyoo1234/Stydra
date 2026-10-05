@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
 import { fetchAllRows } from "@/lib/paged";
-import { worthRetrying } from "@/lib/card-progress";
+import { worthKeeping } from "@/lib/card-progress";
 import { dropStudyDay, queueStudyDay } from "@/lib/rating-outbox";
 
 /**
@@ -124,9 +124,11 @@ async function recordStudyDay(supabase: SupabaseClient, userId: string, today: s
  * comes here with the day it queued — `studied_at` is written explicitly, and
  * that is what lands the day on the date the student actually studied.
  *
- * `retry` reads the failure the way `worthRetrying` reads a rating's: the
- * connection or the platform is worth another go, an answer (an RLS refusal,
- * an expired token) is not. A throw counts as the connection.
+ * `retry` reads the failure the way `worthKeeping` reads a rating's: the
+ * connection or the platform is worth another go, and so is a request that ran
+ * out its deadline; an answer (an RLS refusal, an expired token) is not. A
+ * throw counts as the connection. Asking again after a write that stalled but
+ * did commit is harmless: the read finds the day, or the insert is a duplicate.
  */
 export async function recordStudyDayAt(
   supabase: SupabaseClient,
@@ -150,7 +152,7 @@ export async function recordStudyDayAt(
     // exempt: an empty result is data, so anything in `error` is a real failure.
     if (readErr) {
       console.error("[streak] couldn't check today's session:", readErr);
-      return { recorded: false, retry: worthRetrying(readErr) };
+      return { recorded: false, retry: worthKeeping(readErr) };
     }
 
     const { error: writeErr } = await supabase.from("study_sessions").insert({
@@ -160,7 +162,7 @@ export async function recordStudyDayAt(
     // A duplicate means a second tab won the race — the day is logged either way.
     if (writeErr && writeErr.code !== DUPLICATE) {
       console.error("[streak] couldn't log today's session:", writeErr);
-      return { recorded: false, retry: worthRetrying(writeErr) };
+      return { recorded: false, retry: worthKeeping(writeErr) };
     }
     return { recorded: true, retry: false };
   } catch (err) {

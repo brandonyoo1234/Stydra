@@ -51,6 +51,35 @@ export function worthRetrying(error: ReadFailure): boolean {
   return !ABORTED.test(error.message);
 }
 
+/**
+ * The 30 s budget running out, as lib/supabase-deadline.ts words it and
+ * postgrest-js passes it on: `AbortError: Supabase request to <path> timed out
+ * after <n> s`. The words are what tell it from a caller's own cancel, which
+ * carries the same name.
+ */
+const DEADLINE = /^AbortError: Supabase request to .* timed out after /;
+
+/**
+ * Should a write that failed this way be kept for later (lib/rating-outbox.ts)?
+ *
+ * Everything worth sending again at once, and one thing more: a request that
+ * used its whole deadline. `worthRetrying` leaves that one alone because the
+ * student has already waited 30 s for it and the retry would go down the same
+ * stalled connection. But it is still the connection and not an answer, the
+ * commonest shape of a tunnel there is (`navigator.onLine` stays true in one),
+ * and "not worth another 30 s now" must not read as "refused": a refusal is
+ * thrown away, and this is a rating the database never said no to.
+ *
+ * Keeping it is safe even when the stalled write did commit and only its reply
+ * was lost: the write is absolute (ease, count and date are the values), so the
+ * replay writes the same row again.
+ *
+ * A caller's own cancel is not kept. Nothing went wrong there.
+ */
+export function worthKeeping(error: ReadFailure): boolean {
+  return worthRetrying(error) || (!error.code && DEADLINE.test(error.message));
+}
+
 /** The newest rating in flight per card, so an older one's retry can stand down. */
 const newest = new Map<string, number>();
 let turns = 0;
@@ -126,9 +155,11 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
  * outlives the tab and is sent again once the browser is back online
  * (lib/outbox-flush.ts); `queued: true` says so. The error is still handed
  * back, because nothing has landed yet and the screen keeps saying so until it
- * has. A refusal comes back `queued: false` and is not kept. And a rating
- * starting drops whatever an earlier one left queued for its card, so the
- * replay can never write the older rating over this one.
+ * has. So does a write that ran out its 30 s deadline, which is not tried a
+ * second time but is the connection all the same (`worthKeeping`). A refusal
+ * comes back `queued: false` and is not kept. And a rating starting drops
+ * whatever an earlier one left queued for its card, so the replay can never
+ * write the older rating over this one.
  */
 export async function saveCardRating(
   client: SupabaseClient,
@@ -149,7 +180,7 @@ export async function saveCardRating(
   }
   // Kept only while nothing newer has started for the card: a newer rating
   // owns it, and keeps itself if it fails too.
-  const queued = worthRetrying(result.error);
+  const queued = worthKeeping(result.error);
   if (queued && started.get(card) === ratedAt) queueRating(rating, ratedAt);
   return { ...result, queued };
 }
