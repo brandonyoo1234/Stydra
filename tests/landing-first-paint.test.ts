@@ -398,6 +398,18 @@ test("the bar's wordmark gives way before the demo button is pushed off a small 
   assert.equal(word?.textContent, "Stydra", "the word is the second item, the one that wraps away");
   for (const c of classes(word)) assert.ok(!/hidden$|^sr-only$/.test(c), `${c}: the word is hidden by a width, which cannot know the language`);
 
+  // The wrap is decided on the word's width, and the word is 52.7px in the
+  // fallback font and 57.3 in the display font. Without a reserved width the
+  // word fit French at 360px (and Portuguese at 320, Spanish at 384) by under
+  // a pixel, painted, and vanished when the font arrived. The reserve has to
+  // cover the real font's 57.3 and stay under the 59.3 Spanish has at 390.
+  const reserve = [...classes(word)].map((c) => /^min-w-\[(\d+(?:\.\d+)?)px\]$/.exec(c)).find(Boolean);
+  assert.ok(reserve, "the word wraps on its own width, which changes when the display font arrives: it shows, then vanishes");
+  assert.ok(+reserve[1] >= 58, `a ${reserve[1]}px reserve is narrower than the word in its real font (57.3px)`);
+  assert.ok(+reserve[1] <= 59, `a ${reserve[1]}px reserve hides the word in Spanish at 390px, which has 59.3`);
+  for (const c of classes(word))
+    assert.ok(c === reserve[0] || !/min-w-|^w-|max-w-|^shrink|^grow|^basis-|^flex-/.test(c), `${c} sizes the word's box by something other than the one reserve`);
+
   // Still named, with the word clipped: it is in the markup either way.
   assert.equal(home.textContent.trim(), "Stydra");
 });

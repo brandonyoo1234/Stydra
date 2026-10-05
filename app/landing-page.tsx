@@ -885,11 +885,19 @@ export default function Home() {
               it is right on the first frame whichever language the
               first-paint script wrote. The clip is on the inner span, not
               the link: the link's `::after` is its 54px hit area. The word
-              stays in the markup, so the link is still named Stydra. */}
+              stays in the markup, so the link is still named Stydra.
+
+              The word's box is 58px whichever font draws it. The row wraps
+              on that box's width, and "Stydra" is 52.7px in the fallback
+              font and 57.3 in Bricolage: left to its own width the word fit
+              a French 360px bar by 0.7px, painted, and vanished 4.6px wider
+              when the font landed (Portuguese at 320 and Spanish at 384
+              too). Reserved, the answer is the same on the first frame and
+              the last. 58 and not more: Spanish at 390 has 2px to spare. */}
           <Link href="/" className="relative tap tap-tall flex min-w-[30px] shrink items-center">
             <span className="flex h-[30px] min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden">
               <NavLogo size={30} eager />
-              <span className="font-display text-lg font-bold" style={{ color: S.text }}>
+              <span className="min-w-[58px] font-display text-lg font-bold" style={{ color: S.text }}>
                 Stydra
               </span>
             </span>
