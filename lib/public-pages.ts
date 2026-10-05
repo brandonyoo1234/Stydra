@@ -29,7 +29,7 @@
  * first place.
  */
 
-import { LOCALES, localeHomePath, type Locale } from "./i18n/config";
+import { LOCALES, bcp47, localeHomePath, type Locale } from "./i18n/config";
 import { LIBRARY_LISTED, LIBRARY_PATH } from "./public-library";
 
 /**
@@ -253,6 +253,15 @@ export type PageShare = {
   description: string;
   /** `twitter:description`, where the shorter one differs. */
   tweet?: string;
+  /**
+   * The language the page is written in, for `og:locale` — stated only by a
+   * page that is one of several language versions of itself. `/` is: it is the
+   * English member of the ten landings, and the other nine each name theirs
+   * (`es_ES` … `si_LK`), so the one that said nothing was the odd one out of
+   * its own cluster. A page with no translated twin leaves it unset and emits
+   * no tag, as before.
+   */
+  locale?: Locale;
 };
 
 /**
@@ -313,6 +322,7 @@ export function shareMeta(share: PageShare): {
   openGraph: {
     type: "website";
     siteName: string;
+    locale?: string;
     url: string;
     title: string;
     description: string;
@@ -334,6 +344,9 @@ export function shareMeta(share: PageShare): {
     openGraph: {
       type: "website",
       siteName: SITE_NAME,
+      // Open Graph spells the tag `language_TERRITORY`. Absent, not undefined,
+      // for a page that names no language.
+      ...(share.locale ? { locale: bcp47(share.locale).replace("-", "_") } : {}),
       url: canonicalUrl(share.path),
       title: share.title,
       description: share.description,

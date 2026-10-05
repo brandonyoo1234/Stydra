@@ -20,7 +20,10 @@
  * Titles stay under ~60 characters before the root layout's ` · Stydra`
  * template; descriptions under ~155, which is what Google shows before it
  * truncates. tests/locale-pages.test.ts holds both, and the product term per
- * language. Every claim is one the product keeps: a free plan exists, and the
+ * language. The zh, ja and ko lines are held shorter still, to about 70
+ * full-width characters (tests/share-head.test.ts): a results page cuts by
+ * drawn width, and a kana or hangul syllable is twice a Latin letter wide, so
+ * 155 of them is two snippets' worth. Every claim is one the product keeps: a free plan exists, and the
  * inputs and outputs are the ones /upload offers. No numbers, no ratings.
  */
 import type { Locale } from "./config";
@@ -66,12 +69,12 @@ export const SEO_META: Record<Locale, SeoMeta> = {
   ja: {
     title: "AI暗記カード作成 — ノートやPDFからフラッシュカード",
     description:
-      "ノートを貼り付けるか、PDF・スライド・YouTubeの講義を追加するだけで、フラッシュカード、クイズ、学習ガイドを数秒で作成。間隔反復で記憶に定着。無料プランあり。",
+      "ノートを貼るか、PDF・スライド・YouTube講義を追加すると、フラッシュカード、クイズ、学習ガイドを数秒で作成。間隔反復で定着。無料プランあり。",
   },
   ko: {
     title: "AI 플래시카드 만들기 — 필기와 PDF로 암기카드 자동 생성",
     description:
-      "필기를 붙여 넣거나 PDF, 슬라이드, YouTube 강의를 올리면 몇 초 만에 플래시카드, 퀴즈, 학습 가이드를 만들어 줍니다. 간격 반복으로 오래 기억하세요. 무료 플랜 제공.",
+      "필기를 붙여 넣거나 PDF, 슬라이드, YouTube 강의를 올리면 몇 초 만에 플래시카드, 퀴즈, 학습 가이드 완성. 간격 반복 복습. 무료 플랜 제공.",
   },
   si: {
     title: "AI ෆ්ලෑෂ්කාඩ් සාදන්න — සටහන් සහ PDF වලින් ෆ්ලෑෂ්කාඩ්",

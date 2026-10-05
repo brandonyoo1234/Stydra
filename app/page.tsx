@@ -17,15 +17,21 @@ import { seoMeta } from "@/lib/i18n/seo-meta";
  * without the brand a branded search matches. The share block is its own,
  * through the one builder — the homepage is a page like any other, and
  * `og:url` belonging to it is exactly why it may not sit in the layout above.
+ *
+ * The card is held to the rule the nine translated landings keep
+ * (tests/share-head.test.ts): its title is the table's, without the suffix,
+ * because `og:site_name` already says Stydra and a preview prints both; its
+ * sentence is the search description, on X as everywhere else, with no shorter
+ * `tweet` of its own to fall out of step; and it names `og:locale`, being the
+ * English member of a set whose other nine name theirs.
  */
 const seo = seoMeta("en");
 const title = `${seo.title} · ${SITE_NAME}`;
 const share = shareMeta({
   path: "/",
-  title,
+  title: seo.title,
   description: seo.description,
-  tweet:
-    "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
+  locale: "en",
 });
 
 export const metadata: Metadata = {
