@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable } from "@/lib/i18n/first-paint-script";
+import { authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable, authLoginFirstPaintStyle } from "@/lib/i18n/first-paint-script";
 
 /**
  * `/auth` is a client component, so its metadata lives here.
@@ -30,12 +30,17 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   // at the end of the HTML. On Slow 4G the form painted about 0.3 s later and
   // this script ran before the form existed. Here the page's boundary is
   // streamed inline as before, and this one is sent after it.
+  //
+  // The same script makes the static sign-up form the login form for a login
+  // visit, and the second half of the stylesheet is what then shows it. Both
+  // are here and not in the page for the same reason: the page's boundary
+  // has to stay the bytes it is.
   const script = authFirstPaintScript(authFirstPaintTable());
   return (
     <>
       {children}
       <Suspense fallback={null}>
-        <style dangerouslySetInnerHTML={{ __html: authFirstPaintStyle() }} />
+        <style dangerouslySetInnerHTML={{ __html: authFirstPaintStyle() + authLoginFirstPaintStyle() }} />
         <script dangerouslySetInnerHTML={{ __html: script }} />
       </Suspense>
     </>

@@ -347,13 +347,21 @@ test("both fields are adopted in a layout effect at mount", () => {
   assert.match(PAGE, /<input\s+ref=\{passwordRef\}\s+id="password"/);
 });
 
-test("a held submit is replayed as sign-up only, after the page agrees the reader is signed out", () => {
+test("a held submit is replayed as the job the visit asked for, after the page agrees the reader is signed out", () => {
+  // The static form is shown before React as the sign-up form to a sign-up
+  // visit and, since lib/i18n/first-paint-script.ts makes it one, as the
+  // login form to a login visit. A press on either is replayed as what the
+  // button said: `intent`, read from the parameter both scripts read. On
+  // main a login visit's press was dropped; it must never be sent as sign-up.
+  assert.match(PAGE, /const intent = authIntent\(searchParams\.get\(INTENT_PARAM\)\);/);
   const flight = PAGE.indexOf("const auth = useSingleFlight(handleAuth);");
   const claim = PAGE.indexOf("claimEarlySubmit()");
   assert.ok(flight !== -1 && claim > flight, "the replay runs before useSingleFlight has this render's handler");
-  const effect = PAGE.slice(PAGE.lastIndexOf("useEffect(() => {", claim), PAGE.indexOf("});", claim));
+  const effect = PAGE.slice(PAGE.lastIndexOf("useEffect(() => {", claim), PAGE.indexOf("}, [", claim));
   assert.match(effect, /^useEffect\(\(\) => \{\s*if \(!showsAuthForm\(sessionState\)\) return;\s*const queued = claimEarlySubmit\(\);/);
-  assert.match(effect, /queued && intent === "signup" && formRef\.current\?\.reportValidity\(\)\) void auth\(intent\)/);
+  assert.match(effect, /if \(queued && formRef\.current\?\.reportValidity\(\)\) void auth\(intent\);\s*$/);
+  assert.doesNotMatch(effect, /auth\((?!intent\))/, "the replay sends a job other than the visit's");
+  assert.doesNotMatch(effect, /"signup"|"login"/, "the replay names a job of its own");
   assert.match(PAGE, /\}, \[auth, intent, sessionState\]\);/);
 });
 

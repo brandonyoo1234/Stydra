@@ -42,7 +42,7 @@ import { authWarmTargets, warmRoutes } from "@/lib/route-warm";
 import { HINT_CLEAR_ATTR, hintPrepaintScript } from "@/lib/webview-prepaint";
 import { readStashedPack } from "@/lib/pending-pack";
 import { SITE_NAME } from "@/lib/public-pages";
-import { fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
+import { FP_GLOBAL, fpLang, fpPart, fpPlaceholder, fpSplit, fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { withReadersLanguage } from "@/lib/i18n/account-language";
 import { googleInWebviewHint, resetLandingPath } from "@/lib/auth-way-back";
 
@@ -194,8 +194,35 @@ function AuthQuery({ onRead }: { onRead: (query: string) => void }) {
   return null;
 }
 
+/**
+ * A login visit's heading, line or button as the first-paint script wrote it,
+ * in the reader's language, or nothing when it wrote none.
+ *
+ * The script makes the static sign-up form the login form before React (see
+ * AUTH_LOGIN_REMAP in lib/i18n/first-paint-script.ts) and leaves its three
+ * words here. React renders those three afresh once it has read the address,
+ * since the HTML's are the sign-up form's, and until the reader's dictionary
+ * has loaded `t` is English. So a Sinhala reader's login form, on screen in
+ * Sinhala for about three seconds, went English and back to Sinhala a second
+ * later, and the Log in button moved up 36 px and down again with the line
+ * above it, with Sign up arriving under it at the same moment.
+ */
+function heldLoginWord(key: string): string | undefined {
+  try {
+    const held = (window as unknown as Record<string, { login?: Record<string, unknown> } | undefined>)[FP_GLOBAL]?.login?.[key];
+    return typeof held === "string" ? held : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function AuthForm() {
   const { locale, wanted, t } = useI18n();
+  // Asked for by itself: two tests read the line above as it is written.
+  const { ready } = useI18n();
+  // The login form's three words, which are the script's until the provider
+  // knows the page's language and `t` is the one to ask.
+  const loginWord = (key: string) => (ready ? undefined : heldLoginWord(key)) ?? t(key);
   /**
    * The signup hop was the one screen in the funnel that reported nothing.
    *
@@ -693,16 +720,20 @@ function AuthForm() {
    * effects run in the order they are declared, so here `auth` is this
    * render's `handleAuth`, holding this render's email and password.
    *
-   * Only as sign-up. The static form is the sign-up form and is only ever
-   * shown to a visit that asked for sign-up, so a queued press is a sign-up
-   * press — and a visit that turns out to be a login visit must never send
-   * one. `reportValidity` is the browser's own check the native submit would
-   * have run, which the early listener cancelled along with it.
+   * As the job the form on screen said. The static form is shown before React
+   * to two visits: one that asked for sign-up, as the sign-up form it is
+   * (lib/auth-prepaint.ts), and a login visit, once the first-paint script
+   * has made it the login form (lib/i18n/first-paint-script.ts). Both read
+   * the same parameter `intent` is read from, so the button a queued press
+   * landed on said what `intent` says, and a login visit's press is sent as
+   * a login, never as a sign-up. `reportValidity` is the browser's own check
+   * the native submit would have run, which the early listener cancelled
+   * along with it.
    */
   useEffect(() => {
     if (!showsAuthForm(sessionState)) return;
     const queued = claimEarlySubmit();
-    if (queued && intent === "signup" && formRef.current?.reportValidity()) void auth(intent);
+    if (queued && formRef.current?.reportValidity()) void auth(intent);
   }, [auth, intent, sessionState]);
 
   /**
@@ -744,7 +775,8 @@ function AuthForm() {
     return action === "signup" ? "auth.signup" : "auth.login";
   }
   function actionLabel(action: AuthIntent) {
-    return t(actionKey(action));
+    const key = actionKey(action);
+    return key === "auth.login" && intent === "login" ? loginWord(key) : t(key);
   }
 
   const loadingLine = (
@@ -780,7 +812,7 @@ function AuthForm() {
               hero, the final call to action, the footer and all three pricing
               cards land here, and every one of those is somebody who has never
               been here before being told they have. */}
-          {t(intent === "signup" ? "auth.createAccount" : "auth.welcomeBack")}
+          {intent === "signup" ? t("auth.createAccount") : loginWord("auth.welcomeBack")}
         </h1>
         <p className="mt-2 text-sm" style={{ color: "var(--muted)" }} {...fpText(intent !== "signup" ? "auth.subtitle" : midClaim ? "auth.claimSubtitle" : "auth.signupSubtitle")}>
           {/* The sentence under the heading follows the visit the way the
@@ -789,7 +821,7 @@ function AuthForm() {
               costs, which is nothing; a returning student keeps the line
               that fits either job. */}
           {intent !== "signup"
-            ? t("auth.subtitle")
+            ? loginWord("auth.subtitle")
             : midClaim
               ? /* The number is the pack's, not a constant: the sentence said
                    "Your 6 cards are ready" in ten languages, and six is what

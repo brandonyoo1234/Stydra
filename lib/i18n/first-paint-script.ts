@@ -1,5 +1,6 @@
 import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, type Locale } from "./config";
 import { SITE_ORIGIN } from "../public-pages";
+import { INTENT_PARAM } from "../auth-intent";
 import { loadDictionary, translate, type Dictionary } from "./index";
 import de from "./dictionaries/de";
 import en from "./dictionaries/en";
@@ -212,8 +213,111 @@ function inlineJson(value: unknown): string {
  * `window[FP_GLOBAL]`, puts the English back if the page turns out not to be
  * in the language written. `settleFirstPaint` in ./first-paint.ts says when.
  */
-export function authFirstPaintScript(table: Record<string, Array<string | null>>): string {
-  return firstPaintScript(table, AUTH_FIRST_PAINT_KEYS);
+export function authFirstPaintScript(
+  table: Record<string, Array<string | null>>,
+  login: Record<string, Array<string | null>> = authLoginFirstPaintTable(),
+): string {
+  return firstPaintScript(table, AUTH_FIRST_PAINT_KEYS, FP_SPLIT_PATTERN, login);
+}
+
+/* ── /auth, as the login form ────────────────────────────────────────── */
+
+/**
+ * The static form is the sign-up form, and lib/auth-prepaint.ts shows it
+ * before React only to a visit that asked for sign-up. Everybody else, a bare
+ * /auth and every /auth?redirect=…, which is what a signed-out student is
+ * bounced through, read "Loading…" until the page's JavaScript had arrived
+ * and run.
+ *
+ * Three words are all that separate the two forms in the HTML: the heading,
+ * the line under it and the button. Each sign-up key here is paired with the
+ * login key the page renders in its place (app/auth/page.tsx), in this order.
+ */
+export const AUTH_LOGIN_REMAP = [
+  ["auth.createAccount", "auth.welcomeBack"],
+  ["auth.signupSubtitle", "auth.subtitle"],
+  ["auth.signup", "auth.login"],
+] as const;
+
+/**
+ * What the script sets on <html> once the form's words are the login form's.
+ * The attribute is lib/auth-prepaint.ts's `data-auth-early`, which that
+ * module sets to "signup"; tests/auth-first-paint.test.ts holds the two to
+ * one name.
+ */
+export const AUTH_EARLY_ATTR = "data-auth-early";
+export const AUTH_EARLY_LOGIN = "login";
+/**
+ * The property of `window[FP_GLOBAL]` holding the reader's login words by
+ * their login key, once the form has been shown as the login form.
+ * app/auth/page.tsx reads it by this name; the test holds the two together.
+ */
+export const AUTH_LOGIN_HELD = "login";
+
+/**
+ * Every locale's login words, in the order of AUTH_LOGIN_REMAP. English has a
+ * row here, unlike the table above: the HTML's words are the sign-up form's
+ * in every language, English included. Null where a locale has no such
+ * string; the script then writes the English login word, never the sign-up
+ * one.
+ */
+export function authLoginFirstPaintTable(): Record<string, Array<string | null>> {
+  const table: Record<string, Array<string | null>> = {};
+  for (const locale of LOCALES) {
+    table[locale] = AUTH_LOGIN_REMAP.map(([, key]) => {
+      const value = lookup(DICTIONARIES[locale], key);
+      return typeof value === "string" && !/\{\w+\}/.test(value) ? value : null;
+    });
+  }
+  return table;
+}
+
+/**
+ * The rules that show the static form to a login visit, once the script
+ * above has made it the login form. app/auth/layout.tsx sends them with the
+ * script, after the page, so the page's own boundary is the bytes it was.
+ *
+ * - The form, and not the "Loading…" line, on the same two terms as sign-up:
+ *   storage holds no token (`data-auth="out"`), and the script has said the
+ *   address is a login visit carrying no sign-in.
+ * - Not "Already have an account? Log in" under it, which only the sign-up
+ *   form has. The paragraph is found by its button's mark, so the page's HTML
+ *   carries nothing new.
+ * - Room for "Forgot password?", which only the login form has and React adds
+ *   under the password box at hydration. Without it the Log in button moved
+ *   down by that line when React arrived, under a thumb already on its way,
+ *   and the line that took its place sends a reset email. The room is a
+ *   blank line set as that button is (`mt-2 text-xs`, an inline block), and
+ *   it goes the moment the real one is there.
+ * - Room for the second button, "Sign up", which React adds beside Log in on
+ *   a wide screen and under it on a phone. Without it Log in was the whole
+ *   row until React arrived and half of it after, so a press on its right
+ *   half, or on the line under it on a phone, landed on Sign up with the
+ *   form filled in. The room is an empty box sized as a button is
+ *   (`flex-1 px-5 py-3 text-sm`, `.btn-ghost`'s border and line height, and
+ *   its 44px floor under a thumb), and it too goes when the button is there.
+ *
+ * All of them need `:has`, and so does the first: `:has(body)` on the root
+ * is true wherever `:has` is understood and drops the whole rule where it is
+ * not. A browser without it would show the form with neither room kept, so
+ * it keeps the "Loading…" line it had.
+ *
+ * Every rule ends in `[data-auth-prepaint="form"]`, which React removes once
+ * it knows who is reading, so none of them outlives the static form.
+ */
+export function authLoginFirstPaintStyle(): string {
+  const root = `html[data-auth="out"][${AUTH_EARLY_ATTR}="${AUTH_EARLY_LOGIN}"]:has(body)`;
+  const form = `${root} [data-auth-prepaint="form"]`;
+  const have = `[${FP_TEXT_ATTR}="auth.haveAccount"]`;
+  const second = `${form} div:has(>button[type="submit"]):not(:has(>button[type="button"]))::after`;
+  return [
+    `${form}{display:block}`,
+    `${root} [data-auth-prepaint="wait"]{display:none}`,
+    `${form} p:has(>${have}){display:none}`,
+    `${form} form>div:has(#password):not(:has(>button))::after{content:"\\a0";display:inline-block;margin-top:.5rem;font-size:.75rem;line-height:1rem}`,
+    `${second}{content:"\\a0";flex:1 1 0%;padding:.75rem 1.25rem;border:1px solid transparent;font-size:.875rem;line-height:1.2}`,
+    `@media (pointer:coarse){${second}{min-height:44px}}`,
+  ].join("");
 }
 
 /**
@@ -224,6 +328,7 @@ function firstPaintScript(
   table: Record<string, Array<string | null>>,
   keys: readonly string[],
   split: RegExp = FP_SPLIT_PATTERN,
+  login?: Record<string, Array<string | null>>,
 ): string {
   const T = inlineJson(table);
   const K = inlineJson(keys);
@@ -237,11 +342,53 @@ function firstPaintScript(
   const F = inlineJson(Object.keys(FONT_WAIT));
   // Without the capture group: the text parts only, which are the spans.
   const cut = new RegExp(split.source.replace(/^\(|\)$/g, "")).toString();
+  // Only /auth's script has a login form to make: no other page's script
+  // carries any of this.
+  const J = JSON.stringify;
+  const own = "Object.prototype.hasOwnProperty.call";
+  const loginHead = login
+    ? // lo: this visit is a login visit that carries no sign-in. The same test
+      // as lib/auth-prepaint.ts's script, which shows the form to a sign-up
+      // visit, with the one difference that makes it the other visit; and in a
+      // try of its own, so an address that cannot be read is a visit that
+      // waits for React, as all of these did, with its words still written.
+      `var L=${inlineJson(login)},R=${inlineJson(AUTH_LOGIN_REMAP.map(([key]) => key))},N=${inlineJson(AUTH_LOGIN_REMAP.map(([, key]) => key))},X={},P={},lo=false,z=0,y;` +
+      "try{var q=new URLSearchParams(location.search),h=location.hash," +
+      'u=new URLSearchParams(h.charAt(0)==="#"?h.slice(1):h);' +
+      `lo=q.get(${J(INTENT_PARAM)})!=="signup"&&!q.has("code")&&!u.get("access_token")&&!u.has("error_description");}catch(x){lo=false;}` +
+      // X[sign-up key] = [the English login word, the reader's]. A locale with
+      // no word of its own reads the English one; with no English one there
+      // is no login form to show.
+      `if(lo){y=${own}(L,g)?L[g]:[];for(i=0;i<R.length;i++){if(typeof L[${J(DEFAULT_LOCALE)}][i]!=="string"){lo=false;break;}` +
+      `X[R[i]]=[L[${J(DEFAULT_LOCALE)}][i],typeof y[i]==="string"?y[i]:L[${J(DEFAULT_LOCALE)}][i]];P[N[i]]=X[R[i]][1];}}`
+    : "";
+  // The login word in place of the sign-up one. English first and unrecorded,
+  // then the reader's through put(): what settle() puts back for a reader
+  // whose dictionary never arrives is then "Welcome back", not the sign-up
+  // form's heading.
+  const loginWord = login ? `if(lo&&${own}(X,k)){e.textContent=X[k][0];put(e,null,X[k][1]);z++;continue;}` : "";
+  // P is the reader's three login words by the login key, left beside
+  // settle for the page (app/auth/page.tsx). React renders a login visit's
+  // heading, line and button afresh once it has read the address, and until
+  // the reader's dictionary has loaded that render is English: without these
+  // a Sinhala reader's login form went English and back about a second
+  // later, moving the Log in button up 36 px and down again as it did.
+  // Last, after every word on the page is written: the password box says
+  // which password it wants, and only then is the form shown. Three swaps or
+  // the form stays hidden, so no frame of it reads "Create your account".
+  const loginShow = login
+    ? `if(lo&&z===R.length){y=d.getElementById("password");if(y)y.setAttribute("autocomplete","current-password");` +
+      `window[${G}].${AUTH_LOGIN_HELD}=P;d.documentElement.setAttribute(${J(AUTH_EARLY_ATTR)},${J(AUTH_EARLY_LOGIN)});}`
+    : "";
   return [
     "(function(){try{",
-    `var T=${T},K=${K},d=document,g=d.documentElement.getAttribute("data-lang");`,
-    "if(!Object.prototype.hasOwnProperty.call(T,g))return;",
-    "var r=T[g],m={},W=[],i,j,n,e,v,p,s,c;",
+    `var T=${T},K=${K},d=document,g=d.documentElement.getAttribute("data-lang"),i,k;`,
+    loginHead,
+    // English, or a language with no row: nothing to write, unless this is
+    // /auth's login visit, whose three words are written in every language.
+    `var H=${own}(T,g);`,
+    login ? "if(!H&&!lo)return;" : "if(!H)return;",
+    "var r=H?T[g]:[],m={},W=[],j,n,e,v,p,s,c;",
     // put(element, attribute, or null for the text, word): writes it and
     // records [element, attribute, what was there, what was written].
     "function put(e,a,v){var o=a?e.getAttribute(a):e.textContent;if(o===v)return;W.push([e,a,o,v]);if(a)e.setAttribute(a,v);else e.textContent=v;}",
@@ -256,13 +403,14 @@ function firstPaintScript(
     "f=q[0].firstChild;if(f&&f===q[0].lastChild&&f.nodeType===3)f.nodeValue=q[2];else q[0].textContent=q[2];}}};",
     "for(i=0;i<K.length;i++)if(typeof r[i]===\"string\")m[K[i]]=r[i];",
     `n=d.querySelectorAll("["+${t}+"]");`,
-    `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${t})];if(typeof v==="string")put(e,null,v);}`,
+    `for(i=0;i<n.length;i++){e=n[i];k=e.getAttribute(${t});${loginWord}v=m[k];if(typeof v==="string")put(e,null,v);}`,
     `n=d.querySelectorAll("["+${ph}+"]");`,
     `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${ph})];if(typeof v==="string")put(e,"placeholder",v);}`,
     `n=d.querySelectorAll("["+${la}+"]");`,
     `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${la})];if(typeof v==="string")put(e,"aria-label",v);}`,
     `n=d.querySelectorAll("["+${lg}+"]");`,
-    "for(i=0;i<n.length;i++)put(n[i],\"lang\",g);",
+    // Only for a language with a row: the English page says nothing here.
+    "if(H)for(i=0;i<n.length;i++)put(n[i],\"lang\",g);",
     `n=d.querySelectorAll("["+${sp}+"]");`,
     `for(i=0;i<n.length;i++){e=n[i];v=m[e.getAttribute(${sp})];if(typeof v!=="string")continue;`,
     `p=v.split(${cut});s=[];c=e.children;`,
@@ -272,6 +420,7 @@ function firstPaintScript(
     // The web font waits for `load`; see FP_FONT_ATTR.
     `for(i=0;i<${F}.length;i++)if(${F}[i]===g){e=d.documentElement;e.setAttribute(${fa},"");`,
     `window.addEventListener("load",function(){e.removeAttribute(${fa});});}`,
+    loginShow,
     "}catch(x){}})();",
   ].join("");
 }

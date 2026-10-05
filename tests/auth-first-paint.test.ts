@@ -33,7 +33,29 @@ import vm from "node:vm";
 import { parse } from "acorn";
 import { createElement, Suspense, type ComponentType, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { AUTH_FIRST_PAINT_KEYS, FP_FONT_ATTR, authFirstPaintRow, authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable, authFirstPaintWord, shareFirstPaintStyle } from "../lib/i18n/first-paint-script";
+import {
+  AUTH_EARLY_ATTR,
+  AUTH_EARLY_LOGIN,
+  AUTH_FIRST_PAINT_KEYS,
+  AUTH_LOGIN_HELD,
+  AUTH_LOGIN_REMAP,
+  FP_FONT_ATTR,
+  authFirstPaintRow,
+  authFirstPaintScript,
+  authFirstPaintStyle,
+  authFirstPaintTable,
+  authFirstPaintWord,
+  authLoginFirstPaintStyle,
+  authLoginFirstPaintTable,
+  inviteFirstPaintScript,
+  landingFirstPaintScript,
+  shareFirstPaintScript,
+  shareFirstPaintStyle,
+  tryFirstPaintScript,
+} from "../lib/i18n/first-paint-script";
+import { addressCarriesSignIn } from "../lib/auth-hint";
+import { INTENT_PARAM, authIntent } from "../lib/auth-intent";
+import { PREPAINT_CSS, prepaintScript } from "../lib/auth-prepaint";
 import { SINHALA_FALLBACK_FAMILY, SINHALA_SYSTEM_FAMILY } from "../lib/i18n/sinhala-fonts";
 import { FP_GLOBAL, FP_LABEL_ATTR, FP_LANG_ATTR, FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR, fpLabel, fpLang, fpPart, fpPlaceholder, fpText } from "../lib/i18n/first-paint";
 import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, loadDictionary, translate, type Locale } from "../lib/i18n";
@@ -146,6 +168,9 @@ function fakeDocument(els: El[], lang: string | null) {
   const root = new El("html", lang === null ? {} : { "data-lang": lang });
   return {
     documentElement: root,
+    getElementById(id: string) {
+      return els.find((e) => e.getAttribute("id") === id) ?? null;
+    },
     querySelectorAll(selector: string) {
       const m = /^\[([\w-]+)\]$/.exec(selector);
       assert.ok(m, `the script asked for ${selector}, which this stub does not answer`);
@@ -510,4 +535,296 @@ test("the page settles the script's words once the provider is ready", () => {
 test("the page cuts the terms sentence where the script does", () => {
   const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
   assert.ok(src.includes(`.split(${FP_SPLIT_PATTERN})`), "the page and the script split auth.agree differently");
+});
+
+// ── A login visit: the static sign-up form, made the login form ────────────
+//
+// A bare /auth and every /auth?redirect=… read "Loading…" until the page's
+// JavaScript had run: the static form is the sign-up form, and
+// lib/auth-prepaint.ts shows it only to a visit that asked for sign-up. The
+// first-paint script now writes the login form's three words over the sign-up
+// form's and only then says the form may be shown.
+
+type Address = { search?: string; hash?: string };
+type Shown = { value: string; words: string[]; page: ReturnType<typeof shown>; autocomplete: string | null };
+
+const LOGIN_FROM = AUTH_LOGIN_REMAP.map(([from]) => from) as readonly string[];
+const loginKey = (key: string) => AUTH_LOGIN_REMAP.find(([from]) => from === key)?.[1] ?? key;
+
+/**
+ * The script, run on the page's own markup at an address. `shownAs` is what
+ * the page read at each moment the script said the form may be shown: the
+ * three words, the whole page, and what the password box asked for.
+ */
+async function visit(lang: string | null, where: Address | "unreadable" = {}, login?: Record<string, Array<string | null>>, drop?: string) {
+  const els = elements(await html).filter((e) => e.getAttribute(FP_TEXT_ATTR) !== drop || drop === undefined);
+  const doc = fakeDocument(els, lang);
+  const root = doc.documentElement;
+  const three = () => LOGIN_FROM.map((from) => els.find((e) => e.getAttribute(FP_TEXT_ATTR) === from)?.textContent.trim() ?? "(none)");
+  const shownAs: Shown[] = [];
+  const set = root.setAttribute.bind(root);
+  root.setAttribute = (name: string, value: string) => {
+    if (name === AUTH_EARLY_ATTR) shownAs.push({ value, words: three(), page: shown(els), autocomplete: doc.getElementById("password")?.getAttribute("autocomplete") ?? null });
+    set(name, value);
+  };
+  const location =
+    where === "unreadable"
+      ? {
+          get search(): string {
+            throw new Error("SecurityError");
+          },
+          hash: "",
+        }
+      : { search: where.search ?? "", hash: where.hash ?? "" };
+  const window: Record<string, unknown> = { addEventListener() {} };
+  vm.runInNewContext(authFirstPaintScript(await table, login), { document: doc, window, location, URLSearchParams });
+  return { els, root, shownAs, three, window };
+}
+
+test("the login form's three words are in all ten locales, English included", async () => {
+  await Promise.all(LOCALES.map((l) => loadDictionary(l)));
+  const login = authLoginFirstPaintTable();
+  assert.deepEqual(Object.keys(login).sort(), [...LOCALES].sort());
+  for (const locale of LOCALES) {
+    assert.deepEqual(login[locale], AUTH_LOGIN_REMAP.map(([, to]) => translate(locale, to)), `${locale}'s login words`);
+    login[locale].forEach((w, i) => assert.ok(typeof w === "string" && w !== AUTH_LOGIN_REMAP[i][1], `${locale} has no ${AUTH_LOGIN_REMAP[i][1]}`));
+  }
+  // Each word it replaces is in the static form once, and the page renders
+  // the login key in that same place for a login visit.
+  const els = elements(await html);
+  const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
+  for (const [from, to] of AUTH_LOGIN_REMAP) {
+    assert.equal(els.filter((e) => e.getAttribute(FP_TEXT_ATTR) === from).length, 1, `${from} is not marked once in the static form`);
+    assert.ok(src.includes(`"${from}"`) && src.includes(`"${to}"`), `the page no longer renders ${from} or ${to}`);
+  }
+  assert.match(src, /fpText\(intent === "signup" \? "auth\.createAccount" : "auth\.welcomeBack"\)/);
+  assert.match(src, /fpText\(intent !== "signup" \? "auth\.subtitle" : /);
+  assert.match(src, /return action === "signup" \? "auth\.signup" : "auth\.login";/);
+});
+
+test("a login visit's form is the login form, in the reader's language, before it is shown", async () => {
+  await Promise.all(LOCALES.map((l) => loadDictionary(l)));
+  for (const search of ["", "?redirect=/dashboard", `?${INTENT_PARAM}=login`, `?${INTENT_PARAM}=Signup`, "?redirect=%2Fpack%2F1&lang=si"]) {
+    for (const lang of [...LOCALES, null, "xx"]) {
+      const locale = (LOCALES as readonly string[]).includes(lang ?? "") ? (lang as Locale) : DEFAULT_LOCALE;
+      const { els, shownAs } = await visit(lang, { search });
+      const at = `${lang} at /auth${search}`;
+      assert.equal(shownAs.length, 1, `${at}: the form was ${shownAs.length ? "shown twice" : "left behind Loading"}`);
+      const [first] = shownAs;
+      assert.equal(first.value, AUTH_EARLY_LOGIN);
+      // At the moment it was shown: the three words, and everything else.
+      assert.deepEqual(first.words, AUTH_LOGIN_REMAP.map(([, to]) => word(locale, to)), `${at}: shown with other words than the login form's`);
+      assert.deepEqual(first.page, shown(els), `${at}: words were still being written after the form was shown`);
+      assert.equal(first.autocomplete, "current-password", `${at}: the password box still asks a manager for a new password`);
+      for (const e of marked(els, FP_TEXT_ATTR)) assert.equal(e.textContent.trim(), word(locale, loginKey(e.getAttribute(FP_TEXT_ATTR)!)), at);
+      for (const e of marked(els, FP_PLACEHOLDER_ATTR)) assert.equal(e.getAttribute("placeholder"), word(locale, e.getAttribute(FP_PLACEHOLDER_ATTR)!), at);
+      // No sign-up word, in English or in the reader's language, anywhere.
+      const signup = new Set(LOGIN_FROM.flatMap((from) => [word(DEFAULT_LOCALE, from), word(locale, from)]));
+      for (const e of els) assert.ok(!signup.has(e.text.trim()), `${at}: "${e.text.trim()}" is still on the page`);
+      // An English page is not given a language it did not have.
+      assert.equal(marked(els, FP_LANG_ATTR)[0].getAttribute("lang"), locale === DEFAULT_LOCALE ? null : locale, at);
+    }
+  }
+});
+
+test("only a login visit that carries no sign-in is shown the login form, by the page's own two tests", async () => {
+  const searches = ["", "?redirect=/dashboard", `?${INTENT_PARAM}=signup`, `?${INTENT_PARAM}=login`, `?${INTENT_PARAM}=signup&redirect=/claim`, "?code=1", "?code=", `?${INTENT_PARAM}=login&code=abc`, "?redirect=/dashboard&code=abc"];
+  const hashes = ["", "#access_token=x", "#access_token=x&type=recovery", "#access_token=", "#error_description=x", "#error=access_denied&error_description=", "#type=recovery", "access_token=x"];
+  const untouched = { en: shown((await run("en"))), si: shown((await run("si"))) };
+  let shownCount = 0;
+  for (const search of searches) {
+    for (const hash of hashes) {
+      for (const lang of ["en", "si"] as const) {
+        const { els, root, shownAs, window } = await visit(lang, { search, hash });
+        const login = authIntent(new URLSearchParams(search).get(INTENT_PARAM)) === "login" && !addressCarriesSignIn({ search, hash });
+        assert.equal(root.getAttribute(AUTH_EARLY_ATTR), login ? AUTH_EARLY_LOGIN : null, `${lang} at /auth${search}${hash}`);
+        assert.equal(shownAs.length, login ? 1 : 0);
+        // A visit that is not shown the login form keeps the page it had on
+        // main: the sign-up form's words, in its language.
+        if (!login) assert.deepEqual(shown(els), untouched[lang], `${lang} at /auth${search}${hash}: the page changed for a visit that is not a login`);
+        else shownCount++;
+        // And only a visit shown the login form leaves the page its words.
+        const api = window[FP_GLOBAL] as Record<string, unknown> | undefined;
+        assert.equal(api !== undefined && AUTH_LOGIN_HELD in api, login && api !== undefined, `${lang} at /auth${search}${hash}`);
+      }
+    }
+  }
+  assert.ok(shownCount >= 12, "too few login visits for this test to mean anything");
+  // An address that cannot be read is a visit that waits for React, with its
+  // words still written.
+  const { els, root } = await visit("si", "unreadable");
+  assert.equal(root.getAttribute(AUTH_EARLY_ATTR), null);
+  assert.deepEqual(shown(els), untouched.si);
+});
+
+test("the login form and the sign-up form are never both claimed, and share one attribute", () => {
+  // lib/auth-prepaint.ts writes "signup" on the attribute this script writes
+  // "login" on, and its stylesheet reads the same one.
+  assert.ok(prepaintScript().includes(`r.setAttribute("${AUTH_EARLY_ATTR}","signup")`), "the pre-paint script writes another attribute");
+  assert.ok(PREPAINT_CSS.includes(`[${AUTH_EARLY_ATTR}="signup"]`), "the pre-paint stylesheet reads another attribute");
+  assert.notEqual(AUTH_EARLY_LOGIN, "signup");
+  // The two address tests differ in one comparison and nothing else.
+  const mine = /lo=(q\.get\([^;]*);\}catch/.exec(authFirstPaintScript({}))?.[1];
+  const theirs = /if\((q\.get\(.*?)\)r\.setAttribute/.exec(prepaintScript())?.[1];
+  assert.ok(mine && theirs, "one of the two address tests is no longer where this test reads it");
+  assert.equal(mine.replace('!=="signup"', '==="signup"').replace(/u\./g, "g."), theirs);
+});
+
+test("a login word that is missing is the English one, and with no English one the form waits for React", async () => {
+  const login = authLoginFirstPaintTable();
+  // Sinhala without a heading of its own: the English login heading, never
+  // the sign-up one.
+  const partial = await visit("si", {}, { ...login, si: [null, login.si[1], login.si[2]] });
+  assert.equal(partial.shownAs.length, 1);
+  assert.deepEqual(partial.three(), [login.en[0], login.si[1], login.si[2]]);
+  // No English word: nothing is shown.
+  for (const lang of ["en", "si"]) {
+    const none = await visit(lang, {}, { ...login, en: [login.en[0], null, login.en[2]] });
+    assert.equal(none.root.getAttribute(AUTH_EARLY_ATTR), null, `${lang}: shown with a word missing`);
+  }
+  // No table for English at all: the script fails as a whole, and shows nothing.
+  const { en: _en, ...rest } = login;
+  void _en;
+  assert.equal((await visit("en", {}, rest)).root.getAttribute(AUTH_EARLY_ATTR), null);
+  // A form with one of the three words not in it is not a form this script
+  // knows how to make the login form.
+  for (const from of LOGIN_FROM) {
+    const missing = await visit("en", {}, undefined, from);
+    assert.equal(missing.root.getAttribute(AUTH_EARLY_ATTR), null, `shown as the login form with ${from} nowhere to be swapped`);
+  }
+});
+
+test("a login reader whose dictionary never arrives gets the English login form back, not the sign-up one", async () => {
+  await Promise.all(LOCALES.map((l) => loadDictionary(l)));
+  const english = await visit(DEFAULT_LOCALE);
+  for (const lang of LOCALES.filter((l) => l !== DEFAULT_LOCALE)) {
+    const { els, window, three } = await visit(lang);
+    (window[FP_GLOBAL] as Settle).settle(DEFAULT_LOCALE);
+    assert.deepEqual(three(), AUTH_LOGIN_REMAP.map(([, to]) => word(DEFAULT_LOCALE, to)), `${lang}: settled to other words than the English login form's`);
+    assert.deepEqual(shown(els), shown(english.els), `${lang}: the page is not the English login form`);
+  }
+  // And one whose dictionary arrives keeps their words.
+  const { els, window } = await visit("ko");
+  const before = shown(els);
+  (window[FP_GLOBAL] as Settle).settle("ko");
+  assert.deepEqual(shown(els), before);
+});
+
+test("React's own render of a login visit keeps the reader's three words until their dictionary has loaded", async () => {
+  await Promise.all(LOCALES.map((l) => loadDictionary(l)));
+  // React renders the login form's heading, line and button afresh once it
+  // has read the address, in English until the dictionary is in. On a phone
+  // that was the Sinhala login form going English and back a second later,
+  // with the Log in button moving 36 px up and down under the reader's thumb
+  // as Sign up arrived below it. The script leaves its words; the page reads
+  // them until the provider is ready.
+  for (const lang of LOCALES) {
+    const { window } = await visit(lang);
+    const held = (window[FP_GLOBAL] as Record<string, unknown>)[AUTH_LOGIN_HELD];
+    assert.deepEqual({ ...(held as object) }, Object.fromEntries(AUTH_LOGIN_REMAP.map(([, to]) => [to, word(lang, to)])), `${lang}: the words left for the page`);
+  }
+  const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
+  // It reads the property the script writes…
+  assert.ok(src.includes(`)[FP_GLOBAL]?.${AUTH_LOGIN_HELD}?.[key]`), "the page reads another property than the script writes");
+  // …only until the provider knows the page's language, so a reader whose
+  // dictionary never arrives ends on English and one whose does on `t`…
+  assert.ok(src.includes("const loginWord = (key: string) => (ready ? undefined : heldLoginWord(key)) ?? t(key);"));
+  // …for exactly the three words, on a login visit only.
+  assert.ok(src.includes('{intent === "signup" ? t("auth.createAccount") : loginWord("auth.welcomeBack")}'));
+  assert.match(src, /\{intent !== "signup"\s*\? loginWord\("auth\.subtitle"\)/);
+  assert.ok(src.includes('return key === "auth.login" && intent === "login" ? loginWord(key) : t(key);'));
+  assert.equal(src.split("loginWord(").length - 1, 3, "the script's words are used somewhere it did not write them");
+  assert.deepEqual(AUTH_LOGIN_REMAP.map(([, to]) => to), ["auth.welcomeBack", "auth.subtitle", "auth.login"]);
+});
+
+/**
+ * The login stylesheet's rules: [selector, declarations]. The one rule in a
+ * media query is given as its inner rule with the query in front.
+ */
+const loginRules = () => {
+  const css = authLoginFirstPaintStyle();
+  const media = /@media \(([^)]*)\)\{([^{}]*\{[^{}]*\})\}/g;
+  const inMedia = [...css.matchAll(media)].map((m) => [`@${m[1]} ${m[2].split("{")[0]}`, m[2].split("{")[1].slice(0, -1)] as [string, string]);
+  const plain = css
+    .replace(media, "")
+    .split("}")
+    .filter(Boolean)
+    .map((chunk) => chunk.split("{") as [string, string]);
+  return [...plain, ...inMedia];
+};
+
+test("the login stylesheet shows the form on the same terms as sign-up, and hides what only sign-up has", () => {
+  const rules = loginRules();
+  // Both answers, storage holds no token and the script said login, and a
+  // browser that understands `:has`: the rooms below are kept with it, so
+  // without it the form is not shown at all.
+  const gate = `html[data-auth="out"][${AUTH_EARLY_ATTR}="${AUTH_EARLY_LOGIN}"]:has(body) `;
+  assert.equal(rules.length, 6);
+  for (const [selector] of rules) {
+    // Every rule waits for all of that, and dies with the static form.
+    assert.ok(selector.replace(/^@pointer:coarse /, "").startsWith(gate), `a rule that does not wait for both answers: ${selector}`);
+    assert.ok(selector.includes("[data-auth-prepaint="), `a rule that outlives the static form: ${selector}`);
+  }
+  const find = (selector: string, query = "") => rules.find(([s]) => s === query + gate + selector)?.[1];
+  assert.equal(find('[data-auth-prepaint="form"]'), "display:block");
+  assert.equal(find('[data-auth-prepaint="wait"]'), "display:none");
+  // It outranks the rule that hides the form: the same shape as sign-up's.
+  assert.ok(PREPAINT_CSS.includes(`html[data-auth="out"][${AUTH_EARLY_ATTR}="signup"] [data-auth-prepaint="form"]{display:block}`));
+  // "Already have an account? Log in" is the sign-up form's.
+  assert.equal(find(`[data-auth-prepaint="form"] p:has(>[${FP_TEXT_ATTR}="auth.haveAccount"])`), "display:none");
+  const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
+  // Room for "Forgot password?", set as the page sets that button, and gone
+  // once the button is there.
+  assert.equal(
+    find('[data-auth-prepaint="form"] form>div:has(#password):not(:has(>button))::after'),
+    'content:"\\a0";display:inline-block;margin-top:.5rem;font-size:.75rem;line-height:1rem',
+    "no room is kept for the line React adds under the password box",
+  );
+  const forgot = /\{intent !== "signup" && \(\s*<button\s+type="button"\s+disabled=\{loading !== null\}\s+onClick=\{\(\) => void forgot\(\)\}\s+className="([^"]*)"/.exec(src);
+  assert.ok(forgot, "the page's Forgot password button is no longer where this test reads it");
+  assert.match(forgot[1], /(^| )mt-2( |$)/);
+  assert.match(forgot[1], /(^| )text-xs( |$)/);
+  // Room for the second button, sized as the page and app/globals.css size
+  // it, and gone once it is there. Without it Log in is the whole row until
+  // React arrives and half of it after.
+  const second = '[data-auth-prepaint="form"] div:has(>button[type="submit"]):not(:has(>button[type="button"]))::after';
+  assert.equal(find(second), 'content:"\\a0";flex:1 1 0%;padding:.75rem 1.25rem;border:1px solid transparent;font-size:.875rem;line-height:1.2', "no room is kept for the button React adds beside Log in");
+  assert.equal(find(second, "@pointer:coarse "), "min-height:44px");
+  const pair = /<div className="([^"]*)">\s*<button\s+type="submit"[\s\S]*?className="([^"]*)"[\s\S]*?\{intent === "login" && \(\s*<button\s+type="button"\s+disabled=\{loading !== null\}\s+onClick=\{handleOtherClick\}\s+className="([^"]*)"/.exec(src);
+  assert.ok(pair, "the page's two buttons are no longer where this test reads them");
+  assert.equal(pair[1], "flex flex-col gap-3 pt-2 sm:flex-row");
+  for (const cls of ["btn-ghost", "flex-1", "px-5", "py-3", "text-sm"]) assert.ok(pair[3].split(" ").includes(cls), `the second button is no longer ${cls}`);
+  const globals = withoutCssComments(readFileSync(join(__dirname, "..", "app/globals.css"), "utf8"));
+  assert.match(globals, /\.btn-glow,\s*\.btn-ghost \{[^}]*line-height: 1\.2;/);
+  assert.match(globals, /\.btn-ghost \{[^}]*border: 1px solid /);
+  assert.match(globals, /@media \(pointer: coarse\) \{\s*\.btn-glow:not\([^{]*\.btn-ghost:not\([^{]*\{\s*min-height: 44px;/);
+});
+
+test("the login rules reach /auth only, through the layout, and the page's HTML carries none of it", async () => {
+  // The stylesheet /, /try and /invite share has no login rule.
+  assert.doesNotMatch(authFirstPaintStyle(), /data-auth/);
+  assert.doesNotMatch(shareFirstPaintStyle(), /data-auth/);
+  // Nor has any other page's script the login code.
+  for (const script of [tryFirstPaintScript({}), landingFirstPaintScript({}), inviteFirstPaintScript({}), shareFirstPaintScript({})]) {
+    assert.doesNotMatch(script, /data-auth|location|current-password/);
+  }
+  assert.match(authFirstPaintScript({}), /data-auth-early/);
+  const { default: AuthLayout } = await import("../app/auth/layout");
+  const out = renderToString(AuthLayout({ children: createElement("form", { id: "page" }) as ReactNode }) as never);
+  const style = /<style>([\s\S]*?)<\/style>/.exec(out)?.[1] ?? "";
+  assert.ok(decode(style).includes(authLoginFirstPaintStyle()), "the layout does not send the login rules");
+  assert.ok(out.indexOf("<style>") > out.indexOf('<form id="page">'), "the login rules are ahead of the page, in its shell");
+  // The page's boundary is what tests/auth-streaming-headroom.test.ts counts:
+  // nothing of this is in the page.
+  const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
+  assert.doesNotMatch(src, /data-auth-early|AUTH_EARLY|authLogin/);
+});
+
+test("the login script is ES5, and a login word holding markup stays text", async () => {
+  const nasty = "</script><script>alert(1)</script><!-- \u2028\u2029";
+  const script = authFirstPaintScript(await table, { en: [nasty, nasty, nasty] });
+  assert.doesNotMatch(script, /<\/|<!--|\u2028|\u2029/);
+  assert.doesNotThrow(() => parse(script, { ecmaVersion: 5 }));
+  const { three } = await visit("en", {}, { en: [nasty, nasty, nasty] });
+  assert.deepEqual(three(), [nasty.trim(), nasty.trim(), nasty.trim()]);
 });
