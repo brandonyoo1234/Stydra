@@ -39,13 +39,11 @@ function get<T extends Formatter>(key: string, build: () => T): T {
  * constant — but a formatted date is decoration on a page full of real content,
  * and a decoration must not be able to blank the screen it sits on.
  *
- * Missing locale *data* is a separate thing and needs no handling: Intl doesn't
- * throw for it, it resolves to the runtime's default and formats in English.
- * That is not hypothetical — `supportedLocalesOf(["si"])` comes back empty on
- * some Chromium builds, so a Sinhala reader there gets English dates however
- * this is written. Worth knowing rather than assuming, because it means the
- * absence of Sinhala month names on a page is a browser without the data, not
- * a bug here. Every other locale we ship is in every ICU build we've checked.
+ * Missing locale *data* is a separate thing, and `safely` cannot see it: Intl
+ * doesn't throw for it, it resolves to the runtime's default and formats in
+ * English. For nine of the ten locales that never happens — they are in every
+ * ICU build we've checked. Sinhala is the one that isn't, and it is handled
+ * below (`hasLocaleData`, `siDate`, `siList`) rather than here.
  */
 function safely<T>(run: () => T, fallback: () => T): T {
   try {
@@ -53,6 +51,163 @@ function safely<T>(run: () => T, fallback: () => T): T {
   } catch {
     return fallback();
   }
+}
+
+// Sinhala, where the browser has no Sinhala.
+//
+// Desktop Chrome ships a trimmed ICU with no `si` in it (measured on Chrome 154
+// for macOS: `Intl.DateTimeFormat.supportedLocalesOf(["si-LK"])` is empty, and
+// so is `Intl.ListFormat`'s). Nothing throws. `new Intl.DateTimeFormat("si-LK")`
+// quietly resolves to en-US, so a student reading the app in Sinhala was told to
+// come back on "Wed, Oct 7" in the middle of a Sinhala sentence, and that a file
+// has to be "JPG, PNG, or WebP". Hindi, Korean, Japanese, Chinese and the
+// European five all format natively in that same browser; this is one locale's
+// gap, and the reason there is one table here and not ten.
+//
+// So when — and only when — the runtime says it has no Sinhala data, dates and
+// lists are composed from the tables below. They are copied from what Node 24
+// (ICU 78) prints for `si-LK`, and tests/si-intl-fallback.test.ts holds every
+// shape against that runtime's own Intl byte for byte, so a table that drifts
+// from the data fails there. A runtime that has the data never reaches them:
+// its Intl is the authority, including where its CLDR is older and names the
+// months differently.
+//
+// The shapes covered are the ones the app asks for, read off the call sites:
+//
+//   { weekday: "short", month: "short", day: "numeric" }   lib/next-review.ts — the day to come back
+//   { weekday: "long", month: "long", day: "numeric" }     app/signed-in-home.tsx — today
+//   { year: "numeric", month: "long", day: "numeric" }     components/StudyHeatmap.tsx — a day's label
+//   { year: "numeric", month: "short", day: "numeric" }    the default — /dashboard and /knowledge pack dates
+//   { month: "short" }                                     formatMonthShort — the heatmap's columns
+//   formatList(…, "disjunction")                           lib/image-mime.ts — "JPG, PNG, හෝ WebP"
+//   formatList(…, "conjunction")                           app/upload/page.tsx — the files left out
+//
+// plus what falls out of the same rule for free: a short or long month with an
+// optional numeric day and numeric year, a short or long weekday when the day
+// is there, and an optional `timeZone`. Anything else — a numeric month, a time, a
+// `dateStyle` — is not guessed at and stays with the runtime's Intl, exactly as
+// before.
+
+const localeData = new Map<string, boolean>();
+
+/**
+ * Whether this runtime can really format `locale`, for dates or for lists.
+ *
+ * Asked per constructor because ICU data is cut per service — a build can carry
+ * a locale's dates and not its lists. Remembered because the answer cannot
+ * change while the page is open and the heatmap asks once per day cell. A
+ * runtime with no `Intl.ListFormat` at all lands in the catch and answers "no",
+ * which is the truth.
+ */
+function hasLocaleData(kind: "date" | "list", locale: Locale): boolean {
+  const key = `${kind}:${locale}`;
+  const known = localeData.get(key);
+  if (known !== undefined) return known;
+  const has = safely(
+    () => (kind === "date" ? Intl.DateTimeFormat : Intl.ListFormat).supportedLocalesOf([bcp47(locale)]).length > 0,
+    () => false,
+  );
+  localeData.set(key, has);
+  return has;
+}
+
+/**
+ * Forget what `hasLocaleData` learned. For tests, which swap the runtime's
+ * answer underneath it; nothing in the app has a reason to call this.
+ */
+export function forgetLocaleData(): void {
+  localeData.clear();
+}
+
+// Sunday first, the order `Date#getDay` counts in. Thursday carries a
+// zero-width joiner inside its first letter, written as the escape so an editor
+// cannot quietly drop it — it is part of the spelling.
+const SI_WEEKDAY_LONG = ["ඉරිදා", "සඳුදා", "අඟහරුවාදා", "බදාදා", "බ්\u200dරහස්පතින්දා", "සිකුරාදා", "සෙනසුරාදා"] as const;
+const SI_WEEKDAY_SHORT = ["ඉරිදා", "සඳුදා", "අඟහ", "බදාදා", "බ්\u200dරහස්", "සිකු", "සෙන"] as const;
+// January first. ICU 78 abbreviates none of them, so short and long are one
+// list; they are kept as two names so a later CLDR that splits them is a
+// one-line change.
+const SI_MONTH_LONG = ["දුරුතු", "නවම්", "මැදින්", "බක්", "වෙසක්", "පොසොන්", "ඇසළ", "නිකිණි", "බිනර", "වප්", "ඉල්", "උඳුවප්"] as const;
+const SI_MONTH_SHORT = SI_MONTH_LONG;
+
+const EN_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/**
+ * The calendar fields of `d`, in the browser's zone or the one asked for.
+ *
+ * A named zone still needs Intl — there is no other way to ask what day it is
+ * in Colombo — but it needs only arithmetic from it, so it is asked in English,
+ * which every runtime has. An unknown zone throws here exactly as it would
+ * have thrown in the Sinhala formatter, and the caller treats that as "not
+ * mine".
+ */
+function calendarFields(d: Date, timeZone: string | undefined): { y: number; m: number; day: number; wd: number } | null {
+  if (timeZone === undefined) {
+    return { y: d.getFullYear(), m: d.getMonth(), day: d.getDate(), wd: d.getDay() };
+  }
+  const parts = get(
+    `z:${timeZone}`,
+    () => new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "numeric", day: "numeric", weekday: "short" }),
+  ).formatToParts(d);
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const y = Number(part("year"));
+  const m = Number(part("month")) - 1;
+  const day = Number(part("day"));
+  const wd = EN_WEEKDAYS.indexOf(part("weekday"));
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(day) || wd < 0) return null;
+  return { y, m, day, wd };
+}
+
+/**
+ * A date in Sinhala without Sinhala locale data, or null for a shape this
+ * doesn't know how to write.
+ *
+ * CLDR's order for `si` is year, month, day, then the weekday — after a comma
+ * when the year is there, after a space when it isn't. Digits are Latin, as
+ * they are in the real data.
+ */
+function siDate(d: Date, opts: Intl.DateTimeFormatOptions): string | null {
+  const o = opts as Record<string, unknown>;
+  for (const k of Object.keys(o)) {
+    if (o[k] === undefined) continue;
+    if (k !== "weekday" && k !== "month" && k !== "day" && k !== "year" && k !== "timeZone") return null;
+  }
+  const { weekday, month, day, year, timeZone } = opts;
+  if (month !== "short" && month !== "long") return null;
+  if (day !== undefined && day !== "numeric") return null;
+  if (year !== undefined && year !== "numeric") return null;
+  if (weekday !== undefined && weekday !== "short" && weekday !== "long") return null;
+  // A weekday beside a month with no day between them is a shape CLDR has no
+  // pattern for and ICU improvises ("සඳුදා (මාසය: දුරුතු)"). Nothing asks for it.
+  if (weekday && !day) return null;
+  if (timeZone !== undefined && typeof timeZone !== "string") return null;
+  // Years before 1 are written with an era, which is not a thing to improvise.
+  if (d.getUTCFullYear() < 2) return null;
+  const f = calendarFields(d, timeZone);
+  if (!f || f.y < 1 || f.m < 0 || f.m > 11) return null;
+
+  let out: string = (month === "long" ? SI_MONTH_LONG : SI_MONTH_SHORT)[f.m];
+  if (year) out = `${f.y} ${out}`;
+  if (day) out = `${out} ${f.day}`;
+  if (weekday) {
+    const name = (weekday === "long" ? SI_WEEKDAY_LONG : SI_WEEKDAY_SHORT)[f.wd];
+    out = year ? `${out}, ${name}` : `${out} ${name}`;
+  }
+  return out;
+}
+
+/**
+ * A list in Sinhala without Sinhala locale data: "a හෝ b", "a, b, හෝ c".
+ *
+ * CLDR keeps the comma before the last word for three or more and drops it for
+ * two, and uses one word — සහ — for both "and" lists and lists of units.
+ */
+function siList(items: readonly string[], type: Intl.ListFormatType): string {
+  const word = type === "disjunction" ? "හෝ" : "සහ";
+  const list = Array.from(items, String);
+  if (list.length <= 1) return list[0] ?? "";
+  if (list.length === 2) return `${list[0]} ${word} ${list[1]}`;
+  return `${list.slice(0, -1).join(", ")}, ${word} ${list[list.length - 1]}`;
 }
 
 /**
@@ -138,6 +293,13 @@ export function formatDate(
   // holds the epoch is entitled to print it. Absence coerced into the epoch was
   // the lie; the epoch itself never was.
   if (d === null || !Number.isFinite(d.getTime())) return "";
+  // Sinhala on a runtime with no Sinhala data: written from the tables above
+  // rather than handed to an Intl that would answer in English. `null` is a
+  // shape the tables don't cover, which stays the runtime's to print.
+  if (locale === "si" && !hasLocaleData("date", locale)) {
+    const own = safely(() => siDate(d, opts), () => null);
+    if (own !== null) return own;
+  }
   const key = `d:${locale}:${JSON.stringify(opts)}`;
   return safely(
     () => get(key, () => new Intl.DateTimeFormat(bcp47(locale), opts)).format(d),
@@ -212,6 +374,9 @@ export function formatList(
   items: readonly string[],
   type: Intl.ListFormatType = "disjunction",
 ): string {
+  // The same gap as `formatDate`'s, one constructor over: without Sinhala data
+  // the list comes back "JPG, PNG, or WebP" in the middle of a Sinhala sentence.
+  if (locale === "si" && !hasLocaleData("list", locale)) return siList(items, type);
   return safely(
     () => get(`l:${locale}:${type}`, () => new Intl.ListFormat(bcp47(locale), { type })).format(items),
     // A comma list reads in every language we ship. It loses the conjunction,
