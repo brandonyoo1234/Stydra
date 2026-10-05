@@ -284,3 +284,63 @@ test("a translated landing prefetches no other language and no legal page, and s
     for (const link of doors) assert.notEqual(link.prefetch, false, `${path}: ${link.href} lost its prefetch`);
   }
 });
+
+/**
+ * The home page's own links (review of footer-prefetch). app/landing-page.tsx
+ * writes three links to the legal pages itself, outside PublicFooter: the terms
+ * line under the prices, "ask us" beside the questions, and Feedback in the
+ * footer's Product column. With the footer's rows fixed and these three left at
+ * the default, `/` at 390x800 still sent 4 `?_rsc=` requests to /terms and 4 to
+ * /feedback on the way to the footer, while /es, /si and /ko sent none.
+ *
+ * The page is a client component full of hooks, so its tree cannot be read the
+ * way the components above are. This reads each `<Link …>` opening tag in the
+ * source, walking braces so an arrow function's `>` does not end the tag early.
+ */
+function linkTagsIn(source: string): string[] {
+  const tags: string[] = [];
+  for (let at = source.indexOf("<Link"); at !== -1; at = source.indexOf("<Link", at + 1)) {
+    if (/[\w.]/.test(source[at + 5] ?? "")) continue; // <LinkSomething
+    if (/^\s*(\/\/|\*|\{?\/\*)/.test(source.slice(source.lastIndexOf("\n", at) + 1, at))) continue; // named in a comment
+    let depth = 0;
+    let end = at + 5;
+    for (; end < source.length; end++) {
+      const ch = source[end];
+      if (ch === "{") depth++;
+      else if (ch === "}") depth--;
+      else if (ch === ">" && depth === 0) break;
+    }
+    tags.push(source.slice(at, end + 1));
+  }
+  return tags;
+}
+
+test("the home page's own links to the legal pages are not prefetched either, and its doors still are", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../app/landing-page.tsx", import.meta.url), "utf8");
+  const tags = linkTagsIn(source).map((tag) => ({ tag, href: /\bhref=(?:"([^"]*)"|\{([^}]*)\})/.exec(tag) }));
+  assert.ok(tags.length >= 25, `read ${tags.length} links from the home page; the reader lost the file's shape`);
+  for (const { tag, href } of tags) assert.ok(href, `a link with no readable href: ${tag}`);
+
+  const literal = tags.filter((l) => l.href![1] !== undefined).map((l) => ({ tag: l.tag, href: l.href![1] }));
+  const legal = literal.filter((l) => LEGAL.includes(pathOf(l.href)));
+  assert.deepEqual(
+    legal.map((l) => l.href),
+    ["/terms#fair-use", "/feedback", "/feedback"],
+    "the terms line under the prices, the questions' ask-us link, and the footer's Feedback",
+  );
+  for (const link of legal) {
+    assert.match(link.tag, /\sprefetch=\{false\}/, `/: ${link.href} is fetched when it scrolls into view: ${link.tag}`);
+  }
+
+  // No other spelling of a legal page slips past the list above.
+  for (const { tag, href } of tags) {
+    const expr = href![2];
+    if (expr !== undefined) assert.doesNotMatch(expr, /privacy|terms|feedback/, `a computed legal href the list cannot see: ${tag}`);
+  }
+
+  // The reader's next page is still warm.
+  const doors = tags.filter((l) => (l.href![1] !== undefined ? pathOf(l.href![1]) === "/try" : /signupPath|loginPath|signInHref/.test(l.href![2])));
+  assert.ok(doors.length >= 8, `the demo and the account links, found ${doors.length}`);
+  for (const door of doors) assert.doesNotMatch(door.tag, /\bprefetch=/, `a door lost its prefetch: ${door.tag}`);
+});

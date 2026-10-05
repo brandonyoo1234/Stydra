@@ -1406,6 +1406,7 @@ export default function Home() {
           <p className="mt-4">
             <Link
               href="/terms#fair-use"
+              prefetch={false}
               className="inline-flex min-h-11 items-center text-xs underline underline-offset-4"
               style={{ color: S.muted }}
             >
@@ -1439,7 +1440,7 @@ export default function Home() {
             <SectionHead title={t("landing.faq.title")}>
               <p className="mt-4 max-w-[24em] text-sm leading-relaxed" style={{ color: S.muted }}>
                 {t("landing.faq.askPrefix")}{" "}
-                <Link href="/feedback" className="font-medium underline underline-offset-4" style={{ color: S.text }}>
+                <Link href="/feedback" prefetch={false} className="font-medium underline underline-offset-4" style={{ color: S.text }}>
                   {t("landing.faq.askLink")}
                 </Link>{" "}
                 {t("landing.faq.askSuffix")}
@@ -1555,7 +1556,7 @@ export default function Home() {
                 </a>
               </li>
               <li>
-                <Link href="/feedback" className="inline-flex min-h-11 min-w-11 items-center hover:underline">
+                <Link href="/feedback" prefetch={false} className="inline-flex min-h-11 min-w-11 items-center hover:underline">
                   {t("landing.footer.feedback")}
                 </Link>
               </li>
