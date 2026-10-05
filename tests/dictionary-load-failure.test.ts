@@ -95,6 +95,12 @@ function walk(root: FakeNode, into: FakeElement[] = []): FakeElement[] {
 }
 
 const notice = (win: FakeWindow) => walk(win.document.body as unknown as FakeNode).find((e) => e.hasAttribute("data-dictionary-failed")) ?? null;
+/**
+ * Which language the line on screen names, or null for no line. Asserted on
+ * instead of the element: a failing `assert.equal(element, null)` would try to
+ * print an element React has hung its whole fiber tree on, and never finish.
+ */
+const shown = (win: FakeWindow) => notice(win)?.getAttribute("data-dictionary-failed") ?? null;
 
 /** The props React gave an element, which is where its click handler lives. */
 function press(el: FakeElement): void {
@@ -145,8 +151,68 @@ test("the provider, control: a dictionary that arrived draws nothing", async () 
   const page = await mountProvider(win);
   await until("Japanese arrived", () => page.i18n().locale === "ja");
   await settle(200);
-  assert.equal(notice(win), null, "a reader whose words loaded was shown the failure line");
+  assert.equal(shown(win), null, "a reader whose words loaded was shown the failure line");
   page.leave();
+});
+
+/**
+ * A download held open: the next `loadDictionary(locale)` — the provider's own,
+ * through `adoptLocale` — joins this one, which settles only when told to.
+ * `loadDictionary` dedupes concurrent calls, so this is the chunk still on the
+ * wire as far as the provider can tell.
+ */
+function hold(locale: Locale): { arrive: () => void; fail: () => void } {
+  let arrive!: () => void;
+  let fail!: () => void;
+  void loadDictionary(locale, () => new Promise<{ default: typeof en }>((resolve, reject) => {
+    arrive = () => resolve({ default: en });
+    fail = () => reject(new Error(`Loading chunk ${locale} failed.`));
+  }));
+  return { arrive: () => arrive(), fail: () => fail() };
+}
+
+test("the provider, while the reader's words are still downloading: no line — and then one, only if they failed", async () => {
+  // Every non-English reader on a hard load spends a moment wanting a language
+  // whose dictionary has not arrived yet. That is not a failure, and drawing
+  // the line then would push the page down for every one of them, on every load.
+  const chunk = hold("de");
+  const { win } = openWith("de");
+  const page = await mountProvider(win);
+  try {
+    await until("the provider asked for German", () => page.i18n().wanted === "de");
+    await settle(200);
+    assert.equal(page.i18n().locale, "en", "German was claimed before it arrived");
+    assert.equal(shown(win), null, "the failure line was drawn while German was still downloading");
+
+    chunk.fail();
+    await until("the line saying German did not load", () => notice(win) !== null);
+    assert.equal(shown(win), "de");
+  } finally {
+    chunk.fail();
+    page.leave();
+  }
+});
+
+test("the provider, while a picked language is still downloading: no line, and none once it arrives", async () => {
+  const { win } = openWith("en");
+  const page = await mountProvider(win);
+  await until("ready", () => page.i18n().ready);
+  const chunk = hold("pt");
+  try {
+    page.i18n().setLocale("pt" as never);
+    await until("the pick was taken", () => page.i18n().wanted === "pt");
+    await settle(200);
+    assert.equal(page.i18n().locale, "en");
+    assert.equal(shown(win), null, "the failure line was drawn while Portuguese was still downloading");
+
+    chunk.arrive();
+    await until("Portuguese arrived", () => page.i18n().locale === "pt");
+    await settle(200);
+    assert.equal(shown(win), null, "a reader whose words arrived was shown the failure line");
+  } finally {
+    chunk.arrive();
+    page.leave();
+  }
 });
 
 test("the provider, control: an English reader never sees it", async () => {
@@ -155,7 +221,7 @@ test("the provider, control: an English reader never sees it", async () => {
   await until("ready", () => page.i18n().ready);
   await settle(200);
   assert.equal(page.i18n().locale, "en");
-  assert.equal(notice(win), null);
+  assert.equal(shown(win), null);
   page.leave();
 });
 
@@ -166,7 +232,7 @@ test("the provider: a pick whose download fails says so, and picking another lan
   failNext.add("fr");
   page.i18n().setLocale("fr" as never);
   await until("the line saying French did not load", () => notice(win) !== null);
-  assert.equal(notice(win)!.getAttribute("data-dictionary-failed"), "fr");
+  assert.equal(shown(win), "fr");
   assert.equal(page.i18n().locale, "en");
 
   // Back to English, which needs no download: the failure is no longer about
