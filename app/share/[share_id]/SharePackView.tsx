@@ -159,13 +159,13 @@ function FlashcardItem({ question, answer }: Flashcard) {
         <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>
           <span className="label" {...fpText("pack.question")}>{t("pack.question")}</span>
-          <p className="text-base font-medium leading-relaxed" style={{ color: S.text }}>{question}</p>
+          <p className="text-base font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}>{question}</p>
           <span className="label" {...fpText("pack.clickToReveal")}>{t("pack.clickToReveal")}</span>
         </div>
         <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
           style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
           <span className="label" style={{ color: S.primary }} {...fpText("pack.answer")}>{t("pack.answer")}</span>
-          <p className="text-base leading-relaxed" style={{ color: S.text }}>{answer}</p>
+          <p className="text-base leading-relaxed wrap-anywhere" style={{ color: S.text }}>{answer}</p>
           <span className="label" {...fpText("share.clickToSeeQuestion")}>{t("share.clickToSeeQuestion")}</span>
         </div>
       </div>
@@ -663,9 +663,11 @@ export default function SharePackView({
             Tagged like the closing panel too — the same destination reached by
             the same reader for the same reason, and an untagged copy of it
             would quietly split the one number this loop is judged on in two. */}
-        <Link href={outExits ? SIGNED_OUT_CTA : "/"} className="relative tap flex min-w-0 items-center gap-2">
-          <NavLogo size={40} />
-          <span className="truncate text-xl font-semibold tracking-tight">Stydra</span>
+        <Link href={outExits ? SIGNED_OUT_CTA : "/"} className="relative tap flex min-w-[40px] shrink-[99] items-center">
+          <span className="flex h-[40px] min-w-0 flex-wrap items-center gap-x-2 overflow-hidden">
+            <NavLogo size={40} />
+            <span className="whitespace-nowrap text-xl font-semibold tracking-tight">Stydra</span>
+          </span>
         </Link>
         {/* In the server's HTML as the signed-out button, hidden only where
             the layout's script guessed a signed-in reader — so a friend can
@@ -712,10 +714,10 @@ export default function SharePackView({
             the route answers. */}
         {pack && (
           <>
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
                 <p className="label mb-1" {...fpText("share.sharedPack")}>{t("share.sharedPack")}</p>
-                <h1 className="font-display text-3xl sm:text-4xl font-bold" {...headingMark}>{packTitle}</h1>
+                <h1 className="font-display text-3xl sm:text-4xl font-bold wrap-anywhere" {...headingMark}>{packTitle}</h1>
                 <p className="mt-2 text-sm tnum" style={{ color: S.muted }} {...fpText("share.flashcardCount")}>{t("share.flashcardCount", { count: pack.flashcards.length })}</p>
               </div>
               {/* "Share", not "Copy link", and the same word the pack screen's

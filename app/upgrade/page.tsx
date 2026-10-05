@@ -632,10 +632,12 @@ export default function UpgradePage() {
           because without one the page has a single period to open on. */}
       {YEARLY_AVAILABLE && <style dangerouslySetInnerHTML={{ __html: BILLING_PREPAINT_CSS }} />}
       {YEARLY_AVAILABLE && <script dangerouslySetInnerHTML={{ __html: billingPrepaintScript() }} />}
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
-        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
-          <NavLogo size={36} />
-          <span className="truncate font-display text-lg font-bold">Stydra</span>
+      <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 py-4 sm:py-6">
+        <Link href="/" className="relative tap flex min-w-[36px] shrink-[99] items-center">
+          <span className="flex h-[36px] min-w-0 flex-wrap items-center gap-x-2 overflow-hidden">
+            <NavLogo size={36} />
+            <span className="whitespace-nowrap font-display text-lg font-bold">Stydra</span>
+          </span>
         </Link>
         {/* "My packs" is a promise, and since live#5 this page is read by
             people who have none — it names a route the gate would bounce them
@@ -659,10 +661,10 @@ export default function UpgradePage() {
             and keeps sign-in beside it for the returning payer. */}
         {signedOut && (
           <>
-            <Link href={signInHref("/upgrade")} className="btn-ghost px-4 py-2 text-sm">
+            <Link href={signInHref("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm">
               {t("common.signIn")}
             </Link>
-            <Link href={signupPath("/upgrade")} className="btn-ghost px-4 py-2 text-sm">
+            <Link href={signupPath("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm">
               {t("share.signUpFree")}
             </Link>
           </>

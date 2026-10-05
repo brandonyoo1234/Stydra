@@ -495,11 +495,13 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
           <LangLink
             href="/"
             locale={locale}
-            className="flex min-w-0 items-center gap-2.5 py-1.5 no-underline"
+            className="flex min-w-[32px] items-center py-1.5 no-underline"
           >
-            <NavLogo size={32} eager />
-            <span className="truncate text-lg font-semibold" style={{ color: S.text }}>
-              Stydra
+            <span className="flex h-[32px] min-w-0 flex-wrap items-center gap-x-2.5 overflow-hidden">
+              <NavLogo size={32} eager />
+              <span className="whitespace-nowrap text-lg font-semibold" style={{ color: S.text }}>
+                Stydra
+              </span>
             </span>
           </LangLink>
           {/* The way back in for an account that already exists, beside the

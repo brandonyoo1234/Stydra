@@ -326,7 +326,7 @@ function ComparisonTable() {
     </td>
   );
   return (
-    <div className="rounded-xl overflow-x-auto" tabIndex={0} style={{ border: LINE }}>
+    <div className="relative rounded-xl overflow-x-auto" tabIndex={0} style={{ border: LINE }}>
       <table className="w-full min-w-[560px] text-sm">
         <caption className="sr-only">{t("landing.comparison.title")}</caption>
         <thead>
@@ -897,7 +897,7 @@ export default function Home() {
           <Link href="/" className="relative tap tap-tall flex min-w-[30px] shrink items-center">
             <span className="flex h-[30px] min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden">
               <NavLogo size={30} eager />
-              <span className="min-w-[58px] font-display text-lg font-bold" style={{ color: S.text }}>
+              <span className="min-w-[58px] whitespace-nowrap font-display text-lg font-bold" style={{ color: S.text }}>
                 Stydra
               </span>
             </span>

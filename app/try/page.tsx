@@ -455,7 +455,7 @@ function DemoCard({
       }}
     >
       <div className="flex items-start justify-between gap-4">
-        <p className="text-sm font-medium leading-relaxed" style={{ color: S.text }}>
+        <p className="min-w-0 text-sm font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}>
           {card.question}
         </p>
         <span className="mono shrink-0 text-xs leading-6" style={{ color: S.muted }}>
@@ -463,7 +463,7 @@ function DemoCard({
         </span>
       </div>
       {flipped ? (
-        <p className="mt-3 text-sm leading-relaxed" style={{ color: S.accent }}>
+        <p className="mt-3 text-sm leading-relaxed wrap-anywhere" style={{ color: S.accent }}>
           {card.answer}
         </p>
       ) : (
@@ -2910,7 +2910,7 @@ export default function TryPage() {
               </p>
             )}
             <div className="flex items-baseline justify-between gap-4 mb-5">
-              <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight">
+              <h2 className="min-w-0 font-display text-xl sm:text-2xl font-bold tracking-tight wrap-anywhere">
                 {title || t("growth.try.buildingTitle")}
               </h2>
               {/* What the wait is spent on, in the order it happens. A status
