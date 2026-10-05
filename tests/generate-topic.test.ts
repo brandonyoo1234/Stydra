@@ -657,11 +657,20 @@ test("both lines under the tabs answer a thumb, and neither takes the other's ta
 });
 
 test("the topic is never where /upload starts", () => {
-  assert.match(UPLOAD, /const \[topicOpen, setTopicOpen\] = useState\(false\)/, "the topic entry opens by default");
+  // Closed on every arrival but one (w44): a subject a stranger typed on /try
+  // and signed up to keep, which `tryTopicOnArrival` hands over only at
+  // `?draft=try` and only when no notes came with it. Anything else here — a
+  // bare `true`, a guess from the URL — is the topic opening by default.
+  assert.match(UPLOAD, /const \[topicOpen, setTopicOpen\] = useState\(tryTopicCarried !== null\)/, "the topic entry opens by default");
+  assert.match(
+    UPLOAD,
+    /const \[tryTopicCarried\] = useState\(\(\) => tryTopicOnArrival\(\{\s*draftMark: searchParams\.get\("draft"\),\s*notesCarried: draftCarried,/,
+    "the carried subject is read on something other than the ?draft=try mark with no notes",
+  );
   // One arrival opens it afterwards (w23): back from a checkout pressed on this
   // page with the topic box open, where the student left it. That is the
   // draft's own record of its box, read under the account that wrote it —
-  // never a guess from the text, and never /try's hand-over, which is notes.
+  // never a guess from the text, and never /try's notes hand-over.
   assert.match(
     UPLOAD,
     /if \(draft\.box === "topic" && draft\.text\) \{\s*setTopic\(\(typed\) => typed \|\| draft\.text\);\s*setTopicOpen\(true\);/,
