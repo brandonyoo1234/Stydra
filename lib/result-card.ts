@@ -77,13 +77,22 @@ export function resultCardPath(score: number, total: number): string {
 }
 
 /**
- * Where a shared result sends a friend: the demo, which builds a pack with no
- * account, rather than the homepage, which asks for one first. Tagged so the
- * funnel can tell these visitors from everybody else, and in the sharer's
- * language unless that is English (see `shareLinkFor`).
+ * Where a shared result sends a friend.
+ *
+ * To the deck the score is about, when its owner has already made that deck
+ * public: `shareId` is the pack's own `share_id`, and /share draws the pack at
+ * first paint with a way to keep it. This never makes a pack public — a pack
+ * with no share id is private, and the quiz neither asks for an id nor writes
+ * the row.
+ *
+ * Otherwise to the demo, which builds a pack with no account, rather than the
+ * homepage, which asks for one first. Either way tagged so the funnel can tell
+ * these visitors from everybody else, and in the sharer's language unless that
+ * is English (see `shareLinkFor`).
  */
-export function resultShareUrl(origin: string, locale: Locale): string {
-  return shareLinkFor(`${origin}/try?utm_source=quiz_result&utm_medium=share`, locale);
+export function resultShareUrl(origin: string, locale: Locale, shareId?: string | null): string {
+  const page = typeof shareId === "string" && shareId !== "" ? `/share/${encodeURIComponent(shareId)}` : "/try";
+  return shareLinkFor(`${origin}${page}?utm_source=quiz_result&utm_medium=share`, locale);
 }
 
 /** Rounded the way `quizResult` rounds it, so the card and the screen say the same number. */

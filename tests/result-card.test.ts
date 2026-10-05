@@ -181,6 +181,50 @@ test("the card sends a friend to the demo, tagged as a shared result", () => {
   assert.match(resultCardWords(7, 10).host, /\/try$/);
 });
 
+test("a result from a pack its owner already shared sends the friend to that pack, and from any other to the demo", () => {
+  const ORIGIN = "https://example.test";
+  const demo = `${ORIGIN}/try?utm_source=quiz_result&utm_medium=share`;
+  // A private pack — no id, a null one, an empty one — is the demo link, to the byte.
+  assert.equal(resultShareUrl(ORIGIN, "en"), demo);
+  assert.equal(resultShareUrl(ORIGIN, "en", null), demo);
+  assert.equal(resultShareUrl(ORIGIN, "en", undefined), demo);
+  assert.equal(resultShareUrl(ORIGIN, "en", ""), demo, "an empty share id linked to /share/ with nothing after it");
+  assert.equal(resultShareUrl(ORIGIN, "ko", null), `${demo}&lang=ko`);
+  assert.equal(resultShareUrl(ORIGIN, "ko", ""), `${demo}&lang=ko`);
+
+  // A shared one is its public page, behind the same tags.
+  assert.equal(
+    resultShareUrl(ORIGIN, "en", "abcdefghjkmn"),
+    `${ORIGIN}/share/abcdefghjkmn?utm_source=quiz_result&utm_medium=share`,
+  );
+  for (const locale of ["en", "ko"] as const) {
+    const url = new URL(resultShareUrl(ORIGIN, locale, "abcdefghjkmn"));
+    assert.equal(url.origin, ORIGIN);
+    assert.equal(url.pathname, "/share/abcdefghjkmn", locale);
+    assert.equal(url.searchParams.get("utm_source"), "quiz_result", `${locale}: the shared-result tag is gone`);
+    assert.equal(url.searchParams.get("utm_medium"), "share", `${locale}: the shared-result tag is gone`);
+    assert.equal(url.searchParams.get("lang"), locale === "en" ? null : "ko", `${locale}: the sharer's language`);
+  }
+
+  // The id is one path segment whatever is in it: it cannot open a second
+  // segment, a query of its own, or a fragment that swallows the tags.
+  const odd = new URL(resultShareUrl(ORIGIN, "ko", "a/b?c=d#e f"));
+  assert.equal(odd.pathname, "/share/a%2Fb%3Fc%3Dd%23e%20f");
+  assert.equal(odd.hash, "");
+  assert.deepEqual([...odd.searchParams.keys()], ["utm_source", "utm_medium", "lang"]);
+});
+
+test("the quiz reads the pack's share id on the read it already makes, hands it to the link, and never asks for one", () => {
+  const code = withoutComments(src(PAGE));
+  // One packs read, as before, with the one column more.
+  assert.deepEqual(code.match(/\.from\("packs"\)/g), ['.from("packs")'], "the quiz reads packs more than once, or not at all");
+  assert.match(code, /\.from\("packs"\)\.select\("id, title, flashcards, share_id"\)\.eq\("id", packId\)\.single\(\)/);
+  assert.match(code, /share_id: string \| null;/);
+  // Only an id that is already there: nothing on this screen makes a pack public.
+  assert.equal(code.match(/share_id/g)?.length, 3, "share_id is named somewhere other than the type, the select and the link");
+  assert.doesNotMatch(code, /\/api\/share|shareIdFor|createShare/, "the quiz screen asks for a share id");
+});
+
 // ── The share button ───────────────────────────────────────────────────────
 
 const PAGE = "app/quiz/[id]/page.tsx";
@@ -235,7 +279,7 @@ test("the share handler reaches navigator.share with nothing awaited first", () 
   // clipboard refuses that as well.
   assert.doesNotMatch(body.slice(calls[0]), /copyText\(/, "a failed share falls through to a copy that cannot succeed");
   assert.match(body, /AbortError/, "a cancelled sheet is reported as a failure");
-  assert.match(body, /resultShareUrl\(window\.location\.origin, locale\)/);
+  assert.match(body, /resultShareUrl\(window\.location\.origin, locale, pack\?\.share_id\)/);
 });
 
 test("the card is a file before the press, and only where the sheet takes one", () => {

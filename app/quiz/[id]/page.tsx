@@ -35,6 +35,8 @@ type Pack = {
   id: number;
   title: string;
   flashcards: { question: string; answer: string }[];
+  /** The pack's public address, when its owner has shared it; null for a private pack. Read, never written here. */
+  share_id: string | null;
 };
 
 /** Keyed on the pack id for the reason app/pack/[id]/page.tsx is: `questions`,
@@ -197,8 +199,10 @@ function QuizScreen({ id }: { id: string }) {
       const [{ data, error }, { data: userData, error: userError }] = await Promise.all([
         // Exactly the Pack type above. "*" also pulled study_guide and
         // key_concepts — the two largest columns on the row — and the quiz is
-        // built from the flashcards alone.
-        supabase.from("packs").select("id, title, flashcards").eq("id", packId).single(),
+        // built from the flashcards alone. `share_id` is one short nullable
+        // column on the same row: a result shared from a pack that is already
+        // public links to that pack (lib/result-card.ts).
+        supabase.from("packs").select("id, title, flashcards, share_id").eq("id", packId).single(),
         // This screen has to know whose session this is, because it logs the
         // study day itself now. /upload links straight here, skipping the pack
         // screen that used to be the only thing logging it.
@@ -530,8 +534,9 @@ function QuizScreen({ id }: { id: string }) {
   const cardFile = resultCard !== null && resultCard.path === cardPath ? resultCard.file : null;
 
   /**
-   * Hand the result to the share sheet: the card, a sentence, and a link to
-   * the demo.
+   * Hand the result to the share sheet: the card, a sentence, and a link —
+   * to this pack's public page when the owner has already shared it, and to
+   * the demo otherwise.
    *
    * Not async, and that is the design rather than a style. The sheet opens
    * only while the browser still counts this as the student's tap, and it
@@ -548,7 +553,7 @@ function QuizScreen({ id }: { id: string }) {
    */
   function shareResult() {
     const text = t("quiz.shareText", { score: result.score, total: result.total });
-    const url = resultShareUrl(window.location.origin, locale);
+    const url = resultShareUrl(window.location.origin, locale, pack?.share_id);
     if (!canSend) {
       void copyText(`${text}\n\n${url}`).then((ok) => reportCopy(copyTimer, setCopied, ok ? "ok" : "failed"));
       return;

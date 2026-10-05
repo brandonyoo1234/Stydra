@@ -62,6 +62,23 @@ test("the quiz-result and friend-invite links carry a non-English sharer's langu
   }
 });
 
+test("a quiz result from a shared pack carries a non-English sharer's language to the pack's public page", () => {
+  const id = "abcdefghjkmn";
+  assert.equal(resultShareUrl(ORIGIN, "en", id), `${ORIGIN}/share/${id}?utm_source=quiz_result&utm_medium=share`);
+  for (const locale of LOCALES) {
+    const url = new URL(resultShareUrl(ORIGIN, locale, id));
+    assert.equal(url.pathname, `/share/${id}`, locale);
+    assert.equal(url.searchParams.get("utm_source"), "quiz_result", `${locale}: utm_source changed`);
+    assert.equal(url.searchParams.get("utm_medium"), "share", `${locale}: utm_medium changed`);
+    assert.deepEqual(url.searchParams.getAll(LANG_PARAM), locale === DEFAULT_LOCALE ? [] : [locale], locale);
+    // A private pack's result is the demo link it always was, whatever the language.
+    for (const none of [null, undefined, ""]) {
+      assert.equal(resultShareUrl(ORIGIN, locale, none), resultShareUrl(ORIGIN, locale), `${locale}: ${JSON.stringify(none)}`);
+      assert.equal(new URL(resultShareUrl(ORIGIN, locale, none)).pathname, "/try", locale);
+    }
+  }
+});
+
 test("the pack page hands out its share and invite links only through shareLinkFor", () => {
   const code = withoutComments(src("app/pack/[id]/page.tsx"));
   // Built bare and kept bare in state — the language is the screen's, not the row's.
@@ -83,7 +100,7 @@ test("the pack page hands out its share and invite links only through shareLinkF
 
 test("the quiz, the friend invite and /try's demo share build their links with the reader's locale", () => {
   const quiz = withoutComments(src("app/quiz/[id]/page.tsx"));
-  assert.match(quiz, /resultShareUrl\(window\.location\.origin, locale\)/);
+  assert.match(quiz, /resultShareUrl\(window\.location\.origin, locale, pack\?\.share_id\)/);
   const invite = withoutComments(src("components/InviteClassmate.tsx"));
   assert.match(invite, /const \{ locale, t \} = useI18n\(\);/);
   assert.match(invite, /friendInviteUrl\(window\.location\.origin, locale\)/);
