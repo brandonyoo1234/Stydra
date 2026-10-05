@@ -10884,3 +10884,211 @@ w43. This cloud run shipped w39–w43 (Sessions 49–53; five waves, 34 fixes:
 - The suite now pins its own stub env (w39 suite-any-machine), so a real
   `.env.local` no longer leaks into tests.
 - `main-f77con` on origin mirrors main and can be deleted.
+
+## Session 54 — w44, fourteen fixes back on the Mac: offline ratings kept through a stalled connection and counted on the first screen opened, the phone tab bar taking the Back guard's place, the home header inside a 320 px screen in ten languages, the login form and a steady Sinhala hero from the first paint, footers that stop fetching nine other languages, one share line on `/` and the landings, /upload keeping "saved" through a failed Generate and carrying /try's topic through signup, a quiz result that links to the shared pack, Sinhala dates where the browser has none, the /solve wall above a kept answer, "Payment received" through a reload, exam cards the META filter was deleting, and refund pins on every AI route
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). Audit lenses → a plan of 15 → 14 built, reviewed and
+landed; `invite-title-font` shipped nothing by its own stop rule (see (d)2).
+Three items had a blocking finding, all fixed before landing:
+landing-nav-overflow, footer-prefetch, meta-filter.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **7891 pass
+/ 0 fail / 0 skipped** (Session 53: 7678; +213), run as `STYDRA_GATE=1 npm
+test` after the build · build **87/87** (AGENTS.md untouched). Main was
+`c98456a` + the wave script `1cc8e19`; 21 cherry-picks, no conflicts, tsc
+and each item's tests green after every one. No dictionary changed: en.ts
+stays **1,632** keys.
+- `outbox-deadline` f1de65c → d415c91 · `outbox-reread` ec026da → d45fa9d ·
+  `bottom-nav-guard` c57c21f → ab72fe1, e8b36bf → 8a4eb21 ·
+  `landing-nav-overflow` 38ec493 → fad3d59, fix 8aed1cb → 2f2f3c3 ·
+  `first-paint-login-and-si` 0d91908 → 125f428, 3159c93 → 84074a6 ·
+  `footer-prefetch` d72b66c → a35bafb, fix 1b25179 → 0486894 · `share-head`
+  fba9e25 → a37b5bf · `upload-keep-saved-and-topic` 23be430 → be4e4fe,
+  d2ce8a4 → f0e896c, 3eafbd6 → b95e98b · `quiz-share-link` 29a6ff4 →
+  1325faf · `si-intl-fallback` 7bf2f42 → cf6af6e · `solve-wall-answer`
+  2286631 → 7b653fc · `paid-arrival` c1ac203 → 35e3503 · `meta-filter`
+  5a11839 → 2d646b3, fix 3efc982 → f7879c8 · `refund-pins` e63b177 →
+  9c7fbac · briefs f4b0786 (`.claude/million/waves/w44-briefs/`).
+- The integrator's task text was cut off partway through quiz-share-link;
+  the remaining items' reports came from the workflow journal.
+
+**Deploy.** The integrator pushed `c98456a..f4b0786` at 15:36:16 UTC on
+2026-10-05; `stydra-jh7z31rrv` Ready (Production, 1m build) by 15:37:36
+UTC. Seen only by curl at 15:37:44 UTC: `/api/health/ai` `{"ok":true}`;
+`/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200;
+`/upgrade` has 149.99; `/` og:title and twitter:title without " · Stydra",
+og:locale `en_US`, twitter:description equal to the meta description; `/ja`
+and `/ko` carry the shorter descriptions; `/auth`'s HTML holds the email
+field and "Welcome back"; `/si` names "Stydra Sinhala Fallback". `npm run
+indexnow` ran once (the list ended /ja, /ko, /si; the integrator's `tail`
+cut the status line off, so the 200 was not read). /api/generate and
+/api/try were never called on production; no browser on production.
+
+**Every before/after read of w44 starts from about 15:38 UTC on 2026-10-05.**
+Evidence is under `scratchpad/w44/<item>/` and `scratchpad/w44/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Before = a local production build of main; after = the branch on the same
+harness (headless installed Chrome with its own profile, fake Supabase,
+kill switch, /api/generate and /api/try answered in the page or failed);
+"merged" = the integrator's build on :3797 against the fake on :3798 (0
+non-local requests, 0 /api/generate or /api/try on the network). No funnel
+effect is claimed for any of it.
+
+1. **A rating and the study day survive a stalled connection** (d415c91).
+   A save answered by the 15 s deadline: not queued, and a flush answered by
+   the deadline emptied the box ({3 ratings, 1 day} → {0, 0}) → queued, and
+   the flush leaves {3, 1} for the next working connection. A plain cancel
+   is still neither queued nor held. Lib-level only. Merged: its tests.
+2. **A review done offline counts on the first screen opened** (d45fa9d).
+   Outbox holding 4 ratings and today: /review dealt "1 / 4" again,
+   /weak-spots "1 / 4", /dashboard "2 days · 4 cards ready" → "You're all
+   caught up", "No weak spots right now", "3 days · Nothing due right now ·
+   Next review … 4 cards"; same request counts as main (18 / 18 / 20).
+   Merged: the same three screens and counts.
+3. **The phone's tab bar takes the Back guard's place** (ab72fe1, 8a4eb21).
+   After a rating, Upload or Home on the bar from /review or /weak-spots: 3
+   Back presses, 1 dead → 2, 0 dead (history 3 → 3); nothing rated is still
+   a push; rating writes land as before. Rider: a tutor that broke as it
+   loaded is logged, not called a failed chunk. Merged: 6 of 6 cells, 0 dead.
+4. **The home header fits a small phone** (fad3d59, 2f2f3c3). The /try link
+   ran off the right edge in several language × width cells → 0 of 50
+   clipped (16 px inside in 49, 13.3 px in es@320); the wordmark gives way
+   on the narrowest screens and holds a 58 px box so the row does not move
+   when the font lands. Merged: 0 of 12 (en, es, de, si × 320, 360, 390).
+5. **The login form and a steady Sinhala hero at first paint** (125f428,
+   84074a6). /?lang=si at 360x740: CLS 0.129, h1 125 → 208 px, CTA jumping
+   83 px → CLS 0.0005, nothing moves; /try?lang=si 0.0298 → 0. Login
+   visits on Slow 4G: "Loading..." until hydration, email field at ~4.2–4.5
+   s → ~1.5–2.0 s, prerendered. Merged: CLS 0.0005 / 0 / 0 / 0; /auth's
+   HTML holds the email field (the Slow 4G timing was not rerun).
+6. **Footers stop fetching nine other languages** (a35bafb, 0486894).
+   Scrolling to the footer: `/` 103 `_rsc` requests, 36 to /es…/si and 12
+   to legal pages → 63, 0 and 8 (then the fix took /terms and /feedback's
+   to 0); /es 65 → 18; language rows 30 / 26 px → 44 px. Merged: `/` 0 to
+   locales, 0 legal; /es 18 total, /es → /fr lands on the French h1.
+7. **One share line on `/` and the landings** (a37b5bf). `/`'s og and
+   twitter titles lost " · Stydra", og:locale `en_US`, twitter:description
+   is the meta description; /ja and /ko descriptions shortened to fit.
+   Merged and production: by curl.
+8. **/upload keeps "saved" through a failed Generate, and /try's topic
+   comes through signup** (be4e4fe, f0e896c, b95e98b). A 429, quota 403,
+   503 or a stream cut before content wiped "<title> is saved in your
+   library" and its key, for good → both kept, also after a reload. A
+   stranger's topic press on /try is stashed (not in the URL) and
+   /upload?draft=try opens on the topic field with it. Merged: all six
+   Generate endings and the carry, 0 AI routes on the network.
+9. **A shared quiz result links to the pack** (1325faf). Share result with
+   a share_id: /try?utm… → /share/<id>?utm_source=quiz_result… (+&lang=);
+   no share_id: /try as before; no new read or write. Merged: 11 runs.
+10. **Sinhala dates where the browser has none** (cf6af6e). Chrome without
+    si Intl data, Sinhala account: 84 English date strings on `/`, 128 on
+    /dashboard → 0 English, all Sinhala; hi and ko byte-identical. Merged:
+    /dashboard 0 English month strings, 6 Sinhala, `Intl` still without si.
+11. **The /solve wall above a kept answer** (7b653fc). Free 5/5 with last
+    visit's answer stored: live picker, no wall → no picker, the wall with
+    its 4 links, the answer under it, 0 px overflow at 320 and 390. 4/5:
+    picker as before. Merged: en, ko, si at 5/5 and the 4/5 control.
+12. **"Payment received" through a reload** (35e3503). /?upgraded=1 then
+    reload on a still-free plan: Free pill, 1 /upgrade link, 3 checkout
+    links back → the pending line, no pill, 0 links; plan flips → "You're
+    on Pro", record cleared; another account on the tab: ordinary Free
+    home. Merged: every one of those states.
+13. **Exam cards the META filter was deleting** (2d646b3, f7879c8). 15 real
+    cards (musical notes, a source's limits, notes to the accounts, 자료):
+    0 of 15 kept → 15 of 15; the fix took back words the rewrite had added
+    so nothing main kept is dropped. Pure function. Merged: its tests.
+14. **Refund pins on every AI route and the handoff** (9c7fbac). Tests
+    only: dropping the hand-back at ten sites failed 3 tests → each site
+    has its own failing test. Merged: its tests.
+
+**Also on the merged tree:** `/` and `/try` in en and si without hydration
+warnings; one `auth/v1/user` per hard load of /dashboard and /upload;
+/upgrade 19.99 and 39.99. **149.99 is absent locally** because this Mac's
+`.env.local` has no `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`; production has it
+(curl). `.next` rebuilt with the normal env (87/87) and the gate rerun on it.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. Nine items have no signed-out production marker.
+- **Headless desktop Chrome only**, service worker blocked. No WebKit, no
+  real Android: si-intl-fallback's reach on Android WebView is unknown.
+- first-paint: the Slow 4G email-field timing is the branch's, on the build
+  before its last one; the merged run measured CLS and the HTML only.
+- upload: the real /auth → /claim walk with a carried topic was not driven.
+- meta-filter: the w32 ER pack re-run was not done; es/pt bookkeeping
+  answers and answers continuing past the noun can still drop.
+- solve-wall: the Pro 40/40 cell did not finish on the merged tree.
+- The local harness server was killed by something else on the Mac four
+  times during the merged checks; each check was rerun on a fresh start.
+- ja and ko shortened descriptions have had no native reader.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–53, unchanged.
+
+New owner calls from w44:
+- **The Stydra wordmark is hidden at 320 px** in the home header (the mark
+  stays), in every language.
+- **Sinhala month names differ by browser**: traditional (වප්) where the
+  fallback writes them, transliterated (ඔක්) where Safari's own data does.
+- **"Payment received" hides prices for up to an hour** on the home if the
+  webhook never lands; only the home forgets the record.
+- **`upgrade_shown` on /solve is not comparable across 15:38 UTC 10-05**
+  (the wall now shows on arrival with a kept answer).
+- **Social cards for `/` changed**; /ja and /ko descriptions shortened.
+- `main-f77con` on origin is still there (the integrator did not delete it).
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w44 after a week** (Session 53's list and dates,
+   w44 10-12 from 15:38 UTC 10-05), read-only SQL with hashed ids.
+2. **Not landed: `invite-title-font`.** None of the brief's eight cells
+   shift on main, so nothing shipped; a synthetic probe found 5 of 99
+   title prefixes at 390 px would jump a line. The one-line change is
+   `shareFirstPaintStyle()` for `authFirstPaintStyle()` in
+   `app/invite/[token]/layout.tsx`, pinned at
+   tests/invite-locale-join.test.ts:381.
+3. **Review Session 48 (d)2's list**, with mutants.
+4. **Dropped by the w44 planner** (15 picked, not 16): the signed-out or
+   other-account paid return (two owned files + ten dictionaries, near-zero
+   population); `?lang=` precedence on /share (regression risk on a page
+   three waves just steadied); `rate_month_free` meter (pricing-adjacent,
+   owner call); /upload edits lost after a lost save reply (confidence
+   0.3); empty-state plain Links on /review and /weak-spots (Back guard).
+   Carried: `rate_month_upgradable`.
+5. **Left non-blocking by the w44 reviews:**
+   - outbox-reread: /review can say "all caught up" when 20 new cards were
+     rated offline with more unseen behind; stale comment at
+     lib/rating-outbox.ts:17-18.
+   - bottom-nav-guard: lib/supabase-lazy.ts:83's catch records every
+     rejection as a chunk failure; the Review tab pressed on /review not
+     re-measured.
+   - landing-nav-overflow: es@320 has no slack (row 2.7 px over its box).
+   - first-paint: si desktop residual shift 0.0091; English "Forgot
+     password?" until the dictionary loads.
+   - footer-prefetch: ConsentStrip's /privacy#choices prefetch unmeasured.
+   - share-head: app/layout.tsx:135 keeps the old twitter:description
+     default.
+   - upload: "I have notes to paste" opens the topic field for an hour
+     after a stranger's topic press; the carry-lost banner's copy.
+   - quiz-share-link: the share text and card still say "Try it with
+     yours" / stydra.xyz/try; stale comment at
+     tests/free-promise.test.ts:210; the Share button is 39 px tall.
+   - solve-wall: the wall arriving moves the answer (−71 to −220 px); "Try
+     another problem" under the wall clears the kept answer; the tutor
+     composer is live at quota.
+   - refund-pins: coupled to routes reading `req.signal` inside the try;
+     study-plan is an eleventh site.
+6. **Carried from Session 53 (d)5–6**, minus what w44 landed (the tutor
+   import's catch, the outbox re-deal and streak re-read, the og/twitter
+   suffix and twitter:description, CJK description width, footer prefetch,
+   si CTA at 320 px and si `/` CLS, the /try topic carry, the quiz /share
+   link, the /auth login prepaint, the bottom-nav dead Back press).
