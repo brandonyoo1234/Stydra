@@ -346,3 +346,74 @@ test("the landing's table leaves /auth's and /try's alone", () => {
   assert.equal(Object.values(authFirstPaintTable())[0].length, AUTH_FIRST_PAINT_KEYS.length);
   assert.equal(Object.values(tryFirstPaintTable())[0].length, TRY_FIRST_PAINT_KEYS.length);
 });
+
+/* ── The bar fits a small phone in every language ───────────────────────────
+ *
+ * The language picker, the login link and the demo button never wrap and never
+ * shrink, and the words in two of them are the reader's. Beside an unshrinkable
+ * "Stydra" that row was wider than the screen in five languages: the demo
+ * button's right edge was 52px past a 320px phone in Spanish and 12px past a
+ * 360px one, 37 in Sinhala, 30 in Japanese, 28 in French, 17 in German. Nothing
+ * scrolled; the one filled button in the header was cut off.
+ *
+ * No test here can lay a row out, so this pins the shape that makes the word
+ * give way and nothing else: the link may shrink to the mark, and the word sits
+ * in a wrapping row one line tall that clips what wraps. It reads the rendered
+ * markup, so a class that never reaches the HTML does not count. */
+const classes = (e: El | undefined) => new Set((e?.getAttribute("class") ?? "").split(/\s+/).filter(Boolean));
+const kids = (e: El) => e.children.filter((c) => c.tagName !== "#TEXT");
+
+async function navRow() {
+  const els = elements(await html);
+  const nav = els.find((e) => e.tagName === "NAV");
+  assert.ok(nav, "the landing has no <nav>");
+  const row = kids(nav)[0];
+  assert.ok(row && classes(row).has("flex"), "the bar's row is not a flex row");
+  const home = kids(row).find((e) => e.tagName === "A" && e.getAttribute("href") === "/");
+  assert.ok(home, "the bar has no link home");
+  return { els, row, home };
+}
+
+test("the bar's wordmark gives way before the demo button is pushed off a small phone", async () => {
+  const { row, home } = await navRow();
+  assert.ok(!classes(row).has("flex-wrap"), "the bar is one line: a second would grow the header and move the hero");
+
+  // The link is what the row takes its missing pixels from.
+  const link = classes(home);
+  assert.ok(!link.has("shrink-0"), "the link home cannot shrink, so the row overflows instead and the demo button is clipped");
+  assert.ok(link.has("shrink"), "the link home does not say it shrinks");
+  assert.ok(link.has("min-w-[30px]"), "the link home shrinks to its content's longest word, not to the 30px mark");
+  for (const c of link) assert.ok(!/^overflow-/.test(c), `${c} on the link clips its own ::after, the 54px hit area`);
+  assert.ok(link.has("tap") && link.has("tap-tall") && link.has("relative"), "the link home lost its hit area");
+
+  // And the word is what the link drops, whole.
+  const inner = kids(home);
+  assert.equal(inner.length, 1, "the mark and the word are no longer inside one clipping row");
+  const box = classes(inner[0]);
+  for (const c of ["flex", "flex-wrap", "content-start", "overflow-hidden", "h-[30px]", "min-w-0"])
+    assert.ok(box.has(c), `the row holding the mark and the word is missing ${c}`);
+  const [mark, word, ...rest] = kids(inner[0]);
+  assert.equal(rest.length, 0);
+  assert.ok(mark && classes(mark).has("shrink-0"), "the mark must never shrink: it is what stays");
+  assert.equal(word?.textContent, "Stydra", "the word is the second item, the one that wraps away");
+  for (const c of classes(word)) assert.ok(!/hidden$|^sr-only$/.test(c), `${c}: the word is hidden by a width, which cannot know the language`);
+
+  // Still named, with the word clipped: it is in the markup either way.
+  assert.equal(home.textContent.trim(), "Stydra");
+});
+
+test("the bar's phone controls still neither wrap nor shrink, so the word is the only thing that moves", async () => {
+  const { els, row } = await navRow();
+  const controls = kids(row).find((e) => classes(e).has("ml-auto"));
+  assert.ok(controls, "the bar has no right-hand group");
+  for (const key of ["landing.nav.login", "landing.nav.tryShort"]) {
+    // By its mark, in document order: the bar is the only place either word is.
+    const found = els.filter((e) => e.tagName === "A" && e.getAttribute(FP_TEXT_ATTR) === key);
+    assert.equal(found.length, 1, `${key} should be one link, in the bar`);
+    const el = found[0];
+    assert.ok(classes(el).has("whitespace-nowrap"), `${key} may wrap to two lines inside a 56px bar`);
+    assert.ok(!classes(el).has("hidden"), `${key} is hidden on a phone`);
+  }
+  // A group that could shrink would take the squeeze the word is there to take.
+  for (const c of classes(controls)) assert.ok(!/^(min-w-0|overflow-)/.test(c), `${c} lets the controls be squeezed or clipped`);
+});

@@ -870,11 +870,28 @@ export default function Home() {
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:h-16 sm:gap-3 sm:px-6">
           {/* 30px tall: the mark and the wordmark's line. The tall hit area
-              makes that 54 inside the 56px bar, and the box doesn't move. */}
-          <Link href="/" className="relative tap tap-tall flex shrink-0 items-center gap-2">
-            <NavLogo size={30} eager />
-            <span className="font-display text-lg font-bold" style={{ color: S.text }}>
-              Stydra
+              makes that 54 inside the 56px bar, and the box doesn't move.
+
+              The wordmark is the one thing in this row that gives way. The
+              language picker, the login link and the demo button never wrap
+              or shrink, and in Spanish they are 12px wider than a 360px
+              phone has left beside "Stydra" (52px at 320; French, Japanese,
+              Sinhala and German run out below 360 too), which pushed the
+              demo button off the right edge. So the link may shrink, down to
+              the mark, and the inner row wraps: the moment it is a pixel
+              narrower than mark + gap + word, the word drops to a second
+              line that the 30px `overflow-hidden` box does not show. All or
+              nothing, never half a word, and no script measures anything, so
+              it is right on the first frame whichever language the
+              first-paint script wrote. The clip is on the inner span, not
+              the link: the link's `::after` is its 54px hit area. The word
+              stays in the markup, so the link is still named Stydra. */}
+          <Link href="/" className="relative tap tap-tall flex min-w-[30px] shrink items-center">
+            <span className="flex h-[30px] min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden">
+              <NavLogo size={30} eager />
+              <span className="font-display text-lg font-bold" style={{ color: S.text }}>
+                Stydra
+              </span>
             </span>
           </Link>
           <div className="ml-6 hidden items-center gap-6 text-sm font-medium lg:flex" style={{ color: S.muted }}>
