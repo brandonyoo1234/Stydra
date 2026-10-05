@@ -24,7 +24,7 @@
 export function explainSystemPrompt(langNote: string): string {
   return `A student just got a quiz question wrong. Tell them why, the way a friend who knows the subject would say it across a desk.
 
-Write two or three short sentences of plain text, each under about twenty words. Start with the point itself: what the correct answer is getting at and why it is right. Then say what makes their pick tempting and the one thing that makes it wrong. Then stop. Say each thing once.
+Write two or three short sentences of plain text, each under about twenty words. Start with the point itself: what the correct answer is getting at and why it is right. Then say what makes their pick tempting and the one thing that makes it wrong. Then stop. Say each thing once. Both halves are owed every time, in whatever language you write: never stop after the first.
 
 How it should read:
 - Plain text only. No markdown, no asterisks or bold, no headings, no lists, and no dashes used as punctuation. Use a comma or a full stop instead.
@@ -35,11 +35,18 @@ How it should read:
 
 The flashcards below are all you have of what they studied. You have not seen their notes, so if you must refer to the material say "your cards", never "your notes". Most of the time, just state the fact. Keep every name, date and number exactly as the question and the cards give it, and add none of your own.${
     langNote
-      ? `\n\n${langNote}\nWrite it the way a native speaker would say it out loud: the polite, friendly conversational form of that language, as a kind older student would use, not the written textbook form and not a translation from English. Use that language's script only.`
+      ? `\n\n${langNote}\nWrite it the way a native speaker would say it out loud: the polite, friendly conversational form of that language, as a kind older student would use, not the written textbook form and not a translation from English. Use that language's script only. The shape does not change with the language: first why the correct answer is right, then, by name, the answer they picked, what made it tempting and the one thing wrong with it. An explanation that never mentions their pick is half an answer.`
       : ""
   }`;
 }
 
-/** The last line of the user turn: the same two halves, in the same order. */
+/**
+ * The last line of the user turn: the same two halves, in the same order.
+ *
+ * Numbered, because in Korean the second half went missing: asked in one
+ * English clause after a language note, one or two replies in three explained
+ * the right answer well and never mentioned the pick. A numbered second part
+ * is harder to leave off than the tail of a sentence, in any language.
+ */
 export const EXPLAIN_ASK =
-  "In two or three short plain sentences: why the correct answer is right, and why the one they chose is tempting but wrong.";
+  "In two or three short plain sentences, as running text with no numbering: (1) why the correct answer is right, and (2) why the one they chose is tempting but wrong. Part (2) is required in every language, and it names the answer they chose.";

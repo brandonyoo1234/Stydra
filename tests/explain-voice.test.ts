@@ -47,6 +47,16 @@ test("markdown that cannot be content in a sentence comes off", () => {
   assert.equal(plainProse("One.\n\n\n\nTwo."), "One.\n\nTwo.");
 });
 
+test("a bolded term with a particle straight after it comes off too", () => {
+  // Korean and Japanese: the word is never followed by a space.
+  assert.equal(plainProse("**전자전달계**를 빠뜨렸어요."), "전자전달계를 빠뜨렸어요.");
+  assert.equal(plainProse("답은 **미토콘드리아 내막**이에요."), "답은 미토콘드리아 내막이에요.");
+  assert.equal(plainProse("**電子伝達系**が正解です。"), "電子伝達系が正解です。");
+  // And powers are still powers.
+  assert.equal(plainProse("2**3 and 4**5"), "2**3 and 4**5");
+  assert.equal(plainProse("x**2 is x squared"), "x**2 is x squared");
+});
+
 test("what is content stays: operators, ranges, minus signs, hyphenated words", () => {
   for (const kept of [
     "Area = 1/2 * b * h, so 3 * 4 = 12.",
@@ -96,6 +106,26 @@ test("the prompt asks for a friend's voice and names the habits it bans", () => 
   assert.match(prompt, /At most one comparison/);
   assert.match(EXPLAIN_ASK, /why the correct answer is right/);
   assert.match(EXPLAIN_ASK, /tempting but wrong/);
+});
+
+test("the tempting half is asked for in every language, not only in the English clause", () => {
+  // Korean replies explained the right answer and never mentioned the pick.
+  for (const lang of ["ko", "ja", "si", "hi", "de"] as const) {
+    const note = languageInstruction(lang);
+    assert.ok(note, `${lang} has a language instruction`);
+    const prompt = explainSystemPrompt(note);
+    const after = prompt.slice(prompt.indexOf(note));
+    assert.match(after, /The shape does not change with the language/, `${lang}: the language block does not restate the shape`);
+    assert.match(after, /the answer they picked, what made it tempting and the one thing wrong with it/);
+    assert.ok(after.indexOf("why the correct answer is right") < after.indexOf("tempting"), "the order changed");
+  }
+  // With no language note the same promise is in the body, in one sentence.
+  assert.match(explainSystemPrompt(""), /Both halves are owed every time, in whatever language you write/);
+  assert.doesNotMatch(explainSystemPrompt(""), /The shape does not change with the language/);
+  // And the ask, the last thing the model reads, makes the second half its own numbered part.
+  assert.match(EXPLAIN_ASK, /\(1\) why the correct answer is right, and \(2\) why the one they chose is tempting but wrong/);
+  assert.match(EXPLAIN_ASK, /Part \(2\) is required in every language/);
+  assert.match(EXPLAIN_ASK, /no numbering/, "a numbered ask with no word against it gets a numbered reply");
 });
 
 test("the prompt follows its own rules and still says cards, never notes, as the source", () => {
