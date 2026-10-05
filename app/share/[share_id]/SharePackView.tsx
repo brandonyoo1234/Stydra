@@ -28,7 +28,7 @@ import { onConsentChange, readConsent } from "@/lib/funnel";
 import { claimAutoSave, hasSaveIntent, wantsAutoSave, withSaveIntent, withoutSaveIntent } from "./save-intent";
 import { claimShareMark, shareArrival, shareSavedLabel } from "./share-arrival";
 import { addressCarriesSignIn, authHint, readerBeforeAsking, subscribeAuthHint } from "@/lib/auth-hint";
-import { GUESS_HIDDEN, doorSlot, doorSlotClass, shareReader } from "./first-paint";
+import { GUESS_HIDDEN, doorSlot, doorSlotClass, shareReader, type DoorSlot } from "./first-paint";
 import { fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
 import { displayText } from "@/lib/model-json";
 
@@ -38,6 +38,18 @@ import { displayText } from "@/lib/model-json";
  * cannot make the nav taller. A literal for the same reason as GUESS_HIDDEN.
  */
 const GUESS_OUT_OF_ROW = "[html[data-auth=in]_&]:absolute";
+
+/**
+ * The Save doors' row where they are not shown: on one line at their full
+ * size, clipped to the slot, so the room they hold is as high as the Save
+ * button that most likely replaces it. `HELD_ONE_LINE` for the held box,
+ * `GUESS_ONE_LINE` for the server's HTML where the head script guessed a
+ * signed-in reader. Shown, the row wraps instead. Literals, as above.
+ */
+const HELD_ONE_LINE = "flex-nowrap overflow-hidden *:shrink-0";
+const GUESS_ONE_LINE = "[html[data-auth=in]_&]:flex-nowrap [html[data-auth=in]_&]:overflow-hidden [html[data-auth=in]_&]:*:shrink-0";
+const doorRowClass = (slot: DoorSlot) =>
+  slot === "held" ? HELD_ONE_LINE : slot === "guess" ? `flex-wrap ${GUESS_ONE_LINE}` : "flex-wrap";
 
 /**
  * lib/supabase, when it is needed and not before.
@@ -813,11 +825,22 @@ export default function SharePackView({
                     by side whatever the screen, so the doors' own flex-wrap
                     never wraps: "Anmelden" ended at 418 px on a 320, 360 or 390 px
                     phone, "Se connecter" at 411 on a 390 px iPhone, and the
-                    page scrolled sideways under a half-cut "Log in". */}
+                    page scrolled sideways under a half-cut "Log in".
+
+                    The unseen room is one line, though, wrapped or not: the
+                    reader it is held for is most likely signed in, and what
+                    replaces it is Save, one line high. Wrapped, the held room
+                    was two (78-94 px against Save's 35), and every card jumped
+                    up 43-59 px when the route verified a reader in de, fr or
+                    es on a phone. So wherever the doors are not shown they
+                    stay side by side at their full size and the room clips
+                    them (`HELD_ONE_LINE`); shown, they wrap. A stored token the
+                    route turns down grows the room by the second line, the
+                    rarer reader paying for the common one. */}
                 {doors !== "save" ? (
                   <div className="grid max-w-full shrink-0">
                     <div aria-hidden={doors === "held" ? "true" : undefined}
-                      className={`col-start-1 row-start-1 flex flex-wrap gap-2 ${doorSlotClass(doors)}`}>
+                      className={`col-start-1 row-start-1 flex gap-2 ${doorRowClass(doors)} ${doorSlotClass(doors)}`}>
                       {saveDoors}
                     </div>
                     {doors === "held" && loadError ? (

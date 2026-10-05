@@ -164,6 +164,14 @@ test("a friend with no account can use the server's HTML: both doors, the nav's 
   assert.ok(!classes(box[1]).includes("invisible"), "the doors are invisible to everyone until a script runs");
   assert.ok(!classes(box[1]).includes("hidden"));
   assert.ok(classes(box[1]).includes(guess), "a signed-in owner sees the doors flash before hydration");
+  // Shown, the doors wrap, so on a phone "Log in" goes under "Create free
+  // account" instead of off the screen. Hidden under the guess they stay on one
+  // line, clipped: the room they hold then is as high as the Save button that
+  // replaces it, and wrapped it was 78-94 px against Save's 35 in de, fr and es
+  // on a phone, so every card jumped up when the route verified the reader.
+  assert.ok(classes(box[1]).includes("flex-wrap"), "the doors run off a phone's screen instead of wrapping");
+  for (const one of ["flex-nowrap", "overflow-hidden", "*:shrink-0"])
+    assert.ok(classes(box[1]).includes(`[html[data-auth=in]_&amp;]:${one}`), `under the guess the hidden doors wrap onto two lines, and the cards jump when Save replaces them (${one})`);
   assert.deepEqual((box[2].match(/<a [^>]*>/g) ?? []).map(href), [
     "/auth?mode=signup&redirect=%2Fshare%2Fabc123def456%3Fsave%3D1&utm_source=share&utm_medium=pack_signup",
     "/auth?redirect=%2Fshare%2Fabc123def456%3Fsave%3D1",

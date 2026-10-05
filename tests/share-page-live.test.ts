@@ -278,6 +278,12 @@ test("a stored token is a guess: the doors keep their room unseen, and Save is n
   assert.ok(!sizerClass.includes("hidden"));
   assert.match((sizer.parentNode as FakeElement).getAttribute("class") ?? "", /\bshrink-0\b/);
   assert.match((sizer.parentNode as FakeElement).getAttribute("class") ?? "", /(^|\s)max-w-full(\s|$)/, "the held room is wider than a phone, so the doors shown after it run off the screen");
+  // One line, as high as the Save that most likely replaces it. Wrapped, the
+  // held room was 78-94 px against Save's 35 in de, fr and es on a phone, and
+  // every card jumped up 43-59 px when the route verified the reader.
+  for (const one of ["flex-nowrap", "overflow-hidden", "*:shrink-0"])
+    assert.ok(sizerClass.includes(one), `the held room wraps onto two lines, so the cards jump when one-line Save replaces it (${one})`);
+  assert.ok(!sizerClass.includes("flex-wrap"));
   assert.equal(v.asked.length, 1);
   assert.match(v.asked[0] ?? "", /^Bearer /, "the token is how the route knows who is reading");
 
@@ -298,7 +304,10 @@ test("a stored token the route does not accept: the held doors are shown, and th
   const held = elements(v.container).filter((e) => e.el.tagName === "A" && !e.visible).map((e) => e.el);
   assert.deepEqual(held.map((a) => a.getAttribute("href")), SAVE_DOORS);
   const box = held[0].parentNode as FakeElement;
-  const wraps = (box.getAttribute("class") ?? "").split(" ").filter((c) => c !== "invisible" && c !== "").sort();
+  // What the box is apart from how its row lays out: held it is one clipped
+  // line (see the test above), shown it wraps.
+  const HELD_ONLY = ["invisible", "flex-nowrap", "overflow-hidden", "*:shrink-0"];
+  const wraps = (box.getAttribute("class") ?? "").split(" ").filter((c) => !HELD_ONLY.includes(c) && c !== "").sort();
   v.answer(packAnswer({ signedIn: false }));
   await until("the doors", () => v.links(true).filter(isSaveDoor).length === 2);
   assert.deepEqual(v.links(true).filter(isSaveDoor), SAVE_DOORS);
@@ -309,7 +318,8 @@ test("a stored token the route does not accept: the held doors are shown, and th
   assert.ok(shown[0] === held[0] && shown[1] === held[1]);
   assert.equal(shown[0].parentNode, box);
   assert.equal(box.getAttribute("aria-hidden"), null);
-  assert.deepEqual((box.getAttribute("class") ?? "").split(" ").filter((c) => c !== "").sort(), wraps);
+  assert.deepEqual((box.getAttribute("class") ?? "").split(" ").filter((c) => c !== "" && c !== "flex-wrap").sort(), wraps);
+  assert.ok((box.getAttribute("class") ?? "").split(" ").includes("flex-wrap"), "the doors shown run off a phone's screen instead of wrapping");
   assert.match(v.text(), /share\.signUpFree/);
   assert.equal(v.inserts.length, 0);
   v.leave();
