@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { S } from "@/lib/theme-tokens";
 import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
@@ -14,12 +14,13 @@ import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
 
-import { buildReviewQueue, studyableCards, unseenBeyond, withRatedHere, type QueueProgress } from "@/lib/review-queue";
+import { buildReviewQueue, isDue, studyableCards, unseenBeyond, withRatedHere, type QueueProgress } from "@/lib/review-queue";
 import { readExamDates } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
 import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
 import { useNewDay } from "@/lib/use-new-day";
+import { readOutbox, withoutQueuedRated } from "@/lib/rating-outbox";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -50,6 +51,24 @@ export default function ReviewPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
+  // The queue the session is given: the one dealt, without the cards a rating
+  // still in the outbox has already answered (lib/rating-outbox.ts). A card
+  // rated in a tunnel is rated, though its row still says due, and nothing on
+  // this screen sends the box before the session mounts: dealt from the table
+  // alone, the student back online was handed the same cards again and the
+  // second rating replaced the first. Taken out here, after the deal, with no
+  // request and no waiting on the flush.
+  //
+  // Worked out once per deal, and that matters: the session's own flush
+  // empties the box a moment after it mounts, and a queue filtered again then
+  // would put the cards back under the student's hands. `queue` is replaced
+  // only by a load, so this reads the box as it stood when the cards arrived.
+  const sessionCards = useMemo(
+    () => (userId
+      ? withoutQueuedRated(queue, isDue, localDateKey(), readOutbox(userId))
+      : queue),
+    [queue, userId],
+  );
   const [loadFailed, setLoadFailed] = useState(false);
   // Pack -> exam date, for the clamp in `gradeCard`. Its own state and not
   // part of `loadFailed`: see `readExamDates`.
@@ -329,7 +348,7 @@ export default function ReviewPage() {
             a slot would have let a Retry back onto the summary. */}
         <ReviewSession
           userId={userId}
-          cards={queue}
+          cards={sessionCards}
           title={t("review.dailyReview")}
           completionIcon="check"
           completionTitle={t("review.complete")}

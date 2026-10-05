@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { readOutbox, withQueuedRatings } from "@/lib/rating-outbox";
 import { sharedGetUser } from "@/lib/shared-user";
 import { fetchAllRows } from "@/lib/paged";
 import { readExamDates } from "@/lib/exam-dates";
@@ -74,6 +75,9 @@ export default function WeakSpotsPage() {
       }
       setUserId(userData.user.id);
 
+      // What a review done offline is still waiting to send, as it stood
+      // before the rows below were asked for. See `withQueuedRatings` below.
+      const waiting = readOutbox(userData.user.id);
       const [packsRes, progressRes, exams] = await Promise.all([
         // Owned packs and joined ones — see lib/study-packs.ts. A weak card is
         // a rating joined to the pack that holds it, and the ratings below are
@@ -110,7 +114,19 @@ export default function WeakSpotsPage() {
       // Narrowed at the read like every other screen that takes `ease` back
       // out of the column — the filter above is the server's word for it, and
       // `ratedCardsByPack` compares against an `Ease`, not against a string.
-      const progress = progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) }));
+      //
+      // Then as the outbox will leave them (lib/rating-outbox.ts): a card rated
+      // Good or Easy in a tunnel still has its Forgot row until the flush lands,
+      // and was listed here to be done again; one rated Forgot there with no
+      // such row was missing. `ratedCardsByPack` keeps the rows that say hard,
+      // so an entry that says otherwise takes its card off the list. Both
+      // boxes, the one from before the read and the one as it stands, for the
+      // reason given at /review's deal.
+      const progress = withQueuedRatings(
+        progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })),
+        waiting,
+        readOutbox(userData.user.id),
+      );
 
       // Through the same function the dashboard's "Practice N weak spots"
       // button counts, so this page cannot hold a different list from the one

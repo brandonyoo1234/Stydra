@@ -11,6 +11,7 @@ import { bySoonestDeadline } from "@/lib/library-order";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { useOutboxFlush } from "@/lib/use-outbox-flush";
+import { readOutbox, streakWithQueuedDays, withQueuedDays, withQueuedRatings } from "@/lib/rating-outbox";
 import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
 import { needsOnboarding, ONBOARDING_PATH } from "@/lib/needs-onboarding";
@@ -270,7 +271,8 @@ export default function Dashboard() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [examDates, setExamDates] = useState<ExamDate[]>([]);
-  const [cardProgress, setCardProgress] = useState<CardProgress[]>([]);
+  // As read from the table. What the screen counts is `cardProgress`, below.
+  const [progressRead, setCardProgress] = useState<CardProgress[]>([]);
   // Which pack's exam-date editor is open, what its box holds, and whether it
   // is admitting a refusal — one value, because the third fact is only ever
   // true *about* the other two. See lib/exam-editor.ts.
@@ -321,7 +323,43 @@ export default function Dashboard() {
   // `null` until the read comes back, and again if it comes back short — the
   // starting value is "nobody has looked", which is what the calendar has to
   // draw before it can honestly draw anything else.
-  const [studiedDates, setStudiedDates] = useState<Set<string> | null>(null);
+  const [datesRead, setStudiedDates] = useState<Set<string> | null>(null);
+  // What a review done offline is still waiting to send, counted as done.
+  //
+  // The loader's reads leave before the account id that starts the flush is
+  // known, so after a review in a tunnel they came back with the streak short
+  // of the day and every rated card still due, and the screen stayed that way
+  // until a reload. The rating was given and the day was studied, whatever the
+  // table says yet, so the box is laid over what the loader read from the two
+  // tables a flush writes: the progress rows, the days, and the streak counted
+  // from the days (lib/rating-outbox.ts has all three). No request, so an
+  // empty box costs nothing and nothing is read a second time; every read on
+  // this screen is still the loader's.
+  //
+  // The box is read once, in the render that first knows the account, which
+  // is before the flush's effect can empty it. Laid over rows the flush has
+  // already written, it says what they say.
+  const outboxUser = userId === "mock" ? null : userId;
+  const queued = useMemo(() => (outboxUser ? readOutbox(outboxUser) : null), [outboxUser]);
+  const cardProgress = useMemo(
+    () => (queued && Object.keys(queued.ratings).length > 0
+      ? withQueuedRatings(progressRead, queued) as CardProgress[]
+      : progressRead),
+    [progressRead, queued],
+  );
+  const studiedDates = useMemo(
+    () => (queued ? withQueuedDays(datesRead, queued) : datesRead),
+    [datesRead, queued],
+  );
+  // The streak is the loader's own state, set in the same turn as the days,
+  // so the queued day is counted into it each time the days are read (the
+  // first load, Retry, the reload at midnight), in a turn of its own because
+  // an effect's body may not set state. Counting twice gives the same number,
+  // and an unknown streak (`null`) stays unknown.
+  useEffect(() => {
+    if (!queued || queued.days.length === 0 || datesRead === null) return;
+    queueMicrotask(() => setStreak((read) => streakWithQueuedDays(read, datesRead, queued)));
+  }, [queued, datesRead]);
   // How many packs this student has, which is not `packs.length`.
   //
   // `packs` is an empty array before the read runs, and an empty array again
