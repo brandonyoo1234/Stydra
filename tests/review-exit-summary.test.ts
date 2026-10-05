@@ -21,6 +21,7 @@ import assert from "node:assert/strict";
 
 import { START, armsBackGuard, followsInTab, leaveBy, pressExit, rateCard, replacesGuard, reviewExit, type ExitShown, type SessionState } from "../lib/review-session";
 import { GUARD_KEY, backGuard, type HistoryLike } from "../lib/session-back-guard";
+import { takeGuardsPlace } from "../lib/guard-nav";
 import { block, closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -301,6 +302,132 @@ test("nothing rated: the nav's Dashboard is the push it always was", () => {
   navLink(r, "/dashboard");
   assert.equal(r.h.length(), 3, "pushed over the review");
   backFromDashboard(r);
+});
+
+// ── The phone's tab bar ─────────────────────────────────────────────────────
+//
+// Drawn over /review and /weak-spots like every signed-in screen
+// (app/loading-wrapper.tsx), and its tabs were the same plain pushes: rate a
+// card, tap Upload, and Back needed three presses, the second changing nothing.
+// The tab's click is `takeGuardsPlace` (lib/guard-nav.ts), run here as written.
+
+/**
+ * A tab pressed: the handler, and then the Link's own push unless the handler
+ * kept the click. Says which way it went.
+ */
+function tab(r: ReturnType<typeof review>, href: string, click = CLICK): "replace" | "push" | "the browser's" {
+  let prevented = false;
+  let replaced = 0;
+  takeGuardsPlace({ ...click, preventDefault() { prevented = true; } }, r.h.state, () => { replaced++; r.h.go(href, "replace"); });
+  assert.equal(replaced, prevented ? 1 : 0, "a click is kept exactly when the tab navigates by itself");
+  if (prevented) return "replace";
+  // A new tab or window: this page's history does not move.
+  if (!followsInTab(click)) return "the browser's";
+  r.h.go(href, "assign");
+  return "push";
+}
+
+/** Back presses until off the app, and how many of them changed nothing on screen. */
+function backsOut(r: ReturnType<typeof review>) {
+  let presses = 0;
+  let dead = 0;
+  while (r.h.entry() !== "/previous") {
+    const from = r.h.entry();
+    const wasPaused = r.paused;
+    r.h.back();
+    presses++;
+    const to = r.h.entry();
+    // Two entries of the review's own address, and no pause drawn between them.
+    if (typeof from === "object" && typeof to === "object" && r.paused === wasPaused) dead++;
+    assert.ok(presses < 10, "Back never leaves");
+  }
+  return { presses, dead };
+}
+
+for (const href of ["/upload", "/dashboard", "/quiz", "/voice-tutor", "/upgrade"]) {
+  test(`rate one, then the tab bar's ${href}: two Backs leave the app and neither is a dead press`, () => {
+    const r = review(5);
+    r.rate();
+    assert.equal(r.h.length(), 3, "the guard is standing");
+    assert.equal(tab(r, href), "replace");
+    assert.equal(r.h.entry(), href);
+    assert.equal(r.h.length(), 3, "the tab's screen took the guard's entry; nothing was added");
+    assert.deepEqual(backsOut(r), { presses: 2, dead: 0 });
+  });
+}
+
+test("a tab pushed over the guard is the dead press this replaces: three Backs, the second changing nothing", () => {
+  // What the bar did: the Link's push, whatever history held.
+  const r = review(5);
+  r.rate();
+  r.h.go("/upload", "assign");
+  assert.deepEqual(backsOut(r), { presses: 3, dead: 1 });
+});
+
+test("nothing rated: a tab is the push it always was", () => {
+  const r = review(5);
+  assert.equal(tab(r, "/upload"), "push");
+  assert.equal(r.h.length(), 3, "pushed over the review");
+  assert.deepEqual(backsOut(r), { presses: 2, dead: 0 });
+});
+
+test("a finished session, and a pause reached by Back: the guard is not under the student, so a tab pushes", () => {
+  const done = review(5);
+  for (let i = 0; i < 5; i++) done.rate();
+  assert.equal(tab(done, "/upload"), "push");
+  assert.deepEqual(backsOut(done), { presses: 2, dead: 0 });
+
+  const paused = review(5);
+  paused.rate();
+  paused.h.back();
+  assert.equal(paused.paused, true);
+  assert.equal(tab(paused, "/upload"), "push");
+  assert.deepEqual(backsOut(paused), { presses: 2, dead: 0 });
+});
+
+test("Exit's pause with the guard still standing, then a tab: it takes the guard's place", () => {
+  const r = review(5);
+  r.rate();
+  r.exitButton();
+  assert.equal(r.paused, true);
+  assert.equal(tab(r, "/dashboard"), "replace");
+  backFromDashboard(r);
+});
+
+test("a tab opened in a new tab or window, or a click something else kept, is left alone on the guard", () => {
+  for (const k of ["metaKey", "ctrlKey", "shiftKey", "altKey", "defaultPrevented"] as const) {
+    const r = review(5);
+    r.rate();
+    assert.equal(tab(r, "/upload", { ...CLICK, [k]: true }), "the browser's", k);
+    assert.equal(r.h.length(), 3, `${k}: this page's history moved`);
+  }
+  const r = review(5);
+  r.rate();
+  assert.equal(tab(r, "/upload", { ...CLICK, button: 1 }), "the browser's", "a middle click");
+});
+
+test("every tab in the phone's bar carries the guard-aware click, and replaces rather than pushes", () => {
+  const wrapper = withoutComments(src("app/loading-wrapper.tsx"));
+  const at = wrapper.indexOf("function BottomNav(");
+  assert.notEqual(at, -1, "BottomNav is gone from app/loading-wrapper.tsx");
+  const end = wrapper.indexOf("\nfunction ", at + 1);
+  const nav = wrapper.slice(at, end === -1 ? undefined : end);
+  assert.match(wrapper, /import \{ takeGuardsPlace \} from "@\/lib\/guard-nav";/);
+  // One Link, drawn by the loop over every tab — the four, and the fifth.
+  assert.equal(nav.split("<Link").length - 1, 1, "a tab drawn outside the loop is a tab without the handler");
+  assert.match(nav, /\{items\.map\(\(item\) => \{/);
+  assert.match(
+    nav,
+    /<Link key=\{item\.href\} href=\{item\.href\} prefetch=\{prefetch\}\s*aria-label=\{t\(item\.labelKey\)\}\s*aria-current=\{active \? "page" : undefined\}\s*onClick=\{\(e\) => takeGuardsPlace\(e, window\.history\.state, \(\) => router\.replace\(item\.href\)\)\}\s*className=/,
+    "a tab pressed on the review's Back guard goes on top of it again",
+  );
+  // The router is the hook's, read before the early return, and used for nothing else here.
+  assert.match(nav, /const router = useRouter\(\);[\s\S]*if \(!showsBottomNav\(loggedIn, pathname\)\) return null;/);
+  assert.equal(nav.split("router.").length - 1, 1, "the bar navigates in one place");
+  assert.doesNotMatch(nav, /router\.push|location\.(assign|replace|href)/, "a tab is a soft navigation: a rating's write still out has to land");
+  // The handler itself: on the guard, in this tab, keep the click and replace — in that order.
+  const helper = withoutComments(src("lib/guard-nav.ts"));
+  assert.match(helper, /if \(!replacesGuard\(click, state\)\) return;\s*click\.preventDefault\(\);\s*replace\(\);/);
 });
 
 // ── The component ───────────────────────────────────────────────────────────

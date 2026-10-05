@@ -28,6 +28,7 @@ import { showsBottomNav } from "@/lib/bottom-nav";
 import { fifthTab } from "@/lib/fifth-tab";
 import { ownsBuiltPack } from "@/lib/owns-pack";
 import { noteChunkFailure } from "@/lib/chunk-error";
+import { takeGuardsPlace } from "@/lib/guard-nav";
 
 /**
  * The tutor chrome, loaded when somebody signs in and not before. It only ever
@@ -206,6 +207,7 @@ function BottomNav({
   // its release back; useNavPrefetch does, and tests/pack-prefetch.test.ts
   // drives it through that.
   const prefetch = useNavPrefetch(pathname);
+  const router = useRouter();
   // Not signed in, and not on the landing page or the two flows that own the
   // whole screen. app/loading-wrapper.tsx's content wrapper asks the same
   // question to decide whether to reserve the room this bar needs.
@@ -262,9 +264,16 @@ function BottomNav({
             // The name is the full word and the word drawn below may be a
             // shorter one, so the link says its own name: a screen reader hears
             // "Wiederholen", not the "Üben" that fits under the icon.
+            //
+            // The click: this bar is drawn over /review and /weak-spots, where
+            // the first rating pushes a Back-guard entry. A tab pressed from
+            // there takes that entry's place instead of going on top of it, or
+            // Back from the tab's screen has a press that does nothing. Off
+            // the guard it is the push it always was. See lib/guard-nav.ts.
             <Link key={item.href} href={item.href} prefetch={prefetch}
               aria-label={t(item.labelKey)}
               aria-current={active ? "page" : undefined}
+              onClick={(e) => takeGuardsPlace(e, window.history.state, () => router.replace(item.href))}
               className="relative flex flex-col items-center justify-center gap-0.5">
               {active && (
                 <span aria-hidden className="absolute top-0 h-0.5 w-7 rounded-b-full"
