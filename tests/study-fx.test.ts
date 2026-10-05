@@ -173,7 +173,7 @@ test("every study-fx class a component wears is one the stylesheet defines", () 
 test("the quiz wears the feedback: option, check, streak, bar, burst", () => {
   const page = src("app/quiz/[id]/page.tsx");
   assert.match(page, /text-left \$\{optionFx\(answeredHere, isSelected, isCorrect\)\}`\}/);
-  assert.match(page, /\{showResult && isCorrect && <Icon name="check" size=\{19\} weight=\{2\.25\} className="study-fx-check ml-auto" \/>\}/);
+  assert.match(page, /\{showResult && isCorrect && <Icon name="check" size=\{19\} weight=\{2\.25\} className="study-fx-check ml-auto shrink-0" \/>\}/);
   assert.match(page, /<div className="panel relative mb-6 p-6 sm:p-7">[\s\S]{0,200}<StreakBadge run=\{correctRun\(answers, questions\)\} live=\{answeredHere\} \/>/);
   assert.match(page, /<div className="study-fx-fill h-1\.5 rounded-full"\s+style=\{\{ width: `\$\{progress\.percent\}%`/);
   assert.match(page, /<QuizCelebration finished=\{finished\} live=\{answeredHere\} score=\{result\.score\} total=\{result\.total\} \/>/);

@@ -17,6 +17,9 @@ import { S } from "@/lib/theme-tokens";
  * text arrives, so the Next button underneath is where it was. The reserve is
  * taller on a phone because the same sentences wrap into more lines there.
  *
+ * Both paragraphs are `wrap-anywhere`: an option or a reply holding one long
+ * unbroken word (or Korean with no spaces) otherwise sticks out of the panel.
+ *
  * The answer line is `aria-hidden`: this sits inside the quiz's live region,
  * which already says "The correct answer is …" in a sentence a translator
  * wrote, and the region is atomic.
@@ -43,7 +46,7 @@ export function ExplainPanel({
         >
           <Icon name="check" size={13} weight={2.75} />
         </span>
-        <p className="min-w-0 text-[15px] font-semibold leading-snug" style={{ color: S.text }}>
+        <p className="min-w-0 text-[15px] font-semibold leading-snug wrap-anywhere" style={{ color: S.text }}>
           <span className="label mb-0.5 block" style={{ color: S.primary }}>{t("quiz.theAnswer")}</span>
           {answer}
         </p>
@@ -61,7 +64,7 @@ export function ExplainPanel({
           </div>
         ) : explanation ? (
           <div className="study-fx-reveal">
-            <p className="max-w-[var(--measure)] whitespace-pre-line text-[15px] leading-relaxed" style={{ color: S.text }}>
+            <p className="max-w-[var(--measure)] whitespace-pre-line text-[15px] leading-relaxed wrap-anywhere" style={{ color: S.text }}>
               {explanation}
             </p>
             {children}

@@ -186,6 +186,18 @@ function QuizScreen({ id }: { id: string }) {
   // report itself done from `<body>`. See `useFocusRescue`.
   const nextRef = useFocusRescue<HTMLButtonElement>(answeredHere && asking && selected !== null && !loadingExplanation);
 
+  // A wrong pick opens the panel that says the right answer, and on a phone it
+  // opens under the fold. Next is pinned to the bottom now, so nothing else
+  // would bring it up: the student would see four options and a button, and
+  // press past the answer. One scroll, at the press, by as little as shows the
+  // panel (`nearest`, and no `behavior`, so the stylesheet's reduced-motion
+  // rule decides how it moves). Not for a quiz picked back up mid-question.
+  const explainBox = useRef<HTMLDivElement>(null);
+  const missedHere = answeredHere && asking && selected !== null && selected !== questions[current]?.correct;
+  useEffect(() => {
+    if (missedHere) explainBox.current?.scrollIntoView({ block: "nearest" });
+  }, [missedHere, current]);
+
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
     // the student gave up on can land afterwards and write its own failure over
@@ -696,7 +708,12 @@ function QuizScreen({ id }: { id: string }) {
               <p className="label mb-3" style={{ color: S.primary }}>
                 {t("quiz.questionN", { n: current + 1 })}
               </p>
-              <h2 className="font-display text-xl sm:text-2xl font-semibold leading-relaxed" style={{ color: S.text }}>
+              {/* `wrap-anywhere` here and on the options, the explanation and
+                  the results rows: a chemical name, a URL or a line of Korean
+                  with no spaces (`:lang(ko)` is `word-break: keep-all`) is one
+                  unbreakable word, and one of those was wider than a phone.
+                  The whole page then scrolled sideways. */}
+              <h2 className="font-display text-xl sm:text-2xl font-semibold leading-relaxed wrap-anywhere" style={{ color: S.text }}>
                 {questions[current].question}
               </h2>
             </div>
@@ -723,7 +740,7 @@ function QuizScreen({ id }: { id: string }) {
                   <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null}
                     className={`transition-colors duration-fast ease-out w-full rounded-lg px-4 py-3 text-left ${optionFx(answeredHere, isSelected, isCorrect)}`}
                     style={{ background: bgColor, border: `1px solid ${borderColor}`, color: textColor, cursor: selected !== null ? "default" : "pointer" }}>
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div className="mono h-6 w-6 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0"
                         style={{
                           background: showResult && isCorrect ? S.primary : showResult && isSelected && !isCorrect ? "#F87171" : S.border,
@@ -731,9 +748,9 @@ function QuizScreen({ id }: { id: string }) {
                         }}>
                         {String.fromCharCode(65 + i)}
                       </div>
-                      <span className="text-sm leading-relaxed">{option}</span>
-                      {showResult && isCorrect && <Icon name="check" size={19} weight={2.25} className="study-fx-check ml-auto" />}
-                      {showResult && isSelected && !isCorrect && <Icon name="x" size={19} weight={2.25} className="ml-auto" />}
+                      <span className="min-w-0 text-sm leading-relaxed wrap-anywhere">{option}</span>
+                      {showResult && isCorrect && <Icon name="check" size={19} weight={2.25} className="study-fx-check ml-auto shrink-0" />}
+                      {showResult && isSelected && !isCorrect && <Icon name="x" size={19} weight={2.25} className="ml-auto shrink-0" />}
                     </div>
                   </button>
                 );
@@ -784,7 +801,7 @@ function QuizScreen({ id }: { id: string }) {
                 returns to an empty red box. Every live path sets one or the
                 other, which is why this was never reachable before. */}
             {selected !== null && selected !== questions[current].correct && (loadingExplanation || explanation) && (
-              <div className="mb-4 rounded-xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+              <div ref={explainBox} className="mb-4 scroll-mb-36 rounded-xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 {/* The right answer first, then why, in a panel that holds
                     its height while the why is on its way. It was a red box
                     with one grey paragraph in it. */}
@@ -795,12 +812,22 @@ function QuizScreen({ id }: { id: string }) {
             )}
             </div>
 
-            {/* Next button */}
+            {/* Next button. Sticky on a phone, pinned above the bottom nav,
+                the way the review's rating row is (components/ReviewSession):
+                four options and the explanation's reserved room are taller
+                than a phone, so this sat under the fold, and under the nav
+                bar, until the explanation landed and the focus rescue dragged
+                the page down to it. Now it is where the thumb is from the
+                press on, and nothing moves when the why arrives. The page's
+                background, so the options do not show through. */}
             {selected !== null && (
-              <button ref={nextRef} onClick={handleNext} disabled={loadingExplanation}
-                className="btn-glow px-5 py-2.5 w-full text-sm disabled:opacity-50">
-                {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}
-              </button>
+              <div className="max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))] max-md:z-10 max-md:-mx-4 max-md:px-4 max-md:py-3"
+                style={{ background: S.bg }}>
+                <button ref={nextRef} onClick={handleNext} disabled={loadingExplanation}
+                  className="btn-glow px-5 py-2.5 w-full text-sm disabled:opacity-50">
+                  {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -883,15 +910,15 @@ function QuizScreen({ id }: { id: string }) {
                             doesn't say which it was, and the border colour and
                             this glyph — read aloud as "check mark" — were the
                             only other things that did. */}
-                        <Icon name={isCorrect ? "check" : "x"} size={16} weight={2.25} className="mt-0.5" style={{ color: isCorrect ? S.primary : "#F87171" }} />
+                        <Icon name={isCorrect ? "check" : "x"} size={16} weight={2.25} className="mt-0.5 shrink-0" style={{ color: isCorrect ? S.primary : "#F87171" }} />
                         <span className="sr-only">{isCorrect ? t("quiz.answerCorrect") : t("quiz.answerWrong")}</span>
                         <div className="min-w-0 flex-1">
-                          <p className="mb-1.5 max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}>{q.question}</p>
-                          <p className="text-sm" style={{ color: isCorrect ? S.primary : "#F87171" }}>
+                          <p className="mb-1.5 max-w-[var(--measure)] text-sm font-medium wrap-anywhere" style={{ color: S.text }}>{q.question}</p>
+                          <p className="text-sm wrap-anywhere" style={{ color: isCorrect ? S.primary : "#F87171" }}>
                             {t("quiz.yourAnswer", { answer: userAnswer !== null ? q.options[userAnswer] : t("quiz.notAnswered") })}
                           </p>
                           {!isCorrect && (
-                            <p className="mt-1 text-sm" style={{ color: S.prose }}>
+                            <p className="mt-1 text-sm wrap-anywhere" style={{ color: S.prose }}>
                               {t("quiz.correctLabel", { answer: q.options[q.correct] })}
                             </p>
                           )}
