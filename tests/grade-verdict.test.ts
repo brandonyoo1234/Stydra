@@ -25,6 +25,8 @@ import { block, closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const FEEDBACK = "You named the mechanism — light, not soil. That's the whole idea.";
+/** What the screen is handed: `readGrade` takes the model's dash off (`plainProse`). */
+const SHOWN = "You named the mechanism, light, not soil. That's the whole idea.";
 
 /** A Messages response carrying `text`. */
 function answer(text: string): unknown {
@@ -45,7 +47,7 @@ const graded = (verdict: string, feedback: string = FEEDBACK) =>
 
 for (const verdict of VERDICTS) {
   test(`"${verdict}" is a grade`, () => {
-    assert.deepEqual(readGrade(answer(graded(verdict))), { verdict, feedback: FEEDBACK });
+    assert.deepEqual(readGrade(answer(graded(verdict))), { verdict, feedback: SHOWN });
   });
 }
 
@@ -53,13 +55,13 @@ test("a grade in a code fence is still a grade", () => {
   // Asked for "ONLY JSON, nothing else", answered with ```json around it.
   assert.deepEqual(readGrade(answer("```json\n" + graded("correct") + "\n```")), {
     verdict: "correct",
-    feedback: FEEDBACK,
+    feedback: SHOWN,
   });
 });
 
 test("a sentence before the object doesn't hide the object", () => {
   const text = `Here's my assessment of the student's answer:\n\n${graded("partial")}`;
-  assert.deepEqual(readGrade(answer(text)), { verdict: "partial", feedback: FEEDBACK });
+  assert.deepEqual(readGrade(answer(text)), { verdict: "partial", feedback: SHOWN });
 });
 
 test("a grade with no words is a grade with no words", () => {
@@ -87,7 +89,7 @@ test("the text is read from every text block, not from the first one", () => {
     ],
     stop_reason: "end_turn",
   };
-  assert.deepEqual(readGrade(data), { verdict: "correct", feedback: FEEDBACK });
+  assert.deepEqual(readGrade(data), { verdict: "correct", feedback: SHOWN });
 });
 
 // ── The fourth word, and the fifth ─────────────────────────────────────────
@@ -224,6 +226,20 @@ test("a reply with no grade in it gives the month's count back", () => {
 });
 
 /** The body of a top-level `function Name(…) {…}` in a file. */
+test("feedback reaches the recall screen without the model's markdown", () => {
+  // The screen draws it as text, so "**oxidative phosphorylation**" was shown
+  // with its asterisks, and a dash where a comma belongs.
+  const marked = "You left out **oxidative phosphorylation** — that is the `ATP` step.";
+  assert.deepEqual(readGrade(answer(graded("partial", marked))), {
+    verdict: "partial",
+    feedback: "You left out oxidative phosphorylation, that is the ATP step.",
+  });
+  const ko = "**전자전달계**를 빠뜨렸어요.";
+  assert.equal(readGrade(answer(graded("incorrect", ko)))?.feedback, "전자전달계를 빠뜨렸어요.");
+  // And the route asks for plain text in the first place.
+  assert.match(src("app/api/grade/route.ts"), /Plain text only: no markdown, no asterisks or bold, and no dashes used as punctuation\./);
+});
+
 function fn(source: string, name: string): string {
   const at = source.indexOf(`function ${name}(`);
   assert.notEqual(at, -1, `${name} is gone`);

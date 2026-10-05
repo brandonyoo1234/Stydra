@@ -20,7 +20,7 @@
  * own "compare with the model answer below" was already asking them to do.
  */
 
-import { displayText, hitCeiling, objectFields, parseModelJson, proseText } from "./model-json";
+import { displayText, hitCeiling, objectFields, parseModelJson, plainProse, proseText } from "./model-json";
 
 /**
  * The whole vocabulary of a grade, in the order the recall summary counts them.
@@ -67,5 +67,8 @@ export function readGrade(data: unknown): Grade {
   if (!verdict) return null;
   // Feedback goes straight onto the recall screen. `?? ""` let anything
   // non-null through, including an object, which React refuses to render.
-  return { verdict, feedback: displayText(parsed?.feedback) ?? "" };
+  // And `plainProse` because the screen draws it as text: the model bolds the
+  // term the student missed, and "You left out **oxidative phosphorylation**"
+  // reached the recall screen with its asterisks on.
+  return { verdict, feedback: plainProse(displayText(parsed?.feedback) ?? "") };
 }

@@ -199,12 +199,22 @@ export function readProse(value: unknown): Prose {
  * backticks, and a heading or bullet marker at the start of a line. A dash
  * between words becomes a comma, which is what it was standing in for; a dash
  * between digits is a range or a minus and stays.
+ *
+ * And one pair `stripEmphasis` leaves on purpose. It will not close a run on a
+ * marker with a letter straight after it, which is what keeps `2**3 and 4**5`
+ * two powers. But Korean and Japanese put the particle straight after the
+ * word, so a bolded term there is always `**전자전달계**를` and never came off.
+ * In a sentence of prose (this is never run over a line of working) a pair
+ * that opens clear of a letter or digit and closes against a letter is bold.
  */
+const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?=\p{L})/gu;
+
 export function plainProse(text: string): string {
   return text
     .split("\n")
     .map((line) =>
       stripEmphasis(line.replace(/^\s*(?:#{1,6}\s+|[-•*]\s+)/, ""))
+        .replace(BOLD_BEFORE_A_PARTICLE, "$1")
         .replace(/`+/g, "")
         .replace(/(?<=\S)\s*(?:—|\s–\s|\s--\s)\s*(?=\S)/g, ", ")
         .replace(/\s*—\s*$/, "")
