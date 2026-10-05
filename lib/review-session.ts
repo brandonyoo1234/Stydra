@@ -307,3 +307,24 @@ export function followsInTab(click: ExitClick): boolean {
   return !click.defaultPrevented && click.button === 0
     && !(click.metaKey || click.ctrlKey || click.shiftKey || click.altKey);
 }
+
+/**
+ * Whether a nav link on the review's page — the logo, "← Dashboard" — takes
+ * the Back guard's place in history instead of going on top of it.
+ *
+ * `leave`'s rule (components/ReviewSession.tsx), for the links the session
+ * doesn't own. They were plain pushes, so a student who rated a card and left
+ * by the top nav had the dashboard over the guard: Back went to a fresh
+ * review, and the next Back was a same-address step onto the guard's entry
+ * that nothing listened for any more — a press that changed nothing, and three
+ * to leave. Replacing the guard keeps Back at dashboard, review, wherever they
+ * came from.
+ *
+ * Only a click the link would follow in this tab; a new tab or window, or
+ * someone else's preventDefault, stays the browser's. Off the guard — nothing
+ * rated, or a Back that paused already stepped off it — the link pushes as it
+ * always did.
+ */
+export function replacesGuard(click: ExitClick, state: unknown): boolean {
+  return followsInTab(click) && leaveBy(state) === "replace";
+}

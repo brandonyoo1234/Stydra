@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { SessionNavLink } from "@/components/SessionNavLink";
 import { ReviewSession, useSessionWarnings, type SessionCard } from "@/components/ReviewSession";
 import { retired } from "@/lib/review-session";
 import { weakSpotsTitle } from "@/lib/weak-spots-title";
@@ -226,12 +227,12 @@ export default function WeakSpotsPage() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
-        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
+        <SessionNavLink href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
           <span className="truncate text-lg sm:text-xl font-semibold tracking-tight">Stydra</span>
-        </Link>
-        <Link href="/dashboard" className="btn-ghost text-sm px-4 py-2"
-          >{t("review.dashboardNav")}</Link>
+        </SessionNavLink>
+        <SessionNavLink href="/dashboard" className="btn-ghost text-sm px-4 py-2"
+          >{t("review.dashboardNav")}</SessionNavLink>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">

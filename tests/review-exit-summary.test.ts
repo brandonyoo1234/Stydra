@@ -19,7 +19,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { START, armsBackGuard, followsInTab, leaveBy, pressExit, rateCard, reviewExit, type ExitShown, type SessionState } from "../lib/review-session";
+import { START, armsBackGuard, followsInTab, leaveBy, pressExit, rateCard, replacesGuard, reviewExit, type ExitShown, type SessionState } from "../lib/review-session";
 import { GUARD_KEY, backGuard, type HistoryLike } from "../lib/session-back-guard";
 import { block, closeParen, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -250,6 +250,59 @@ test("a finished session's Back to dashboard: the guard is already down", () => 
   backFromDashboard(r);
 });
 
+// ── The page's own nav links ────────────────────────────────────────────────
+//
+// The logo and "← Dashboard" above the session (components/SessionNavLink.tsx)
+// were plain pushes: rate a card, tap Dashboard, and the dashboard sat on the
+// guard — Back, then a Back that changed nothing, then out.
+
+const CLICK = { defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {} };
+
+test("a nav link replaces the guard on a plain click, and pushes off it or for the browser's clicks", () => {
+  const onGuard = { __NA: true, [GUARD_KEY]: 17 };
+  assert.equal(replacesGuard(CLICK, onGuard), true);
+  assert.equal(replacesGuard(CLICK, { __NA: true }), false, "no guard: the link pushes");
+  assert.equal(replacesGuard(CLICK, null), false);
+  for (const k of ["metaKey", "ctrlKey", "shiftKey", "altKey", "defaultPrevented"] as const) {
+    assert.equal(replacesGuard({ ...CLICK, [k]: true }, onGuard), false, `${k} is the browser's`);
+  }
+  assert.equal(replacesGuard({ ...CLICK, button: 1 }, onGuard), false, "a middle click opens a tab");
+});
+
+/** A nav link: a client navigation that replaces when `replacesGuard` says so. */
+function navLink(r: ReturnType<typeof review>, href: string) {
+  r.h.go(href, replacesGuard(CLICK, r.h.state) ? "replace" : "assign");
+}
+
+for (const href of ["/dashboard", "/"]) {
+  test(`rate one, then the nav's ${href}: Back lands on the review, and the next Back leaves`, () => {
+    const r = review(5);
+    r.rate();
+    navLink(r, href);
+    assert.equal(r.h.entry(), href);
+    r.h.back();
+    assert.ok(typeof r.h.entry() === "object" && !(GUARD_KEY in (r.h.entry() as object)), "Back lands on the review, not its guard");
+    r.h.back();
+    assert.equal(r.h.entry(), "/previous", "and the next Back leaves it");
+  });
+}
+
+test("Exit's pause, then the nav's Dashboard: one Back to the review, one out", () => {
+  const r = review(5);
+  r.rate();
+  r.exitButton();
+  assert.equal(r.paused, true);
+  navLink(r, "/dashboard");
+  backFromDashboard(r);
+});
+
+test("nothing rated: the nav's Dashboard is the push it always was", () => {
+  const r = review(5);
+  navLink(r, "/dashboard");
+  assert.equal(r.h.length(), 3, "pushed over the review");
+  backFromDashboard(r);
+});
+
 // ── The component ───────────────────────────────────────────────────────────
 
 const SESSION = withoutComments(src("components/ReviewSession.tsx"));
@@ -340,4 +393,19 @@ test("leaving by a button takes the guard's entry with it", () => {
   // Both of the review's ways to the dashboard by a button go through it.
   assert.equal(SESSION.split('href="/dashboard"').length - 1, 2);
   assert.match(SESSION, /<a href="\/dashboard" onClick=\{leave\}/);
+});
+
+test("both pages' logo and Dashboard links carry the guard-aware handler", () => {
+  for (const page of ["app/review/page.tsx", "app/weak-spots/page.tsx"]) {
+    const code = withoutComments(src(page));
+    const nav = code.slice(code.indexOf("<nav"), code.indexOf("</nav>"));
+    assert.ok(nav.length > 0, `${page} has no nav`);
+    assert.match(nav, /<SessionNavLink href="\/" /, `${page}: the logo`);
+    assert.match(nav, /<SessionNavLink href="\/dashboard" /, `${page}: Dashboard`);
+    assert.doesNotMatch(nav, /<Link\b/, `${page}: a plain push left in the nav`);
+  }
+  const link = withoutComments(src("components/SessionNavLink.tsx"));
+  assert.match(link, /if \(!replacesGuard\(e, window\.history\.state\)\) return;\s*e\.preventDefault\(\);\s*router\.replace\(href\);/);
+  // The caller's own onClick still runs, first, and can keep the click.
+  assert.ok(link.indexOf("onClick?.(e)") !== -1 && link.indexOf("onClick?.(e)") < link.indexOf("replacesGuard(e"));
 });

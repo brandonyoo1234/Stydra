@@ -8,6 +8,7 @@ import { useState, useEffect, useRef } from "react";
 import { S } from "@/lib/theme-tokens";
 import { localDateKey } from "@/lib/dates";
 import { NavLogo } from "@/components/NavLogo";
+import { SessionNavLink } from "@/components/SessionNavLink";
 import { ReviewSession, useSessionWarnings, type SessionCard } from "@/components/ReviewSession";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
@@ -304,13 +305,13 @@ export default function ReviewPage() {
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
       <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 sm:px-6 py-4 sm:py-6">
-        <Link href="/" className="relative tap flex min-w-0 items-center gap-2">
+        <SessionNavLink href="/" className="relative tap flex min-w-0 items-center gap-2">
           <NavLogo size={36} />
           <span className="truncate font-display text-lg font-bold">Stydra</span>
-        </Link>
-        <Link href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
+        </SessionNavLink>
+        <SessionNavLink href="/dashboard" className="btn-ghost px-4 py-2 text-sm">
           {t("review.dashboardNav")}
-        </Link>
+        </SessionNavLink>
       </nav>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-2xl px-4 sm:px-6 pb-24 pt-4 sm:pt-8">
