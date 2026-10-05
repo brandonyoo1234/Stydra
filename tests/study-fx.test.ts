@@ -1,0 +1,198 @@
+/**
+ * The feedback a quiz answer and a review rating get on screen.
+ *
+ * Two kinds of check. The arithmetic (lib/study-fx.ts) is tested as
+ * arithmetic: a run that says "3 in a row" after a miss is a lie on the
+ * student's screen. The rest is the promises the stylesheet and the mounts
+ * make that no type check sees: nothing longer than 450ms, no movement for a
+ * reader who asked for none, nothing that only exists to move left visible
+ * when it cannot, and every new class actually defined.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import {
+  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, showsRun, RUN_MILESTONES,
+} from "../lib/study-fx";
+import { START, flipCard, rateCard } from "../lib/review-session";
+import { withoutCssComments } from "./strip-comments";
+
+const src = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
+const Q = (correct: number[]) => correct.map((c) => ({ correct: c }));
+
+test("a run is counted back from the newest answer and one miss ends it", () => {
+  const q = Q([0, 1, 2, 3, 0]);
+  assert.equal(correctRun([], q), 0);
+  assert.equal(correctRun([0], q), 1);
+  assert.equal(correctRun([0, 1, 2], q), 3);
+  assert.equal(correctRun([3, 1, 2], q), 2, "a miss at the start does not count against the run since");
+  assert.equal(correctRun([0, 1, 0], q), 0, "the newest answer is wrong");
+  assert.equal(correctRun([0, 1, 0, 3, 0], q), 2);
+});
+
+test("the question on screen, not yet answered, neither ends nor extends a run", () => {
+  const q = Q([0, 1, 2, 3]);
+  assert.equal(correctRun([0, 1, null, null], q), 2);
+  assert.equal(correctRun([0, 3, null, null], q), 0);
+  // Answers longer than the question list are not read past it.
+  assert.equal(correctRun([0, 1, 2, 3, 0], q), 4);
+});
+
+test("a run is named from two, and bursts at 3, 5 and 10 only", () => {
+  assert.deepEqual([0, 1, 2, 3].map(showsRun), [false, false, true, true]);
+  assert.deepEqual([...RUN_MILESTONES], [3, 5, 10]);
+  assert.deepEqual(
+    Array.from({ length: 12 }, (_, n) => n).filter(isRunMilestone),
+    [3, 5, 10],
+  );
+});
+
+test("only an answer picked on this visit moves, and each kind moves its own way", () => {
+  // Resumed mid-question: answered, coloured, still.
+  assert.equal(optionFx(false, true, true), "study-fx-option");
+  assert.equal(optionFx(false, true, false), "study-fx-option");
+  assert.equal(optionFx(false, false, true), "study-fx-option");
+  // Live.
+  assert.equal(optionFx(true, true, true), "study-fx-option study-fx-correct");
+  assert.equal(optionFx(true, true, false), "study-fx-option study-fx-wrong");
+  assert.equal(optionFx(true, false, true), "study-fx-option study-fx-hint", "the right one is pointed at after a miss");
+  assert.equal(optionFx(true, false, false), "study-fx-option");
+});
+
+test("Got it and Easy each earn their own flourish, Forgot earns none", () => {
+  const flipped = flipCard(START);
+  const counts = (s: typeof START) => ({ rated: s.rated, easy: s.easy, hard: s.hard });
+  for (const [ease, want] of [["medium", "good"], ["easy", "easy"], ["hard", null]] as const) {
+    const next = rateCard(flipped, ease, 5);
+    assert.ok(next, `${ease} is a rating the session takes`);
+    assert.equal(ratingFlourish(counts(flipped), counts(next)), want, ease);
+  }
+});
+
+test("a count that did not go up by one is not a rating", () => {
+  const at = { rated: 3, easy: 1, hard: 1 };
+  assert.equal(ratingFlourish(at, at), null);
+  assert.equal(ratingFlourish(at, { rated: 0, easy: 0, hard: 0 }), null, "a session put back to its start");
+  assert.equal(ratingFlourish({ rated: 0, easy: 0, hard: 0 }, { rated: 6, easy: 3, hard: 0 }), null, "a session restored");
+});
+
+test("the big burst is for a perfect quiz finished on this visit", () => {
+  const live = { finished: false, live: true };
+  assert.equal(celebratesQuiz(live, { finished: true, score: 10, total: 10 }), true);
+  assert.equal(celebratesQuiz(live, { finished: true, score: 9, total: 10 }), false);
+  assert.equal(celebratesQuiz(live, { finished: false, score: 10, total: 10 }), false);
+  assert.equal(celebratesQuiz(live, { finished: true, score: 0, total: 0 }), false, "no questions is not a perfect score");
+  // Results a reload put back: finished arrives without an answer on this visit.
+  assert.equal(celebratesQuiz({ finished: false, live: false }, { finished: true, score: 10, total: 10 }), false);
+  assert.equal(celebratesQuiz({ finished: true, live: false }, { finished: true, score: 10, total: 10 }), false);
+});
+
+// ── The stylesheet ──────────────────────────────────────────────────────────
+
+const SHEET_FILE = "app/globals.css";
+const CSS = withoutCssComments(src(SHEET_FILE));
+const START_AT = CSS.indexOf(".study-fx-streak {");
+const FX = CSS.slice(START_AT);
+const MOTION = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}\n/.exec(FX)?.[1] ?? "";
+const OUTSIDE = FX.replace(MOTION, "");
+
+test("the study feedback section exists and is the last thing in the stylesheet", () => {
+  assert.ok(START_AT > 0, "app/globals.css has no study feedback section");
+  assert.ok(MOTION.length > 0, "the section has no no-preference block");
+});
+
+test("no flourish is longer than 450ms", () => {
+  const times = [...MOTION.matchAll(/(?:animation|transition)[^;]*?(\d+)ms(?:\s+(\d+)ms)?/g)];
+  assert.ok(times.length >= 10, `expected the durations to be findable, found ${times.length}`);
+  for (const m of times) {
+    const total = Number(m[1]) + Number(m[2] ?? 0);
+    assert.ok(total <= 460, `${m[0]} runs ${total}ms with its delay`);
+  }
+  assert.doesNotMatch(MOTION, /infinite|\d\s*s\b/, "nothing loops and nothing is timed in whole seconds");
+});
+
+test("every movement is inside the reduced-motion query", () => {
+  // Outside it: no animation, no transition, and no transform on a rule (the
+  // keyframes are definitions, and are only ever run from inside the query).
+  const rules = OUTSIDE.replace(/@keyframes [\w-]+ \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "");
+  assert.doesNotMatch(rules, /\banimation(?:-name)?\s*:/);
+  assert.doesNotMatch(rules, /\btransition\s*:/);
+  assert.doesNotMatch(rules, /\btransform\s*:/);
+});
+
+test("what exists only to move rests invisible, so reduced motion shows nothing stuck", () => {
+  for (const cls of ["study-fx-spark", "study-fx-flourish"]) {
+    const rule = new RegExp(`\\.${cls} \\{([^}]*)\\}`).exec(OUTSIDE)?.[1] ?? "";
+    assert.match(rule, /opacity: 0;/, `.${cls} is visible when it cannot move`);
+    assert.match(rule, /pointer-events: none;/, `.${cls} can take a press`);
+    // And its animation does not hold a visible last frame.
+    const run = new RegExp(`\\.${cls} \\{ animation: ([^;]*);`).exec(MOTION)?.[1] ?? "";
+    assert.ok(run, `.${cls} never moves`);
+    assert.doesNotMatch(run, /forwards|both/);
+  }
+  assert.match(OUTSIDE, /\.study-fx-streak \{[^}]*pointer-events: none;/);
+});
+
+test("what animates in rests at its final state", () => {
+  // `backwards` holds the first frame during a delay and then lets go; `forwards`
+  // or `both` would leave the element wherever the last keyframe put it.
+  assert.doesNotMatch(MOTION, /forwards|both/);
+  for (const frames of ["study-fx-rise", "study-fx-card", "study-fx-land"]) {
+    const to = new RegExp(`@keyframes ${frames} \\{[\\s\\S]*?to \\{([^}]*)\\}`).exec(FX)?.[1] ?? "";
+    assert.match(to, /opacity: 1; transform: none;/, frames);
+  }
+});
+
+test("no comment sits inside a declaration block, where Lightning CSS drops what follows", () => {
+  // The one read of the sheet with its comments left in, because a comment is
+  // what is being looked for; no declaration is read out of it.
+  const raw = src(SHEET_FILE);
+  const section = raw.slice(raw.indexOf(".study-fx-streak {"));
+  assert.doesNotMatch(section, /\/\*/);
+});
+
+test("every study-fx class a component wears is one the stylesheet defines", () => {
+  const files = [
+    "app/quiz/[id]/page.tsx",
+    "components/ReviewSession.tsx",
+    "lib/study-fx.ts",
+    ...readdirSync(join(process.cwd(), "components/study-fx")).map((f) => `components/study-fx/${f}`),
+  ];
+  const worn = new Set<string>();
+  for (const f of files) for (const m of src(f).matchAll(/\bstudy-fx-[a-z-]+\b/g)) worn.add(m[0]);
+  const defined = new Set([...FX.matchAll(/\.(study-fx-[a-z-]+)\b/g)].map((m) => m[1]));
+  assert.ok(worn.size >= 12, `expected the classes to be findable, found ${worn.size}`);
+  assert.deepEqual([...worn].filter((c) => !defined.has(c)).sort(), []);
+  // And the other way: a class nobody wears is a flourish nobody sees.
+  assert.deepEqual([...defined].filter((c) => !worn.has(c)).sort(), []);
+});
+
+// ── The mounts ──────────────────────────────────────────────────────────────
+
+test("the quiz wears the feedback: option, check, streak, bar, burst", () => {
+  const page = src("app/quiz/[id]/page.tsx");
+  assert.match(page, /text-left \$\{optionFx\(answeredHere, isSelected, isCorrect\)\}`\}/);
+  assert.match(page, /\{showResult && isCorrect && <Icon name="check" size=\{19\} weight=\{2\.25\} className="study-fx-check ml-auto" \/>\}/);
+  assert.match(page, /<div className="panel relative mb-6 p-6 sm:p-7">[\s\S]{0,200}<StreakBadge run=\{correctRun\(answers, questions\)\} live=\{answeredHere\} \/>/);
+  assert.match(page, /<div className="study-fx-fill h-1\.5 rounded-full"\s+style=\{\{ width: `\$\{progress\.percent\}%`/);
+  assert.match(page, /<QuizCelebration finished=\{finished\} live=\{answeredHere\} score=\{result\.score\} total=\{result\.total\} \/>/);
+  // Outside the results block: it has to be mounted to see the quiz end.
+  assert.ok(page.indexOf("<QuizCelebration") < page.indexOf("{finished && (\n          <div className=\"text-center mt-8\">"));
+});
+
+test("the review wears the feedback: card, bar, flourish, rating press, summary", () => {
+  const review = src("components/ReviewSession.tsx");
+  assert.match(review, /className="study-fx-card-in w-full min-w-0 \[perspective:1200px\] text-left"/);
+  assert.match(review, /<div className="relative h-1\.5 w-full rounded-full"[^>]*>\s*<div className="study-fx-fill h-1\.5 rounded-full"[\s\S]{0,90}\/>\s*<RatingFlourish rated=\{session\.rated\} easy=\{session\.easy\} hard=\{session\.hard\} at=\{percent\} \/>/);
+  assert.match(review, /<div className="study-fx-ratings flex gap-3">/);
+  assert.match(review, /className="study-fx-land mx-auto mb-4"/);
+});
+
+test("the streak badge takes no room and replays only for a press made now", () => {
+  const badge = src("components/study-fx/StreakBadge.tsx");
+  assert.match(badge, /if \(!showsRun\(run\)\) return null;/);
+  assert.match(badge, /<span key=\{run\} className=\{`study-fx-streak tnum\$\{live \? " study-fx-bump" : ""\}`\}>/);
+  assert.match(badge, /\{live && isRunMilestone\(run\) && SPARKS\.map/);
+  assert.match(OUTSIDE, /\.study-fx-streak \{\s*position: absolute;/);
+});

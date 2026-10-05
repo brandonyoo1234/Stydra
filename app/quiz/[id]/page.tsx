@@ -30,6 +30,10 @@ import { missedCards, missedStudyHref } from "@/lib/quiz-missed";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
 import { Icon } from "@/components/Icon";
+import { correctRun, optionFx } from "@/lib/study-fx";
+import { StreakBadge } from "@/components/study-fx/StreakBadge";
+import { ExplainPanel } from "@/components/study-fx/ExplainPanel";
+import { QuizCelebration } from "@/components/study-fx/QuizCelebration";
 
 type Pack = {
   id: number;
@@ -680,13 +684,15 @@ function QuizScreen({ id }: { id: string }) {
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
-                <div className="h-1.5 rounded-full"
+                <div className="study-fx-fill h-1.5 rounded-full"
                   style={{ width: `${progress.percent}%`, background: S.primary }} />
               </div>
             </div>
 
             {/* Question */}
-            <div className="panel mb-6 p-6 sm:p-7">
+            <div className="panel relative mb-6 p-6 sm:p-7">
+              {/* "3 in a row", over the panel's own padding so it moves nothing. */}
+              <StreakBadge run={correctRun(answers, questions)} live={answeredHere} />
               <p className="label mb-3" style={{ color: S.primary }}>
                 {t("quiz.questionN", { n: current + 1 })}
               </p>
@@ -715,7 +721,7 @@ function QuizScreen({ id }: { id: string }) {
 
                 return (
                   <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null}
-                    className="transition-colors duration-fast ease-out w-full rounded-lg px-4 py-3 text-left"
+                    className={`transition-colors duration-fast ease-out w-full rounded-lg px-4 py-3 text-left ${optionFx(answeredHere, isSelected, isCorrect)}`}
                     style={{ background: bgColor, border: `1px solid ${borderColor}`, color: textColor, cursor: selected !== null ? "default" : "pointer" }}>
                     <div className="flex items-center gap-3">
                       <div className="mono h-6 w-6 rounded-lg flex items-center justify-center text-xs font-semibold shrink-0"
@@ -726,7 +732,7 @@ function QuizScreen({ id }: { id: string }) {
                         {String.fromCharCode(65 + i)}
                       </div>
                       <span className="text-sm leading-relaxed">{option}</span>
-                      {showResult && isCorrect && <Icon name="check" size={19} weight={2.25} className="ml-auto" />}
+                      {showResult && isCorrect && <Icon name="check" size={19} weight={2.25} className="study-fx-check ml-auto" />}
                       {showResult && isSelected && !isCorrect && <Icon name="x" size={19} weight={2.25} className="ml-auto" />}
                     </div>
                   </button>
@@ -734,11 +740,9 @@ function QuizScreen({ id }: { id: string }) {
               })}
             </div>
 
-            {/* Wrong answer explanation. Red-tinted, like every other "you got
-                this wrong" surface in the app (see components/ReviewSession) —
-                it used to be forest green inside a red border, a leftover from
-                when the whole app was one theme and a green panel in the four
-                themes that are not green. */}
+            {/* Wrong answer explanation: a plain surface panel that leads with
+                the right answer and then says why (components/study-fx/ExplainPanel).
+                The red stays on the option that was picked. */}
             {/* Mounted before an answer is picked and empty until one is: a
                 live region announces changes to itself, so one that appears
                 already holding the explanation says nothing. Right and wrong
@@ -780,22 +784,13 @@ function QuizScreen({ id }: { id: string }) {
                 returns to an empty red box. Every live path sets one or the
                 other, which is why this was never reachable before. */}
             {selected !== null && selected !== questions[current].correct && (loadingExplanation || explanation) && (
-              <div className="mb-4 rounded-xl p-4" style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171" }}>
-                {loadingExplanation ? (
-                  <div className="flex items-center gap-3">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent shrink-0"
-                      style={{ borderColor: "#F87171", borderTopColor: "transparent" }} />
-                    <p className="text-sm" style={{ color: S.muted }}>{t("quiz.explaining")}</p>
-                  </div>
-                ) : explanation ? (
-                  <div className="flex gap-3">
-                    <Icon name="bulb" size={17} className="shrink-0" style={{ color: S.primary }} />
-                    <div>
-                      <p className="max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{explanation}</p>
-                      {explanationTruncated && <PartialAnswer />}
-                    </div>
-                  </div>
-                ) : null}
+              <div className="mb-4 rounded-xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
+                {/* The right answer first, then why, in a panel that holds
+                    its height while the why is on its way. It was a red box
+                    with one grey paragraph in it. */}
+                <ExplainPanel answer={questions[current].options[questions[current].correct]} loading={loadingExplanation} explanation={explanation}>
+                  {explanationTruncated && <PartialAnswer />}
+                </ExplainPanel>
               </div>
             )}
             </div>
@@ -810,10 +805,13 @@ function QuizScreen({ id }: { id: string }) {
           </div>
         )}
 
+        {/* A perfect quiz, finished on this visit, gets the big burst. */}
+        <QuizCelebration finished={finished} live={answeredHere} score={result.score} total={result.total} />
+
         {/* Results */}
         {finished && (
           <div className="text-center mt-8">
-            <Icon name={result.icon} size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
+            <Icon name={result.icon} size={28} weight={2} className="study-fx-land mx-auto mb-4" style={{ color: S.primary }} />
             <h1 ref={scoreRef} tabIndex={-1} className="font-display tnum text-3xl sm:text-4xl font-bold" style={{ color: S.text }}>
               {result.score}/{result.total}
             </h1>

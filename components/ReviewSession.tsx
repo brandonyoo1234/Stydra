@@ -13,6 +13,7 @@ import { incrementReviewedToday } from "@/lib/daily";
 import { S } from "@/lib/theme-tokens";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { Confetti } from "@/components/Confetti";
+import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { PushAsk } from "@/components/PushAsk";
 import { BrowserHint } from "@/components/BrowserHint";
 import { NewTabLink } from "@/components/NewTabLink";
@@ -642,7 +643,7 @@ export function ReviewSession({
       <>
         <Confetti fire={confetti} onDone={() => setConfetti(false)} />
         <div className="panel mt-12 p-8 text-center sm:p-10" style={{ borderColor: TINT_BORDER }}>
-          <Icon name={pausedEarly ? "clock" : completionIcon} aria-hidden size={28} weight={2} className="mx-auto mb-4" style={{ color: S.primary }} />
+          <Icon name={pausedEarly ? "clock" : completionIcon} aria-hidden size={28} weight={2} className="study-fx-land mx-auto mb-4" style={{ color: S.primary }} />
           <h1 ref={doneRef} tabIndex={-1} className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{completionTitle}</h1>
           <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
             {/* `retired` — every rating but Forgot — not `session.easy`. The
@@ -844,9 +845,10 @@ export function ReviewSession({
             <span className="mono tnum shrink-0 whitespace-nowrap text-sm" style={{ color: S.muted }}>{counter.at} / {counter.of}</span>
           </div>
         </div>
-        <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
-          <div className="h-1.5 rounded-full"
+        <div className="relative h-1.5 w-full rounded-full" style={{ background: S.border }}>
+          <div className="study-fx-fill h-1.5 rounded-full"
             style={{ width: `${percent}%`, background: S.primary }} />
+          <RatingFlourish rated={session.rated} easy={session.easy} hard={session.hard} at={percent} />
         </div>
       </div>
 
@@ -862,7 +864,7 @@ export function ReviewSession({
           the NEXT card's answer — two or three frames of the answer the student
           was about to be asked to recall. `step` rather than `current` because a
           second look deals an index twice. */}
-      <button key={step} ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="w-full min-w-0 [perspective:1200px] text-left">
+      <button key={step} ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="study-fx-card-in w-full min-w-0 [perspective:1200px] text-left">
         <div className={`transition-transform duration-base ease-out relative grid min-h-[min(18rem,40svh)] w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl sm:min-h-80 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -900,7 +902,7 @@ export function ReviewSession({
         className="mt-6 max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))] max-md:z-10 max-md:-mx-4 max-md:px-4 max-md:py-3"
         style={{ background: S.bg }}>
         {flipped ? (
-          <div className="flex gap-3">
+          <div className="study-fx-ratings flex gap-3">
             <button onClick={() => rate("hard")} aria-keyshortcuts="1" className="btn-ghost min-h-11 flex-1 px-4 py-2.5 text-sm">
               {t("review.hard")} <span className="key-hint text-xs" aria-hidden>1</span>
             </button>

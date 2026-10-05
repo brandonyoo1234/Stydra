@@ -284,6 +284,9 @@ const NOT_COUNTED = new Set([
   "friends.tabRequestsCount",
   "profile.dayStreakBadge",
   "quiz.answered",
+  // "3 in a row": no noun to agree with, and never shown below two
+  // (showsRun in lib/study-fx.ts).
+  "quiz.inARow",
   "quiz.streakSafe",
   "quiz.streakDayNotSaved",
   "pack.weakSpotsCount",
