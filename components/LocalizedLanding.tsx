@@ -4,6 +4,7 @@ import { NavLogo } from "@/components/NavLogo";
 import { Icon } from "@/components/Icon";
 import { S } from "@/lib/theme-tokens";
 import { PublicFooter, SupportContact } from "@/components/PublicFooter";
+import { LocaleLinks } from "@/components/LocaleLinks";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
@@ -13,8 +14,6 @@ import { SITE_CARD, SITE_NAME, canonicalUrl, localeAlternates } from "@/lib/publ
 import {
   DEFAULT_LOCALE,
   LANG_PARAM,
-  LOCALES,
-  LOCALE_NAMES,
   bcp47,
   getDictionary,
   loadDictionary,
@@ -99,16 +98,22 @@ function LangLink({
   locale,
   className,
   style,
+  prefetch,
   children,
 }: {
   href: string;
   locale: Locale;
   className?: string;
   style?: React.CSSProperties;
+  /**
+   * `false` for a link to a page the reader is not about to open — the terms
+   * under the prices. Left out, the link prefetches as the two doors must.
+   */
+  prefetch?: false;
   children: React.ReactNode;
 }) {
   return (
-    <Link href={inLang(href, locale)} className={className} style={style}>
+    <Link href={inLang(href, locale)} prefetch={prefetch} className={className} style={style}>
       {children}
     </Link>
   );
@@ -716,6 +721,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
             <LangLink
               href="/terms#fair-use"
               locale={locale}
+              prefetch={false}
               className="inline-flex min-h-11 items-center text-xs underline underline-offset-4"
               style={{ color: S.muted }}
             >
@@ -800,24 +806,18 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
             `hrefLang` on each anchor because these links are exactly what the
             attribute is for, and `rel` is left off: these are alternates, not
             `nofollow` — being followed is the point.
+
+            The same component `/` renders, rather than a second copy of the
+            list: the copy this page used to carry had 30 px rows where the
+            home's are 44, and would have kept prefetching eight other
+            languages' landings on scroll after the home stopped.
           */
-          <nav aria-label={dict.nav.language} className="mt-8">
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              {LOCALES.filter((l) => l !== locale).map((l) => (
-                <li key={l}>
-                  <Link
-                    href={localeHomePath(l)}
-                    hrefLang={bcp47(l)}
-                    lang={bcp47(l)}
-                    className="py-1.5 no-underline"
-                    style={{ color: S.primary }}
-                  >
-                    {LOCALE_NAMES[l]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <LocaleLinks
+            current={locale}
+            label={dict.nav.language}
+            className="mt-8"
+            color={S.primary}
+          />
         }
       />
     </div>

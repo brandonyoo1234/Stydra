@@ -64,22 +64,28 @@ const ROW = "inline-flex min-h-11 min-w-11 items-center hover:underline";
  * legal column, finds Privacy, Terms and a privacy switch, and concludes there
  * is nobody to write to. It is cheap for one link to appear in both columns
  * and expensive for it to appear in neither of the two a reader looks in.
+ *
+ * `prefetch={false}` on all four, and on the contact link below: a footer row
+ * scrolling into view is not a reader about to open the privacy policy, and
+ * left at the default each of these fetched its page (16 KB for /privacy) on
+ * phone data the moment the footer appeared. `false` is never in this router,
+ * viewport or hover; the tap still navigates client-side.
  */
 export function LegalLinks({ t, href = (h) => h }: { t: FooterT; href?: HrefMap }) {
   return (
     <>
       <li>
-        <Link href={href("/feedback")} className={ROW}>
+        <Link href={href("/feedback")} prefetch={false} className={ROW}>
           {t("landing.footer.feedback")}
         </Link>
       </li>
       <li>
-        <Link href={href("/privacy")} className={ROW}>
+        <Link href={href("/privacy")} prefetch={false} className={ROW}>
           {t("landing.footer.privacy")}
         </Link>
       </li>
       <li>
-        <Link href={href("/terms")} className={ROW}>
+        <Link href={href("/terms")} prefetch={false} className={ROW}>
           {t("landing.footer.terms")}
         </Link>
       </li>
@@ -88,7 +94,7 @@ export function LegalLinks({ t, href = (h) => h }: { t: FooterT; href?: HrefMap 
           components/PrivacyChoices.tsx is what the anchor lands on; /try's
           micro-footer carries the same key. */}
       <li>
-        <Link href={href("/privacy#choices")} className={ROW}>
+        <Link href={href("/privacy#choices")} prefetch={false} className={ROW}>
           {t("common.privacyChoices")}
         </Link>
       </li>
@@ -143,7 +149,7 @@ export function SupportContact({
         words={{ ok: t("pack.copied"), failed: t("pack.copyFailed") }}
       />
       {" · "}
-      <Link href={href("/feedback")} className="hover:underline" style={{ color: S.text }}>
+      <Link href={href("/feedback")} prefetch={false} className="hover:underline" style={{ color: S.text }}>
         {t("landing.footer.feedback")}
       </Link>
     </span>

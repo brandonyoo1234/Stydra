@@ -300,6 +300,17 @@ test("a locale landing keeps the hero as its h1 and the search line only in its 
   assert.doesNotMatch(src("components/LocalizedLanding.tsx"), /title = `\$\{L\.hero\.titleLine1\}/);
 });
 
+test("the translated landings take their language row from the home's component, not a copy of it", () => {
+  // The copy is how the nine drifted: 30 px rows where the home's are 44, and
+  // (w44, footer-prefetch) eight other languages' landings fetched on scroll
+  // after the home's row had stopped. One list, in components/LocaleLinks.tsx.
+  const landing = withoutComments(src("components/LocalizedLanding.tsx"));
+  assert.match(landing, /<LocaleLinks\b[^>]*\bcurrent=\{locale\}/, "LocalizedLanding does not render <LocaleLinks current={locale}>");
+  assert.doesNotMatch(landing, /\bLOCALES\s*\.\s*(filter|map)\b/, "LocalizedLanding lists the locales itself again");
+  assert.doesNotMatch(landing, /\bLOCALE_NAMES\b/, "LocalizedLanding prints the language names itself again");
+  assert.doesNotMatch(landing, /\bhrefLang=/, "LocalizedLanding writes its own hreflang anchors again");
+});
+
 /** The headers next.config.ts sends on `path`, matched the way the server matches them. */
 async function headersAt(path: string): Promise<Map<string, string>> {
   const out = new Map<string, string>();

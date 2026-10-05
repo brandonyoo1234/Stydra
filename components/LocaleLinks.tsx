@@ -20,15 +20,31 @@ import { LOCALES, LOCALE_NAMES, bcp47, localeHomePath, type Locale } from "@/lib
  * script, and that costs no font on an English page: the web fonts for
  * Sinhala and Devanagari are named only under those readers' data-lang
  * (globals.css), and CJK comes from the device.
+ *
+ * `prefetch={false}` on every one. A `<Link>` left at its default fetches its
+ * route the moment it scrolls into view, and these nine are whole landing
+ * pages in languages the reader has, by being here, not chosen: on a local
+ * build, reading `/` to its end on a 390 px phone sent 36 `?_rsc=` requests
+ * for /es … /si, about 400 KB decoded on phone data, for pages almost nobody
+ * taps. In the App Router `false` means never — not in the viewport and not
+ * on hover (node_modules/next/dist/docs, components/link.md) — and a tap is
+ * still a client-side navigation, only one that fetches when asked.
+ *
+ * One list for all ten landings: `/` and the nine translated pages render
+ * this component, so the tap target, the attributes and the prefetch rule
+ * cannot drift apart between them. `color` is the translated pages' accent.
  */
 export function LocaleLinks({
   current,
   label,
   className,
+  color,
 }: {
   current: Locale;
   label: string;
   className?: string;
+  /** The links' colour, where the page wants one other than the footer's own. */
+  color?: string;
 }) {
   return (
     <nav aria-label={label} className={className}>
@@ -43,6 +59,8 @@ export function LocaleLinks({
               href={localeHomePath(l)}
               hrefLang={bcp47(l)}
               lang={bcp47(l)}
+              prefetch={false}
+              style={color ? { color } : undefined}
               className="inline-flex min-h-11 min-w-11 items-center hover:underline"
             >
               {LOCALE_NAMES[l]}

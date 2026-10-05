@@ -92,8 +92,10 @@ test("the language switcher stays inside the translated footer", () => {
   // It was the footer's stand-in for a year: nine sibling locales and nothing
   // else. Moving it inside <PublicFooter> is what closed the finding, so the
   // guard is that it is still handed over rather than left standing alone.
-  assert.match(s, /languageNav=\{/, "LocalizedLanding no longer hands its language nav to the footer");
-  assert.match(s, /hrefLang=/, "the sibling-locale anchors lost hrefLang");
+  // Since w44 the nav is the home's own <LocaleLinks> rather than a second
+  // copy of the list, so the anchors and their hrefLang live in that file.
+  assert.match(s, /languageNav=\{\s*<LocaleLinks\b/, "LocalizedLanding no longer hands its language nav to the footer");
+  assert.match(code("components/LocaleLinks.tsx"), /hrefLang=/, "the sibling-locale anchors lost hrefLang");
 });
 
 test("the refund promise prints the address it names", () => {
