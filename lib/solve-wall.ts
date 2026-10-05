@@ -42,22 +42,32 @@ export function solveWallOnArrival(usage: Allowance | null, plan: string | null)
  * One answer comes back so the box is drawn once, and the server's kind wins
  * because its sentence is the one on screen.
  *
- * `replacesPicker`: with the month spent and nothing else on the screen, the
- * drop zone and the camera button are doors to a refusal, and the wall stands
- * where they stood. A photo already picked keeps its preview, and an answer
- * put back from the last visit (lib/solve-store.ts) keeps the screen it was
- * left on: the wall the count raises waits for both.
+ * `replacesPicker`: with the month spent and no photo picked, the drop zone
+ * and the camera button are doors to a refusal, and the wall stands where they
+ * stood. A photo already picked keeps its preview: the wall the count raises
+ * waits for that, and only for that.
+ *
+ * It used to wait for an answer too. An answer put back from the last visit
+ * (lib/solve-store.ts) kept the whole screen it was left on, picker included,
+ * and a solve that works always leaves one for seven days. So the account
+ * this wall was built for, back within the week of its last free solve, got
+ * the live picker again: photograph, upload, a 403, and the answer it had
+ * been keeping wiped by the new photo on the way.
+ *
+ * `overAnswer`: that answer is still drawn, under the wall and untouched. The
+ * wall takes the picker's place and nothing else, and the screen is told an
+ * answer follows it so it can leave room between the two.
  */
 export function solveWall(screen: {
   refused: SolveWallKind | null;
   arrival: SolveWallKind | null;
   photo: boolean;
   answer: boolean;
-}): { kind: SolveWallKind; replacesPicker: boolean } | null {
-  const atArrival = screen.arrival !== null && !screen.photo && !screen.answer;
+}): { kind: SolveWallKind; replacesPicker: boolean; overAnswer: boolean } | null {
+  const atArrival = screen.arrival !== null && !screen.photo;
   const kind = screen.refused ?? (atArrival ? screen.arrival : null);
   if (kind === null) return null;
-  return { kind, replacesPicker: atArrival };
+  return { kind, replacesPicker: atArrival, overAnswer: atArrival && screen.answer };
 }
 
 /**

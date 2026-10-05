@@ -45,40 +45,102 @@ test("no count is not a spent month: Max, a failed count and an unread plan all 
 test("on arrival with the month spent the wall stands in place of the picker", () => {
   assert.deepEqual(
     solveWall({ refused: null, arrival: "free", photo: false, answer: false }),
-    { kind: "free", replacesPicker: true },
+    { kind: "free", replacesPicker: true, overAnswer: false },
   );
   assert.deepEqual(
     solveWall({ refused: null, arrival: "plan", photo: false, answer: false }),
-    { kind: "plan", replacesPicker: true },
+    { kind: "plan", replacesPicker: true, overAnswer: false },
   );
   assert.equal(solveWall({ refused: null, arrival: null, photo: false, answer: false }), null);
 });
 
-test("an answer put back from the last visit keeps its screen: the count's wall waits for it", () => {
-  assert.equal(solveWall({ refused: null, arrival: "free", photo: false, answer: true }), null);
-  // And comes up when the student moves on from it ("Try another problem").
+test("an answer put back from the last visit does not hold the wall off: the picker goes and the answer stays under it", () => {
+  // Seen before this: a solve that works always stores its answer for seven
+  // days (lib/solve-store.ts), so the free account back within the week of
+  // its fifth solve had `answer: true`, got null here, and was handed a live
+  // picker to a 403, with the stored answer wiped by the new photo.
+  assert.deepEqual(
+    solveWall({ refused: null, arrival: "free", photo: false, answer: true }),
+    { kind: "free", replacesPicker: true, overAnswer: true },
+  );
+  assert.deepEqual(
+    solveWall({ refused: null, arrival: "plan", photo: false, answer: true }),
+    { kind: "plan", replacesPicker: true, overAnswer: true },
+  );
+  // "Try another problem" takes the answer away and the wall is the same wall.
   assert.deepEqual(
     solveWall({ refused: null, arrival: "free", photo: false, answer: false }),
-    { kind: "free", replacesPicker: true },
+    { kind: "free", replacesPicker: true, overAnswer: false },
   );
+  // A month with a solve left is still the picker over the answer, as it was.
+  assert.equal(solveWall({ refused: null, arrival: null, photo: false, answer: true }), null);
+  // A photo on screen is the one thing the count's wall waits for: the fifth
+  // solve's own answer, with its photo above it, is not walled mid-read.
+  assert.equal(solveWall({ refused: null, arrival: "free", photo: true, answer: true }), null);
+  // And a refusal under a photo is not "over an answer" whatever else is said.
+  assert.deepEqual(
+    solveWall({ refused: "free", arrival: "free", photo: true, answer: true }),
+    { kind: "free", replacesPicker: false, overAnswer: false },
+  );
+});
+
+test("the page draws the wall and the stored answer as siblings: neither waits for the other", () => {
+  // The answer panel is drawn on the hint alone. Gated on the wall, a spent
+  // month would cost the student the answer they came back to.
+  assert.match(PAGE, /\{hint && \(\s*<section ref=\{hintRef\} tabIndex=\{-1\} aria-labelledby="solve-hint-title"/);
+  assert.equal(PAGE.split("{hint && (").length, 2, "the answer panel has a second, differently gated copy");
+  assert.doesNotMatch(PAGE, /hint && !wall|!wall && hint|wall \? null/, "the answer panel is hidden behind the wall");
+
+  // The wall is drawn on the wall alone, after the photo preview has closed
+  // and before the answer opens: inside either, a restored answer (no photo)
+  // or a refusal (no answer) would lose it.
+  const preview = PAGE.indexOf("{image && !hint && (");
+  const box = PAGE.indexOf("{wall && wallText && (");
+  const failure = PAGE.indexOf("{error && !upsell && (");
+  const answer = PAGE.indexOf("{hint && (");
+  assert.ok(preview !== -1 && box > preview && failure > box && answer > failure, "the wall is not between the preview and the answer");
+  const between = PAGE.slice(preview, box);
+  assert.equal(
+    between.split("(").length, between.split(")").length,
+    "the preview block has not closed where the wall opens, so the wall is inside it",
+  );
+
+  // Room between the two only when both are there: the picker's place has no
+  // margin of its own, and the answer panel brings none.
+  assert.match(PAGE, /\$\{wall\.replacesPicker \? "" : "mt-4 "\}\$\{wall\.overAnswer \? "mb-4 " : ""\}rounded-lg/);
+
+  // The wall clears nothing. The stored answer goes at the three moments it
+  // stops being the answer (a new photo, Analyze, Try another) and no fourth.
+  assert.equal(PAGE.split("clearSolve(userId)").length - 1, 3, "something new clears the stored answer");
+  assert.doesNotMatch(PAGE, /wall[^;\n]*clearSolve|clearSolve[^;\n]*wall/);
+
+  // "Try another problem" leaves the wall up: it does not touch the count or
+  // the plan the wall is drawn from.
+  const reset = PAGE.slice(PAGE.indexOf("function reset() {"), PAGE.indexOf("return (", PAGE.indexOf("function reset() {")));
+  assert.ok(reset.includes("setHint(null);"), "reset no longer takes the answer away");
+  assert.doesNotMatch(reset, /setUsage|setPlan/, "reset drops the count, and the wall with it");
+
+  // Focus on arrival is the student's own move and nothing else: a restored
+  // answer under a wall does not pull the page down to itself.
+  assert.match(PAGE, /useFocusOnArrival<HTMLElement>\(hint !== null && arrivedThisVisit\)/);
 });
 
 test("the server's refusal still raises the wall, under the photo it refused", () => {
   // Spent in another tab after this one loaded: the count here said 4/5.
   assert.deepEqual(
     solveWall({ refused: "free", arrival: null, photo: true, answer: false }),
-    { kind: "free", replacesPicker: false },
+    { kind: "free", replacesPicker: false, overAnswer: false },
   );
   // The re-read before the request caught up, so both say spent. One wall.
   assert.deepEqual(
     solveWall({ refused: "plan", arrival: "plan", photo: true, answer: false }),
-    { kind: "plan", replacesPicker: false },
+    { kind: "plan", replacesPicker: false, overAnswer: false },
   );
   // Then Clear: the photo goes, the refusal goes, and the count's wall is the
   // same box in the picker's place.
   assert.deepEqual(
     solveWall({ refused: null, arrival: "plan", photo: false, answer: false }),
-    { kind: "plan", replacesPicker: true },
+    { kind: "plan", replacesPicker: true, overAnswer: false },
   );
 });
 

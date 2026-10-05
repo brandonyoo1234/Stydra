@@ -250,7 +250,8 @@ export default function SolvePage() {
       // so this lands in the same render as the id it was keyed on. The panel
       // it fills is drawn below the camera zone rather than in place of it —
       // see the thumbnail below — so the student arrives at the page they came
-      // for, with last night's hint still under it instead of gone.
+      // for, with last night's hint still under it instead of gone. With the
+      // month spent it is the wall that stands above it (lib/solve-wall.ts).
       const last = readSolve(uid);
       if (last) {
         setSubject(last.subject);
@@ -598,7 +599,8 @@ export default function SolvePage() {
 
         {/* Upload area. Not drawn over a spent month: the drop zone and the
             camera button would both lead to a refusal, and the wall below
-            stands where they stood. */}
+            stands where they stood. That holds with last visit's answer on
+            the screen too: the answer stays, under the wall. */}
         {!image && !wall?.replacesPicker && (
           <div className="space-y-4">
             {/* See app/upload/page.tsx: the input is `sr-only` rather than
@@ -711,13 +713,18 @@ export default function SolvePage() {
         {/* One box for both ways the wall is raised, the count on arrival and
             the server's 403, so it is never drawn twice and the prompt inside
             it stays mounted when one turns into the other (a refusal, then
-            Clear). */}
+            Clear). A sibling of the preview above and of the answer below,
+            inside neither, so it is drawn over an answer put back from the
+            last visit with no photo; `mb-4` is the room between the two. */}
         {wall && wallText && (
-          <div className={`${wall.replacesPicker ? "" : "mt-4 "}rounded-lg px-4 py-3`}
+          <div className={`${wall.replacesPicker ? "" : "mt-4 "}${wall.overAnswer ? "mb-4 " : ""}rounded-lg px-4 py-3`}
             style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
             <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>{wallText}</p>
             {/* Unmoved: `upgrade_shown` fires from in here, once, and it is
-                the only count of how often this wall is reached. */}
+                the only count of how often this wall is reached. Once an
+                arrival, too: the box keeps its place among its siblings when
+                the answer under it goes ("Try another problem"), so the
+                prompt is not mounted a second time. */}
             <UpgradePrompt kind={wall.kind} userId={userId} email={userEmail} portalUrl={portalUrl} />
           </div>
         )}
@@ -728,7 +735,9 @@ export default function SolvePage() {
           </div>
         )}
 
-        {/* Results */}
+        {/* Results. Drawn on the hint alone: the wall above takes the picker
+            away and leaves this, so a spent month does not cost a student the
+            answer they came back to. */}
         {hint && (
           <section ref={hintRef} tabIndex={-1} aria-labelledby="solve-hint-title" className="space-y-4">
             {/* Image thumbnail. Conditional because a restored answer has no
