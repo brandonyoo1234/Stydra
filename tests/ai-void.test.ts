@@ -174,8 +174,25 @@ async function handler(route: string): Promise<Post> {
   return handlers[route];
 }
 
+/**
+ * A request that throws on the way to the model: reading its `signal` is the
+ * first thing every route here does inside the `try` that follows the counter
+ * — it is an argument to the provider call — so a getter that throws there is
+ * an exception raised after the attempt was counted and before anything was
+ * sent. `anthropicFetch` turns a fetch that rejects into a status, so a
+ * provider stub cannot reach this arm: it takes a throw of the route's own.
+ */
+function throwsBeforeTheCall(req: Request): Request {
+  Object.defineProperty(req, "signal", {
+    get() {
+      throw new Error("test: thrown before the provider was asked");
+    },
+  });
+  return req;
+}
+
 /** One request to `route` against `kind`, and what it did to the meter. */
-async function ask(route: string, kind: Provider, second: Provider | null = null) {
+async function ask(route: string, kind: Provider, second: Provider | null = null, throwFirst = false) {
   const POST = await handler(route);
   currentRoute = route;
   provider = kind;
@@ -187,13 +204,12 @@ async function ask(route: string, kind: Provider, second: Provider | null = null
   console.log = () => {};
   console.warn = () => {};
   try {
-    const res = await POST(
-      new Request(`https://stydra.test/api/${route}`, {
-        method: "POST",
-        headers: { authorization: "Bearer header.payload.signature", "content-type": "application/json" },
-        body: JSON.stringify(BODIES[route]),
-      }),
-    );
+    const req = new Request(`https://stydra.test/api/${route}`, {
+      method: "POST",
+      headers: { authorization: "Bearer header.payload.signature", "content-type": "application/json" },
+      body: JSON.stringify(BODIES[route]),
+    });
+    const res = await POST(throwFirst ? throwsBeforeTheCall(req) : req);
     const payload = (await res.json().catch(() => null)) as { code?: string } | null;
     const voided = writes.filter((w) => w.method === "PATCH" && w.body.includes(`"${route}:void"`)).length;
     const refunded = writes.filter((w) => w.method === "DELETE").length;
@@ -451,6 +467,29 @@ test("solve: a hint that answered and a solution that failed was billed too", as
   const r = await ask("solve", "ok", "500");
   assert.deepEqual([r.voided, r.refunded], [1, 0]);
 });
+
+// ── A throw before the provider was asked ─────────────────────────────────
+
+// The `catch` each route ends on has the same fork as its not-OK branch, and
+// every case above reaches it with `billed` already true. This is the other
+// arm: the route threw before any call left, so nothing was spent and the
+// attempt comes back whole — deleted, not moved to `<route>:void`, which would
+// leave a request that never reached the provider on the burst cap and the
+// month's fair-use ceiling.
+for (const route of ROUTES) {
+  test(`${route}: a throw before the provider was asked hands the whole attempt back`, async () => {
+    const r = await ask(route, "ok", null, true);
+    assert.equal(r.model, 0, "the provider was called, so this is not the arm where nothing was spent");
+    // Grading never errors at a student: its catch is the self-check fallback.
+    assert.deepEqual(
+      [r.status, r.code],
+      route === "grade" ? [200, undefined] : [500, "server_error"],
+      "the throw was not answered by the route's own catch",
+    );
+    assert.equal(r.refunded, 1, "the student paid an attempt for a request that never reached the provider");
+    assert.equal(r.voided, 0, "an attempt nothing was spent on was kept on the burst and fair-use meters");
+  });
+}
 
 // ── What the student sees does not move ───────────────────────────────────
 
