@@ -11,6 +11,7 @@ import ko from "./dictionaries/ko";
 import pt from "./dictionaries/pt";
 import si from "./dictionaries/si";
 import zh from "./dictionaries/zh";
+import { SINHALA_FALLBACK_FAMILY, SINHALA_SYSTEM_FAMILY } from "./sinhala-fonts";
 import {
   FP_GLOBAL,
   FP_LABEL_ATTR,
@@ -161,9 +162,19 @@ export const FP_FONT_ATTR = "data-fp-font";
 
 /** The locales whose web font waits, and the stack they read in meanwhile. */
 const FONT_WAIT: Record<string, string> = {
-  // The face Chrome's own lookup returned on Apple platforms. Naming it spares
-  // that lookup; see lib/i18n/sinhala-fonts.ts.
-  si: `var(--font-geist-sans), "Sinhala Sangam MN", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`,
+  // The system face, first as the copy of it that is resized to the room Noto
+  // will take (globals.css defines it; lib/i18n/sinhala-fonts.ts says how),
+  // then under its own name, which is what Chrome's lookup returned on Apple
+  // platforms anyway.
+  //
+  // The resized copy is what the stack falls back to once the attribute goes
+  // and Noto is still on its way, so the words keep one width from the first
+  // paint to the web font. With only the plain name here they were drawn about
+  // 40% narrower while the attribute was set: on `/` at 360 px the Sinhala
+  // heading was three lines until `load` and five after it, and the hero's
+  // buttons dropped 83 px, a layout shift of 0.13. Both are local() faces, so
+  // neither is a request.
+  si: `var(--font-geist-sans), "${SINHALA_FALLBACK_FAMILY}", "${SINHALA_SYSTEM_FAMILY}", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`,
   hi: `var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`,
 };
 

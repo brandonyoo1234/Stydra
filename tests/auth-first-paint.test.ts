@@ -33,9 +33,11 @@ import vm from "node:vm";
 import { parse } from "acorn";
 import { createElement, Suspense, type ComponentType, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-import { AUTH_FIRST_PAINT_KEYS, FP_FONT_ATTR, authFirstPaintRow, authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable, authFirstPaintWord } from "../lib/i18n/first-paint-script";
+import { AUTH_FIRST_PAINT_KEYS, FP_FONT_ATTR, authFirstPaintRow, authFirstPaintScript, authFirstPaintStyle, authFirstPaintTable, authFirstPaintWord, shareFirstPaintStyle } from "../lib/i18n/first-paint-script";
+import { SINHALA_FALLBACK_FAMILY, SINHALA_SYSTEM_FAMILY } from "../lib/i18n/sinhala-fonts";
 import { FP_GLOBAL, FP_LABEL_ATTR, FP_LANG_ATTR, FP_PLACEHOLDER_ATTR, FP_SPLIT_ATTR, FP_SPLIT_PATTERN, FP_TEXT_ATTR, fpLabel, fpLang, fpPart, fpPlaceholder, fpText } from "../lib/i18n/first-paint";
 import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, loadDictionary, translate, type Locale } from "../lib/i18n";
+import { withoutCssComments } from "./strip-comments";
 
 /**
  * The page's HTML. `english` wraps it in the real provider, which renders in
@@ -414,6 +416,33 @@ test("a Sinhala or Hindi reader's web font waits for the page's load event", asy
     assert.doesNotMatch(rule[1], /--font-(sinhala|devanagari)/);
   }
   assert.match(css, /"Sinhala Sangam MN"/);
+});
+
+test("a Sinhala reader's waiting words take the room the web font will", () => {
+  // Until `load` the words are in the system face. globals.css has a copy of
+  // it resized to Noto's width, and that copy is what the page falls back to
+  // once the wait is over and Noto is still coming. With the plain face named
+  // first here, the words were ~40% narrower while they waited: `/` at 360 px
+  // re-wrapped its heading from 125 px to 208 px at `load` and the hero's
+  // buttons dropped 83 px (CLS 0.13).
+  const stacks = (css: string) => [...css.matchAll(/html\[data-fp-font\]\[data-lang="si"\][^{]*\{font-family:([^}]*)\}/g)].map((m) => m[1]);
+  const all = [...stacks(authFirstPaintStyle()), ...stacks(shareFirstPaintStyle())];
+  assert.equal(all.length, 3, "the Sinhala waiting rules are not the three this test knows");
+  for (const stack of all) {
+    const resized = stack.indexOf(`"${SINHALA_FALLBACK_FAMILY}"`);
+    const plain = stack.indexOf(`"${SINHALA_SYSTEM_FAMILY}"`);
+    assert.ok(resized >= 0, `the resized face is not in the waiting stack: ${stack}`);
+    assert.ok(plain > resized, `the plain system face is ahead of its resized copy: ${stack}`);
+    // Latin stays Geist's: the resized copy covers Sinhala's block only.
+    const geist = stack.indexOf("var(--font-geist-sans)");
+    assert.ok(geist >= 0 && geist < resized, `Geist is not ahead of the Sinhala faces: ${stack}`);
+    assert.doesNotMatch(stack, /--font-sinhala/);
+  }
+  // The face it names is the one globals.css defines, and next/font's fallback.
+  const globals = withoutCssComments(readFileSync(join(__dirname, "..", "app/globals.css"), "utf8"));
+  assert.ok(globals.includes(`@font-face { font-family: "${SINHALA_FALLBACK_FAMILY}"; src: local(`), "globals.css defines no such local face");
+  // Hindi's stack is as it was.
+  assert.ok(authFirstPaintStyle().includes(`[data-lang="hi"] .font-display{font-family:var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif}`), "the Hindi waiting stack changed");
 });
 
 test("the script adds nothing to the HTML's shell, so the form is not held back behind it", async () => {
