@@ -27,7 +27,7 @@ import { ownsScreen } from "@/lib/owns-screen";
 import { showsBottomNav } from "@/lib/bottom-nav";
 import { fifthTab } from "@/lib/fifth-tab";
 import { ownsBuiltPack } from "@/lib/owns-pack";
-import { noteChunkFailure } from "@/lib/chunk-error";
+import { optionalImportFailed } from "@/lib/optional-import";
 import { takeGuardsPlace } from "@/lib/guard-nav";
 
 /**
@@ -68,14 +68,17 @@ const AITutorChrome = dynamic(importTutorChrome, { ssr: false });
  * so its Try again re-rendered into the same throw with no request (measured on
  * main: /review, /dashboard, /upload and /pack/101 with this chunk dropped
  * once). The tutor is optional chrome: the screen under it is the thing the
- * student came for. The failure is recorded, so a retry button elsewhere on
- * the page reloads (lib/chunk-error.ts), which brings the tutor back too.
+ * student came for. A failed download is recorded, so a retry button elsewhere
+ * on the page reloads (lib/chunk-error.ts), which brings the tutor back too.
+ *
+ * Only a failed download, though. The catch used to take no argument and
+ * record every rejection as one — including the chunk arriving and the module
+ * throwing as it ran, which is a bug in the tutor, said nothing in the console,
+ * and turned every Try again in the tab into a reload. That case is logged by
+ * name now and recorded as nothing: see lib/optional-import.ts.
  */
 function importTutorChrome(): Promise<{ default: ComponentType<ComponentProps<typeof TutorChrome>> }> {
-  return import("./ai-tutor-chrome").catch(() => {
-    noteChunkFailure();
-    return { default: NoTutor };
-  });
+  return import("./ai-tutor-chrome").catch((e: unknown) => optionalImportFailed(e, "tutor", { default: NoTutor }));
 }
 
 function NoTutor() {

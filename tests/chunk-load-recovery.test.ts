@@ -25,6 +25,7 @@ import {
   resetChunkFailureForTests,
   retryOrReload,
 } from "../lib/chunk-error";
+import { optionalImportFailed } from "../lib/optional-import";
 import { cachedWhileItWorks } from "../lib/supabase-lazy";
 import { withoutComments } from "./strip-comments";
 import { src } from "./source-scan";
@@ -115,16 +116,80 @@ test("LoadFailed's retry button goes through retryOrReload, so it reloads after 
   assert.doesNotMatch(banner, /useEffect|setTimeout/, "a reload is on a press only — never automatic, which offline would loop");
 });
 
-test("the tutor's import resolves to no tutor when its chunk fails, and records it", () => {
+// The tutor's catch took no argument and recorded every rejection as a failed
+// download. A tutor module that arrived and threw while it ran — a bug in it —
+// therefore said nothing in the console, and turned every Try again in the tab
+// into a full page reload. `optionalImportFailed` (lib/optional-import.ts) is
+// what the catch runs now; these run it as written.
+
+const NO_TUTOR = { default: "no tutor" };
+
+/** The catch, with the console stood in for: what it resolved to and what it logged. */
+function caught(e: unknown) {
+  const logged: unknown[][] = [];
+  const got = optionalImportFailed(e, "tutor", NO_TUTOR, (...args) => logged.push(args));
+  return { got, logged };
+}
+
+test("a tutor chunk that failed to download: no tutor, recorded, and nothing logged", () => {
+  for (const [who, e] of CHUNK_ERRORS) {
+    resetChunkFailureForTests();
+    const { got, logged } = caught(e);
+    assert.equal(got, NO_TUTOR, who);
+    assert.equal(chunkFailed(), true, `${who}: a retry in place would get the same rejection back, so Try again has to reload`);
+    assert.deepEqual(logged, [], `${who}: a dropped download is the network's, not a bug to log`);
+  }
+});
+
+test("a tutor module that threw while it ran: no tutor, logged by name with the error, and not recorded as a failed download", () => {
+  for (const [who, e] of OTHER_ERRORS) {
+    resetChunkFailureForTests();
+    const { got, logged } = caught(e);
+    assert.equal(got, NO_TUTOR, `${who}: the screen under the tutor still has to draw`);
+    assert.equal(chunkFailed(), false, `${who}: recorded as a failed download, so every Try again in the tab reloads`);
+    assert.equal(logged.length, 1, `${who}: logged once`);
+    assert.equal(logged[0].length, 2);
+    assert.equal(logged[0][0], "[shell] tutor failed to load:");
+    assert.equal(logged[0][1], e, `${who}: the error itself, not a sentence about it`);
+  }
+});
+
+test("after a tutor that threw, Try again still retries in place; after one that did not download, it reloads", () => {
+  caught(new TypeError("Cannot read properties of undefined (reading 'map')"));
+  assert.deepEqual(pressed(), ["retry"]);
+  caught(named("ChunkLoadError", "Failed to load chunk /_next/static/chunks/360xoe6linw8j.js"));
+  assert.deepEqual(pressed(), ["reload"]);
+});
+
+test("the console is where a real tutor error goes when nothing else is handed in", () => {
+  const real = console.error;
+  const seen: unknown[][] = [];
+  console.error = (...args: unknown[]) => { seen.push(args); };
+  const bug = new TypeError("x is not a function");
+  try {
+    optionalImportFailed(bug, "tutor", NO_TUTOR);
+    optionalImportFailed(named("ChunkLoadError", ""), "tutor", NO_TUTOR);
+  } finally {
+    console.error = real;
+  }
+  assert.deepEqual(seen, [["[shell] tutor failed to load:", bug]]);
+});
+
+test("the tutor's import resolves to no tutor when it fails, through the catch that tells a download from a bug", () => {
   const wrapper = withoutComments(src("app/loading-wrapper.tsx"));
   const at = wrapper.indexOf("function importTutorChrome()");
   assert.ok(at > 0, "app/loading-wrapper.tsx no longer declares importTutorChrome");
   const body = wrapper.slice(at, wrapper.indexOf("\n}", at));
   assert.match(
     body,
-    /return import\("\.\/ai-tutor-chrome"\)\.catch\(\(\) => \{\s*noteChunkFailure\(\);\s*return \{ default: NoTutor \};\s*\}\);/,
-    "a failed tutor chunk rejects out of `dynamic` and takes the root layout down to global-error",
+    /\{\s*return import\("\.\/ai-tutor-chrome"\)\.catch\(\(e: unknown\) => optionalImportFailed\(e, "tutor", \{ default: NoTutor \}\)\);\s*$/,
+    "the tutor's catch no longer reads its error, or no longer resolves to no tutor — a rejection out of `dynamic` takes the root layout down to global-error",
   );
+  assert.match(wrapper, /import \{ optionalImportFailed \} from "@\/lib\/optional-import";/);
+  // The record is the helper's to make, for a download only.
+  assert.doesNotMatch(wrapper, /noteChunkFailure/, "the shell records a chunk failure itself again, whatever the error was");
+  const helper = withoutComments(src("lib/optional-import.ts"));
+  assert.match(helper, /if \(isChunkLoadError\(e\)\) noteChunkFailure\(\);\s*else log\(`\[shell\] \$\{name\} failed to load:`, e\);\s*return fallback;/);
   assert.match(wrapper, /function NoTutor\(\) \{\s*return null;\s*\}/);
   assert.match(wrapper, /const AITutorChrome = dynamic\(importTutorChrome, \{ ssr: false \}\);/);
   assert.equal((wrapper.match(/\bimport\("\.\/ai-tutor-chrome"\)/g) ?? []).length, 1, "still one shared import()");
