@@ -96,6 +96,17 @@ const notoDevanagari = Noto_Sans_Devanagari({
 // one subset each, a few hundred bytes of CSS, and Windows coverage for them
 // is not something to bet a reader's page on.
 
+// What a share card says under the title on every page that writes no
+// description of its own: /auth, /upgrade, /upload, the dashboard and the rest
+// of the signed-in app. One sentence, written once, because `openGraph` and
+// `twitter` are two blocks a page inherits separately and X reads its own
+// first. They were two literals, and when the Open Graph one was rewritten the
+// other was not, so 22 prerendered pages went out with one line for Facebook,
+// iMessage and Slack and an older one for X. tests/twitter-description.test.ts
+// holds both blocks to this name.
+const SHARE_DESCRIPTION =
+  "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your cards, and audio recaps.";
+
 export const metadata: Metadata = {
   // The origin the sitemap submits and every canonical resolves against,
   // from the one place it is written down. A domain change that missed this
@@ -119,8 +130,7 @@ export const metadata: Metadata = {
     // states its own.
     siteName: SITE_NAME,
     title: "Stydra — Stop re-reading. Start remembering.",
-    description:
-      "Turn your notes into flashcards, quizzes and study guides in seconds. Spaced repetition, an AI tutor that knows your cards, and audio recaps.",
+    description: SHARE_DESCRIPTION,
     // Site-wide fallback card, for the pages that write no `openGraph` of
     // their own — /auth, and anything added later. It does NOT reach a page
     // that writes one: this whole block is replaced, images included, which is
@@ -131,8 +141,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Stydra — Stop re-reading. Start remembering.",
-    description:
-      "Turn your notes into flashcards, quizzes and study guides in seconds — and actually remember them on exam day.",
+    description: SHARE_DESCRIPTION,
     // Not derived from openGraph.images — X reads its own namespace first, and
     // declaring summary_large_image without an image in it is what left the
     // card blank in the first place.
