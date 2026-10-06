@@ -208,10 +208,12 @@ test("the one-line failure message is not squeezed into a five-line column", () 
   // The home hero puts the banner in the narrowest container it has: a padded
   // card inside a padded page. `flex-1 min-w-0` let the sentence shrink to a
   // ~20-character column so the button could stay on the same line; the
-  // minimum makes the button wrap under it instead.
+  // minimum makes the button wrap under it instead. The minimum is capped at
+  // the row's own width (tests/mobile-overflow-app holds why), and it is still
+  // a floor in rem: `min-w-0` and a floor of `100%` alone both fail here.
   const banner = read("components/LoadFailed.tsx");
   assert.match(banner, /flex flex-wrap items-center/);
-  assert.match(banner, /className="flex-1 min-w-\[\d+rem\]"/);
+  assert.match(banner, /className="flex-1 min-w-\[min\(\d+rem,100%\)\]"/);
 });
 
 // ── The pack screen: a failed read used to be a day studied ────────────────

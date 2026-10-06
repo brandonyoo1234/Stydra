@@ -182,3 +182,24 @@ test("settings: the reminders row keeps its could-not-load sentence inside the c
       "`w-2/5` gives it a share of the row instead, and the 12rem cap still holds on a wide screen.",
   );
 });
+
+test("load failed: the sentence's floor is never wider than the banner it is in", () => {
+  const BANNER = "components/LoadFailed.tsx";
+  const sentences = tagsWith(BANNER, "flex-1").filter((t) => t.startsWith("<span"));
+  assert.equal(sentences.length, 1, "the could-not-load sentence");
+  const cls = classes(sentences[0]);
+  assert.ok(
+    !cls.includes("min-w-[12rem]"),
+    "A bare `min-w-[12rem]` is 230px at a 120% font. Inside the home hero card on a 320px phone " +
+      "the banner's row is about 170px, and the sentence stood up to 46px past its red border.",
+  );
+  assert.ok(
+    cls.includes("min-w-[min(12rem,100%)]"),
+    "The sentence keeps a floor, so Try again drops under it and does not squeeze it into a " +
+      "20-character column — but the floor is `min(12rem,100%)`: the row's width when that is less.",
+  );
+  assert.ok(
+    classes(parentOf(BANNER, '{t("common.loadFailed")}')).includes("flex-wrap"),
+    "The floor only sends Try again to the next line if the banner's row may wrap.",
+  );
+});

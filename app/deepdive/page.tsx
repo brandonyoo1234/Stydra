@@ -541,7 +541,15 @@ export default function DeepDivePage() {
                         );
                       })}
                     </div>
-                    <div className="mt-8 flex gap-3">
+                    {/* `flex-wrap`: without it the two shared one line however
+                        narrow, and a flex item gives up its words before it
+                        gives up the line. On a 320px phone with text at 120%
+                        "Neu generieren" stood four lines tall and "Karteikarten
+                        lernen" ran 26px out of its green button; at 390px
+                        "Regenerate" was already cut in two. Wrapped, each
+                        label keeps its one line and the link goes underneath
+                        when the pair does not fit. */}
+                    <div className="mt-8 flex flex-wrap gap-3">
                       {/* regenerate() needs the pack's cards to build the
                           prompt and returns early without them, so when the
                           pack isn't in the list this button did nothing at all

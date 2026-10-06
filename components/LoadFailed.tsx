@@ -42,8 +42,15 @@ export default function LoadFailed({ onRetry }: { onRetry?: () => void }) {
       {/* `min-w-0` alone let the sentence squeeze down to a 20-character
           column beside the button rather than sending the button to the next
           line. Inside the home hero's padded card on a phone that is five
-          wrapped lines of a one-line message. */}
-      <span className="flex-1 min-w-[12rem]">{t("common.loadFailed")}</span>
+          wrapped lines of a one-line message.
+
+          The floor is 12rem or the row, whichever is smaller. A bare 12rem is
+          230px once the reader's text is set to 120%, and that same hero card
+          on a 320px phone leaves the row about 170px: the sentence then stood
+          up to 46px past the banner's own red border. A percentage here is a
+          share of the row's content box, so the sentence can ask for the whole
+          row and never for more than it. */}
+      <span className="flex-1 min-w-[min(12rem,100%)]">{t("common.loadFailed")}</span>
       {onRetry && (
         <button onClick={() => retryOrReload(onRetry)} className="btn-ghost shrink-0 px-3 py-1.5 text-xs">
           {t("common.retry")}
