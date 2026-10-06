@@ -43,11 +43,13 @@
  * than anything it wrote. Every other character the student was sent survives
  * into a block, in the order it arrived, including the asterisks that are
  * multiplication signs: see lib/markdown-inline.ts, which is the reason this
- * file unwraps emphasis with `stripEmphasis` rather than deleting every
- * asterisk it can find.
+ * file unwraps emphasis through that file rather than deleting every asterisk
+ * it can find. `proseLine` there is the unwrap plus the marks a sentence
+ * cannot mean: backticks, and the bold in `**미토콘드리아**는`, which a Korean
+ * or Japanese particle sits against and the plain unwrap leaves on purpose.
  */
 
-import { stripEmphasis } from "./markdown-inline";
+import { isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
 
 export type ArticleBlock =
   | { kind: "heading"; text: string }
@@ -106,6 +108,9 @@ const NUMBERED = /^[ \t]*(\p{Nd}{1,3}[.)][ \t]+\S.*)$/u;
  */
 const FENCE = /^[ \t]*(?:```|~~~)[ \t]*[\p{L}\p{N}+#-]*[ \t]*$/u;
 
+/** A quote mark with nothing quoted: the blank line inside a blockquote. */
+const QUOTE_ONLY = /^[ \t]*>[ \t]*$/;
+
 /** Nothing but whitespace: the end of a paragraph, and not a block of its own. */
 const BLANK = /^\s*$/;
 
@@ -154,8 +159,12 @@ export function articleBlocks(content: string): ArticleBlock[] {
     else blocks.push({ kind: "list", ordered, items: [item] });
   };
 
-  for (const line of content.split(/\r?\n/)) {
-    if (BLANK.test(line) || FENCE.test(line) || MARKER_ONLY.test(line)) {
+  for (const sent of content.split(/\r?\n/)) {
+    // A `> ` in front of a line is the model setting a note apart, and the
+    // note is the line. Read off first, so a quoted bullet is still a bullet
+    // and a quoted heading still a heading.
+    const line = withoutQuoteMark(sent);
+    if (BLANK.test(line) || FENCE.test(line) || MARKER_ONLY.test(line) || isRuleLine(line) || QUOTE_ONLY.test(line)) {
       closeParagraph();
       continue;
     }
@@ -163,7 +172,7 @@ export function articleBlocks(content: string): ArticleBlock[] {
     const heading = HEADING.exec(line) ?? BOLD_LINE.exec(line.trim());
     if (heading) {
       closeParagraph();
-      const text = stripEmphasis(heading[1]).trim();
+      const text = proseLine(heading[1]).trim();
       if (text) blocks.push({ kind: "heading", text });
       continue;
     }
@@ -171,7 +180,7 @@ export function articleBlocks(content: string): ArticleBlock[] {
     const bullet = BULLET.exec(line);
     if (bullet) {
       closeParagraph();
-      const text = stripEmphasis(bullet[1]).trim();
+      const text = proseLine(bullet[1]).trim();
       if (text) addItem(false, text);
       continue;
     }
@@ -179,7 +188,7 @@ export function articleBlocks(content: string): ArticleBlock[] {
     const numbered = NUMBERED.exec(line);
     if (numbered) {
       closeParagraph();
-      const text = stripEmphasis(numbered[1]).trim();
+      const text = proseLine(numbered[1]).trim();
       if (text) addItem(true, text);
       continue;
     }
@@ -188,7 +197,7 @@ export function articleBlocks(content: string): ArticleBlock[] {
     // drawn `whitespace-pre-wrap` so that the model's own line breaks reach the
     // reader, and that same setting would otherwise put the two spaces in front
     // of a wrapped continuation line on the screen as an indent nobody wrote.
-    paragraph.push(stripEmphasis(line).trim());
+    paragraph.push(proseLine(line).trim());
   }
 
   closeParagraph();

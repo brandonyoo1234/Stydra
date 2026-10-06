@@ -76,3 +76,99 @@ const EM = /(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*]*?[^\s*])\*(?![\p{L}\p{N}*])/gu;
 export function stripEmphasis(text: string): string {
   return text.replace(STRONG, "$1").replace(EM, "$1");
 }
+
+/**
+ * The bold `stripEmphasis` leaves on purpose, taken off where the line is
+ * prose.
+ *
+ * `stripEmphasis` will not close a run on a marker with a letter straight
+ * after it, which is what keeps `2**3 and 4**5` two powers. Korean and
+ * Japanese put the particle straight after the word, so a bolded term there is
+ * always `**정답**은` and never came off: the student read the asterisks on
+ * every bolded word of every reply. lib/model-json.ts has the same pair for
+ * the quiz explanation; this is this file's own copy, because the screens that
+ * draw through here also draw working, and it is one step stricter for that.
+ * The opener may not follow a closing bracket: `(a+b)**2 + (c)**d` is two
+ * powers whose second happens to be raised to a letter.
+ */
+const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*)\]}])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?=\p{L})/gu;
+
+/**
+ * The same bold, in a sentence with no spaces in it.
+ *
+ * Japanese does not put a space before the word either, so the opener sits
+ * against a letter too: `これは**重要**です`. A power is written after a
+ * digit, a Latin variable or a bracket, never straight after kana, a Han
+ * character or Hangul, so a pair that opens against one of those is bold
+ * whatever follows its close.
+ */
+const BOLD_INSIDE_A_SENTENCE =
+  /(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*/gu;
+
+/**
+ * A blockquote marker at the start of a line: `> Note`, and `> > Note`.
+ *
+ * The space is required, and what follows may not be a number. A line of
+ * working that a model broke before its relation reads `> 5` or `> -2`, and
+ * that `>` is the inequality. A sign with a space after it is a bullet the
+ * model quoted (`> - item`), and that one is read off.
+ */
+const QUOTE_MARK = /^[ \t]*(?:>[ \t]+)+(?![ \t]|=|[+\-\u2212.]?\p{Nd})/u;
+
+/** The line without the `> ` a model quoted it with. Nothing else is touched. */
+export function withoutQuoteMark(line: string): string {
+  return line.replace(QUOTE_MARK, "");
+}
+
+/**
+ * One line of a model's prose as the student should read it.
+ *
+ * `stripEmphasis`, then what that leaves and a sentence cannot mean: the bold
+ * before a particle, backticks, and a leading `> `. A backtick is never an
+ * operator, so every one goes and what it wrapped stays: `` `x = 2` `` is
+ * `x = 2`.
+ *
+ * No dash is turned into anything here and `$…$` is not read. These screens
+ * draw working, where `x - 3 = 7` has a minus in it, and a line that needed
+ * nothing comes back byte for byte.
+ */
+export function proseLine(line: string): string {
+  return stripEmphasis(withoutQuoteMark(line))
+    .replace(BOLD_BEFORE_A_PARTICLE, "$1")
+    .replace(BOLD_INSIDE_A_SENTENCE, "$1")
+    .replace(/`+/g, "");
+}
+
+/**
+ * A thematic break: `---`, `***`, `___`, three or more of one mark with or
+ * without spaces between them, and nothing else on the line. It separates two
+ * sections and says nothing, so a renderer draws nothing for it.
+ */
+export function isRuleLine(line: string): boolean {
+  return /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line);
+}
+
+/**
+ * `# Title` to `###### Title`, or null.
+ *
+ * The space is required: `#3 is prime` is a sentence. `text` is what the
+ * marker was in front of, with the closing `##` some models add taken off and
+ * nothing else: it is still a line of the reply, and the caller cleans it with
+ * `proseLine` like any other. A marker with nothing after it is not a heading.
+ */
+export function headingOf(line: string): { level: number; text: string } | null {
+  const m = /^[ \t]*(#{1,6})[ \t]+(\S.*)$/.exec(withoutQuoteMark(line));
+  if (!m) return null;
+  const text = m[2].replace(/[ \t]+#+[ \t]*$/, "").trim();
+  return text ? { level: m[1].length, text } : null;
+}
+
+/**
+ * A line of a reply where only its words are drawn, as on /solve's hint: a
+ * heading is its text, a rule is nothing, anything else is `proseLine`. One
+ * line in, one line out, so a field keeps the line breaks it arrived with.
+ */
+export function lineAsProse(line: string): string {
+  if (isRuleLine(line)) return "";
+  return proseLine(headingOf(line)?.text ?? line);
+}

@@ -71,6 +71,20 @@ export function solveWall(screen: {
 }
 
 /**
+ * Whether "Try another problem" is offered under an answer.
+ *
+ * Not while the wall stands where the picker stood. The button clears the kept
+ * answer (lib/solve-store.ts) to make room for the next photo, and under that
+ * wall there is no next photo this month: a free student at 5/5 who pressed it
+ * lost the answer for good and was left with the wall alone, on that visit and
+ * on every reload after it. With a solve left, or no wall at all, it clears
+ * and the picker comes back, as it always did.
+ */
+export function canTryAnother(wall: { replacesPicker: boolean } | null): boolean {
+  return !wall?.replacesPicker;
+}
+
+/**
  * A sentence and what fills it. The first name is quoted because
  * tests/i18n-vars.test.ts reads every braced `key` with a `vars` beside it as
  * a sentence being named, and this is the shape of one, not one.

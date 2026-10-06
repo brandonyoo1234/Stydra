@@ -27,7 +27,7 @@ import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
-import { stripEmphasis } from "@/lib/markdown-inline";
+import { headingOf, isRuleLine, proseLine } from "@/lib/markdown-inline";
 import { railBand } from "@/lib/tutor-rail";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { PLAN_CHAT_QUOTA } from "@/lib/plan";
@@ -205,25 +205,40 @@ type SidebarMessage = TutorMessage & { truncated?: true };
  * solver had, and it deleted every asterisk in the reply rather than the ones
  * doing any marking — so a tutor asked to show a calculation answered
  * `F = m * a` and the bubble read `F = m  a`. See lib/markdown-inline.ts.
+ *
+ * `clean` is `proseLine` from that file: the same unwrap, then backticks, a
+ * leading `> ` and the bold a Korean or Japanese particle sits against, none
+ * of which a reply means the student to read.
  */
 function renderAssistantMessage(content: string) {
-  const clean = stripEmphasis;
+  const clean = proseLine;
   return (
     <div className="space-y-1">
       {content.split("\n").map((line, j) => {
-        if (line.startsWith("# "))
-          return <p key={j} className="font-bold text-sm mt-1" style={{ color: S.primary }}>{clean(line.replace("# ", ""))}</p>;
-        if (line.startsWith("## "))
-          return <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.accent }}>{clean(line.replace("## ", ""))}</p>;
-        if (line.startsWith("### "))
-          return <p key={j} className="font-semibold text-sm mt-1" style={{ color: S.text }}>{clean(line.replace("### ", ""))}</p>;
+        // A rule between two parts of a reply says nothing. Asked first:
+        // `* * *` opens like a bullet.
+        if (isRuleLine(line))
+          return <div key={j} className="h-1" />;
+        // `#### Check` was printed with its hashes: this knew one to three.
+        // Anything deeper draws like the third.
+        const heading = headingOf(line);
+        if (heading)
+          return heading.level === 1
+            ? <p key={j} className="font-bold text-sm mt-1" style={{ color: S.primary }}>{clean(heading.text)}</p>
+            : heading.level === 2
+              ? <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.accent }}>{clean(heading.text)}</p>
+              : <p key={j} className="font-semibold text-sm mt-1" style={{ color: S.text }}>{clean(heading.text)}</p>;
         if (line.startsWith("- ") || line.startsWith("* "))
           return <p key={j} className="text-sm pl-2" style={{ color: S.text }}>• {clean(line.replace(/^[-*] /, ""))}</p>;
-        if (line.trim() === "")
+        // A line that was only a code fence or a quote mark says nothing.
+        if (clean(line).trim() === "")
           return <div key={j} className="h-1" />;
+        // The whole line cleaned, not the group between the outer markers:
+        // that match is greedy, so `**Recall** the **rule**` printed as
+        // `Recall** the **rule` (app/solve/page.tsx had the same branch).
         const fullBold = line.match(/^\*\*(.*)\*\*$/);
         if (fullBold)
-          return <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.primary }}>{fullBold[1]}</p>;
+          return <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.primary }}>{clean(line)}</p>;
         return <p key={j} className="text-sm leading-relaxed" style={{ color: S.text }}>{clean(line)}</p>;
       })}
     </div>

@@ -41,7 +41,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { parseSolveHint } from "../lib/solve-hint";
-import { stripEmphasis } from "../lib/markdown-inline";
+import { headingOf, isRuleLine, lineAsProse, proseLine, stripEmphasis } from "../lib/markdown-inline";
 import { block, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -88,19 +88,29 @@ test("both channels were lifted as code, not as text", () => {
   assert.match(RENDERER.body, /\.split\("\\n"\)\s*\.map\(/, "the solution stopped being drawn a line at a time");
 });
 
-const unwrapFn = new Function(lifted.param, "stripEmphasis", lifted.body) as (
+/**
+ * What the lifts may call: everything lib/markdown-inline.ts exports to a
+ * renderer. Since w45 the page draws through `proseLine` (the unwrap, plus
+ * backticks, a quote mark and the bold a particle sits against) and reads
+ * headings and rules with the others.
+ */
+const INLINE = { stripEmphasis, proseLine, lineAsProse, headingOf, isRuleLine };
+const INLINE_NAMES = Object.keys(INLINE);
+const INLINE_FNS = Object.values(INLINE);
+
+const unwrapFn = new Function(lifted.param, ...INLINE_NAMES, lifted.body) as (
   text: string,
-  strip: typeof stripEmphasis,
+  ...fns: typeof INLINE_FNS
 ) => string;
 /** What the hint panel puts on screen for a model's field. */
-const hintChannel = (text: string) => unwrapFn(text, stripEmphasis);
+const hintChannel = (text: string) => unwrapFn(text, ...INLINE_FNS);
 
-const cleanFn = new Function("line", "stripEmphasis", `return (${CLEANER[2]})(line);`) as (
+const cleanFn = new Function("line", ...INLINE_NAMES, `return (${CLEANER[2]})(line);`) as (
   line: string,
-  strip: typeof stripEmphasis,
+  ...fns: typeof INLINE_FNS
 ) => string;
 /** What the solution panel puts on screen for one line of the working. */
-const solutionChannel = (line: string) => cleanFn(line, stripEmphasis);
+const solutionChannel = (line: string) => cleanFn(line, ...INLINE_FNS);
 
 /**
  * The renderer's own test for a fully bold line, found by asking every regex

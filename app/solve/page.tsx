@@ -16,13 +16,13 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { useLatestRun } from "@/lib/latest-run";
 import { imageFormats, readImagePayload } from "@/lib/image-mime";
 import { base64Bytes, formatMb, overImageBudget } from "@/lib/upload-limits";
-import { stripEmphasis } from "@/lib/markdown-inline";
+import { headingOf, isRuleLine, lineAsProse, proseLine } from "@/lib/markdown-inline";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { fileDataUrl, redrawDataUrl } from "@/lib/photo-downscale";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
-import { liftsSolveWall, solveWall, solveWallOnArrival, solveWallSentence } from "@/lib/solve-wall";
+import { canTryAnother, liftsSolveWall, solveWall, solveWallOnArrival, solveWallSentence } from "@/lib/solve-wall";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
 import UsageMeter from "@/components/UsageMeter";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
@@ -55,9 +55,14 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * break would unwrap an unclosed star at the end of a cut-off answer
  * (components/PartialAnswer.tsx) against an unrelated one three lines down and
  * delete both.
+ *
+ * `lineAsProse` rather than `stripEmphasis` alone: the hint is a sentence, and
+ * in Korean or Japanese its bolded word has a particle against the closing
+ * marker, which `stripEmphasis` leaves on purpose. A `###` in front of the
+ * line and a `---` under it are read the way `renderText` reads them.
  */
 function plain(text: string): string {
-  return text.split("\n").map((line) => stripEmphasis(line)).join("\n");
+  return text.split("\n").map((line) => lineAsProse(line)).join("\n");
 }
 
 /**
@@ -104,21 +109,35 @@ async function prepareImage(file: File): Promise<{ base64: string; mimeType: str
  * so a step reading `3 * (x + 2) = 15` was drawn as `3  (x + 2) = 15`. See
  * lib/markdown-inline.ts: an asterisk is a marker only when it marks something,
  * and every other one is the student's arithmetic.
+ *
+ * `clean` is `proseLine` from the same file: that unwrap, and then the marks a
+ * model leaves that are never arithmetic. Backticks around `x = 2`, a `> ` in
+ * front of a note, and the bold in `**정답**은`, which has a particle against
+ * its closing marker in every Korean and Japanese reply.
  */
 function renderText(content: string) {
-  const clean = stripEmphasis;
+  const clean = proseLine;
   return (
     <div className="space-y-1.5">
       {content.split("\n").map((line, j) => {
-        if (line.startsWith("# "))
-          return <p key={j} className="font-bold text-sm mt-2" style={{ color: S.primary }}>{clean(line.replace("# ", ""))}</p>;
-        if (line.startsWith("## "))
-          return <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.accent }}>{clean(line.replace("## ", ""))}</p>;
+        // A rule between two steps says nothing, and before this it was a line
+        // of hyphens in the working. Asked first: `* * *` opens like a bullet.
+        if (isRuleLine(line))
+          return <div key={j} className="h-1" />;
+        // `### Step 1` and `#### Check` were printed with their hashes: this
+        // knew one and two. Anything deeper draws like the second.
+        const heading = headingOf(line);
+        if (heading)
+          return heading.level === 1
+            ? <p key={j} className="font-bold text-sm mt-2" style={{ color: S.primary }}>{clean(heading.text)}</p>
+            : <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.accent }}>{clean(heading.text)}</p>;
         if (line.match(/^\d+\./))
           return <p key={j} className="text-base pl-2 mt-1 leading-relaxed" style={{ color: S.prose }}>{clean(line)}</p>;
         if (line.startsWith("- ") || line.startsWith("* "))
           return <p key={j} className="text-base pl-2 leading-relaxed" style={{ color: S.prose }}>• {clean(line.replace(/^[-*] /, ""))}</p>;
-        if (line.trim() === "")
+        // What the line says, before its shape is asked: a line that was only a
+        // code fence or only a quote mark says nothing once it is read.
+        if (clean(line).trim() === "")
           return <div key={j} className="h-1" />;
         // The shape of the line decides how it is drawn; what it *says* comes
         // from `clean` like every other line here. This branch used to print
@@ -804,11 +823,15 @@ export default function SolvePage() {
                 "Try another" because that button clears this answer. */}
             <SolveToPack userId={userId} subject={subject} problem={problem} />
 
-            {/* Try another */}
-            <button onClick={reset}
-              className="btn-ghost w-full px-5 py-3 text-sm">
-              {t("solve.tryAnother")}
-            </button>
+            {/* Try another. Not under the wall that stands where the picker
+                stood: there is no other to try this month, and all the button
+                did there was delete the answer and leave the wall alone. */}
+            {canTryAnother(wall) && (
+              <button onClick={reset}
+                className="btn-ghost w-full px-5 py-3 text-sm">
+                {t("solve.tryAnother")}
+              </button>
+            )}
           </section>
         )}
       </main>

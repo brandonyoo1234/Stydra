@@ -13,7 +13,7 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 
-import { solveWall, solveWallOnArrival, solveWallSentence } from "../lib/solve-wall";
+import { canTryAnother, solveWall, solveWallOnArrival, solveWallSentence } from "../lib/solve-wall";
 import { PLAN_SOLVE_QUOTA } from "../lib/plan";
 import { LOCALES, loadDictionary, translate } from "../lib/i18n";
 import { src } from "./source-scan";
@@ -246,4 +246,33 @@ test("a Pro wall raised by the count has the billing portal to send its button t
   // there has been no refusal.
   assert.match(PAGE, /if \(arrival !== "plan" \|\| !userId\) return;/);
   assert.match(PAGE, /if \(alive && row\?\.customer_portal_url\) setPortalUrl\(row\.customer_portal_url\);/);
+});
+
+test("Try another is not offered under the wall that replaced the picker: there it only deleted the kept answer", () => {
+  const screens = [];
+  for (const refused of [null, "free", "plan"] as const)
+    for (const arrival of [null, "free", "plan"] as const)
+      for (const photo of [false, true])
+        for (const answer of [false, true]) screens.push({ refused, arrival, photo, answer });
+  let hidden = 0;
+  for (const screen of screens) {
+    const wall = solveWall(screen);
+    assert.equal(canTryAnother(wall), !(wall?.replacesPicker ?? false), JSON.stringify(screen));
+    if (!canTryAnother(wall)) hidden++;
+  }
+  assert.ok(hidden > 0 && hidden < screens.length);
+
+  // Free 5/5 back on a kept answer: the wall, the answer, and no button.
+  assert.equal(canTryAnother(solveWall({ refused: null, arrival: "free", photo: false, answer: true })), false);
+  assert.equal(canTryAnother(solveWall({ refused: null, arrival: "plan", photo: false, answer: true })), false);
+  // One solve left, or Max: no wall, and the button clears for the next photo.
+  assert.equal(canTryAnother(solveWall({ refused: null, arrival: null, photo: false, answer: true })), true);
+  assert.equal(canTryAnother(null), true);
+
+  // The one button that clears the answer from under the wall is behind it.
+  assert.equal(PAGE.split('t("solve.tryAnother")').length, 2, "a second Try another is on the page");
+  assert.match(
+    PAGE,
+    /\{canTryAnother\(wall\) && \(\s*<button onClick=\{reset\}[^>]*>\s*\{t\("solve\.tryAnother"\)\}\s*<\/button>\s*\)\}/,
+  );
 });
