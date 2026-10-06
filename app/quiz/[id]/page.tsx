@@ -27,6 +27,7 @@ import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
 import { quizSource } from "@/lib/quiz-source";
 import { missedCards, missedStudyHref } from "@/lib/quiz-missed";
+import { beginExplain, endExplain, explainTurns, replyApplies } from "@/lib/explain-turn";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
 import { Icon } from "@/components/Icon";
@@ -80,6 +81,11 @@ function QuizScreen({ id }: { id: string }) {
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explanationTruncated, setExplanationTruncated] = useState(false);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
+  // Which question the explanation on its way belongs to. Next no longer waits
+  // for that request, so a reply can arrive after its question has left the
+  // screen; this is what it is checked against before it writes anything. See
+  // lib/explain-turn.ts.
+  const explaining = useRef(explainTurns());
   const [genError, setGenError] = useState<string | null>(null);
   // Separate from "no such pack", because the two deserve different sentences
   // and only one of them is worth a Retry button.
@@ -180,11 +186,13 @@ function QuizScreen({ id }: { id: string }) {
   // answers to a question that was already scored and already explained.
   //
   // Disabling the one holding focus is what costs the student their place, so
-  // it is handed on rather than dropped. `!loadingExplanation` because a wrong
-  // answer leaves Next disabled for the length of the explanation request, and
-  // `.focus()` on a disabled button does nothing whatever — the rescue would
-  // report itself done from `<body>`. See `useFocusRescue`.
-  const nextRef = useFocusRescue<HTMLButtonElement>(answeredHere && asking && selected !== null && !loadingExplanation);
+  // it is handed on rather than dropped, and at the press: Next is a live
+  // button from the moment the answer is marked, right or wrong, so there is
+  // nothing to wait for. (It used to sit disabled for the length of a wrong
+  // answer's explanation request, and `.focus()` on a disabled button does
+  // nothing whatever, so this waited on `!loadingExplanation` too.) See
+  // `useFocusRescue`.
+  const nextRef = useFocusRescue<HTMLButtonElement>(answeredHere && asking && selected !== null);
 
   // A wrong pick opens the panel that says the right answer, and on a phone it
   // opens under the fold. Next is pinned to the bottom now, so nothing else
@@ -363,6 +371,9 @@ function QuizScreen({ id }: { id: string }) {
   // Guarded because the `selected !== null` line below is React state: it
   // stops the second tap a render later, not the one in the same frame, and
   // what gets through is a second explanation for an answer already given.
+  // The flight is over as soon as the answer is marked, since the explanation
+  // is no longer awaited here; `beginExplain` refuses a second request for the
+  // same question, which is the half of this guard that used to be the await.
   const handleAnswer = useSingleFlight(runHandleAnswer);
 
   async function runHandleAnswer(optionIndex: number) {
@@ -393,63 +404,94 @@ function QuizScreen({ id }: { id: string }) {
 
     const q = questions[current];
     const isWrong = optionIndex !== q.correct;
-    if (isWrong && pack) {
-      setExplanation(null);
-      setExplanationTruncated(false);
-      setLoadingExplanation(true);
-      // try/finally is load-bearing: without it a network failure throws out of
-      // this handler with loadingExplanation still true, which leaves the
-      // spinner running AND the Next button disabled — the quiz becomes a dead
-      // end. Falling back to a message also avoids rendering an empty red box.
-      try {
-        const res = await fetchWithDeadline("/api/quiz-explain", {
-          method: "POST",
-          signal: leaveSignal(),
-          headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-          body: JSON.stringify({
-            question: q.question,
-            chosenAnswer: q.options[optionIndex],
-            correctAnswer: q.options[q.correct],
-            // The ten the route would have kept, chosen here so the other
-            // thirty are never uploaded. This posted `pack.flashcards` — the
-            // whole deck, once per wrong answer — for the route to rank and
-            // keep a quarter of. The ranking query is the question and both
-            // answers, and all three are already on this screen, so the same
-            // ten come out. See lib/card-context.ts.
-            flashcards: cardsFor(
-              `${q.question} ${q.options[q.correct]} ${q.options[optionIndex]}`,
-              pack.flashcards,
-              EXPLAIN_CARDS,
-            ),
-            language: locale,
-          }),
-        }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
-        // The explanation slot is the only surface here, so a refusal has to
-        // land in it. Silently showing "couldn't explain that one" for a
-        // fair-use 429 taught students the feature was broken.
-        const r = await readApi<{ explanation?: string; truncated?: boolean }>(res);
-        setExplanation(
-          r.ok
-            ? apiTextOr(r.data.explanation, t("quiz.explainFailed"))
-            : apiErrorMessage(r, t, "quiz.explainFailed")
-        );
-        // The tightest ceiling in the app — 200 tokens — so this is the screen
-        // most likely to need it.
-        if (r.ok && r.data.truncated) setExplanationTruncated(true);
-      } catch (err) {
-        setExplanation(userMessage(err, t("quiz.explainFailed")));
-      } finally {
-        setLoadingExplanation(false);
-      }
+    if (isWrong && pack) void explain(current, q, optionIndex, pack.flashcards);
+  }
+
+  /**
+   * Ask why the pick was wrong, without holding the quiz up for the answer.
+   *
+   * Not awaited by `runHandleAnswer`, which is the point: Next was disabled
+   * until this came back, and the route's deadline is two and a half minutes.
+   * So the reply can now land after the student has moved on, and every write
+   * below asks `replyApplies` first. A reply for a question that has left the
+   * screen is dropped whole: it does not paint its explanation under the next
+   * question, does not switch off the next question's loading line, and does
+   * not touch the results screen.
+   *
+   * Moving on does not cancel the request. It runs to its end and is counted
+   * as it was when the student sat through it; leaving the page is still the
+   * only thing that stops it.
+   */
+  async function explain(turnOf: number, q: Question, optionIndex: number, cards: Pack["flashcards"]) {
+    const turns = explaining.current;
+    const turn = beginExplain(turns, turnOf);
+    if (turn === null) return;
+
+    setExplanation(null);
+    setExplanationTruncated(false);
+    setLoadingExplanation(true);
+    // try/finally is load-bearing: without it a network failure throws out of
+    // here with loadingExplanation still true, which leaves the loading line
+    // running for good. Falling back to a message also avoids rendering an
+    // empty box.
+    try {
+      const res = await fetchWithDeadline("/api/quiz-explain", {
+        method: "POST",
+        signal: leaveSignal(),
+        headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
+        body: JSON.stringify({
+          question: q.question,
+          chosenAnswer: q.options[optionIndex],
+          correctAnswer: q.options[q.correct],
+          // The ten the route would have kept, chosen here so the other
+          // thirty are never uploaded. This posted `pack.flashcards` — the
+          // whole deck, once per wrong answer — for the route to rank and
+          // keep a quarter of. The ranking query is the question and both
+          // answers, and all three are already on this screen, so the same
+          // ten come out. See lib/card-context.ts.
+          flashcards: cardsFor(
+            `${q.question} ${q.options[q.correct]} ${q.options[optionIndex]}`,
+            cards,
+            EXPLAIN_CARDS,
+          ),
+          language: locale,
+        }),
+      }, { ms: AI_REQUEST_DEADLINE_MS, message: t("common.timedOut") });
+      // The explanation slot is the only surface here, so a refusal has to
+      // land in it. Silently showing "couldn't explain that one" for a
+      // fair-use 429 taught students the feature was broken.
+      const r = await readApi<{ explanation?: string; truncated?: boolean }>(res);
+      if (!replyApplies(turns, turn)) return;
+      setExplanation(
+        r.ok
+          ? apiTextOr(r.data.explanation, t("quiz.explainFailed"))
+          : apiErrorMessage(r, t, "quiz.explainFailed")
+      );
+      // The tightest ceiling in the app — 200 tokens — so this is the screen
+      // most likely to need it.
+      if (r.ok && r.data.truncated) setExplanationTruncated(true);
+    } catch (err) {
+      if (replyApplies(turns, turn)) setExplanation(userMessage(err, t("quiz.explainFailed")));
+    } finally {
+      // Only this turn's own loading line. A late reply to the last question
+      // must leave the one this question is still waiting on alone.
+      if (replyApplies(turns, turn)) setLoadingExplanation(false);
     }
+  }
+
+  /** The question on screen is going away: its explanation goes with it. */
+  function leaveQuestion() {
+    endExplain(explaining.current);
+    setExplanation(null);
+    setExplanationTruncated(false);
+    setLoadingExplanation(false);
   }
 
   function handleNext() {
     // The next question has not been answered here, and the results screen has
     // `scoreRef` for the focus this press destroys.
     setAnsweredHere(false);
-    setExplanation(null);
-    setExplanationTruncated(false);
+    leaveQuestion();
     if (current < questions.length - 1) {
       setCurrent(current + 1);
       setSelected(null);
@@ -819,12 +861,19 @@ function QuizScreen({ id }: { id: string }) {
                 bar, until the explanation landed and the focus rescue dragged
                 the page down to it. Now it is where the thumb is from the
                 press on, and nothing moves when the why arrives. The page's
-                background, so the options do not show through. */}
+                background, so the options do not show through.
+
+                Never disabled. It was, for as long as the explanation request
+                took, which with a slow model is a greyed primary button for
+                most of a minute beside an answer already marked. The why is
+                for the student who waits for it; the one who does not presses
+                on, and lib/explain-turn.ts keeps the late reply off the next
+                question. */}
             {selected !== null && (
               <div className="max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))] max-md:z-10 max-md:-mx-4 max-md:px-4 max-md:py-3"
                 style={{ background: S.bg }}>
-                <button ref={nextRef} onClick={handleNext} disabled={loadingExplanation}
-                  className="btn-glow px-5 py-2.5 w-full text-sm disabled:opacity-50">
+                <button ref={nextRef} onClick={handleNext}
+                  className="btn-glow px-5 py-2.5 w-full text-sm">
                   {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}
                 </button>
               </div>
@@ -846,6 +895,37 @@ function QuizScreen({ id }: { id: string }) {
             <p className="mx-auto mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
               {t(`quiz.${bandKey(result.band)}`)}
             </p>
+
+            {/* The next thing to do, under the score and not under the list.
+                It was the last thing on the screen: below ten reviewed
+                questions, about two phone screens down on a 7/10, so the one
+                press that keeps a student studying was out of sight on the
+                screen that asks for it. Into the cards, not onto the pack
+                page; see the note on the row at the bottom, where this used
+                to be and where Start studying still is when there is a miss.
+
+                With a miss on the sheet it is the cards behind those misses
+                (lib/quiz-missed.ts), dealt on the pack page by
+                `?study=missed`; with none it is Start studying, and then the
+                bottom row does not draw that link a second time.
+
+                Above the streak pill on purpose. The pill is drawn when a
+                read of `study_sessions` comes back, a second or so after
+                this screen does, and anything under it moves down by its
+                height when it lands. Nothing above this line arrives late. */}
+            <div className="mt-6">
+              {missed.length > 0 ? (
+                <Link href={missedStudyHref(id, missed)}
+                  className="btn-glow inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm sm:w-auto">
+                  {t("quiz.studyMissed", { count: missed.length })}
+                </Link>
+              ) : (
+                <Link href={`/pack/${id}?study=1`}
+                  className="btn-glow inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm sm:w-auto">
+                  {t("pack.startStudying")}
+                </Link>
+              )}
+            </div>
 
             {/* What the quiz earned. This pill used to read "+{score × 15} XP
                 earned" and no account anywhere received it — every level in the
@@ -969,19 +1049,16 @@ function QuizScreen({ id }: { id: string }) {
                   becomes something we can defend tomorrow.
 
                   With a miss on the sheet, the bright button is the cards
-                  behind those misses (lib/quiz-missed.ts), dealt on the pack
-                  page by `?study=missed` — "Keep studying the ones you missed"
-                  with a way to — and Start studying steps back to a ghost. */}
+                  behind those misses, and it is under the score, above the
+                  list; Start studying stays here as the ghost beside it. With
+                  no miss Start studying is itself that button under the
+                  score, and is not drawn here again. */}
               {missed.length > 0 && (
-                <Link href={missedStudyHref(id, missed)}
-                  className="btn-glow inline-flex min-h-11 items-center px-5 py-2.5 text-sm">
-                  {t("quiz.studyMissed", { count: missed.length })}
+                <Link href={`/pack/${id}?study=1`}
+                  className="btn-ghost inline-flex min-h-11 items-center px-5 py-2.5 text-sm">
+                  {t("pack.startStudying")}
                 </Link>
               )}
-              <Link href={`/pack/${id}?study=1`}
-                className={`${missed.length > 0 ? "btn-ghost" : "btn-glow"} inline-flex min-h-11 items-center px-5 py-2.5 text-sm`}>
-                {t("pack.startStudying")}
-              </Link>
             </div>
             {shareFailed && (
               <p role="alert" className="mt-3 text-sm" style={{ color: "#F87171" }}>

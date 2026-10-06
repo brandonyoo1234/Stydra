@@ -77,7 +77,7 @@ test("Next is pinned above the bottom nav on a phone, from the press on", () => 
   }
   assert.ok(src("components/ReviewSession.tsx").includes("max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))]"), "the review's bar moved; this one copies it");
   // 44px: py-2.5 around a text-sm line, on .btn-glow, as before.
-  assert.match(page, /<button ref=\{nextRef\} onClick=\{handleNext\} disabled=\{loadingExplanation\}\s+className="btn-glow px-5 py-2\.5 w-full text-sm disabled:opacity-50">/);
+  assert.match(page, /<button ref=\{nextRef\} onClick=\{handleNext\}\s+className="btn-glow px-5 py-2\.5 w-full text-sm">/);
 });
 
 test("a wrong pick brings the answer panel into view once, since Next no longer does", () => {

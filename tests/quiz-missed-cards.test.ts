@@ -151,11 +151,16 @@ test("the results screen offers the misses first, and Start studying steps back 
   assert.match(QUIZ_PAGE, /missedCards\(questions, answers, pack\.flashcards\)/,
     "the results screen does not pair the misses with cards");
   assert.match(QUIZ_PAGE,
-    /\{missed\.length > 0 && \(\s*<Link href=\{missedStudyHref\(id, missed\)\}\s*className="btn-glow[^"]*min-h-11[^"]*">\s*\{t\("quiz\.studyMissed", \{ count: missed\.length \}\)\}/,
+    /\{missed\.length > 0 \? \(\s*<Link href=\{missedStudyHref\(id, missed\)\}\s*className="btn-glow[^"]*min-h-11[^"]*">\s*\{t\("quiz\.studyMissed", \{ count: missed\.length \}\)\}/,
     "no bright 'Study the N you missed' built from missedCards");
+  // With no miss the bright button is Start studying, in the same place; with
+  // one it steps back to a ghost in the bottom row (tests/quiz-results-order).
   assert.match(QUIZ_PAGE,
-    /<Link href=\{`\/pack\/\$\{id\}\?study=1`\}\s*className=\{`\$\{missed\.length > 0 \? "btn-ghost" : "btn-glow"\}[^`]*min-h-11[^`]*`\}>\s*\{t\("pack\.startStudying"\)\}/,
-    "Start studying stays bright beside the misses, or lost its place with none");
+    /\) : \(\s*<Link href=\{`\/pack\/\$\{id\}\?study=1`\}\s*className="btn-glow[^"]*min-h-11[^"]*">\s*\{t\("pack\.startStudying"\)\}/,
+    "Start studying lost its place with no miss");
+  assert.match(QUIZ_PAGE,
+    /\{missed\.length > 0 && \(\s*<Link href=\{`\/pack\/\$\{id\}\?study=1`\}\s*className="btn-ghost[^"]*min-h-11[^"]*">\s*\{t\("pack\.startStudying"\)\}/,
+    "Start studying stays bright beside the misses");
 });
 
 test("the pack page's URL effect deals ?study=missed and spends both params", () => {

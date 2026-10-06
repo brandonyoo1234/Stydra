@@ -31,13 +31,15 @@
  *      anything (lib/quiz-run-store.ts). Nothing took focus away there, so
  *      moving it is not a rescue — it is a jump on load, past the question the
  *      student came back to read. `answeredHere` is the difference.
- *   2. A wrong answer leaves Next disabled for the length of the explanation
- *      request, and `.focus()` on a disabled button does nothing whatever. A
- *      rescue that fires then reports itself done from `<body>`.
+ *   2. `.focus()` on a disabled button does nothing whatever, and a rescue
+ *      that fires at one reports itself done from `<body>`. A wrong answer
+ *      used to leave Next disabled for the length of the explanation request;
+ *      it is never disabled now, and the rescue fires at the press, with the
+ *      explanation still on its way.
  *
  * Everything below is lifted out of the page and out of the hook and run:
  * the option button's `disabled`, the answer handler's own guard, the rescue
- * condition, the Next button's `disabled` and its render guards, and the body
+ * condition, the Next button's render guards (it has no `disabled`), and the body
  * of `useFocusRescue` itself, compiled and driven against a fake React. Nothing
  * here restates what any of them should say.
  */
@@ -159,7 +161,6 @@ function compile(expr: string): (s: State, i: number) => boolean {
 const optionDisabled = compile(propExpr(OPTION_TAG, "disabled"));
 const answerRefuses = compile(ANSWER_GUARD);
 const rescueFires = compile(RESCUE_SRC.expr);
-const nextDisabled = compile(propExpr(NEXT_TAG, "disabled"));
 const nextGuards = guardsAt(QUIZ, NEXT_AT).map(condition).map(compile);
 const nextDrawn = (s: State, i: number) => nextGuards.every((g) => g(s, i));
 
@@ -226,7 +227,6 @@ test("the options and the button that takes over from them were lifted whole", (
     ["the option's disabled", propExpr(OPTION_TAG, "disabled")],
     ["the answer handler's guard", ANSWER_GUARD],
     ["the rescue condition", RESCUE_SRC.expr],
-    ["Next's disabled", propExpr(NEXT_TAG, "disabled")],
   ] as [string, string][]) {
     assert.ok(expr.length > 0 && QUIZ.includes(expr), `${what} did not come out of the page`);
   }
@@ -271,19 +271,20 @@ test("focus is never handed to a button that is not on screen", () => {
 });
 
 test("focus is never handed to a button that cannot take it", () => {
-  // The wrong-answer window: Next spends the whole explanation request
-  // disabled, and a disabled button refuses focus in silence. This is the one
-  // rule the obvious fix gets wrong, and the corpus above guarantees the state
-  // is in it.
-  let waited = 0;
+  // A disabled button refuses focus in silence, and Next used to spend a
+  // wrong answer's whole explanation request disabled. It carries no
+  // `disabled` at all now, so there is no state in which it cannot take
+  // focus, and the rescue does not wait for the explanation: it fires at the
+  // press, loading or not. The corpus above guarantees the loading state is
+  // in it.
+  assert.doesNotMatch(NEXT_TAG, /\bdisabled\b/, "Next can be switched off again, and focus cannot go to it while it is");
+  let loading = 0;
   for (const [s, i] of pairs()) {
-    if (rescueFires(s, i)) assert.equal(nextDisabled(s, i), false, `the rescue fires at a disabled Next: ${JSON.stringify(s)}`);
-    if (s.answeredHere && s.selected !== null && nextDisabled(s, i)) {
-      assert.equal(rescueFires(s, i), false);
-      waited++;
-    }
+    const pressedHere = s.answeredHere && s.selected !== null && isAsking(s);
+    assert.equal(rescueFires(s, i), pressedHere, `the rescue and the press disagree: ${JSON.stringify(s)}`);
+    if (pressedHere && s.loadingExplanation) loading++;
   }
-  assert.ok(waited >= 40, `only ${waited} pairs exercised the wait, so the rule proved little`);
+  assert.ok(loading >= 40, `only ${loading} pairs had an explanation on its way, so the rule proved little`);
 });
 
 test("a restored answer is not a press, and gets no rescue", () => {
@@ -427,9 +428,10 @@ test("the rescue fires on the change, and only from an empty focus", () => {
 
 test("one press, one rescue — and none at all for a run picked back up", () => {
   // The page's own condition, driven through the sequence a student actually
-  // produces. Nothing here is a paraphrase: `rescueFires`, `nextDrawn`,
-  // `nextDisabled` and `optionDisabled` are all expressions compiled off the
-  // page, and the hook underneath them is the shipped one.
+  // produces. Nothing here is a paraphrase: `rescueFires`, `nextDrawn` and
+  // `optionDisabled` are all expressions compiled off the page, and the hook
+  // underneath them is the shipped one. Next itself is never disabled (the
+  // test above reads that off its tag).
   function run(script: State[], meddle?: (step: number, m: ReturnType<typeof mountRescue>) => void) {
     const m = mountRescue();
     const target = m.focusable(m.next);
@@ -443,7 +445,7 @@ test("one press, one rescue — and none at all for a run picked back up", () =>
       // rescued keeps what it was given.
       if (dead && !wasDead) m.doc.activeElement = m.doc.body;
       wasDead = dead;
-      m.next.disabled = nextDisabled(s, 0);
+      m.next.disabled = false;
       meddle?.(step, m);
       m.react.render(() => {
         const ref = m.hook(rescueFires(s, 0));
@@ -458,8 +460,11 @@ test("one press, one rescue — and none at all for a run picked back up", () =>
   const explained: State = { ...wrong, loadingExplanation: false };
   const right: State = { ...asked, selected: 2, answeredHere: true };
 
-  // A wrong answer: nothing while the explanation is in flight, one rescue
-  // when it lands, and Next still holding it two renders later.
+  // A wrong answer: one rescue at the press, with the explanation still in
+  // flight, no second one when it lands, and Next still holding it two renders
+  // later.
+  const pressed = run([asked, wrong]);
+  assert.equal(pressed.landed, 1, "the rescue waited for the explanation, and Next can be pressed before it");
   const one = run([asked, wrong, wrong, explained, explained]);
   assert.equal(one.landed, 1, "the wrong answer left the student on <body>");
   assert.equal(one.holding, one.next, "focus did not stay where it was put");
@@ -475,10 +480,11 @@ test("one press, one rescue — and none at all for a run picked back up", () =>
   assert.equal(resumed.landed, 0, "a resumed run jumped the student to Next");
 
   // And the student who tabbed away while the explanation loaded keeps their
-  // place: by the time the rescue can fire, somebody is standing in it.
-  const moved = run([asked, wrong, explained], (step, m) => {
+  // place: the rescue was spent at the press, and the reply landing is not
+  // another one.
+  const moved = run([asked, wrong, explained, explained], (step, m) => {
     if (step === 2) m.doc.activeElement = m.elsewhere;
   });
-  assert.equal(moved.landed, 0, "focus was pulled out from under a student who had moved");
+  assert.equal(moved.landed, 1, "focus was pulled out from under a student who had moved");
   assert.equal(moved.holding, moved.elsewhere);
 });
