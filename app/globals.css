@@ -915,9 +915,21 @@ html[data-auth="in"] [data-anon-home] { display: none; }
 /* ── Study feedback ───────────────────────────────────────────
    What a quiz answer and a review rating do on screen: the right pick pops and
    its check draws in, a wrong pick shakes once, the explanation and the next
-   card rise into place, the rating buttons give under a thumb. Every one of
-   them is 450ms or less and none is waited on: the next press lands whether
-   or not the last flourish has finished.
+   card rise into place, the rating buttons and the quiz options tint under
+   a press. Every one of them is 450ms or less and none is waited on: the next
+   press lands whether or not the last flourish has finished.
+
+   A pressed button is tinted and does not move. It used to shrink (scale 0.95
+   on a rating, 0.985 on an option), and a button that shrinks leaves the
+   pointer that pressed its outer few pixels standing on the page behind it:
+   the mouse comes up outside the button, the browser sends the click to the
+   page instead, and the card is not rated. So the press is a wash of
+   translucent white laid inside the box (every theme here is light text on a
+   dark ground; a plain rgb() and not a color-mix(), because the build gives
+   each color-mix() a fallback that is the solid colour, which would flood the
+   button where color-mix is missing), and the rating row says
+   `transform: none` to take back the one pixel .btn-glow and .btn-ghost sink
+   by, which loses the top row of pixels the same way.
 
    All of the movement is inside the no-preference query, so a reader who asked
    for less gets the same screen standing still. The pieces that exist only to
@@ -980,7 +992,7 @@ html[data-auth="in"] [data-anon-home] { display: none; }
   margin-bottom: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .study-fx-option:not(:disabled):active { transform: scale(0.985); }
+  .study-fx-option:not(:disabled):active { box-shadow: inset 0 0 0 999px rgb(255 255 255 / 0.08); }
   .study-fx-correct { animation: study-fx-pop 380ms var(--ease-out); }
   .study-fx-correct .study-fx-check path { animation: study-fx-draw 300ms 80ms ease-out backwards; }
   .study-fx-hint { animation: study-fx-ring 320ms 120ms ease-out; }
@@ -992,7 +1004,10 @@ html[data-auth="in"] [data-anon-home] { display: none; }
   .study-fx-ratings > button {
     transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  .study-fx-ratings > button:active { transform: scale(0.95); }
+  .study-fx-ratings > button:active {
+    transform: none;
+    box-shadow: inset 0 0 0 999px rgb(255 255 255 / 0.14);
+  }
   .study-fx-land { animation: study-fx-land 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
   .study-fx-bump { animation: study-fx-bump 300ms var(--ease-out); }
   .study-fx-spark { animation: study-fx-spark 450ms ease-out; }

@@ -161,6 +161,53 @@ test("what animates in rests at its final state", () => {
   }
 });
 
+// A button that shrinks or sinks while it is held leaves the pointer that
+// pressed its outer pixels standing on the page behind it. The mouse then comes
+// up outside the button, the click goes to the page, and the card is not rated:
+// on main, 18 of 24 presses one pixel inside the edge of Forgot / Got it / Easy
+// were lost on /review, and 21 of 24 on the pack's study screen.
+const PRESSED = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .map((m) => ({ selector: m[1].trim(), body: m[2] }))
+  .filter((r) => /:active/.test(r.selector) && /\.study-fx-(?:ratings|option)\b/.test(r.selector));
+const pressedOn = (cls: string) => PRESSED.filter((r) => r.selector.includes(`.${cls}`));
+
+test("a pressed rating button or quiz option keeps its box where the pointer found it", () => {
+  assert.equal(pressedOn("study-fx-ratings").length, 1, "the rating row has one pressed rule");
+  assert.equal(pressedOn("study-fx-option").length, 1, "the quiz option has one pressed rule");
+  for (const { selector, body } of PRESSED) {
+    for (const m of body.matchAll(/(?:^|[;\s])transform\s*:\s*([^;]*)/g)) {
+      assert.equal(m[1].trim(), "none", `${selector} moves or resizes the button: transform: ${m[1].trim()}`);
+    }
+    // The longhands move the box just as well, and so does anything that
+    // changes its size: the next button over would slide under the pointer.
+    assert.doesNotMatch(
+      body,
+      /(?:^|[;\s])(?:scale|translate|rotate|zoom|width|height|inset|top|right|bottom|left|(?:min|max)-(?:width|height)|margin[\w-]*|padding[\w-]*|border(?:-[\w-]*)?width|flex[\w-]*|font-size)\s*:/,
+      `${selector} changes the button's box while it is held`,
+    );
+  }
+});
+
+test("the press still shows, as a wash inside the box and not as movement", () => {
+  for (const { selector, body } of PRESSED) {
+    assert.match(body, /box-shadow:\s*inset 0 0 0 999px rgb\(255 255 255 \/ 0\.\d+\)/, selector);
+  }
+  // /review's three are .btn-ghost and .btn-glow, which sink a pixel when
+  // pressed. Sinking loses the top row of pixels the way shrinking lost the
+  // sides, so the rating row takes it back, and has to out-rank them to do it.
+  const [ratings] = pressedOn("study-fx-ratings");
+  assert.equal(ratings.selector, ".study-fx-ratings > button:active");
+  assert.match(ratings.body, /transform:\s*none;/);
+  assert.match(CSS, /\.btn-glow:active \{\s*transform: translateY\(1px\);/, "the sink this takes back is still .btn-glow's");
+  assert.match(CSS, /\.btn-ghost:active \{\s*transform: translateY\(1px\);/, "and .btn-ghost's");
+  assert.ok(CSS.indexOf(".btn-ghost:active") < START_AT, "the study section comes after the buttons it overrides");
+  // The quiz option's own selector: a disabled option is one already answered.
+  assert.equal(pressedOn("study-fx-option")[0].selector, ".study-fx-option:not(:disabled):active");
+  // Both live with the other movement, so a reader who asked for none sees
+  // exactly what they saw before.
+  for (const { selector } of PRESSED) assert.ok(MOTION.includes(selector), `${selector} is outside the no-preference block`);
+});
+
 test("no comment sits inside a declaration block, where Lightning CSS drops what follows", () => {
   // The one read of the sheet with its comments left in, because a comment is
   // what is being looked for; no declaration is read out of it.
