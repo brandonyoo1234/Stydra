@@ -226,7 +226,38 @@ test("the study card wears the review's badge, fed by every press, beside the ca
   const anchor = /<span data-run-anchor className="([^"]*)">/.exec(PACK)![1].split(/\s+/);
   for (const c of ["absolute", "h-0", "pointer-events-none"]) assert.ok(anchor.includes(c), `the badge's anchor lost ${c}`);
   // And what it is placed against is the card's own column.
-  assert.match(PACK, /<div className="relative flex w-full max-w-xl">\s*(?:\{\s*\}\s*)?<button key=\{current\} type="button" onClick=\{\(\) => setFlipped\(\(f\) => !f\)\} aria-expanded=\{flipped\}/);
+  const column = /<div className="([^"]*)">\s*(?:\{\s*\}\s*)?<button key=\{current\} type="button" onClick=\{\(\) => setFlipped\(\(f\) => !f\)\} aria-expanded=\{flipped\}/.exec(PACK);
+  assert.ok(column, "the card's button lost the column it sits in");
+  const columnClasses = column[1].split(/\s+/);
+  for (const c of ["relative", "flex", "w-full", "max-w-xl"]) assert.ok(columnClasses.includes(c), `the card's column lost ${c}`);
+
+  // The badge stands above the card's top edge, inside a column that scrolls
+  // and centres the safe way: a card taller than the overlay has its edge on
+  // the scroller's own, and whatever stands above that edge is cut off where
+  // no scroll reaches (12 of the badge's 22.8 px, measured at 320x450 with a
+  // 300-character answer and on every card at 568x320). So the column keeps
+  // a top margin at least as tall as the badge's rise, bump included.
+  const SPACING = 4; // px per Tailwind step: `--spacing: .25rem`
+  const lift = anchor.map((c) => /^-top-(\d+(?:\.\d+)?)$/.exec(c)).find(Boolean);
+  assert.ok(lift, "the anchor is no longer lifted with -top-N: re-derive the badge's rise");
+  const css = src("app/globals.css");
+  const streak = /\.study-fx-streak \{([^}]*)\}/.exec(css)![1];
+  const drop = /\btop: ([\d.]+)rem;/.exec(streak);
+  assert.ok(drop, ".study-fx-streak no longer sets top in rem");
+  const pad = /\bpadding: ([\d.]+)rem /.exec(streak);
+  const size = /\bfont-size: ([\d.]+)rem;/.exec(streak);
+  const leading = /\bline-height: ([\d.]+);/.exec(streak);
+  assert.ok(pad && size && leading, ".study-fx-streak's box is no longer read from padding, font-size and line-height");
+  const swell = /@keyframes study-fx-bump \{[^@]*?scale\(([\d.]+)\)[^@]*?scale\(([\d.]+)\)/.exec(css);
+  assert.ok(swell, "study-fx-bump no longer scales");
+  const height = Number(size[1]) * 16 * Number(leading[1]) + 2 * Number(pad[1]) * 16 + 2;
+  const rise = Number(lift[1]) * SPACING - Number(drop[1]) * 16;
+  const bump = (height * (Math.max(Number(swell[1]), Number(swell[2])) - 1)) / 2;
+  assert.ok(rise > 0 && rise < height, `the badge should ride the card's edge, not ${rise}px over a ${height}px pill`);
+  const room = columnClasses.map((c) => /^mt-(\d+(?:\.\d+)?)$/.exec(c)).find(Boolean);
+  assert.ok(room, "the card's column has no top margin: the badge is cut off above a card taller than the overlay");
+  assert.ok(Number(room[1]) * SPACING >= rise + bump,
+    `the column's ${Number(room[1]) * SPACING}px top margin is under the badge's ${rise}px rise and ${bump.toFixed(1)}px bump`);
 
   // Keep studying draws the card again with a count from before the pause.
   assert.match(PACK, /<button onClick=\{\(\) => \{ setPaused\(false\); setRun\(quietRun\); \}\}/);

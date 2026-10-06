@@ -920,8 +920,17 @@ function StudyMode({
                 above it and covers no word. It is beside the button, not in
                 it: the card's name stays its question, and the badge does not
                 turn over with the card. The anchor has no height and is out
-                of the flow, so the badge arriving moves nothing. */}
-            <div className="relative flex w-full max-w-xl">
+                of the flow, so the badge arriving moves nothing.
+
+                `mt-4` is the room that ride needs. The badge stands 12 px
+                above the card's edge and swells 2 px more as it bumps, and
+                this column scrolls: once a long answer stops fitting, the
+                safe centring above puts the card's edge on the scroller's
+                own, where `scrollTop` cannot go under 0 — so the top half of
+                "3 in a row" was cut off under the progress bar, on any card
+                on a phone held sideways. A margin, not padding on the
+                column, so the summary keeps the top it has. */}
+            <div className="relative mt-4 flex w-full max-w-xl">
             <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
               className="study-fx-card-in w-full max-w-xl [perspective:1200px] text-left">
               {/* One column no wider than the card, faces that may shrink
