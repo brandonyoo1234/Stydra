@@ -28,6 +28,7 @@ import { incrementReviewedToday } from "@/lib/daily";
 import { dueCards, isStudyable, progressForCard, ratedCards, studyableCards, todayDeckFor, unseenCards, type QueuedCard } from "@/lib/review-queue";
 import { studyPlanCards, STUDY_PLAN_CARDS } from "@/lib/card-context";
 import { missedDeal } from "@/lib/quiz-missed";
+import { forgetFinishedQuiz } from "@/lib/quiz-retake";
 import { clearStudyPlan, readStudyPlan, saveStudyPlan } from "@/lib/study-plan-store";
 import { isPlanDayHeading } from "@/lib/study-plan-text";
 import { dayKey, localDateKey } from "@/lib/dates";
@@ -508,6 +509,7 @@ function StudyMode({
   nextSteps,
   missedFromQuiz,
   quizHref,
+  onRetake,
 }: {
   flashcards: Flashcard[];
   /**
@@ -530,6 +532,17 @@ function StudyMode({
    */
   missedFromQuiz?: boolean;
   quizHref?: string;
+  /**
+   * Run on the press of that retake, before the overlay closes.
+   *
+   * The link alone is not a retake. The quiz keeps a finished run for a week
+   * and redraws its results on every visit, so the button went back to the
+   * score the student had just left, whose own first button deals the same
+   * misses again. The page passes the one thing that makes the label true:
+   * forgetting that finished run, as the quiz's own Retake does. See
+   * lib/quiz-retake.ts.
+   */
+  onRetake?: () => void;
   /** Each card's progress as the page holds it now — see `rateInDeal`. */
   cardProgress: CardProgress[];
   /**
@@ -928,10 +941,12 @@ function StudyMode({
               //
               // A link, like the paused Done below and for its reasons: it is
               // already navigating, so it closes the overlay with `onExit`
+              // (after `onRetake`, which is what makes the quiz open on a new
+              // one rather than on the results this pass came from)
               // and leaves the Back guard alone. `min-h-11` because an anchor
               // has no button's box, so a long label is still a 44 px press.
               <div className="mt-7 flex justify-center gap-3">
-                <Link href={retake} onClick={onExit} prefetch={false}
+                <Link href={retake} onClick={() => { onRetake?.(); onExit(); }} prefetch={false}
                   className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-center text-sm">{t("pack.retakeQuiz")}</Link>
                 <button onClick={leave}
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
@@ -3352,6 +3367,7 @@ function PackScreen({ id }: { id: string }) {
                   : t("pack.allCards")}
           missedFromQuiz={studyDeal.kind === "missed"}
           quizHref={`/quiz/${id}`}
+          onRetake={() => { forgetFinishedQuiz(userId, packId); }}
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
