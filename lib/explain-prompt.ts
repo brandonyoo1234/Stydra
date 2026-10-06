@@ -1,3 +1,5 @@
+import { EVERYDAY_WORDS, NO_CLOSING_ENCOURAGEMENT, NO_OPENERS, plainTextRule } from "./voice-rules";
+
 /**
  * What `/api/quiz-explain` asks the model for, in one place so the route and
  * its test read the same words.
@@ -20,6 +22,10 @@
  * the notes are not kept once a pack is made (lib/pack-source.ts) — so it may
  * say "your cards" and never "your notes". And the language note still goes
  * last, where the old prompt had it.
+ *
+ * The habit sentences themselves are lib/voice-rules.ts now, so the tutor, the
+ * photo solver and the deep dive are told the same things in the same words.
+ * What this function returns did not change by a byte when they moved.
  */
 export function explainSystemPrompt(langNote: string): string {
   return `A student just got a quiz question wrong. Tell them why, the way a friend who knows the subject would say it across a desk.
@@ -27,11 +33,11 @@ export function explainSystemPrompt(langNote: string): string {
 Write two or three short sentences of plain text, each under about twenty words. Start with the point itself: what the correct answer is getting at and why it is right. Then say what makes their pick tempting and the one thing that makes it wrong. Then stop. Say each thing once. Both halves are owed every time, in whatever language you write: never stop after the first.
 
 How it should read:
-- Plain text only. No markdown, no asterisks or bold, no headings, no lists, and no dashes used as punctuation. Use a comma or a full stop instead.
-- Never open with "Your cards show", "According to", "Great question", "Good try", "Actually" or "I". Do not repeat the question back and do not praise or console.
-- Everyday words, said to "you". Short sentences. No textbook phrasing.
+- ${plainTextRule(", no lists")}
+- ${NO_OPENERS} Do not repeat the question back and do not praise or console.
+- ${EVERYDAY_WORDS}
 - At most one comparison, and only when the idea really is hard to see without it. Usually use none.
-- No closing encouragement, summary or question.
+- ${NO_CLOSING_ENCOURAGEMENT}, summary or question.
 
 The flashcards below are all you have of what they studied. You have not seen their notes, so if you must refer to the material say "your cards", never "your notes". Most of the time, just state the fact. Keep every name, date and number exactly as the question and the cards give it, and add none of your own.${
     langNote

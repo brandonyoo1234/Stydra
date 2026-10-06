@@ -16,27 +16,26 @@ import {
 import { readProse } from "@/lib/model-json";
 import { normalizeImageMime } from "@/lib/image-mime";
 import { megabytes, overImageBudget } from "@/lib/upload-limits";
+import { EVERYDAY_WORDS, MATH_FORMAT, plainTextRule } from "@/lib/voice-rules";
 
 /** Same cap, same reason as /api/extract-image: the number goes to the browser
  *  unformatted so the reader's language decides how it's written. */
 const MAX_IMAGE_MB = megabytes(MAX_IMAGE_BYTES, "down");
 
 /**
- * How to write a formula, said to both calls.
+ * How the hint and the working are written, said to both calls.
  *
- * The solve screen prints the hint and the working as plain text — a line at a
- * time through `stripEmphasis` (app/solve/page.tsx), with no math renderer
- * anywhere in the app — so LaTeX reaches the student as the code that would
- * have drawn it: `\frac{1}{2}` where they needed ½. Neither prompt said how to
- * write math, and nothing stopped a model showing working on an equation from
- * reaching for the notation it was trained to show working in. Unicode is the
- * one that survives being printed as it arrives.
+ * `MATH_FORMAT` used to be defined here and is lib/voice-rules.ts now, because
+ * the tutor needs the same sentence. The line beside it is new. The solution
+ * was asked to "be thorough but clear" and to "use numbered steps", and said
+ * nothing about anything else, which is the request a model answers with
+ * `### Step 1`, a bolded term in every step and a `---` before the answer.
+ * The screen prints all of it as text, a line at a time (app/solve/page.tsx).
  *
- * One sentence for both, so the hint and the working it leads to are written
- * in the same notation.
+ * Numbered steps are not on the banned list: they are what a worked solution
+ * is. The solution's own lines say how to number them.
  */
-const MATH_FORMAT =
-  "Write math in plain Unicode, never LaTeX: x², √2, ½, ≤, π, and fractions as a/b. Your reply is shown as plain text, so LaTeX would reach the student as raw code.";
+const PLAIN = `${plainTextRule(", no horizontal rules")} ${EVERYDAY_WORDS}`;
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -172,12 +171,13 @@ export async function POST(req: Request) {
 First, identify what subject and type of problem this is.
 Then give ONE helpful hint that guides the student toward the answer WITHOUT giving away the answer.
 The hint should make them think, not just copy.
+${PLAIN}
 ${MATH_FORMAT}
 
 Respond in this exact format:
 SUBJECT: [subject name]
 PROBLEM: [one sentence describing what the problem is asking]
-HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${langNote} Keep the labels "SUBJECT:", "PROBLEM:", "HINT:" in English exactly (they are parsed by the app), but write the text after each label in ${langName}.` : ""}`,
+HINT: [your hint: one or two sentences that guide their thinking]${langNote ? `\n\n${langNote} Keep the labels "SUBJECT:", "PROBLEM:", "HINT:" in English exactly (they are parsed by the app), but write the text after each label in ${langName}.` : ""}`,
                 },
               ],
             },
@@ -198,11 +198,12 @@ HINT: [your hint - be encouraging and guide their thinking]${langNote ? `\n\n${l
                 imageBlock,
                 {
                   type: "text",
-                  text: `You are a study assistant. Solve this problem completely with clear step-by-step explanation.
+                  text: `You are a study assistant. Solve this problem completely, one step at a time, the way you would work it through beside a friend.
 
-Show your full working. Explain each step clearly so the student understands WHY, not just WHAT the answer is.
-Be thorough but clear. Use numbered steps.
-End with the final answer clearly stated.
+Show your full working. Explain each step so the student understands WHY, not just WHAT the answer is.
+Number the steps 1., 2., 3., one step to a line. Start at step 1 with no introduction.
+The last line is the final answer on its own, with nothing after it.
+${PLAIN}
 ${MATH_FORMAT}${langNote ? `\n\n${langNote}` : ""}`,
                 },
               ],

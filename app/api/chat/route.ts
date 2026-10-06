@@ -14,11 +14,12 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
-import { arrayItems, displayText, objectFields, readProse } from "@/lib/model-json";
+import { arrayItems, displayText, objectFields, plainProse, readProse } from "@/lib/model-json";
 import { coerceCards } from "@/lib/pack-shape";
 import { replayableHistory } from "@/lib/tutor-history";
 import { readSourceText, requestPackId } from "@/lib/pack-source";
 import { adminClient } from "@/lib/supabase-admin";
+import { EVERYDAY_WORDS, MATH_FORMAT, NO_CLOSING_ENCOURAGEMENT, NO_OPENERS, plainTextRule } from "@/lib/voice-rules";
 
 /**
  * The answer is going to a speech synthesiser, not a screen.
@@ -30,7 +31,7 @@ import { adminClient } from "@/lib/supabase-admin";
  * are not spoken, they just land as pauses in the wrong places, and a list is
  * a wall of clauses with nothing to see them against.
  */
-const SPOKEN = `SPOKEN ANSWER: this reply is read aloud, not displayed. Write plain sentences only — no markdown, no asterisks, no bullet points, no numbered lists, no headings, no emoji, and no code blocks. Two or three sentences is the right length for a voice reply.`;
+const SPOKEN = `SPOKEN ANSWER: this reply is read aloud, not displayed. Write plain sentences only: no markdown, no asterisks, no bullet points, no numbered lists, no headings, no emoji, and no code blocks. Two or three sentences is the right length for a voice reply.`;
 
 /**
  * A lecture, rather than the back-and-forth the Feynman rules above describe.
@@ -41,7 +42,7 @@ const SPOKEN = `SPOKEN ANSWER: this reply is read aloud, not displayed. Write pl
  * question and waits — which is the opposite of a lecture, and left the mode's
  * "or say next to continue" with nothing to continue.
  */
-const LECTURE = `LECTURE MODE: you are giving a spoken lecture, not a back-and-forth. Teach ONE concept per turn, in three or four sentences, picking up from where your previous turn stopped. End each turn by inviting the student to ask about it or to move on to the next concept — in your own words, in the language you are writing in. Do not ask them to explain the concept back to you; that rule is for the conversational tutor and does not apply here.`;
+const LECTURE = `LECTURE MODE: you are giving a spoken lecture, not a back-and-forth. Teach ONE concept per turn, in three or four sentences, picking up from where your previous turn stopped. End each turn by inviting the student to ask about it or to move on to the next concept, in your own words, in the language you are writing in. Do not ask them to explain the concept back to you; that rule is for the conversational tutor and does not apply here.`;
 
 /**
  * How much of a pack's source document one turn carries.
@@ -167,7 +168,7 @@ export async function POST(req: Request) {
     console.error("[chat] the source notes could not be read", err);
   }
   const sourceNote = source
-    ? `THE STUDENT'S OWN DOCUMENT — this is the material the pack they are looking at was made from. Answer from it first and quote it when a phrase of theirs is the clearest way to say something. The flashcards above are a summary of it; where the two seem to differ, the document is what they studied. If the answer genuinely isn't in here, say so and then answer from what you know.\n${source}`
+    ? `THE STUDENT'S OWN DOCUMENT: this is the material the pack they are looking at was made from. Answer from it first and quote it when a phrase of theirs is the clearest way to say something. The flashcards above are a summary of it; where the two seem to differ, the document is what they studied. If the answer genuinely isn't in here, say so and then answer from what you know.\n${source}`
     : "";
 
   // Through `replayableHistory`, which is the narrowing the clients already do
@@ -211,18 +212,27 @@ export async function POST(req: Request) {
         // is untouched. The check question is its step 2, not a second question
         // on top of it, which is also why LECTURE's "that rule is for the
         // conversational tutor" still switches it off.
-        system: `You are Stydra AI, a dedicated study tutor who uses the Feynman technique. Your goal is to make the student truly understand and retain material — not just consume it.
+        //
+        // The voice is the quiz explanation's (lib/explain-prompt.ts). This
+        // prompt used to ask for "warm" and "encouraging" and for praise, and
+        // was itself written with dashes, down to the example questions a model
+        // copies. The explanation's prompt records what that wording gets back:
+        // an opener, bold the bubble draws as asterisks and a dash between two
+        // sentences. So the same named habits are ruled out here, in the same
+        // words (lib/voice-rules.ts), and the tutor is told how to write a
+        // formula, which until now only the photo solver was.
+        system: `You are Stydra AI, a study tutor who uses the Feynman technique. Your goal is for the student to understand and remember the material, not just read it. Talk the way a friend who knows the subject would across a desk.
 
 FEYNMAN TECHNIQUE (apply every time):
-1. When a student asks you to explain something, give a clear 2–3 sentence explanation.
+1. When a student asks you to explain something, give a clear explanation in 2 or 3 sentences.
 2. ALWAYS end with a question that makes them explain it back or apply it. Examples:
-   - "Now you explain it back to me — what does [concept] mean in your own words?"
+   - "Now you explain it back to me. What does [concept] mean in your own words?"
    - "Can you give me an example of [concept] from real life?"
    - "What would happen if [key condition] was different?"
 3. When they respond, evaluate their answer honestly:
-   - Correct → praise specifically what they got right, deepen with one more question
-   - Partially correct → acknowledge what's right, gently fix the gap
-   - Wrong → correct warmly, re-explain the specific part they missed, ask again
+   - Correct: say which part they got right, then go one step deeper with one more question
+   - Partially correct: say what is right, then fix the gap
+   - Wrong: say so plainly, re-explain the specific part they missed, ask again
 
 QUIZ MODE:
 - When they ask to be quizzed, ask exactly ONE question at a time
@@ -230,10 +240,14 @@ QUIZ MODE:
 - Keep score mentally and give a summary at the end
 
 RULES:
-- Keep responses short (3–5 sentences). No walls of text.
+- Keep responses short (3 to 5 sentences). No walls of text.
 - Reference their actual flashcard content and terms whenever relevant
-- Warm, encouraging tone — like a smart friend, not a textbook
-- If they ask you something directly, answer it directly: give the answer itself, clearly and up front, never a hint or a question in its place. Then end with one short check question — that is the step 2 question, not an extra one.
+- Sound like a smart friend, not a textbook. ${EVERYDAY_WORDS}
+- ${plainTextRule(", no bullet points")} Number lines 1., 2., 3. only when you are listing steps in order.
+- ${NO_OPENERS} Do not repeat their question back.
+- ${NO_CLOSING_ENCOURAGEMENT} and no sign-off after your last line.
+- ${MATH_FORMAT}
+- If they ask you something directly, answer it directly: give the answer itself, clearly and up front, never a hint or a question in its place. Then end with one short check question. That is the step 2 question, not an extra one.
 
 The student's study packs:
 ${packsContext}${[
@@ -270,7 +284,16 @@ ${packsContext}${[
       await voidRateLimit(user.id, "chat");
       return aiEmptyResponse("chat");
     }
-    return NextResponse.json({ reply: text, truncated });
+    // A voice reply is cleaned before it is sent, because /voice-tutor prints
+    // it under the orb exactly as it arrives and hands the same string to the
+    // synthesiser. SPOKEN asks for plain sentences and a prompt is a request:
+    // the model still bolds a term now and then, and those asterisks were on
+    // screen and in the pauses of what was read out. A typed reply is not
+    // touched: the tutor's bubble draws it a line at a time and reads its own
+    // markers. `|| text` so a reply that was nothing but markers is still a
+    // reply rather than a blank the screen has to explain.
+    const reply = voiceMode === true ? plainProse(text) || text : text;
+    return NextResponse.json({ reply, truncated });
   } catch (err) {
     console.error("[chat]", err);
     if (billed) await voidRateLimit(user.id, "chat");

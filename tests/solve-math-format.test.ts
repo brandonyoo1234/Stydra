@@ -145,7 +145,8 @@ const EXAMPLES = ["x²", "√2", "½", "≤", "π", "a/b"];
 test("the solve screen still prints the model's reply as text, which is the rule's whole premise", () => {
   // If this fails the app can draw a formula now, and asking for Unicode is
   // asking the model to give up the better notation. Revisit MATH_FORMAT in
-  // app/api/solve/route.ts before touching this test.
+  // lib/voice-rules.ts (the tutor and the deep dive are sent it too) before
+  // touching this test.
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as Record<string, Record<string, string>>;
   const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
   const renderers = deps.filter((d) => /katex|mathjax|mathlive|temml|remark-math|rehype-math/i.test(d));

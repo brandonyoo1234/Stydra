@@ -16,6 +16,7 @@ import {
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { readDeepDive } from "@/lib/deepdive-answer";
 import { deepDiveFallbackTitle } from "@/lib/deepdive-title";
+import { EVERYDAY_WORDS, MATH_FORMAT, plainTextRule } from "@/lib/voice-rules";
 
 export async function POST(req: Request) {
   const { user, errorResponse } = await requireAuth(req);
@@ -75,22 +76,31 @@ export async function POST(req: Request) {
         messages: [
           {
             role: "user",
-            content: `You are a brilliant teacher — think Richard Feynman crossed with the best YouTube explainer. You make hard ideas feel obvious.
-
-Write a deep-dive article about "${title}" covering these topics: ${topics}.
+            // No persona and no opening trick. This used to start "You are a
+            // brilliant teacher", ask for an opening "hook" and a "punchy"
+            // takeaway, and was written with dashes itself: the request a
+            // model answers with a rhetorical question, a bolded **Key
+            // takeaway:** and a dash in every other sentence. The voice asked
+            // for is the quiz explanation's, in the same words
+            // (lib/voice-rules.ts), at the length of an article.
+            content: `Write a deep-dive article about "${title}" covering these topics: ${topics}. Explain it the way you would to a friend who missed the lecture.
 
 The article must:
-- Open with a hook that creates curiosity or reframes the topic in a surprising way
-- Build understanding step by step — explain the WHY and HOW, the underlying mechanism, not just definitions
+- Start with the idea itself in the first sentence, with no warm-up
+- Build understanding step by step: explain the WHY and HOW, the underlying mechanism, not just definitions
 - Use at least one concrete example, analogy, or worked scenario that makes an abstract idea click
 - Call out the one or two things students most commonly get wrong about this topic
-- Be written in plain, vivid, engaging language a student actually wants to read
-- Run about 500-750 words, split into clear paragraphs separated by blank lines
-- End with a punchy "key takeaway" the student will remember
+- Run about 500 to 750 words, in paragraphs separated by blank lines
+- End with the one thing to remember, said in a sentence or two
+
+How "content" should read:
+- ${plainTextRule(", no lists")} Paragraphs only.
+- ${EVERYDAY_WORDS}
+- ${MATH_FORMAT}
 
 Return ONLY the article in this exact JSON format, nothing else:
 {
-  "title": "An engaging title for the article",
+  "title": "A short title that says what the article explains",
   "content": "The full article text with paragraphs separated by \\n\\n"
 }${langNote ? `\n\n${langNote}` : ""}`,
           },
