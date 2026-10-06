@@ -91,11 +91,46 @@ test("a dash that is a minus, a range or a bond is not an aside", () => {
     "The acid--base pair is conjugate.",
     "전쟁은 1914 – 1918년에 있었어요.",
     "전쟁은 1914–1918년에 있었어요.",
-    // A digit on either side is enough, so an aside after a number keeps its
-    // dash. That is the price, and it is a dash on screen, not a wrong fact.
-    "The answer is 12 — you added instead.",
+    // After a number, one letter is a variable and a symbol is a bond.
+    "Take 5 — x of them.",
+    "T2 — T1 is the gap.",
+    "CH3 — OH is methanol.",
   ]) {
     assert.equal(plainProse(kept), kept);
+  }
+});
+
+test("an aside that opens after a number closes the same way it opened", () => {
+  // Each dash was judged on its own neighbours, so the opening one (a digit
+  // before it) stayed and the closing one became a comma: "CO2 — carbon
+  // dioxide, is a gas." One of each is neither punctuation.
+  for (const [said, shown] of [
+    ["CO2 — carbon dioxide — is a gas.", "CO2, carbon dioxide, is a gas."],
+    ["CO2—carbon dioxide—is a gas.", "CO2, carbon dioxide, is a gas."],
+    ["In 1914 — the year the war began — Europe changed.", "In 1914, the year the war began, Europe changed."],
+    ["Vitamin B12 — cobalamin — is needed.", "Vitamin B12, cobalamin, is needed."],
+    ["World War 2 — the deadliest war — ended in 1945.", "World War 2, the deadliest war, ended in 1945."],
+    ["In 1914 — \"the great war\" — Europe changed.", "In 1914, \"the great war\", Europe changed."],
+    ["About 50% — half — is lost.", "About 50%, half, is lost."],
+    ["Ca²⁺ — the calcium ion — binds here.", "Ca²⁺, the calcium ion, binds here."],
+    ["CO₂ — carbon dioxide — is a gas.", "CO₂, carbon dioxide, is a gas."],
+    ["1914 — 전쟁이 시작된 해 — 유럽이 바뀌었어요.", "1914, 전쟁이 시작된 해, 유럽이 바뀌었어요."],
+    ["The answer is 12 — you added instead.", "The answer is 12, you added instead."],
+    // A range or a minus beside an aside: the fact keeps its dash, the aside
+    // gets its commas. Mixed, and right.
+    ["The war ran 1914—1918 — four years — and ended.", "The war ran 1914—1918, four years, and ended."],
+    ["It fell to — 40 °C — colder than Mars.", "It fell to — 40 °C, colder than Mars."],
+  ]) {
+    assert.equal(plainProse(said), shown);
+  }
+  // A run of unspaced dashes that holds a bond is kept whole.
+  for (const kept of ["DNA—RNA—protein is the central dogma.", "CH3—CH2—OH is ethanol.", "The O—H—O bridge is a hydrogen bond."]) {
+    assert.equal(plainProse(kept), kept);
+  }
+  // No sentence leaves with a dash and a comma standing in for one pair.
+  for (const said of ["CO2 — carbon dioxide — is a gas.", "DNA—RNA—protein is the central dogma."]) {
+    const shown = plainProse(said);
+    assert.ok(!(shown.includes("—") && shown.includes(",")), shown);
   }
 });
 

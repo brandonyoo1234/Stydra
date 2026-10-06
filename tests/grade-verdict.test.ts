@@ -242,13 +242,14 @@ test("feedback reaches the recall screen without the model's markdown", () => {
 
 test("feedback keeps the minus in a formula and the dash in a range", () => {
   // The dash rule took these for asides: the student was told ΔG = ΔH, TΔS,
-  // and that the war ran 1914, 1918.
+  // and that the war ran 1914, 1918. The aside after the range ("you wrote
+  // 1915") is a word after a number, so that one dash is a comma.
   const science =
     "Close **but** the relation is ΔG = ΔH – TΔS. The war ran 1914 – 1918 — you wrote 1915, and it fell to — 40 °C.";
   assert.deepEqual(readGrade(answer(graded("partial", science))), {
     verdict: "partial",
     feedback:
-      "Close but the relation is ΔG = ΔH – TΔS. The war ran 1914 – 1918 — you wrote 1915, and it fell to — 40 °C.",
+      "Close but the relation is ΔG = ΔH – TΔS. The war ran 1914 – 1918, you wrote 1915, and it fell to — 40 °C.",
   });
   // The aside in the same reply still loses its dash.
   const mixed = "ΔG = ΔH – TΔS. The entropy term — scaled by T — decides it.";

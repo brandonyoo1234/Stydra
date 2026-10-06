@@ -227,21 +227,41 @@ const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*
  * `--` with a space on both sides) is prose only when all of this holds:
  *
  *   - the character before it is a letter or closes a bracket or quote, and
- *     the one after is a letter or opens a bracket or quote. A digit on either
- *     side makes it a range, a minus or a bond (`7.35 – 7.45`, `— 40`,
- *     `CH3—CH2`), and that costs a real aside after a number its comma
- *     (`12 — you added` keeps the dash), which is the cheap way to be wrong;
+ *     the one after is a letter or opens a bracket or quote. A digit after it
+ *     makes it a range or a minus (`7.35 – 7.45`, `— 40`), always;
+ *   - or the character before it ends a quantity (a digit, a percent or
+ *     degree sign, the charge on an ion) and what follows is a word of two or
+ *     more letters with no digit in it: `CO2 — carbon dioxide — is a gas`,
+ *     `In 1914 — the year the war began — Europe changed`. Without this the
+ *     opening dash of such a pair stayed while the closing one, which has a
+ *     letter either side, became a comma. A single letter after a number is
+ *     still a variable (`5 — x`), and `CH3 — OH` is still a bond, because
+ *     both sides read as chemical symbols;
  *   - its clause, the text of the line between sentence punctuation, holds no
  *     operator sign, so the minus in `ΔH – TΔS` survives beside its `=`;
- *   - it is not an unspaced em dash between two chemical symbols (`C—H`,
- *     `O—H`): each side a run of capital-led one or two letter symbols.
+ *   - it is not an unspaced em dash in a run that holds a bond (`C—H`,
+ *     `CH3—CH2—OH`): a run is the dashes of one unbroken word, and a bond is
+ *     a dash with a string of capital-led one or two letter symbols on each
+ *     side. The run is judged whole, so `DNA—RNA—protein` keeps both dashes
+ *     and is not left with one of each.
  *
- * An unspaced en dash and a lone hyphen are never touched, as before.
+ * An unspaced en dash and a lone hyphen are never touched, as before. What
+ * this still gets wrong, knowingly: `a 10—fold increase` gets a comma (the
+ * model writes that with a hyphen), and a spaced minus between two words with
+ * no operator sign anywhere in the clause is read as an aside.
  */
 const DASH = /(?<=(\S))(\s*)(—+|–|--)(\s*)(?=(\S))/gu;
 /** `\u0022` and `\u0027` are the straight quotes, which open and close alike. */
 const BEFORE_A_PROSE_DASH = /[\p{L}\p{M}\p{Pe}\p{Pf}\u0022\u0027]/u;
 const AFTER_A_PROSE_DASH = /[\p{L}\p{M}\p{Ps}\p{Pi}\u0022\u0027¿¡]/u;
+/**
+ * What a quantity ends on: a digit (subscripts and superscripts are numbers
+ * too), percent, per mille, degree, prime and double prime, and the raised or
+ * lowered plus and minus of a charge.
+ */
+const ENDS_A_QUANTITY = /[\p{N}%\u2030\u00B0\u2032\u2033\u207A\u207B\u208A\u208B]/u;
+/** The word a dash is followed by, past any bracket or quote that opens on it. */
+const WORD_AFTER = /^[\p{Ps}\p{Pi}\u0022\u0027¿¡]*([\p{L}\p{M}\p{N}]+)/u;
 /**
  * A sign that makes its clause a line of working. Written as escapes because
  * the emoji scan (tests/decorative-emoji.test.ts) reads this file as markup:
@@ -269,23 +289,37 @@ function clauseAround(line: string, at: number): string {
   return line.slice(from, to);
 }
 
+/** Whether the unspaced em dash at `at` sits in a run of them that holds a bond. */
+function inABondRun(line: string, at: number): boolean {
+  let from = at;
+  while (from > 0 && !/\s/.test(line[from - 1])) from--;
+  let to = at;
+  while (to < line.length && !/\s/.test(line[to])) to++;
+  const parts = line.slice(from, to).split("—");
+  return parts.some((part, i) => i > 0 && SYMBOLS_BEFORE.test(parts[i - 1]) && SYMBOLS_AFTER.test(part));
+}
+
+/** A number, then a word: `CO2 — carbon dioxide`, and not `5 — x` or `CH3 — OH`. */
+function asideAfterAQuantity(before: string, after: string): boolean {
+  const word = WORD_AFTER.exec(after)?.[1] ?? "";
+  if ([...word].length < 2 || /\p{N}/u.test(word)) return false;
+  return !(SYMBOLS_BEFORE.test(before) && SYMBOLS_AFTER.test(after));
+}
+
 function proseDashes(line: string): string {
   return line.replace(
     DASH,
     (whole: string, left: string, gapBefore: string, dash: string, gapAfter: string, right: string, at: number) => {
       const em = dash.startsWith("—");
       if (!em && !(gapBefore && gapAfter)) return whole;
-      if (!BEFORE_A_PROSE_DASH.test(left) || !AFTER_A_PROSE_DASH.test(right)) return whole;
-      if (OPERATOR.test(clauseAround(line, at))) return whole;
-      if (
-        dash === "—" &&
-        !gapBefore &&
-        !gapAfter &&
-        SYMBOLS_BEFORE.test(line.slice(0, at)) &&
-        SYMBOLS_AFTER.test(line.slice(at + whole.length))
-      ) {
+      const before = line.slice(0, at);
+      const after = line.slice(at + whole.length);
+      if (!AFTER_A_PROSE_DASH.test(right)) return whole;
+      if (!BEFORE_A_PROSE_DASH.test(left) && !(ENDS_A_QUANTITY.test(left) && asideAfterAQuantity(before, after))) {
         return whole;
       }
+      if (OPERATOR.test(clauseAround(line, at))) return whole;
+      if (dash === "—" && !gapBefore && !gapAfter && inABondRun(line, at)) return whole;
       return ", ";
     },
   );
