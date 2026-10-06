@@ -42,6 +42,7 @@ import { readExamDates } from "../lib/exam-dates";
 import { fetchAllRows } from "../lib/paged";
 import { buildReviewQueue, studyableCards, unseenBeyond, withRatedHere } from "../lib/review-queue";
 import { localDateKey } from "../lib/dates";
+import { dropRating, pending, queueRating, readOutbox, withQueuedRatings } from "../lib/rating-outbox";
 
 const HOST = "https://review-load.supabase.co";
 const AUTH_KEY = "sb-reviewload-auth-token";
@@ -80,9 +81,12 @@ function bearer(input: RequestInfo | URL, init?: RequestInit): string {
  * access token in it. `server` is what GET /auth/v1/user answers: "token", the
  * user the bearer token names; or a session it no longer honours; or a token
  * it cannot verify. With `hold`, that answer waits for `release()`. `rest` is
- * what the database does: answer, or drop every read.
+ * what the database does: answer, or drop every read. `deck` is a pack of
+ * that many cards with no rating on any of them, in place of the two-card
+ * pack with one card due.
  */
 function world({
+  deck = 0,
   stored = ADA as typeof ADA | null,
   token = TOKEN.ada,
   server = "token" as "token" | "revoked" | "outage",
@@ -132,13 +136,16 @@ function world({
     if (table === "packs") {
       return json(200, [{
         id: packId, title: `${whose}'s pack`, created_at: "2026-01-01T00:00:00Z",
-        flashcards: [
-          { question: `${whose} q1`, answer: `${whose} a1` },
-          { question: `${whose} q2`, answer: `${whose} a2` },
-        ],
+        flashcards: deck > 0
+          ? Array.from({ length: deck }, (_, i) => ({ question: `${whose} q${i + 1}`, answer: `${whose} a${i + 1}` }))
+          : [
+            { question: `${whose} q1`, answer: `${whose} a1` },
+            { question: `${whose} q2`, answer: `${whose} a2` },
+          ],
       }], { "Content-Range": "0-0/*" });
     }
     if (table === "card_progress") {
+      if (deck > 0) return json(200, [], { "Content-Range": "*/0" });
       return json(200, [{ id: 1, pack_id: packId, card_index: 0, review_count: 3, next_review: "2020-01-01" }],
         { "Content-Range": "0-0/*" });
     }
@@ -212,6 +219,10 @@ const NAMES = [
   // The count of new cards the queue held back, and the cards an earlier
   // session on this screen already dealt (none: every run here is a first load).
   "unseenBeyond", "withRatedHere", "ratedHere",
+  // The ratings a review done offline has not sent yet, laid over the rows
+  // before the deal (lib/rating-outbox.ts). The real box: with no window it
+  // lives in the module's own memory, which is where the tests below put it.
+  "readOutbox", "withQueuedRatings",
   ...SETTERS,
 ];
 
@@ -226,7 +237,7 @@ const makeLoad = (() => {
   return exported.make as (...v: unknown[]) => () => Promise<void>;
 })();
 
-type Queued = { packId: number; packTitle: string; question: string };
+type Queued = { packId: number; packTitle: string; question: string; cardIndex: number; isNew: boolean };
 
 /**
  * One run of /review's load over `client`, recording every setter it calls.
@@ -241,6 +252,7 @@ async function review(client: unknown, clock: () => number = Date.now) {
     speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readExamDates, studyableCards,
     buildReviewQueue, localDateKey,
     unseenBeyond, withRatedHere, ratedHere: { current: [] },
+    readOutbox, withQueuedRatings,
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };
@@ -552,5 +564,121 @@ test("the page starts its reads through speculate on the stored id, ahead of the
     const first = body.indexOf(`${setter}(`, started);
     assert.ok(first > asked, `${setter} is called before the session check has answered`);
     if (setter !== "setUserId") assert.ok(first > used, `${setter} is called before the confirmed id's reads are in hand`);
+  }
+});
+
+/* ------------------------------------------------- the deal and the outbox */
+
+/** Queue a rating that is not due again for years, as a review done offline leaves it. */
+const rateOffline = (userId: string, packId: number, cardIndex: number) =>
+  queueRating({ userId, packId, cardIndex, ease: "medium", reviewCount: 1, nextReview: "2099-01-01" }, 1000 + cardIndex);
+const emptyBox = (userId: string, packId: number, upTo: number) => {
+  for (let i = 0; i < upTo; i++) dropRating(userId, packId, i);
+  assert.deepEqual(pending(userId), { ratings: 0, days: 0 }, "a box left behind would leak into the next test");
+};
+const indices = (cards: Queued[]) => cards.map((c) => c.cardIndex).sort((a, b) => a - b);
+const LAST_TEN = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29];
+
+test("twenty new cards rated offline are not dealt, and the ten behind them are", async () => {
+  // A session introduces twenty new cards at most. The student rated a whole
+  // session of them in a tunnel: nothing reached the table, so the table still
+  // has no row for any card of this thirty-card pack. Dealt from the table
+  // alone, the twenty came out again, the page's filter took all twenty away,
+  // and "all caught up" stood over ten cards nobody had been shown.
+  for (let i = 0; i < 20; i++) rateOffline(ADA.id, 1, i);
+  try {
+    const w = world({ deck: 30 });
+    const r = await review(w.client);
+    assert.deepEqual(indices(r.queue()), LAST_TEN,
+      "the deal spent its twenty new cards on the ones the outbox has already answered");
+    assert.ok(r.queue().every((c) => c.isNew));
+    assert.equal(r.last("setMoreNew"), 0, "the summary would offer cards that are rated or already in this session");
+    assert.equal(r.last("setLoadFailed"), false);
+    assert.equal(w.sent.filter((x) => x.method !== "GET" && x.method !== "HEAD").length, 0, "the load wrote something");
+  } finally {
+    emptyBox(ADA.id, 1, 20);
+  }
+});
+
+test("with nothing in the box the same pack deals its first twenty and holds ten back, on the same requests", async () => {
+  const empty = world({ deck: 30 });
+  const r = await review(empty.client);
+  assert.equal(r.queue().length, 20);
+  assert.equal(r.last("setMoreNew"), 10);
+
+  for (let i = 0; i < 20; i++) rateOffline(ADA.id, 1, i);
+  try {
+    const seeded = world({ deck: 30 });
+    await review(seeded.client);
+    const shape = (w: { sent: Sent[] }) => w.sent.map((x) => `${x.method} ${x.path}`).sort();
+    assert.deepEqual(shape(seeded), shape(empty), "reading the box cost a request");
+  } finally {
+    emptyBox(ADA.id, 1, 20);
+  }
+});
+
+test("a rating a flush sent after the rows were asked for still counts at the deal", async () => {
+  // The dashboard's flush can still be running when its link to /review is
+  // pressed: it writes a rating and empties the entry after this screen asked
+  // for its rows, and the rows it deals from are the ones from before the
+  // write. The box as it stood when the reads left is what covers that card.
+  // (What is held here is the auth server's answer, so the box is emptied
+  // between the reads being started and the deal; that the first read of the
+  // box sits before the requests and not after them is pinned on the source in
+  // tests/outbox-arrival.test.ts.)
+  for (let i = 0; i < 20; i++) rateOffline(ADA.id, 1, i);
+  try {
+    const w = world({ deck: 30, hold: true });
+    const run = review(w.client);
+    await settle(w);
+    assert.ok(w.reads(ADA.id).some((x) => x.table === "card_progress"), "this case needs the rows already asked for");
+    emptyBox(ADA.id, 1, 20);
+    w.release();
+    const r = await run;
+    assert.deepEqual(indices(r.queue()), LAST_TEN,
+      "a card whose rating landed after the read was started was dealt again from the older row");
+  } finally {
+    emptyBox(ADA.id, 1, 20);
+  }
+});
+
+test("a rating queued after the rows were asked for counts too", async () => {
+  // The other half of reading the box twice: an entry that was not there when
+  // the reads left and is there when the deal is made.
+  const w = world({ deck: 30, hold: true });
+  try {
+    const run = review(w.client);
+    await settle(w);
+    for (let i = 0; i < 20; i++) rateOffline(ADA.id, 1, i);
+    w.release();
+    const r = await run;
+    assert.deepEqual(indices(r.queue()), LAST_TEN);
+  } finally {
+    emptyBox(ADA.id, 1, 20);
+  }
+});
+
+test("another account's box on the same browser changes nothing about this deal", async () => {
+  // Pack 1 is Ada's; these are entries under Mallory's key that happen to
+  // name it, which is what a shared computer could hold.
+  for (let i = 0; i < 20; i++) rateOffline(MALLORY.id, 1, i);
+  try {
+    const w = world({ deck: 30 });
+    const r = await review(w.client);
+    assert.deepEqual(indices(r.queue()), Array.from({ length: 20 }, (_, i) => i));
+    assert.equal(r.last("setMoreNew"), 10);
+  } finally {
+    emptyBox(MALLORY.id, 1, 20);
+  }
+});
+
+test("a due card rated offline is not dealt, and the never-seen card beside it still is", async () => {
+  // The two-card pack: card 0 has a row that says due, card 1 has none.
+  rateOffline(ADA.id, 1, 0);
+  try {
+    const r = await review(world().client);
+    assert.deepEqual(r.queue().map((c) => c.question), ["ada q2"]);
+  } finally {
+    emptyBox(ADA.id, 1, 1);
   }
 });

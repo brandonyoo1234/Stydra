@@ -20,7 +20,7 @@ import { readStudyPacks } from "@/lib/study-packs";
 import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
 import { useNewDay } from "@/lib/use-new-day";
-import { readOutbox, withoutQueuedRated } from "@/lib/rating-outbox";
+import { readOutbox, withQueuedRatings, withoutQueuedRated } from "@/lib/rating-outbox";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -56,8 +56,12 @@ export default function ReviewPage() {
   // rated in a tunnel is rated, though its row still says due, and nothing on
   // this screen sends the box before the session mounts: dealt from the table
   // alone, the student back online was handed the same cards again and the
-  // second rating replaced the first. Taken out here, after the deal, with no
-  // request and no waiting on the flush.
+  // second rating replaced the first.
+  //
+  // The deal itself reads the box now (`load`, below), so this takes out
+  // nothing on an ordinary arrival. It stays for the one card the deal cannot
+  // know about: a rating that went into the box between the deal and this
+  // render. No request, and no waiting on the flush.
   //
   // Worked out once per deal, and that matters: the session's own flush
   // empties the box a moment after it mounts, and a queue filtered again then
@@ -127,6 +131,13 @@ export default function ReviewPage() {
       // and nothing else, so it can be started before the id is confirmed and
       // thrown away if the confirmation names somebody else.
       const readAll = async (uid: string) => {
+        // What a review done offline is still waiting to send, as it stood
+        // before the rows were asked for. Read here and again when the rows
+        // are back, because a flush another screen started (the dashboard's,
+        // a moment before the link to here was pressed) can write a rating and
+        // empty its entry in between, while the read still carries the row
+        // from before the write. No request: the box is localStorage.
+        const waiting = readOutbox(uid);
         const [packsRes, progressRes, exams] = await Promise.all([
           // Owned packs and joined ones, newest first — see lib/study-packs.ts.
           // The progress read below is the whole account's, so a `packs` read
@@ -155,7 +166,7 @@ export default function ReviewPage() {
           // dropped connection here from taking the whole `Promise.all` down.
           readExamDates(supabase, uid),
         ]);
-        return { packsRes, progressRes, exams };
+        return { packsRes, progressRes, exams, waiting };
       };
       // Started now, beside the session check below, not after it. This is the
       // screen a reminder opens, cold, on a phone: the three reads used to wait
@@ -198,7 +209,7 @@ export default function ReviewPage() {
       // The reads started above when the stored session named this same
       // student; started here, as they always were, when it named nobody or
       // somebody else.
-      const { packsRes, progressRes, exams } = await reads(userData.user.id);
+      const { packsRes, progressRes, exams, waiting } = await reads(userData.user.id);
       if (!alive) return;
 
       setExamDates(exams);
@@ -214,16 +225,27 @@ export default function ReviewPage() {
       setStudyPack(packsRes.rows.find((p) => studyableCards(p).length > 0) ?? null);
 
       const progress = withRatedHere(progressRes.rows, ratedHere.current);
+      // Then as the outbox will leave them (lib/rating-outbox.ts), before the
+      // deal and not only after it. A session introduces twenty new cards at
+      // most, so a student who rated a full session of new cards in a tunnel
+      // and came back by the reminder was dealt those same twenty from a table
+      // that had no row for any of them; the filter above took all twenty out
+      // again, and the screen said "all caught up" over the ten cards of the
+      // pack nobody had been shown. Dealt from rows that already carry the
+      // queued ratings, the twenty are neither due nor new, and the cap is
+      // spent on the cards behind them. The count of cards held back is taken
+      // from the same rows, so it does not offer the twenty either.
+      const known = withQueuedRatings(progress, waiting, readOutbox(userData.user.id));
       const dealt = buildReviewQueue(
         packsRes.rows,
-        progress,
+        known,
         localDateKey(),
         { progressComplete: progressRes.complete },
       );
       setQueue(dealt);
       setMoreNew(unseenBeyond(
         packsRes.rows,
-        progress,
+        known,
         dealt,
         { progressComplete: progressRes.complete },
       ));

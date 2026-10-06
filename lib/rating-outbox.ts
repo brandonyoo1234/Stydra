@@ -16,8 +16,8 @@ import { scopedKey } from "@/lib/user-scope";
  *
  * So those two write here when they give up, per account, in localStorage so
  * it outlives the tab: `saveCardRating` on a failure that is the connection
- * rather than an answer (`worthRetrying`), `logStudySession` on a day it
- * couldn't put on record. `flushOutbox` (lib/outbox-flush.ts) sends it all
+ * rather than an answer (`worthKeeping`, which counts a request that ran out
+ * its deadline), `logStudySession` on a day it couldn't put on record. `flushOutbox` (lib/outbox-flush.ts) sends it all
  * again when the browser says it is back online, when a study screen or the
  * dashboard mounts, and when the review is left by its own way out. A refusal
  * — RLS 42501, an expired token PGRST301, a constraint 23xxx — is a verdict,
@@ -229,9 +229,12 @@ function newest(boxes: readonly Pick<Outbox, "ratings">[]): Map<string, QueuedRa
  * replaced the one the student had already given; /weak-spots listed a card
  * already rated Easy. The rating was given, whatever the table says yet, so
  * a screen that lists from these rows passes them through here first, with no
- * request and no waiting on the flush (/weak-spots and the dashboard do;
- * /review, whose deal is closed to the box, uses `withoutQueuedRated` below
- * on what it dealt).
+ * request and no waiting on the flush. /weak-spots, the dashboard and
+ * /review's deal all do; /review also runs `withoutQueuedRated` below over
+ * what it dealt. The deal has to read the box itself, not only be filtered
+ * afterwards: it introduces a capped number of new cards, and when every one
+ * of them is a card the box has answered, a filter leaves nothing and the
+ * unseen cards behind them are never reached.
  *
  * A queued entry's count, date and ease replace those of its card's row, on
  * every row the card has, and a card with no row gets one. Rows of other
@@ -266,10 +269,11 @@ export function withQueuedRatings<Row extends RatedRow>(
 /**
  * A dealt queue without the cards a queued rating has already answered.
  *
- * The same fact as `withQueuedRatings`, for a screen whose queue is built
- * somewhere the box cannot be brought into: the cards are dealt from the
- * table, and the ones whose newest queued rating is not due come out before
- * the student is shown them. `due` is the deal's own test of a review date
+ * The same fact as `withQueuedRatings`, applied to cards already dealt: the
+ * ones whose newest queued rating is not due come out before the student is
+ * shown them. On its own it is not enough for a capped deal (see above), so
+ * /review uses it as the second check after a deal that read the box, for a
+ * rating queued between the two. `due` is the deal's own test of a review date
  * against `today` (`isDue`, handed over rather than called by the screen, so
  * that comparison keeps its one caller and the box still imports nothing that
  * deals). An entry that is due stays in

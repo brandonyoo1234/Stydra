@@ -17,11 +17,16 @@
  * streak the loader set (`streakWithQueuedDays`).
  * None of the three asks for anything it did not ask for before.
  *
- * /review filters after the deal rather than before it because its load is
- * lifted whole by tests/review-load.test.ts with a fixed list of names, and
- * the line that hands the rows to `withRatedHere` is pinned by two more. The
- * dashboard reads nothing again because every read on it is inventoried
- * (tests/paged.test.ts, tests/unbounded-reads.test.ts, tests/streak.test.ts).
+ * /review at first filtered only after the deal. That was not enough for a
+ * deal with a cap on it: a session introduces twenty new cards at most, and a
+ * student who rated a whole session of new cards in the tunnel was dealt the
+ * same twenty from a table with no row for them, had all twenty filtered out,
+ * and read "all caught up" over the unseen cards behind them. So the deal now
+ * reads the box too (`known`, below; run for real, both boxes, through the
+ * page's own load in tests/review-load.test.ts), and the filter stays as the
+ * second check. The dashboard reads nothing again because every read on it is
+ * inventoried (tests/paged.test.ts, tests/unbounded-reads.test.ts,
+ * tests/streak.test.ts).
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,7 +38,7 @@ import {
   withoutQueuedRated,
   type Outbox, type QueuedRating,
 } from "../lib/rating-outbox";
-import { buildReviewQueue, isDue, ratedCardsByPack, type QueueProgress } from "../lib/review-queue";
+import { buildReviewQueue, isDue, ratedCardsByPack, unseenBeyond, NEW_CARDS_PER_SESSION, type QueueProgress } from "../lib/review-queue";
 import { streakFromDays } from "../lib/dates";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -250,6 +255,58 @@ test("/review hands the session the dealt queue without the cards the outbox has
     REVIEW.indexOf("const sessionCards = useMemo(") < REVIEW.indexOf("if (loading) {"),
     "a hook, so above the spinner's return",
   );
+});
+
+test("a filter after a capped deal leaves nothing; a deal that read the box reaches the cards behind", () => {
+  // Thirty cards nobody has a row for, the first session's worth rated in the
+  // tunnel. This is why /review cannot only filter what it dealt.
+  const deep = { ...PACK, flashcards: Array.from({ length: 30 }, (_, i) => ({ question: `q${i}`, answer: `a${i}` })) };
+  const queued = box(...Array.from({ length: NEW_CARDS_PER_SESSION }, (_, i) =>
+    entry({ cardIndex: i, reviewCount: 1, nextReview: "2026-10-08", ratedAt: 1000 + i })));
+
+  const fromTable = buildReviewQueue([deep], [], TODAY);
+  assert.equal(fromTable.length, NEW_CARDS_PER_SESSION);
+  assert.deepEqual(withoutQueuedRated(fromTable, isDue, TODAY, queued), [],
+    "the case this test is about: the cap was spent on exactly the cards the box has answered");
+  assert.equal(unseenBeyond([deep], [], fromTable), 10, "and ten cards were waiting behind them");
+
+  const known = withQueuedRatings([], queued);
+  const dealt = buildReviewQueue([deep], known, TODAY);
+  assert.deepEqual(dealt.map((c) => c.cardIndex).sort((a, b) => a - b), [20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+  assert.equal(withoutQueuedRated(dealt, isDue, TODAY, queued), dealt, "the second check has nothing left to take out");
+  assert.equal(unseenBeyond([deep], known, dealt), 0, "the summary does not offer the twenty as more new cards");
+});
+
+test("/review deals from rows that have been through the outbox, both boxes, and counts what it held back from the same rows", () => {
+  const load = REVIEW.slice(REVIEW.indexOf("async function load()"), REVIEW.indexOf("load().catch("));
+  assert.ok(load.length > 500, "could not find /review's load");
+  // The box as it stood when the reads left, read where they are started...
+  assert.match(load, /const readAll = async \(uid: string\) => \{\s*const waiting = readOutbox\(uid\);\s*const \[packsRes, progressRes, exams\] = await Promise\.all\(/);
+  assert.match(load, /return \{ packsRes, progressRes, exams, waiting \};/);
+  assert.match(load, /const \{ packsRes, progressRes, exams, waiting \} = await reads\(userData\.user\.id\);/);
+  // ...and the box as it stands when they are back, both laid over the rows.
+  assert.match(load, /const known = withQueuedRatings\(progress, waiting, readOutbox\(userData\.user\.id\)\);/);
+  const merged = load.indexOf("const known = withQueuedRatings(");
+  assert.ok(merged > load.indexOf("const progress = withRatedHere("), "the box is laid over the rows this screen stood in for, not under them");
+  assert.ok(merged < load.indexOf("buildReviewQueue("), "the deal is built before the box is read");
+  assert.match(load, /buildReviewQueue\(\s*packsRes\.rows,\s*known,/);
+  assert.match(load, /unseenBeyond\(\s*packsRes\.rows,\s*known,\s*dealt,/);
+  assert.ok(!/(buildReviewQueue|unseenBeyond)\(\s*packsRes\.rows,\s*progress,/.test(load), "something still reads the rows without the box");
+});
+
+test("the box is sent from the empty state by the session's own flush, so the page mounts none of its own", () => {
+  // Measured on main before this change: /review with twenty queued ratings
+  // and the false "all caught up" on screen wrote all twenty and the day, and
+  // a reload dealt the ten. The session's hooks run above its early return
+  // for an empty queue; a second mount on the page would send nothing more.
+  const SESSION = withoutComments(src("components/ReviewSession.tsx"));
+  const hook = SESSION.indexOf("useOutboxFlush(\n    supabase,\n    userId,");
+  const emptyReturn = SESSION.indexOf("if (total === 0 && !finished) return <>{empty}</>;");
+  assert.ok(hook > 0, "the session no longer sends the outbox");
+  assert.ok(emptyReturn > 0, "the session no longer draws the empty state it is given");
+  assert.ok(hook < emptyReturn, "the flush is mounted below the empty state's return, so an empty queue never sends the box");
+  assert.match(REVIEW, /<ReviewSession\s+userId=\{userId\}/);
+  assert.ok(!REVIEW.includes("useOutboxFlush"), "a second flush mount on the page; see the note above before adding one");
 });
 
 test("/weak-spots lists from rows that have been through the outbox, both boxes", () => {

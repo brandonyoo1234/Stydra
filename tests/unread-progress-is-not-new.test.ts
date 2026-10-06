@@ -80,8 +80,12 @@ test("the review screen gives the builder the progress read's own completeness",
   // absent row means "new" is still the read's own completeness, for the queue
   // and for the count of cards it held back.
   assert.match(call, /const progress = withRatedHere\(progressRes\.rows, ratedHere\.current\);/);
-  assert.match(call, /buildReviewQueue\(\s*packsRes\.rows,\s*progress,[\s\S]{0,200}?progressComplete: progressRes\.complete/);
-  assert.match(call, /unseenBeyond\(\s*packsRes\.rows,\s*progress,[\s\S]{0,200}?progressComplete: progressRes\.complete/);
+  // ...and then the ratings still in the outbox laid over them (`known`,
+  // tests/outbox-arrival.test.ts), which adds rows and never removes one, so
+  // it cannot turn an unread card into a new one either.
+  assert.match(call, /const known = withQueuedRatings\(progress, /);
+  assert.match(call, /buildReviewQueue\(\s*packsRes\.rows,\s*known,[\s\S]{0,200}?progressComplete: progressRes\.complete/);
+  assert.match(call, /unseenBeyond\(\s*packsRes\.rows,\s*known,[\s\S]{0,200}?progressComplete: progressRes\.complete/);
   assert.doesNotMatch(call, /progressComplete: loadFailed/,
     "newness is decided by the progress read, not by unrelated pack failures");
 });

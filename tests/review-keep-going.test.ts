@@ -277,11 +277,11 @@ test("Keep going waits for the ratings in flight before the queue is rebuilt", (
 test("/review counts the cards its queue left out and rebuilds on Keep going", () => {
   assert.match(
     PAGE,
-    /setMoreNew\(unseenBeyond\(\s*packsRes\.rows,\s*progress,\s*dealt,\s*\{ progressComplete: progressRes\.complete \},?\s*\)\);/,
+    /setMoreNew\(unseenBeyond\(\s*packsRes\.rows,\s*known,\s*dealt,\s*\{ progressComplete: progressRes\.complete \},?\s*\)\);/,
     "the count is not taken from the queue that was dealt",
   );
   assert.match(PAGE, /const progress = withRatedHere\(progressRes\.rows, ratedHere\.current\);/);
-  assert.match(PAGE, /const dealt = buildReviewQueue\(\s*packsRes\.rows,\s*progress,/);
+  assert.match(PAGE, /const dealt = buildReviewQueue\(\s*packsRes\.rows,\s*known,/);
   assert.match(PAGE, /setQueue\(dealt\);/);
   assert.match(PAGE, /more=\{loadFailed \? undefined : \{ count: moreNew, onMore: keepGoing \}\}/);
 
