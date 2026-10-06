@@ -32,6 +32,7 @@ const CSS = withoutCssComments(src("app/globals.css"));
 // button is 36.8px inside its border and not 40.
 const TEXT_SM = { size: 14, line: 20 };
 const PY_2_5 = 10;
+const MIN_H_11 = 44;
 const H_8 = 32;
 
 /** The literal className on the tag that opens at `at`. */
@@ -61,13 +62,15 @@ const RATINGS = ["hard", "medium", "easy"] as const;
 test("Hard, Medium and Easy answer 44px up and down and none of them reaches its neighbour", () => {
   const buttons = RATINGS.map((r) => button(PACK, `onClick={() => handleRate("${r}")}`));
   for (const { open, cls } of buttons) {
-    // The box: 10px of padding each side of a 20px line, inside a 1px border.
-    // A btn-* class or a leading-* would change the line; a stated height
-    // would change the box.
-    for (const c of ["py-2.5", "text-sm"]) assert.ok(has(cls, c), `a rating button lost ${c}: ${cls}`);
-    assert.doesNotMatch(cls, /(?:^|\s)(?:btn-|leading-|min-h-|h-\d)/, `a rating button's box changed: ${cls}`);
+    // The box: 10px of padding each side of a 20px line, inside a 1px border,
+    // which is 42 — and `min-h-11` lifts it to the 44 of the Prev and Next it
+    // takes the place of, so the card above does not move on a flip
+    // (tests/pack-study-finish.test.ts). A btn-* class or a leading-* would
+    // change the line; any other stated height would change the box.
+    for (const c of ["py-2.5", "text-sm", "min-h-11"]) assert.ok(has(cls, c), `a rating button lost ${c}: ${cls}`);
+    assert.doesNotMatch(cls, /(?:^|\s)(?:btn-|leading-|min-h-(?!11(?:\s|$))|h-\d)/, `a rating button's box changed: ${cls}`);
     assert.match(open, /border: [`"]1px solid /, "a rating button's border is no longer 1px");
-    const region = tapRegion(cls, 2 * PY_2_5 + TEXT_SM.line, 0);
+    const region = tapRegion(cls, Math.max(2 * PY_2_5 + TEXT_SM.line, MIN_H_11 - 2), 0);
     assert.ok(region.h >= 44, `a rating button answers ${region.h}px high: ${cls}`);
   }
 

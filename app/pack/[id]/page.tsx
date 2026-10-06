@@ -17,6 +17,8 @@ import { saveCardRating } from "@/lib/card-progress";
 import { useOutboxFlush } from "@/lib/use-outbox-flush";
 import { trackFirstStudy } from "@/lib/first-study";
 import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
+import { Confetti } from "@/components/Confetti";
+import { finishCelebrates } from "@/lib/study-finish";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
@@ -571,6 +573,12 @@ function StudyMode({
   // lib/session-back-guard.ts.
   const backGuard = useBackGuard();
 
+  // The burst the daily review ends on, owed here too: this is the first
+  // session a new account has, and it used to end on a still icon. Raised only
+  // by the rating that finishes the deal — see lib/study-finish.ts for why not
+  // by Exit, and why not while a Hard card is still owed its second look.
+  const [confetti, setConfetti] = useState(false);
+
   const handleRate = useCallback((ease: Ease) => {
     // The first card rated is the first thing a paused summary has to say, so
     // it is where Back starts meaning Exit. Pushed here, in the click or key
@@ -600,6 +608,7 @@ function StudyMode({
     }
     setDeal(next);
     setFlipped(false);
+    if (finishCelebrates({ wasOver: dealOver(deal, total), isOver: dealOver(next, total), rated: next.rated.size })) setConfetti(true);
   }, [current, total, onRate, deck.done, backGuard, deal, liveProgress]);
 
   // Nothing left to rate and no second look owed, so the summary is what's on
@@ -721,6 +730,9 @@ function StudyMode({
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
       className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
+      {/* A fixed canvas that takes no taps and no room: nothing under it moves,
+          and the offer's links stay pressable through it. */}
+      <Confetti fire={confetti} onDone={() => setConfetti(false)} />
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={exit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
@@ -936,15 +948,19 @@ function StudyMode({
               // them on, and `tap-y` grows each button's tap to 52px up and
               // down without reaching into the 8px between them, where the
               // neighbour painted later would take it (globals.css says both).
+              //
+              // `min-h-11` is the row's height when the card is face up: Prev
+              // and Next are 44 px and these were 42, so the card above moved
+              // a pixel on every flip.
               <div className="study-fx-ratings flex gap-2 sm:gap-3 w-full max-w-xl">
                 <button onClick={() => handleRate("hard")} aria-keyshortcuts="1"
-                  className="relative tap tap-y rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
+                  className="relative tap tap-y min-h-11 rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, #F87171 12%, var(--bg))", border: "1px solid #F87171", color: "#F87171" }}>{t("pack.hard")} <span className="key-hint text-xs" aria-hidden>1</span></button>
                 <button onClick={() => handleRate("medium")} aria-keyshortcuts="2"
-                  className="relative tap tap-y rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
+                  className="relative tap tap-y min-h-11 rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B", color: "#F59E0B" }}>{t("pack.medium")} <span className="key-hint text-xs" aria-hidden>2</span></button>
                 <button onClick={() => handleRate("easy")} aria-keyshortcuts="3"
-                  className="relative tap tap-y rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
+                  className="relative tap tap-y min-h-11 rounded-lg px-5 py-2.5 flex-1 text-sm font-semibold"
                   style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}`, color: S.primary }}>{t("pack.easy")} <span className="key-hint text-xs" aria-hidden>3</span></button>
               </div>
             ) : (
@@ -1033,6 +1049,9 @@ function RecallMode({
   const [result, setResult] = useState<{ verdict: Verdict | null; feedback: string } | null>(null);
   const [tally, setTally] = useState({ correct: 0, partial: 0, incorrect: 0 });
   const [done, setDone] = useState(false);
+  // The study overlay's burst, on the Next that finishes the deck — see
+  // lib/study-finish.ts. Not on Exit, which draws this summary too.
+  const [confetti, setConfetti] = useState(false);
 
   // Answered at all — the same count the summary already gates `nextSteps` and
   // the offer on, and the only thing that makes a paused panel worth drawing.
@@ -1188,6 +1207,7 @@ function RecallMode({
       setResult(null);
     } else {
       setDone(true);
+      if (finishCelebrates({ wasOver: done, isOver: true, rated: answered })) setConfetti(true);
     }
   }
 
@@ -1203,6 +1223,7 @@ function RecallMode({
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("pack.recallMode")}
       className="fixed inset-0 z-50 flex flex-col font-sans" style={{ background: S.bg }}>
+      <Confetti fire={confetti} onDone={() => setConfetti(false)} />
       <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${S.border}` }}>
         <button onClick={exit} className="btn-ghost px-4 py-2 text-sm">{t("pack.exit")}</button>
         <div className="flex flex-col items-center">
@@ -3311,7 +3332,7 @@ function PackScreen({ id }: { id: string }) {
                   border: "1px solid color-mix(in srgb, #F87171 40%, var(--bg))",
                   color: "#F87171",
                 }}>
-                <span className="flex-1 min-w-[12rem]">{t("pack.historyFailed")}</span>
+                <span className="flex-1 min-w-[min(12rem,100%)]">{t("pack.historyFailed")}</span>
                 <button onClick={retry} className="btn-ghost px-4 py-2 shrink-0 text-sm">
                   {t("common.retry")}
                 </button>
