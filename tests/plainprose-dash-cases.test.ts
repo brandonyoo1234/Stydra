@@ -182,3 +182,91 @@ test("what w45 kept is kept, and a cleaned line is clean", () => {
     assert.equal(plainProse(shown), shown);
   }
 });
+
+/**
+ * A long line is read once, not once per dash.
+ *
+ * A reply cut at its ceiling can be one line, and Japanese or Chinese makes
+ * that line one token. Until w47 each dash re-read the text before it, the
+ * token it sat in and its clause: 90 kB with 40 dashes took over a minute, and
+ * a line of `a—` pairs took minutes. The bound here is loose on purpose (the
+ * suite runs beside fifteen builds); what it separates is milliseconds from
+ * minutes. Each line is tried up to three times and the best run is judged.
+ */
+const LINEAR_MS = 500;
+function bestRunMs(line: string): number {
+  let best = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const from = performance.now();
+    plainProse(line);
+    best = Math.min(best, performance.now() - from);
+    if (best < LINEAR_MS || best > 10 * LINEAR_MS) break;
+  }
+  return best;
+}
+const LONG_LINES: [string, string][] = [
+  ["one 90 kB token with 40 dashes", ("a".repeat(2250) + "—").repeat(40)],
+  ["90 kB of a— pairs", "a—".repeat(45000)],
+  ["a 90 kB run of bonds", "CH3—".repeat(22500)],
+  ["90 kB of compounds", "a 10—fold rise. ".repeat(5625)],
+  ["90 kB of asides after a quantity", "CO2—carbon dioxide ".repeat(4500)],
+  ["90 kB of spaced asides", "the cell — a unit ".repeat(4500)],
+  ["a dash and 90 kB of full stops", "x — y" + ".".repeat(90000)],
+];
+for (const [name, line] of LONG_LINES) {
+  test(`plainProse reads ${name} in linear time`, () => {
+    const ms = bestRunMs(line);
+    assert.ok(ms < LINEAR_MS, `${name}: ${Math.round(ms)} ms`);
+  });
+}
+
+test("the long lines come out as the short ones do", () => {
+  assert.equal(plainProse("a—".repeat(45000)), "a, ".repeat(44999) + "a");
+  assert.equal(plainProse("CH3—".repeat(22500)), "CH3—".repeat(22499) + "CH3");
+  assert.equal(plainProse("a 10—fold rise. ".repeat(5625)), "a 10-fold rise. ".repeat(5625).trim());
+  assert.equal(plainProse("CO2—carbon dioxide ".repeat(4500)), "CO2, carbon dioxide ".repeat(4500).trim());
+  assert.equal(plainProse("the cell — a unit ".repeat(4500)), "the cell, a unit ".repeat(4500).trim());
+  const tokens = ("あ".repeat(300) + "—").repeat(40);
+  assert.equal(plainProse(tokens), ("あ".repeat(300) + ", ").repeat(39) + "あ".repeat(300));
+});
+
+/**
+ * No rule reads a fixed window. The linear form reads back only as far as an
+ * answer can depend on, and that is not a number of characters: a symbol run,
+ * a number or a word of any length is read whole. A window of 64 characters
+ * was tried first and changed four of these.
+ */
+test("a word, a number or a symbol run longer than any window is still read whole", () => {
+  const kept = [
+    // Element symbols on both sides, 75 characters of them before the dash.
+    "The " + "CH3".repeat(25) + " — Cl bond",
+    "The " + "CH3".repeat(25) + "—Cl bond",
+    // A bond run whose first part is past 64 characters.
+    "The " + "CH2".repeat(22) + "—CH3 chain",
+    "The chain " + "CH2".repeat(30) + "—CH2—OH ends on an alcohol.",
+    // Seventy brackets open on the left operand and are taken off it.
+    "(".repeat(70) + "x — y here",
+    "x — y" + ".".repeat(70),
+    "x — y" + ")".repeat(70),
+    "ΔH ".repeat(30) + "ΔH — TΔS",
+  ];
+  for (const line of kept) assert.equal(plainProse(line), line);
+
+  const changed: [string, string, string][] = [
+    // A letter runs into the symbols 76 characters back, so they are not symbols.
+    ["The a" + "CH3".repeat(25) + " — Cl bond", " — Cl", ", Cl"],
+    // A closing bracket 71 characters back keeps the opening ones on the operand.
+    ["see )" + "(".repeat(70) + "x — y here", "x — y", "x, y"],
+    // A number is bare however long it is, and not when a letter opens it.
+    ["1,".repeat(40) + "1—fold", "—fold", "-fold"],
+    ["a " + "9".repeat(70) + "—fold increase", "—fold", "-fold"],
+    ["x" + "9".repeat(70) + "—fold increase", "—fold", ", fold"],
+    // A 70-character left operand is a word, not a symbol.
+    ["The " + "x".repeat(70) + " — y gap", " — y", ", y"],
+    ["The chain " + "CH2".repeat(30) + "—the long one—ends on an alcohol.", "—the long one—", ", the long one, "],
+  ];
+  for (const [said, from, to] of changed) {
+    assert.ok(said.includes(from));
+    assert.equal(plainProse(said), said.replace(from, to));
+  }
+});

@@ -305,31 +305,91 @@ const WORD_AFTER = /^[\p{Ps}\p{Pi}\u0022\u0027¿¡]*([\p{L}\p{M}\p{N}]+)/u;
  */
 const OPERATOR = /[=+^*\u003C\u003E\u00D7\u00F7\u00B1\u2248\u2260\u2264\u2265\u221D\u221A\u2190-\u2194\u21CC\u21D2]/u;
 const CLAUSE_END = /[.!?;:](?=\s|$)|[。！？；：]/gu;
-const SYMBOLS_BEFORE = /(?<![A-Za-z0-9])(?:[A-Z][a-z]?\d*)+$/;
+/** A run of element-shaped symbols, the whole of it: `CH3`, `NaCl`, `H`. */
+const SYMBOLS = /^(?:[A-Z][a-z]?\d*)+$/;
 const SYMBOLS_AFTER = /^(?:[A-Z][a-z]?\d*)+(?![A-Za-z0-9])/;
 
-/** The clause of `line` that the character at `at` sits in. */
-function clauseAround(line: string, at: number): string {
-  let from = 0;
-  let to = line.length;
-  for (const end of line.matchAll(CLAUSE_END)) {
-    if (end.index < at) from = end.index + 1;
-    else {
-      to = end.index;
-      break;
-    }
+/*
+ * Reading a long line in linear time.
+ *
+ * A reply cut at its ceiling can be one line of tens of thousands of
+ * characters, and a language written without spaces makes that line one
+ * token. Every rule below is asked once per dash, so none of them may read
+ * the whole line, or the whole text before the dash, each time it is asked: a
+ * regex that ends in `$` and is not anchored at its start does exactly that,
+ * because it is tried from every position. The helpers here read only as far
+ * back or forward as the answer can depend on, which is never past the dash
+ * before, and what is the same for every dash of a clause or a token is
+ * worked out once (`LineMemo`). They change no answer: each is the rule it
+ * replaces, asked of less text.
+ */
+
+const SPACE = /\s/;
+/** `\s`, asked of one UTF-16 unit. Every space `\s` knows is one unit. */
+function isSpace(code: number): boolean {
+  return code === 32 || (code >= 9 && code <= 13) || (code > 127 && SPACE.test(String.fromCharCode(code)));
+}
+/** An em or en dash: what ends the word beside a dash, as a space does. */
+function isDash(code: number): boolean {
+  return code === 0x2014 || code === 0x2013;
+}
+function isAsciiAlnum(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+/**
+ * Whether `text` ends on element-shaped symbols that no letter or digit runs
+ * into: `the CH3`, `(NaCl`, and not `aCH3`. Only the letters and digits `text`
+ * ends on can decide it, so only they are read.
+ */
+function endsOnSymbols(text: string): boolean {
+  let start = text.length;
+  while (start > 0 && isAsciiAlnum(text.charCodeAt(start - 1))) start--;
+  return start < text.length && SYMBOLS.test(text.slice(start));
+}
+
+/** What one line's dashes share, worked out the first time a dash asks. */
+type LineMemo = {
+  /** Where each clause of the line ends, in order; null until asked for. */
+  ends: number[] | null;
+  /** Whether a clause holds an operator, by its place in `ends`. */
+  operator: Map<number, boolean>;
+  /** The last whitespace-bounded token read for a bond, and what it held. */
+  run: { from: number; to: number; bond: boolean };
+};
+
+/** Whether the clause of `line` that the character at `at` sits in holds an operator sign. */
+function clauseHasAnOperator(line: string, at: number, memo: LineMemo): boolean {
+  const ends = (memo.ends ??= Array.from(line.matchAll(CLAUSE_END), (end) => end.index));
+  // The first clause end at or after `at` closes the clause; the one before it opens it.
+  let lo = 0;
+  let hi = ends.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (ends[mid] < at) lo = mid + 1;
+    else hi = mid;
   }
-  return line.slice(from, to);
+  let has = memo.operator.get(lo);
+  if (has === undefined) {
+    has = OPERATOR.test(line.slice(lo > 0 ? ends[lo - 1] + 1 : 0, lo < ends.length ? ends[lo] : line.length));
+    memo.operator.set(lo, has);
+  }
+  return has;
 }
 
 /** Whether the unspaced em dash at `at` sits in a run of them that holds a bond. */
-function inABondRun(line: string, at: number): boolean {
+function inABondRun(line: string, at: number, memo: LineMemo): boolean {
+  const run = memo.run;
+  if (at >= run.from && at < run.to) return run.bond;
   let from = at;
-  while (from > 0 && !/\s/.test(line[from - 1])) from--;
+  while (from > 0 && !isSpace(line.charCodeAt(from - 1))) from--;
   let to = at;
-  while (to < line.length && !/\s/.test(line[to])) to++;
+  while (to < line.length && !isSpace(line.charCodeAt(to))) to++;
   const parts = line.slice(from, to).split("—");
-  return parts.some((part, i) => i > 0 && SYMBOLS_BEFORE.test(parts[i - 1]) && SYMBOLS_AFTER.test(part));
+  run.from = from;
+  run.to = to;
+  run.bond = parts.some((part, i) => i > 0 && endsOnSymbols(parts[i - 1]) && SYMBOLS_AFTER.test(part));
+  return run.bond;
 }
 
 /**
@@ -356,6 +416,8 @@ const FUNCTION_OF = /^[A-Za-z]{1,2}[\u0027\u2032]?\([^()\s]{1,6}\)$/;
  * after the dash.
  */
 function isASymbol(word: string, goesOn: string | null): boolean {
+  // More than sixteen UTF-16 units is more than eight characters, without counting them.
+  if (word.length > 16) return false;
   const length = [...word].length;
   if (length === 0 || length > 8) return false;
   if (FUNCTION_OF.test(word)) return true;
@@ -376,13 +438,33 @@ function isASymbol(word: string, goesOn: string | null): boolean {
 
 /** A dash with a symbol on both sides: the minus in `ΔH – TΔS`, the bond in `C — H`. */
 function betweenSymbols(before: string, after: string): boolean {
-  let left = /[^\s\u2014\u2013]+$/u.exec(before)?.[0] ?? "";
+  // The word before: back to a space or the dash before, and no further.
+  let start = before.length;
+  while (start > 0) {
+    const code = before.charCodeAt(start - 1);
+    if (isDash(code) || isSpace(code)) break;
+    start--;
+  }
+  let left = before.slice(start);
   if (!left.includes(")")) left = left.replace(/^[\p{Ps}\p{Pi}\u0022\u0027¿¡]+/u, "");
   if (!isASymbol(left, null)) return false;
-  let right = (/^[^\s\u2014\u2013]+/u.exec(after)?.[0] ?? "").replace(/[.,;:!?\u2026\u3002\u3001\uFF0C\u0022\u0027\p{Pf}]+$/u, "");
-  if (!right.includes("(")) right = right.replace(/\)+$/, "");
+  // The word after, without the punctuation that closes on it.
+  let end = 0;
+  while (end < after.length) {
+    const code = after.charCodeAt(end);
+    if (isDash(code) || isSpace(code)) break;
+    end++;
+  }
+  while (end > 0 && CLOSES_A_WORD.test(after[end - 1])) end--;
+  let right = after.slice(0, end);
+  if (!right.includes("(")) {
+    while (end > 0 && after[end - 1] === ")") end--;
+    right = after.slice(0, end);
+  }
   return isASymbol(right, after.slice(right.length));
 }
+/** One character of the punctuation that can close on the word after a dash. */
+const CLOSES_A_WORD = /[.,;:!?\u2026\u3002\u3001\uFF0C\u0022\u0027\p{Pf}]/u;
 
 /**
  * The second word of a compound a number opens: `10-fold`, `5-year`,
@@ -405,15 +487,34 @@ const HEAD_OPENS_A_CLAUSE =
   /^\p{L}+\s+(?:is|are|was|were|has|have|had|can|could|will|would|does|do|did|may|might|must|should|after|by|of|one|two|three|four|five|six|seven|eight|nine|ten|\d)(?![\p{L}\p{M}])/u;
 /** A number standing on its own: `10`, `1.5`, `10,000`, and not the `2` of `CO2`. */
 const A_BARE_NUMBER = /(?<![\p{L}\p{M}\p{N}.,])\d+(?:[.,]\d+)*$/u;
+/**
+ * `A_BARE_NUMBER`, asked of the end of `before` only: the digits, points and
+ * commas it ends on, and the one character before them (two units, in case it
+ * is a surrogate pair), which is all the rule can read.
+ */
+function endsOnABareNumber(before: string): boolean {
+  let start = before.length;
+  while (start > 0) {
+    const code = before.charCodeAt(start - 1);
+    if (!(code >= 48 && code <= 57) && code !== 44 && code !== 46) break;
+    start--;
+  }
+  return start < before.length && A_BARE_NUMBER.test(before.slice(Math.max(0, start - 2)));
+}
 
 /** A number, then a word: `CO2 — carbon dioxide`, and not `5 — x` or `CH3 — OH`. */
 function asideAfterAQuantity(before: string, after: string): boolean {
   const word = WORD_AFTER.exec(after)?.[1] ?? "";
   if ([...word].length < 2 || /\p{N}/u.test(word)) return false;
-  return !(SYMBOLS_BEFORE.test(before) && SYMBOLS_AFTER.test(after));
+  return !(endsOnSymbols(before) && SYMBOLS_AFTER.test(after));
 }
 
+/** What every dash this rule reads is written with: an em dash, an en dash, or two hyphens. */
+const ANY_DASH = /[\u2014\u2013]|--/;
+
 function proseDashes(line: string): string {
+  if (!ANY_DASH.test(line)) return line;
+  const memo: LineMemo = { ends: null, operator: new Map(), run: { from: -1, to: -1, bond: false } };
   return line.replace(
     DASH,
     (whole: string, left: string, gapBefore: string, dash: string, gapAfter: string, right: string, at: number) => {
@@ -423,14 +524,14 @@ function proseDashes(line: string): string {
       const after = line.slice(at + whole.length);
       if (!AFTER_A_PROSE_DASH.test(right)) return whole;
       if (betweenSymbols(before, after)) return whole;
-      if (dash === "—" && !gapBefore && !gapAfter && A_BARE_NUMBER.test(before) && COMPOUND_HEAD.test(after) && !HEAD_OPENS_A_CLAUSE.test(after)) {
+      if (dash === "—" && !gapBefore && !gapAfter && endsOnABareNumber(before) && COMPOUND_HEAD.test(after) && !HEAD_OPENS_A_CLAUSE.test(after)) {
         return "-";
       }
       if (!BEFORE_A_PROSE_DASH.test(left) && !(ENDS_A_QUANTITY.test(left) && asideAfterAQuantity(before, after))) {
         return whole;
       }
-      if (OPERATOR.test(clauseAround(line, at))) return whole;
-      if (dash === "—" && !gapBefore && !gapAfter && inABondRun(line, at)) return whole;
+      if (clauseHasAnOperator(line, at, memo)) return whole;
+      if (dash === "—" && !gapBefore && !gapAfter && inABondRun(line, at, memo)) return whole;
       return ", ";
     },
   );
