@@ -56,8 +56,17 @@ function isStageLine(line: string): boolean {
  */
 const RULE_LINE = /^\s*(?:[-*_—–=~]\s*){2,}$/;
 
-/** The `> ` a quoted line opens with. */
-const QUOTE_MARK = /^\s*(?:>[ \t]*)+/;
+/**
+ * The `> ` a quoted line opens with: the sign, a space, and then words. Or
+ * the sign alone on a line, which is the blank line inside a quote.
+ *
+ * A `>` is also "greater than", and in this app's material a line can open
+ * with one: `> 7.45 is alkalosis` under `pH:`, `>= 90 is an A`, `>5 mmol/L is
+ * high`. So the sign stays when nothing separates it from what follows, and
+ * when what follows is a number, an amount, or another comparison. A quoted
+ * line that opens with a figure keeps its mark; that is the cheaper mistake.
+ */
+const QUOTE_MARK = /^\s*(?:>[ \t]+)*>(?:[ \t]*$|[ \t]+(?![-+−±~≈.]?[ \t]*[\p{N}$€£¥₩]|[<>=≤≥]))/u;
 
 /**
  * The words a script puts in front of a turn, in the languages the app is in.
@@ -144,13 +153,68 @@ const EMPHASIS_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*\n]*?[^\s*
  * It is emphasis, and not a power, when it leans on a word from one side
  * only. `2**3` and `2 ** 3` have the same thing on both sides and stay.
  */
-const UNPAIRED_BOLD = /(?<![*\p{L}\p{N})\]])\*\*(?=[^\s*])|(?<=[^\s*])\*\*(?![*\p{L}\p{N}(\[])/gu;
+const UNPAIRED_BOLD = /(?<![*\p{L}\p{N})\]])\*\*(?=[^\s*])|(?<=[^\s*])\*\*(?![*\p{L}\p{N}(\[]|[-+−.][\p{L}\p{N}(])/gu;
+
+/**
+ * Where `**` is neither: a power with a sign on it is covered above (`10**-3`,
+ * `x**-1`), and this is the other one, the `**` that spreads a name inside
+ * brackets, `f(*args, **kwargs)` and `{**a, **b}`. It opens the brackets or
+ * follows a comma in them, and the name it leans on runs to the next comma,
+ * `=` or closing bracket. Emphasis that was never closed goes on to a second
+ * word instead.
+ */
+const SPREAD = /(?<=[({[,][ \t]*)\*\*(?=[\p{L}_][\p{L}\p{N}_.]*[ \t]*[)}\],=])/gu;
+
+/** A spread is tried first at each `**`, and is put back as it was found. */
+const SPREAD_OR_UNPAIRED_BOLD = new RegExp(`(${SPREAD.source})|${UNPAIRED_BOLD.source}`, "gu");
+
+function stripUnpairedBold(line: string): string {
+  return line.replace(SPREAD_OR_UNPAIRED_BOLD, (mark, spread?: string) => (spread ? mark : ""));
+}
+
+/**
+ * A `__` on its own: two underscores, with no third beside them. `the ____ is
+ * the powerhouse` is a blank to fill in and is not one of these.
+ */
+const UNDERLINE = /(?<!_)__(?!_)/g;
+const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 /**
  * The same for `__`, kept narrower: only against a letter or a digit, and
- * only two. `the ____ is the powerhouse` and `a __ b` are blanks to fill in.
+ * only where its partner really is missing.
+ *
+ * `plainProse` does nothing with `__`, so a pair is still on the line when it
+ * gets here, and in this app's material a pair is a name: `__init__`,
+ * `__name__ == "__main__"`. So each `__` that opens against a word is matched
+ * with the next one that closes against a word, and a matched pair stays as
+ * it was written. Only the one left over comes off. `a __ b` leans on nothing
+ * and is a blank to fill in.
  */
-const UNPAIRED_UNDERLINE = /(?<![_\p{L}\p{N}])__(?=[\p{L}\p{N}])|(?<=[\p{L}\p{N}])__(?![_\p{L}\p{N}])/gu;
+function stripUnpairedUnderline(line: string): string {
+  if (!line.includes("__")) return line;
+  const drop = new Set<number>();
+  let open = -1;
+  for (const m of line.matchAll(UNDERLINE)) {
+    const before = WORD_CHAR.test(line[m.index - 1] ?? "");
+    const after = WORD_CHAR.test(line[m.index + 2] ?? "");
+    if (after && !before) {
+      // A second opener before any closer: the first one was never closed.
+      if (open !== -1) drop.add(open);
+      open = m.index;
+    } else if (before && !after) {
+      if (open === -1) drop.add(m.index);
+      open = -1;
+    }
+  }
+  if (open !== -1) drop.add(open);
+  if (drop.size === 0) return line;
+  let out = "";
+  for (let i = 0; i < line.length; i++) {
+    if (drop.has(i)) i++;
+    else out += line[i];
+  }
+  return out;
+}
 
 /** One pass of the cleaner. `recapScript` runs it until nothing changes. */
 function cleanOnce(text: string): string {
@@ -159,12 +223,7 @@ function cleanOnce(text: string): string {
     .map((line) => line.replace(QUOTE_MARK, ""))
     .filter((line) => !isStageLine(line) && !RULE_LINE.test(line));
   return stripSpeakerLabels(lines)
-    .map((line) =>
-      line
-        .replace(EMPHASIS_BEFORE_A_PARTICLE, "$1")
-        .replace(UNPAIRED_BOLD, "")
-        .replace(UNPAIRED_UNDERLINE, ""),
-    )
+    .map((line) => stripUnpairedUnderline(stripUnpairedBold(line.replace(EMPHASIS_BEFORE_A_PARTICLE, "$1"))))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();

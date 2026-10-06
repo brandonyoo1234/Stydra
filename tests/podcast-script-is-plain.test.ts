@@ -327,6 +327,37 @@ test("a script written as turns loses every label, and one stray label does not 
   assert.equal(clean("Intro.\n旁白：故事的讲述者。"), "Intro.\n旁白：故事的讲述者。");
 });
 
+test("every word on the label list is taken off as a label, and kept as a word", () => {
+  // The list in lib/recap-script.ts, spelled out one form at a time: a word
+  // missing from it, or misspelled in it, fails here by name.
+  const LABELS: Record<string, string[]> = {
+    en: ["Host", "Narrator", "Speaker"],
+    ko: ["진행자", "사회자", "호스트", "내레이터"],
+    ja: ["ホスト", "司会", "ナレーター"],
+    zh: ["主持人", "旁白"],
+    es: ["Presentador", "Presentadora", "Narrador", "Narradora"],
+    pt: ["Apresentador", "Apresentadora", "Narrador", "Narradora"],
+    fr: ["Animateur", "Animatrice", "Narrateur", "Narratrice"],
+    de: ["Moderator", "Moderatorin", "Sprecher", "Sprecherin", "Erzähler", "Erzählerin"],
+    hi: ["होस्ट", "सूत्रधार"],
+    si: ["සත්කාරක", "නිවේදක"],
+  };
+  assert.equal(Object.keys(LABELS).length, 10, "the ten languages the app is in");
+  for (const [locale, words] of Object.entries(LABELS)) {
+    for (const word of words) {
+      const at = `${locale} ${word}`;
+      // Opening the script, with either colon, and numbered further down.
+      assert.equal(clean(`${word}: Photosynthesis today.`), "Photosynthesis today.", at);
+      assert.equal(clean(`${word}：Photosynthesis today.`), "Photosynthesis today.", at);
+      assert.equal(clean(`Welcome.\n${word} 2: Good luck.`), "Welcome.\nGood luck.", at);
+      // As one of two turns further down.
+      assert.equal(clean(`Welcome.\n${word}: One.\n${word}: Two.`), "Welcome.\nOne.\nTwo.", at);
+      // Alone further down it is a word being defined, and it stays.
+      assert.equal(clean(`Welcome.\n${word}: a word in the notes.`), `Welcome.\n${word}: a word in the notes.`, at);
+    }
+  }
+});
+
 /* --------------------------------------------- the rest of the stage furniture */
 
 test("a stage line inside emphasis is dropped like a bare one", () => {
@@ -344,6 +375,27 @@ test("a rule between two paragraphs is dropped and leaves one paragraph break", 
 test("a quoted line is said without its mark", () => {
   assert.equal(clean("Welcome.\n\n> A quote line"), "Welcome.\n\nA quote line");
   assert.equal(clean("> > Twice quoted.\n>\n> Still quoted."), "Twice quoted.\n\nStill quoted.");
+  assert.equal(clean(">\tA tabbed quote."), "A tabbed quote.");
+  assert.equal(clean("> \"Know thyself.\""), "\"Know thyself.\"");
+  assert.equal(clean("> 광합성은 빛을 씁니다."), "광합성은 빛을 씁니다.");
+});
+
+test("a greater-than sign that opens a line is not a quote mark", () => {
+  for (const kept of [
+    "pH:\n> 7.45 is alkalosis\n< 7.35 is acidosis",
+    "Welcome.\n>= 90 is an A.",
+    "Welcome.\n\n>5 mmol/L is high.",
+    "Welcome.\n>90% passes.",
+    "Welcome.\n> -5 is still negative.",
+    "Welcome.\n> .5 rounds up.",
+    "Welcome.\n> $50 needs a receipt.",
+    "Welcome.\n> = 90 is an A.",
+    "Welcome.\n> > 5 on both counts.",
+    "Welcome.\n>x and <y are the bounds.",
+    "Welcome.\n> ２０ は大きい。",
+  ]) {
+    assert.equal(clean(kept), kept);
+  }
 });
 
 test("a bold or underline marker that was never closed does not reach the page", () => {
@@ -363,9 +415,34 @@ test("a power, a product and a blank to fill in are not emphasis", () => {
     "The pH falls as [H+] rises.",
     "[H+]",
     "(a + b)",
+    // A pair of `__` is a name, and it was never the cleaner's to open.
+    "Python calls __init__ when an object is made.",
+    "The __str__ and __repr__ methods.",
+    "__name__ == \"__main__\"",
+    "Call obj.__len__() or __x__.",
+    // A power with a sign on it, and a name spread inside brackets.
+    "10**-3 per second and x**-1",
+    "2**+3 and 2**.5 and 2**−1",
+    "def f(*args, **kwargs)",
+    "merged = {**a, **b}",
+    "f(**opts.extra, key=1)",
+    "rows = [**rest]",
   ]) {
     assert.equal(clean(kept), kept);
   }
+});
+
+test("an unclosed marker comes off beside a pair that stays", () => {
+  assert.equal(clean("Python calls __init__ and this is __very important"), "Python calls __init__ and this is very important");
+  assert.equal(clean("That was important__ and __init__ runs next."), "That was important and __init__ runs next.");
+  assert.equal(clean("This is __very, __really__ important"), "This is very, __really__ important");
+  assert.equal(clean("f(**kwargs) is **very important and never closed"), "f(**kwargs) is very important and never closed");
+  assert.equal(clean("10**-3 is small** and that matters."), "10**-3 is small and that matters.");
+  // Outside brackets a spread reads as emphasis, and one that goes on to a
+  // second word inside them was never a name.
+  assert.equal(clean("It is (**very important and never closed) here."), "It is (very important and never closed) here.");
+  assert.equal(clean("Pass **kwargs on."), "Pass kwargs on.");
+  assert.equal(clean("This is **important, and it was never closed"), "This is important, and it was never closed");
 });
 
 test("a sentence in parentheses is said; a direction in parentheses is not", () => {
