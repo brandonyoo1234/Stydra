@@ -245,10 +245,39 @@ const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*
  *     side. The run is judged whole, so `DNA—RNA—protein` keeps both dashes
  *     and is not left with one of each.
  *
+ * Two more readings come before all of that, because the three cases the
+ * rules above still rewrote were each a false statement: `ΔH – TΔS` came out
+ * `ΔH, TΔS`, `the C — H bond` came out `the C, H bond`, and `a 10—fold
+ * increase` came out `a 10, fold increase`.
+ *
+ *   - a dash with a symbol on BOTH sides is a minus or a bond and stays,
+ *     spaced or not, whichever dash it is (`betweenSymbols`). A symbol is the
+ *     whole word next to the dash, and one of: a short word holding a Greek
+ *     letter (`ΔH`, `TΔS`, `λ`); one Latin letter other than the article `a`
+ *     (`x`, `E`); letters with a digit, subscript or charge (`T2`, `x₁`); a
+ *     string of real element symbols (`C`, `OH`, `CH3`, `PV`); a short word
+ *     with a capital inside it (`nRT`, `kT`, `pH`); a function of something
+ *     (`f(x)`). One side is never enough, so `The cell – the unit of life –
+ *     divides`, `Paris – the capital – is` and `Vitamin A — a vitamin` are
+ *     still asides. The elements are a list and not a shape because `It` has
+ *     the shape and `ATP — It is` is prose; and the ones that are also an
+ *     English word (`He`, `In`, `As`, `No`) are not symbols after the dash
+ *     when a lowercase word follows, so `Type O — No antigens` and `I — He
+ *     said` are asides too;
+ *   - a plain number, an unspaced em dash and a word that a number makes a
+ *     compound with (`COMPOUND_HEAD`: fold, year, step, carbon) is that
+ *     compound, and is given the hyphen it should have had: `a 10-fold
+ *     increase`. Only unspaced and only after a bare number, so `CO2—carbon
+ *     dioxide—is a gas` and `10 — fold` keep the reading they had.
+ *
  * An unspaced en dash and a lone hyphen are never touched, as before. What
- * this still gets wrong, knowingly: `a 10—fold increase` gets a comma (the
- * model writes that with a hyphen), and a spaced minus between two words with
- * no operator sign anywhere in the clause is read as an aside.
+ * this still gets wrong, knowingly. A dash is left standing where a comma was
+ * meant when prose puts two things that read as symbols either side of it:
+ * `A — B`, `the answer is x — I think so`, `Vitamin C — B is different`. A
+ * comma is still written where a minus was meant when an operand is a
+ * lowercase word and no operator sign is in the clause (`F – ma`, `rate –
+ * loss`), and a compound whose second word is not on the list (`3—phospho…`,
+ * `two—fold`) is still read as an aside.
  */
 const DASH = /(?<=(\S))(\s*)(—+|–|--)(\s*)(?=(\S))/gu;
 /** `\u0022` and `\u0027` are the straight quotes, which open and close alike. */
@@ -299,6 +328,68 @@ function inABondRun(line: string, at: number): boolean {
   return parts.some((part, i) => i > 0 && SYMBOLS_BEFORE.test(parts[i - 1]) && SYMBOLS_AFTER.test(part));
 }
 
+/**
+ * The chemical elements, two-letter symbols first so `Cl` is not read as `C`
+ * and a stray `l`.
+ */
+const ELEMENT =
+  "(?:A[cglmrstu]|B[aehikr]|C[adeflmnorsu]|D[bsy]|E[rsu]|F[elmr]|G[ade]|H[efgos]|I[nr]|Kr|L[airuv]|M[cdgnot]|N[abdehiop]|O[gs]|P[abdmortu]|R[abefghnu]|S[bcegimnr]|T[abcehilms]|Xe|Yb|Z[nr]|[BCFHIKNOPSUVWY])";
+const ELEMENT_SYMBOLS = new RegExp(`^(?:${ELEMENT}\\d*)+$`);
+/** Element symbols that are also a word a sentence can go on with. */
+const ELEMENT_AND_A_WORD = /^(?:He|In|As|At|No|Be|Am)$/;
+/** Delta, mu, the partial and nabla signs and h-bar are Greek for this purpose. */
+const GREEK = /[\p{Script=Greek}\u2206\u00B5\u2202\u2207\u210F]/u;
+const GREEK_ALL = /[\p{Script=Greek}\u2206\u00B5\u2202\u2207\u210F]/gu;
+/** What a symbol may be written with: letters, numbers, degree, primes, double dagger, charges. */
+const SYMBOL_CHARS = /^[\p{L}\p{M}\p{N}\u00B0\u2032\u2033\u2021\u207A\u207B\u208A\u208B]+$/u;
+const LETTERS_AND_A_NUMBER = /^[A-Za-z]{1,3}[\p{N}\u207A\u207B\u208A\u208B]+[A-Za-z]{0,2}[\p{N}\u207A\u207B\u208A\u208B]*$/u;
+const CAPITAL_INSIDE = /^[a-z]{1,2}[A-Z][A-Za-z]{0,2}$/;
+const FUNCTION_OF = /^[A-Za-z]{1,2}[\u0027\u2032]?\([^()\s]{1,6}\)$/;
+
+/**
+ * Whether `word`, the whole word beside a dash, is a symbol in a formula or a
+ * molecule. `goesOn` is what the line holds after it, asked only of the word
+ * after the dash.
+ */
+function isASymbol(word: string, goesOn: string | null): boolean {
+  const length = [...word].length;
+  if (length === 0 || length > 8) return false;
+  if (FUNCTION_OF.test(word)) return true;
+  if (!SYMBOL_CHARS.test(word)) return false;
+  if (GREEK.test(word)) {
+    // `ΔH`, `TΔS`, `λ`, `μ₀`: one or two letters, or Greek mixed with Latin
+    // or a number. Three Greek letters and nothing else is a Greek word.
+    const letters = word.match(/\p{L}/gu)?.length ?? 0;
+    const greek = word.match(GREEK_ALL)?.length ?? 0;
+    return length <= 6 && (letters <= 2 || greek < length);
+  }
+  if (/^[A-Za-z]$/.test(word)) return word !== "a";
+  if (ELEMENT_SYMBOLS.test(word)) {
+    return !(goesOn !== null && ELEMENT_AND_A_WORD.test(word) && /^\s+\p{Ll}/u.test(goesOn));
+  }
+  return LETTERS_AND_A_NUMBER.test(word) || CAPITAL_INSIDE.test(word);
+}
+
+/** A dash with a symbol on both sides: the minus in `ΔH – TΔS`, the bond in `C — H`. */
+function betweenSymbols(before: string, after: string): boolean {
+  let left = /[^\s\u2014\u2013]+$/u.exec(before)?.[0] ?? "";
+  if (!left.includes(")")) left = left.replace(/^[\p{Ps}\p{Pi}\u0022\u0027¿¡]+/u, "");
+  if (!isASymbol(left, null)) return false;
+  let right = (/^[^\s\u2014\u2013]+/u.exec(after)?.[0] ?? "").replace(/[.,;:!?\u2026\u3002\u3001\uFF0C\u0022\u0027\p{Pf}]+$/u, "");
+  if (!right.includes("(")) right = right.replace(/\)+$/, "");
+  return isASymbol(right, after.slice(right.length));
+}
+
+/**
+ * The second word of a compound a number opens: `10-fold`, `5-year`,
+ * `6-carbon`, `4-step`. Units and counted things only, and nothing an aside
+ * is likely to open on.
+ */
+const COMPOUND_HEAD =
+  /^(?:fold|year|month|week|day|hour|minute|second|step|stage|phase|carbon|membered|sided|point|digit|bit|dimensional|degree|letter|base|chain|ring|electron|proton|neutron|atom|bond|strand|stranded|subunit|unit|cell|layer|level|tier|chamber|legged|piece|person|member|word|mark|page|item|question|metre|meter|mile|inch|foot|pound|gram|kilogram|litre|liter|volt|watt|nucleotide)(?![\p{L}\p{M}\p{N}])/u;
+/** A number standing on its own: `10`, `1.5`, `10,000`, and not the `2` of `CO2`. */
+const A_BARE_NUMBER = /(?<![\p{L}\p{M}\p{N}.,])\d+(?:[.,]\d+)*$/u;
+
 /** A number, then a word: `CO2 — carbon dioxide`, and not `5 — x` or `CH3 — OH`. */
 function asideAfterAQuantity(before: string, after: string): boolean {
   const word = WORD_AFTER.exec(after)?.[1] ?? "";
@@ -315,6 +406,10 @@ function proseDashes(line: string): string {
       const before = line.slice(0, at);
       const after = line.slice(at + whole.length);
       if (!AFTER_A_PROSE_DASH.test(right)) return whole;
+      if (betweenSymbols(before, after)) return whole;
+      if (dash === "—" && !gapBefore && !gapAfter && A_BARE_NUMBER.test(before) && COMPOUND_HEAD.test(after)) {
+        return "-";
+      }
       if (!BEFORE_A_PROSE_DASH.test(left) && !(ENDS_A_QUANTITY.test(left) && asideAfterAQuantity(before, after))) {
         return whole;
       }
