@@ -119,6 +119,79 @@ test("two prices on one line are not a formula, whatever stands between them", (
   assert.equal(mathToPlain("It costs $5 when $x^2=4$."), `It costs $5 when x${SQUARED}=4.`);
 });
 
+test("what is written out cannot be read as a different formula", () => {
+  // A raised or lowered letter with no small character of its own keeps its
+  // caret, so whatever follows it must not run into it; the same for a root
+  // with one term under it and for a fraction with something after it.
+  const cases: [string, string][] = [
+    ["$e^x\\sin x$", "e^x sin x"],
+    ["$\\int e^{x}\\sin x\\,dx$", "\u222b e^x sin x dx"],
+    ["$2^{x}y$", "2^(x)y"],
+    ["$e^{x}y$", "e^(x)y"],
+    ["$a^{b}c$", "a^(b)c"],
+    ["$x_{b}y$", "x_(b)y"],
+    ["$v_{max}t$", "v_(max)t"],
+    ["$e^{x}(x+1)$", "e^(x)(x+1)"],
+    ["$e^x\\pi$", "e^(x)\u03c0"],
+    ["$x\\sin x$", "x sin x"],
+    ["$\\frac{a}{b}^2$", `(a/b)${SQUARED}`],
+    ["$\\frac{a}{b+c}d$", "(a/(b+c))d"],
+    ["$\\sqrt{x}y$", `${ROOT}(x)y`],
+    ["$\\sqrt{2}x$", `${ROOT}(2)x`],
+    ["$\\sqrt{x}^2$", `(${ROOT}x)${SQUARED}`],
+    ["$\\sqrt{x+1}^2$", `(${ROOT}(x+1))${SQUARED}`],
+    ["$\\sqrt{a}\\sqrt{b}$", `${ROOT}(a)${ROOT}b`],
+    // Without dollars, where a caret is the student's own.
+    ["\\frac{a}{b}^2 and \\sqrt{x}y", `(a/b)^2 and ${ROOT}(x)y`],
+    // And nothing is bracketed that did not need it.
+    ["$e^x + 1$", "e^x + 1"],
+    ["$a^b$", "a^b"],
+    ["$x_b$, then", "x_b, then"],
+    ["$a^b\\cdot c$", "a^b\u00b7 c"],
+    ["$x^{2}y$", `x${SQUARED}y`],
+    ["$\\sqrt{3}/2$", `${ROOT}3/2`],
+    ["$\\sin\\theta$", "sin\u03b8"],
+  ];
+  for (const [wrote, reads] of cases) assert.equal(mathToPlain(wrote), reads, JSON.stringify(wrote));
+});
+
+test("a formula with a particle or a unit written against its dollar is still a formula", () => {
+  const HANGUL_UI = "\uc758";
+  const cases: [string, string][] = [
+    // Korean, Japanese and Sinhala put the particle straight after the formula.
+    [`$x^2$${HANGUL_UI} \uac12\uc740 $y$\uc774\ub2e4`, `x${SQUARED}${HANGUL_UI} \uac12\uc740 y\uc774\ub2e4`],
+    ["$E=mc^2$\uc5d0\uc11c $m$\uc740 \uc9c8\ub7c9", `E=mc${SQUARED}\uc5d0\uc11c m\uc740 \uc9c8\ub7c9`],
+    ["\uc18d\ub3c4 $v$\uc640 \uac00\uc18d\ub3c4 $a$", "\uc18d\ub3c4 v\uc640 \uac00\uc18d\ub3c4 a"],
+    ["$x^2$\u306f\u6b63", `x${SQUARED}\u306f\u6b63`],
+    ["$x^2$\u0dc4\u0dd2 \u0d85\u0d9c\u0dba", `x${SQUARED}\u0dc4\u0dd2 \u0d85\u0d9c\u0dba`],
+    // Chemistry and units hang the formula on the word beside it.
+    ["CO$_2$", "CO\u2082"],
+    ["H$_2$O", "H\u2082O"],
+    ["10$^{-3}$", "10\u207b\u00b3"],
+    ["m/s$^2$", `m/s${SQUARED}`],
+    ["10$^6$ cells", "10\u2076 cells"],
+    ["$\\Delta$H", `${DELTA}H`],
+    ["5$\\mu$m", "5\u03bcm"],
+    ["The $n$th term", "The nth term"],
+  ];
+  for (const [wrote, reads] of cases) {
+    assert.equal(mathToPlain(wrote), reads, JSON.stringify(wrote));
+    assert.equal(proseLine(wrote), reads, JSON.stringify(wrote));
+  }
+  // Prices and shell variables in the same shapes come back byte for byte.
+  const money = [
+    "US$5 and US$6",
+    "pay $x_1 or US$y_2$ later",
+    "$x=$y",
+    "$a_1$b and c",
+    "x$y$ z",
+    "$HOME/bin:$PATH",
+    "\uac00\uaca9\uc740 5$\uc774\uace0 10$\uc785\ub2c8\ub2e4",
+    "$100\u304b\u3089$200\u307e\u3067",
+  ];
+  for (const text of money) assert.equal(mathToPlain(text), text, JSON.stringify(text));
+});
+
 test("a second reading changes nothing", () => {
   for (const [wrote] of TABLE) {
     const once = mathToPlain(wrote);
@@ -131,7 +204,8 @@ test("a second reading changes nothing", () => {
   }
   // And thirty thousand strings made of the pieces that matter, from a fixed seed.
   const atoms = ["$", "$$", "\\(", "\\)", "\\[", "\\]", "\\frac", "\\sqrt", "\\alpha", "\\foo", "\\text", "{", "}", "^", "_",
-    "x", "2", " ", " ", "\n", "=", "\\ ", "\\,", "\\\\", "`", "```", "5", "a", "\\%", "\\$", "C:\\", "(", ")", "\\Delta", "-", "[3]", "\\pm", "\\left", "\\"];
+    "x", "2", " ", " ", "\n", "=", "\\ ", "\\,", "\\\\", "`", "```", "5", "a", "\\%", "\\$", "C:\\", "(", ")", "\\Delta", "-", "[3]", "\\pm", "\\left", "\\",
+    "\uc758", "\\sin", "{x}", "{b}", "y", "\\mu"];
   let seed = 12345;
   const random = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -157,6 +231,13 @@ test("ninety kilobytes are read in well under a fifth of a second, hostile or no
     ["nested braces", "$" + "{".repeat(45000) + "}".repeat(45000) + "$"],
     ["dollars", "$".repeat(90000)],
     ["backslashes", "\\".repeat(90001)],
+    // One long word of brackets or quotes, then commands: the path check is asked once.
+    ["brackets then commands", "(".repeat(45000) + "\\a.".repeat(15000)],
+    ["brackets then symbols", "(".repeat(45000) + "\\pi.".repeat(11000)],
+    ["quotes then symbols", "\"".repeat(45000) + "\\pi,".repeat(11000)],
+    ["nested roots", "\\sqrt[3]{".repeat(10000) + "\\zz" + "}".repeat(10000)],
+    ["unclosed root indexes", "\\sqrt[".repeat(15000)],
+    ["lone letters", "$x$".repeat(30000)],
   ];
   for (const [name, text] of inputs) {
     mathToPlain(text.slice(0, 2000));

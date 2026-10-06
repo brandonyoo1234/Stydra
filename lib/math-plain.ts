@@ -18,10 +18,20 @@
  *   balance. Otherwise the whole piece stays, delimiters and all. A half
  *   converted formula is a different formula.
  * - `$…$` is maths only when it cannot be money: nothing but the formula
- *   between the dollars (no space inside either one, no letter or digit
- *   outside either one) and something in it that money does not have, which is
- *   a command, `^`, `_`, `=` or a lone letter. "Cost is $5 and $10 total."
- *   comes back byte for byte.
+ *   between the dollars (no space inside either one) and something in it that
+ *   money does not have, which is a command, `^`, `_`, `=` or a lone letter.
+ *   An English letter or a digit touching a dollar from outside is a price or
+ *   a shell variable (`US$5`, `$HOME/bin:$PATH`), unless the inside is one
+ *   piece that starts with `^`, `_` or a command, which is how `CO$_2$`,
+ *   `10$^{-3}$` and `5$\mu$m` are written. A letter of any other script
+ *   touching it is a particle: Korean and Japanese write `$x^2$` and the
+ *   particle with no space between. "Cost is $5 and $10 total." comes back
+ *   byte for byte.
+ * - What is written out must not read as a different formula. A raised or
+ *   lowered letter that has no small character keeps its `^` or `_`, and gets
+ *   brackets when the next thing would run into it: `e^{x}y` is `e^(x)y`, not
+ *   `e^xy`. A root or a fraction is bracketed the same way when something
+ *   follows it or is raised on it, and `\sin` after a letter gets a space.
  * - Outside delimiters only a known command is read (`\Delta H`, a `\frac`
  *   with its two groups), never `^` or `_`: `10^-3`, `snake_case` and `a_b`
  *   are the student's text. That is what lets a display block the screens
@@ -38,9 +48,10 @@
  * screens that call this draw working, and other code decides those.
  *
  * Idempotent, because a card passes through here on the stream and again on
- * the save. Linear in the length of the text: braces are matched once, each
- * closing delimiter that is missing is looked for once, and nesting past
- * `MAX_DEPTH` is left as it is rather than walked.
+ * the save. Linear in the length of the text: braces are matched once and
+ * their nesting measured then, so a nest past `MAX_DEPTH` is left as it is
+ * without being walked; each closing delimiter that is missing is looked for
+ * once; and whether a word starts like a file path is asked once per word.
  *
  * Every symbol below is written as an escape, so no test that scans source for
  * decorative characters has to learn this file.
@@ -143,6 +154,12 @@ const isBlank = (c: number) => c === 32 || c === 9;
 /** One number, or one letter: what a fraction or a root can hold without brackets. */
 const ONE_TERM = /^(?:\d+(?:\.\d+)?|[\p{L}\p{N}])$/u;
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
+/** What a price or a shell variable has beside its dollar: `US$5`, `$HOME`. */
+const ASCII_WORD = /[A-Za-z0-9_]/;
+/** A formula that hangs on the word beside it: `CO$_2$`, `10$^{-3}$`, `5$\mu$m`. */
+const HANGS = /^[\\^_]\S*$/;
+/** How long the index of a root may be, brackets and all: `\sqrt[3]{x}`. */
+const MAX_ROOT_INDEX = 8;
 const ONE_LETTER = /^\p{L}$/u;
 /** What a file path starts with: `C:\`, `\\server`, `.\`, `~/`. Quotes and brackets may open it. */
 const PATH_START = /["'([{<]*(?:[A-Za-z]:[\\/]|\\\\|[.~]{1,2}[\\/])/y;
@@ -159,17 +176,31 @@ function raised(s: string, table: Record<string, string>): string | null {
 }
 
 class Reader {
-  /** `close[i]` is the index of the `}` that closes the `{` at `i`, or -1. */
+  /**
+   * `close[i]` is the index of the `}` that closes the `{` at `i`, or -1 when
+   * nothing closes it or when the braces inside it nest past `MAX_DEPTH`.
+   * Reading such a group would stop at that depth anyway; knowing it here is
+   * what keeps ten thousand nested groups from each being walked sixteen deep.
+   */
   private readonly close: Int32Array;
 
   constructor(private readonly text: string) {
     const close = new Int32Array(text.length).fill(-1);
     const open: number[] = [];
+    /** `tall[d]` is how deep the braces nest inside the group open at depth `d`. */
+    const tall: number[] = [0];
     for (let i = 0; i < text.length; i++) {
       const c = text.charCodeAt(i);
       if (c === BACKSLASH) i++;
-      else if (c === 123) open.push(i);
-      else if (c === 125 && open.length) close[open.pop() as number] = i;
+      else if (c === 123) {
+        open.push(i);
+        tall.push(0);
+      } else if (c === 125 && open.length) {
+        const height = (tall.pop() as number) + 1;
+        const at = open.pop() as number;
+        if (height <= MAX_DEPTH) close[at] = i;
+        if (height > tall[tall.length - 1]) tall[tall.length - 1] = height;
+      }
     }
     this.close = close;
   }
@@ -184,6 +215,30 @@ class Reader {
   private nameEnd(i: number, end: number): number {
     while (i < end && isLetter(this.text.charCodeAt(i))) i++;
     return i;
+  }
+
+  /**
+   * Whether what stands at `i` would run into the plain text written just
+   * before it: a letter, a digit, an opening bracket, a group, or a command
+   * that is written as a letter. `e^{x}y` must not come out as `e^xy`.
+   */
+  private runsOn(i: number, end: number): boolean {
+    if (i >= end) return false;
+    const t = this.text;
+    const c = t.charCodeAt(i);
+    if (c === 40 || c === 123) return true;
+    if (c !== BACKSLASH) return WORD_CHAR.test(String.fromCodePoint(t.codePointAt(i) as number));
+    if (i + 1 >= end || !isLetter(t.charCodeAt(i + 1))) return false;
+    const name = t.slice(i + 1, this.nameEnd(i + 1, end));
+    // A space, or a function name that brings its own space, keeps them apart.
+    if (SPACE.has(name) || NAMED.has(name)) return false;
+    const symbol = Object.hasOwn(SYMBOL, name) ? SYMBOL[name] : undefined;
+    return symbol === undefined || symbol === "{" || WORD_CHAR.test(symbol);
+  }
+
+  /** Whether something is raised or lowered on what ends just before `i`. */
+  private raisedAt(i: number, end: number): boolean {
+    return i < end && (this.text.charCodeAt(i) === 94 || this.text.charCodeAt(i) === 95);
   }
 
   /**
@@ -224,10 +279,10 @@ class Reader {
       if (top === null || bottom === null || !top.trim() || !bottom.trim()) return null;
       const n = ONE_TERM.test(top.trim()) ? top.trim() : `(${top.trim()})`;
       const d = ONE_TERM.test(bottom.trim()) ? bottom.trim() : `(${bottom.trim()})`;
-      // `3\frac{1}{2}` and `\frac{1}{2}mv^2` must not read as 31/2 and 1/2mv.
-      const after = b.next < end ? t[b.next] : "";
+      // `3\frac{1}{2}`, `\frac{1}{2}mv^2`, `\frac{a}{b+c}d` and `\frac{a}{b}^2`
+      // must not read as 31/2, 1/2mv, a/((b+c)d) and a/(b squared).
       const joinsBefore = n[0] !== "(" && (WORD_CHAR.test(before) || before === ")");
-      const joinsAfter = d[0] !== "(" && (WORD_CHAR.test(after) || after === "\\" || after === "(" || after === "{");
+      const joinsAfter = this.runsOn(b.next, end) || this.raisedAt(b.next, end);
       const text = joinsBefore || joinsAfter ? `(${n}/${d})` : `${n}/${d}`;
       return { text, next: b.next };
     }
@@ -236,8 +291,10 @@ class Reader {
       let k = j;
       let sign = SQRT;
       if (k < end && t.charCodeAt(k) === 91) {
-        const m = t.indexOf("]", k);
-        if (m < 0 || m >= end || m - k > 8) return null;
+        // Looked for only as far as an index can reach, not to the end of the text.
+        let m = k + 1;
+        while (m < end && m - k <= MAX_ROOT_INDEX && t.charCodeAt(m) !== 93) m++;
+        if (m >= end || t.charCodeAt(m) !== 93) return null;
         const index = t.slice(k + 1, m).trim();
         const up = ROOT[index] ?? (raised(index, SUPERSCRIPT) ? `${raised(index, SUPERSCRIPT)}${SQRT}` : null);
         if (!index || up === null) return null;
@@ -248,7 +305,10 @@ class Reader {
       const inside = a && this.math(a.from, a.to, depth + 1);
       if (!a || inside === null || !inside.trim()) return null;
       const x = inside.trim();
-      return { text: ONE_TERM.test(x) ? `${sign}${x}` : `${sign}(${x})`, next: a.next };
+      // `\sqrt{2}x` is not the root of 2x, and `\sqrt{x}^2` is not the root of x squared.
+      const bare = ONE_TERM.test(x) && !this.runsOn(a.next, end);
+      const root = bare ? `${sign}${x}` : `${sign}(${x})`;
+      return { text: this.raisedAt(a.next, end) ? `(${root})` : root, next: a.next };
     }
 
     if (TEXT.has(name) || STYLE.has(name) || name in ACCENT || name === "mathbb") {
@@ -272,7 +332,8 @@ class Reader {
 
     if (SPACE.has(name)) return { text: "", next: j, space: true };
     if (SILENT.has(name)) return { text: "", next: j };
-    if (NAMED.has(name)) return { text: name, next: j };
+    // `x\sin x` is "x sin x": a function's name does not run on from a letter.
+    if (NAMED.has(name)) return { text: WORD_CHAR.test(before) || before === ")" ? ` ${name}` : name, next: j };
 
     const greek = Object.hasOwn(GREEK, name) ? GREEK[name] : undefined;
     if (greek !== undefined) {
@@ -360,7 +421,9 @@ class Reader {
           const aWord = !sup && inside.length > 1 && /^[A-Za-z]+$/.test(inside);
           const up = aWord ? null : raised(inside, sup ? SUPERSCRIPT : SUBSCRIPT);
           const one = [...inside].length === 1;
-          put(up ?? (one || aWord ? `${t[i]}${inside}` : `${t[i]}(${inside})`));
+          // `e^{x}y` and `v_{max}t` keep their brackets, or they read `e^xy` and `v_maxt`.
+          const bare = (one || aWord) && !this.runsOn(next, to);
+          put(up ?? (bare ? `${t[i]}${inside}` : `${t[i]}(${inside})`));
         }
         i = next;
       } else if (c === 123) {
@@ -393,7 +456,9 @@ class Reader {
  */
 function isDollarMath(inside: string, before: string, after: string): boolean {
   if (!inside || /^\s|\s$/.test(inside)) return false;
-  if (WORD_CHAR.test(before) || WORD_CHAR.test(after)) return false;
+  const hangs = HANGS.test(inside);
+  if (ASCII_WORD.test(before) && !hangs) return false;
+  if (ASCII_WORD.test(after) && !hangs && !ONE_LETTER.test(inside)) return false;
   return /[\\^_=]/.test(inside) || ONE_LETTER.test(inside);
 }
 
@@ -430,6 +495,17 @@ function onePass(text: string): string {
   let last = "";
   /** Where the word being read began, for `PATH_START`. */
   let wordStart = 0;
+  /** The word `PATH_START` was last asked about, and its answer: once per word. */
+  let pathAsked = -1;
+  let pathAnswer = false;
+  const inPath = (): boolean => {
+    if (pathAsked !== wordStart) {
+      pathAsked = wordStart;
+      PATH_START.lastIndex = wordStart;
+      pathAnswer = PATH_START.test(t);
+    }
+    return pathAnswer;
+  };
   /** A closing delimiter that was looked for and is not there is not looked for again. */
   const missing = { paren: false, bracket: false, display: false };
 
@@ -560,8 +636,7 @@ function onePass(text: string): string {
       if (isLetter(next)) {
         let j = i + 1;
         while (j < n && isLetter(t.charCodeAt(j))) j++;
-        PATH_START.lastIndex = wordStart;
-        const got = isLetter(last.charCodeAt(0)) || PATH_START.test(t)
+        const got = isLetter(last.charCodeAt(0)) || inPath()
           ? null
           : reader.command(i + 1, n, 0, last, false);
         if (got && got.text) {
