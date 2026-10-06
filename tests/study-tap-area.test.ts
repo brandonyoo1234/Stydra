@@ -3,12 +3,19 @@
  * shown only where there is a keyboard.
  *
  * Measured in Chrome with Instagram's user agent at 390 wide before this: the
- * pack page's Prev and Next drew 39px, Hard / Medium / Easy 42 (62 at 320,
- * where the shortcut numeral wrapped each label onto a second line), and the
- * × on the "open this in your browser" strip 32 × 32. Both phone platforms ask
- * for 44. Padding would move the card and the row under it on every flip, so
- * the region grows instead, with globals.css's `.tap` and its variants: the
- * sums below are those classes' insets added to the boxes the classes draw.
+ * pack page's Prev and Next drew 39px, the three ratings 42 (62 at 320, where
+ * the shortcut numeral wrapped each label onto a second line), and the × on
+ * the "open this in your browser" strip 32 × 32. Both phone platforms ask for
+ * 44. The region grows to meet it, with globals.css's `.tap` and its
+ * variants: the sums below are those classes' insets added to the boxes the
+ * classes draw.
+ *
+ * The boxes have changed since, and the sums follow them. The ratings are
+ * stored as hard / medium / easy and read Forgot / Got it / Easy on screen.
+ * Each is a 44px box now (`min-h-11`), the height of the Prev and Next it
+ * takes the place of, because at 42 the card above moved a pixel on every
+ * flip (tests/pack-study-finish.test.ts); `tap-y` still grows the tap past
+ * the box, up and down only.
  *
  * "Press 1 · 2 · 3 to rate" and "← → to navigate · Space to flip" are a line
  * nobody on a phone can act on, and the numerals in the rating buttons are

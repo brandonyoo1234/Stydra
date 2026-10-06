@@ -84,7 +84,9 @@ test("the offer is drawn for a student who rated every card", () => {
 test("the first button goes back to a look still owed, and the second leaves the pack", () => {
   const row = flat(SUMMARY.slice(SUMMARY.indexOf('<div className="mt-7 flex gap-3 justify-center">')));
   // Study again throws the deal away, so it waits for the deal to be over.
-  assert.match(row, /^<div [^>]*> \{allDone \? \( <button onClick=\{restart\} [^>]*>\{t\("pack\.studyAgain"\)\}<\/button> \) : \( <button onClick=\{\(\) => setPaused\(false\)\} [^>]*>\{t\("pack\.keepStudying"\)\}<\/button> \)\}/,
+  // Keep studying lifts the pause and nothing else of the deal; the run it
+  // quiets is the "in a row" badge's, which is drawn again without its bump.
+  assert.match(row, /^<div [^>]*> \{allDone \? \( <button onClick=\{restart\} [^>]*>\{t\("pack\.studyAgain"\)\}<\/button> \) : \( <button onClick=\{\(\) => \{ setPaused\(false\); setRun\(quietRun\); \}\} [^>]*>\{t\("pack\.keepStudying"\)\}<\/button> \)\}/,
     "the first button no longer keeps a deal with a look owed");
   assert.match(row, /\{passDone \? \( <button onClick=\{leave\} [^>]*>\{t\("pack\.done"\)\}<\/button> \) : \(/,
     "a finished pack's second button is not the finished panel's Done");

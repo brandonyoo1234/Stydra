@@ -17,8 +17,10 @@ import { saveCardRating } from "@/lib/card-progress";
 import { useOutboxFlush } from "@/lib/use-outbox-flush";
 import { trackFirstStudy } from "@/lib/first-study";
 import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
+import { StreakBadge } from "@/components/study-fx/StreakBadge";
+import { ratingRun } from "@/lib/study-fx";
 import { Confetti } from "@/components/Confetti";
-import { finishCelebrates } from "@/lib/study-finish";
+import { finishCelebrates, NO_RUN, quietRun, runAfterPress, runEases, type PackRun } from "@/lib/study-finish";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, isSubmitEnter, ratingKey } from "@/lib/keyboard";
@@ -578,6 +580,10 @@ function StudyMode({
   // by the rating that finishes the deal — see lib/study-finish.ts for why not
   // by Exit, and why not while a Hard card is still owed its second look.
   const [confetti, setConfetti] = useState(false);
+  // "3 in a row" on the card, as /review has it: Got it and Easy carry the
+  // run, Forgot ends it. Kept by card, because Prev can correct a rating here
+  // and a correction is not another card known. See lib/study-finish.ts.
+  const [run, setRun] = useState<PackRun>(NO_RUN);
 
   const handleRate = useCallback((ease: Ease) => {
     // The first card rated is the first thing a paused summary has to say, so
@@ -608,6 +614,7 @@ function StudyMode({
     }
     setDeal(next);
     setFlipped(false);
+    setRun((r) => runAfterPress(r, { card: current, ease, secondLook: practice }));
     if (finishCelebrates({ wasOver: dealOver(deal, total), isOver: dealOver(next, total), rated: next.rated.size })) setConfetti(true);
   }, [current, total, onRate, deck.done, backGuard, deal, liveProgress]);
 
@@ -718,6 +725,11 @@ function StudyMode({
     setPaused(false);
     // A new pass, and its summary is owed when it is finished.
     summaryOnce.current = false;
+    // The burst belongs to the pass that ended. Left up, its canvas fell over
+    // the new pass's first card for the three seconds it had left.
+    setConfetti(false);
+    // And a new pass has no card known in a row yet.
+    setRun(NO_RUN);
   }
 
   const card = flashcards[current];
@@ -862,7 +874,7 @@ function StudyMode({
                 <button onClick={restart}
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.studyAgain")}</button>
               ) : (
-                <button onClick={() => setPaused(false)}
+                <button onClick={() => { setPaused(false); setRun(quietRun); }}
                   className="btn-glow px-5 py-2.5 text-sm">{t("pack.keepStudying")}</button>
               )}
               {passDone ? (
@@ -902,6 +914,14 @@ function StudyMode({
           </div>
         ) : (
           <>
+            {/* The card, and "3 in a row" on its top edge. On /review the badge
+                sits inside the card's corner; here that corner is where
+                "Second look" is written on both faces, so it rides the border
+                above it and covers no word. It is beside the button, not in
+                it: the card's name stays its question, and the badge does not
+                turn over with the card. The anchor has no height and is out
+                of the flow, so the badge arriving moves nothing. */}
+            <div className="relative flex w-full max-w-xl">
             <button key={current} type="button" onClick={() => setFlipped((f) => !f)} aria-expanded={flipped}
               className="study-fx-card-in w-full max-w-xl [perspective:1200px] text-left">
               {/* One column no wider than the card, faces that may shrink
@@ -930,6 +950,10 @@ function StudyMode({
                 </div>
               </div>
             </button>
+            <span data-run-anchor className="pointer-events-none absolute inset-x-0 -top-7 h-0">
+              <StreakBadge run={ratingRun(runEases(run))} live={run.live} labelKey="review.inARow" />
+            </span>
+            </div>
 
             {flipped ? (
               // The numerals are the keyboard shortcut for each rating, and
@@ -1207,7 +1231,7 @@ function RecallMode({
       setResult(null);
     } else {
       setDone(true);
-      if (finishCelebrates({ wasOver: done, isOver: true, rated: answered })) setConfetti(true);
+      if (finishCelebrates({ wasOver: done, isOver: true, rated: answered, known: tally.correct + tally.partial })) setConfetti(true);
     }
   }
 
@@ -1216,6 +1240,8 @@ function RecallMode({
     backGuard.release();
     setCurrent(0); setAnswer(""); setResult(null); setDone(false); setPaused(false);
     setTally({ correct: 0, partial: 0, incorrect: 0 });
+    // The burst was for the round that ended, not for this one's first card.
+    setConfetti(false);
   }
 
   if (!card) return null;
