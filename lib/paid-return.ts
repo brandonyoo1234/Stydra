@@ -28,6 +28,20 @@ export function isPaid(plan: string | null | undefined): boolean {
 }
 
 /**
+ * Whether a free-quota wall may be drawn for this plan: for anything that is
+ * not known to be paid.
+ *
+ * Not `plan === "free"`. null is a plan read that failed or has not answered,
+ * and the screens send that press to the server rather than guess; when the
+ * server then refuses with quota_packs_free, it has said the account is free,
+ * and a wall that waits for the client to agree is a refusal with nothing on
+ * the screen. Only a plan that reads paid takes the wall down.
+ */
+export function showsFreeWall(plan: string | null | undefined): boolean {
+  return !isPaid(plan);
+}
+
+/**
  * The plan went from free to paid while this screen was open.
  *
  * `before` is the plan the screen was showing. Only a known "free" counts as

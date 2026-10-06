@@ -35,6 +35,7 @@ import assert from "node:assert/strict";
 
 import { src, sources, apiRoutes, block, closeParen } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { showsFreeWall } from "../lib/paid-return";
 
 /** A route whose spend is counted against a monthly quota, as the server sees it. */
 type Metered = {
@@ -417,15 +418,37 @@ test("/notes takes the free wall and the free meter down when the plan turns pai
   assert.doesNotMatch(body, /Transcript|Draft|Recording|discard/i, `${NOTES}: ${handler} reaches for the transcript, the draft or the recorder`);
 });
 
-test("/notes draws the free wall and the free meter only while the plan reads free", () => {
+test("a free wall stands for every plan that is not known to be paid", () => {
+  // A plan read that failed, or never ran because the session id had not
+  // arrived, is null. The press goes to the server, and its quota_packs_free
+  // has to find a wall to land in.
+  assert.equal(showsFreeWall(null), true, "an unread plan draws no wall, so the server's free-quota refusal is silent");
+  assert.equal(showsFreeWall(undefined), true);
+  assert.equal(showsFreeWall(""), true);
+  assert.equal(showsFreeWall("free"), true, "the free plan has no wall");
+  assert.equal(showsFreeWall("pro"), false, "Pro is sold Pro");
+  assert.equal(showsFreeWall("max"), false, "Max is sold Pro");
+  // A plan this build has never heard of is still somebody's subscription.
+  assert.equal(showsFreeWall("team"), false);
+});
+
+test("/notes draws the free wall unless the plan reads paid, the free meter only while it reads free", () => {
   const s = withoutComments(src(NOTES));
   // Both places the one `freeWall` is drawn: under the meter on arrival, and
   // beside Generate after a press. The definition is `const freeWall = (`.
   const sites = s.split("\n").filter((line) => /\bfreeWall\}/.test(line));
   assert.equal(sites.length, 2, `${NOTES}: expected the wall drawn in two places, found ${sites.length}`);
   for (const line of sites) {
-    assert.match(line, /plan === "free" &&/, `${NOTES}: a free wall is drawn whatever the plan is: ${line.trim()}`);
+    assert.match(line, /wallAtTop && showsFreeWall\(plan\) &&/, `${NOTES}: a free wall is drawn whatever the plan is: ${line.trim()}`);
+    // The gate this replaced: null is not "free", and a refusal from the
+    // server on an unread plan drew nothing.
+    assert.doesNotMatch(line, /plan === "free"/, `${NOTES}: the wall waits for the plan read to agree with the server: ${line.trim()}`);
   }
+  // The path that gate left with nothing on the screen: the server's
+  // quota_packs_free is filed as a quota (so the red box stands down for it),
+  // and the wall is the only other box there is.
+  assert.match(s, /if \(r\.code === "quota_packs_free"\) \{\s*say\(message, "free"\);\s*return;/, `${NOTES}: the server's free-quota refusal is no longer filed as a quota`);
+  assert.match(s, /\{!wallAtTop && showsFreeWall\(plan\) && freeWall\}\s*(?:\{\s*\}\s*)*\{error && !quota && \(/, `${NOTES}: the press's wall and the red box are no longer the two boxes beside Generate`);
   // LastFreePack sells the same upgrade, and is held inside the same block.
   assert.match(
     s,

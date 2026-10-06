@@ -33,7 +33,7 @@ import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import { arrivalWall } from "@/lib/free-cap";
 import { arrivedFromCheckout, upgradeStartedAt } from "@/lib/plan-refresh";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
-import { justPaid, paidPlanName } from "@/lib/paid-return";
+import { justPaid, paidPlanName, showsFreeWall } from "@/lib/paid-return";
 import UsageMeter from "@/components/UsageMeter";
 import LastFreePack from "@/components/LastFreePack";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
@@ -1077,11 +1077,11 @@ export default function LiveNotesPage() {
             </div>
           )}
           {/* The month already spent, said before the recorder and the
-              transcript rather than after them. Only while the plan still
-              reads free: a purchase in another tab turns it through
-              usePlanRefresh, and a wall selling Pro to someone who has just
-              bought it is the wall inviting a second payment. */}
-          {wallAtTop && plan === "free" && <div className="mt-4">{freeWall}</div>}
+              transcript rather than after them. Never once the plan reads
+              paid: a purchase in another tab turns it through usePlanRefresh,
+              and a wall selling Pro to someone who has just bought it is the
+              wall inviting a second payment. */}
+          {wallAtTop && showsFreeWall(plan) && <div className="mt-4">{freeWall}</div>}
         </div>
 
         {/* The way out, above the sentence that asks for it. "Open Stydra in
@@ -1257,10 +1257,14 @@ export default function LiveNotesPage() {
 
             {/* The free wall's place when a press raised it: beside the
                 button that was pressed. See `freeWall` and `wallAtTop`. */}
-            {/* Only while the plan still reads free, as at the top: the one
-                refusal this box holds is the free quota, and a subscriber has
-                none to be refused. */}
-            {!wallAtTop && plan === "free" && freeWall}
+            {/* Unless the plan reads paid, as at the top — which is not the
+                same as "while it reads free". A plan read that failed leaves
+                `plan` null, the press goes to the server, and the server's
+                quota_packs_free is then the only thing that knows this
+                student is on the free plan: asking for "free" here drew
+                nothing at all for them, wall or sentence, under a button
+                that looked dead. See `showsFreeWall`. */}
+            {!wallAtTop && showsFreeWall(plan) && freeWall}
             {error && !quota && (
               <div className="rounded-xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>

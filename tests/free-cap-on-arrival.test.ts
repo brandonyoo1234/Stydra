@@ -374,10 +374,10 @@ test("reading the mark leaves it where usePlanRefresh can still find it", async 
 
 test("/notes draws the arrival wall above the recorder and the transcript, the press's beside Generate", () => {
   const meter = NOTES.indexOf("<UsageMeter used={usage.used}");
-  const top = NOTES.indexOf('{wallAtTop && plan === "free" && <div className="mt-4">{freeWall}</div>}');
+  const top = NOTES.indexOf('{wallAtTop && showsFreeWall(plan) && <div className="mt-4">{freeWall}</div>}');
   const recorder = NOTES.indexOf("onClick={startRecording}");
   const box = NOTES.indexOf('id="notes-transcript"');
-  const bottom = NOTES.indexOf('{!wallAtTop && plan === "free" && freeWall}');
+  const bottom = NOTES.indexOf('{!wallAtTop && showsFreeWall(plan) && freeWall}');
   const generate = NOTES.indexOf("onClick={generateFromTranscript}");
   assert.ok(meter > 0 && top > meter, "the arrival wall isn't under the meter");
   assert.ok(recorder > top && box > top, "the arrival wall is below the recorder or the transcript box");
