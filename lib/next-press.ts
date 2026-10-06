@@ -50,10 +50,19 @@ export function nextPressTaken(shownAt: number | null, now: number): boolean {
  * repeats of that same Enter then land, a few every hundred milliseconds for
  * as long as the key is down, each one a click. The window above stops the
  * early ones; nothing but this stops the rest.
+ *
+ * Only the keys that press a button are held back. Focus sits on Next for as
+ * long as the answer is on screen, so every other key the student holds goes
+ * through this too, and an arrow or Page Down held to read the explanation
+ * below is a scroll: stopping its repeats left the page one step down and
+ * stuck there.
  */
-export function heldKey(event: { repeat: boolean }): boolean {
-  return event.repeat === true;
+export function heldKey(event: { repeat: boolean; key: string }): boolean {
+  return event.repeat === true && PRESS_KEYS.has(event.key);
 }
+
+/** The keys a browser turns into a click on a focused button ("Spacebar" is the old name some webviews still send). */
+const PRESS_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "Spacebar"]);
 
 /**
  * The clock both ends of the rule read: when the answering press was made and

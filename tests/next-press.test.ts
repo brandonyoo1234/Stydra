@@ -46,8 +46,18 @@ test("a clock that cannot be read never leaves Next dead", () => {
 });
 
 test("a held key is one press", () => {
-  assert.equal(heldKey({ repeat: true }), true);
-  assert.equal(heldKey({ repeat: false }), false);
+  for (const key of ["Enter", " ", "Spacebar"]) {
+    assert.equal(heldKey({ repeat: true, key }), true, `the repeats of a held ${JSON.stringify(key)} pressed Next`);
+    assert.equal(heldKey({ repeat: false, key }), false, `the first ${JSON.stringify(key)} on Next did nothing`);
+  }
+});
+
+test("a key held to read the answer still scrolls with focus on Next", () => {
+  // Focus is on Next from the answer on, so these all pass through its handler.
+  for (const key of ["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", "Tab", "Escape", "j", "Unidentified", ""]) {
+    assert.equal(heldKey({ repeat: true, key }), false, `the repeats of a held ${JSON.stringify(key)} were swallowed`);
+    assert.equal(heldKey({ repeat: false, key }), false);
+  }
 });
 
 const PAGE = withoutComments(src("app/quiz/[id]/page.tsx"));
