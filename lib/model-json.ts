@@ -197,8 +197,15 @@ export function readProse(value: unknown): Prose {
  * What it takes off is only what cannot be content in a sentence: emphasis
  * markers around something (`stripEmphasis`, so `3 * 4` keeps its operator),
  * backticks, and a heading or bullet marker at the start of a line. A dash
- * between words becomes a comma, which is what it was standing in for; a dash
- * between digits is a range or a minus and stays.
+ * between words becomes a comma, which is what it was standing in for
+ * (`proseDashes`, which also says which dashes are content and stay).
+ *
+ * The line markers have two exceptions, both because the marker is also a
+ * character a sentence can open with. `- ` before a digit is a minus
+ * (`- 5 is the answer`), so it stays. A single `#` before a lowercase letter
+ * is the sign being talked about (`# is the hash symbol`), so it stays; a
+ * heading opens on a capital, a digit or a script without case, and a run of
+ * two to six is a heading whatever follows.
  *
  * And one pair `stripEmphasis` leaves on purpose. It will not close a run on a
  * marker with a letter straight after it, which is what keeps `2**3 and 4**5`
@@ -209,14 +216,93 @@ export function readProse(value: unknown): Prose {
  */
 const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?=\p{L})/gu;
 
+/**
+ * A dash that joins two thoughts becomes a comma; a dash that is part of what
+ * is being said stays exactly as written.
+ *
+ * The first version looked only for a dash with something either side, so
+ * `1914—1918` came out `1914, 1918`, `ΔG = ΔH – TΔS` came out `ΔG = ΔH, TΔS`
+ * and `fell to — 40 °C` lost its minus: a false statement in the one place the
+ * student is being told what is true. So a dash (an em dash, or an en dash or
+ * `--` with a space on both sides) is prose only when all of this holds:
+ *
+ *   - the character before it is a letter or closes a bracket or quote, and
+ *     the one after is a letter or opens a bracket or quote. A digit on either
+ *     side makes it a range, a minus or a bond (`7.35 – 7.45`, `— 40`,
+ *     `CH3—CH2`), and that costs a real aside after a number its comma
+ *     (`12 — you added` keeps the dash), which is the cheap way to be wrong;
+ *   - its clause, the text of the line between sentence punctuation, holds no
+ *     operator sign, so the minus in `ΔH – TΔS` survives beside its `=`;
+ *   - it is not an unspaced em dash between two chemical symbols (`C—H`,
+ *     `O—H`): each side a run of capital-led one or two letter symbols.
+ *
+ * An unspaced en dash and a lone hyphen are never touched, as before.
+ */
+const DASH = /(?<=(\S))(\s*)(—+|–|--)(\s*)(?=(\S))/gu;
+/** `\u0022` and `\u0027` are the straight quotes, which open and close alike. */
+const BEFORE_A_PROSE_DASH = /[\p{L}\p{M}\p{Pe}\p{Pf}\u0022\u0027]/u;
+const AFTER_A_PROSE_DASH = /[\p{L}\p{M}\p{Ps}\p{Pi}\u0022\u0027¿¡]/u;
+/**
+ * A sign that makes its clause a line of working. Written as escapes because
+ * the emoji scan (tests/decorative-emoji.test.ts) reads this file as markup:
+ * less than and greater than, times, divided by, plus-or-minus, about equal,
+ * not equal, at most, at least, proportional to, root, then the arrows of a
+ * reaction or an implication (the four plain ones, both ways, equilibrium,
+ * implies).
+ */
+const OPERATOR = /[=+^*\u003C\u003E\u00D7\u00F7\u00B1\u2248\u2260\u2264\u2265\u221D\u221A\u2190-\u2194\u21CC\u21D2]/u;
+const CLAUSE_END = /[.!?;:](?=\s|$)|[。！？；：]/gu;
+const SYMBOLS_BEFORE = /(?<![A-Za-z0-9])(?:[A-Z][a-z]?\d*)+$/;
+const SYMBOLS_AFTER = /^(?:[A-Z][a-z]?\d*)+(?![A-Za-z0-9])/;
+
+/** The clause of `line` that the character at `at` sits in. */
+function clauseAround(line: string, at: number): string {
+  let from = 0;
+  let to = line.length;
+  for (const end of line.matchAll(CLAUSE_END)) {
+    if (end.index < at) from = end.index + 1;
+    else {
+      to = end.index;
+      break;
+    }
+  }
+  return line.slice(from, to);
+}
+
+function proseDashes(line: string): string {
+  return line.replace(
+    DASH,
+    (whole: string, left: string, gapBefore: string, dash: string, gapAfter: string, right: string, at: number) => {
+      const em = dash.startsWith("—");
+      if (!em && !(gapBefore && gapAfter)) return whole;
+      if (!BEFORE_A_PROSE_DASH.test(left) || !AFTER_A_PROSE_DASH.test(right)) return whole;
+      if (OPERATOR.test(clauseAround(line, at))) return whole;
+      if (
+        dash === "—" &&
+        !gapBefore &&
+        !gapAfter &&
+        SYMBOLS_BEFORE.test(line.slice(0, at)) &&
+        SYMBOLS_AFTER.test(line.slice(at + whole.length))
+      ) {
+        return whole;
+      }
+      return ", ";
+    },
+  );
+}
+
+/** A heading or bullet marker opening a line; see `plainProse` for the two it leaves. */
+const LINE_MARKER = /^\s*(?:#{2,6}\s+|#\s+(?![\s\p{Ll}])|-\s+(?!\s|\.?\d)|[•*]\s+)/u;
+
 export function plainProse(text: string): string {
   return text
     .split("\n")
     .map((line) =>
-      stripEmphasis(line.replace(/^\s*(?:#{1,6}\s+|[-•*]\s+)/, ""))
-        .replace(BOLD_BEFORE_A_PARTICLE, "$1")
-        .replace(/`+/g, "")
-        .replace(/(?<=\S)\s*(?:—|\s–\s|\s--\s)\s*(?=\S)/g, ", ")
+      proseDashes(
+        stripEmphasis(line.replace(LINE_MARKER, ""))
+          .replace(BOLD_BEFORE_A_PARTICLE, "$1")
+          .replace(/`+/g, ""),
+      )
         .replace(/\s*—\s*$/, "")
         .replace(/ {2,}/g, " ")
         .replace(/ ,/g, ",")

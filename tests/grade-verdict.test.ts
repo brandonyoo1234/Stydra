@@ -240,6 +240,24 @@ test("feedback reaches the recall screen without the model's markdown", () => {
   assert.match(src("app/api/grade/route.ts"), /Plain text only: no markdown, no asterisks or bold, and no dashes used as punctuation\./);
 });
 
+test("feedback keeps the minus in a formula and the dash in a range", () => {
+  // The dash rule took these for asides: the student was told ΔG = ΔH, TΔS,
+  // and that the war ran 1914, 1918.
+  const science =
+    "Close **but** the relation is ΔG = ΔH – TΔS. The war ran 1914 – 1918 — you wrote 1915, and it fell to — 40 °C.";
+  assert.deepEqual(readGrade(answer(graded("partial", science))), {
+    verdict: "partial",
+    feedback:
+      "Close but the relation is ΔG = ΔH – TΔS. The war ran 1914 – 1918 — you wrote 1915, and it fell to — 40 °C.",
+  });
+  // The aside in the same reply still loses its dash.
+  const mixed = "ΔG = ΔH – TΔS. The entropy term — scaled by T — decides it.";
+  assert.equal(
+    readGrade(answer(graded("correct", mixed)))?.feedback,
+    "ΔG = ΔH – TΔS. The entropy term, scaled by T, decides it.",
+  );
+});
+
 function fn(source: string, name: string): string {
   const at = source.indexOf(`function ${name}(`);
   assert.notEqual(at, -1, `${name} is gone`);

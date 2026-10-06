@@ -69,6 +69,72 @@ test("what is content stays: operators, ranges, minus signs, hyphenated words", 
   }
 });
 
+test("a dash that is a minus, a range or a bond is not an aside", () => {
+  // Each of these came out with a comma where the dash was: 1914, 1918;
+  // ΔG = ΔH, TΔS; fell to, 40 °C. A false statement, in the explanation.
+  for (const kept of [
+    "The war ran 1914—1918",
+    "pH 7.35 – 7.45 is normal.",
+    "ΔG = ΔH – TΔS",
+    "ΔG = ΔH — TΔS",
+    "5 -- 3 = 2",
+    // Any operator sign makes the clause a line of working, not only `=`.
+    "The area a × b – c is what is left.",
+    "x ≥ y — z holds here.",
+    "Acid + base ⇌ salt — water is wrong.",
+    "Glucose → pyruvate – lactate under no oxygen.",
+    "CH3—CH2—OH",
+    "The C—H bond is polar, and so is O—H.",
+    "Temperature fell to — 40 °C.",
+    // An en dash or a double hyphen with no space round it joins two names.
+    "The Michaelis–Menten curve flattens.",
+    "The acid--base pair is conjugate.",
+    "전쟁은 1914 – 1918년에 있었어요.",
+    "전쟁은 1914–1918년에 있었어요.",
+    // A digit on either side is enough, so an aside after a number keeps its
+    // dash. That is the price, and it is a dash on screen, not a wrong fact.
+    "The answer is 12 — you added instead.",
+  ]) {
+    assert.equal(plainProse(kept), kept);
+  }
+});
+
+test("a line that opens on a minus or on the hash sign itself keeps it", () => {
+  assert.equal(plainProse("- 5 is the answer"), "- 5 is the answer");
+  assert.equal(plainProse("- .5 is the answer"), "- .5 is the answer");
+  // One `#` before a lowercase word is the sign being talked about.
+  assert.equal(plainProse("# is the hash symbol"), "# is the hash symbol");
+  // A heading opens on a capital, a digit or a script without case; two or
+  // more hashes are a heading whatever follows.
+  assert.equal(plainProse("# Why it works\nBecause."), "Why it works\nBecause.");
+  assert.equal(plainProse("# Why"), "Why");
+  assert.equal(plainProse("# 1. The matrix"), "1. The matrix");
+  assert.equal(plainProse("# 왜 그런가요"), "왜 그런가요");
+  assert.equal(plainProse("## why"), "why");
+  assert.equal(plainProse("- 3rd point"), "- 3rd point");
+  assert.equal(plainProse("- Three ATP"), "Three ATP");
+});
+
+test("a dash between two thoughts is still a comma, in every language", () => {
+  for (const [said, shown] of [
+    ["the mitochondria — the powerhouse", "the mitochondria, the powerhouse"],
+    ["It is the matrix (not the membrane) — \"inside\", not on it.", "It is the matrix (not the membrane), \"inside\", not on it."],
+    ["세포 — 생명의 단위", "세포, 생명의 단위"],
+    ["**정답**은 미토콘드리아 — 세포의 발전소예요.", "정답은 미토콘드리아, 세포의 발전소예요."],
+    ["細胞 — 生命の単位です。", "細胞, 生命の単位です。"],
+    ["細胞——生命の単位です。", "細胞, 生命の単位です。"],
+    ["La célula —la unidad de la vida— es pequeña.", "La célula, la unidad de la vida, es pequeña."],
+    ["La mitochondrie – la centrale de la cellule – produit l'ATP.", "La mitochondrie, la centrale de la cellule, produit l'ATP."],
+    // The formula's clause ends at its full stop; the aside after it is prose.
+    ["ΔG = ΔH – TΔS. The entropy term — scaled by T — decides it.", "ΔG = ΔH – TΔS. The entropy term, scaled by T, decides it."],
+    // A capitalised word is not a chemical symbol.
+    ["Use it daily—Stop and it reverses.", "Use it daily, Stop and it reverses."],
+    ["That was Mendel—He bred peas.", "That was Mendel, He bred peas."],
+  ] as const) {
+    assert.equal(plainProse(said), shown);
+  }
+});
+
 test("plain sentences in every script pass through untouched", () => {
   for (const line of [
     "Growth plateaus because the drug only works while you use it.",
