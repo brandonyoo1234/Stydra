@@ -1205,6 +1205,10 @@ const zh: Dictionary = {
     // w38 review-keep-going: the summary's offer of the new cards a session
     // of twenty held back.
     keepGoing: { other: "继续 — 还有 {count} 张新卡" },
+    // w45 review-run-and-streak: the run of cards known, on the card, and the
+    // streak in days on the finish once today is on record.
+    inARow: "连续 {count} 张",
+    streakDays: { other: "🔥 连续 {count} 天。今天已计入。" },
   },
   quiz: {
     pickTitle: "来测测自己",

@@ -1242,6 +1242,10 @@ const pt: Dictionary = {
     // w38 review-keep-going: the summary's offer of the new cards a session
     // of twenty held back.
     keepGoing: { one: "Continuar — mais {count} cartão novo", other: "Continuar — mais {count} cartões novos" },
+    // w45 review-run-and-streak: the run of cards known, on the card, and the
+    // streak in days on the finish once today is on record.
+    inARow: "{count} seguidos",
+    streakDays: { one: "🔥 Sequência de {count} dia. Hoje está garantido.", other: "🔥 Sequência de {count} dias. Hoje está garantido." },
   },
   quiz: {
     pickTitle: "Teste-se",

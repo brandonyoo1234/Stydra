@@ -1331,6 +1331,10 @@ const ko: Dictionary = {
     // w38 review-keep-going: the summary's offer of the new cards a session
     // of twenty held back.
     keepGoing: { other: "계속하기 — 새 카드 {count}장 더" },
+    // w45 review-run-and-streak: the run of cards known, on the card, and the
+    // streak in days on the finish once today is on record.
+    inARow: "{count}장 연속",
+    streakDays: { other: "🔥 {count}일 연속. 오늘은 확정됐습니다." },
   },
   quiz: {
     pickTitle: "스스로 퀴즈 풀기",

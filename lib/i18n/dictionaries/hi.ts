@@ -1235,6 +1235,10 @@ const hi: Dictionary = {
     // w38 review-keep-going: the summary's offer of the new cards a session
     // of twenty held back.
     keepGoing: { one: "जारी रखें — {count} और नया कार्ड", other: "जारी रखें — {count} और नए कार्ड" },
+    // w45 review-run-and-streak: the run of cards known, on the card, and the
+    // streak in days on the finish once today is on record.
+    inARow: "लगातार {count} याद",
+    streakDays: { one: "🔥 {count} दिन की स्ट्रीक। आज दर्ज हो गया।", other: "🔥 {count} दिन की स्ट्रीक। आज दर्ज हो गया।" },
   },
   quiz: {
     pickTitle: "खुद को परखें",

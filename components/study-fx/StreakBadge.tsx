@@ -14,14 +14,24 @@ import { isRunMilestone, showsRun, sparkStart, SPARKS } from "@/lib/study-fx";
  * words (`SPARKS` in lib/study-fx.ts). Both are CSS, inside the reduced-motion query, and neither holds up the Next
  * button. `live` is false for a quiz picked back up mid-question: the count is
  * still true and still shown, it just does not act out a press from earlier.
+ *
+ * `labelKey` is the sentence, for a screen whose run is not of answers: the
+ * daily review counts cards the student knew, and in Korean or Japanese the
+ * quiz's label says "questions answered correctly". The quiz passes none.
  */
-export function StreakBadge({ run, live }: { run: number; live: boolean }) {
+export type RunLabelKey = "quiz.inARow" | "review.inARow";
+
+export function StreakBadge({ run, live, labelKey = "quiz.inARow" }: {
+  run: number;
+  live: boolean;
+  labelKey?: RunLabelKey;
+}) {
   const { t } = useI18n();
   if (!showsRun(run)) return null;
   return (
     <span key={run} className={`study-fx-streak tnum${live ? " study-fx-bump" : ""}`}>
       <Icon name="flame" size={13} weight={2} />
-      {t("quiz.inARow", { count: run })}
+      {t(labelKey, { count: run })}
       {live && isRunMilestone(run) && SPARKS.map((spark, i) => (
         <span
           key={i}

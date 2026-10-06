@@ -8,6 +8,8 @@
  * anything: it reads what the quiz and the review already know.
  */
 
+import type { Ease } from "@/lib/spaced-repetition";
+
 /**
  * Correct answers in a row, ending at the last question answered.
  *
@@ -24,6 +26,22 @@ export function correctRun(
   while (i >= 0 && (answers[i] === null || answers[i] === undefined)) i--;
   let run = 0;
   for (; i >= 0 && answers[i] === questions[i].correct; i--) run++;
+  return run;
+}
+
+/**
+ * Cards known in a row on the review, ending at the last one rated.
+ *
+ * The review's three buttons read Forgot, Got it and Easy and are stored as
+ * `hard`, `medium` and `easy`. Got it and Easy are a card the student knew and
+ * carry the run on; Forgot (`hard`) ends it, the way a wrong answer ends the
+ * quiz's. Counted back from the newest rating, so the run named is the one
+ * the student is on. A second look is not a rating and is never in the list:
+ * the session writes nothing for it and neither does this.
+ */
+export function ratingRun(ratings: readonly Ease[]): number {
+  let run = 0;
+  for (let i = ratings.length - 1; i >= 0 && ratings[i] !== "hard"; i--) run++;
   return run;
 }
 
@@ -118,4 +136,30 @@ export function celebratesQuiz(
   now: { finished: boolean; score: number; total: number },
 ): boolean {
   return !was.finished && was.live && now.finished && now.total > 0 && now.score === now.total;
+}
+
+/**
+ * Which sentence the review's finish says about the streak, or none yet.
+ *
+ * Three facts, each of which can be missing. Whether today was written is not
+ * known until the write answers (`known`), and until then nothing is said. A
+ * day that was not written is said as that, with no number beside it: the
+ * count would be yesterday's run, on the screen telling the student today may
+ * not have joined it. A day that was written gets the count when the read of
+ * the study days came back with one, and the uncounted sentence when it did
+ * not: `null` is a read that failed or has not landed, and is never a zero.
+ * A zero is not said either. A day on record is a streak of one at least, and
+ * a read that disagrees with that is not one to quote.
+ */
+export type FinishStreak =
+  | { line: "none" }
+  | { line: "notSaved" }
+  | { line: "safe" }
+  | { line: "days"; count: number };
+
+export function finishStreak(day: { known: boolean; recorded: boolean }, streak: number | null): FinishStreak {
+  if (!day.known) return { line: "none" };
+  if (!day.recorded) return { line: "notSaved" };
+  if (streak === null || !Number.isInteger(streak) || streak < 1) return { line: "safe" };
+  return { line: "days", count: streak };
 }

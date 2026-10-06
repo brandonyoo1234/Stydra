@@ -256,7 +256,9 @@ test("every read whose length is an account's business is one this suite can fin
     "app/voice-tutor/page.tsx packs",
     // Not screens: the read that lists what a student owns on the way to
     // deleting one of them, the roster behind a shared pack's member panel, and
-    // the sessions the streak is counted from.
+    // the sessions the streak is counted from: once for the home, and once for
+    // the review's finish, which counts this browser's unsent days in as well.
+    "lib/finish-streak.ts study_sessions",
     "lib/pack-delete.ts packs",
     "lib/pack-members.ts pack_members",
     "lib/streak.ts study_sessions",

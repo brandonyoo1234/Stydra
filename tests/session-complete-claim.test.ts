@@ -140,10 +140,11 @@ test("nothing on the summary offers to fetch the queue again", () => {
   assert.match(FINISHED, gated, "Keep going is drawn without its count deciding");
   //
   // And, since w42, the paused panel's Keep studying, which only puts the card
-  // the pause was taken on back on screen — the same queue, no read.
+  // the pause was taken on back on screen — the same queue, no read. Since w45
+  // it also stills the "3 in a row" badge, so coming back does not replay it.
   const summary = FINISHED
     .replace('<a href="/dashboard" onClick={leave}', '<a href="/dashboard"')
-    .replace("data-resume onClick={() => setPaused(false)}", "data-resume")
+    .replace("data-resume onClick={() => { setPaused(false); setRun((r) => ({ ratings: r.ratings, live: false })); }}", "data-resume")
     .replace(gated, "");
   for (const control of ["onRetry", "onClick", "LoadFailed"]) {
     assert.ok(!summary.includes(control), `the summary draws a ${control} over the panel it is qualifying`);

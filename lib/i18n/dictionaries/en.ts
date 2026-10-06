@@ -1618,6 +1618,11 @@ const en = {
     // w38 review-keep-going: the summary's offer of the new cards a session
     // of twenty held back.
     keepGoing: { one: "Keep going — {count} more new card", other: "Keep going — {count} more new cards" },
+    // w45 review-run-and-streak: the run of cards known, on the card, and the
+    // streak in days on the finish once today is on record. English says
+    // "1 day streak" and "3 day streak" alike; the other languages do not.
+    inARow: "{count} in a row",
+    streakDays: { one: "🔥 {count} day streak. Today is locked in.", other: "🔥 {count} day streak. Today is locked in." },
   },
   quiz: {
     pickTitle: "Quiz yourself",

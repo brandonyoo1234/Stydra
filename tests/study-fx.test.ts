@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, showsRun, sparkStart,
+  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, ratingRun, showsRun, sparkStart,
   RUN_MILESTONES, SPARKS, SPARK_GAP, SPARK_SIZE,
 } from "../lib/study-fx";
 import { START, flipCard, rateCard } from "../lib/review-session";
@@ -47,6 +47,22 @@ test("a run is named from two, and bursts at 3, 5 and 10 only", () => {
     Array.from({ length: 12 }, (_, n) => n).filter(isRunMilestone),
     [3, 5, 10],
   );
+});
+
+test("a review run is the Got its and Easys since the last Forgot", () => {
+  assert.equal(ratingRun([]), 0, "nothing rated is no run");
+  assert.equal(ratingRun(["medium"]), 1);
+  assert.equal(ratingRun(["medium", "medium", "easy"]), 3, "Got it and Easy both count");
+  assert.equal(ratingRun(["easy", "easy", "easy", "easy", "easy"]), 5);
+  // Forgot is the one rating that says the card was not known.
+  assert.equal(ratingRun(["medium", "medium", "easy", "hard"]), 0, "a Forgot ends the run it follows");
+  assert.equal(ratingRun(["hard"]), 0);
+  assert.equal(ratingRun(["medium", "hard", "medium", "easy"]), 2, "and the run starts again after it");
+  assert.equal(ratingRun(["hard", "hard", "medium"]), 1);
+  // The same badge rules as the quiz: named from two, a burst at three.
+  assert.equal(showsRun(ratingRun(["medium"])), false);
+  assert.equal(showsRun(ratingRun(["medium", "easy"])), true);
+  assert.equal(isRunMilestone(ratingRun(["medium", "medium", "easy"])), true);
 });
 
 test("only an answer picked on this visit moves, and each kind moves its own way", () => {
@@ -185,7 +201,7 @@ test("the quiz wears the feedback: option, check, streak, bar, burst", () => {
 
 test("the review wears the feedback: card, bar, flourish, rating press, summary", () => {
   const review = src("components/ReviewSession.tsx");
-  assert.match(review, /className="study-fx-card-in w-full min-w-0 \[perspective:1200px\] text-left"/);
+  assert.match(review, /className="study-fx-card-in relative w-full min-w-0 \[perspective:1200px\] text-left"/);
   assert.match(review, /<div className="relative h-1\.5 w-full rounded-full"[^>]*>\s*<div className="study-fx-fill h-1\.5 rounded-full"[\s\S]{0,90}\/>\s*<RatingFlourish rated=\{session\.rated\} easy=\{session\.easy\} hard=\{session\.hard\} at=\{percent\} \/>/);
   assert.match(review, /<div className="study-fx-ratings flex gap-3">/);
   assert.match(review, /className="study-fx-land mx-auto mb-4"/);
@@ -197,6 +213,37 @@ test("the streak badge takes no room and replays only for a press made now", () 
   assert.match(badge, /<span key=\{run\} className=\{`study-fx-streak tnum\$\{live \? " study-fx-bump" : ""\}`\}>/);
   assert.match(badge, /\{live && isRunMilestone\(run\) && SPARKS\.map/);
   assert.match(OUTSIDE, /\.study-fx-streak \{\s*position: absolute;/);
+});
+
+test("the badge says the quiz's words unless it is told the review's", () => {
+  const badge = src("components/study-fx/StreakBadge.tsx");
+  assert.match(badge, /export type RunLabelKey = "quiz\.inARow" \| "review\.inARow";/);
+  assert.match(badge, /export function StreakBadge\(\{ run, live, labelKey = "quiz\.inARow" \}: \{/);
+  assert.match(badge, /\n  labelKey\?: RunLabelKey;\n/);
+  assert.match(badge, /\{t\(labelKey, \{ count: run \}\)\}/);
+  assert.doesNotMatch(badge, /t\("quiz\.inARow"/, "the words are still fixed to the quiz's");
+});
+
+test("the review counts its run in the card's corner, and replays it only for a rating made now", () => {
+  const review = src("components/ReviewSession.tsx");
+  // The card's button is what `position: absolute` on the badge measures
+  // from: not the page, where Exit is. The badge is the button's last child,
+  // after the face that turns, so it stays the right way round.
+  assert.match(
+    review,
+    /<button key=\{step\} ref=\{firstCard\}[^\n]*className="study-fx-card-in relative [^"]*">\s*<div className=\{`[^`]*\[transform-style:preserve-3d\][\s\S]*?\n {8}<\/div>\s*<StreakBadge run=\{ratingRun\(run\.ratings\)\} live=\{run\.live\} labelKey="review\.inARow" \/>\s*<\/button>/,
+  );
+  // No box of its own around the card: one would be on the page while the
+  // header settles, and be counted as a layout shift the card never was.
+  assert.doesNotMatch(review, /<div[^>]*>\s*<button key=\{step\} ref=\{firstCard\}/);
+  assert.equal(review.split("<StreakBadge").length, 2, "one badge");
+  // A rating made now adds to the run and is live; a second look writes
+  // nothing and neither counts nor replays the burst.
+  assert.match(review, /setRun\(\(r\) => \(secondLook \? \{ ratings: r\.ratings, live: false \} : \{ ratings: \[\.\.\.r\.ratings, ease\], live: true \}\)\);/);
+  // Coming back from the pause panel remounts the badge; it must not burst again.
+  assert.match(review, /data-resume onClick=\{\(\) => \{ setPaused\(false\); setRun\(\(r\) => \(\{ ratings: r\.ratings, live: false \}\)\); \}\}/);
+  // Starts empty and still: a session restored mid-way has no run to claim.
+  assert.match(review, /useState<\{ ratings: readonly Ease\[\]; live: boolean \}>\(\{ ratings: \[\], live: false \}\)/);
 });
 
 test("a spark starts outside the badge and only moves further from it", () => {

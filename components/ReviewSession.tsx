@@ -14,6 +14,9 @@ import { S } from "@/lib/theme-tokens";
 import { useFocusOnArrival } from "@/lib/focus-on-arrival";
 import { Confetti } from "@/components/Confetti";
 import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
+import { StreakBadge } from "@/components/study-fx/StreakBadge";
+import { finishStreak, ratingRun } from "@/lib/study-fx";
+import { readFinishStreak } from "@/lib/finish-streak";
 import { PushAsk } from "@/components/PushAsk";
 import { BrowserHint } from "@/components/BrowserHint";
 import { NewTabLink } from "@/components/NewTabLink";
@@ -35,6 +38,12 @@ import { Icon, type IconName } from "@/components/Icon";
 const LINE = `1px solid ${S.border}`;
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
+/**
+ * The count the finish keeps room for before the streak has been read: three
+ * digits, so a streak of any length a student is likely to hold fits the line
+ * that was reserved for it.
+ */
+const STREAK_ROOM = 888;
 
 /** Named here because this is the component that consumes it. */
 export type SessionCard = QueuedCard;
@@ -217,6 +226,29 @@ export function ReviewSession({
   const dayKnown = raised.dayRecorded || raised.dayMissed;
   const dayRecorded = raised.dayRecorded;
 
+  /**
+   * The ratings of this pass, oldest first, for "3 in a row" on the card.
+   *
+   * The session's own counters say how many were Forgot, not where they fell,
+   * and a run is about where. First-pass ratings only: a second look writes
+   * nothing and counts for nothing (see `rate`), so it neither carries a run on
+   * nor ends one.
+   *
+   * `live` is "the count on screen was just earned by a press". It goes false
+   * on a second look and on coming back from a pause, where the badge is drawn
+   * again with a count from earlier and would otherwise act that press out a
+   * second time. The number is still true and still shown.
+   */
+  const [run, setRun] = useState<{ ratings: readonly Ease[]; live: boolean }>({ ratings: [], live: false });
+
+  /**
+   * The streak in days, for the finish. `null` until it has been read, and
+   * `null` again if the read failed: the line below says the uncounted
+   * sentence for both and never a zero (`finishStreak`).
+   */
+  const [streak, setStreak] = useState<number | null>(null);
+  const streakAsked = useRef(false);
+
   // The step whose rating is already on its way. Turning the card back over is
   // the real guard against a second press — `rateCard` won't rate a face-down
   // card — and React flushes a keydown before delivering the next one, so this
@@ -361,6 +393,9 @@ export function ReviewSession({
       // left to stop: stepped off in this same press, so the next Back leaves
       // the screen instead of landing on it again.
       if (next.finished) backGuard.release();
+      // The run on the card. A first-pass rating joins it and is the press the
+      // badge answers; a second look leaves the count as it stood and quiet.
+      setRun((r) => (secondLook ? { ratings: r.ratings, live: false } : { ratings: [...r.ratings, ease], live: true }));
 
       // A second look moves the card and nothing else. Its first rating, a
       // moment ago, already wrote the schedule, the day and the count; under
@@ -514,6 +549,18 @@ export function ReviewSession({
     if (takeKeepGoingArrival()) firstCard.current?.focus();
   }, []);
 
+  // The streak, read once the summary is up and today is known to be on
+  // record, and only then: before that there is no sentence a number could go
+  // in, and a day that was not saved is told so without one. One read a
+  // session, however many times the summary is shown (a pause and the end are
+  // the same panel). Nothing waits on it; the line says the uncounted sentence
+  // until it answers and keeps saying it if it does not.
+  useEffect(() => {
+    if (!finished || !dayRecorded || !userId || streakAsked.current) return;
+    streakAsked.current = true;
+    void readFinishStreak(supabase, userId).then(setStreak);
+  }, [finished, dayRecorded, userId]);
+
   if (total === 0 && !finished) return <>{empty}</>;
 
   /**
@@ -637,6 +684,10 @@ export function ReviewSession({
   const completionTitle = pausedEarly
     ? t("pack.sessionPaused")
     : typeof completionTitleFor === "function" ? completionTitleFor(session) : completionTitleFor;
+  // Which streak sentence, decided out here for the same reason. The count is
+  // a number only when today was recorded and the read came back with one.
+  const streakLine = finishStreak({ known: dayKnown, recorded: dayRecorded }, streak);
+  const streakDays = streakLine.line === "days" ? streakLine.count : null;
 
   if (finished) {
     return (
@@ -674,10 +725,34 @@ export function ReviewSession({
               drawing whichever sentence the flags happen to read as before
               anything has answered — and it defaulted to the congratulation.
               Nothing at all is the honest thing to show for the half-second
-              the answer is outstanding; the line appears when there is one. */}
-          {userId && dayKnown && (
-            <p className="mt-1 text-sm" style={{ color: dayRecorded ? S.primary : "#F59E0B" }}>
-              {dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}
+              the answer is outstanding; the line appears when there is one.
+
+              Its room is kept from the first paint, though. The sentence
+              arrives after the panel does, and so does the count that turns
+              "Your streak is safe" into "3 day streak": two unseen copies,
+              the uncounted sentence and the counted one at its widest, hold
+              the height of whichever wraps further, and the line that is said
+              is drawn over them in the same cell. So nothing below moves when
+              either lands. The not-saved sentence is longer than both and is
+              not reserved for: it is the rare one, and the day is nearly
+              always known by the time this panel is drawn. The two keys make
+              the counted sentence a new element and not the old one with
+              other words in it: centred text of another length starts
+              somewhere else, and a browser counts that as the line moving.
+
+              The count is said only on a day that was recorded, by a read
+              that came back with a number (`finishStreak`). */}
+          {userId && (
+            <p data-streak-line className="mt-1 grid text-sm" style={{ color: dayKnown && !dayRecorded ? "#F59E0B" : S.primary }}>
+              <span aria-hidden className="invisible col-start-1 row-start-1">{t("review.streakSafe")}</span>
+              <span aria-hidden className="invisible col-start-1 row-start-1">{t("review.streakDays", { count: STREAK_ROOM })}</span>
+              {userId && dayKnown && (
+                streakDays !== null ? (
+                  <span key="days" className="col-start-1 row-start-1">{t("review.streakDays", { count: streakDays })}</span>
+                ) : (
+                  <span key="plain" className="col-start-1 row-start-1">{dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}</span>
+                )
+              )}
             </p>
           )}
           {/* Above the two tiles, not below them. `session.rated` counts what
@@ -702,7 +777,7 @@ export function ReviewSession({
               standing and a pause by Back already spent it, so the next Back
               leaves either way — the pack overlay's rule. */}
           {paused && !ended && (
-            <button type="button" data-resume onClick={() => setPaused(false)}
+            <button type="button" data-resume onClick={() => { setPaused(false); setRun((r) => ({ ratings: r.ratings, live: false })); }}
               className="btn-glow mt-6 inline-flex min-h-11 w-full items-center justify-center px-5 py-2.5 text-sm sm:w-auto">
               {t("pack.keepStudying")}
             </button>
@@ -864,7 +939,15 @@ export function ReviewSession({
           the NEXT card's answer — two or three frames of the answer the student
           was about to be asked to recall. `step` rather than `current` because a
           second look deals an index twice. */}
-      <button key={step} ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="study-fx-card-in w-full min-w-0 [perspective:1200px] text-left">
+      {/* "3 in a row" sits in the card's corner, over the card's own padding
+          and beside its label, so it arriving and leaving moves nothing and it
+          is never over the title, Exit or the bar above. It is the button's
+          child and not the turning face's, so it does not turn over with the
+          card, and the button is the box it is placed in. There is no wrapper
+          around the card for it: a wrapper is one more box that is on the
+          page while the header above is still settling, and the browser
+          counts it as moved where it never counted the card. */}
+      <button key={step} ref={firstCard} type="button" onClick={() => setSession(flipCard)} aria-expanded={flipped} className="study-fx-card-in relative w-full min-w-0 [perspective:1200px] text-left">
         <div className={`transition-transform duration-base ease-out relative grid min-h-[min(18rem,40svh)] w-full min-w-0 grid-cols-[minmax(0,1fr)] rounded-xl sm:min-h-80 [transform-style:preserve-3d] ${flipped ? "[transform:rotateY(180deg)]" : ""}`}>
           <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
@@ -879,6 +962,7 @@ export function ReviewSession({
             <span className="text-xs" style={{ color: S.muted }}>{t("review.ratePrompt")}</span>
           </div>
         </div>
+        <StreakBadge run={ratingRun(run.ratings)} live={run.live} labelKey="review.inARow" />
       </button>
 
       {/* Rating. The numerals are keyboard shortcuts; `text-xs` is what makes

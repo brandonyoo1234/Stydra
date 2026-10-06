@@ -287,6 +287,8 @@ const NOT_COUNTED = new Set([
   // "3 in a row": no noun to agree with, and never shown below two
   // (showsRun in lib/study-fx.ts).
   "quiz.inARow",
+  // The same badge on the daily review, counting cards known.
+  "review.inARow",
   "quiz.streakSafe",
   "quiz.streakDayNotSaved",
   "pack.weakSpotsCount",

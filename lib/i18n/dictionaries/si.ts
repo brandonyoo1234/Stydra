@@ -1247,6 +1247,10 @@ const si: Dictionary = {
     // w38 review-keep-going: the summary's offer of the new cards a session
     // of twenty held back.
     keepGoing: { one: "දිගටම කරන්න — තව අලුත් කාඩ්පත් {count}ක්", other: "දිගටම කරන්න — තව අලුත් කාඩ්පත් {count}ක්" },
+    // w45 review-run-and-streak: the run of cards known, on the card, and the
+    // streak in days on the finish once today is on record.
+    inARow: "එක දිගට {count}ක්",
+    streakDays: { one: "🔥 දින {count} අඛණ්ඩ පෙළ. අද ලකුණු කර ඇත.", other: "🔥 දින {count} අඛණ්ඩ පෙළ. අද ලකුණු කර ඇත." },
   },
   quiz: {
     pickTitle: "ඔබවම පරීක්ෂා කරන්න",
