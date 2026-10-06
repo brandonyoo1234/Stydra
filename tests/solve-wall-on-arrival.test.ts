@@ -148,7 +148,7 @@ test("the page asks the count on arrival and takes the picker and the camera awa
   assert.match(PAGE, /const arrival = solveWallOnArrival\(usage, plan\);/, "the page never asks whether the month is spent");
   assert.match(
     PAGE,
-    /solveWall\(\{\s*refused: error \? upsell : null,\s*arrival,\s*photo: image !== null,\s*answer: hint !== null,\s*\}\)/,
+    /const refused = error \? upsell : null;\s*const wall = solveWall\(\{\s*refused,\s*arrival,\s*photo: image !== null,\s*answer: hint !== null,\s*\}\)/,
     "the wall is not decided from the refusal, the count, the photo and the stored answer together",
   );
   // The plan the count was read against has to reach the screen, or the
@@ -248,7 +248,7 @@ test("a Pro wall raised by the count has the billing portal to send its button t
   assert.match(PAGE, /if \(alive && row\?\.customer_portal_url\) setPortalUrl\(row\.customer_portal_url\);/);
 });
 
-test("Try another is not offered under the wall that replaced the picker: there it only deleted the kept answer", () => {
+test("Try another is not offered once the month is spent, wall or no wall: there it only deleted the kept answer", () => {
   const screens = [];
   for (const refused of [null, "free", "plan"] as const)
     for (const arrival of [null, "free", "plan"] as const)
@@ -256,23 +256,34 @@ test("Try another is not offered under the wall that replaced the picker: there 
         for (const answer of [false, true]) screens.push({ refused, arrival, photo, answer });
   let hidden = 0;
   for (const screen of screens) {
-    const wall = solveWall(screen);
-    assert.equal(canTryAnother(wall), !(wall?.replacesPicker ?? false), JSON.stringify(screen));
-    if (!canTryAnother(wall)) hidden++;
+    const spent = screen.arrival !== null || screen.refused !== null;
+    assert.equal(canTryAnother(screen), !spent, JSON.stringify(screen));
+    // Never drawn under the wall that took the picker's place, and never drawn
+    // where one press would raise that wall over an emptied screen.
+    if (solveWall(screen)?.replacesPicker) assert.equal(canTryAnother(screen), false, JSON.stringify(screen));
+    if (solveWall({ ...screen, photo: false, answer: false })?.replacesPicker) {
+      assert.equal(canTryAnother(screen), false, `one press leaves the wall alone: ${JSON.stringify(screen)}`);
+    }
+    if (!canTryAnother(screen)) hidden++;
   }
   assert.ok(hidden > 0 && hidden < screens.length);
 
   // Free 5/5 back on a kept answer: the wall, the answer, and no button.
-  assert.equal(canTryAnother(solveWall({ refused: null, arrival: "free", photo: false, answer: true })), false);
-  assert.equal(canTryAnother(solveWall({ refused: null, arrival: "plan", photo: false, answer: true })), false);
+  assert.equal(canTryAnother({ refused: null, arrival: "free" }), false);
+  assert.equal(canTryAnother({ refused: null, arrival: "plan" }), false);
+  // The fifth solve, just answered. Its photo is still held, so the wall
+  // waits (null), and the month is spent all the same. Seen before this: the
+  // button was asked of the wall, was drawn here, and one press deleted the
+  // answer and the photo and left the wall where the picker had been.
+  assert.equal(solveWall({ refused: null, arrival: "free", photo: true, answer: true }), null);
+  assert.equal(canTryAnother({ refused: null, arrival: "free" }), false);
   // One solve left, or Max: no wall, and the button clears for the next photo.
-  assert.equal(canTryAnother(solveWall({ refused: null, arrival: null, photo: false, answer: true })), true);
-  assert.equal(canTryAnother(null), true);
+  assert.equal(canTryAnother({ refused: null, arrival: null }), true);
 
   // The one button that clears the answer from under the wall is behind it.
   assert.equal(PAGE.split('t("solve.tryAnother")').length, 2, "a second Try another is on the page");
   assert.match(
     PAGE,
-    /\{canTryAnother\(wall\) && \(\s*<button onClick=\{reset\}[^>]*>\s*\{t\("solve\.tryAnother"\)\}\s*<\/button>\s*\)\}/,
+    /\{canTryAnother\(\{ refused, arrival \}\) && \(\s*<button onClick=\{reset\}[^>]*>\s*\{t\("solve\.tryAnother"\)\}\s*<\/button>\s*\)\}/,
   );
 });

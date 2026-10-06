@@ -343,8 +343,9 @@ export default function SolvePage() {
   // The month's count is the count the server refuses on, so a spent month is
   // known here before any photo is taken. See lib/solve-wall.ts.
   const arrival = solveWallOnArrival(usage, plan);
+  const refused = error ? upsell : null;
   const wall = solveWall({
-    refused: error ? upsell : null,
+    refused,
     arrival,
     photo: image !== null,
     answer: hint !== null,
@@ -823,10 +824,11 @@ export default function SolvePage() {
                 "Try another" because that button clears this answer. */}
             <SolveToPack userId={userId} subject={subject} problem={problem} />
 
-            {/* Try another. Not under the wall that stands where the picker
-                stood: there is no other to try this month, and all the button
-                did there was delete the answer and leave the wall alone. */}
-            {canTryAnother(wall) && (
+            {/* Try another. Not once the month is spent, whether or not the
+                wall is up yet: there is no other to try this month, and all
+                the button did there was delete the answer and leave the wall
+                alone. */}
+            {canTryAnother({ refused, arrival }) && (
               <button onClick={reset}
                 className="btn-ghost w-full px-5 py-3 text-sm">
                 {t("solve.tryAnother")}

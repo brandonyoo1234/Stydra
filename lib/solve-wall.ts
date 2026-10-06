@@ -73,15 +73,21 @@ export function solveWall(screen: {
 /**
  * Whether "Try another problem" is offered under an answer.
  *
- * Not while the wall stands where the picker stood. The button clears the kept
- * answer (lib/solve-store.ts) to make room for the next photo, and under that
- * wall there is no next photo this month: a free student at 5/5 who pressed it
- * lost the answer for good and was left with the wall alone, on that visit and
- * on every reload after it. With a solve left, or no wall at all, it clears
- * and the picker comes back, as it always did.
+ * Not once the month is spent. The button clears the kept answer
+ * (lib/solve-store.ts) to make room for the next photo, and with no solve left
+ * there is no next photo this month: a free student at 5/5 who pressed it lost
+ * the answer for good and was left with the wall alone, on that visit and on
+ * every reload after it. With a solve left, or no count at all, it clears and
+ * the picker comes back, as it always did.
+ *
+ * It asks the count and the refusal, not the wall. The wall waits while a
+ * photo is on screen, and the fifth solve's own answer is read with its photo
+ * still held: no wall there, the month spent all the same, and the button
+ * asked of the wall was drawn. One press took the photo and the answer, and
+ * the wall then stood where the picker had been.
  */
-export function canTryAnother(wall: { replacesPicker: boolean } | null): boolean {
-  return !wall?.replacesPicker;
+export function canTryAnother(month: { refused: SolveWallKind | null; arrival: SolveWallKind | null }): boolean {
+  return month.arrival === null && month.refused === null;
 }
 
 /**

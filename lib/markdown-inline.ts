@@ -87,33 +87,92 @@ export function stripEmphasis(text: string): string {
  * always `**정답**은` and never came off: the student read the asterisks on
  * every bolded word of every reply. lib/model-json.ts has the same pair for
  * the quiz explanation; this is this file's own copy, because the screens that
- * draw through here also draw working, and it is one step stricter for that.
- * The opener may not follow a closing bracket: `(a+b)**2 + (c)**d` is two
- * powers whose second happens to be raised to a letter.
+ * draw through here also draw working, and it is stricter for that in two
+ * places. The opener may not follow a closing bracket: `(a+b)**2 + (c)**d` is
+ * two powers whose second happens to be raised to a letter. And the letter
+ * after the close may not be one a variable is written in: `2 **3 and 4**x`
+ * closes against an exponent, not a particle, and a particle is never Latin
+ * or Greek.
  */
-const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*)\]}])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?=\p{L})/gu;
+const BOLD_BEFORE_A_PARTICLE =
+  /(?<![\p{L}\p{N}*)\]}])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?=\p{L})(?![\p{Script=Latin}\p{Script=Greek}])/gu;
 
 /**
  * The same bold, in a sentence with no spaces in it.
  *
  * Japanese does not put a space before the word either, so the opener sits
- * against a letter too: `これは**重要**です`. A power is written after a
- * digit, a Latin variable or a bracket, never straight after kana, a Han
- * character or Hangul, so a pair that opens against one of those is bold
- * whatever follows its close.
+ * against a letter too: `これは**重要**です`.
+ *
+ * A power can sit there as well. `반지름**2 + 높이**2 = 25` is two of them
+ * with the bases named in words, and read as one bold run it reached the
+ * student as `반지름2 + 높이2 = 25`. What tells the two apart is what the
+ * closing pair is against: an exponent is a number, a variable, a bracket, a
+ * sign or a root, and what follows a bolded word in a sentence is none of
+ * those. So the close may not be followed by one, and `답은**5**입니다` still
+ * loses its marks because what follows that close is a particle.
  */
 const BOLD_INSIDE_A_SENTENCE =
-  /(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*/gu;
+  /(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?![\p{N}\p{Script=Latin}\p{Script=Greek}(\[{+\-−√.])/gu;
+
+/** A `**` with an exponent's first character after it: one that may be a power. */
+const MAYBE_A_POWER = /\*\*[ \t]*[+\-−]?[\p{N}(]/u;
+
+/**
+ * `BOLD_INSIDE_A_SENTENCE`, on a line where it can tell which pairs are pairs.
+ *
+ * An odd number of `**` means one of them is not half of a pair. When one of
+ * them may also be a power (`반지름**2는 중요하고**답**은 5`), pairing from the
+ * left takes the power's operator as an opener, so that line is left as it
+ * arrived. A reply cut off part-way through a marker has an odd count too and
+ * no power in it, and its finished bold still comes off.
+ */
+function boldInsideASentence(line: string): string {
+  const marks = line.split("**").length - 1;
+  if (marks < 2 || (marks % 2 === 1 && MAYBE_A_POWER.test(line))) return line;
+  return line.replace(BOLD_INSIDE_A_SENTENCE, "$1");
+}
+
+/**
+ * What a quoted line starts with, when it is a quoted line.
+ *
+ * A model breaks a line of working before its relation, and that line starts
+ * `> ` too: `> 5`, `> x - 4`, `> (x+1)`, `> √2`. Read off as a quote mark, the
+ * inequality reached the student as `x - 4` with nothing saying a sign had
+ * gone. So the mark is a quote only in front of what a sentence or a block
+ * starts with, and anything else keeps it. A quote left with its `>` is a
+ * stray mark; an inequality without one is a different statement.
+ *
+ * - a heading, a bullet whose item is not a number, an emphasis opener, a
+ *   backtick, or nothing at all;
+ * - a word: two or more letters, then no operator, bracket or digit before
+ *   the space, and no operator opening what comes next. `Note: check`, `x를
+ *   한쪽으로` and `これは重要です。` are words; `x - 4`, `xy - 4`, `ab = 3`
+ *   and `sin(x)` are not. One or two Latin letters with nothing after them
+ *   (`> ab`) are a product, not a sentence;
+ * - one letter and then a word (`A common slip`, `x is positive`).
+ */
+const OPERATOR = String.raw`=+\-−*/^<>≤≥≠×÷`;
+const QUOTED_START = new RegExp(
+  "(?:" +
+    [
+      String.raw`$`,
+      String.raw`#{1,6}[ \t]`,
+      String.raw`[-*+•][ \t]+(?![+\-−.]?\p{N})\S`,
+      String.raw`\*{1,2}[^\s*]`,
+      "`",
+      String.raw`(?!\p{Script=Latin}{1,2}[ \t]*$)(?:\p{L}[ \t]+)?[\p{L}\p{M}]{2,}[^\s\p{N}()\[\]{}√${OPERATOR}]*(?:[ \t]*$|[ \t]+(?![${OPERATOR}]))`,
+    ].join("|") +
+    ")",
+  "u",
+);
 
 /**
  * A blockquote marker at the start of a line: `> Note`, and `> > Note`.
  *
- * The space is required, and what follows may not be a number. A line of
- * working that a model broke before its relation reads `> 5` or `> -2`, and
- * that `>` is the inequality. A sign with a space after it is a bullet the
- * model quoted (`> - item`), and that one is read off.
+ * The space is required, and what follows has to be how a quoted line starts
+ * (`QUOTED_START`): a relation a model broke the line before keeps its `>`.
  */
-const QUOTE_MARK = /^[ \t]*(?:>[ \t]+)+(?![ \t]|=|[+\-\u2212.]?\p{Nd})/u;
+const QUOTE_MARK = new RegExp(String.raw`^[ \t]*(?:>[ \t]+)+(?=` + QUOTED_START.source + ")", "u");
 
 /** The line without the `> ` a model quoted it with. Nothing else is touched. */
 export function withoutQuoteMark(line: string): string {
@@ -133,10 +192,7 @@ export function withoutQuoteMark(line: string): string {
  * nothing comes back byte for byte.
  */
 export function proseLine(line: string): string {
-  return stripEmphasis(withoutQuoteMark(line))
-    .replace(BOLD_BEFORE_A_PARTICLE, "$1")
-    .replace(BOLD_INSIDE_A_SENTENCE, "$1")
-    .replace(/`+/g, "");
+  return boldInsideASentence(stripEmphasis(withoutQuoteMark(line)).replace(BOLD_BEFORE_A_PARTICLE, "$1")).replace(/`+/g, "");
 }
 
 /**

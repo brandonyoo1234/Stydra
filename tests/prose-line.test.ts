@@ -72,6 +72,81 @@ test("a line of working comes back byte for byte", () => {
   }
 });
 
+test("two powers whose bases are named in words keep both operators", () => {
+  // Seen on /solve with the bold-inside-a-sentence rule as first written: the
+  // line below was drawn `반지름2 + 높이2 = 25`. The close of that "bold" sits
+  // against an exponent, and what follows a bolded word never is one.
+  for (const line of [
+    "반지름**2 + 높이**2 = 25",
+    "속도**2 + 질량**2",
+    "面積**2 と 体積**3",
+    "값**2 = 넓이**n",
+    "반지름**n + 높이**n",
+    "높이**(a+b) + 넓이**(c)",
+    "속도**-1 과 질량**-2",
+    "길이**2 와 폭**√2",
+    // Closed against a variable, not a particle: a particle is never Latin.
+    "2 **3 and 4**x",
+    "2 **3 and 4**θ",
+    // Three marks and one of them a power: which two are the pair is not
+    // something a rule read from the left can know.
+    "반지름**2는 중요하고**답**은 5",
+  ]) {
+    assert.equal(proseLine(line), line, `changed: ${line}`);
+    assert.equal(stripEmphasis(line), line);
+  }
+  // And the bold it was written for still comes off, a bolded number included.
+  assert.equal(proseLine("답은**5**입니다"), "답은5입니다");
+  assert.equal(proseLine("答えは**5**です"), "答えは5です");
+  assert.equal(proseLine("これは**「重要」**です"), "これは「重要」です");
+  // A reply cut off inside its next marker: the finished bold is still read.
+  assert.equal(proseLine("これは**重要**です。次に**電"), "これは重要です。次に**電");
+  assert.equal(proseLine("**පිළිතුර**යි"), "පිළිතුරයි");
+});
+
+test("a relation a model broke the line before keeps its >, whatever it is against", () => {
+  // Seen on /solve: `2x + 3` / `> x - 4` was drawn `2x + 3` / `x - 4`.
+  for (const line of [
+    "> x - 4",
+    "> (x+1)",
+    "> √2",
+    "> x",
+    "> xy - 4",
+    "> ab = 3",
+    "> ab",
+    "> sin(x)",
+    "> a sin(b)",
+    "> x^2",
+    "> 2x",
+    "> + 3",
+    "> - 2",
+    "> * 3",
+    "> 반지름 + 1",
+    "> π",
+  ]) {
+    assert.equal(proseLine(line), line, `changed: ${line}`);
+    assert.equal(withoutQuoteMark(line), line);
+  }
+  // A quoted sentence, heading, bullet or bolded word is still read as one.
+  for (const [quoted, said] of [
+    ["> Note", "Note"],
+    ["> 주의", "주의"],
+    ["> これは重要です。", "これは重要です。"],
+    ["> x를 한쪽으로 옮기세요", "x를 한쪽으로 옮기세요"],
+    ["> A common slip", "A common slip"],
+    ["> x is positive", "x is positive"],
+    ["> Step 1: do it", "Step 1: do it"],
+    ["> Remember that x = 2", "Remember that x = 2"],
+    ["> * item", "* item"],
+    ["> ### Quoted", "### Quoted"],
+    ["> `x` first", "`x` first"],
+    ["> **Note**", "**Note**"],
+    ["> ", ""],
+  ] as const) {
+    assert.equal(withoutQuoteMark(quoted), said, quoted);
+  }
+});
+
 test("a quote mark is only read off the front of a line, and never off a number", () => {
   assert.equal(withoutQuoteMark("> Note"), "Note");
   assert.equal(withoutQuoteMark("  > Note"), "Note");
