@@ -13,7 +13,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { beginExplain, endExplain, explainTurns, replyApplies } from "../lib/explain-turn";
+import { beginExplain, endExplain, explainSignal, explainTurns, replyApplies } from "../lib/explain-turn";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -95,11 +95,96 @@ test("the page asks the rule before every write a reply makes, and ends the turn
   assert.equal(writes.length, 4, "a write was added to the reply; put it behind replyApplies and count it here");
 
   assert.match(PAGE, /function leaveQuestion\(\) \{\s*endExplain\(explaining\.current\);\s*setExplanation\(null\);\s*setExplanationTruncated\(false\);\s*setLoadingExplanation\(false\);\s*\}/);
-  assert.match(PAGE, /function handleNext\(\) \{\s*setAnsweredHere\(false\);\s*leaveQuestion\(\);/);
+  // Behind the press rule and nothing else (tests/next-press.test.ts).
+  assert.match(PAGE, /function handleNext\(\) \{\s*if \(!nextPressTaken\([^\n]*\) return;\s*nextShownAt\.current = null;\s*setAnsweredHere\(false\);\s*leaveQuestion\(\);/);
 });
 
-test("the request is still the one leaving the page stops, and nothing else stops it", () => {
+// ── Hanging up ─────────────────────────────────────────────────────────────
+//
+// Ten wrong answers pressed through in ten seconds were ten model calls running
+// to their end for replies the rule above refuses. Ending a turn now cancels
+// its request; the route voids or refunds a call whose caller has gone.
+
+test("ending a turn hangs up on its request, and not before", () => {
+  const turns = explainTurns();
+  const turn = beginExplain(turns, 0)!;
+  const signal = explainSignal(turns, turn);
+  assert.equal(signal.aborted, false, "the request for the question on screen was cancelled as it was sent");
+  let heard = 0;
+  signal.addEventListener("abort", () => {
+    heard += 1;
+    // What the page's catch asks when the cancel throws inside it.
+    assert.equal(replyApplies(turns, turn), false, "the hang-up fired with its turn still open, so it would paint a failure line");
+  });
+  endExplain(turns); // Next
+  assert.equal(signal.aborted, true, "Next left the explanation request running");
+  assert.equal(heard, 1);
+});
+
+test("a hang-up reaches only its own question's request", () => {
+  const turns = explainTurns();
+  const first = beginExplain(turns, 0)!;
+  const firstSignal = explainSignal(turns, first);
+  endExplain(turns);
+  const second = beginExplain(turns, 1)!;
+  const secondSignal = explainSignal(turns, second);
+  assert.equal(firstSignal.aborted, true);
+  assert.equal(secondSignal.aborted, false, "opening question 2's turn inherited question 1's hang-up");
+  assert.notEqual(firstSignal, secondSignal);
+  assert.equal(replyApplies(turns, second), true);
+
+  // The refused same-frame second tap must leave the open request alone.
+  assert.equal(beginExplain(turns, 1), null);
+  assert.equal(secondSignal.aborted, false, "a refused second tap cancelled the first one's request");
+
+  // And the last question's request is still out until something ends it.
+  endExplain(turns);
+  assert.equal(secondSignal.aborted, true);
+  // Ending with nothing open is Retake on the results screen: nothing to do.
+  assert.doesNotThrow(() => endExplain(turns));
+});
+
+test("a turn replaced without being ended is hung up on too, and its reply never applies", () => {
+  const turns = explainTurns();
+  const old = beginExplain(turns, 3)!;
+  const oldSignal = explainSignal(turns, old);
+  const next = beginExplain(turns, 4)!;
+  assert.equal(oldSignal.aborted, true);
+  assert.equal(replyApplies(turns, old), false);
+  assert.equal(explainSignal(turns, next).aborted, false);
+});
+
+test("a request built for a turn that has already ended is never sent", () => {
+  const turns = explainTurns();
+  const turn = beginExplain(turns, 0)!;
+  endExplain(turns);
+  assert.equal(explainSignal(turns, turn).aborted, true);
+  const later = beginExplain(turns, 1)!;
+  assert.equal(explainSignal(turns, turn).aborted, true, "a stale id was handed the open turn's signal");
+  assert.equal(explainSignal(turns, later).aborted, false, "asking for a stale turn's signal cancelled the open one");
+});
+
+test("leaving the page still stops the request, forwarded by hand", () => {
+  const turns = explainTurns();
+  const leave = new AbortController();
+  const turn = beginExplain(turns, 0)!;
+  const signal = explainSignal(turns, turn, leave.signal);
+  assert.equal(signal.aborted, false);
+  leave.abort(); // unmount
+  assert.equal(signal.aborted, true, "a navigation away no longer stops the explanation");
+
+  // A screen already gone hands out a fired signal (lib/leave-signal.ts).
+  endExplain(turns);
+  const after = beginExplain(turns, 1)!;
+  assert.equal(explainSignal(turns, after, leave.signal).aborted, true);
+
+  assert.doesNotMatch(withoutComments(src("lib/explain-turn.ts")), /AbortSignal\.any/, "Safari before 17.4 throws on this for every wrong answer");
+});
+
+test("the explanation is sent with its turn's signal, which carries the page's", () => {
   const body = PAGE.slice(PAGE.indexOf("async function explain("), PAGE.indexOf("function leaveQuestion()"));
-  assert.match(body, /fetchWithDeadline\("\/api\/quiz-explain", \{\s*method: "POST",\s*signal: leaveSignal\(\),/);
-  assert.doesNotMatch(body, /AbortController|\.abort\(/, "moving on now cancels a call the route meters; that is a billing change");
+  assert.match(body, /if \(turn === null\) return;\s*const signal = explainSignal\(turns, turn, leaveSignal\(\)\);/);
+  assert.match(body, /fetchWithDeadline\("\/api\/quiz-explain", \{\s*method: "POST",\s*signal,/);
+  assert.equal((body.match(/\bsignal\b/g) ?? []).length, 2, "a second signal in explain(); the request must carry the turn's");
+  assert.doesNotMatch(body, /\.abort\(/, "the page cancels by ending the turn, so the reply is refused before the cancel throws");
 });

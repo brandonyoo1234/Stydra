@@ -15,16 +15,25 @@
  * question off the screen; `replyApplies` is the only thing a reply asks before
  * it touches the page. No React here, so the rule is tested without a renderer
  * (tests/explain-turn.test.ts).
+ *
+ * A turn also owns the request it stands for. Ending it hangs up: a student who
+ * misses ten questions and presses through them in ten seconds used to leave
+ * ten model calls running to their end for replies this file then refused, each
+ * one paid for and counted on that student's fair-use meter. The route already
+ * knows what to do with a caller who has gone (it voids or refunds the
+ * attempt); `explainSignal` is how the page tells it.
  */
 export type ExplainTurns = {
   /** Counts up on every begin and every end, so an id is never reused. */
   id: number;
   /** The question the open turn was asked about, or null when none is open. */
   question: number | null;
+  /** What cancels the open turn's request, or null when none is open. */
+  hangUp: AbortController | null;
 };
 
 export function explainTurns(): ExplainTurns {
-  return { id: 0, question: null };
+  return { id: 0, question: null, hangUp: null };
 }
 
 /**
@@ -34,22 +43,53 @@ export function explainTurns(): ExplainTurns {
  */
 export function beginExplain(turns: ExplainTurns, question: number): number | null {
   if (turns.question === question) return null;
+  // A turn replaced without being ended is as gone as one that was ended.
+  turns.hangUp?.abort();
+  turns.hangUp = new AbortController();
   turns.id += 1;
   turns.question = question;
   return turns.id;
 }
 
 /**
- * The question left the screen, and a reply that arrives for it from here on
- * is refused by `replyApplies`.
+ * The signal turn `id`'s request is sent with.
  *
- * The request itself is not cancelled. It was asked for by a wrong answer and
- * is counted the way it always was when the student waited for it; only
- * leaving the page stops it (lib/leave-signal.ts), as before.
+ * It fires when the turn ends, and when `leave` does: the page passes its
+ * leave-the-screen signal, which is what stopped this request before turns
+ * could. Forwarded by hand rather than through `AbortSignal.any`, for the
+ * reason lib/fetch-deadline.ts gives: Safari only learned it in 17.4.
+ *
+ * A turn that is no longer the open one gets a signal that has already fired,
+ * so a request that is only now being built for a question the student has
+ * left is never sent.
+ */
+export function explainSignal(turns: ExplainTurns, id: number, leave?: AbortSignal): AbortSignal {
+  const hangUp = replyApplies(turns, id) ? turns.hangUp : null;
+  if (!hangUp) {
+    const gone = new AbortController();
+    gone.abort();
+    return gone.signal;
+  }
+  if (leave?.aborted) hangUp.abort();
+  else leave?.addEventListener("abort", () => hangUp.abort(), { once: true });
+  return hangUp.signal;
+}
+
+/**
+ * The question left the screen. A reply that arrives for it from here on is
+ * refused by `replyApplies`, and its request is cancelled so that, where it
+ * can be, no reply is written at all.
+ *
+ * The cancel throws inside the page's `explain`, and what it throws is caught
+ * behind `replyApplies` like any other reply: the turn is closed before the
+ * signal fires, so a hang-up never paints "couldn't explain that one".
  */
 export function endExplain(turns: ExplainTurns): void {
+  const hangUp = turns.hangUp;
   turns.id += 1;
   turns.question = null;
+  turns.hangUp = null;
+  hangUp?.abort();
 }
 
 /** Whether a reply for turn `id` may still write to the page. */

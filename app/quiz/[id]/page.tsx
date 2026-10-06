@@ -27,7 +27,8 @@ import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
 import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
 import { quizSource } from "@/lib/quiz-source";
 import { missedCards, missedStudyHref } from "@/lib/quiz-missed";
-import { beginExplain, endExplain, explainTurns, replyApplies } from "@/lib/explain-turn";
+import { beginExplain, endExplain, explainSignal, explainTurns, replyApplies } from "@/lib/explain-turn";
+import { heldKey, nextPressTaken, pressClock } from "@/lib/next-press";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
 import { Icon } from "@/components/Icon";
@@ -86,6 +87,12 @@ function QuizScreen({ id }: { id: string }) {
   // screen; this is what it is checked against before it writes anything. See
   // lib/explain-turn.ts.
   const explaining = useRef(explainTurns());
+  // When the press that put Next on screen was made, or null when no press on
+  // this visit did (a resumed run comes back with its answer already marked).
+  // `handleNext` asks lib/next-press.ts about it: Next is pinned over the
+  // lowest option on a short phone, and the second tap of a double tap on that
+  // option used to be a press on Next.
+  const nextShownAt = useRef<number | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
   // Separate from "no such pack", because the two deserve different sentences
   // and only one of them is worth a Retry button.
@@ -378,6 +385,7 @@ function QuizScreen({ id }: { id: string }) {
 
   async function runHandleAnswer(optionIndex: number) {
     if (selected !== null) return;
+    nextShownAt.current = pressClock();
     setSelected(optionIndex);
     setAnsweredHere(true);
     const newAnswers = [...answers];
@@ -418,14 +426,18 @@ function QuizScreen({ id }: { id: string }) {
    * question, does not switch off the next question's loading line, and does
    * not touch the results screen.
    *
-   * Moving on does not cancel the request. It runs to its end and is counted
-   * as it was when the student sat through it; leaving the page is still the
-   * only thing that stops it.
+   * Moving on hangs up. The request is sent with its turn's own signal, which
+   * `leaveQuestion` fires and which leaving the page fires as well, so a
+   * student pressing through their misses does not leave a model call running
+   * behind each one. The route voids or refunds a call its caller walked away
+   * from. A hang-up arrives here as a throw, after its turn has closed, and so
+   * paints nothing.
    */
   async function explain(turnOf: number, q: Question, optionIndex: number, cards: Pack["flashcards"]) {
     const turns = explaining.current;
     const turn = beginExplain(turns, turnOf);
     if (turn === null) return;
+    const signal = explainSignal(turns, turn, leaveSignal());
 
     setExplanation(null);
     setExplanationTruncated(false);
@@ -437,7 +449,7 @@ function QuizScreen({ id }: { id: string }) {
     try {
       const res = await fetchWithDeadline("/api/quiz-explain", {
         method: "POST",
-        signal: leaveSignal(),
+        signal,
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
         body: JSON.stringify({
           question: q.question,
@@ -479,7 +491,7 @@ function QuizScreen({ id }: { id: string }) {
     }
   }
 
-  /** The question on screen is going away: its explanation goes with it. */
+  /** The question on screen is going away: its explanation, and the request for it, go with it. */
   function leaveQuestion() {
     endExplain(explaining.current);
     setExplanation(null);
@@ -488,6 +500,10 @@ function QuizScreen({ id }: { id: string }) {
   }
 
   function handleNext() {
+    // A press that lands on Next before a student could have meant it is the
+    // second tap of the press that answered. See lib/next-press.ts.
+    if (!nextPressTaken(nextShownAt.current, pressClock())) return;
+    nextShownAt.current = null;
     // The next question has not been answered here, and the results screen has
     // `scoreRef` for the focus this press destroys.
     setAnsweredHere(false);
@@ -502,6 +518,11 @@ function QuizScreen({ id }: { id: string }) {
     // that buys another quiz. See lib/quiz-run-store.ts.
     setFinished(true);
     if (userId) showStreak(userId);
+  }
+
+  /** A held Enter is the press that answered, still down; it is not a press on Next. */
+  function holdNext(event: React.KeyboardEvent) {
+    if (heldKey(event)) event.preventDefault();
   }
 
   /** The one thing a quiz does earn, read back so the results screen can say it. */
@@ -868,12 +889,16 @@ function QuizScreen({ id }: { id: string }) {
                 most of a minute beside an answer already marked. The why is
                 for the student who waits for it; the one who does not presses
                 on, and lib/explain-turn.ts keeps the late reply off the next
-                question. */}
+                question.
+
+                Live, but a press in its first moments is not taken: on a short
+                phone this row lands over the lowest option, under the thumb
+                that just pressed it. `handleNext` asks lib/next-press.ts. */}
             {selected !== null && (
               <div className="max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))] max-md:z-10 max-md:-mx-4 max-md:px-4 max-md:py-3"
                 style={{ background: S.bg }}>
                 <button ref={nextRef} onClick={handleNext}
-                  className="btn-glow px-5 py-2.5 w-full text-sm">
+                  className="btn-glow px-5 py-2.5 w-full text-sm" onKeyDown={holdNext}>
                   {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}
                 </button>
               </div>
