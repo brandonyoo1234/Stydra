@@ -11419,3 +11419,219 @@ New owner calls from w45:
      line is not height-reserved; at 320 px in en the card moves 32 px at
      "10 / 12" (not from this branch).
 7. **Carried from Session 54 (d)5–6**, minus what w45 landed (see 5).
+
+## Session 56 — w46, five fixes on the Mac from a lean wave: a double tap on a quiz answer no longer skips the question and a fast run hangs up on explanations nobody reads, no finish burst at 0 recalled and none left over the first card after Study again with a run badge on the pack study card, an audio recap cleaner that keeps "Host:" inside a sentence and a greater-than sign, a minus, a bond and "10-fold" kept when prose is cleaned, and a code block drawn as code on /solve, in the tutor and in a deep dive
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The lean w46 script (`71b7a7ab`): no audit phase, a plan
+of 5 → 5 built, reviewed and landed; nothing was skipped. Four items had a
+blocking finding, all fixed before landing (quiz-next-guard,
+pack-study-run-and-finish, podcast-cleaner, plainprose-dash-cases).
+Implementers and reviewers ran tsc, eslint and their own test files only;
+the integrator alone ran the build and the whole suite.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8125 pass
+/ 0 fail / 0 skipped** (Session 55: 8070; +55), run as `STYDRA_GATE=1 npm
+test` after the build · build **87/87** (AGENTS.md untouched). Main was
+`71b7a7ab`; 9 cherry-picks, no conflicts. No dictionary key was added.
+- `quiz-next-guard` 8efcafa8 → 75614bb7, fix 51bcfec3 → d6703eb5 ·
+  `pack-study-run-and-finish` 4754f4fd → 957c9430, fix d44c6a58 → f2316724
+  · `podcast-cleaner` 44f68d8d → 80e44d3c, fix 47b73a40 → cce9a2de ·
+  `plainprose-dash-cases` 77659787 → 230f587e, fix 3dbf38a3 → 7d76c895 ·
+  `solve-prose-leaks` 5558cc6d → f5e49806 · briefs 17b440e8
+  (`.claude/million/waves/w46-briefs/`).
+- **The lean branches failed three whole-tree guards on the merged tree**
+  (8120 pass / 3 fail before the repair): ime-enter (lib/next-press.ts
+  spelled "Enter" itself), strip-comments (tests/pack-study-finish.test.ts
+  read globals.css raw) and decorative-emoji (a literal approximately sign
+  in lib/recap-script.ts). Integrator repair `8a9f33e6`: `pressesAButton`
+  in lib/keyboard.ts, `withoutCssComments` in the test, `≈` in the
+  regex. A lean wave must budget for this.
+
+**Deploy.** The integrator pushed `174eaf6d..17b440e8` at 17:15:05 UTC on
+2026-10-06; `stydra-fb1cgr08g` (dpl_Gi7qzX3wZXTHt1wonB7FAkMAZSU5) Ready
+(Production) by 17:16:49 UTC. Seen only by curl at about 17:18 UTC:
+`/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard` all 200; `/upgrade` has 149.99; one of /solve's
+21 script chunks now holds the code block's font list
+(`ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`), which on
+`71b7a7ab` was in globals.css only. `npm run indexnow` ran once at about
+17:19 UTC (the list ended /zh, /ja, /ko, /si; the `tail` cut the status
+line off a third time, so the 200 was not read). /api/generate and
+/api/try were never called on production; no browser on production.
+
+**Every before/after read of w46 starts from about 17:17 UTC on 2026-10-06.**
+Evidence is under `scratchpad/w46/<item>/` and `scratchpad/w46/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Merged-tree numbers are from a production build against a fake Supabase on
+127.0.0.1 (3798), `next start` on 3797 behind a kill switch, headless
+installed Chrome with its own profile, and every /api call answered by the
+harness. No request left the loopback. Traffic is about 33 visitors a week
+and there is no paying customer: nothing here is a funnel claim.
+
+**quiz-next-guard.** Before (main, dev mode): a double tap on the lowest
+wrong option skipped to question 2 with no panel in 5 of 12 cells; a fast
+run of six wrong answers left 6 explain requests pending, 0 cancelled.
+After, merged production build: in no cell did the second tap advance; 10
+of 12 cells stay on question 1 with the panel up and a 44 px Next, and a
+third tap at about 600 ms goes to question 2. Fast run en and ko: sent 1 /
+cancelled 1 through 5 / 5, then sent 6, cancelled 5, pending 1, which
+paints question 6's own reply; no failure line. Next is on screen at 16 ms
+and never disabled; the first press is taken at 420 ms (the guard is 400
+ms). A resumed run takes the first press at 5 ms, buys 0 explain calls,
+shows 7/10 and "Study the 3 cards you missed" first. The reviewer's
+blocking finding (a held ArrowDown on Next stopped scrolling) is fixed:
+only a repeating Enter or Space is refused. The other 2 cells (320x568, en
+and ko) end on /quiz, see (c).
+
+**pack-study-run-and-finish.** Before (build of main): Recall at 0 of 6
+painted confetti (4095 px sampled at 150 ms at 390); Study again during
+the burst left the canvas over card 1 (2334 px two frames later); no run
+badge on the pack study card. After, merged build at 390x844 and 320x568:
+0 of 6 paints no canvas at 150 or 500 ms and 1 of 6 still bursts; Study
+again during the burst (2195 / 1098 px at the finish) leaves no canvas two
+frames later, at 500 or at 1500 ms; the badge reads nothing, then "2 in a
+row" / "2 in Folge" / "එක දිගට 2ක්" / "2장 연속", then 3, in all four
+languages at both sizes with the card moving 0 px, rating buttons 44 px,
+12 card_progress writes as on main, right edge 358 of 390 and 288 of 320;
+Forgot removes it; reduced motion shows the badge with no animation and no
+canvas. The reviewer's blocking finding (the badge cut in half above a
+tall card) was fixed on the branch; the tall-card case was measured on a
+static replica only.
+
+**podcast-cleaner.** Before: "Host: the organism a parasite lives in."
+mid-script lost "Host:"; `_[music]_`, `---`, `> `, "Host 1:", "진행자:"
+and an unclosed `**` leaked; "(That is all you need.)" was dropped. After
+(tsx on the merged tree, 31 tests): the mid-script definition lines are
+kept, the decorations go, a numbered or opening label in ten languages
+goes, the bracketed sentence stays. The two blocking findings are fixed:
+"> 7.45 is alkalosis" keeps its sign and `__init__`, `10**-3` and
+`**kwargs` are kept. No model was called and no recap was generated.
+
+**plainprose-dash-cases.** Before: "ΔH – TΔS" → "ΔH, TΔS", "a 10—fold
+increase" → "a 10, fold increase", "C — H bond" → "C, H bond". After (tsx
+on the merged tree): the first and third are unchanged and the second is
+"a 10-fold increase"; asides such as "The cell — the unit of life —
+divides." still take commas. The blocking finding ("46—cell division
+doubled it" hyphenated) is fixed by joining only the few words a number
+is joined to.
+
+**solve-prose-leaks.** Before (function level on main): a fence opener
+drew "python" as a line, an indented `# comment` in a code block became a
+heading, `**H**2O` kept its stars, `> - item` was a paragraph. After,
+merged build, 9 runs (/solve kept answer and the tutor sheet in en and ko
+at 390 and 320, one fresh solve): 0 "python" lines, 0 fence lines, one
+code block whose text equals the code sent, in a monospace face, right
+edge 341 of 390 and 271 of 320 on /solve (310 and 251 in the tutor), no
+horizontal scroll; "2**3 = 8" is the only starred line; "H2O is water and
+CO₂ is a gas"; the wall at 5/5 intact; 0 console errors.
+
+**Whole tree.** `/` in en, `/si`, `/try` in en and `/try?lang=si` render
+with 0 hydration warnings; a hard /dashboard and a hard /upload each make
+1 GET auth/v1/user; /upgrade shows 19.99 and 39.99. `.next` was rebuilt
+with the normal env after (87/87) and the gate rerun there (8125 / 0 / 0,
+tsc 0, eslint silent).
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. Only solve-prose-leaks has a signed-out production marker.
+- **Headless desktop Chrome only.** No WebKit, no real phone, no real
+  Instagram webview. Touch was emulated; a double tap on a real phone was
+  not made.
+- **No model was called.** The recap, explanation and solve evidence is
+  canned replies and function tables.
+- quiz-next-guard: a real held Enter was not driven (the CDP key run hung
+  on the branch and the integrator skipped the keyboard section); main was
+  not measured on a production build, so the before is dev mode.
+- pack-study: the badge above a card that does not fit the screen was not
+  measured in the app, and the quiet badge after a second look and after
+  Keep studying was not measured anywhere.
+- Deep dive's code block was not opened in a browser by anyone.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- The indexnow status line was not read.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–55, unchanged, except that w45's
+double tap, explain calls in flight and burst at 0 of 6 are now fixed.
+
+New owner calls from w46:
+- **A press on Next inside 400 ms of the answer is dropped silently** and
+  must be repeated (first press taken at 420 ms, was 16–52 ms).
+- **At 320x568 the lowest quiz option sits about 5 px above the bottom tab
+  bar, the page scrolls itself after the answer, and a second tap at the
+  same point lands on the Quiz tab and leaves the quiz** (2 of 12 cells
+  on the merged build, at 120, 200 and 350 ms gaps; 1 cell on main in dev
+  mode). Not caused by the guard and not fixed.
+- **The pack study card now shows a run badge**; a Prev correction to
+  Forgot on an older card leaves the run counted from the cards after it.
+- **A recap line such as "(Music fades.)" is now kept and spoken**; square
+  brackets are still dropped. Two definition lines ("Host: …" and
+  "Speaker: …") in one script lose both words.
+- **A dash between two bare capitals is kept**, so "The answer is B — A
+  describes meiosis" keeps its dash where main wrote a comma.
+- **A lone `~~~` line in a reply turns the rest into a code block.**
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w46 after a week** (Session 53's list and dates,
+   w44 10-12, w45 10-13 from 15:56 UTC 10-06, w46 10-13 from 17:17 UTC
+   10-06), read-only SQL with hashed ids.
+2. **The 320x568 double tap that lands on the Quiz tab** (see (c)): keep
+   the last option clear of the tab bar or do not scroll under a finger.
+3. **Not landed: `invite-title-font`** (Session 54 (d)2, unchanged).
+4. **Review Session 48 (d)2's list**, with mutants.
+5. **Dropped by the w46 planner:** the voice tutor page drawing raw
+   `m.content`; /try's og and twitter descriptions; a stored study plan
+   not re-cleaned; the streak-days line on the pack summary; the quiz
+   share text; the tutor composer live at quota; the review badge's run
+   through second looks; `languageInstruction`'s em dashes; plainProse's
+   lowercase `# heading` and "ATP—It is"; single-star emphasis on /solve;
+   the home header at es@320 and its kin; the supabase-lazy chunk-failure
+   catch and card-repair sizing; the study-plan refund pin; the
+   `rate_month_*` meters; the signed-out paid return, `?lang=` on /share
+   and /upload's lost-save edits.
+6. **Strike from Session 55 (d)6** as fixed: podcast-plain-script's
+   "Host:" and "Narrator:" first words and its `_[music]_`, `---`, `> `,
+   "Host 1:", "진행자:" and unclosed `**` leaks; plainprose-dashes' "ΔH –
+   TΔS", "10—fold" and the spaced bond; solve-prose-and-wall's fence tag,
+   `> - item`, the indented `# comment` and `**H**2O`; pack-study-finish's
+   canvas over the first card; and from (c), the double tap onto Next,
+   the explain calls in flight and the burst at 0 of 6. Session 55's (d)4
+   run badge on the pack screen landed; its streak-days half is in 5.
+7. **Left non-blocking by the w46 reviews:**
+   - quiz-next-guard: `NEXT_PRESS_GUARD_MS = 301` survives the tests; the
+     guard reads `performance.now()` in the handler, not
+     `event.timeStamp`, so a main thread blocked over 400 ms still lets a
+     queued second tap through.
+   - pack-study-run-and-finish: the badge's position is unpinned by the
+     tests; the eight sparks are clipped sooner than the badge;
+     tests/summary-truth.test.ts pins Keep studying's handler text.
+   - podcast-cleaner: a script whose first line is "Host: the organism…"
+     still loses "Host:"; a lone unnumbered "진행자:" mid-script is kept;
+     paired `__bold__` is unwrapped only as a side effect.
+   - plainprose-dash-cases: quadratic time on one long unbroken line
+     (90 kB of one token: 18 ms on main, 28 s now; a 12 kB Japanese line
+     with 40 dashes 569 ms); "F – ma", "rate – loss" and "a – b" still
+     take a comma; a mismatched pair in es/pt around a one-letter word;
+     no `A — B` counter-case in the tests.
+   - solve-prose-leaks: removing `whitespace-pre-wrap` and
+     `[overflow-wrap:anywhere]` from the code paragraph survives the
+     tests; `~~~~~ strike` draws nothing; a reply that is only one
+     bare-fenced block is read as prose; `**Fe**2**O**3` keeps two stars;
+     `**kwargs**1` outside a fence loses its stars; a quoted fence keeps
+     `> ` on its code lines; deep dive ignores the `code` flag (prose
+     face, no overflow-wrap); /solve's hint panel is not fence-aware.
+8. **A lean wave skips the whole-tree guards.** Have implementers run
+   ime-enter, strip-comments, decorative-emoji, i18n and docs alongside
+   their own files (seconds), so the integrator is not the first to see
+   them.
+9. **Carried from Session 55 (d)6–7**, minus what w46 landed (see 6).
