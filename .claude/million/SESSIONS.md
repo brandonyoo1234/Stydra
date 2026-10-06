@@ -11092,3 +11092,79 @@ New owner calls from w44:
    suffix and twitter:description, CJK description width, footer prefetch,
    si CTA at 320 px and si `/` CLS, the /try topic carry, the quiz /share
    link, the /auth login prepaint, the bottom-nav dead Back press).
+
+### Session 54 addendum: explanation voice, study animations, phone overflow
+
+Three side branches built off `c98456a` beside w44, landed on top of it the
+next day by one integrator. Eight cherry-picks onto `3b0c518`:
+- `million/overflow-app` 8e4e634 → 64f0c1e: long words stay inside their
+  boxes on the signed-in home, Friends, /solve, onboarding and Settings.
+- `million/overflow-public` 6020842 → ea6dc7a: the same for a shared pack,
+  the /try pack, /upgrade's nav and the locale landings' header; the
+  comparison table's screen-reader labels are held inside its scroll box.
+- `million/fun-study` 07af347 → 4ed5ced (the quiz explains a wrong answer
+  in two or three plain sentences), 846805f → 50e3506 (a right answer
+  pops, a run is counted and bursts at 3, 5 and 10, a miss shakes and opens
+  the explanation panel), ab977f4 → 5a37c40 (long options and explanations
+  stay inside the quiz on a phone, Next held above the tab bar), e1d6cc3 →
+  f4b1c04 (the pack's own study screen gets the review's rating lift and
+  moving bar), 073b95e → 400b3e2 (grade feedback as plain sentences),
+  e351d5d → 241f95e (every language is asked why the wrong pick was
+  tempting). Three new keys, `quiz.inARow`, `quiz.theAnswer`, `quiz.why`:
+  en.ts is **1,635** keys in all ten dictionaries.
+
+One conflict, the home header in `app/landing-page.tsx`: overflow-public
+and w44 had both rewritten the brand link. w44's is kept whole (the link
+shrinks at every width, the word has its 58px box); from overflow-public
+only `whitespace-nowrap` on the word and `relative` on the comparison
+table's scroll box were added. Its "from sm up the brand does not shrink"
+test was replaced by one that holds the home link to w44's shape; nothing
+else in either branch's tests changed. The other three headers (/upgrade,
+a locale landing, a shared pack) now drop the wordmark whole where the row
+runs out, and /upgrade's nav has `gap-2`: both are overflow-public's
+choices and the owner has not seen them.
+
+Gate on the merged tree: tsc 0 · eslint silent · **7943 pass / 0 fail / 0
+skipped** (w44: 7891; +52), `STYDRA_GATE=1 npm test` after the build ·
+build **87/87**. The first build failed on the Google font fetch and
+passed on an identical retry.
+
+**Measured on the merged tree**, a production build against a fake
+Supabase on 127.0.0.1, headless installed Chrome that resolves no name but
+the loopback, every /api call answered by the harness:
+- Document scrollWidth equals clientWidth at 320 and 390 px in en, ko and
+  es on `/`, /upgrade, /try, the signed-in home (with a 70-letter word in a
+  pack title), /solve and /settings: 36 of 36.
+- The home header at 320 px: the Try button's right edge is at 304 in en,
+  fr, ja, de, si, ko and pt and 306.7 in es, the bar 57 px tall, the
+  wordmark hidden; at 360 and 390 the wordmark shows in the same cells as
+  in w44's own sweep.
+- A quiz whose four options and explanation each hold a 60-letter word, at
+  320 and 390 px in en, ko and es: no sideways scroll on the question,
+  while the explanation loads, or after it; a wrong answer opens the panel
+  with the right answer and the explanation, no asterisks; Next is on
+  screen and pressable and moves to question 2: 6 of 6.
+No request left the loopback. `.next` was rebuilt with the real env after.
+
+**Deploy.** Pushed `3b0c518..241f95e` at about 10:46 UTC on 2026-10-06;
+`stydra-ptht2it88` (dpl_DHUA1JRgo4khG38tpTdpRKUFQvQY) Ready in about two
+minutes. By curl only: `/api/health/ai` `{"ok":true}`; `/`, /upgrade and
+/try 200; /upgrade has 149.99; the home's stylesheet holds
+`study-fx-pop`, `study-fx-shake`, `study-fx-reveal` and `study-fx-spark`.
+`npm run indexnow` ran **twice**, not once: the integrator repeated it by
+mistake while reading this file, and read the status line of neither run.
+
+**Unverified.**
+- The English explanation wording was not judged again after the last
+  prompt change (e351d5d).
+- The Sinhala explanation wording has had no native reader.
+- One of three Korean replies in the branch's run used the plain form
+  rather than the polite one.
+- The pack's own study screen has no streak badge; only the quiz counts a
+  run.
+- Next stays disabled while the explanation loads (1.2 s in the harness);
+  how long a slow model reply holds it was not measured.
+- No model was called on the merged tree: the explanation and the grade
+  feedback were canned replies, so the voice is the branch's evidence.
+- Headless desktop Chrome only; no WebKit, no real phone.
+- Traffic is about 33 visitors a week, so no funnel effect is claimed.
