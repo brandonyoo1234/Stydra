@@ -14,7 +14,7 @@
  * every other function answers "what, if anything, of this is usable".
  */
 
-import { stripEmphasis } from "./markdown-inline";
+import { fenceParts, stripEmphasis } from "./markdown-inline";
 
 /**
  * A non-empty string safe to render, or null.
@@ -213,6 +213,16 @@ export function readProse(value: unknown): Prose {
  * word, so a bolded term there is always `**전자전달계**를` and never came off.
  * In a sentence of prose (this is never run over a line of working) a pair
  * that opens clear of a letter or digit and closes against a letter is bold.
+ *
+ * A fenced block is not prose and none of this is run over it. Read a line at
+ * a time with no fences, a block came out with its language word as a line of
+ * its own (`python`) and every indent gone, which in Python is another
+ * program. The fence lines go, and what is between two of them is kept as it
+ * was written, indent and all (`fenceParts`, the reading /solve and the tutor
+ * use; a fence that only wraps prose still leaves prose). A block that is
+ * never closed is not kept that way: a reply cut at its ceiling ends inside
+ * one, but so does a reply whose model opened a fence and went on talking, and
+ * leaving that markdown on screen is the worse of the two.
  */
 const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?=\p{L})/gu;
 
@@ -540,21 +550,37 @@ function proseDashes(line: string): string {
 /** A heading or bullet marker opening a line; see `plainProse` for the two it leaves. */
 const LINE_MARKER = /^\s*(?:#{2,6}\s+|#\s+(?![\s\p{Ll}])|-\s+(?!\s|\.?\d)|[•*]\s+)/u;
 
-export function plainProse(text: string): string {
-  return text
-    .split("\n")
-    .map((line) =>
-      proseDashes(
-        stripEmphasis(line.replace(LINE_MARKER, ""))
-          .replace(BOLD_BEFORE_A_PARTICLE, "$1")
-          .replace(/`+/g, ""),
-      )
-        .replace(/\s*—\s*$/, "")
-        .replace(/ {2,}/g, " ")
-        .replace(/ ,/g, ",")
-        .trim(),
-    )
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
+/** Three backticks or tildes anywhere: the only text `fenceParts` is asked about. */
+const MAY_HOLD_A_FENCE = /`{3}|~{3}/;
+
+/** One line of prose, cleaned. */
+function plainLine(line: string): string {
+  return proseDashes(
+    stripEmphasis(line.replace(LINE_MARKER, ""))
+      .replace(BOLD_BEFORE_A_PARTICLE, "$1")
+      .replace(/`+/g, ""),
+  )
+    .replace(/\s*—\s*$/, "")
+    .replace(/ {2,}/g, " ")
+    .replace(/ ,/g, ",")
     .trim();
+}
+
+export function plainProse(text: string): string {
+  const lines = text.split("\n");
+  if (!MAY_HOLD_A_FENCE.test(text)) return joined(lines.map(plainLine)).trim();
+  const parts = fenceParts(lines);
+  // The block the reply ends inside was never closed: prose, as it always was.
+  for (let i = lines.length - 1; i >= 0 && parts[i] === "code"; i--) parts[i] = "prose";
+  const kept: string[] = [];
+  lines.forEach((line, i) => {
+    if (parts[i] === "code") kept.push(line.trimEnd());
+    else if (parts[i] === "prose") kept.push(plainLine(line));
+  });
+  // Not `trim`: the first line may be a line of code, and its indent is the code.
+  return joined(kept).replace(/^\n+/, "").trimEnd();
+}
+
+function joined(lines: string[]): string {
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n");
 }
