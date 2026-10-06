@@ -491,7 +491,7 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
       />
 
       <nav style={{ borderBottom: `1px solid ${S.border}` }}>
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5 sm:px-6">
           <LangLink
             href="/"
             locale={locale}
@@ -506,12 +506,16 @@ export default async function LocalizedLanding({ locale }: { locale: Locale }) {
           </LangLink>
           {/* The way back in for an account that already exists, beside the
               demo — the same pair the English homepage's header keeps on a
-              phone. */}
+              phone. Its padding is the room the wordmark needs: with 20 px
+              at the bar's sides and 12 px here, "Stydra" had left the bar in
+              Spanish at 320 and in Sinhala up to 360. The link has no
+              outline, so the padding it gives up is not seen; `min-w-11`
+              keeps the two-character 登录 a 44 px target. */}
           <div className="flex shrink-0 items-center gap-1">
             <LangLink
               href={loginPath()}
               locale={locale}
-              className="whitespace-nowrap px-3 py-3 text-sm font-medium no-underline"
+              className="min-w-11 whitespace-nowrap px-1 py-3 text-center text-sm font-medium no-underline min-[360px]:px-2 sm:px-3"
               style={{ color: S.text }}
             >
               {L.nav.login}

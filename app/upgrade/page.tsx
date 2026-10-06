@@ -658,13 +658,21 @@ export default function UpgradePage() {
             "Welcome back" — written for somebody who has been here before.
             Since Wave 1 the reader may never have had an account, and the
             buttons below all send them to signup, so the nav agrees with them
-            and keeps sign-in beside it for the returning payer. */}
+            and keeps sign-in beside it for the returning payer.
+
+            Each on one line from 360 px: "Iniciar sesión" and "Kostenlos
+            registrieren" broke in two there, which made the bar 8 px taller
+            and took the wordmark out of it, on the page that asks for a card.
+            Not at 320, where the two labels side by side are wider than the
+            screen in Spanish, French and German and wrapping is what keeps
+            the page from scrolling sideways. The narrower padding on a phone
+            is what gives the wordmark its room back in four of those cells. */}
         {signedOut && (
           <>
-            <Link href={signInHref("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm">
+            <Link href={signInHref("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm max-sm:px-3 min-[360px]:whitespace-nowrap">
               {t("common.signIn")}
             </Link>
-            <Link href={signupPath("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm">
+            <Link href={signupPath("/upgrade")} className="btn-ghost min-w-min px-4 py-2 text-sm max-sm:px-3 min-[360px]:whitespace-nowrap">
               {t("share.signUpFree")}
             </Link>
           </>

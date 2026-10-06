@@ -136,6 +136,61 @@ test("/upgrade's two nav buttons wrap between words and never inside one", () =>
   }
 });
 
+// ── one line, and room for the wordmark (w45) ────────────────────────────────
+//
+// Measured on a production build with a touch screen emulated, ten languages
+// at 320, 360, 375, 390 and 412 px. Before: /upgrade's two buttons were two
+// lines each (51.6 px, the bar 83.6 instead of 76, the wordmark gone) in
+// es/fr/de at every width, pt/hi up to 375 and si up to 390; a shared pack's
+// button was two lines in German at 320; the wordmark was out of the locale
+// landing's bar in Spanish at 320 and in Sinhala at 320 and 360. After: one
+// line everywhere from 360 on /upgrade, one line and the wordmark on a shared
+// pack in all fifty cells, the wordmark on /es at 320 and /si at 360, and no
+// sideways scroll in any of the 145 cells. Each class below is one of those
+// results; none is visible to a type check.
+
+test("/upgrade's two nav buttons stay on one line from 360 px, and only from there", () => {
+  for (const [what, href] of [["Sign in", 'href={signInHref("/upgrade")}'], ["Sign up", 'href={signupPath("/upgrade")}']] as const) {
+    const classes = classesBefore(UPGRADE, "Link", UPGRADE.indexOf(href) + 1, `/upgrade's ${what} button`);
+    // `min-[360px]:` and not bare: at 320 the two labels side by side are wider
+    // than the screen in Spanish, French and German, and a button that cannot
+    // wrap there makes the whole page scroll sideways.
+    need(classes, ["min-[360px]:whitespace-nowrap"], `/upgrade's ${what} button`);
+    assert.ok(!classes.includes("whitespace-nowrap"), `/upgrade's ${what} button cannot wrap at 320 px, where es, fr and de do not fit on one line`);
+    // The 8 px each button gives back on a phone is the wordmark's room in
+    // es at 412, pt and hi at 375 and si at 390.
+    need(classes, ["px-4", "max-sm:px-3"], `/upgrade's ${what} button`);
+  }
+  // The signed-in header is one short link and was not part of this.
+  const dash = classesBefore(UPGRADE, "Link", UPGRADE.indexOf('href="/dashboard" className="btn-ghost') + 1, "/upgrade's signed-in link");
+  assert.deepEqual(dash, ["btn-ghost", "px-4", "py-2", "text-sm"]);
+});
+
+test("a shared pack's header gives the button room for German at 320 px", () => {
+  const brandAt = SHARE.indexOf("<NavLogo size={40} />");
+  const nav = classesBefore(SHARE, "nav", brandAt, "a shared pack's nav");
+  need(nav, ["px-4", "sm:px-6", "justify-between"], "a shared pack's nav");
+  assert.ok(!nav.includes("px-6"), "a shared pack's nav is 24 px in from each side on a phone again: 'Kostenlos registrieren' wraps at 320");
+
+  // 16 px at the sides left the wordmark 0.2 px short of fitting beside the
+  // German button at 320; 12 px inside the button below 360 is what clears it.
+  const button = classesBefore(SHARE, "Link", SHARE.indexOf('fpText("share.signUpFree")'), "a shared pack's Sign up button");
+  need(button, ["btn-glow", "px-4", "max-[359px]:px-3"], "a shared pack's Sign up button");
+});
+
+test("a locale landing's header keeps the wordmark's room at 320 and 360 px, and the login link a thumb wide", () => {
+  const brandAt = LOCALE.indexOf("<NavLogo size={32} eager />");
+  const row = classesBefore(LOCALE, "div", brandAt, "a locale landing's nav row");
+  need(row, ["px-4", "sm:px-6", "justify-between"], "a locale landing's nav row");
+  assert.ok(!row.includes("px-5"), "a locale landing's nav row is 20 px in from each side on a phone again");
+
+  const login = classesBefore(LOCALE, "LangLink", LOCALE.indexOf("{L.nav.login}"), "a locale landing's login link");
+  need(login, ["px-1", "min-[360px]:px-2", "sm:px-3", "whitespace-nowrap"], "a locale landing's login link");
+  assert.ok(!login.includes("px-3") && !login.includes("px-2"), `a locale landing's login link is wide on a phone again: ${login.join(" ")}`);
+  // 登录 is 28 px of text: with 4 px at each side it would be a 36 px target.
+  need(login, ["min-w-11", "text-center", "py-3"], "a locale landing's login link");
+});
+
 // ── the comparison table ─────────────────────────────────────────────────────
 
 test("the comparison table's scroll box contains the screen-reader labels inside it", () => {

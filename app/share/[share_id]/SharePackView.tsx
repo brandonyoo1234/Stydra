@@ -657,7 +657,11 @@ export default function SharePackView({
 
   return (
     <div className="min-h-screen font-sans" style={{ background: S.bg, color: S.text }}>
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      {/* 16 px at the sides on a phone, and 12 px inside the button below
+          360: at 320 "Kostenlos registrieren" was 16 px wider than the room
+          beside the mark, so it broke in two, the bar grew 8 px and the
+          wordmark left it. */}
+      <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 sm:px-6">
         {/* The demo for a reader with no account, like the closing panel:
             the homepage in front of them is a pitch, /try is the product.
             Tagged like the closing panel too — the same destination reached by
@@ -678,7 +682,7 @@ export default function SharePackView({
             the nav 12 px taller for a signed-in reader until hydration took
             the button away and the page jumped up. */}
         {(hinted === null || signedIn !== null) && (
-          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm ${hinted === null ? GUESS_HIDDEN : ""} ${hinted === null ? GUESS_OUT_OF_ROW : ""}`}
+          <Link href={signedIn ? "/dashboard" : signUpHref} className={`btn-glow inline-flex items-center px-4 py-2 text-sm max-[359px]:px-3 ${hinted === null ? GUESS_HIDDEN : ""} ${hinted === null ? GUESS_OUT_OF_ROW : ""}`}
             {...(signedIn ? {} : fpText("share.signUpFree"))}>
             {signedIn ? t("share.myDashboard") : t("share.signUpFree")}
           </Link>
