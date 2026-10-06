@@ -124,6 +124,48 @@ test("the compound is unspaced, after a bare number, and before a word a number 
   }
 });
 
+test("an aside that opens on a thing a lesson talks about is an aside, whatever number came before", () => {
+  // Each of these read `46-cell division`, `2-bond order`, `7-level with
+  // water` while the list of compound words held every countable noun.
+  for (const [said, shown] of [
+    ["The count was 46—cell division doubled it.", "The count was 46, cell division doubled it."],
+    ["Chapter 3—cell division comes next.", "Chapter 3, cell division comes next."],
+    ["Step 3—base pairing follows.", "Step 3, base pairing follows."],
+    ["Day 1—unit 3 review", "Day 1, unit 3 review"],
+    ["The answer is 2—bond order falls.", "The answer is 2, bond order falls."],
+    ["pH is 7—level with water.", "pH is 7, level with water."],
+    ["You wrote 12—point taken, but check the sign.", "You wrote 12, point taken, but check the sign."],
+    ["It takes 5—second only to light.", "It takes 5, second only to light."],
+    ["Carbon has 6—electron count matters.", "Carbon has 6, electron count matters."],
+    ["There are 4—base pairs differ.", "There are 4, base pairs differ."],
+  ] as const) {
+    assert.equal(plainProse(said), shown);
+    assert.equal(plainProse(shown), shown);
+  }
+});
+
+test("a compound word that goes on as the subject of a clause is an aside too", () => {
+  for (const [said, shown] of [
+    ["Glucose has 6—carbon is tetravalent.", "Glucose has 6, carbon is tetravalent."],
+    ["In 1914—year one—Europe went to war.", "In 1914, year one, Europe went to war."],
+    ["The answer is 3—step two was wrong.", "The answer is 3, step two was wrong."],
+    ["It was 1918—year after year of war ended.", "It was 1918, year after year of war ended."],
+    ["You got 4—step by step, check the sign.", "You got 4, step by step, check the sign."],
+  ] as const) {
+    assert.equal(plainProse(said), shown);
+  }
+  // And the same words still close a compound when a noun follows.
+  for (const [said, shown] of [
+    ["a 30—day course", "a 30-day course"],
+    ["a 24—hour cycle", "a 24-hour cycle"],
+    ["a 6—membered ring", "a 6-membered ring"],
+    ["a 2—digit number", "a 2-digit number"],
+    ["a 3—dimensional shape", "a 3-dimensional shape"],
+  ] as const) {
+    assert.equal(plainProse(said), shown);
+  }
+});
+
 test("what w45 kept is kept, and a cleaned line is clean", () => {
   for (const kept of ["ΔG = ΔH − TΔS", "The war ran 1914—1918", "DNA—RNA—protein", "Take 5 — x of them.", "CH3 — OH is methanol."]) {
     assert.equal(plainProse(kept), kept);

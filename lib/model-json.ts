@@ -268,7 +268,11 @@ const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*
  *     compound with (`COMPOUND_HEAD`: fold, year, step, carbon) is that
  *     compound, and is given the hyphen it should have had: `a 10-fold
  *     increase`. Only unspaced and only after a bare number, so `CO2—carbon
- *     dioxide—is a gas` and `10 — fold` keep the reading they had.
+ *     dioxide—is a gas` and `10 — fold` keep the reading they had; and not
+ *     when the word goes on as the subject of a clause (`6—carbon is
+ *     tetravalent`, `1914—year one`), which is an aside. Left wrong,
+ *     knowingly: an aside that opens on a listed word and then a plain noun
+ *     (`Day 2—day trips are optional`) is hyphenated.
  *
  * An unspaced en dash and a lone hyphen are never touched, as before. What
  * this still gets wrong, knowingly. A dash is left standing where a comma was
@@ -382,11 +386,23 @@ function betweenSymbols(before: string, after: string): boolean {
 
 /**
  * The second word of a compound a number opens: `10-fold`, `5-year`,
- * `6-carbon`, `4-step`. Units and counted things only, and nothing an aside
- * is likely to open on.
+ * `6-carbon`, `4-step`. A short list on purpose. An unspaced em dash after a
+ * number is also how an aside is written, and an aside can open on any noun
+ * (`46—cell division doubled it`, `2—bond order falls`, `7—level with
+ * water`), so the list holds only words a number is far more often joined to
+ * than followed by, and no bare thing a lesson talks about: no cell, bond,
+ * base, unit, level, point, electron, atom.
  */
 const COMPOUND_HEAD =
-  /^(?:fold|year|month|week|day|hour|minute|second|step|stage|phase|carbon|membered|sided|point|digit|bit|dimensional|degree|letter|base|chain|ring|electron|proton|neutron|atom|bond|strand|stranded|subunit|unit|cell|layer|level|tier|chamber|legged|piece|person|member|word|mark|page|item|question|metre|meter|mile|inch|foot|pound|gram|kilogram|litre|liter|volt|watt|nucleotide)(?![\p{L}\p{M}\p{N}])/u;
+  /^(?:fold|year|month|week|day|hour|minute|step|carbon|membered|sided|dimensional|stranded|legged|digit)(?![\p{L}\p{M}\p{N}])/u;
+/**
+ * What shows a listed word is the subject of a new clause and not the tail
+ * of a compound: a verb (`6—carbon is tetravalent`), a count (`1914—year
+ * one`, `3—step two was wrong`), or the middle of a set phrase (`year after
+ * year`, `step by step`). The dash is then an aside and gets its comma.
+ */
+const HEAD_OPENS_A_CLAUSE =
+  /^\p{L}+\s+(?:is|are|was|were|has|have|had|can|could|will|would|does|do|did|may|might|must|should|after|by|of|one|two|three|four|five|six|seven|eight|nine|ten|\d)(?![\p{L}\p{M}])/u;
 /** A number standing on its own: `10`, `1.5`, `10,000`, and not the `2` of `CO2`. */
 const A_BARE_NUMBER = /(?<![\p{L}\p{M}\p{N}.,])\d+(?:[.,]\d+)*$/u;
 
@@ -407,7 +423,7 @@ function proseDashes(line: string): string {
       const after = line.slice(at + whole.length);
       if (!AFTER_A_PROSE_DASH.test(right)) return whole;
       if (betweenSymbols(before, after)) return whole;
-      if (dash === "—" && !gapBefore && !gapAfter && A_BARE_NUMBER.test(before) && COMPOUND_HEAD.test(after)) {
+      if (dash === "—" && !gapBefore && !gapAfter && A_BARE_NUMBER.test(before) && COMPOUND_HEAD.test(after) && !HEAD_OPENS_A_CLAUSE.test(after)) {
         return "-";
       }
       if (!BEFORE_A_PROSE_DASH.test(left) && !(ENDS_A_QUANTITY.test(left) && asideAfterAQuantity(before, after))) {
