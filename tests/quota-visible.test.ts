@@ -379,3 +379,73 @@ test("a failed press-time count removes the old meter before the request", () =>
     }
   }
 });
+
+/**
+ * Live Notes after the student has paid.
+ *
+ * Measured on main before this, in a browser against a faked account: free at
+ * 3 of 3, Generate refused, the profile turned to "pro", and eight seconds
+ * later the screen still read "You've used this month's 3 free packs" over a
+ * checkout link, beside "Free packs 3/3 this month". The plan refresh was
+ * handed a bare `setPlan`, so the plan moved and nothing that had been drawn
+ * from the old one did. /upload, /solve and the voice tutor each take the wall
+ * down in the refresh's callback; /notes is held to the same here, and to the
+ * render gates that keep the wall and the meter down whichever read turned the
+ * plan.
+ */
+const NOTES = "app/notes/page.tsx";
+
+test("/notes takes the free wall and the free meter down when the plan turns paid", () => {
+  const s = withoutComments(src(NOTES));
+  const hook = /usePlanRefresh\(([^()]*)\)/.exec(s);
+  assert.ok(hook, `${NOTES}: no usePlanRefresh call this guard can read`);
+  const handler = hook[1].split(",").map((a) => a.trim())[2];
+  assert.ok(handler, `${NOTES}: usePlanRefresh is given nothing to call when the plan changes`);
+  assert.notEqual(handler, "setPlan", `${NOTES}: the plan refresh is a bare setPlan, so a wall raised under the free plan outlives it`);
+
+  const decl = new RegExp(`function ${handler}\\(next: string\\)\\s*\\{`).exec(s);
+  assert.ok(decl, `${NOTES}: ${handler} is not a function this guard can find the edges of`);
+  const body = block(s, decl.index + decl[0].length - 1);
+  const paid = /if \(justPaid\(plan, next\)\) \{([\s\S]*?)\}\s*setPlan\(next\);\s*\}$/.exec(body);
+  assert.ok(paid, `${NOTES}: ${handler} doesn't ask justPaid before taking the plan, or doesn't take it`);
+  // Through `say`, the one way this screen writes the box: it withdraws the
+  // sentence, the offer under it, the wall's place and the number it quotes.
+  assert.match(paid[1], /if \(quota === "free"\) say\(null\);/, `${NOTES}: the free-quota refusal stays up after the plan is paid for`);
+  assert.match(paid[1], /setUsage\(null\);/, `${NOTES}: the free meter's count stays after the plan is paid for`);
+  assert.match(paid[1], /setNowPaid\(paidPlanName\(next\)\);/, `${NOTES}: nothing says the plan is paid where the wall was`);
+  // A lecture happened once. Paying for a plan is not a reason to touch it.
+  assert.doesNotMatch(body, /Transcript|Draft|Recording|discard/i, `${NOTES}: ${handler} reaches for the transcript, the draft or the recorder`);
+});
+
+test("/notes draws the free wall and the free meter only while the plan reads free", () => {
+  const s = withoutComments(src(NOTES));
+  // Both places the one `freeWall` is drawn: under the meter on arrival, and
+  // beside Generate after a press. The definition is `const freeWall = (`.
+  const sites = s.split("\n").filter((line) => /\bfreeWall\}/.test(line));
+  assert.equal(sites.length, 2, `${NOTES}: expected the wall drawn in two places, found ${sites.length}`);
+  for (const line of sites) {
+    assert.match(line, /plan === "free" &&/, `${NOTES}: a free wall is drawn whatever the plan is: ${line.trim()}`);
+  }
+  // LastFreePack sells the same upgrade, and is held inside the same block.
+  assert.match(
+    s,
+    /\{usage && plan === "free" && \(\s*<div[^>]*>\s*<UsageMeter\b[^>]*\/>\s*<LastFreePack\b/,
+    `${NOTES}: "Free packs n/3" or the last-pack offer is drawn for an account that is not on the free plan`,
+  );
+  assert.equal(s.match(/<UsageMeter\b/g)?.length, 1, `${NOTES}: a second meter this guard has not read`);
+});
+
+test("/notes says the plan is paid above Generate, in the words /upload uses", () => {
+  const s = withoutComments(src(NOTES));
+  const line = /\{nowPaid && !error && ([^(]*)\(\s*<p role="status"[^>]*>\s*\{t\("upload\.nowPaidGenerate"/.exec(s);
+  assert.ok(line, `${NOTES}: the paid line is not drawn, or is drawn beside an error`);
+  // The sentence names the Generate button, which is only on screen with a
+  // transcript and no recording running.
+  assert.match(line[1], /transcript && !recording &&/, `${NOTES}: the paid line names a button that is not on screen`);
+  const press = s.indexOf("<button onClick={generateFromTranscript}");
+  assert.ok(press > line.index, `${NOTES}: the paid line is drawn after the button it names`);
+  // And a press answers it.
+  const fn = /async function runGenerateFromTranscript\(\)\s*\{/.exec(s);
+  assert.ok(fn, `${NOTES}: runGenerateFromTranscript moved out of this guard's sight`);
+  assert.match(block(s, fn.index + fn[0].length - 1), /setNowPaid\(null\);/, `${NOTES}: the paid line stays up over a pack already being built`);
+});

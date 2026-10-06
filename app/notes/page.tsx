@@ -33,6 +33,7 @@ import { PLAN_PACK_QUOTA } from "@/lib/plan";
 import { arrivalWall } from "@/lib/free-cap";
 import { arrivedFromCheckout, upgradeStartedAt } from "@/lib/plan-refresh";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
+import { justPaid, paidPlanName } from "@/lib/paid-return";
 import UsageMeter from "@/components/UsageMeter";
 import LastFreePack from "@/components/LastFreePack";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
@@ -194,6 +195,13 @@ export default function LiveNotesPage() {
    */
   const [capQuota, setCapQuota] = useState<number | null>(null);
   /**
+   * The plan this screen watched turn paid, for the one line that takes the
+   * wall's place: "You're on Pro, press Generate study pack". Null for a paid
+   * plan this app has no name for, which still loses the wall, silently. See
+   * lib/paid-return.ts.
+   */
+  const [nowPaid, setNowPaid] = useState<"pro" | "max" | null>(null);
+  /**
    * The autosave is not keeping up, so this tab is the only copy.
    *
    * Its own state rather than a sentence in `error`: `error` is what stopped
@@ -237,9 +245,29 @@ export default function LiveNotesPage() {
    * same line the ref is, from the same session read.
    */
   const [userId, setUserId] = useState<string | null>(null);
+  /**
+   * The plan read changed. When it went from free to paid, what sold it comes
+   * down with it: the amber box, the buy links under it, and a meter counting
+   * free packs the account no longer has.
+   *
+   * It was a bare `setPlan`. A free student refused at Generate bought Pro in
+   * the tab the wall opened, came back to this one, and eight seconds after
+   * the plan read said "pro" the screen still said they were out of free
+   * packs, over a checkout button, beside "Free packs 3/3". The same thing
+   * /upload does, for the same reason (lib/paid-return.ts). The transcript,
+   * the recorder and the draft are not this function's to touch.
+   */
+  function onPlanChange(next: string) {
+    if (justPaid(plan, next)) {
+      if (quota === "free") say(null);
+      setUsage(null);
+      setNowPaid(paidPlanName(next));
+    }
+    setPlan(next);
+  }
   /** Someone who paid in the tab this screen's own upgrade line opened comes
    *  back to this one, with a lecture still in the editor. */
-  usePlanRefresh(userId, plan, setPlan);
+  usePlanRefresh(userId, plan, onPlanChange);
 
   useEffect(() => {
     if (!speechRecognitionSupported()) {
@@ -622,6 +650,8 @@ export default function LiveNotesPage() {
 
     try {
       say(null);
+      // The line that said "press Generate" has been answered.
+      setNowPaid(null);
       // Read again rather than trusting the meter drawn on mount: a lecture is
       // fifty minutes long, and a pack generated in another tab — or on the
       // upload screen — happened inside it.
@@ -1036,7 +1066,10 @@ export default function LiveNotesPage() {
           {/* The pack quota's own words, which have lived under `upload.` since
               it was the only screen that spent one — and are what CODE_KEYS
               maps quota_packs_free to for every screen, this one included. */}
-          {usage && (
+          {/* Only while the plan reads free. The label says "Free packs", and
+              a count of them is a claim about an account that stopped having
+              any the moment it was paid for. */}
+          {usage && plan === "free" && (
             <div className="mt-3">
               <UsageMeter used={usage.used} quota={usage.quota} label={t("upload.packsMeter")} />
               <LastFreePack plan={plan} used={usage.used} quota={usage.quota}
@@ -1224,7 +1257,10 @@ export default function LiveNotesPage() {
 
             {/* The free wall's place when a press raised it: beside the
                 button that was pressed. See `freeWall` and `wallAtTop`. */}
-            {!wallAtTop && freeWall}
+            {/* Only while the plan still reads free, as at the top: the one
+                refusal this box holds is the free quota, and a subscriber has
+                none to be refused. */}
+            {!wallAtTop && plan === "free" && freeWall}
             {error && !quota && (
               <div className="rounded-xl px-4 py-3 mb-4"
                 style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))" }}>
@@ -1239,6 +1275,16 @@ export default function LiveNotesPage() {
                 give this browser a microphone. `required` as above. */}
             {micBlocked && inAppBrowser && <BrowserHint variant="return" required />}
 
+            {/* Where the wall was, once the plan read says it was paid for from
+                here, and only over the button the line names. The sentence is
+                /upload's, whose button carries the same words. */}
+            {nowPaid && !error && transcript && !recording && (
+              <p role="status" data-now-paid className="mb-4 text-sm font-medium" style={{ color: S.primary }}>
+                {t("upload.nowPaidGenerate", {
+                  plan: { pro: t("landing.pricing.proName"), max: t("landing.pricing.maxName") }[nowPaid],
+                })}
+              </p>
+            )}
             {transcript && !recording && (
               <div className="flex gap-3">
                 <button onClick={generateFromTranscript} disabled={generating || !canGenerate(transcript)}
