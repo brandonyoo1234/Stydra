@@ -31,7 +31,7 @@ import { dealOver, newDeal, rateInDeal, type Deal } from "../lib/study-deck";
 import { finishCelebrates, NO_RUN, quietRun, runAfterPress, runEases, type PackRun } from "../lib/study-finish";
 import { ratingRun } from "../lib/study-fx";
 import { src } from "./source-scan";
-import { withoutComments } from "./strip-comments";
+import { withoutComments, withoutCssComments } from "./strip-comments";
 
 const PACK = withoutComments(src("app/pack/[id]/page.tsx"));
 
@@ -240,7 +240,7 @@ test("the study card wears the review's badge, fed by every press, beside the ca
   const SPACING = 4; // px per Tailwind step: `--spacing: .25rem`
   const lift = anchor.map((c) => /^-top-(\d+(?:\.\d+)?)$/.exec(c)).find(Boolean);
   assert.ok(lift, "the anchor is no longer lifted with -top-N: re-derive the badge's rise");
-  const css = src("app/globals.css");
+  const css = withoutCssComments(src("app/globals.css"));
   const streak = /\.study-fx-streak \{([^}]*)\}/.exec(css)![1];
   const drop = /\btop: ([\d.]+)rem;/.exec(streak);
   assert.ok(drop, ".study-fx-streak no longer sets top in rem");

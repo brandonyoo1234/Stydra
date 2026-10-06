@@ -15,6 +15,8 @@
  * (tests/next-press.test.ts).
  */
 
+import { pressesAButton } from "@/lib/keyboard";
+
 /**
  * How long after Next appears a press on it is taken to be the tail of the
  * press that made it appear.
@@ -58,11 +60,9 @@ export function nextPressTaken(shownAt: number | null, now: number): boolean {
  * stuck there.
  */
 export function heldKey(event: { repeat: boolean; key: string }): boolean {
-  return event.repeat === true && PRESS_KEYS.has(event.key);
+  return event.repeat === true && pressesAButton(event.key);
 }
 
-/** The keys a browser turns into a click on a focused button ("Spacebar" is the old name some webviews still send). */
-const PRESS_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "Spacebar"]);
 
 /**
  * The clock both ends of the rule read: when the answering press was made and

@@ -15,6 +15,17 @@ const TEXT_ENTRY = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 /** Elements the browser itself activates with Space or Enter. */
 const KEY_ACTIVATED = new Set(["BUTTON", "SUMMARY"]);
 
+/**
+ * The keys a browser turns into a click on a focused button ("Spacebar" is the
+ * old name some webviews still send). Asked of a key held down on a button,
+ * where no input method is composing; a text field's Enter is isSubmitEnter's.
+ */
+const PRESS_KEYS: ReadonlySet<string> = new Set(["Enter", " ", "Spacebar"]);
+
+export function pressesAButton(key: string): boolean {
+  return PRESS_KEYS.has(key);
+}
+
 export function isShortcutBlocked(e: KeyboardEvent): boolean {
   // A modifier means the student is talking to the browser or the OS. Cmd+Left
   // is "back", not "previous card".

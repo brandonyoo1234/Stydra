@@ -66,7 +66,7 @@ const RULE_LINE = /^\s*(?:[-*_—–=~]\s*){2,}$/;
  * when what follows is a number, an amount, or another comparison. A quoted
  * line that opens with a figure keeps its mark; that is the cheaper mistake.
  */
-const QUOTE_MARK = /^\s*(?:>[ \t]+)*>(?:[ \t]*$|[ \t]+(?![-+−±~≈.]?[ \t]*[\p{N}$€£¥₩]|[<>=≤≥]))/u;
+const QUOTE_MARK = /^\s*(?:>[ \t]+)*>(?:[ \t]*$|[ \t]+(?![-+−±~\u2248.]?[ \t]*[\p{N}$€£¥₩]|[<>=≤≥]))/u;
 
 /**
  * The words a script puts in front of a turn, in the languages the app is in.
