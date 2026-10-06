@@ -22,6 +22,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { readProse } from "@/lib/model-json";
+import { recapScript } from "@/lib/recap-script";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 
 export async function POST(req: Request) {
@@ -87,15 +88,17 @@ export async function POST(req: Request) {
           messages: [
             {
               role: "user",
-              content: `You are a podcast host creating a fun, engaging audio-style recap of study material.
+              content: `You are talking a student through their own study notes out loud, the way you would talk a friend through them the night before the exam.
 
-Based on these notes about "${title}", write a 2-3 minute podcast-style recap script.
+Based on these notes about "${title}", write a 2-3 minute spoken recap. It will be read aloud by a voice and shown on screen as plain text.
 
 Rules:
-- Write it as if you are speaking out loud to a student
-- Be conversational, energetic and encouraging
-- Cover all the key points in a natural flowing way
-- No bullet points or headers — pure flowing speech
+- Plain spoken sentences only, in short paragraphs with a blank line between them
+- Say it calmly and directly, the way a person talks. No hype, no exclamation marks, no "let's dive in"
+- Cover all the key points in a natural flowing order, and say why each one matters where the notes do
+- No markdown at all: no asterisks, no headings, no bullet points, no emoji
+- No stage directions in brackets and no speaker labels, there is one voice and nothing but its words
+- No dashes as punctuation. Use a comma or a full stop
 - Open by welcoming the listener back to Stydra and naming what you're breaking down today: ${title}
 - Close by telling them that's the recap and wishing them luck on the exam
 - Keep it under 400 words
@@ -128,7 +131,15 @@ ${notes}${langNote ? `\n\n${langNote}` : ""}`,
     // A script that ran out of room is one the speech engine reads aloud and
     // then simply stops mid-sentence, with no sign-off — which sounds like the
     // audio broke rather than like the script did.
-    const { text: script, truncated } = readProse(await scriptResponse.json());
+    //
+    // Cleaned before the empty check, so a reply that was nothing but an
+    // `[INTRO]` line is the empty answer it is. The prompt asks for plain
+    // sentences and a prompt is a request: this is what makes the script the
+    // student is sent, the one their browser keeps and the one read aloud
+    // plain whatever came back. See lib/recap-script.ts.
+    const prose = readProse(await scriptResponse.json());
+    const script = recapScript(prose.text);
+    const truncated = prose.truncated;
     if (!script) {
       await voidRateLimit(userId, "podcast");
       return aiEmptyResponse("podcast");

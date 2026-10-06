@@ -29,6 +29,7 @@ import { countThisMonth } from "@/lib/usage-month";
 import UsageMeter from "@/components/UsageMeter";
 import { Icon } from "@/components/Icon";
 import { readRecaps, saveRecap, type StoredRecap } from "@/lib/podcast-store";
+import { recapParagraphs, recapScript } from "@/lib/recap-script";
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -93,7 +94,13 @@ export default function PodcastPage() {
   /** Nothing left this month — the gate, the colour and the disabled state. */
   const spent = podcastsUsed !== null && podcastsUsed >= RECAP_QUOTA;
   const [selectedPack, setSelectedPack] = useState<Pack | null>(null);
-  const [script, setScript] = useState<string | null>(null);
+  // Never set raw. Every script that reaches this screen goes through
+  // `setScript` below, which is where a recap kept before the route cleaned
+  // them (asterisks, `## Part one`, `[INTRO]`) becomes the plain one, and
+  // `speak` runs the same function over what it is handed, so the words under
+  // the player are the words the voice reads. See lib/recap-script.ts.
+  const [script, setScriptState] = useState<string | null>(null);
+  const setScript = (next: string | null) => setScriptState(next === null ? null : recapScript(next));
   const [scriptTruncated, setScriptTruncated] = useState(false);
   // The language the script on screen was written in, as a speech tag — null
   // for a recap kept from before the store wrote one down, which is read in
@@ -188,7 +195,7 @@ export default function PodcastPage() {
     // engine's callbacks own when the visible claim begins and ends. A throw is
     // the one exit where nobody is left to clear either flag.
     try {
-      const outcome = await speakText(text, {
+      const outcome = await speakText(recapScript(text), {
         lang: lang || speechLang(locale),
         // Same reason as the request above it: the recap is spoken from after
         // an await, and a narration that starts once the student has left the
@@ -804,7 +811,17 @@ export default function PodcastPage() {
 
               <div className="panel p-6">
                 <p className="label mb-3">{t("podcast.scriptLabel")}</p>
-                <p className="max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{script}</p>
+                {/* The paragraphs it was written in, one element each. As a
+                    single <p> the blank lines between them collapsed and a
+                    three-minute script was one unbroken block. A line break
+                    inside a paragraph is drawn (pre-line), and a word longer
+                    than a phone is wide breaks instead of leaving the panel. */}
+                <div className="max-w-[var(--measure)] space-y-4 text-base leading-relaxed"
+                  style={{ color: S.prose, overflowWrap: "anywhere" }}>
+                  {recapParagraphs(script).map((para, i) => (
+                    <p key={i} className="whitespace-pre-line">{para}</p>
+                  ))}
+                </div>
               </div>
 
               <div className="flex gap-3">
