@@ -32,6 +32,7 @@
  * and the saved pack are the same cards by construction.
  */
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
+import { mathToPlain } from "@/lib/math-plain";
 import { coerceCard, type Flashcard } from "@/lib/pack-shape";
 import { isKeptItem } from "@/lib/pack-stream";
 
@@ -441,13 +442,24 @@ export function isMetaCard(card: Flashcard): boolean {
 
 /**
  * The card as the student gets it: its question trimmed to one ask, or null
- * when it is a META card and should not reach them at all. The answer is never
- * touched.
+ * when it is a META card and should not reach them at all.
+ *
+ * LaTeX on either side is written out as plain characters first (`\( x^2 \)`
+ * is `x²`, lib/math-plain.ts): a card is drawn as text, so a student would
+ * read the backslashes. That is the only thing done to the answer, its words
+ * are never touched, and a card with none of it comes back as the same object.
  */
 export function repairCard(card: Flashcard): Flashcard | null {
   if (isMetaCard(card)) return null;
-  const question = oneAsk(card.question);
-  return question === card.question ? card : { question, answer: card.answer };
+  const answer = plainMath(card.answer);
+  const question = oneAsk(plainMath(card.question));
+  return question === card.question && answer === card.answer ? card : { question, answer };
+}
+
+/** `mathToPlain`, unless that would leave a side of the card with nothing on it. */
+function plainMath(text: string): string {
+  const plain = mathToPlain(text);
+  return plain.trim() ? plain : text;
 }
 
 /** Every card of a finished pack, repaired, META cards gone. Order kept. */
@@ -496,7 +508,9 @@ export function createCardRepairStream(emit: (line: string) => void): CardRepair
           dropped++;
           return;
         }
-        if (repaired !== card) trimmed++;
+        // A trim is a second ask taken off, which is what the route's log
+        // counts; a formula written out plainly is not one.
+        if (repaired.question !== plainMath(card.question)) trimmed++;
         out = { t: "card", question: repaired.question, answer: repaired.answer };
       }
     }

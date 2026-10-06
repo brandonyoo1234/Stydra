@@ -14,6 +14,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
+import { plainQuizQuestion } from "@/lib/math-plain";
 import { readQuizAnswer } from "@/lib/quiz-answer";
 import { answerLengthRatio, shuffleOptions } from "@/lib/quiz-order";
 import { readSourceText, requestPackId } from "@/lib/pack-source";
@@ -224,10 +225,15 @@ Put the correct answer first in "options" and set "correct" to 0; the options ar
     // still a right question: a cut at 1.5 would have taken seven questions of
     // ten under the old prompt, and on this one nothing in sixty measured
     // questions went past 1.13.
+    //
+    // LaTeX is written out as plain characters before either: the quiz screen
+    // draws a question and its options as text, so `\( x^2 \)` would be read
+    // with its backslashes. See plainQuizQuestion in lib/math-plain.ts.
+    const questions = answer.questions.map((q) => plainQuizQuestion(q));
     console.log(
-      `[quiz] answer length over longest wrong option: ${answer.questions.map((q) => answerLengthRatio(q).toFixed(2)).join(" ")}`,
+      `[quiz] answer length over longest wrong option: ${questions.map((q) => answerLengthRatio(q).toFixed(2)).join(" ")}`,
     );
-    return NextResponse.json({ questions: answer.questions.map((q) => shuffleOptions(q)) });
+    return NextResponse.json({ questions: questions.map((q) => shuffleOptions(q)) });
   } catch (err) {
     console.error("[quiz]", err);
     if (billed) await voidRateLimit(user.id, "quiz");

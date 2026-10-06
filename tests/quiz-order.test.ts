@@ -136,13 +136,16 @@ test("the route deals the options after it has read and checked the quiz", () =>
   assert.notEqual(failed, -1, "the route no longer turns a failed read away");
   const failedEnds = blockEnd(code, code.indexOf("{", failed));
 
-  const handed = /NextResponse\.json\(\{\s*questions:\s*answer\.questions\.map\(\s*\(?(\w+)\)?\s*=>\s*shuffleOptions\(\1\)\s*\)\s*\}\)/.exec(code);
+  // `questions` is every question the model wrote with its LaTeX written out
+  // (tests/math-plain.test.ts), one for one, and it is that list which is dealt.
+  assert.match(code, /const questions = answer\.questions\.map\(\(q\) => plainQuizQuestion\(q\)\);/);
+  const handed = /NextResponse\.json\(\{\s*questions:\s*questions\.map\(\s*\(?(\w+)\)?\s*=>\s*shuffleOptions\(\1\)\s*\)\s*\}\)/.exec(code);
   assert.ok(handed, "the quiz the student is handed is no longer every question, dealt by shuffleOptions");
   assert.ok(read < handed.index, "the options are dealt before the model's answer has been read");
   assert.ok(failedEnds <= handed.index, "the options are dealt inside the branch that hands no quiz over");
   assert.doesNotMatch(
     code,
-    /questions:\s*answer\.questions\s*\}/,
+    /questions:\s*(?:answer\.)?questions\s*\}/,
     "somewhere the route still hands over the questions in the order the model wrote them",
   );
 });

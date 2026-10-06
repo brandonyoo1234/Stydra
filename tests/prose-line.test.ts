@@ -57,7 +57,10 @@ test("a line of working comes back byte for byte", () => {
     "f(x)**2 = g(x)**n",
     "Area = 1/2 * b * h",
     "x_1 + v_max",
-    "$x^2 - 4 = 0$",
+    // A formula between dollars is written out since tests/math-plain.test.ts;
+    // without them it is working like any other line.
+    "x^2 - 4 = 0",
+    "Cost is $5 and $10 total.",
     "x -- y — z",
     "#3 is prime",
     "  indented step",

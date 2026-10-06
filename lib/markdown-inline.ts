@@ -41,6 +41,7 @@
  * so trading the first for the second is the wrong way round. This file is
  * about asterisks because that is what was being deleted.
  */
+import { mathToPlain } from "./math-plain";
 
 /**
  * `**strong**`, and it runs first so that the two-star form is claimed before
@@ -295,13 +296,18 @@ export function fenceParts(lines: readonly string[]): FencePart[] {
  * `` `x = 2` `` is `x = 2`. A line that is only a code fence says nothing, and
  * its language word is not a sentence: it comes back empty.
  *
- * No dash is turned into anything here and `$…$` is not read. These screens
- * draw working, where `x - 3 = 7` has a minus in it, and a line that needed
- * nothing comes back byte for byte.
+ * LaTeX is written out first (`mathToPlain`: `\( x^2 \)` is `x²`), before any
+ * star or underscore is read as emphasis, because nothing on these screens
+ * draws it and a student would read the backslashes. A caller never passes a
+ * line of code inside a fence, so a program keeps its `$` and its `\n`.
+ *
+ * No dash is turned into anything here. These screens draw working, where
+ * `x - 3 = 7` has a minus in it, and a line that needed nothing comes back
+ * byte for byte.
  */
 export function proseLine(line: string): string {
   if (isFenceLine(line)) return "";
-  const unwrapped = stripEmphasis(withoutQuoteMark(line))
+  const unwrapped = stripEmphasis(mathToPlain(withoutQuoteMark(line)))
     .replace(BOLD_BEFORE_A_PARTICLE, "$1")
     .replace(BOLD_BEFORE_A_DIGIT, "$1");
   return boldInsideASentence(unwrapped).replace(/`+/g, "");
