@@ -196,7 +196,11 @@ function AuthQuery({ onRead }: { onRead: (query: string) => void }) {
 
 /**
  * A login visit's heading, line or button as the first-paint script wrote it,
- * in the reader's language, or nothing when it wrote none.
+ * in the reader's language, or nothing when it wrote none. And the two words
+ * that script could write nowhere, because only React draws their buttons:
+ * "Forgot password?" and the second button's "Sign up" (AUTH_LOGIN_ADDED).
+ * Those two were English beside the other three for as long as the reader's
+ * dictionary took, which on a slow phone is seconds.
  *
  * The script makes the static sign-up form the login form before React (see
  * AUTH_LOGIN_REMAP in lib/i18n/first-paint-script.ts) and leaves its three
@@ -220,8 +224,8 @@ function AuthForm() {
   const { locale, wanted, t } = useI18n();
   // Asked for by itself: two tests read the line above as it is written.
   const { ready } = useI18n();
-  // The login form's three words, which are the script's until the provider
-  // knows the page's language and `t` is the one to ask.
+  // The login form's words, which are the script's until the provider knows
+  // the page's language and `t` is the one to ask.
   const loginWord = (key: string) => (ready ? undefined : heldLoginWord(key)) ?? t(key);
   /**
    * The signup hop was the one screen in the funnel that reported nothing.
@@ -776,7 +780,9 @@ function AuthForm() {
   }
   function actionLabel(action: AuthIntent) {
     const key = actionKey(action);
-    return key === "auth.login" && intent === "login" ? loginWord(key) : t(key);
+    // Either button of a login visit: Log in, and Sign up beside it. A key
+    // the script holds no word for, "Logging in…" say, is `t`'s as before.
+    return intent === "login" ? loginWord(key) : t(key);
   }
 
   const loadingLine = (
@@ -959,8 +965,9 @@ function AuthForm() {
               onClick={() => void forgot()}
               className="relative tap mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60"
               style={{ color: "var(--muted)" }}
+              {...fpText(loading === "reset" ? "auth.resetSending" : "auth.forgotPassword")}
             >
-              {loading === "reset" ? t("auth.resetSending") : t("auth.forgotPassword")}
+              {loading === "reset" ? t("auth.resetSending") : loginWord("auth.forgotPassword")}
             </button>
           )}
         </div>
@@ -989,6 +996,7 @@ function AuthForm() {
                 disabled={loading !== null}
                 onClick={handleOtherClick}
                 className="btn-ghost flex-1 px-5 py-3 text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                {...fpText(actionKey(other))}
               >
                 {actionLabel(other)}
               </button>

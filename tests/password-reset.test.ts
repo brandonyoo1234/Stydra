@@ -41,7 +41,9 @@ const SETTINGS = "app/settings/page.tsx";
 test("the sign-in page can send a reset link", () => {
   const code = src(AUTH);
   assert.match(code, /resetPasswordForEmail\(/, "/auth still has no way to ask for a reset");
-  assert.match(code, /t\("auth\.forgotPassword"\)/, "nothing on the page offers it");
+  // `loginWord` is `t` once the reader's dictionary has loaded, and before
+  // that the same sentence as the first-paint script holds it.
+  assert.match(code, /(?:t|loginWord)\("auth\.forgotPassword"\)/, "nothing on the page offers it");
 });
 
 test("both reset links land somewhere that doesn't ask for the old password", () => {

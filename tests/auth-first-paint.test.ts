@@ -37,6 +37,7 @@ import {
   AUTH_EARLY_ATTR,
   AUTH_EARLY_LOGIN,
   AUTH_FIRST_PAINT_KEYS,
+  AUTH_LOGIN_ADDED,
   AUTH_LOGIN_HELD,
   AUTH_LOGIN_REMAP,
   FP_FONT_ATTR,
@@ -550,6 +551,8 @@ type Shown = { value: string; words: string[]; page: ReturnType<typeof shown>; a
 
 const LOGIN_FROM = AUTH_LOGIN_REMAP.map(([from]) => from) as readonly string[];
 const loginKey = (key: string) => AUTH_LOGIN_REMAP.find(([from]) => from === key)?.[1] ?? key;
+/** Every key a login visit's row holds, in its order: the three swapped, then the two React adds. */
+const LOGIN_ROW = [...AUTH_LOGIN_REMAP.map(([, to]) => to), ...AUTH_LOGIN_ADDED] as readonly string[];
 
 /**
  * The script, run on the page's own markup at an address. `shownAs` is what
@@ -586,8 +589,8 @@ test("the login form's three words are in all ten locales, English included", as
   const login = authLoginFirstPaintTable();
   assert.deepEqual(Object.keys(login).sort(), [...LOCALES].sort());
   for (const locale of LOCALES) {
-    assert.deepEqual(login[locale], AUTH_LOGIN_REMAP.map(([, to]) => translate(locale, to)), `${locale}'s login words`);
-    login[locale].forEach((w, i) => assert.ok(typeof w === "string" && w !== AUTH_LOGIN_REMAP[i][1], `${locale} has no ${AUTH_LOGIN_REMAP[i][1]}`));
+    assert.deepEqual(login[locale], LOGIN_ROW.map((key) => translate(locale, key)), `${locale}'s login words`);
+    login[locale].forEach((w, i) => assert.ok(typeof w === "string" && w !== LOGIN_ROW[i], `${locale} has no ${LOGIN_ROW[i]}`));
   }
   // Each word it replaces is in the static form once, and the page renders
   // the login key in that same place for a login visit.
@@ -710,7 +713,7 @@ test("a login reader whose dictionary never arrives gets the English login form 
   assert.deepEqual(shown(els), before);
 });
 
-test("React's own render of a login visit keeps the reader's three words until their dictionary has loaded", async () => {
+test("React's own render of a login visit keeps the reader's words until their dictionary has loaded", async () => {
   await Promise.all(LOCALES.map((l) => loadDictionary(l)));
   // React renders the login form's heading, line and button afresh once it
   // has read the address, in English until the dictionary is in. On a phone
@@ -721,7 +724,7 @@ test("React's own render of a login visit keeps the reader's three words until t
   for (const lang of LOCALES) {
     const { window } = await visit(lang);
     const held = (window[FP_GLOBAL] as Record<string, unknown>)[AUTH_LOGIN_HELD];
-    assert.deepEqual({ ...(held as object) }, Object.fromEntries(AUTH_LOGIN_REMAP.map(([, to]) => [to, word(lang, to)])), `${lang}: the words left for the page`);
+    assert.deepEqual({ ...(held as object) }, Object.fromEntries(LOGIN_ROW.map((key) => [key, word(lang, key)])), `${lang}: the words left for the page`);
   }
   const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
   // It reads the property the script writes…
@@ -729,12 +732,64 @@ test("React's own render of a login visit keeps the reader's three words until t
   // …only until the provider knows the page's language, so a reader whose
   // dictionary never arrives ends on English and one whose does on `t`…
   assert.ok(src.includes("const loginWord = (key: string) => (ready ? undefined : heldLoginWord(key)) ?? t(key);"));
-  // …for exactly the three words, on a login visit only.
+  // …for exactly the words the script holds, on a login visit only: the
+  // heading, the line, either button, and "Forgot password?".
   assert.ok(src.includes('{intent === "signup" ? t("auth.createAccount") : loginWord("auth.welcomeBack")}'));
   assert.match(src, /\{intent !== "signup"\s*\? loginWord\("auth\.subtitle"\)/);
-  assert.ok(src.includes('return key === "auth.login" && intent === "login" ? loginWord(key) : t(key);'));
-  assert.equal(src.split("loginWord(").length - 1, 3, "the script's words are used somewhere it did not write them");
+  assert.ok(src.includes('return intent === "login" ? loginWord(key) : t(key);'));
+  assert.equal(src.split("loginWord(").length - 1, 4, "the script's words are used somewhere it did not write them");
   assert.deepEqual(AUTH_LOGIN_REMAP.map(([, to]) => to), ["auth.welcomeBack", "auth.subtitle", "auth.login"]);
+});
+
+test("Forgot password? and the second button are the reader's from React's first render of a login visit", async () => {
+  await Promise.all(LOCALES.map((l) => loadDictionary(l)));
+  // React adds these two once it has read the address: the static form is the
+  // sign-up form and has neither. With the dictionary held back five seconds
+  // on /auth?mode=login&lang=ko they read "Forgot password?" and "Sign up"
+  // for all five, between a Korean password box and a Korean Log in.
+  assert.deepEqual([...AUTH_LOGIN_ADDED], ["auth.forgotPassword", "auth.signup"]);
+  const login = authLoginFirstPaintTable();
+  const english = AUTH_LOGIN_ADDED.map((key) => translate(DEFAULT_LOCALE, key));
+  type Held = Record<string, Record<string, unknown>>;
+  for (const locale of LOCALES.filter((l) => l !== DEFAULT_LOCALE)) {
+    const added = login[locale].slice(AUTH_LOGIN_REMAP.length);
+    assert.deepEqual(added, AUTH_LOGIN_ADDED.map((key) => translate(locale, key)), `${locale}'s two added words`);
+    added.forEach((w, i) => assert.ok(typeof w === "string" && w !== english[i] && w !== AUTH_LOGIN_ADDED[i], `${locale} would read the English ${AUTH_LOGIN_ADDED[i]}`));
+    // The script leaves them for the page on a login visit…
+    const held = (await visit(locale, { search: `?${INTENT_PARAM}=login` })).window[FP_GLOBAL] as Held;
+    for (const key of AUTH_LOGIN_ADDED) assert.equal(held[AUTH_LOGIN_HELD][key], translate(locale, key), `${locale}: ${key} is not held for the page`);
+    // …and nothing at all on a sign-up visit, whose form has neither.
+    assert.equal(AUTH_LOGIN_HELD in ((await visit(locale, { search: `?${INTENT_PARAM}=signup` })).window[FP_GLOBAL] as object), false, `${locale}: held for a sign-up visit`);
+  }
+  // A locale with no word of its own holds none, so the page's `t` answers
+  // in English; the word beside it is still its own, under its own key.
+  const at = AUTH_LOGIN_REMAP.length;
+  const short = (await visit("si", {}, { ...login, si: [...login.si.slice(0, at), null, login.si[at + 1]] })).window[FP_GLOBAL] as Held;
+  assert.equal(AUTH_LOGIN_ADDED[0] in short[AUTH_LOGIN_HELD], false);
+  assert.equal(short[AUTH_LOGIN_HELD][AUTH_LOGIN_ADDED[1]], translate("si", AUTH_LOGIN_ADDED[1]));
+  // A row of three, as the table was before these two: the form is still shown.
+  const three = await visit("si", {}, Object.fromEntries(Object.entries(login).map(([l, row]) => [l, row.slice(0, at)])));
+  assert.equal(three.root.getAttribute(AUTH_EARLY_ATTR), AUTH_EARLY_LOGIN);
+  assert.deepEqual(Object.keys((three.window[FP_GLOBAL] as Held)[AUTH_LOGIN_HELD]).sort(), AUTH_LOGIN_REMAP.map(([, to]) => to).sort());
+  // The static form does not show "Forgot password?", so the table of words
+  // written into that form does not carry it.
+  assert.ok(!(AUTH_FIRST_PAINT_KEYS as readonly string[]).includes("auth.forgotPassword"));
+
+  const src = readFileSync(join(__dirname, "..", "app/auth/page.tsx"), "utf8");
+  // The page renders both through the held word, and marks each as the Log in
+  // button is marked: with the key that render says. The sending state is
+  // not held, and stays `t`'s.
+  assert.ok(src.includes('{loading === "reset" ? t("auth.resetSending") : loginWord("auth.forgotPassword")}'), "Forgot password? is not the held word");
+  assert.ok(src.includes('{...fpText(loading === "reset" ? "auth.resetSending" : "auth.forgotPassword")}'), "Forgot password? is not marked");
+  assert.match(
+    src,
+    /onClick=\{handleOtherClick\}\s*className="btn-ghost[^"]*"\s*\{\.\.\.fpText\(actionKey\(other\)\)\}\s*>\s*\{actionLabel\(other\)\}/,
+    "the second button is not marked, or not through actionLabel",
+  );
+  // On a login visit the second button is the sign-up one, and idle it says
+  // the key the script holds.
+  assert.match(src, /return action === "signup" \? "auth\.signup" : "auth\.login";/);
+  assert.ok(src.includes("const other = otherIntent(intent);"));
 });
 
 /**

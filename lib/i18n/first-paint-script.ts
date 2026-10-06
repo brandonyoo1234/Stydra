@@ -255,16 +255,30 @@ export const AUTH_EARLY_LOGIN = "login";
 export const AUTH_LOGIN_HELD = "login";
 
 /**
- * Every locale's login words, in the order of AUTH_LOGIN_REMAP. English has a
- * row here, unlike the table above: the HTML's words are the sign-up form's
- * in every language, English included. Null where a locale has no such
- * string; the script then writes the English login word, never the sign-up
- * one.
+ * The two words the login form has that the static form has nowhere:
+ * "Forgot password?" under the password box and the second button, which on
+ * a login visit is "Sign up". React adds both once it has read the address,
+ * and until the reader's dictionary had loaded they were English beside a
+ * heading, a line and a Log in button already in the reader's language: up to
+ * ten seconds of it on a slow phone.
+ *
+ * There is no element for the script to write them into, so it only leaves
+ * them with the other three, by these keys, for the page to render.
+ */
+export const AUTH_LOGIN_ADDED = ["auth.forgotPassword", "auth.signup"] as const;
+
+/**
+ * Every locale's login words, in the order of AUTH_LOGIN_REMAP and then of
+ * AUTH_LOGIN_ADDED. English has a row here, unlike the table above: the
+ * HTML's words are the sign-up form's in every language, English included.
+ * Null where a locale has no such string; the script then writes the English
+ * login word, never the sign-up one, and holds no added word at all, so the
+ * page asks `t` for it as it did.
  */
 export function authLoginFirstPaintTable(): Record<string, Array<string | null>> {
   const table: Record<string, Array<string | null>> = {};
   for (const locale of LOCALES) {
-    table[locale] = AUTH_LOGIN_REMAP.map(([, key]) => {
+    table[locale] = [...AUTH_LOGIN_REMAP.map(([, key]) => key), ...AUTH_LOGIN_ADDED].map((key) => {
       const value = lookup(DICTIONARIES[locale], key);
       return typeof value === "string" && !/\{\w+\}/.test(value) ? value : null;
     });
@@ -352,7 +366,7 @@ function firstPaintScript(
       // visit, with the one difference that makes it the other visit; and in a
       // try of its own, so an address that cannot be read is a visit that
       // waits for React, as all of these did, with its words still written.
-      `var L=${inlineJson(login)},R=${inlineJson(AUTH_LOGIN_REMAP.map(([key]) => key))},N=${inlineJson(AUTH_LOGIN_REMAP.map(([, key]) => key))},X={},P={},lo=false,z=0,y;` +
+      `var L=${inlineJson(login)},R=${inlineJson(AUTH_LOGIN_REMAP.map(([key]) => key))},N=${inlineJson(AUTH_LOGIN_REMAP.map(([, key]) => key))},A=${inlineJson(AUTH_LOGIN_ADDED)},X={},P={},lo=false,z=0,y;` +
       "try{var q=new URLSearchParams(location.search),h=location.hash," +
       'u=new URLSearchParams(h.charAt(0)==="#"?h.slice(1):h);' +
       `lo=q.get(${J(INTENT_PARAM)})!=="signup"&&!q.has("code")&&!u.get("access_token")&&!u.has("error_description");}catch(x){lo=false;}` +
@@ -360,15 +374,19 @@ function firstPaintScript(
       // no word of its own reads the English one; with no English one there
       // is no login form to show.
       `if(lo){y=${own}(L,g)?L[g]:[];for(i=0;i<R.length;i++){if(typeof L[${J(DEFAULT_LOCALE)}][i]!=="string"){lo=false;break;}` +
-      `X[R[i]]=[L[${J(DEFAULT_LOCALE)}][i],typeof y[i]==="string"?y[i]:L[${J(DEFAULT_LOCALE)}][i]];P[N[i]]=X[R[i]][1];}}`
+      `X[R[i]]=[L[${J(DEFAULT_LOCALE)}][i],typeof y[i]==="string"?y[i]:L[${J(DEFAULT_LOCALE)}][i]];P[N[i]]=X[R[i]][1];}` +
+      // The words the login form adds, after the three in the reader's row.
+      // Only the reader's own: with none, the page's `t` says the English.
+      `for(i=0;lo&&i<A.length;i++)if(typeof y[R.length+i]==="string")P[A[i]]=y[R.length+i];}`
     : "";
   // The login word in place of the sign-up one. English first and unrecorded,
   // then the reader's through put(): what settle() puts back for a reader
   // whose dictionary never arrives is then "Welcome back", not the sign-up
   // form's heading.
   const loginWord = login ? `if(lo&&${own}(X,k)){e.textContent=X[k][0];put(e,null,X[k][1]);z++;continue;}` : "";
-  // P is the reader's three login words by the login key, left beside
-  // settle for the page (app/auth/page.tsx). React renders a login visit's
+  // P is the reader's login words by the login key, the three written here
+  // and the two of AUTH_LOGIN_ADDED, left beside settle for the page
+  // (app/auth/page.tsx). React renders a login visit's
   // heading, line and button afresh once it has read the address, and until
   // the reader's dictionary has loaded that render is English: without these
   // a Sinhala reader's login form went English and back about a second
