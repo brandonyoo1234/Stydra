@@ -1729,6 +1729,12 @@ const en = {
     // quiz-missed-cards: the heading over the cards the quiz's "Study the N
     // you missed" deals on this page.
     missedLabel: { one: "Missed in the quiz — {count} card", other: "Missed in the quiz — {count} cards" },
+    // pack-page-prose-and-missed-finish: the finish of that pass. The heading
+    // when no card was rated Forgot, the line under it, and the way back to
+    // the quiz the misses came from.
+    missedFixed: "Quiz misses fixed",
+    missedFixedSub: { one: "You went back over the {count} card the quiz caught.", other: "You went back over the {count} cards the quiz caught." },
+    retakeQuiz: "Retake the quiz",
     quiz: "Quiz",
     recall: "Recall",
     exit: "← Exit",

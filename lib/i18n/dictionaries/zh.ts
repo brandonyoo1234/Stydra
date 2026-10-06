@@ -1310,6 +1310,12 @@ const zh: Dictionary = {
     // quiz-missed-cards: the heading over the cards the quiz's "Study the N
     // you missed" deals on this page.
     missedLabel: { other: "测验中答错——{count} 张卡" },
+    // pack-page-prose-and-missed-finish: the finish of that pass. The heading
+    // when no card was rated Forgot, the line under it, and the way back to
+    // the quiz the misses came from.
+    missedFixed: "测验错题已复习",
+    missedFixedSub: { other: "你已重新学习测验中答错的 {count} 张卡。" },
+    retakeQuiz: "重新测验",
     quiz: "测验",
     recall: "回忆",
     exit: "← 退出",

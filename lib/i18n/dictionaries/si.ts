@@ -1352,6 +1352,12 @@ const si: Dictionary = {
     // quiz-missed-cards: the heading over the cards the quiz's "Study the N
     // you missed" deals on this page.
     missedLabel: { one: "ප්‍රශ්නාවලියේ මගහැරුණු — කාඩ්පත් {count}ක්", other: "ප්‍රශ්නාවලියේ මගහැරුණු — කාඩ්පත් {count}ක්" },
+    // pack-page-prose-and-missed-finish: the finish of that pass. The heading
+    // when no card was rated Forgot, the line under it, and the way back to
+    // the quiz the misses came from.
+    missedFixed: "ප්‍රශ්නාවලියේ වැරදි නිවැරදි කළා",
+    missedFixedSub: { one: "ප්‍රශ්නාවලියේ මගහැරුණු කාඩ්පත් {count} ඔබ නැවත බැලුවා.", other: "ප්‍රශ්නාවලියේ මගහැරුණු කාඩ්පත් {count} ඔබ නැවත බැලුවා." },
+    retakeQuiz: "ප්‍රශ්නාවලිය නැවත කරන්න",
     quiz: "ප්‍රශ්නාවලිය",
     recall: "සිහිකැඳවීම",
     exit: "← ඉවත් වන්න",

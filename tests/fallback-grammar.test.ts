@@ -208,11 +208,16 @@ test("the corpus reaches every counted key in every locale", () => {
   // (`finishStreak` in lib/study-fx.ts keeps the uncounted sentence for zero),
   // so zero is unreachable on screen and read here anyway; zh, ja and ko have
   // only `other`.
+  // Then 2026-10-07: pack.missedFixedSub, the line under the finished pass
+  // over a quiz's misses: "You went back over the {count} cards the quiz
+  // caught." It is drawn only after a deal of one card or more, so zero is
+  // unreachable on screen and read here anyway; zh, ja and ko have only
+  // `other`.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 65, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 66, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

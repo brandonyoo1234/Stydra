@@ -1340,6 +1340,12 @@ const hi: Dictionary = {
     // quiz-missed-cards: the heading over the cards the quiz's "Study the N
     // you missed" deals on this page.
     missedLabel: { one: "क्विज़ में चूका — {count} कार्ड", other: "क्विज़ में चूके — {count} कार्ड" },
+    // pack-page-prose-and-missed-finish: the finish of that pass. The heading
+    // when no card was rated Forgot, the line under it, and the way back to
+    // the quiz the misses came from.
+    missedFixed: "क्विज़ की गलतियाँ ठीक हुईं",
+    missedFixedSub: { one: "आपने वह {count} कार्ड दोबारा पढ़ा जो क्विज़ में चूका था।", other: "आपने वे {count} कार्ड दोबारा पढ़े जो क्विज़ में चूके थे।" },
+    retakeQuiz: "क्विज़ फिर से दें",
     quiz: "क्विज़",
     recall: "स्मरण",
     exit: "← बाहर निकलें",

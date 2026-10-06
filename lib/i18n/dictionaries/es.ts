@@ -1347,6 +1347,12 @@ const es: Dictionary = {
     // quiz-missed-cards: the heading over the cards the quiz's "Study the N
     // you missed" deals on this page.
     missedLabel: { one: "Fallada en el quiz — {count} tarjeta", other: "Falladas en el quiz — {count} tarjetas" },
+    // pack-page-prose-and-missed-finish: the finish of that pass. The heading
+    // when no card was rated Forgot, the line under it, and the way back to
+    // the quiz the misses came from.
+    missedFixed: "Fallos del quiz corregidos",
+    missedFixedSub: { one: "Repasaste la {count} tarjeta que fallaste en el quiz.", other: "Repasaste las {count} tarjetas que fallaste en el quiz." },
+    retakeQuiz: "Repetir el quiz",
     quiz: "Cuestionario",
     recall: "Evocar",
     exit: "← Salir",

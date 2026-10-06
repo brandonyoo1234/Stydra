@@ -1312,6 +1312,12 @@ const ja: Dictionary = {
     // quiz-missed-cards: the heading over the cards the quiz's "Study the N
     // you missed" deals on this page.
     missedLabel: { other: "クイズで間違えた——{count}枚のカード" },
+    // pack-page-prose-and-missed-finish: the finish of that pass. The heading
+    // when no card was rated Forgot, the line under it, and the way back to
+    // the quiz the misses came from.
+    missedFixed: "クイズの間違いを復習しました",
+    missedFixedSub: { other: "クイズで間違えた{count}枚のカードを見直しました。" },
+    retakeQuiz: "クイズをやり直す",
     quiz: "クイズ",
     recall: "想起",
     exit: "← 終了",

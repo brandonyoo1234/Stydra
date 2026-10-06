@@ -58,6 +58,7 @@ import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { stripEmphasis } from "@/lib/markdown-inline";
+import { proseLinesOf } from "@/lib/model-prose";
 import { Icon } from "@/components/Icon";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { YearlyAlt } from "@/components/YearlyAlt";
@@ -396,6 +397,25 @@ const EASE_STYLE: Record<Ease, { color: string; key: string }> = {
   hard: { color: "#F87171", key: "pack.hard" },
 };
 
+/**
+ * A field the model wrote, drawn as words: a summary step, a concept, a card
+ * face. Read-only draws only; an edit box keeps the stored value.
+ *
+ * These went into a `<p>` as stored, so "### The quadratic formula" was a
+ * heading with three hashes on it, `**Complete the square**` kept its stars,
+ * and three "- " lines with a table under them read as one sentence. See
+ * lib/model-prose.ts for what a line loses and what it never does.
+ *
+ * One line is drawn as the bare string it always was, so a card with an
+ * ordinary question is the same box it was measured as. More than one is a
+ * block per line inside the caller's own paragraph: its type, colour and
+ * alignment are the caller's, and nothing here adds a margin.
+ */
+function ModelProse({ text }: { text: unknown }) {
+  const lines = proseLinesOf(text);
+  if (lines.length <= 1) return <>{lines[0] ?? ""}</>;
+  return <>{lines.map((line, i) => <span key={i} className="block">{line}</span>)}</>;
+}
 
 /* ── Inline flashcard (grid view) ─────────────────────────────── */
 function FlashcardItem({
@@ -438,13 +458,13 @@ function FlashcardItem({
           <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
             style={{ background: S.surface }}>
             <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
-            <p className="text-base font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}>{question}</p>
+            <p className="text-base font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}><ModelProse text={question} /></p>
             <span className="text-xs" style={{ color: S.muted }}>{t("pack.clickToReveal")}</span>
           </div>
           <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
-            <p className="text-base leading-relaxed wrap-anywhere" style={{ color: S.text }}>{answer}</p>
+            <p className="text-base leading-relaxed wrap-anywhere" style={{ color: S.text }}><ModelProse text={answer} /></p>
             {/* The invitation goes with the buttons it is inviting a press on.
                 Left standing over a half-card it read "Rate how well you knew
                 this" above nothing to press. */}
@@ -486,8 +506,30 @@ function StudyMode({
   bridge,
   bridgeAsksTopic,
   nextSteps,
+  missedFromQuiz,
+  quizHref,
 }: {
   flashcards: Flashcard[];
+  /**
+   * This deal is the quiz's "Study the N cards you missed", and `quizHref` is
+   * the quiz it came from.
+   *
+   * The student got here from a score, and the finish used to be the one any
+   * session has: "Session complete", Study again, Done. Nothing said the
+   * misses were the point, and the only way to find out whether they had
+   * stuck was to go back to the pack and find the Quiz tab again. So the
+   * finished summary names what was done and its first button is the retake.
+   *
+   * "Quiz misses fixed" is a claim, and a card rated Forgot is one that is
+   * not fixed: with any Forgot the heading stays the plain one. The retake is
+   * offered either way, since the quiz is how the student finds out.
+   *
+   * Study again goes in this mode only. Its place is the retake's, and the
+   * same two cards a third time is not what a student who just rated them
+   * wants next. A paused summary is untouched: Keep studying, as ever.
+   */
+  missedFromQuiz?: boolean;
+  quizHref?: string;
   /** Each card's progress as the page holds it now — see `rateInDeal`. */
   cardProgress: CardProgress[];
   /**
@@ -738,6 +780,9 @@ function StudyMode({
   const progress = sessionProgress.find((p) => p.card_index === current);
   const lastRated = progress?.ease ? EASE_STYLE[progress.ease] : null;
   const tally = deckTally(rated);
+  // The quiz to go back to, once the pass over its misses is done; null in
+  // every other session and on a paused one. See `missedFromQuiz`.
+  const retake = missedFromQuiz && quizHref && passDone ? quizHref : null;
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
@@ -799,10 +844,17 @@ function StudyMode({
           <div className="w-full max-w-md text-center" >
             {!asking && <Icon name={passDone ? "burst" : "clock"} size={48} weight={1.3} className="study-fx-land mx-auto mb-3" style={{ color: S.primary }} />}
             <h2 ref={doneRef} tabIndex={-1} className="font-display text-2xl font-semibold" style={{ color: S.text }}>
-              {passDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}
+              {/* The pass over a quiz's misses says so, unless one of them was
+                  rated Forgot: that card is not fixed. Every other session
+                  keeps the heading it had. */}
+              {retake && tally.hard === 0 ? t("pack.missedFixed") : (
+                <>{passDone ? t("pack.sessionComplete") : t("pack.sessionPaused")}</>
+              )}
             </h2>
             <p className="mt-2 text-sm" style={{ color: S.prose }}>
-              {passDone ? t("pack.reviewedAll", { total }) : t("pack.ratedSoFar", { done: deck.done, total })}
+              {retake ? t("pack.missedFixedSub", { count: total }) : (
+                <>{passDone ? t("pack.reviewedAll", { total }) : t("pack.ratedSoFar", { done: deck.done, total })}</>
+              )}
             </p>
             <div className="rows mt-6 text-left" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
               <div className="flex items-baseline justify-between py-2.5">
@@ -869,6 +921,22 @@ function StudyMode({
                 push to `/` over where the student lands. Its guard stays
                 behind `/` as one extra entry for this pack — see
                 lib/session-back-guard.ts. */}
+            {allDone && retake ? (
+              // The finished pass over a quiz's misses has a row of its own:
+              // the quiz first, in Study again's place, and Done beside it.
+              // The row below is every other session's and is not touched.
+              //
+              // A link, like the paused Done below and for its reasons: it is
+              // already navigating, so it closes the overlay with `onExit`
+              // and leaves the Back guard alone. `min-h-11` because an anchor
+              // has no button's box, so a long label is still a 44 px press.
+              <div className="mt-7 flex justify-center gap-3">
+                <Link href={retake} onClick={onExit} prefetch={false}
+                  className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-center text-sm">{t("pack.retakeQuiz")}</Link>
+                <button onClick={leave}
+                  className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
+              </div>
+            ) : (
             <div className="mt-7 flex gap-3 justify-center">
               {allDone ? (
                 <button onClick={restart}
@@ -889,6 +957,7 @@ function StudyMode({
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.doneSeeToday")}</Link>
               )}
             </div>
+            )}
             {/* The sample's way to their own pack, first — see `bridge`. */}
             {shown.node && deck.done > 0 && <div className={asking ? "mt-6" : "mt-8"}>{shown.node}</div>}
             {/* Between the buttons and the price: the student has just rated
@@ -945,7 +1014,7 @@ function StudyMode({
                     <span className="label" style={{ color: S.primary }}>{t("pack.question")}</span>
                     {secondLook && <span className="label" style={{ color: "#F87171" }}>{t("pack.secondLook")}</span>}
                   </span>
-                  <p className="text-base sm:text-xl font-medium leading-relaxed text-center wrap-anywhere" style={{ color: S.text }}>{card.question}</p>
+                  <p className="text-base sm:text-xl font-medium leading-relaxed text-center wrap-anywhere" style={{ color: S.text }}><ModelProse text={card.question} /></p>
                   <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.tapToFlip")}</span>
                 </div>
                 <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-5 sm:p-8 [backface-visibility:hidden] [transform:rotateY(180deg)]"
@@ -954,7 +1023,7 @@ function StudyMode({
                     <span className="label" style={{ color: S.primary }}>{t("pack.answer")}</span>
                     {secondLook && <span className="label" style={{ color: "#F87171" }}>{t("pack.secondLook")}</span>}
                   </span>
-                  <p className="text-base sm:text-xl leading-relaxed text-center wrap-anywhere" style={{ color: S.text }}>{card.answer}</p>
+                  <p className="text-base sm:text-xl leading-relaxed text-center wrap-anywhere" style={{ color: S.text }}><ModelProse text={card.answer} /></p>
                   <span className="text-xs text-center" style={{ color: S.muted }}>{t("pack.rateHowWell")}</span>
                 </div>
               </div>
@@ -3281,6 +3350,8 @@ function PackScreen({ id }: { id: string }) {
                 : studyDeal.kind === "missed"
                   ? t("pack.missedLabel", { count: studyDeal.pairs.length })
                   : t("pack.allCards")}
+          missedFromQuiz={studyDeal.kind === "missed"}
+          quizHref={`/quiz/${id}`}
           nextSteps={nextSteps}
           offer={summaryOffer}
           bridge={summaryBridge}
@@ -4035,8 +4106,8 @@ function PackScreen({ id }: { id: string }) {
                       ) : (
                         <>
                           <span className="label mono" style={{ color: S.muted }}>{t("upload.stepLabel", { n: step.step })}</span>
-                          <p className="mt-1 text-lg font-semibold" style={{ color: S.text }}>{step.heading}</p>
-                          <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{step.content}</p>
+                          <p className="mt-1 text-lg font-semibold" style={{ color: S.text }}><ModelProse text={step.heading} /></p>
+                          <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={step.content} /></p>
                         </>
                       )}
                     </div>
@@ -4065,8 +4136,8 @@ function PackScreen({ id }: { id: string }) {
                         </div>
                       ) : (
                         <>
-                          <p className="font-semibold" style={{ color: S.text }}>{concept.term}</p>
-                          <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{concept.definition}</p>
+                          <p className="font-semibold" style={{ color: S.text }}><ModelProse text={concept.term} /></p>
+                          <p className="mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={concept.definition} /></p>
                         </>
                       )}
                     </div>

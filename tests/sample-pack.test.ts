@@ -185,10 +185,12 @@ test("the sample's way to their own pack is the first thing under the buttons, p
     const row = body.lastIndexOf('<div className="mt-7 flex gap-3 justify-center">', at);
     assert.notEqual(row, -1, `${name}'s summary lost its row of buttons`);
     // Straight after the row closes: its Done is behind it, and nothing but
-    // the row's own `</div>` (and a stripped comment) in between.
+    // the row's own `</div>` (and a stripped comment) in between. Or the `)}`
+    // that closes a choice of rows: the finished pass over a quiz's misses
+    // draws a row of its own in this one's place (tests/pack-missed-finish).
     const between = body.slice(row, body.lastIndexOf("{shown.node && ", at));
     assert.match(between, /t\("pack\.done/, `${name} draws the way to a pack inside or above its buttons`);
-    assert.match(between, /<\/div>(?:\s|\{\s*\})*$/, `${name} draws something between its buttons and the way to a pack`);
+    assert.match(between, /<\/div>(?:\s|\)\}|\{\s*\})*$/, `${name} draws something between its buttons and the way to a pack`);
     assert.ok(at < body.indexOf("{nextSteps}", row), `${name} draws the return block before the way to a pack`);
 
     // And the price keeps its own gate: never on a panel somebody paused.

@@ -1438,6 +1438,12 @@ const ko: Dictionary = {
     // quiz-missed-cards: the heading over the cards the quiz's "Study the N
     // you missed" deals on this page.
     missedLabel: { other: "퀴즈에서 틀림 — 카드 {count}장" },
+    // pack-page-prose-and-missed-finish: the finish of that pass. The heading
+    // when no card was rated Forgot, the line under it, and the way back to
+    // the quiz the misses came from.
+    missedFixed: "퀴즈 오답 복습 완료",
+    missedFixedSub: { other: "퀴즈에서 틀린 카드 {count}장을 다시 공부했습니다." },
+    retakeQuiz: "퀴즈 다시 풀기",
     quiz: "퀴즈",
     recall: "인출",
     exit: "← 나가기",
