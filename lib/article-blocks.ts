@@ -50,6 +50,7 @@
  */
 
 import { fenceParts, isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
+import { rowText, tableLines } from "./table-row";
 
 export type ArticleBlock =
   | { kind: "heading"; text: string }
@@ -141,6 +142,11 @@ const MARKER_ONLY = /^[ \t]*(?:#{1,6}|[-*\u2022_]+|\p{Nd}{1,3}[.)])[ \t]*$/u;
  * around its whole article, and code otherwise: one paragraph marked `code`,
  * its lines as written.
  *
+ * A table is read by lib/table-row.ts, strictly, so a sentence with a pipe in
+ * it stays a sentence. Its rows are one paragraph of their own, a row to a
+ * line with the cells joined by a middle dot, and the line of dashes under the
+ * header is dropped: no grid, and nothing a narrow screen could not wrap.
+ *
  * @param content the article as stored in `deepdives.content`, or as it has
  *   just come back from the model. Anything at all: an empty string, one line,
  *   or a document with no markers in it, which is the common case and comes
@@ -175,8 +181,20 @@ export function articleBlocks(content: string): ArticleBlock[] {
 
   const lines = content.split(/\r?\n/);
   const parts = fenceParts(lines);
+  // A `> ` in front of a line is the model setting a note apart, and the
+  // note is the line. Read off first, so a quoted bullet is still a bullet
+  // and a quoted heading still a heading.
+  const unquoted = lines.map((sent, i) => (parts[i] === "prose" ? withoutQuoteMark(sent) : null));
+  const table = tableLines(unquoted);
+  let inTable = false;
   for (let i = 0; i < lines.length; i++) {
     const sent = lines[i];
+    // A table's rows are a paragraph to themselves: the sentence above the
+    // header is not its first row, and the one below is not its last.
+    if (inTable !== (table[i] != null)) {
+      closeParagraph();
+      inTable = !inTable;
+    }
     if (parts[i] === "code") {
       closeParagraph();
       (code ??= []).push(sent.trimEnd());
@@ -187,10 +205,13 @@ export function articleBlocks(content: string): ArticleBlock[] {
       closeParagraph();
       continue;
     }
-    // A `> ` in front of a line is the model setting a note apart, and the
-    // note is the line. Read off first, so a quoted bullet is still a bullet
-    // and a quoted heading still a heading.
-    const line = withoutQuoteMark(sent);
+    const line = unquoted[i] ?? "";
+    const row = table[i];
+    if (row) {
+      const text = row.kind === "row" ? rowText(row.cells, proseLine) : "";
+      if (text) paragraph.push(text);
+      continue;
+    }
     if (BLANK.test(line) || MARKER_ONLY.test(line) || isRuleLine(line) || QUOTE_ONLY.test(line)) {
       closeParagraph();
       continue;

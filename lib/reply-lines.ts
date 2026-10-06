@@ -28,9 +28,17 @@
  * Outside a fence the ladder is the one both screens had, in the order they
  * had it, so a reply with no fence and no quote in it is drawn as before.
  * Every `text` here has been through `proseLine` except a code block's.
+ *
+ * A third thing needs the lines around a line: a table. Its rows were four
+ * paragraphs of pipes with a line of dashes and colons second. Which lines are
+ * rows is read by lib/table-row.ts, strictly, so `|x| is the absolute value`
+ * stays the sentence it is. A row is one text line, its cells joined by a
+ * middle dot; the header row is drawn like a line the model wrote as bold; the
+ * separator is dropped without a gap, so the header sits on its rows.
  */
 
 import { fenceParts, headingOf, isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
+import { rowText, tableLines } from "./table-row";
 
 export type ReplyLine =
   /** A rule, a fence, a lone quote mark, an empty line: a small gap. */
@@ -49,6 +57,10 @@ export type ReplyLine =
 export function replyLines(content: string): ReplyLine[] {
   const lines = content.split("\n");
   const parts = fenceParts(lines);
+  // The quote mark comes off before the shape is asked: a quoted bullet is a
+  // bullet. `withoutQuoteMark` keeps the `>` of an inequality.
+  const unquoted = lines.map((sent, i) => (parts[i] === "prose" ? withoutQuoteMark(sent) : null));
+  const table = tableLines(unquoted);
   const out: ReplyLine[] = [];
   let code: string[] | null = null;
 
@@ -69,9 +81,15 @@ export function replyLines(content: string): ReplyLine[] {
       out.push({ kind: "space" });
       return;
     }
-    // The quote mark comes off before the shape is asked: a quoted bullet is a
-    // bullet. `withoutQuoteMark` keeps the `>` of an inequality.
-    const line = withoutQuoteMark(sent);
+    const line = unquoted[i] ?? "";
+    // Asked before anything else: a cell may open with a numeral or a hyphen.
+    const row = table[i];
+    if (row?.kind === "separator") return;
+    if (row) {
+      const text = rowText(row.cells, proseLine);
+      if (text) out.push({ kind: row.header ? "strong" : "text", text });
+      return;
+    }
     // Asked first: `* * *` opens like a bullet.
     if (isRuleLine(line)) {
       out.push({ kind: "space" });
