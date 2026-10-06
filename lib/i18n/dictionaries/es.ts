@@ -498,6 +498,10 @@ const es: Dictionary = {
     firstPackHeading: "Crea tu primer pack de estudio",
     allClearHeading: "Todo al día — vas por delante",
     dueStreakSub: "Repásalas para mantener tu racha de {streak} días — te llevará unos {mins} minutos.",
+    // w47 home-streak-truth
+    dueStreakSafeSub: "Hoy ya cuenta, así que tu racha de {streak} días está a salvo. Estas te llevarán unos {mins} minutos.",
+    dueStreakHeldSub: "Ayer no estudiaste y mantuvimos tu racha de {streak} días. Repasa estas hoy para conservarla.",
+    keepStreakHeldSub: "Ayer no estudiaste y mantuvimos tu racha. No hay nada pendiente, así que unos minutos en cualquier pack hoy bastan para conservarla.",
     dueNoStreakSub: "Vacía la cola de hoy y empieza una nueva racha.",
     firstPackSub: "Pega tus apuntes y mira cómo Stydra los convierte en tarjetas, una guía y un cuestionario.",
     aheadStreakSub: "Nada pendiente ahora — mientras tanto, adelántate con un nuevo pack.",

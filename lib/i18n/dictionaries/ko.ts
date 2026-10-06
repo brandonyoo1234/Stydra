@@ -516,6 +516,10 @@ const ko: Dictionary = {
     firstPackHeading: "첫 학습 팩을 만들어 보세요",
     allClearHeading: "다 끝냈어요 — 앞서가고 있네요",
     dueStreakSub: "{streak}일 연속 기록을 이어 가려면 이것만 끝내면 됩니다 — 약 {mins}분 걸려요.",
+    // w47 home-streak-truth
+    dueStreakSafeSub: "오늘은 이미 기록되어 {streak}일 연속 기록은 안전합니다. 남은 카드는 약 {mins}분 걸려요.",
+    dueStreakHeldSub: "어제는 쉬셨지만 {streak}일 연속 기록은 지켜 두었습니다. 이어 가려면 오늘 이 카드들을 끝내세요.",
+    keepStreakHeldSub: "어제는 쉬셨지만 연속 기록은 지켜 두었습니다. 복습할 것은 없으니, 오늘 아무 팩이나 몇 분만 공부하면 이어집니다.",
     dueNoStreakSub: "오늘 분량을 끝내고 새 연속 기록을 시작하세요.",
     firstPackSub: "필기를 붙여 넣으면 Stydra가 플래시카드와 가이드, 퀴즈로 바꿔 줍니다.",
     aheadStreakSub: "지금은 복습할 것이 없습니다. 그동안 새 팩으로 앞서 나가 보세요.",

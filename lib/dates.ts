@@ -226,11 +226,36 @@ export function daysBefore(from: Date, n: number): string {
 export const GRACE_WINDOW_DAYS = 7;
 
 export function streakFromDays(days: string[], today: Date = new Date()): number {
+  return walkStreak(days, today).streak;
+}
+
+/**
+ * Whether the streak these days add up to is standing on yesterday's grace.
+ *
+ * True when today has no session yet, yesterday has none either, and the walk
+ * bridged yesterday: the day before it was studied, so the number is still
+ * there this morning only because one missed day a week is forgiven. That is
+ * the one morning the home has something better to say than "keep your streak
+ * alive", which reads the same to a student who never missed a day.
+ *
+ * It is the walk's own answer and not a second set of rules, so the sentence
+ * and the number cannot disagree. Two things follow from that. The grace goes
+ * to the newest gap first, so an older miss inside the same week does not take
+ * yesterday's away: it is where the count stops instead, and the streak that
+ * was held is the short one. And a day studied since, today or on a calendar
+ * a day ahead of ours, makes this false, because the bridge is then behind a
+ * session and nothing is being held for anyone.
+ */
+export function graceHeldYesterday(days: string[], today: Date = new Date()): boolean {
+  return walkStreak(days, today).heldYesterday;
+}
+
+function walkStreak(days: string[], today: Date): { streak: number; heldYesterday: boolean } {
   const tomorrow = localDateKey(shiftDays(today, 1));
   // One entry per day, newest first. The check-then-insert in logStudySession
   // can write a day twice, and a duplicate would end the walk a day early.
   const unique = [...new Set(days)].filter((d) => d <= tomorrow).sort().reverse();
-  if (unique.length === 0) return 0;
+  if (unique.length === 0) return { streak: 0, heldYesterday: false };
 
   // Their calendar, when it disagrees with ours. Only ever one of the two:
   // anything above tomorrow is already gone, so this is the clock the student
@@ -242,7 +267,11 @@ export function streakFromDays(days: string[], today: Date = new Date()): number
   // Today is where the walk starts unless nothing has been studied yet today,
   // which is not a missed day — the day isn't over. That allowance is as old as
   // this function and the long note above is why.
-  let offset = studied.has(daysBefore(anchor, 0)) ? 0 : 1;
+  const start = studied.has(daysBefore(anchor, 0)) ? 0 : 1;
+  let offset = start;
+  // Whether the newest bridge is the day before an unstudied today, which is
+  // the whole of what `graceHeldYesterday` reports.
+  let heldYesterday = false;
   // Where the last bridged day sits, so a grace can be spent rather than had.
   let bridged: number | null = null;
 
@@ -266,13 +295,14 @@ export function streakFromDays(days: string[], today: Date = new Date()): number
       studied.has(daysBefore(anchor, offset + 1)) &&
       (bridged === null || offset - bridged > GRACE_WINDOW_DAYS);
     if (!bridgeable) break;
+    if (bridged === null) heldYesterday = start === 1 && offset === 1;
     bridged = offset;
     // Not counted. The number is study days, never calendar days — a streak of
     // 12 may span 13 dates, and only one of those two is a claim about the
     // student.
     offset++;
   }
-  return streak;
+  return { streak, heldYesterday };
 }
 
 /**

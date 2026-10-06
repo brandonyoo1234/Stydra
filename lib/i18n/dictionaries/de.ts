@@ -498,6 +498,10 @@ const de: Dictionary = {
     firstPackHeading: "Erstelle dein erstes Lernpaket",
     allClearHeading: "Alles erledigt — du bist voraus",
     dueStreakSub: "Arbeite sie ab, um deine {streak}-Tage-Serie zu halten — es dauert etwa {mins} Minuten.",
+    // w47 home-streak-truth
+    dueStreakSafeSub: "Heute zählt schon, deine {streak}-Tage-Serie ist also sicher. Diese Karten dauern etwa {mins} Minuten.",
+    dueStreakHeldSub: "Du hast gestern ausgelassen und wir haben deine {streak}-Tage-Serie gehalten. Arbeite diese Karten heute ab, um sie zu behalten.",
+    keepStreakHeldSub: "Du hast gestern ausgelassen und wir haben deine Serie gehalten. Nichts ist fällig, also reichen heute ein paar Minuten in einem beliebigen Paket, um sie zu behalten.",
     dueNoStreakSub: "Leere die heutige Warteschlange und starte eine neue Serie.",
     firstPackSub: "Füge deine Notizen ein und sieh zu, wie Stydra sie in Karteikarten, einen Leitfaden und ein Quiz verwandelt.",
     aheadStreakSub: "Gerade nichts fällig — leg in der Zwischenzeit mit einem neuen Paket vor.",

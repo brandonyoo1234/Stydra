@@ -498,6 +498,10 @@ const fr: Dictionary = {
     firstPackHeading: "Créez votre premier pack de révision",
     allClearHeading: "Tout est à jour — vous avez de l’avance",
     dueStreakSub: "Révisez-les pour garder votre série de {streak} jours — ça prend environ {mins} minutes.",
+    // w47 home-streak-truth
+    dueStreakSafeSub: "Aujourd’hui compte déjà, votre série de {streak} jours est donc à l’abri. Celles-ci prennent environ {mins} minutes.",
+    dueStreakHeldSub: "Vous avez manqué hier et nous avons gardé votre série de {streak} jours. Révisez celles-ci aujourd’hui pour la conserver.",
+    keepStreakHeldSub: "Vous avez manqué hier et nous avons gardé votre série. Rien à réviser, alors quelques minutes sur n’importe quel pack aujourd’hui suffisent à la conserver.",
     dueNoStreakSub: "Videz la file d’aujourd’hui et lancez une nouvelle série.",
     firstPackSub: "Collez vos notes et regardez Stydra les transformer en cartes, un guide et un quiz.",
     aheadStreakSub: "Rien à réviser pour l’instant — en attendant, prenez de l’avance avec un nouveau pack.",

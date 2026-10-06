@@ -481,6 +481,10 @@ const zh: Dictionary = {
     firstPackHeading: "创建你的首个学习包",
     allClearHeading: "全部完成——你领先了",
     dueStreakSub: "复习它们以保持你的 {streak} 天连续记录——大约需要 {mins} 分钟。",
+    // w47 home-streak-truth
+    dueStreakSafeSub: "今天已经算数了，你的 {streak} 天连续记录是安全的。这些大约需要 {mins} 分钟。",
+    dueStreakHeldSub: "你昨天没有学习，我们为你保住了 {streak} 天连续记录。今天复习这些就能延续下去。",
+    keepStreakHeldSub: "你昨天没有学习，我们为你保住了连续记录。没有待办，今天在任何学习包上花几分钟就能延续下去。",
     dueNoStreakSub: "清空今天的队列，开启新的连续记录。",
     firstPackSub: "粘贴你的笔记，看着 Stydra 把它们变成抽认卡、一份指南和一个测验。",
     aheadStreakSub: "现在没有待办——这段时间可以用一个新学习包提前准备。",

@@ -20,7 +20,7 @@ import LoadFailed from "@/components/LoadFailed";
 import { getReviewedToday, dailyGoal } from "@/lib/daily";
 import { BEFORE_FIRST_READ, readSettled, pressedRetry, saysItCouldNotRead, offersRetry, type ReloadState } from "@/lib/reload-state";
 import { xpFromCards, levelStanding, levelName } from "@/lib/gamification";
-import { dayKey, localDateKey, streakFromDays } from "@/lib/dates";
+import { dayKey, graceHeldYesterday, localDateKey, streakFromDays } from "@/lib/dates";
 import { managePlanUrl, YEARLY_AVAILABLE } from "@/lib/checkout";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { CheckoutTrust } from "@/components/CheckoutTrust";
@@ -633,6 +633,19 @@ export default function SignedInHome({
    * required because the sentence promises somewhere to go, and `loadFailed`
    * because none of these numbers are this student's when it is set.
    */
+  /**
+   * Whether the streak on this screen is here because yesterday was forgiven.
+   *
+   * The sentence under the heading asked every student with a streak to "keep
+   * it alive", in the same words whether they had studied six days running or
+   * had missed yesterday and been carried. The second student is the one the
+   * grace day exists for, and it did its work without a word: they never
+   * learned the app had kept the number for them, or that today is the day it
+   * can no longer do that. A read that failed is not a missed day, so a null
+   * holds nothing.
+   */
+  const heldYesterday =
+    !studiedToday && studiedDates !== null && graceHeldYesterday([...studiedDates]);
   const atRiskStreak: number | null =
     !loadFailed && dueCount === 0 && !studiedToday && newestPack && streak !== null && streak > 0
       ? streak
@@ -1030,10 +1043,16 @@ export default function SignedInHome({
                   <p className="mt-3 max-w-[var(--measure)] text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
                     {dueCount > 0
                       ? streak !== null && streak > 0
-                        ? t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
+                        ? studiedToday
+                          ? t("home.dueStreakSafeSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
+                          : heldYesterday
+                            ? t("home.dueStreakHeldSub", { streak })
+                            : t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
                         : t("home.dueNoStreakSub")
                       : atRiskStreak !== null
-                        ? t("home.keepStreakSub")
+                        ? heldYesterday
+                          ? t("home.keepStreakHeldSub")
+                          : t("home.keepStreakSub")
                         : packsCount === 0 && !lapsedPack
                           ? t("home.firstPackSub")
                           : streak === null || streak > 0

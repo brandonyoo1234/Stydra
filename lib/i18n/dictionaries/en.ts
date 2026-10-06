@@ -684,6 +684,13 @@ const en = {
     firstPackHeading: "Build your first study pack",
     allClearHeading: "All clear — you’re ahead",
     dueStreakSub: "Clear them to keep your {streak}-day streak alive — it takes about {mins} minutes.",
+    // w47 home-streak-truth: the same line once it is no longer true as
+    // written. Safe is for a student whose day is already on record, held
+    // is for the morning after a missed day the grace carried, and the
+    // third is the held sentence for the screen with nothing due.
+    dueStreakSafeSub: "Today already counts, so your {streak}-day streak is safe. These take about {mins} minutes.",
+    dueStreakHeldSub: "You missed yesterday and we held your {streak}-day streak. Clear these today to keep it.",
+    keepStreakHeldSub: "You missed yesterday and we held your streak. Nothing is due, so a few minutes on any pack today keeps it.",
     dueNoStreakSub: "Clear today’s queue and start a new streak.",
     firstPackSub: "Paste your notes and watch Stydra turn them into flashcards, a guide and a quiz.",
     aheadStreakSub: "Nothing due right now — get ahead with a new pack in the meantime.",

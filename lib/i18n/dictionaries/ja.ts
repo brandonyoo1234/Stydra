@@ -482,6 +482,10 @@ const ja: Dictionary = {
     firstPackHeading: "最初の学習パックを作成",
     allClearHeading: "すべて完了——あなたは先行しています",
     dueStreakSub: "{streak}日連続を保つために片付けましょう——約{mins}分かかります。",
+    // w47 home-streak-truth
+    dueStreakSafeSub: "今日の分はもう記録済みなので、{streak}日連続は守られています。残りは約{mins}分で終わります。",
+    dueStreakHeldSub: "昨日は学習がありませんでしたが、{streak}日連続はそのまま残しておきました。続けるには今日これらを片付けましょう。",
+    keepStreakHeldSub: "昨日は学習がありませんでしたが、連続記録はそのまま残しておきました。予定はないので、今日どれかのパックを数分学べば続きます。",
     dueNoStreakSub: "今日のキューを片付けて、新しい連続記録を始めましょう。",
     firstPackSub: "ノートを貼り付ければ、Stydra がフラッシュカード、ガイド、クイズに変えます。",
     aheadStreakSub: "今は予定がありません——その間に新しいパックで先に進みましょう。",
