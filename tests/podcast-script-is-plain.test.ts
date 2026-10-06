@@ -258,6 +258,152 @@ test("the voice is handed the same words the screen shows", () => {
   assert.deepEqual(words(splitForSpeech(recapScript(raw)).join(" ")), words(recapParagraphs(raw).join(" ")));
 });
 
+/* ------------------------------------------- a label is a label, or it stays */
+
+/**
+ * Every script the tests below clean, so the last of them can clean each one
+ * twice. A case added to a test is a case added here.
+ */
+const CLEANED: string[] = [];
+function clean(raw: string): string {
+  CLEANED.push(raw);
+  return recapScript(raw);
+}
+
+test("a sentence that defines Host or Narrator keeps the word it defines", () => {
+  // One unnumbered label, further down than the opening line: a definition.
+  assert.equal(
+    clean("Welcome back to Stydra.\n\nHost: the organism a parasite lives in.\n\nGood luck."),
+    "Welcome back to Stydra.\n\nHost: the organism a parasite lives in.\n\nGood luck.",
+  );
+  assert.equal(
+    clean("Welcome back to Stydra.\n\nNarrator: in The Great Gatsby, Nick tells the story."),
+    "Welcome back to Stydra.\n\nNarrator: in The Great Gatsby, Nick tells the story.",
+  );
+  // In the other languages too, and never a phrase that only starts like one.
+  assert.equal(clean("Bienvenido.\n\nNarrador: quien cuenta la historia."), "Bienvenido.\n\nNarrador: quien cuenta la historia.");
+  assert.equal(clean("Speaker of the House: the presiding officer"), "Speaker of the House: the presiding officer");
+  assert.equal(clean("Welcome.\nSpeaker of the House: the presiding officer"), "Welcome.\nSpeaker of the House: the presiding officer");
+  assert.equal(clean("Welcome.\nHost:8080 is the port."), "Welcome.\nHost:8080 is the port.");
+});
+
+test("a numbered label comes off wherever it is", () => {
+  assert.equal(clean("Welcome back to Stydra.\nHost 1: welcome back."), "Welcome back to Stydra.\nwelcome back.");
+  assert.equal(clean("Welcome.\n\nSpeaker 2: Good luck."), "Welcome.\n\nGood luck.");
+  assert.equal(clean("환영합니다.\n진행자 1: 오늘은 광합성입니다."), "환영합니다.\n오늘은 광합성입니다.");
+});
+
+test("a label that opens the script comes off, in the app's other languages as well", () => {
+  assert.equal(clean("진행자: 오늘은 광합성입니다."), "오늘은 광합성입니다.");
+  assert.equal(clean("[인트로]\n\n진행자: 오늘은 광합성입니다."), "오늘은 광합성입니다.");
+  assert.equal(clean("ホスト：今日は光合成です。"), "今日は光合成です。");
+  assert.equal(clean("主持人：今天讲光合作用。"), "今天讲光合作用。");
+  assert.equal(clean("Presentadora: Bienvenidos a Stydra."), "Bienvenidos a Stydra.");
+  assert.equal(clean("Animatrice : Bon retour sur Stydra."), "Bon retour sur Stydra.");
+  assert.equal(clean("Moderatorin: Willkommen zurück."), "Willkommen zurück.");
+  assert.equal(clean("Apresentador: Bem-vindo de volta."), "Bem-vindo de volta.");
+  assert.equal(clean("होस्ट: स्टाइड्रा में वापस स्वागत है।"), "स्टाइड्रा में वापस स्वागत है।");
+  assert.equal(clean("නිවේදක: Stydra වෙත නැවත සාදරයෙන් පිළිගනිමු."), "Stydra වෙත නැවත සාදරයෙන් පිළිගනිමු.");
+});
+
+test("a script written as turns loses every label, and one stray label does not make it turns", () => {
+  const dialogue = [
+    "Host: Welcome back to Stydra.",
+    "Narrator: Today, photosynthesis.",
+    "Host: Where do the light reactions happen?",
+    "Narrator: In the thylakoid membranes.",
+    "Host: And the Calvin cycle?",
+    "Narrator: In the stroma. Good luck.",
+  ].join("\n\n");
+  assert.equal(
+    clean(dialogue),
+    "Welcome back to Stydra.\n\nToday, photosynthesis.\n\nWhere do the light reactions happen?\n\nIn the thylakoid membranes.\n\nAnd the Calvin cycle?\n\nIn the stroma. Good luck.",
+  );
+  // Two labelled lines further down are turns; one is a definition.
+  assert.equal(clean("Intro.\n사회자: 안녕하세요.\n내레이터: 행운을 빌어요."), "Intro.\n안녕하세요.\n행운을 빌어요.");
+  assert.equal(clean("Intro.\n司会：こんにちは。\nナレーター：頑張って。"), "Intro.\nこんにちは。\n頑張って。");
+  assert.equal(clean("Intro.\nSprecher: Hallo.\nErzählerin: Viel Erfolg."), "Intro.\nHallo.\nViel Erfolg.");
+  assert.equal(clean("Intro.\n사회자: 안녕하세요."), "Intro.\n사회자: 안녕하세요.");
+  assert.equal(clean("Intro.\n旁白：故事的讲述者。"), "Intro.\n旁白：故事的讲述者。");
+});
+
+/* --------------------------------------------- the rest of the stage furniture */
+
+test("a stage line inside emphasis is dropped like a bare one", () => {
+  assert.equal(clean("Welcome back.\n\n_[music]_\n\nGood luck."), "Welcome back.\n\nGood luck.");
+  assert.equal(clean("Welcome back.\n\n*[pause]*\n\n**(intro)**\n\n__[outro]__\n\nGood luck."), "Welcome back.\n\nGood luck.");
+});
+
+test("a rule between two paragraphs is dropped and leaves one paragraph break", () => {
+  for (const rule of ["---", "***", "___", "———", "* * *", "- - -", "====="]) {
+    assert.equal(clean(`One.\n\n${rule}\n\nTwo.`), "One.\n\nTwo.", rule);
+    assert.deepEqual(recapParagraphs(`One.\n\n${rule}\n\nTwo.`), ["One.", "Two."], rule);
+  }
+});
+
+test("a quoted line is said without its mark", () => {
+  assert.equal(clean("Welcome.\n\n> A quote line"), "Welcome.\n\nA quote line");
+  assert.equal(clean("> > Twice quoted.\n>\n> Still quoted."), "Twice quoted.\n\nStill quoted.");
+});
+
+test("a bold or underline marker that was never closed does not reach the page", () => {
+  assert.equal(clean("This is **very important and never closed"), "This is very important and never closed");
+  assert.equal(clean("This is __very important and never closed"), "This is very important and never closed");
+  assert.equal(clean("The light reactions come first** and the Calvin cycle follows."), "The light reactions come first and the Calvin cycle follows.");
+  assert.equal(clean("**\"Chlorophyll\" is the pigment"), "\"Chlorophyll\" is the pigment");
+  assert.equal(clean("이것은 **매우 중요합니다"), "이것은 매우 중요합니다");
+});
+
+test("a power, a product and a blank to fill in are not emphasis", () => {
+  for (const kept of [
+    "2**3 is 8 and 2 ** 3 is 8.",
+    "2 * 3 and a*b",
+    "The ____ is the powerhouse of the cell.",
+    "Fill in a __ b.",
+    "The pH falls as [H+] rises.",
+    "[H+]",
+    "(a + b)",
+  ]) {
+    assert.equal(clean(kept), kept);
+  }
+});
+
+test("a sentence in parentheses is said; a direction in parentheses is not", () => {
+  assert.equal(clean("Welcome.\n\n(That is all you need.)"), "Welcome.\n\n(That is all you need.)");
+  assert.equal(clean("Welcome.\n\n(You can do this!)"), "Welcome.\n\n(You can do this!)");
+  assert.equal(clean("Welcome.\n\n(pause)\n\n(pause...)\n\n[INTRO]\n\n[Music fades.]\n\nGood luck."), "Welcome.\n\nGood luck.");
+});
+
+test("a line that opens with a bracket and goes on to say something stays", () => {
+  // Kills STAGE_LINE without its `$`: a direction is the whole line or nothing.
+  assert.equal(clean("[Intro] Today we cover cells."), "[Intro] Today we cover cells.");
+  assert.equal(clean("Welcome.\n(Light) reactions come first."), "Welcome.\n(Light) reactions come first.");
+  assert.equal(clean("[인트로] 오늘은 광합성입니다."), "[인트로] 오늘은 광합성입니다.");
+});
+
+test("emphasis before a Korean or Japanese particle still comes off beside all of it", () => {
+  assert.equal(
+    clean("진행자: 오늘은 *광합성*을 다룹니다.\n\n---\n\n> **명반응**은 틸라코이드 막에서 일어나요."),
+    "오늘은 광합성을 다룹니다.\n\n명반응은 틸라코이드 막에서 일어나요.",
+  );
+  assert.equal(clean("ホスト：*電子伝達系*が正解です。\n\n_[音楽]_"), "電子伝達系が正解です。");
+});
+
+test("taking one thing off does not leave another for the next cleaning", () => {
+  // Each of these uncovers something: a stage line under a label, a first
+  // line under a dropped direction, a label under a quote mark.
+  assert.equal(clean("Host: [music]\nWelcome."), "Welcome.");
+  assert.equal(clean("[INTRO]\nHost: Welcome back."), "Welcome back.");
+  assert.equal(clean("> Host: Welcome back."), "Welcome back.");
+  assert.equal(clean("Host:\nWelcome back.\n\nNarrator:\nGood luck."), "Welcome back.\n\nGood luck.");
+  assert.equal(clean("**\n\nWelcome."), "Welcome.");
+  assert.ok(CLEANED.length > 60, "the cases above were collected");
+  for (const raw of CLEANED) {
+    const once = recapScript(raw);
+    assert.equal(recapScript(once), once, JSON.stringify(raw));
+  }
+});
+
 /* ---------------------------------------------------------------- the screen */
 
 const PAGE = withoutComments(src("app/podcast/page.tsx"));
@@ -270,6 +416,9 @@ test("the screen draws the script as paragraphs, not as one block", () => {
   assert.equal(PAGE.split("recapParagraphs(").length - 1, 1, "in one place");
   const drawn = PAGE.slice(at, PAGE.indexOf("</p>", at));
   assert.match(drawn, /<p\b[^>]*>\s*\{\w+\}\s*$/, "one <p> per paragraph");
+  // recapParagraphs keeps a single line break inside a paragraph, and only
+  // pre-line draws it: without it a title line runs into its first sentence.
+  assert.match(drawn, /<p\b[^>]*\bclassName="[^"]*\bwhitespace-pre-line\b[^"]*"[^>]*>\s*\{\w+\}\s*$/, "a line break inside a paragraph is drawn");
   // It sits under the script label, in the panel it always did.
   const label = PAGE.lastIndexOf('t("podcast.scriptLabel")', at);
   assert.ok(label !== -1 && at - label < 600, "under the script label");
