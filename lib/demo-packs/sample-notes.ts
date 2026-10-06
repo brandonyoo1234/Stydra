@@ -39,11 +39,11 @@ import { type Locale } from "@/lib/i18n/config";
  */
 export const EN_SAMPLE_NOTES = `Photosynthesis converts light energy into chemical energy stored in glucose. It happens in two linked stages inside the chloroplast.
 
-The light-dependent reactions occur in the thylakoid membranes. Chlorophyll absorbs photons, which excite electrons and drive them along the electron transport chain. Water is split (photolysis), releasing oxygen as a by-product and replacing the lost electrons. The energy carried by those electrons pumps protons into the thylakoid space, creating a gradient. As protons flow back out through ATP synthase, ATP is made — this is chemiosmosis. NADP+ is reduced to NADPH.
+The light-dependent reactions occur in the thylakoid membranes. Chlorophyll absorbs photons, which excite electrons and drive them along the electron transport chain. Water is split (photolysis), releasing oxygen as a by-product and replacing the lost electrons. The energy carried by those electrons pumps protons into the thylakoid space, creating a gradient. As protons flow back out through ATP synthase, ATP is made. This is chemiosmosis. NADP+ is reduced to NADPH.
 
 The Calvin cycle takes place in the stroma and does not need light directly. The enzyme RuBisCO fixes carbon dioxide onto a five-carbon sugar, RuBP. The resulting molecules are reduced using the ATP and NADPH from the light reactions to form G3P, some of which becomes glucose while the rest regenerates RuBP so the cycle can continue.
 
-Three factors can each become the limiting factor: light intensity, carbon dioxide concentration, and temperature. Whichever is in shortest supply caps the overall rate — increasing the others will not help until the limiting factor is addressed.`;
+Three factors can each become the limiting factor: light intensity, carbon dioxide concentration, and temperature. Whichever is in shortest supply caps the overall rate, and increasing the others will not help until the limiting factor is addressed.`;
 
 const LOADERS: Record<Exclude<Locale, "en">, () => Promise<{ sampleNotes: string }>> = {
   es: () => import("@/lib/demo-packs/es"),

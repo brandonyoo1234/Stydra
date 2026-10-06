@@ -89,17 +89,42 @@ export function notesFingerprint(text: string): string {
  * lib/demo-packs/<locale>.ts. Held as literals so no page has to load the
  * paragraphs to recognise them; tests/sample-match.test.ts is what keeps them
  * true.
+ *
+ * Editing a sample means three things, not one: the new fingerprint here, the
+ * old one moved to LEGACY_SAMPLE_FINGERPRINTS below, and the old text added to
+ * lib/demo-packs/sample-notes-legacy.ts.
  */
 export const SAMPLE_FINGERPRINTS: Readonly<Record<string, Locale>> = {
-  "743f46710db6a": "en",
+  "1ac516c980acc6": "en",
   "f3ddd1e1529b5": "es",
+  "113545dea0d0ae": "fr",
+  "f44ddc675fda0": "pt",
+  "13dda7c2a0cb78": "de",
+  "10cdad71e3b0f8": "hi",
+  "134e07fb3da404": "zh",
+  "a97448b3e6e7c": "ja",
+  "1b6a2af9e80b70": "ko",
+  "10b061e26e3c9d": "si",
+};
+
+/**
+ * The fingerprints of sample notes as they read before a wording fix: the
+ * texts in lib/demo-packs/sample-notes-legacy.ts, which is where the server
+ * confirms them. A tab opened before a deploy, the landing page somebody
+ * copied from last week and a clipboard all still hold the old paragraphs,
+ * and a paste of them is our text and must not cost a model run.
+ *
+ * w45 took the em dashes out of seven locales' notes; these are the seven
+ * entries SAMPLE_FINGERPRINTS held until then (es, ja and ko did not change).
+ * Add to this table when a sample changes again; never remove from it.
+ */
+export const LEGACY_SAMPLE_FINGERPRINTS: Readonly<Record<string, Locale>> = {
+  "743f46710db6a": "en",
   "85a88c1f27342": "fr",
   "d3ff2347acc11": "pt",
   "11da983dc69bca": "de",
   "cecb21984d9d8": "hi",
   "112b837afd012f": "zh",
-  "a97448b3e6e7c": "ja",
-  "1b6a2af9e80b70": "ko",
   "1a52a859fc0686": "si",
 };
 
@@ -113,7 +138,8 @@ export function sampleNotesLocale(text: string): Locale | null {
   // not worth a pass. Loose bounds, on the raw length, so neither ever
   // decides a match — the fingerprint does.
   if (text.length < 200 || text.length > 20000) return null;
-  const locale = SAMPLE_FINGERPRINTS[notesFingerprint(text)];
+  const fingerprint = notesFingerprint(text);
+  const locale = SAMPLE_FINGERPRINTS[fingerprint] ?? LEGACY_SAMPLE_FINGERPRINTS[fingerprint];
   return locale && (LOCALES as readonly string[]).includes(locale) ? locale : null;
 }
 
@@ -134,8 +160,18 @@ export async function matchSampleNotes(text: string): Promise<Locale | null> {
   // load — in which case there is nothing to confirm against, and a paste we
   // cannot confirm is the visitor's own.
   const real = candidate === "en" ? EN_SAMPLE_NOTES : await sampleNotes(candidate);
-  if (real === null) return null;
-  return normaliseNotes(real) === normaliseNotes(text) ? candidate : null;
+  const pasted = normaliseNotes(text);
+  if (real !== null && normaliseNotes(real) === pasted) return candidate;
+  // Not today's text. The sample as it read before a wording fix is still the
+  // sample: same rule, the whole text after normalisation, against the copies
+  // kept for exactly this. A chunk that fails to load confirms nothing.
+  try {
+    const { LEGACY_SAMPLE_NOTES } = await import("@/lib/demo-packs/sample-notes-legacy");
+    const earlier = LEGACY_SAMPLE_NOTES[candidate] ?? [];
+    return earlier.some((old) => normaliseNotes(old) === pasted) ? candidate : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
