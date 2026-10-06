@@ -24,6 +24,7 @@
 import { scopedKey } from "@/lib/user-scope";
 import { sweepScoped } from "@/lib/store-sweep";
 import { getDaysUntilExam, studyPlanDays } from "@/lib/spaced-repetition";
+import { plainPlan } from "@/lib/study-plan-text";
 
 const PLAN_PREFIX = "stydra-study-plan-";
 
@@ -78,7 +79,16 @@ function coercePlan(raw: string | null): StoredPlan | null {
   }
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string, unknown>;
-  const plan = typeof v.plan === "string" ? v.plan : "";
+  // Cleaned on the way out, not on the way in. app/api/study-plan/route.ts has
+  // run every reply through `plainPlan` since w45, but a plan is read here every
+  // day until its exam, so the ones written before that are still on students'
+  // devices as the model typed them: `## Day 1`, `- Review`, a backticked word,
+  // `Day 3 — Review`. The screen has no renderer to hide any of it. Nothing is
+  // written back — the copy in storage is as it was, and the next plan saved is
+  // clean already — and a clean plan passes through `plainPlan` unchanged, so
+  // this costs today's plans nothing. A plan that was only decoration comes out
+  // empty, and is refused on the line below like any other blank.
+  const plan = typeof v.plan === "string" ? plainPlan(v.plan) : "";
   const examDate = typeof v.examDate === "string" ? v.examDate : "";
   const daysLeft = typeof v.daysLeft === "number" && Number.isFinite(v.daysLeft) ? v.daysLeft : null;
   if (!plan.trim() || !examDate || daysLeft === null) return null;

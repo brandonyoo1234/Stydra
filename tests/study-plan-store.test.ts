@@ -24,6 +24,7 @@ import {
   type StoredPlan,
 } from "../lib/study-plan-store";
 import { MAX_PLAN_DAYS, studyPlanDays } from "../lib/spaced-repetition";
+import { isPlanDayHeading, plainPlan } from "../lib/study-plan-text";
 import { scopedKey } from "../lib/user-scope";
 
 const USER = "3f2a1c94-77b1-4e0a-9d3c-2b8e1f6a4d05";
@@ -31,7 +32,8 @@ const OTHER = "c8e5d0b2-19af-4c76-8a11-5d3e7b0f9c62";
 const PACK = 42;
 const KEY = scopedKey(`stydra-study-plan-${PACK}`, USER)!;
 
-const PLAN = "Day 1 — Krebs cycle, 30 min.\nDay 2 — glycolysis, 30 min.\nYou've got this.";
+/** In the shape the route has answered in since w45: plain lines, a colon after the day. */
+const PLAN = "Day 1: Krebs cycle, 30 min.\nDay 2: glycolysis, 30 min.\n\nYou've got this.";
 
 /** Node has no Web Storage, and `fail` is how a full disk is spelled. */
 function installStorage(): { store: Map<string, string>; fail: (on: RegExp | null) => void } {
@@ -305,6 +307,131 @@ test("a stored value that isn't a plan is dropped rather than rendered", () => {
     assert.equal(readStudyPlan(USER, PACK, examDate, MONDAY), null, raw.slice(0, 40));
     assert.equal(storage.store.has(KEY), false, `left behind: ${raw.slice(0, 40)}`);
   }
+});
+
+// ── A plan written before the cleaner ──────────────────────────────────────
+
+/** What the route answered with before w45, as a model types a plan. */
+const OLD_PLAN = [
+  "# Study plan for Osmosis",
+  "",
+  "## Day 1: Foundations",
+  "- Review cards 1-5",
+  "- **Then** 10 new cards",
+  "",
+  "---",
+  "",
+  "### Day 2: Practice",
+  "Use `free recall` on the key terms",
+  "",
+  "**Day 3 \u2014 Review**",
+  "> You've got this.",
+].join("\n");
+
+test("a plan stored before the cleaner shipped is read back clean", () => {
+  // The route cleans what it answers with, but a plan is stored on the device
+  // and re-read every day until the exam. One generated before the cleaner is
+  // still there with its hashes, hyphens and backticks, and the pack screen
+  // draws a plan line as typed.
+  const examDate = dayAfter(MONDAY, 5);
+  const raw = JSON.stringify({ plan: OLD_PLAN, truncated: false, examDate, daysLeft: 5 });
+  storage.store.set(KEY, raw);
+
+  const back = readStudyPlan(USER, PACK, examDate, laterBy(1));
+  assert.equal(
+    back?.plan,
+    [
+      "Study plan for Osmosis",
+      "",
+      "Day 1: Foundations",
+      "Review cards 1-5",
+      "Then 10 new cards",
+      "",
+      "Day 2: Practice",
+      "Use free recall on the key terms",
+      "",
+      "Day 3: Review",
+      "You've got this.",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    back?.plan.split("\n").filter(isPlanDayHeading),
+    ["Day 1: Foundations", "Day 2: Practice", "Day 3: Review"],
+    "the three days still open as days",
+  );
+  // Everything else about it is as it was written down.
+  assert.equal(back?.day, 2);
+  assert.equal(back?.total, 5);
+  assert.equal(back?.examDate, examDate);
+  assert.equal(back?.daysLeft, 5);
+  assert.equal(back?.truncated, false);
+  // A read is a read: no second write path, and the next save is clean anyway.
+  assert.equal(storage.store.get(KEY), raw, "reading the plan rewrote it");
+});
+
+test("a plan already clean is read back exactly as it was stored", () => {
+  // The other half of cleaning on read: every plan generated since w45 goes
+  // through the same call on every visit, and must not move by a character.
+  const clean = [
+    PLAN,
+    "Day 1: Monday, May 17\nGo through the 7 cards you forgot, about 20 minutes.\n\n" +
+      "Day 2: Tuesday, May 18\nLearn the 17 new cards, 10 at a time.",
+    "D\u00eda 1: lunes 18 de agosto\nRepasa las 7 tarjetas.\n\nD\u00eda 2: martes 19 de agosto\nAprende 10 nuevas.",
+    "1\u65e5\u76ee\uff1a8\u670818\u65e5(\u6708)\n\u30ab\u30fc\u30c9\u30927\u679a\u5fa9\u7fd2\u3059\u308b\u3002",
+    "Day 1-2: the forgotten cards\n- Step 2: free recall on the key terms\n3 * 4 = 12 is the one to remember",
+    "Day 1: Monday \u2014 the forgotten cards\nDia 2: segunda-feira",
+  ];
+  const examDate = dayAfter(MONDAY, 5);
+  for (const plan of clean) {
+    saveStudyPlan(USER, PACK, written(5, { plan }));
+    assert.equal(readStudyPlan(USER, PACK, examDate, MONDAY)?.plan, plan);
+  }
+  // And what the read hands back is itself stable: saved and read again, the
+  // cleaned old plan is the same text, so a plan cannot drift visit by visit.
+  storage.store.set(KEY, JSON.stringify({ plan: OLD_PLAN, examDate, daysLeft: 5 }));
+  const once = readStudyPlan(USER, PACK, examDate, MONDAY)!;
+  saveStudyPlan(USER, PACK, once);
+  assert.equal(readStudyPlan(USER, PACK, examDate, MONDAY)?.plan, once.plan);
+});
+
+test("cleaning a plan twice is cleaning it once, however its days were written", () => {
+  // Read-time cleaning runs on every visit, so it has to settle in one pass.
+  const labels = ["Day 3", "D\u00eda 3", "Tag 3", "\u0daf\u0dd2\u0db1 3", "\u7b2c3\u5929", "3\u65e5\u76ee", "3\uc77c\ucc28"];
+  const separators = [" \u2014 ", " \u2013 ", "\u2014", " - ", ": ", "\uff1a"];
+  const decorations: ((l: string) => string)[] = [
+    (l) => l,
+    (l) => `**${l}**`,
+    (l) => `## ${l}`,
+    (l) => `### **${l}**`,
+    (l) => `> ${l}`,
+    (l) => `**${l}:**`,
+    (l) => `- ${l}`,
+  ];
+  const bodies = ["- **Review** the `7` cards", "* 3 * 4 = 12", "- Step 2: recall", "---", "", "2**3 and 4**5"];
+  let seen = 0;
+  for (const label of labels) {
+    for (const separator of separators) {
+      for (const decorate of decorations) {
+        for (const body of bodies) {
+          const raw = `${decorate(`${label}${separator}Monday, Aug 18`)}\n${body}\n\n\n${body}`;
+          const once = plainPlan(raw);
+          assert.equal(plainPlan(once), once, JSON.stringify(raw));
+          seen += 1;
+        }
+      }
+    }
+  }
+  assert.equal(seen, 7 * 6 * 7 * 6);
+});
+
+test("a stored plan that is nothing but decoration is not shown as an empty one", () => {
+  // Cleaned, it has no line left to read. That is the blank the rule above
+  // already refuses, and it is refused the same way: gone, so the pack offers
+  // a real plan instead of an empty section.
+  const examDate = dayAfter(MONDAY, 5);
+  storage.store.set(KEY, JSON.stringify({ plan: "---\n\n***\n", examDate, daysLeft: 5 }));
+  assert.equal(readStudyPlan(USER, PACK, examDate, MONDAY), null);
+  assert.equal(storage.store.has(KEY), false);
 });
 
 test("an empty plan is not written down as one", () => {
