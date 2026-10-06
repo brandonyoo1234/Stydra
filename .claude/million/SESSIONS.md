@@ -11168,3 +11168,254 @@ mistake while reading this file, and read the status line of neither run.
   feedback were canned replies, so the voice is the branch's evidence.
 - Headless desktop Chrome only; no WebKit, no real phone.
 - Traffic is about 33 visitors a week, so no funnel effect is claimed.
+
+## Session 55 — w45, fifteen fixes on the Mac: /solve and the tutor drawn without markdown and no "Try another" under the wall, offline-rated cards dealt on /review when more wait behind them, public headers that fit a phone, the login links in the page's language from the first paint, the notes link opening the notes box, one description on social cards, sample decks without em dashes, an audio recap that is plain speech, a study plan in plain lines, one voice across the tutor prompts, quiz Next pressable at once and the missed cards first on the results, a steady 44 px study card with a finish burst, a run badge and the streak in days on review, the could-not-load banner and deep-dive buttons inside a small phone, and the minus kept in a formula
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). Audit lenses → a plan of 15 → 15 built, reviewed and
+landed; nothing was skipped. Two items had a blocking finding, both fixed
+before landing: solve-prose-and-wall, plainprose-dashes.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8070 pass
+/ 0 fail / 0 skipped** (Session 54 addendum: 7943; +127), run as
+`STYDRA_GATE=1 npm test` after the build · build **87/87** (AGENTS.md
+untouched). Main was `faed9521` + the wave script `ad9affb0`; 17
+cherry-picks, no conflicts. Three new keys (the review run badge and the
+streak in days): en.ts is **1,638** keys in all ten dictionaries.
+- `solve-prose-and-wall` a79b9695 → 9b39ef7e, fix 7231e243 → a24c557d ·
+  `review-outbox-deal` 88de9d0f → b330201d · `public-headers-phone`
+  07d7bc55 → b847d0aa · `auth-login-first-paint` 4a59e7f8 → 23862b7e ·
+  `notes-link-clears-topic` e87c2931 → 7ba2a3f2 · `twitter-description`
+  f522af57 → 17bc77f4 · `sample-deck-dashes` de213937 → 77c7727c ·
+  `podcast-plain-script` 9faf382f → bb07df96 · `study-plan-voice` 225ff2f1
+  → d8df222d · `voice-prompts` eaceb197 → 500abb29 ·
+  `quiz-next-and-results` c6912136 → 09fb9516 · `pack-study-finish`
+  8aef00ff → bb3abb0e · `review-run-and-streak` 94e7d708 → 22244e4a ·
+  `overflow-banner-deepdive` 2506624f → 4581b335 · `plainprose-dashes`
+  1a5e1423 → 22c50343, fix edd918db → d07ad6e5 · briefs d3821ab6
+  (`.claude/million/waves/w45-briefs/`).
+- The integrator's task text was cut off at the ninth item; the remaining
+  items' reports came from the workflow journal.
+
+**Deploy.** The integrator pushed `faed9521..d3821ab6` at 15:53:51 UTC on
+2026-10-06; `stydra-roe40dnuv` (dpl_37Rp6ViJRkVbeh4i5tqyzyjuXxZh) Ready
+(Production, 2m build) by about 15:55:40 UTC. Seen only by curl at 15:55:58
+UTC: `/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`,
+`/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade` has 149.99 and its
+og:description equals its twitter:description; `/auth`'s HTML holds the
+inline list with `auth.forgotPassword` and `auth.signup`; `/de`'s header
+holds `px-4 py-3.5 sm:px-6` and `min-[360px]:px-2`. `npm run indexnow` ran
+once at 15:56:12 UTC (the list ended /ja, /ko, /si; the integrator's
+`tail` cut the status line off again, so the 200 was not read).
+/api/generate and /api/try were never called on production; no browser on
+production.
+
+**Every before/after read of w45 starts from about 15:56 UTC on 2026-10-06.**
+Evidence is under `scratchpad/w45/<item>/` and `scratchpad/w45/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Merged-tree numbers are from a production build against a fake Supabase on
+127.0.0.1, headless installed Chrome that resolves only the loopback, and
+every /api call answered by the harness. No request left the loopback.
+Traffic is about 33 visitors a week and there is no paying customer, so
+these are harness measurements; no funnel effect is claimed.
+
+1. **solve-prose-and-wall.** Before: /solve and the tutor drew `#`,
+   backticks and `---` from a model reply, and "Try another problem" sat
+   under the quota wall, where pressing it cleared the kept answer. After:
+   none of the three is drawn; `2**3`, `반지름**2` and `> 5` keep their
+   math. Merged: at 5/5 with a kept answer the wall shows, the answer
+   stays, no Try another button, still kept after a reload; at 4/5 Try
+   another clears as before.
+2. **review-outbox-deal.** Before: 20 new cards rated offline with more
+   unseen behind them → "You're all caught up". After: "1 / 10" is dealt,
+   40 card_progress writes sent. Merged: a shallow box of 4 still reads
+   "all caught up" with its 4 writes sent; an empty box deals as main.
+3. **public-headers-phone.** Before: /upgrade's bar was 83.6 px tall
+   (two-line links) in es, fr, de, pt, hi and si; a shared pack dropped
+   the wordmark in de at 320. After: a one-line 76 px bar from 360 px; the
+   shared pack in de and the landing in es keep the wordmark at 320.
+   Merged: 145 cells, 0 errors, 0 sideways scroll. At 320 /upgrade's bar
+   is still 83.6 px and /si still has no wordmark.
+4. **auth-login-first-paint.** Before: /auth?lang=ko and si showed
+   "Forgot password?" and "Sign up" in English until the dictionary
+   landed (about 5.4–5.7 s with the chunk held 5 s). After: in the page's
+   language from 301 ms (ko) and 381 ms (si), CLS 0. Cost: +1,255 bytes of
+   HTML on every /auth visit.
+5. **notes-link-clears-topic.** Before: with a /try topic held, "I have
+   notes to paste" opened /upload on the topic field. After: the notes
+   box, no topic field, the key cleared. Merged: the bridge arrival still
+   opens the topic field; 420 chars of pending notes kept; 0 AI routes.
+6. **twitter-description.** Before: the layout's default
+   twitter:description was the old sentence. After: equal to
+   og:description on /upgrade, /auth and /vs/quizlet (local and, for
+   /upgrade, production by curl).
+7. **sample-deck-dashes.** Before: the prewritten sample decks and notes
+   held em dashes. After, merged, /try sample in en, ko and de: 6 cards, 0
+   em dashes in cards or notes box, 0 /api/try and 0 /api/generate. Older
+   sample texts still match (seventeen fingerprints).
+8. **podcast-plain-script.** Before: a recap could show and speak `**`,
+   `#`, bracketed stage lines and em dashes. After, merged, en and ko at
+   320 and 390, fresh, old stored and kept recaps: none of them, 2–3
+   paragraphs, no sideways scroll, spoken text equal to shown text, 1
+   (canned) podcast call.
+9. **study-plan-voice.** The plan prompt asks for plain lines ("Day 1:
+   …"), no markdown and no pep line, and the route cleans the reply.
+   Evidence is its tests in the merged suite; no model was called.
+10. **voice-prompts.** The tutor, deep-dive and solve prompts share the
+    quiz explanation's rules (plain sentences, no openers, no em dashes).
+    Evidence is its tests in the merged suite; no model was called.
+11. **quiz-next-and-results.** Before: Next stayed disabled while the
+    explanation loaded (not pressable at 1 s), and the missed-cards action
+    sat 1322 px down the results. After: Next enabled 15 ms after a pick;
+    "Study the 3 cards you missed" / "Start studying" 287 px under the
+    score at 390x844, 375x667 and 320x568 (310 px in en 7/10 at 320), en
+    and ko, reduced motion too. See (c) for the double-tap regression.
+12. **pack-study-finish.** Before: the card moved 1 px on a flip, rating
+    buttons were 42 px, no burst at the end. After: 0 px, 44/44/44, one
+    fixed, pointer-events-none confetti canvas at "Session complete" and
+    gone after; 15 writes as before.
+13. **review-run-and-streak.** Before: no run count on a review card, and
+    the finish said the streak was protected. After: "2 in a row", "3 in
+    a row" (si "එක දිගට 2ක්"), finish "3 day streak. Today is locked
+    in." after the flame; shift 0; 3 study_sessions requests. In si the
+    old line shows first, then the streak line.
+14. **overflow-banner-deepdive.** Before: the could-not-load sentence ran
+    48 px past its box at 320 px / 120% text in si, ko, de and en; the
+    deep-dive footer labels wrapped 2–5 lines, the link up to 26 px out
+    in de. After: 144 banner cells, none past the border; the two buttons
+    stacked, one line each at 100%.
+15. **plainprose-dashes.** Before: "ΔG = ΔH − TΔS" became "ΔH, TΔS"
+    and "1914—1918" became "1914, 1918". After: both kept, as is
+    "DNA—RNA—protein"; "CO2 — carbon dioxide — is a gas" reads "CO2,
+    carbon dioxide, is a gas".
+
+Also on the merged tree: `/`, `/si`, `/try` and `/try?lang=si` hydrate
+with 0 warnings and 0 console messages; a hard /dashboard and a hard
+/upload each make 1 GET auth/v1/user; /upgrade shows 19.99 and 39.99.
+`.next` was rebuilt with the normal env after (87/87) and the gate rerun
+(8070 / 0 / 0, tsc 0, eslint silent).
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. Most items have no signed-out production marker;
+  /upgrade's signed-out header is not in its HTML.
+- **Headless desktop Chrome only.** No WebKit, no real phone, no real
+  Instagram webview.
+- **No model was called.** study-plan-voice, voice-prompts and the recap
+  prompt are test and canned-reply evidence; whether the live model obeys
+  the new prompts in any language is unknown.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- The indexnow status line was not read.
+- sample-deck-dashes: hi, si, ja, zh and ko edits have had no native
+  reader; only en, ko and de at 390 px were driven.
+- The auditors' browser numbers were not re-measured by the integrator
+  beyond the cells above.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–54, unchanged.
+
+New owner calls from w45:
+- **A double tap on the lowest wrong quiz option on a short phone**
+  (375x667, IG 390x664) can land on the now-live sticky Next and skip the
+  question. Landed knowingly; the reviewer rated it non-blocking.
+- **Next no longer waits for the explanation**, so fast presses leave
+  several metered explain calls in flight.
+- **Recall's finish burst fires at 0 correct of 6** too.
+- **The recap prompt gained** "no exclamation marks", no "let's dive in",
+  and "say why each one matters where the notes do"; a short bracketed
+  line such as "(That is all you need.)" is dropped as a stage direction.
+- **The review card's button name now includes the run** ("3 in a row")
+  for screen readers.
+- **At 390 px the deep-dive buttons stack** in en, de and si (ko stays
+  side by side); the banner sentence is 4–6 lines at 320 px / 120%.
+- **Sample packs already saved keep their dashed text** (stored rows).
+- **Social card descriptions changed** on every page that used the layout
+  default; not comparable across 15:56 UTC 10-06.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w45 after a week** (Session 53's list and dates,
+   w44 10-12, w45 10-13 from 15:56 UTC 10-06), read-only SQL with hashed
+   ids.
+2. **Not landed: `invite-title-font`** (Session 54 (d)2, unchanged).
+3. **Review Session 48 (d)2's list**, with mutants.
+4. **Dropped by the w45 planner:** the quiz share text ("Try it with
+   yours" / stydra.xyz/try); card-repair cleaner sizing; the run badge
+   and streak days on the PACK study screen; a StudyPlanText renderer for
+   stored plans (old plans keep dashes and markdown until regenerated);
+   the voice tutor page drawing raw `m.content`; the home header at
+   es@320 (2.7 px over); study-plan as an eleventh refund-site pin; the
+   tutor composer live at quota. Carried from Session 54 (d)4: the
+   signed-out paid return, `?lang=` precedence on /share, the
+   `rate_month_free` meter, /upload edits after a lost save reply, the
+   empty-state plain Links, `rate_month_upgradable`.
+5. **Strike from Session 54 (d)5** as fixed or found to need no fix: the
+   outbox "all caught up", the twitter:description default, the English
+   "Forgot password?", the notes link opening the topic field, Try
+   another under the wall; and from the addendum, Next disabled while the
+   explanation loads. The planner's "no fix needed" record covers the
+   rest it looked at; the pack screen's badge is in 4.
+6. **Left non-blocking by the w45 reviews:**
+   - twitter-description: /try's og and twitter descriptions still
+     differ; page descriptions still hold em dashes.
+   - voice-prompts: the chat route's sourceNote em dash mutant survives;
+     non-English prompts carry two em dashes from `languageInstruction`;
+     typed RULES allow numbered steps while SPOKEN forbids them; the
+     explain-prompt hash pins en and ko only; stale comment in
+     lib/solve-hint.ts.
+   - sample-deck-dashes: lib/sample-match.ts logic changed beyond
+     "fingerprints only" and the legacy texts ship as a 12.7 KB lazy
+     client chunk; no route-level test posts a legacy text.
+   - study-plan-voice: "第1天——8月18日" keeps one dash; bulleted or
+     numbered day headings keep their dash; a leading `#` or `>` that is
+     content is stripped; task lines such as "Week 1: overview" read as
+     day headings; the all-decoration reply has no test.
+   - podcast-plain-script: "Host: the organism…" and "Narrator: in The
+     Great Gatsby…" lose their first word; `_[music]_`, `---`, `> `,
+     "Host 1:", "진행자:" and an unclosed `**` leak; two mutants survive
+     (`whitespace-pre-line`, the `$` on STAGE_LINE).
+   - notes-link-clears-topic: a student who first lands on
+     /upload?draft=try with the subject held can still reach the topic
+     field; the clear is one-way on a new-tab press.
+   - public-headers-phone: 5.9 px (fr) and 7.3 px (de) of slack on
+     /upgrade at 360; the wordmark still absent on the pay page in several
+     languages at 360–412 and on /si at 320; the shared pack's nav sits
+     8 px left of its content on a phone; tests are class-name pins.
+   - solve-prose-and-wall: a fenced opener draws its language tag;
+     `> - item` is a paragraph; a line of underscores vanishes as a rule;
+     an indented `# comment` in a code block becomes a heading;
+     single-star and `**H**2O` keep their stars.
+   - auth-login-first-paint: /auth?code=… in ko is English until the
+     dictionary lands (CLS 0.048, as on main); "Sending..." in English if
+     pressed early; page assertions are source pins.
+   - plainprose-dashes: "ΔH – TΔS" with no operator sign, "a 10—fold
+     increase" and a spaced bond still take a comma; "ATP—It is…" keeps
+     its dash; any operator in a clause keeps every dash in it; a
+     lowercase `# heading` keeps its hash; uneven bullet stripping.
+   - review-outbox-deal: with card_progress failing, a rated card's box
+     entry is gone with no row (as on main); the caught-up text flashes
+     before the signed-out redirect (as on main).
+   - overflow-banner-deepdive: at 320 px / 120% the link label is 2 lines;
+     tests read classes (`flex-nowrap` and `whitespace-nowrap` mutants
+     survive).
+   - quiz-next-and-results: at 320x568 option 4 sits under the bottom nav
+     and a double tap on option 3 leaves the question (main too).
+   - pack-study-finish: unmounting Confetti when the summary shows
+     survives the tests; stale header comment in
+     tests/study-tap-area.test.ts; Study again during the burst leaves the
+     canvas over the first card.
+   - review-run-and-streak: lib/finish-streak.ts duplicates getStreak's
+     read; the badge keeps the first-pass run through second looks; 4
+     study_sessions requests when the streak read fails; the not-saved
+     line is not height-reserved; at 320 px in en the card moves 32 px at
+     "10 / 12" (not from this branch).
+7. **Carried from Session 54 (d)5–6**, minus what w45 landed (see 5).
