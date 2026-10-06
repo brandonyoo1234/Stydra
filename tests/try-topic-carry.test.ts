@@ -18,7 +18,10 @@
  *  - notes that came through the same signup win, because a pack from their
  *    notes is about their class;
  *  - the last press on /try is the one that counts, and only a stranger's;
- *  - it is their own words, so it never rides in an address.
+ *  - it is their own words, so it never rides in an address;
+ *  - "I have notes to paste" on the sample's summary goes to the same mark,
+ *    and a student who has said notes is not shown the topic field: the press
+ *    takes the subject away, and leaves carried notes alone.
  *
  * The first half runs the module against a fake store. The second reads the
  * two screens, because "only under the mark" and "never starts" are facts
@@ -31,7 +34,7 @@ import { join } from "node:path";
 
 import {
   TRY_TOPIC_KEY, TRY_TOPIC_MAX_AGE_MS,
-  saveTryTopic, readTryTopic, clearTryTopic, tryTopicOnArrival,
+  saveTryTopic, readTryTopic, clearTryTopic, tryTopicOnArrival, choseNotes,
 } from "../lib/try-topic";
 import { TOPIC_MAX_CHARS } from "../lib/notes-limits";
 import { withoutComments } from "./strip-comments";
@@ -215,6 +218,52 @@ test("all it can answer is a subject for a field: there is no start in it", () =
   const lib = withoutComments(readFileSync(join(ROOT, "lib/try-topic.ts"), "utf8"));
   assert.doesNotMatch(lib, /fetch\(|\/api\/|location|searchParams|URLSearchParams|router|handleGenerate|sessionStorage/);
   assert.deepEqual([...lib.matchAll(/^import .*$/gm)].map((m) => m[0]), ['import { topicFits } from "@/lib/notes-limits";']);
+});
+
+// ── "I have notes to paste", under the sample summary's topic box ────────────
+
+test("the notes link takes the subject away, so the same mark opens the notes box", () => {
+  const storage = memoryStorage();
+  saveTryTopic(SUBJECT, { storage, now: NOW });
+  const arrive = (notesCarried: string | null) =>
+    tryTopicOnArrival({ draftMark: "try", notesCarried, read: () => readTryTopic({ storage, now: NOW }) });
+  // The claimed pack's bridge, which nobody answered "notes" to, still gets it.
+  assert.equal(arrive(null), SUBJECT);
+  choseNotes({ storage });
+  assert.equal(storage.map.has(TRY_TOPIC_KEY), false);
+  assert.equal(arrive(null), null);
+  // And a reload of /upload after it does not bring the subject back.
+  assert.equal(readTryTopic({ storage, now: NOW + 1 }), null);
+});
+
+test("it leaves notes carried from /try where they are, and everything else in the store", () => {
+  const storage = memoryStorage();
+  const notes = JSON.stringify({ text: "Mitochondria make ATP…", savedAt: NOW });
+  storage.setItem("stydra-pending-notes", notes);
+  storage.setItem("stydra-pending-pack", "{}");
+  saveTryTopic(SUBJECT, { storage, now: NOW });
+  choseNotes({ storage });
+  assert.deepEqual([...storage.map.keys()].sort(), ["stydra-pending-notes", "stydra-pending-pack"]);
+  assert.equal(storage.getItem("stydra-pending-notes"), notes);
+  // With nothing held, and with no store, it is a press like any other.
+  assert.doesNotThrow(() => choseNotes({ storage: memoryStorage() }));
+  assert.doesNotThrow(() => choseNotes({ storage: null }));
+  assert.doesNotThrow(() => choseNotes({ storage: { getItem: () => null, setItem: () => {}, removeItem: () => { throw new Error("blocked"); } } }));
+});
+
+const topicStart = withoutComments(readFileSync(join(ROOT, "components/TopicStart.tsx"), "utf8"));
+const topicStartFlat = topicStart.replace(/\s+/g, " ");
+
+test("the sample summary's notes link says so at the press, and keeps the demo's mark", () => {
+  // The mark stays: it is what brings carried notes back on /upload.
+  assert.match(topicStartFlat, /<Link href="\/upload\?draft=try" onClick=\{\(\) => choseNotes\(\)\} className="[^"]*" style=\{\{ color: S\.primary \}\}> \{t\("pack\.haveNotesToPaste"\)\} <\/Link>/);
+  assert.match(topicStart, /^import \{ choseNotes \} from "@\/lib\/try-topic";$/m);
+  // Only the link. The topic box beside it starts a pack from what is typed
+  // HERE, through lib/pending-topic.ts, and has no business with /try's.
+  assert.equal(topicStart.match(/choseNotes\(/g)?.length, 1);
+  assert.doesNotMatch(topicStart, /clearTryTopic|readTryTopic|saveTryTopic|TRY_TOPIC_KEY|localStorage/);
+  // One notes link on the component, so there is not a second without the press.
+  assert.equal(topicStart.match(/draft=try/g)?.length, 1);
 });
 
 // ── /upload, by source ───────────────────────────────────────────────────────

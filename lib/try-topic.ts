@@ -116,11 +116,33 @@ export function readTryTopic(opts?: TryTopicOptions): string | null {
   }
 }
 
-/** Forget it: a press with notes, a pack turned down, or a pack built and saved. */
+/** Forget it: a press with notes, a pack turned down, the notes link, or a pack built and saved. */
 export function clearTryTopic(opts?: TryTopicOptions): void {
   try {
     storeOf(opts)?.removeItem(TRY_TOPIC_KEY);
   } catch { /* nothing kept, nothing to remove */ }
+}
+
+/**
+ * "I have notes to paste", pressed under the sample summary's topic box
+ * (components/TopicStart.tsx).
+ *
+ * That link goes to the same `?draft=try` the claimed pack's bridge does,
+ * because the mark is also what brings back notes carried from /try — and
+ * with no notes carried, the mark hands /upload this subject. So a visitor
+ * who pressed a topic on /try within the hour, signed up, studied the sample
+ * and then said NOTES arrived on the topic field with that subject in it and
+ * the notes box nowhere on screen. They have just answered the question: the
+ * subject goes at the press, and the arrival finds the notes box, with
+ * whatever notes /try carried still in it. lib/pending-notes.ts is not
+ * touched from here.
+ *
+ * At the press and not on /upload, because the address is the same one the
+ * bridge uses for a student who did NOT say notes, and that arrival still
+ * opens the topic field.
+ */
+export function choseNotes(opts?: TryTopicOptions): void {
+  clearTryTopic(opts);
 }
 
 /**

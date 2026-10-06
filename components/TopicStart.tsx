@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { TOPIC_MAX_CHARS, topicFits } from "@/lib/notes-limits";
 import { savePendingTopic } from "@/lib/pending-topic";
+import { choseNotes } from "@/lib/try-topic";
 import { S } from "@/lib/theme-tokens";
 
 /**
@@ -241,10 +242,16 @@ export function TopicStart({ userId }: { userId: string | null }) {
           only the link, so the line is 20px and not the body's 24. `.tap-tall`
           grows the link 12px up and down; the 12px above the line keeps that
           clear of the row, and the summary's 32px below keeps it clear of the
-          return block. */}
+          return block.
+
+          The press drops a subject typed on /try within the hour, which this
+          same mark would otherwise open /upload's topic field on: they have
+          said notes. Notes carried from /try still come back — `choseNotes`
+          in lib/try-topic.ts. */}
       <p className="mt-3 text-center text-sm">
         <Link
           href="/upload?draft=try"
+          onClick={() => choseNotes()}
           className="relative tap tap-tall text-sm underline underline-offset-4"
           style={{ color: S.primary }}>
           {t("pack.haveNotesToPaste")}
