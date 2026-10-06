@@ -3,12 +3,18 @@
  * ten languages this app ships in.
  *
  * The plan is prose from a model, and the only structure it has is the shape
- * the prompt asked for: app/api/study-plan/route.ts says `Format each day as:
- * "Day N — [Date label]: [2-3 concrete tasks]"`, and then appends
+ * the prompt asked for. app/api/study-plan/route.ts asks for each day to open
+ * on its own line as `Day N: [date label]`, and then appends
  * `languageInstruction`, whose text is CRITICAL LANGUAGE REQUIREMENT: write
  * every sentence in the student's language. Both instructions are obeyed. What
- * comes back for a Spanish student is `Día 1 — lunes 18 de agosto: …`, for a
- * Japanese one `1日目 — 8月18日(月)：…`, for a Sinhala one `දින 1 — …`.
+ * comes back for a Spanish student is `Día 1: lunes 18 de agosto`, for a
+ * Japanese one `1日目：8月18日(月)`, for a Sinhala one `දින 1: …`.
+ *
+ * Until w45 the prompt asked for `Day N — [Date label]: [2-3 concrete tasks]`,
+ * and a plan is stored on the student's device and re-read every day until the
+ * exam, so plans in that older shape (`Día 1 — lunes 18 de agosto: …`) are
+ * still out there and still have to be read as headings. They are: the dash is
+ * one separator among several below, and it was never load-bearing.
  *
  * The pack screen used to find those headings with `/^day\s*\d/i` — the English
  * word, spelled out. That predicate is true for exactly one of the ten locales,
@@ -40,12 +46,14 @@
  * text.
  */
 
+import { stripEmphasis } from "./markdown-inline";
+
 /**
  * What may stand between a day's label and the rest of its line.
  *
- * The prompt asks for an em dash and the models mostly give one, but "mostly"
- * is not a thing to build a parse on: a plain hyphen, an en dash and a colon
- * all turn up, and Chinese and Japanese output uses the fullwidth colon because
+ * The prompt asks for a colon and used to ask for an em dash, and the models
+ * mostly give what is asked, but "mostly" is not a thing to build a parse on:
+ * a plain hyphen, an en dash and a colon all turn up, and Chinese and Japanese output uses the fullwidth colon because
  * that is the colon in those scripts. The first one to appear is the one that
  * ends the label, which is why `Dia 1 — segunda-feira, …` is read at the dash
  * and not at the hyphen inside the weekday.
@@ -96,6 +104,16 @@ const TRAILING_DECORATION = /[\s*_#]+$/u;
 /** A numbered task — `1. Review chapter 3`, `2) 復習` — which opens with a digit. */
 const NUMBERED_ITEM = /^\p{Nd}+[.)]/u;
 
+/** Where the first separator on the line is, or -1 when it has none. */
+function firstSeparator(text: string): number {
+  let cut = -1;
+  for (const separator of SEPARATORS) {
+    const at = text.indexOf(separator);
+    if (at !== -1 && (cut === -1 || at < cut)) cut = at;
+  }
+  return cut;
+}
+
 /**
  * Whether this line of a generated study plan begins a day.
  *
@@ -108,11 +126,7 @@ export function isPlanDayHeading(line: string): boolean {
   const text = line.replace(LEADING_DECORATION, "").replace(TRAILING_DECORATION, "");
   if (text === "" || NUMBERED_ITEM.test(text)) return false;
 
-  let cut = -1;
-  for (const separator of SEPARATORS) {
-    const at = text.indexOf(separator);
-    if (at !== -1 && (cut === -1 || at < cut)) cut = at;
-  }
+  const cut = firstSeparator(text);
   // `cut === 0` is a bullet: the separator is the whole of the label.
   if (cut <= 0) return false;
 
@@ -122,4 +136,91 @@ export function isPlanDayHeading(line: string): boolean {
 
   const letters = label.filter((c) => /\p{L}/u.test(c)).length;
   return letters > 0 && letters <= MAX_LABEL_LETTERS;
+}
+
+/**
+ * A rule a model draws between days: `---`, `***`, `___`, `===`, or a run of
+ * dashes of any length. Three marks at least, and nothing else on the line.
+ */
+const RULE_LINE = /^\s*(?:[-*_=—–―─]\s*){3,}$/u;
+
+/** `## `, `> ` and any run of the two a line opens with. */
+const HEADING_OR_QUOTE = /^\s*(?:(?:#{1,6}|>)\s*)+/u;
+
+/** A bullet: a marker and the space after it. `-5` and `*x*` are not bullets. */
+const BULLET = /^\s*[-•*]\s+/u;
+
+/**
+ * Bold with a letter straight after it. `stripEmphasis` leaves that pair on
+ * purpose, so `2**3 and 4**5` stay two powers; but Korean and Japanese put the
+ * particle straight after the word, so a bolded term there is always
+ * `**전자전달계**를`. A plan is prose and never a line of working, so here the
+ * pair is bold. The same reading as `plainProse` in lib/model-json.ts.
+ */
+const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*\*(?=\p{L})/gu;
+
+/**
+ * The dash a day label ends on, when the label ends on one: an em or en dash
+ * with or without spaces round it, or a hyphen with a space on each side. A
+ * hyphen without them is a range (`Day 1-2`) or part of a word, and stays.
+ */
+const LABEL_DASH = /^(?:\s*[—–―]\s*|\s+-\s+)/u;
+
+/** One line with the markdown taken off, the bullet too unless told to keep it. */
+function plainLine(line: string, keepBullet: boolean): string {
+  let text = line.replace(HEADING_OR_QUOTE, "");
+  if (!keepBullet) text = text.replace(BULLET, "");
+  return stripEmphasis(text)
+    .replace(BOLD_BEFORE_A_PARTICLE, "$1")
+    .replace(/`+/g, "")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+/** A day heading with the dash after its label turned into a colon. */
+function colonAfterLabel(heading: string): string {
+  const cut = firstSeparator(heading);
+  if (cut <= 0) return heading;
+  // A spaced hyphen is found at the hyphen, so its leading space is label.
+  const labelEnd = heading.slice(0, cut).trimEnd().length;
+  const dash = LABEL_DASH.exec(heading.slice(labelEnd));
+  if (!dash) return heading;
+  return `${heading.slice(0, labelEnd)}: ${heading.slice(labelEnd + dash[0].length)}`.trimEnd();
+}
+
+/**
+ * A generated study plan as plain text, which is what the screen draws it as.
+ *
+ * The prompt asks for plain text, no markdown and no dashes, and a prompt is a
+ * request. When it is not honoured the pack screen has no renderer to hide
+ * that: it prints `## Day 1 — Monday`, `# Study plan for Biology` and `---` as
+ * typed, on a plan the student re-reads every day until the exam. So the route
+ * runs the reply through here before it answers.
+ *
+ * Per line: a heading or quote marker, a bullet, emphasis markers and
+ * backticks come off, and a line that is only a rule is dropped. On a day
+ * heading, the dash after the label becomes a colon, so `Day 1 — Monday` reads
+ * `Day 1: Monday` whichever way the model wrote it. Nothing is reworded and no
+ * line is merged with another.
+ *
+ * Which lines are days does not change. A line that opened a day before still
+ * does after (or it is passed through as it came), and a line that did not is
+ * not made into one: `- Step 2: recall` keeps its hyphen, because without it
+ * the screen would draw a day pill round a task.
+ */
+export function plainPlan(text: string): string {
+  const out: string[] = [];
+  for (const raw of text.split("\n")) {
+    if (RULE_LINE.test(raw)) continue;
+    const wasDay = isPlanDayHeading(raw);
+    let line = plainLine(raw, false);
+    if (wasDay) {
+      line = colonAfterLabel(line);
+      if (!isPlanDayHeading(line)) line = raw.trim();
+    } else if (isPlanDayHeading(line)) {
+      line = plainLine(raw, true);
+    }
+    out.push(line);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }

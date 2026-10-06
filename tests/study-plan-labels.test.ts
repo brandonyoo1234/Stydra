@@ -70,7 +70,7 @@ before(async () => {
         model: "claude-haiku-4-5-20251001",
         stop_reason: "end_turn",
         usage: { input_tokens: 100, output_tokens: 50 },
-        content: [{ type: "text", text: "Day 1 — Today: the forgotten cards." }],
+        content: [{ type: "text", text: "Day 1: Today\nGo through the forgotten cards." }],
       });
     }
     throw new Error(`test: blocked request to ${url}`);
@@ -163,5 +163,5 @@ test("nothing else about the request moved: title, exam day, total, the card lis
   assert.match(user, /^Total flashcards: 48$/m);
   assert.match(user, /^1\. What is osmosis\?$/m);
   assert.match(user, /^Write a 5-day study plan\./m);
-  assert.equal(payload.plan, "Day 1 — Today: the forgotten cards.");
+  assert.equal(payload.plan, "Day 1: Today\nGo through the forgotten cards.");
 });

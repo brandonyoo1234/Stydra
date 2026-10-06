@@ -15,6 +15,7 @@ import {
   AI_MODEL,
 } from "@/lib/ai-error";
 import { readProse } from "@/lib/model-json";
+import { plainPlan } from "@/lib/study-plan-text";
 import { coerceCards, coerceTitle } from "@/lib/pack-shape";
 import { dayKey } from "@/lib/dates";
 import { studyPlanDays } from "@/lib/spaced-repetition";
@@ -114,10 +115,11 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         model: AI_MODEL,
         max_tokens: outputTokens(1200, language),
-        system: `You are a study coach. Create a practical, specific day-by-day study plan.
-Be direct and actionable. No filler. Each day should have clear tasks.
-Format each day as: "Day N — [Date label]: [2-3 concrete tasks]"
-End with a short motivational note (1 sentence).${langNote ? `\n\n${langNote}` : ""}`,
+        system: `You are a study coach writing a day-by-day study plan for one student. Be practical and specific. No filler.
+Write plain text only. No markdown: no asterisks, no headings, no bullet points, no numbered lists. Do not use dashes as punctuation: use a comma, a colon or a full stop.
+Start each day on its own line as "Day N: [date label]": the word for day and its number first, then a colon, then a short date such as the weekday and the day of the month. Put nothing else on that line.
+On the lines under it, write one or two short sentences saying what to do that day, addressed to the student as "you": which cards, and for how long.
+Write nothing before Day 1. After the last day, stop: no closing encouragement, no summary and no sign-off.${langNote ? `\n\n${langNote}` : ""}`,
         messages: [
           {
             role: "user",
@@ -160,7 +162,13 @@ Be specific about which types of cards to focus on each day and how long to stud
     // A plan that ran out of room ends on day 4 of 7 and reads like a plan.
     // Kept — the days it did write are the days that matter most — with the
     // screen saying it stops early.
-    const { text: plan, truncated } = readProse(await response.json());
+    //
+    // The prompt asks for plain text and a colon after the day, and a prompt is
+    // a request: plainPlan takes off the markdown and the heading dash a reply
+    // came back with anyway, since the pack screen prints the plan as typed.
+    const prose = readProse(await response.json());
+    const plan = plainPlan(prose.text);
+    const truncated = prose.truncated;
     if (!plan) {
       await voidRateLimit(user.id, "study-plan");
       return aiEmptyResponse("study-plan");

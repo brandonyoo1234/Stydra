@@ -1,10 +1,12 @@
 /**
  * A study plan keeps its shape in the language it was written in.
  *
- * `/api/study-plan` asks the model for `Day N — [Date label]: [tasks]` and then
- * appends `languageInstruction`, which is an all-caps instruction to write
- * every sentence in the student's language. So the headings come back as "Día
- * 1", "1日目", "දින 1" — and the pack screen decided which lines were headings
+ * `/api/study-plan` asks the model to open each day as `Day N: [date label]`
+ * (until w45 it asked for `Day N — [Date label]: [tasks]`, and plans in that
+ * shape are still stored on students' devices) and then appends
+ * `languageInstruction`, which is an all-caps instruction to write every
+ * sentence in the student's language. So the headings come back as "Día 1",
+ * "1日目", "දින 1" — and the pack screen decided which lines were headings
  * with `/^day\s*\d/i`, the English word spelled out. Nine locales in ten got a
  * plan with no headings at all: a week of tasks as one undifferentiated block
  * of muted text, under a line that said "Day 2 of 5" in their own language.
@@ -187,9 +189,9 @@ const SAMPLES: Sample[] = [
 ];
 
 /**
- * The prompt asks for an em dash. Models give an em dash, an en dash, a plain
- * hyphen, a colon, and — in Chinese and Japanese output — the fullwidth colon,
- * which is the colon in those scripts.
+ * The prompt asks for a colon and used to ask for an em dash. Models give an
+ * em dash, an en dash, a plain hyphen, a colon, and — in Chinese and Japanese
+ * output — the fullwidth colon, which is the colon in those scripts.
  */
 const SEPARATORS = ["—", "–", "-", ":", "："];
 
