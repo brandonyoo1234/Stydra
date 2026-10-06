@@ -1180,6 +1180,9 @@ const ja: Dictionary = {
     crushedSub: "難しいカードを{rated}枚練習し、弱点から{retired}枚外しました。本当の進歩はここで起こります。",
     // w41 review-card-key: the summary's headline when no card left the list.
     drilled: "弱点を特訓",
+    // w47 weak-spots-cleared-tile: the second tile on the mistake journal’s
+    // finish card, under the count of cards that left the list.
+    clearedTile: "克服した",
   },
   review: {
     dashboardNav: "← ダッシュボード",

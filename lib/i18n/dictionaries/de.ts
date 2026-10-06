@@ -1214,6 +1214,9 @@ const de: Dictionary = {
     crushedSub: "Du hast {rated} schwere Karten geübt und {retired} aus deinen Schwachstellen entfernt. Genau da passiert echter Fortschritt.",
     // w41 review-card-key: the summary's headline when no card left the list.
     drilled: "Schwachstellen geübt",
+    // w47 weak-spots-cleared-tile: the second tile on the mistake journal’s
+    // finish card, under the count of cards that left the list.
+    clearedTile: "erledigt",
   },
   review: {
     dashboardNav: "← Dashboard",

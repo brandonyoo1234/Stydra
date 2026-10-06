@@ -1303,6 +1303,9 @@ const ko: Dictionary = {
     crushedSub: "어려운 카드 {rated}장을 훈련하고 그중 {retired}장을 약점 목록에서 졸업시켰습니다. 진짜 실력은 이렇게 늘어요.",
     // w41 review-card-key: the summary's headline when no card left the list.
     drilled: "약점 집중 연습",
+    // w47 weak-spots-cleared-tile: the second tile on the mistake journal’s
+    // finish card, under the count of cards that left the list.
+    clearedTile: "졸업함",
   },
   review: {
     dashboardNav: "← 대시보드",

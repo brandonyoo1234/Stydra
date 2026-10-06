@@ -85,6 +85,7 @@ export function ReviewSession({
   completionTitle: completionTitleFor = "Session complete",
   completionIcon = "check",
   completionSubtitle,
+  secondTile,
   empty,
   banner,
   queueIncomplete = false,
@@ -126,6 +127,17 @@ export function ReviewSession({
    * eight cards Medium that they had retired none of them.
    */
   completionSubtitle?: (session: SessionState) => string;
+  /**
+   * The second number on the finish card, for a screen whose headline counts
+   * something other than Easy presses.
+   *
+   * Absent means what it always was: `session.easy` over "mastered", which is
+   * /review’s own claim. /weak-spots celebrates the cards that left its list,
+   * and two of them rated "Got it" read "Weak spots crushed, retired 2" over a
+   * tile saying "0 mastered": the biggest number on the card took the reward
+   * back. Only the two strings change; the box and its classes stay put.
+   */
+  secondTile?: (session: SessionState) => { value: number; label: string };
   empty: ReactNode;
   /**
    * Something to say about the queue, drawn above the card and only while
@@ -684,6 +696,8 @@ export function ReviewSession({
   const completionTitle = pausedEarly
     ? t("pack.sessionPaused")
     : typeof completionTitleFor === "function" ? completionTitleFor(session) : completionTitleFor;
+  // The second finish tile: the page's own count when it passes one.
+  const tile = secondTile?.(session);
   // Which streak sentence, decided out here for the same reason. The count is
   // a number only when today was recorded and the read came back with one.
   const streakLine = finishStreak({ known: dayKnown, recorded: dayRecorded }, streak);
@@ -800,8 +814,8 @@ export function ReviewSession({
               <p className="label mt-0.5">{t("review.reviewed")}</p>
             </div>
             <div className="py-3" style={{ borderLeft: LINE }}>
-              <p className="font-display tnum text-2xl font-bold" style={{ color: S.text }}>{session.easy}</p>
-              <p className="label mt-0.5">{t("review.mastered")}</p>
+              <p className="font-display tnum text-2xl font-bold" style={{ color: S.text }}>{tile ? tile.value : session.easy}</p>
+              <p className="label mt-0.5">{tile ? tile.label : t("review.mastered")}</p>
             </div>
           </div>
           {/* The one ask this app makes for notification permission, and the

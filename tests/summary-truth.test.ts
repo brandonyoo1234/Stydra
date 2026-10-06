@@ -104,8 +104,9 @@ test("the daily review says how many cards were locked in, and 'Got it' is one",
 
   assert.match(REVIEW, /: t\("review\.completeSub", \{ rated: session\.rated, easy: retired\(session\) \}\)\}/,
     "the summary's sentence counts Easy alone as locked in");
-  // The tile under it is the mastered count, and that is still Easy.
-  assert.match(flat(REVIEW), /\{session\.easy\}<\/p> <p className="label mt-0\.5">\{t\("review\.mastered"\)\}<\/p>/);
+  // The tile under it is the mastered count, and that is still Easy, unless
+  // the page hands over a tile of its own (/weak-spots; tests/weak-spots-tile).
+  assert.match(flat(REVIEW), /\{tile \? tile\.value : session\.easy\}<\/p> <p className="label mt-0\.5">\{tile \? tile\.label : t\("review\.mastered"\)\}<\/p>/);
 });
 
 test("no page hands the daily review the Easy count for that sentence", () => {

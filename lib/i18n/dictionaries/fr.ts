@@ -1215,6 +1215,9 @@ const fr: Dictionary = {
     crushedSub: "Vous avez travaillé {rated} cartes difficiles et retiré {retired} de vos points faibles. C’est là que le vrai progrès se produit.",
     // w41 review-card-key: the summary's headline when no card left the list.
     drilled: "Points faibles travaillés",
+    // w47 weak-spots-cleared-tile: the second tile on the mistake journal’s
+    // finish card, under the count of cards that left the list.
+    clearedTile: "résolues",
   },
   review: {
     dashboardNav: "← Tableau de bord",

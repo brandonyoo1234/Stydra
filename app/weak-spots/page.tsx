@@ -275,6 +275,10 @@ export default function WeakSpotsPage() {
           completionIcon="barbell"
           completionTitle={(s) => weakSpotsTitle(s, t)}
           completionSubtitle={(s) => t("weakSpots.crushedSub", { rated: s.rated, retired: retired(s) })}
+          // The same count the sentence above carries, on the tile under it:
+          // the default tile is Easy presses over "mastered", and it printed
+          // "0 mastered" beneath "retired 2" for two cards rated Got it.
+          secondTile={(s) => ({ value: retired(s), label: t("weakSpots.clearedTile") })}
           empty={loadFailed ? <LoadFailed onRetry={retry} /> : emptyState}
           banner={sessionBanner}
           queueIncomplete={loadFailed}

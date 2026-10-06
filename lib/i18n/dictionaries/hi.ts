@@ -1208,6 +1208,9 @@ const hi: Dictionary = {
     crushedSub: "आपने {rated} कठिन कार्ड का अभ्यास किया और अपने कमज़ोर बिंदुओं से {retired} हटाए। असली प्रगति यहीं होती है।",
     // w41 review-card-key: the summary's headline when no card left the list.
     drilled: "कमज़ोर बिंदुओं का अभ्यास किया",
+    // w47 weak-spots-cleared-tile: the second tile on the mistake journal’s
+    // finish card, under the count of cards that left the list.
+    clearedTile: "दूर किए",
   },
   review: {
     dashboardNav: "← डैशबोर्ड",

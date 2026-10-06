@@ -1220,6 +1220,9 @@ const si: Dictionary = {
     crushedSub: "ඔබ අමාරු කාඩ්පත් {rated}ක් අභ්‍යාස කර ඔබේ දුර්වල තැන් වලින් {retired}ක් ඉවත් කළා. සැබෑ ප්‍රගතිය සිදුවන්නේ එතැනයි.",
     // w41 review-card-key: the summary's headline when no card left the list.
     drilled: "දුර්වල තැන් පුහුණු කළා",
+    // w47 weak-spots-cleared-tile: the second tile on the mistake journal’s
+    // finish card, under the count of cards that left the list.
+    clearedTile: "ඉවත් කළා",
   },
   review: {
     dashboardNav: "← උපකරණ පුවරුව",
