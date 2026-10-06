@@ -51,6 +51,13 @@ const PROSE = [
   "| unfinished row | still stre",
 ];
 
+/**
+ * Mathematics written with room around its bars. Each has the whole shape of
+ * a table row (a pipe at each end, a space inside each, two cells or more),
+ * so only the missing separator says it is not one.
+ */
+const SPACED_BARS = ["| a + b | \u2264 | a | + | b |", "| x - 3 | = | 3 - x |", "| 2x | = | 6 |", "> | x | = | -x |"];
+
 test("the cell joiner is a middle dot with a space each side", () => {
   assert.equal(CELL_JOIN, DOT);
 });
@@ -122,7 +129,22 @@ test("tableLines: a sentence above a headerless table stays a sentence", () => {
 
 test("tableLines: a null line (code, a fence) ends a table and is never a row", () => {
   const read = tableLines(["| a | b |", null, "|---|---|", null, "x | y"]);
-  assert.deepEqual(read, [{ kind: "row", header: false, cells: ["a", "b"] }, null, { kind: "separator" }, null, null]);
+  assert.deepEqual(read, [null, null, { kind: "separator" }, null, null]);
+});
+
+test("tableLines: a line shaped like a row is a row only against a separator", () => {
+  assert.deepEqual(tableLines(SPACED_BARS), SPACED_BARS.map(() => null));
+  assert.deepEqual(tableLines(["| a | b |"]), [null]);
+  assert.deepEqual(tableLines(["| a | b |", "| 1 | 2 |", "| 3 | 4 |"]), [null, null, null]);
+  // A blank line between them: the separator below is not this line's.
+  assert.deepEqual(tableLines(["| x | = | 3 |", "", "| a | b |", "|---|---|"])[0], null);
+});
+
+test("tableLines: the sentence straight under a table is not its last row", () => {
+  const read = tableLines(["| a | b |", "|---|---|", "| 1 | 2 |", "Note: |x| \u2265 0 always", "| 3 | 4 |"]);
+  assert.deepEqual(read.slice(3), [null, null]);
+  // A ragged row keeps its place when it is framed, as it would in a grid.
+  assert.deepEqual(tableLines(["a | b", "---|---", "| 1 | 2 | 3 |"])[2], { kind: "row", header: false, cells: ["1", "2", "3"] });
 });
 
 test("tableLines: a blank line ends the body", () => {
@@ -211,6 +233,16 @@ test("a sentence with a pipe in it is drawn exactly as the same sentence without
     const blocks = articleBlocks(control).map((b) => (b.kind === "list" ? b : { ...b, text: swap(b.text) }));
     assert.deepEqual(articleBlocks(piped), blocks, piped);
   }
+  // Spaced bars are drawn as main drew them: every bar where it was, no dot.
+  for (const piped of SPACED_BARS) {
+    // (The quoted one keeps its `>` too: lib/markdown-inline.ts leaves a quote mark in front of a pipe.)
+    const kept = piped;
+    assert.deepEqual(replyLines(piped), [{ kind: "text", text: kept }], piped);
+    assert.deepEqual(articleBlocks(piped), [{ kind: "paragraph", text: kept }], piped);
+    assert.deepEqual(replyLines(`So:\n${piped}\nwhich holds.`).map((l) => ("text" in l ? l.text : l.kind)), ["So:", kept, "which holds."]);
+  }
+  assert.deepEqual(articleBlocks(SPACED_BARS.slice(0, 3).join("\n")), [{ kind: "paragraph", text: SPACED_BARS.slice(0, 3).join("\n") }]);
+  assert.deepEqual(replyLines("| a | b |\n|---|---|\n| 1 | 2 |\nNote: |x| \u2265 0 always").at(-1), { kind: "text", text: "Note: |x| \u2265 0 always" });
   // And stacked, where a careless reader would see a run of rows.
   const stacked = PROSE.filter((l) => !/^[-\s]*$/.test(l));
   assert.deepEqual(replyLines(stacked.join("\n")).map((l) => ("text" in l ? l.text : l.kind)), stacked);

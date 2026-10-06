@@ -19,15 +19,22 @@
  * The reading is strict, because a pipe is also mathematics. `|x| is the
  * absolute value`, `|x| + |y|`, `P(A|B) = 0.5`, `a | b` and `x || y` are
  * sentences, and a reader that took them for rows would take their bars away.
- * A line is a row when one of two things holds:
+ * So is `| a + b | ≤ | a | + | b |`, the triangle inequality written with
+ * room around its bars: a pipe at each end, a space inside each, five cells,
+ * and every one of them mathematics. No reading of one line can tell that from
+ * a row, so no line is a row on its own. A table is a separator line, and a
+ * line is a row only by where it sits against one:
  *
- *   - It is written the way a table row is: a pipe at each end, a space
- *     inside each of them, and two cells or more. `|x| + |y|` has its bars
- *     against its letters and is left alone.
- *   - It sits against a separator line: the line directly above one whose
- *     cells it matches in number (the header), or a line holding a pipe in
- *     the unbroken run below one (the body). `Root | Value` over `---|---` is
- *     a table whoever left the outer pipes off.
+ *   - the header: the line directly above, when it has as many cells as the
+ *     separator has columns;
+ *   - the body: the unbroken run of lines below that hold a pipe. A line that
+ *     does not open with a pipe must also have as many cells as the table has
+ *     columns, or it is the sentence after the table (`Note: |x| ≥ 0 always`)
+ *     and ends it.
+ *
+ * `Root | Value` over `---|---` is a table whoever left the outer pipes off,
+ * and rows of pipes with no separator anywhere stay the lines they were, which
+ * is what every screen drew before this file existed.
  *
  * Nothing in this file is spelled in a language, and every function is one
  * pass over its input.
@@ -78,6 +85,9 @@ function cellsOf(line: string): string[] | null {
   return cells;
 }
 
+/** The pipe that opens a framed line, after any quote mark. */
+const OPENS_WITH_PIPE = /^\s*(?:>[ \t]+)*\|/;
+
 /**
  * How many columns a separator line rules, or 0 when the line is not one.
  * `|---|:--:|--:|`, with or without the outer pipes. A pipe is required: a
@@ -89,14 +99,19 @@ function separatorColumns(line: string): number {
   const cells = cellsOf(line);
   if (!cells) return 0;
   for (const cell of cells) if (!RULE_CELL.test(cell)) return 0;
-  return cells.length >= 2 || /^\s*(?:>[ \t]+)*\|/.test(line) ? cells.length : 0;
+  return cells.length >= 2 || OPENS_WITH_PIPE.test(line) ? cells.length : 0;
 }
 
 /** A row somebody could read: at least one cell says something. */
 const saysSomething = (cells: string[]) => cells.some((c) => c !== "");
 
 /**
- * One line, read on its own.
+ * One line, read on its own: its shape, and nothing about whether it is in a
+ * table. A separator line is one wherever it stands. A line shaped like a row
+ * (`| a | b |`: the frame, a space inside each end of it, two cells or more)
+ * is a row only under or over a separator, and `tableLines` is what knows
+ * that; a screen never asks this function alone, because spaced absolute-value
+ * bars have exactly this shape.
  *
  * @returns `null` for a line that is not a table row, `[]` for a separator
  *   line, and otherwise the row's cells, trimmed, an empty cell kept as `""`
@@ -129,12 +144,10 @@ export type TableLine =
  *   inside a code fence, or the fence itself.
  */
 export function tableLines(lines: readonly (string | null)[]): TableLine[] {
-  const out: TableLine[] = lines.map((line) => {
-    if (line === null) return null;
-    const cells = tableRow(line);
-    if (!cells) return null;
-    return cells.length === 0 ? { kind: "separator" } : { kind: "row", header: false, cells };
-  });
+  // Only a separator is known from the line alone. A line shaped like a row
+  // with no separator beside it is `| a + b | ≤ | a | + | b |` as readily as
+  // it is a table, and it keeps its bars.
+  const out: TableLine[] = lines.map((line) => (line !== null && separatorColumns(line) > 0 ? { kind: "separator" } : null));
 
   for (let i = 0; i < lines.length; i++) {
     if (out[i]?.kind !== "separator") continue;
@@ -149,7 +162,9 @@ export function tableLines(lines: readonly (string | null)[]): TableLine[] {
       if (cells && cells.length === columns && saysSomething(cells)) out[i - 1] = { kind: "row", header: true, cells };
     }
 
-    // The body: every line below that holds a pipe, until one does not.
+    // The body: every line below that holds a pipe, until one does not. A
+    // line with no pipe in front is a row when it fills the table's columns
+    // and otherwise the sentence that follows the table.
     let j = i + 1;
     for (; j < lines.length; j++) {
       const below = lines[j];
@@ -157,6 +172,7 @@ export function tableLines(lines: readonly (string | null)[]): TableLine[] {
       if (out[j]?.kind === "separator") continue;
       const cells = cellsOf(below);
       if (!cells) break;
+      if (!OPENS_WITH_PIPE.test(below) && cells.length !== columns) break;
       // A line of bare pipes inside a table is an empty row: nothing to draw.
       out[j] = saysSomething(cells) ? { kind: "row", header: false, cells } : { kind: "separator" };
     }
