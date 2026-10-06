@@ -28,7 +28,7 @@ import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
 import { quizSource } from "@/lib/quiz-source";
 import { missedCards, missedStudyHref } from "@/lib/quiz-missed";
 import { beginExplain, endExplain, explainSignal, explainTurns, replyApplies } from "@/lib/explain-turn";
-import { heldKey, nextPressTaken, pressClock } from "@/lib/next-press";
+import { heldKey, nextPressTaken, pressStamp } from "@/lib/next-press";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
 import { Icon } from "@/components/Icon";
@@ -44,6 +44,11 @@ type Pack = {
   /** The pack's public address, when its owner has shared it; null for a private pack. Read, never written here. */
   share_id: string | null;
 };
+
+/** A streak with three figures in it, for sizing the room the results screen
+ *  holds for the streak pill. The same number components/ReviewSession.tsx
+ *  sizes its own streak line with. */
+const STREAK_ROOM = 888;
 
 /** Keyed on the pack id for the reason app/pack/[id]/page.tsx is: `questions`,
  *  `answers`, `current` and `finished` all survive a param change, so the same
@@ -79,6 +84,9 @@ function QuizScreen({ id }: { id: string }) {
   // failed and 0 is a student with no streak; the badge says "your N-day streak
   // is safe", which is a claim neither state can support.
   const [streak, setStreak] = useState<number | null>(0);
+  // Whether that read is on its way. The results screen holds the pill's room
+  // open while it is, so the list under the pill is drawn where it will stay.
+  const [streakDue, setStreakDue] = useState(false);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explanationTruncated, setExplanationTruncated] = useState(false);
   const [loadingExplanation, setLoadingExplanation] = useState(false);
@@ -93,6 +101,12 @@ function QuizScreen({ id }: { id: string }) {
   // lowest option on a short phone, and the second tap of a double tap on that
   // option used to be a press on Next.
   const nextShownAt = useRef<number | null>(null);
+  // When the press being handled was made, by the browser's own account: the
+  // question notes each click on its way down (`notePress`) and the two
+  // handlers above take the note. Their own clocks said when the page got
+  // round to the press, and a page held up after the answer got round to a
+  // double tap's second half long after the 400 ms were over.
+  const press = useRef(pressStamp());
   const [genError, setGenError] = useState<string | null>(null);
   // Separate from "no such pack", because the two deserve different sentences
   // and only one of them is worth a Retry button.
@@ -385,7 +399,7 @@ function QuizScreen({ id }: { id: string }) {
 
   async function runHandleAnswer(optionIndex: number) {
     if (selected !== null) return;
-    nextShownAt.current = pressClock();
+    nextShownAt.current = press.current.take();
     setSelected(optionIndex);
     setAnsweredHere(true);
     const newAnswers = [...answers];
@@ -502,7 +516,7 @@ function QuizScreen({ id }: { id: string }) {
   function handleNext() {
     // A press that lands on Next before a student could have meant it is the
     // second tap of the press that answered. See lib/next-press.ts.
-    if (!nextPressTaken(nextShownAt.current, pressClock())) return;
+    if (!nextPressTaken(nextShownAt.current, press.current.take())) return;
     nextShownAt.current = null;
     // The next question has not been answered here, and the results screen has
     // `scoreRef` for the focus this press destroys.
@@ -517,7 +531,15 @@ function QuizScreen({ id }: { id: string }) {
     // reload of this screen shows these results again instead of a Start button
     // that buys another quiz. See lib/quiz-run-store.ts.
     setFinished(true);
-    if (userId) showStreak(userId);
+    if (userId) {
+      setStreakDue(true);
+      void showStreak(userId).finally(() => setStreakDue(false));
+    }
+  }
+
+  /** Every click on the question passes here first, and leaves the time it was made. */
+  function notePress(event: React.MouseEvent) {
+    press.current.note(event);
   }
 
   /** A held Enter is the press that answered, still down; it is not a press on Next. */
@@ -559,6 +581,10 @@ function QuizScreen({ id }: { id: string }) {
     setStreak(await getStreak(supabase, uid));
   }
 
+  // The results screen keeps room for the streak pill while the read is out
+  // and for as long as the pill is drawn. Never for a signed-out student, and
+  // never on a finished run picked back up: neither one asks.
+  const streakBox = (userId !== null && streakDue) || (streak !== null && streak > 0);
   const result = quizResult(answers, questions);
   // The question on screen counts once it is answered, not once it is reached
   // — see `quizProgress`.
@@ -747,7 +773,7 @@ function QuizScreen({ id }: { id: string }) {
 
         {/* Quiz */}
         {asking && (
-          <div>
+          <div onClickCapture={notePress}>
             {/* Progress */}
             <div className="mb-8">
               <div className="flex items-baseline justify-between mb-2 gap-3">
@@ -893,12 +919,21 @@ function QuizScreen({ id }: { id: string }) {
 
                 Live, but a press in its first moments is not taken: on a short
                 phone this row lands over the lowest option, under the thumb
-                that just pressed it. `handleNext` asks lib/next-press.ts. */}
+                that just pressed it. `handleNext` asks lib/next-press.ts.
+
+                The whole row is the button, on a phone. The row's padding was
+                12 px of nothing-to-press directly above the tab bar, and a
+                thumb that came down a little low on Next had its tap handed to
+                the nearest thing that could be pressed: a tab, and a different
+                page. The button's `after` box now covers that padding (12 px,
+                and 16 at the sides, plus the button's own 1 px border, since
+                the box is measured from inside it), so the same tap is a press
+                on Next. Nothing is drawn and nothing moves. */}
             {selected !== null && (
               <div className="max-md:sticky max-md:bottom-[calc(4rem+1px+var(--safe-bottom))] max-md:z-10 max-md:-mx-4 max-md:px-4 max-md:py-3"
                 style={{ background: S.bg }}>
                 <button ref={nextRef} onClick={handleNext}
-                  className="btn-glow px-5 py-2.5 w-full text-sm" onKeyDown={holdNext}>
+                  className="btn-glow relative px-5 py-2.5 w-full text-sm max-md:after:absolute max-md:after:-inset-x-[17px] max-md:after:-inset-y-[13px] max-md:after:content-['']" onKeyDown={holdNext}>
                   {current < questions.length - 1 ? t("quiz.nextQuestion") : t("quiz.seeResults")}
                 </button>
               </div>
@@ -965,8 +1000,22 @@ function QuizScreen({ id }: { id: string }) {
                 that row failed, the run this pill names is the one that breaks
                 tomorrow. Same number, different sentence, and the amber says
                 there is something to do about it. */}
+            {/* The pill's room, held from the first frame of this screen for a
+                student whose streak is being read. The pill used to be drawn a
+                second or two after everything else, and the Review list and
+                the row of actions under it dropped 62 px when it landed, on a
+                screen the student had already started reading. A copy of the
+                pill nobody can see or hear, wide enough for a three-figure
+                streak, stands in the same grid cell and the real one is drawn
+                over it, which is how the daily review holds its streak line.
+
+                Signed out there is no read and no room. A read that comes back
+                with no streak, or does not come back, gives the room up again:
+                that is the rare case, and holding a gap open over nothing is
+                worse than closing it once. */}
+            <div data-streak-box className={streakBox ? "mt-6 grid justify-items-center" : undefined}>
             {streak !== null && streak > 0 && (
-              <div className="mt-6 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm"
+              <div className="col-start-1 row-start-1 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm"
                 style={dayRecorded
                   ? { background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }
                   : { background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
@@ -977,6 +1026,13 @@ function QuizScreen({ id }: { id: string }) {
                 </span>
               </div>
             )}
+            {streakBox && (
+              <div aria-hidden data-streak-room
+                className="invisible col-start-1 row-start-1 inline-flex items-center gap-2 rounded-lg border border-transparent px-4 py-2 text-sm">
+                <span>{t("quiz.streakSafe", { count: STREAK_ROOM })}</span>
+              </div>
+            )}
+            </div>
 
             {/* And the same warning again, standing on its own, for the two
                 readings the pill above is never drawn for. A streak of null is

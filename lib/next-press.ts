@@ -72,3 +72,51 @@ export function heldKey(event: { repeat: boolean; key: string }): boolean {
 export function pressClock(): number {
   return performance.now();
 }
+
+/**
+ * When a press was made: the time the browser put on the event, which is when
+ * the finger came down and not when the page got round to hearing about it.
+ *
+ * Both ends of the rule used to read `pressClock()` inside their handlers. A
+ * main thread held up after the answer (a slow phone drawing the marked
+ * options, a late script) then ran the second tap's handler half a second
+ * after the first one's, the rule saw a long wait between two taps that were
+ * 150 ms apart, and the question was skipped again.
+ *
+ * `timeStamp` counts from the same origin as `performance.now()`. It is 0 on
+ * an event something built by hand, and in an old engine it is the wall
+ * clock, which reads as a time later than now; either way the handler's own
+ * reading is the best there is, and it is the one this rule had before.
+ */
+export function pressTime(event: { timeStamp?: number } | null | undefined, now: number = pressClock()): number {
+  const at = event?.timeStamp;
+  if (typeof at !== "number" || !(at > 0) || at > now) return now;
+  return at;
+}
+
+/**
+ * The time of the press being handled, carried from where the event is seen
+ * to the handler that asks about it.
+ *
+ * The quiz notes every click on its question as it comes down through the
+ * tree (the capture phase, before any button's own handler), and the answer
+ * and Next handlers take the note. Taking it empties it: a handler reached
+ * some way no click was noted for reads the clock, never the time of a press
+ * that is over.
+ */
+export function pressStamp(clock: () => number = pressClock): {
+  note: (event: { timeStamp?: number } | null | undefined) => void;
+  take: () => number;
+} {
+  let at: number | null = null;
+  return {
+    note(event) {
+      at = pressTime(event, clock());
+    },
+    take() {
+      const taken = at ?? clock();
+      at = null;
+      return taken;
+    },
+  };
+}
