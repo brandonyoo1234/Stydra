@@ -16,7 +16,8 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { useLatestRun } from "@/lib/latest-run";
 import { imageFormats, readImagePayload } from "@/lib/image-mime";
 import { base64Bytes, formatMb, overImageBudget } from "@/lib/upload-limits";
-import { headingOf, isRuleLine, lineAsProse, proseLine } from "@/lib/markdown-inline";
+import { lineAsProse } from "@/lib/markdown-inline";
+import { replyLines } from "@/lib/reply-lines";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
@@ -110,47 +111,46 @@ async function prepareImage(file: File): Promise<{ base64: string; mimeType: str
  * lib/markdown-inline.ts: an asterisk is a marker only when it marks something,
  * and every other one is the student's arithmetic.
  *
- * `clean` is `proseLine` from the same file: that unwrap, and then the marks a
- * model leaves that are never arithmetic. Backticks around `x = 2`, a `> ` in
- * front of a note, and the bold in `**정답**은`, which has a particle against
- * its closing marker in every Korean and Japanese reply.
+ * Every line's words come through `proseLine` from the same file: that unwrap,
+ * and then the marks a model leaves that are never arithmetic. Backticks around
+ * `x = 2`, a `> ` in front of a note, and the bold in `**정답**은`, which has a
+ * particle against its closing marker in every Korean and Japanese reply.
+ *
+ * What each line is (a heading, a bullet, a line of a fenced code block) is
+ * decided by `replyLines` in lib/reply-lines.ts, which the tutor shares.
  */
+/** The device's own monospace: code in a reply is not worth a font download. */
+const CODE_FACE = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+
 function renderText(content: string) {
-  const clean = proseLine;
   return (
     <div className="space-y-1.5">
-      {content.split("\n").map((line, j) => {
-        // A rule between two steps says nothing, and before this it was a line
-        // of hyphens in the working. Asked first: `* * *` opens like a bullet.
-        if (isRuleLine(line))
-          return <div key={j} className="h-1" />;
-        // `### Step 1` and `#### Check` were printed with their hashes: this
-        // knew one and two. Anything deeper draws like the second.
-        const heading = headingOf(line);
-        if (heading)
-          return heading.level === 1
-            ? <p key={j} className="font-bold text-sm mt-2" style={{ color: S.primary }}>{clean(heading.text)}</p>
-            : <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.accent }}>{clean(heading.text)}</p>;
-        if (line.match(/^\d+\./))
-          return <p key={j} className="text-base pl-2 mt-1 leading-relaxed" style={{ color: S.prose }}>{clean(line)}</p>;
-        if (line.startsWith("- ") || line.startsWith("* "))
-          return <p key={j} className="text-base pl-2 leading-relaxed" style={{ color: S.prose }}>• {clean(line.replace(/^[-*] /, ""))}</p>;
-        // What the line says, before its shape is asked: a line that was only a
-        // code fence or only a quote mark says nothing once it is read.
-        if (clean(line).trim() === "")
-          return <div key={j} className="h-1" />;
-        // The shape of the line decides how it is drawn; what it *says* comes
-        // from `clean` like every other line here. This branch used to print
-        // the group between the outer markers verbatim, and that group is not
-        // the line unwrapped: the match is greedy, so `**Recall** the **rule**`
-        // hands back `Recall** the **rule` — one bold run made out of two, with
-        // the inner markers left on screen. Anything the line still holds after
-        // an unwrap is the student's arithmetic, which is exactly what `clean`
-        // is for.
-        const fullBold = line.match(/^\*\*(.*)\*\*$/);
-        if (fullBold)
-          return <p key={j} className="font-semibold text-sm mt-1" style={{ color: S.primary }}>{clean(line)}</p>;
-        return <p key={j} className="max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{clean(line)}</p>;
+      {replyLines(content).map((line, j) => {
+        switch (line.kind) {
+          // A rule between two steps, a code fence, a lone quote mark: none of
+          // them says anything, and each was once a line of marks in the working.
+          case "space":
+            return <div key={j} className="h-1" />;
+          // What a fenced block held, as written: the indentation is the
+          // program's, `# comment` is a comment and not a heading, and a long
+          // line breaks inside the screen instead of widening it.
+          case "code":
+            return <p key={j} dir="ltr" className="max-w-full text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]" style={{ color: S.prose, fontFamily: CODE_FACE }}>{line.text}</p>;
+          // `### Step 1` and `#### Check` were printed with their hashes: this
+          // knew one and two. Anything deeper draws like the second.
+          case "heading":
+            return line.level === 1
+              ? <p key={j} className="font-bold text-sm mt-2" style={{ color: S.primary }}>{line.text}</p>
+              : <p key={j} className="font-semibold text-sm mt-2" style={{ color: S.accent }}>{line.text}</p>;
+          case "numbered":
+            return <p key={j} className="text-base pl-2 mt-1 leading-relaxed" style={{ color: S.prose }}>{line.text}</p>;
+          case "bullet":
+            return <p key={j} className="text-base pl-2 leading-relaxed" style={{ color: S.prose }}>• {line.text}</p>;
+          case "strong":
+            return <p key={j} className="font-semibold text-sm mt-1" style={{ color: S.primary }}>{line.text}</p>;
+          default:
+            return <p key={j} className="max-w-[var(--measure)] text-base leading-relaxed" style={{ color: S.prose }}>{line.text}</p>;
+        }
       })}
     </div>
   );

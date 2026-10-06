@@ -36,12 +36,19 @@
  * span a line break and must NOT be joined — and the discrimination guards
  * below assert it still does, so a later edit to the generator cannot quietly
  * turn the rule into a tautology.
+ *
+ * Since w46 the solution's line shapes are decided by `replyLines`
+ * (lib/reply-lines.ts), which the tutor shares, so that a fenced code block is
+ * known for what it is. The renderer is pinned to drawing what that function
+ * returns and nothing else, and the solution channel here is that function,
+ * imported and run.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { parseSolveHint } from "../lib/solve-hint";
 import { headingOf, isRuleLine, lineAsProse, proseLine, stripEmphasis } from "../lib/markdown-inline";
+import { replyLines } from "../lib/reply-lines";
 import { block, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -72,9 +79,16 @@ const SOLUTION_CALL = /\{\s*([A-Za-z_$][\w$]*)\(\s*solution\b/.exec(SOLVE);
 if (!SOLUTION_CALL) throw new Error("the worked solution is no longer drawn by a call");
 const RENDERER = declared(SOLUTION_CALL[1]);
 
-/** The cleaner that renderer binds — `const clean = …;`, whatever it is called. */
-const CLEANER = /const\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$.]*)\s*;/.exec(RENDERER.body);
-if (!CLEANER) throw new Error("the solution renderer no longer binds a cleaner");
+/**
+ * What that renderer draws: the lines `replyLines` makes of its own argument,
+ * under whatever name it gives one of them.
+ */
+const DRAWN = new RegExp(String.raw`\breplyLines\(\s*${RENDERER.param}\s*\)\s*\.map\(\s*\(\s*([A-Za-z_$][\w$]*)`).exec(RENDERER.body);
+if (!DRAWN) throw new Error("the solution renderer no longer draws what replyLines returns");
+const ONE_LINE = DRAWN[1];
+
+/** The classifier both screens share, as written. */
+const CLASSIFIER = withoutComments(src("lib/reply-lines.ts"));
 
 const lifted = declared(UNWRAP);
 
@@ -85,7 +99,9 @@ test("both channels were lifted as code, not as text", () => {
   assert.doesNotMatch(lifted.body, /:\s*[A-Za-z]/, "a type annotation the lift can't compile");
   assert.doesNotMatch(lifted.body, /\bas\s+[A-Za-z]/, "a cast the lift can't compile");
   assert.match(lifted.body, /\.split\("\\n"\)/, `${UNWRAP} stopped working a line at a time`);
-  assert.match(RENDERER.body, /\.split\("\\n"\)\s*\.map\(/, "the solution stopped being drawn a line at a time");
+  assert.match(CLASSIFIER, /\.split\("\\n"\)/, "the solution stopped being read a line at a time");
+  // The renderer decides nothing about a line itself: no shape test, no rewrite.
+  assert.doesNotMatch(RENDERER.body, /\.(?:startsWith|match|replace|split|test|exec)\(/, "the solution renderer reads a line's shape itself again");
 });
 
 /**
@@ -105,19 +121,23 @@ const unwrapFn = new Function(lifted.param, ...INLINE_NAMES, lifted.body) as (
 /** What the hint panel puts on screen for a model's field. */
 const hintChannel = (text: string) => unwrapFn(text, ...INLINE_FNS);
 
-const cleanFn = new Function("line", ...INLINE_NAMES, `return (${CLEANER[2]})(line);`) as (
-  line: string,
-  ...fns: typeof INLINE_FNS
-) => string;
-/** What the solution panel puts on screen for one line of the working. */
-const solutionChannel = (line: string) => cleanFn(line, ...INLINE_FNS);
+/**
+ * What the solution panel puts on screen for one line of the working: the
+ * words of the one line `replyLines` makes of it, and nothing for a gap.
+ */
+const solutionChannel = (line: string) => {
+  const drawn = replyLines(line);
+  assert.equal(drawn.length, 1, `one line of working was drawn as ${drawn.length}: ${JSON.stringify(line)}`);
+  const only = drawn[0];
+  return only.kind === "space" ? "" : only.text;
+};
 
 /**
  * The renderer's own test for a fully bold line, found by asking every regex
  * literal in it which one recognises that shape rather than by restating it.
  */
 const FULL_BOLD = (() => {
-  for (const m of RENDERER.body.matchAll(/\/((?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\\\n])+)\/([gimsuy]*)/g)) {
+  for (const m of CLASSIFIER.matchAll(/\/((?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\\\n])+)\/([gimsuy]*)/g)) {
     let re: RegExp;
     try {
       re = new RegExp(m[1], m[2]);
@@ -355,10 +375,10 @@ test("no line of the worked solution has its text decided by its shape", () => {
   const holes = [...RENDERER.body.matchAll(/\{([^{}]*)\}\s*<\/p>/g)].map((m) => m[1].trim());
   assert.ok(holes.length >= 5, `only ${holes.length} line shapes are drawn by the solution renderer`);
   for (const hole of holes) {
-    assert.match(
+    assert.equal(
       hole,
-      new RegExp(`^${CLEANER[1]}\\(`),
-      `a line of the worked solution is drawn without the cleaner: {${hole}}`,
+      `${ONE_LINE}.text`,
+      `a line of the worked solution is drawn as something other than what replyLines read: {${hole}}`,
     );
     // And it is handed the line, not what recognising the line captured. A
     // shape test's capture group is an artefact of the test — greedy here,
@@ -372,6 +392,17 @@ test("no line of the worked solution has its text decided by its shape", () => {
       /\[\s*\d+\s*\]|\.groups\b/,
       `a line of the worked solution is drawn out of what its shape test captured: {${hole}}`,
     );
+  }
+  // The same two promises, where the words are now chosen: every `text` the
+  // classifier hands a screen is the cleaner's, or the code block's own lines,
+  // and none is a capture group.
+  const texts = [...CLASSIFIER.matchAll(/\btext:\s*([^,}\n]+?)\s*[,}]/g)].map((m) => m[1].trim()).filter((t) => t !== "string");
+  assert.ok(texts.length >= 4, `only ${texts.length} line shapes carry words out of the classifier`);
+  // The bold line and the plain one share a `text` bound once, to the cleaner.
+  assert.match(CLASSIFIER, /const text = proseLine\(line\);/, "a plain line's words are no longer the cleaner's");
+  for (const t of texts) {
+    assert.ok(t.startsWith("proseLine(") || t === "code.join(\"\\n\")", `the classifier hands a screen uncleaned words: text: ${t}`);
+    assert.doesNotMatch(t, /\[\s*\d+\s*\]|\.groups\b/, `the classifier hands a screen a capture group: text: ${t}`);
   }
 });
 

@@ -49,11 +49,17 @@
  * or Japanese particle sits against and the plain unwrap leaves on purpose.
  */
 
-import { isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
+import { fenceParts, isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
 
 export type ArticleBlock =
   | { kind: "heading"; text: string }
-  | { kind: "paragraph"; text: string }
+  /**
+   * `code` is set on the lines a fenced block held. They are a paragraph so
+   * that the screen draws them with the breaks and the indentation they came
+   * with, and they were never read as markdown: a `# comment` in them is not a
+   * heading and a `- 1` is not a bullet.
+   */
+  | { kind: "paragraph"; text: string; code?: true }
   /**
    * Consecutive items of one kind, kept together so the article can be drawn
    * with a real list element and list spacing. A bullet after a numbered item
@@ -99,15 +105,6 @@ const BULLET = /^[ \t]*[-*•][ \t]+(\S.*)$/;
  */
 const NUMBERED = /^[ \t]*(\p{Nd}{1,3}[.)][ \t]+\S.*)$/u;
 
-/**
- * A line that is only a code fence, with or without the language word models
- * put after it. It carries no sentence — it is the wrapper, and
- * lib/deepdive-answer.ts leaves it standing on purpose ("it keeps its fences,
- * because stripping them is a JSON step and this isn't JSON"), which makes the
- * renderer the place it is finally read.
- */
-const FENCE = /^[ \t]*(?:```|~~~)[ \t]*[\p{L}\p{N}+#-]*[ \t]*$/u;
-
 /** A quote mark with nothing quoted: the blank line inside a blockquote. */
 const QUOTE_ONLY = /^[ \t]*>[ \t]*$/;
 
@@ -138,6 +135,12 @@ const MARKER_ONLY = /^[ \t]*(?:#{1,6}|[-*\u2022_]+|\p{Nd}{1,3}[.)])[ \t]*$/u;
  * is a space in the middle of a sentence. The screen draws a paragraph
  * `whitespace-pre-wrap` so that break is what the reader sees.
  *
+ * A fence is read by `fenceParts` in lib/markdown-inline.ts, the one reading
+ * every screen shares. The fence line itself ends a paragraph and carries
+ * nothing. What it wraps is prose when the fence is the wrapper a model drew
+ * around its whole article, and code otherwise: one paragraph marked `code`,
+ * its lines as written.
+ *
  * @param content the article as stored in `deepdives.content`, or as it has
  *   just come back from the model. Anything at all: an empty string, one line,
  *   or a document with no markers in it, which is the common case and comes
@@ -159,12 +162,36 @@ export function articleBlocks(content: string): ArticleBlock[] {
     else blocks.push({ kind: "list", ordered, items: [item] });
   };
 
-  for (const sent of content.split(/\r?\n/)) {
+  let code: string[] | null = null;
+  const closeCode = () => {
+    if (!code) return;
+    // Blank lines off both ends; the indentation of the first line stays,
+    // because the lines under it are indented against it.
+    while (code.length && BLANK.test(code[0])) code.shift();
+    while (code.length && BLANK.test(code[code.length - 1])) code.pop();
+    if (code.length) blocks.push({ kind: "paragraph", text: code.join("\n"), code: true });
+    code = null;
+  };
+
+  const lines = content.split(/\r?\n/);
+  const parts = fenceParts(lines);
+  for (let i = 0; i < lines.length; i++) {
+    const sent = lines[i];
+    if (parts[i] === "code") {
+      closeParagraph();
+      (code ??= []).push(sent.trimEnd());
+      continue;
+    }
+    closeCode();
+    if (parts[i] === "fence") {
+      closeParagraph();
+      continue;
+    }
     // A `> ` in front of a line is the model setting a note apart, and the
     // note is the line. Read off first, so a quoted bullet is still a bullet
     // and a quoted heading still a heading.
     const line = withoutQuoteMark(sent);
-    if (BLANK.test(line) || FENCE.test(line) || MARKER_ONLY.test(line) || isRuleLine(line) || QUOTE_ONLY.test(line)) {
+    if (BLANK.test(line) || MARKER_ONLY.test(line) || isRuleLine(line) || QUOTE_ONLY.test(line)) {
       closeParagraph();
       continue;
     }
@@ -200,6 +227,7 @@ export function articleBlocks(content: string): ArticleBlock[] {
     paragraph.push(proseLine(line).trim());
   }
 
+  closeCode();
   closeParagraph();
   return blocks;
 }
@@ -212,14 +240,14 @@ export function articleBlocks(content: string): ArticleBlock[] {
  * was listed as ``` , and one that opens with its own heading was listed under
  * that heading twice, since the card prints `dive.title` directly above. The
  * first paragraph is the sentence a reader can tell two saved dives apart by,
- * so it is the first paragraph that is shown, and the first block of any kind
- * only when the article has no paragraph in it at all.
+ * so it is the first paragraph that is shown (a sentence, not the lines of a
+ * code block), and the first block of any kind only when the article has no
+ * paragraph in it at all.
  */
 export function articleOpening(content: string): string {
   const blocks = articleBlocks(content);
-  const paragraph = blocks.find((b) => b.kind === "paragraph");
-  if (paragraph) return paragraph.text;
-  const first = blocks[0];
+  for (const b of blocks) if (b.kind === "paragraph" && !b.code) return b.text;
+  const first = blocks.find((b) => !(b.kind === "paragraph" && b.code)) ?? blocks[0];
   if (!first) return "";
   return first.kind === "list" ? first.items[0] : first.text;
 }

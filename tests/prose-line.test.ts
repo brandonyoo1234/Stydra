@@ -14,8 +14,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { headingOf, isRuleLine, lineAsProse, proseLine, stripEmphasis, withoutQuoteMark } from "../lib/markdown-inline";
-import { articleBlocks } from "../lib/article-blocks";
+import { fenceParts, fenceWord, headingOf, isFenceLine, isRuleLine, lineAsProse, proseLine, stripEmphasis, withoutQuoteMark } from "../lib/markdown-inline";
+import { articleBlocks, articleOpening } from "../lib/article-blocks";
+import { replyLines } from "../lib/reply-lines";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -216,14 +217,13 @@ test("/solve draws the working and the hint through these, with no stripper of i
   const page = withoutComments(src("app/solve/page.tsx"));
   const from = page.indexOf("function renderText(");
   const body = page.slice(from, page.indexOf("export default function SolvePage"));
-  assert.match(body, /const clean = proseLine;/);
-  const rule = body.indexOf("isRuleLine(line)");
-  assert.ok(rule !== -1 && rule < body.indexOf('line.startsWith("- ")'), "a rule is not asked before the bullet, so `* * *` is drawn as one");
-  assert.match(body, /const heading = headingOf\(line\);/);
-  assert.ok(!/startsWith\("#/.test(body), "a heading is still found by its first characters");
-  assert.ok(!body.includes("fullBold[1]"), "a bold line prints the greedy group again");
-  assert.match(body, /\{clean\(heading\.text\)\}/);
-  assert.match(body, /if \(clean\(line\)\.trim\(\) === ""\)/);
+  // The shape of every line is decided by lib/reply-lines.ts, and the screen
+  // draws what it is handed: no ladder of its own, and no second cleaning.
+  assert.match(body, /replyLines\(content\)\.map\(/);
+  assert.ok(!/startsWith\(|\.match\(|\.replace\(|\.split\(/.test(body), "the solver still reads a line's shape itself");
+  for (const kind of ["space", "code", "heading", "numbered", "bullet", "strong"]) {
+    assert.ok(body.includes(`case "${kind}":`), `the solver has no drawing for a ${kind} line`);
+  }
   assert.match(page, /function plain\(text: string\): string \{\s*return text\.split\("\\n"\)\.map\(\(line\) => lineAsProse\(line\)\)\.join\("\\n"\);/);
   assert.ok(!page.includes("stripEmphasis"), "the page still unwraps with the plain rule somewhere");
 });
@@ -233,13 +233,219 @@ test("the tutor draws a reply through these, bold lines included", () => {
   const from = chrome.indexOf("function renderAssistantMessage(");
   assert.notEqual(from, -1);
   const body = chrome.slice(from, chrome.indexOf("function ", from + 10));
-  assert.match(body, /const clean = proseLine;/);
-  const rule = body.indexOf("isRuleLine(line)");
-  assert.ok(rule !== -1 && rule < body.indexOf('line.startsWith("- ")'));
-  assert.match(body, /const heading = headingOf\(line\);/);
-  assert.ok(!/startsWith\("#/.test(body), "a heading is still found by its first characters");
-  assert.ok(!body.includes("fullBold[1]"), "a bold line prints the greedy group, inner markers and all");
-  assert.match(body, /\{clean\(heading\.text\)\}/);
-  assert.match(body, /if \(clean\(line\)\.trim\(\) === ""\)/);
+  assert.match(body, /replyLines\(content\)\.map\(/);
+  assert.ok(!/startsWith\(|\.match\(|\.replace\(|\.split\(/.test(body), "the tutor still reads a line's shape itself");
+  for (const kind of ["space", "code", "heading", "bullet", "strong"]) {
+    assert.ok(body.includes(`case "${kind}":`), `the tutor has no drawing for a ${kind} line`);
+  }
   assert.ok(!chrome.includes("stripEmphasis"));
+});
+
+/** The ladder both screens had, now one function: asked here, not read from source. */
+test("the ladder the two screens shared reads each shape as they did", () => {
+  const reply = [
+    "# Title",
+    "### **Step 2:** solve for `x`",
+    "---",
+    "* * *",
+    "1. Divide both sides by 3",
+    "- **분배법칙**을 씁니다",
+    "* item",
+    "**Recall** the **rule**",
+    "**Answer**",
+    "",
+    "> ",
+    "3 * (x + 2) = 15",
+    "> 5",
+  ].join("\n");
+  assert.deepEqual(replyLines(reply), [
+    { kind: "heading", level: 1, text: "Title" },
+    { kind: "heading", level: 3, text: "Step 2: solve for x" },
+    { kind: "space" },
+    { kind: "space" },
+    { kind: "numbered", text: "1. Divide both sides by 3" },
+    { kind: "bullet", text: "분배법칙을 씁니다" },
+    { kind: "bullet", text: "item" },
+    // The whole line cleaned, not the greedy group between the outer markers.
+    { kind: "strong", text: "Recall the rule" },
+    { kind: "strong", text: "Answer" },
+    { kind: "space" },
+    { kind: "space" },
+    { kind: "text", text: "3 * (x + 2) = 15" },
+    { kind: "text", text: "> 5" },
+  ]);
+  const page = withoutComments(src("lib/reply-lines.ts"));
+  assert.ok(!page.includes("fullBold[1]") && !/startsWith\("#/.test(page));
+});
+
+// ── w46: a code fence, bold against a digit, a quoted bullet ────────────────
+
+test("a line that is only a code fence is a fence, with or without a language word", () => {
+  for (const fence of ["```", "```python", "``` python", "  ```js  ", "~~~", "~~~js", "````", "```c++", "```f#", "```objective-c", "> ```python"]) {
+    assert.equal(isFenceLine(fence), true, fence);
+    // Nothing of it is a sentence: not the marks and not the word after them.
+    assert.equal(proseLine(fence), "", fence);
+    assert.equal(lineAsProse(fence), "", fence);
+  }
+  assert.equal(fenceWord("```Python"), "python");
+  assert.equal(fenceWord("```"), "");
+  assert.equal(fenceWord("x = 2"), null);
+  for (const not of ["``", "`x = 2`", "```x = 2```", "```print(1)", "``` two words", "~~", "python", "a ``` b", ""]) {
+    assert.equal(isFenceLine(not), false, not);
+  }
+  // Inline code keeps what it wrapped, as before.
+  assert.equal(proseLine("```x = 2```"), "x = 2");
+});
+
+test("bold closed against a digit or a subscript loses its asterisks", () => {
+  assert.equal(proseLine("**H**2O is water"), "H2O is water");
+  assert.equal(proseLine("**H**₂O"), "H₂O");
+  assert.equal(proseLine("**CO**2"), "CO2");
+  assert.equal(proseLine("**CO**₂ and **H**₂O"), "CO₂ and H₂O");
+  assert.equal(proseLine("Water is **H**2O, and **important**."), "Water is H2O, and important.");
+  assert.equal(proseLine("- (**O**2)"), "- (O2)");
+  assert.equal(lineAsProse("### **H**2O"), "H2O");
+  // The rule is the digit. A pair closed against a Latin or Greek letter is
+  // left as it arrived, as before: that letter can be an exponent's variable.
+  for (const kept of ["**Na**Cl", "y = **a**x", "**α**β"]) assert.equal(proseLine(kept), kept, kept);
+  // The plain unwrap is the pack screen's too, and it is as it was.
+  assert.equal(stripEmphasis("**H**2O is water"), "**H**2O is water");
+});
+
+test("a power is still a power beside that rule", () => {
+  for (const kept of [
+    "2**3",
+    "반지름**2",
+    "x**2 + y**2",
+    "a ** b",
+    "3 * (x + 2)",
+    "2**3 + 4**5",
+    "2**3 and 4**5",
+    "(a+b)**2 + (c)**2",
+    "n**2 terms and m**2",
+    "x**y**2",
+    "2**x**3",
+    "2 **x**5",
+    "(a) **b**2",
+    "반지름**2 + 높이**2 = 25",
+    "Area = 1/2 * b * h",
+    "5 * 10^3 kg",
+  ]) {
+    assert.equal(proseLine(kept), kept, kept);
+  }
+  assert.equal(proseLine("**정답**은"), "정답은");
+  assert.equal(proseLine("답은**5**입니다"), "답은5입니다");
+});
+
+test("a line between two fences is code, whatever it opens with", () => {
+  const reply = [
+    "Here it is:",
+    "```python",
+    "def area(r):",
+    "    # the radius is squared",
+    "    return 3.14 * r ** 2",
+    "- 1",
+    "1. x",
+    "***",
+    "**kwargs**",
+    "> y",
+    "",
+    "```",
+    "# After",
+    "- item",
+  ].join("\n");
+  assert.deepEqual(replyLines(reply), [
+    { kind: "text", text: "Here it is:" },
+    { kind: "space" },
+    {
+      kind: "code",
+      text: "def area(r):\n    # the radius is squared\n    return 3.14 * r ** 2\n- 1\n1. x\n***\n**kwargs**\n> y\n",
+    },
+    { kind: "space" },
+    { kind: "heading", level: 1, text: "After" },
+    { kind: "bullet", text: "item" },
+  ]);
+  assert.deepEqual(fenceParts(["a", "```js", "# x", "```", "b"]), ["prose", "fence", "code", "fence", "prose"]);
+  // Only a bare fence closes: a fence with a word inside a block is a line of it.
+  assert.deepEqual(fenceParts(["x", "```md-demo", "```python", "```", "y"]), ["prose", "fence", "code", "fence", "prose"]);
+  // Tildes too, and a fence that is never closed runs to the end of the reply.
+  assert.deepEqual(replyLines("so:\n~~~js\n# not a heading\n- not a bullet"), [
+    { kind: "text", text: "so:" },
+    { kind: "space" },
+    { kind: "code", text: "# not a heading\n- not a bullet" },
+  ]);
+  // An empty block draws nothing but its two gaps.
+  assert.deepEqual(replyLines("a\n```\n\n```\nb"), [
+    { kind: "text", text: "a" }, { kind: "space" }, { kind: "space" }, { kind: "text", text: "b" },
+  ]);
+});
+
+test("a fence drawn around the whole reply, or around prose, is a wrapper and not a code block", () => {
+  // A model that fences its whole answer: the lines are still the answer.
+  assert.deepEqual(replyLines("```\n## Step 1\n- item\n```"), [
+    { kind: "space" },
+    { kind: "heading", level: 2, text: "Step 1" },
+    { kind: "bullet", text: "item" },
+    { kind: "space" },
+  ]);
+  assert.deepEqual(fenceParts(["", "```", "# Title", "text"]), ["prose", "fence", "prose", "prose"]);
+  assert.deepEqual(fenceParts(["```markdown", "# Title", "```", "after"]), ["fence", "prose", "fence", "prose"]);
+  assert.deepEqual(fenceParts(["note", "```text", "- item", "```"]), ["prose", "fence", "prose", "fence"]);
+  // A wrapper with a block of its own inside it: the block is code.
+  assert.deepEqual(
+    fenceParts(["```", "# Title", "```python", "# comment", "```", "end", "```"]),
+    ["fence", "prose", "fence", "code", "fence", "prose", "fence"],
+  );
+  // What is not a wrapper: a block with a language, and a block followed by
+  // more of the reply, even when the reply opens with it or ends on another.
+  assert.deepEqual(fenceParts(["```python", "# comment", "```"]), ["fence", "code", "fence"]);
+  assert.deepEqual(fenceParts(["```", "# comment", "```", "so"]), ["fence", "code", "fence", "prose"]);
+  assert.deepEqual(
+    fenceParts(["```", "# one", "```", "then", "```", "# two", "```"]),
+    ["fence", "code", "fence", "prose", "fence", "code", "fence"],
+  );
+});
+
+test("a quoted bullet is a bullet and a quoted step a step, and an inequality keeps its sign", () => {
+  assert.deepEqual(replyLines("> - item\n> * **주의**는\n> 1. Divide both sides\n> **Note**\n> ## Check"), [
+    { kind: "bullet", text: "item" },
+    { kind: "bullet", text: "주의는" },
+    { kind: "numbered", text: "1. Divide both sides" },
+    { kind: "strong", text: "Note" },
+    { kind: "heading", level: 2, text: "Check" },
+  ]);
+  assert.equal(withoutQuoteMark("> 1. Divide both sides"), "1. Divide both sides");
+  assert.deepEqual(articleBlocks("> 1. Divide\n> 2) Check"), [{ kind: "list", ordered: true, items: ["1. Divide", "2) Check"] }]);
+  for (const kept of ["> 1. 5", "> 2) x - 4", "> 1.5", "> 10", "> 3. x", "> - 4", "> x - 4"]) {
+    assert.equal(withoutQuoteMark(kept), kept, kept);
+    assert.deepEqual(replyLines(kept), [{ kind: "text", text: kept }], kept);
+  }
+});
+
+test("a deep dive's fenced block is not read as markdown, and its wrapper still is not a block", () => {
+  assert.deepEqual(articleBlocks("```python\nprint(1)\n  # comment\n```\ntext"), [
+    { kind: "paragraph", text: "print(1)\n  # comment", code: true },
+    { kind: "paragraph", text: "text" },
+  ]);
+  assert.deepEqual(
+    articleBlocks("Intro\n```js\n\n  if (a) {\n    - 1\n  }\n\n```\n## Next"),
+    [
+      { kind: "paragraph", text: "Intro" },
+      // Blank lines off the ends, the first line's indent kept for the lines under it.
+      { kind: "paragraph", text: "  if (a) {\n    - 1\n  }", code: true },
+      { kind: "heading", text: "Next" },
+    ],
+  );
+  // The article a model fenced whole is the article.
+  assert.deepEqual(articleBlocks("```\n## Title\n- one\n- two\n\nBody\n```"), [
+    { kind: "heading", text: "Title" },
+    { kind: "list", ordered: false, items: ["one", "two"] },
+    { kind: "paragraph", text: "Body" },
+  ]);
+  assert.deepEqual(articleBlocks("```markdown\n## Title\nBody"), [
+    { kind: "heading", text: "Title" },
+    { kind: "paragraph", text: "Body" },
+  ]);
+  // The shelf shows a sentence, not the first lines of a program.
+  assert.equal(articleOpening("```python\nprint(1)\n```\nA sentence."), "A sentence.");
 });

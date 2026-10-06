@@ -1,0 +1,107 @@
+/**
+ * A model's reply as the lines /solve and the tutor draw, with the shape of
+ * each line decided once and in one place.
+ *
+ * Both screens draw a reply by hand, a line at a time (see
+ * lib/markdown-inline.ts for why there is no markdown parser in the bundle).
+ * Each had its own copy of the same ladder: is it a rule, a heading, a bullet,
+ * a bold line. Two things were wrong with a ladder that looks at one line and
+ * nothing else.
+ *
+ * It did not know about a code fence. A student who asks either screen about
+ * a program gets working like
+ *
+ *     ```python
+ *     def area(r):
+ *         # the radius is squared
+ *         return 3.14 * r ** 2
+ *     ```
+ *
+ * and read a paragraph saying `python`, then the comment drawn as a coloured
+ * heading in the middle of the function, with its indentation gone. A line
+ * between two fences is code. It is drawn as written and it is never asked
+ * whether it is a heading, a bullet, a rule or bold.
+ *
+ * And it asked the shape before taking the quote mark off, so `> - item` was a
+ * paragraph with a hyphen in it while `- item` was a bullet.
+ *
+ * Outside a fence the ladder is the one both screens had, in the order they
+ * had it, so a reply with no fence and no quote in it is drawn as before.
+ * Every `text` here has been through `proseLine` except a code block's.
+ */
+
+import { fenceParts, headingOf, isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
+
+export type ReplyLine =
+  /** A rule, a fence, a lone quote mark, an empty line: a small gap. */
+  | { kind: "space" }
+  /** The lines one fenced block held, as written, joined by their newlines. */
+  | { kind: "code"; text: string }
+  | { kind: "heading"; level: number; text: string }
+  /** `1. step`, with its numeral: the numbering is the model's. */
+  | { kind: "numbered"; text: string }
+  /** `- item` or `* item`, without the marker. */
+  | { kind: "bullet"; text: string }
+  /** A line wrapped whole in `**`: a title the model wrote as bold. */
+  | { kind: "strong"; text: string }
+  | { kind: "text"; text: string };
+
+export function replyLines(content: string): ReplyLine[] {
+  const lines = content.split("\n");
+  const parts = fenceParts(lines);
+  const out: ReplyLine[] = [];
+  let code: string[] | null = null;
+
+  const closeCode = () => {
+    // An empty block draws nothing: its two fences are already two gaps.
+    if (code && code.some((l) => l.trim() !== "")) out.push({ kind: "code", text: code.join("\n") });
+    code = null;
+  };
+
+  lines.forEach((sent, i) => {
+    if (parts[i] === "code") {
+      // `\r` off the end of a line that came with one; nothing else is touched.
+      (code ??= []).push(sent.replace(/\r$/, ""));
+      return;
+    }
+    closeCode();
+    if (parts[i] === "fence") {
+      out.push({ kind: "space" });
+      return;
+    }
+    // The quote mark comes off before the shape is asked: a quoted bullet is a
+    // bullet. `withoutQuoteMark` keeps the `>` of an inequality.
+    const line = withoutQuoteMark(sent);
+    // Asked first: `* * *` opens like a bullet.
+    if (isRuleLine(line)) {
+      out.push({ kind: "space" });
+      return;
+    }
+    const heading = headingOf(line);
+    if (heading) {
+      out.push({ kind: "heading", level: heading.level, text: proseLine(heading.text) });
+      return;
+    }
+    if (/^\d+\./.test(line)) {
+      out.push({ kind: "numbered", text: proseLine(line) });
+      return;
+    }
+    if (line.startsWith("- ") || line.startsWith("* ")) {
+      out.push({ kind: "bullet", text: proseLine(line.replace(/^[-*] /, "")) });
+      return;
+    }
+    const text = proseLine(line);
+    // What the line says, before the rest of its shape is asked: a line that
+    // was only a quote mark or only backticks says nothing once it is read.
+    if (text.trim() === "") {
+      out.push({ kind: "space" });
+      return;
+    }
+    // The whole line cleaned, never the group between the outer markers: that
+    // match is greedy, and `**Recall** the **rule**` would come back as
+    // `Recall** the **rule`.
+    out.push({ kind: /^\*\*(.*)\*\*$/.test(line) ? "strong" : "text", text });
+  });
+  closeCode();
+  return out;
+}

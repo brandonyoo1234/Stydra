@@ -252,9 +252,17 @@ function deletesContentAsterisk(code: string): string[] {
   return found;
 }
 
+/**
+ * /solve and the tutor no longer hold that test themselves: the shape of each
+ * line is decided in lib/reply-lines.ts, which does. A screen that draws what
+ * it returns is still a screen that draws a model's prose by hand, and a
+ * deleting `.replace` beside the call would be the same defect.
+ */
+const DRAWS_REPLY_LINES = "replyLines(";
+
 const DRAWING: [string, string][] = sources()
   .map(([rel, raw]) => [rel, withoutComments(raw)] as [string, string])
-  .filter(([, code]) => code.includes(RENDERS_PROSE));
+  .filter(([, code]) => code.includes(RENDERS_PROSE) || code.includes(DRAWS_REPLY_LINES));
 
 test("the scan can still see the screens that draw a model's prose by hand", () => {
   assert.ok(DRAWING.length >= 2, `only ${DRAWING.length} hand-rolled prose renderers found`);
@@ -262,6 +270,9 @@ test("the scan can still see the screens that draw a model's prose by hand", () 
     DRAWING.some(([rel]) => rel === "app/solve/page.tsx"),
     "the photo solver is not in the scanned set — this needs a new anchor",
   );
+  for (const rel of ["app/ai-tutor-chrome.tsx", "lib/reply-lines.ts"]) {
+    assert.ok(DRAWING.some(([found]) => found === rel), `${rel} is not in the scanned set`);
+  }
 });
 
 test("that check catches the shape it is for, and leaves the near-miss alone", () => {

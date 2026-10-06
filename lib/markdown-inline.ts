@@ -144,6 +144,9 @@ function boldInsideASentence(line: string): string {
  *
  * - a heading, a bullet whose item is not a number, an emphasis opener, a
  *   backtick, or nothing at all;
+ * - a numbered step whose item opens with a word: `> 1. Divide both sides`.
+ *   `> 1. 5` and `> 2) x` keep their mark, because a number and a full stop
+ *   with more working after them can be the end of an inequality;
  * - a word: two or more letters, then no operator, bracket or digit before
  *   the space, and no operator opening what comes next. `Note: check`, `x를
  *   한쪽으로` and `これは重要です。` are words; `x - 4`, `xy - 4`, `ab = 3`
@@ -158,6 +161,7 @@ const QUOTED_START = new RegExp(
       String.raw`$`,
       String.raw`#{1,6}[ \t]`,
       String.raw`[-*+•][ \t]+(?![+\-−.]?\p{N})\S`,
+      String.raw`\p{Nd}{1,3}[.)][ \t]+\*{0,2}[\p{L}\p{M}]{2,}`,
       String.raw`\*{1,2}[^\s*]`,
       "`",
       String.raw`(?!\p{Script=Latin}{1,2}[ \t]*$)(?:\p{L}[ \t]+)?[\p{L}\p{M}]{2,}[^\s\p{N}()\[\]{}√${OPERATOR}]*(?:[ \t]*$|[ \t]+(?![${OPERATOR}]))`,
@@ -180,19 +184,127 @@ export function withoutQuoteMark(line: string): string {
 }
 
 /**
+ * Bold closed against a digit: `**H**2O`, `**CO**₂`, `**x**²`.
+ *
+ * `stripEmphasis` will not close a run on a marker with a number after it, and
+ * `BOLD_BEFORE_A_PARTICLE` only looks for a letter there, so the commonest
+ * formula there is reached the student with four asterisks in it. What tells
+ * this from a power is the opener. A power's `**` has its base against it
+ * (`2**3`, `x**2`, `반지름**2`, `(a+b)**2`), or a number and a space
+ * (`2 **x**5` is a tower with its spaces in the wrong place); this pair opens
+ * after neither, holds letters and nothing else, and closes against the digit.
+ * `\p{N}` is the subscripts and superscripts as well as 0 to 9.
+ */
+const BOLD_BEFORE_A_DIGIT =
+  /(?<![\p{L}\p{N}*)\]}])(?<![\p{N})\]}][ \t]+)\*\*([\p{L}\p{M}]+)\*\*(?=\p{N})/gu;
+
+/**
+ * A line that is only a code fence, with or without the language word models
+ * put after it: three or more backticks or tildes, `python`, `c++`, `f#`.
+ * It is the wrapper and carries no sentence. One spelling, read by every
+ * screen that draws a reply (lib/article-blocks.ts had its own).
+ */
+const FENCE = /^[ \t]*(?:`{3,}|~{3,})[ \t]*([\p{L}\p{N}_+#-]*)[ \t]*$/u;
+
+/**
+ * The language word of a fence line, lower-cased: `""` for a bare fence, and
+ * null for a line that is not a fence. A quoted fence is still a fence.
+ */
+export function fenceWord(line: string): string | null {
+  const m = FENCE.exec(withoutQuoteMark(line));
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** This line is only a code fence, with or without a language word. */
+export function isFenceLine(line: string): boolean {
+  return fenceWord(line) !== null;
+}
+
+/** A fence that says what is inside it is prose: its lines are read as usual. */
+const PROSE_FENCE = new Set(["markdown", "md", "text", "txt", "plaintext", "plain"]);
+
+/** What a line of a reply is, once its fences are read. */
+export type FencePart = "fence" | "code" | "prose";
+
+/**
+ * Each line of a reply as a fence, a line of code between two fences, or
+ * prose.
+ *
+ * A line between fences is code, and code is not markdown: `# comment` is not
+ * a heading, `- 1` not a bullet, `***` not a rule. An opening fence carries a
+ * language word or none; only a bare fence closes, so a fence with a word
+ * inside a block is a line of that block. A fence that is never closed runs to
+ * the end of the reply, which is what a reply cut off at its ceiling is.
+ *
+ * Two fences are wrappers and what they hold is still prose:
+ *
+ * - one that names prose (`markdown`, `text`), up to its bare close;
+ * - a bare fence on the first line that closes on the last line, or is never
+ *   closed. That is a model fencing its whole answer (lib/deepdive-answer.ts
+ *   keeps such fences), and reading it as code would draw an article as one
+ *   block of raw markdown. With fences between them, the outer pair is a
+ *   wrapper only when the next fence opens a block of its own by naming a
+ *   language; two bare fences and then more is a block and then more.
+ */
+export function fenceParts(lines: readonly string[]): FencePart[] {
+  const words = lines.map(fenceWord);
+  const fences: number[] = [];
+  words.forEach((w, i) => { if (w !== null) fences.push(i); });
+  const parts: FencePart[] = lines.map((_, i) => (words[i] === null ? "prose" : "fence"));
+  if (!fences.length) return parts;
+
+  const wrapper = new Set<number>();
+  const first = lines.findIndex((l) => l.trim() !== "");
+  if (fences[0] === first && words[first] === "") {
+    let last = lines.length - 1;
+    while (last > first && lines[last].trim() === "") last--;
+    const closer = fences[fences.length - 1];
+    if (fences.length === 1) wrapper.add(first);
+    else if (
+      fences.length % 2 === 0 && closer === last && words[closer] === "" &&
+      (fences.length === 2 || words[fences[1]] !== "")
+    ) {
+      wrapper.add(first);
+      wrapper.add(closer);
+    }
+  }
+
+  const open: ("code" | "prose")[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const top = open[open.length - 1];
+    const word = words[i];
+    if (word === null || wrapper.has(i)) {
+      if (word === null && top === "code") parts[i] = "code";
+      continue;
+    }
+    if (top === "code") {
+      if (word === "") open.pop();
+      else parts[i] = "code";
+    } else if (top === "prose" && word === "") open.pop();
+    else open.push(PROSE_FENCE.has(word) ? "prose" : "code");
+  }
+  return parts;
+}
+
+/**
  * One line of a model's prose as the student should read it.
  *
  * `stripEmphasis`, then what that leaves and a sentence cannot mean: the bold
- * before a particle, backticks, and a leading `> `. A backtick is never an
- * operator, so every one goes and what it wrapped stays: `` `x = 2` `` is
- * `x = 2`.
+ * before a particle or against a digit, backticks, and a leading `> `. A
+ * backtick is never an operator, so every one goes and what it wrapped stays:
+ * `` `x = 2` `` is `x = 2`. A line that is only a code fence says nothing, and
+ * its language word is not a sentence: it comes back empty.
  *
  * No dash is turned into anything here and `$…$` is not read. These screens
  * draw working, where `x - 3 = 7` has a minus in it, and a line that needed
  * nothing comes back byte for byte.
  */
 export function proseLine(line: string): string {
-  return boldInsideASentence(stripEmphasis(withoutQuoteMark(line)).replace(BOLD_BEFORE_A_PARTICLE, "$1")).replace(/`+/g, "");
+  if (isFenceLine(line)) return "";
+  const unwrapped = stripEmphasis(withoutQuoteMark(line))
+    .replace(BOLD_BEFORE_A_PARTICLE, "$1")
+    .replace(BOLD_BEFORE_A_DIGIT, "$1");
+  return boldInsideASentence(unwrapped).replace(/`+/g, "");
 }
 
 /**
