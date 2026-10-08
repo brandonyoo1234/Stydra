@@ -596,7 +596,7 @@ const ja: Dictionary = {
     totalPacks: "全{count}件",
     searchPlaceholder: "パックを検索…",
     emptyTitle: "最初のパックを作りましょう",
-    emptyBody: "ノートを貼り付ければ、Stydraが約8秒でフラッシュカード・学習ガイド・クイズに変えます。",
+    emptyBody: "ノートを貼り付ければ、Stydraが約20秒でフラッシュカード・学習ガイド・クイズに変えます。",
     step1: "ノートを貼る",
     step2: "AIがパックを作成",
     step3: "学んで覚える",

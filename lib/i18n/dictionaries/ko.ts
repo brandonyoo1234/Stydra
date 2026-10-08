@@ -31,7 +31,7 @@ const ko: Dictionary = {
     // dictionary failed to download, beside common.retry, which reloads. A
     // reader only ever sees it in English, since their own words are what
     // failed; {language} is the language's name in itself (LOCALE_NAMES).
-    languageLoadFailed: "{language}을(를) 불러오지 못했습니다.",
+    languageLoadFailed: "{language} 언어를 불러오지 못했습니다.",
     confirm: "확인",
     free: "무료",
     signIn: "로그인",
@@ -647,7 +647,7 @@ const ko: Dictionary = {
     searchPlaceholder: "내 팩 검색…",
     // Empty state
     emptyTitle: "첫 팩을 만들어 볼까요",
-    emptyBody: "필기를 붙여 넣으면 Stydra가 약 8초 만에 플래시카드와 학습 가이드, 퀴즈로 만들어 줍니다.",
+    emptyBody: "필기를 붙여 넣으면 Stydra가 약 20초 만에 플래시카드와 학습 가이드, 퀴즈로 만들어 줍니다.",
     step1: "필기 붙여넣기",
     step2: "AI가 팩을 만듭니다",
     step3: "공부하고 기억하기",
@@ -810,7 +810,7 @@ const ko: Dictionary = {
       "여기서 중간에 끊겼어요 — 담을 수 있는 양보다 내용이 많았습니다. 나머지가 필요하면 다시 시도해 보세요.",
     proRequired: "Pro 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
     maxRequired: "Max 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
-    fileTooLarge: "“{name}”이(가) 너무 큽니다. 파일은 {limit} MB 미만으로 유지해 주세요.",
+    fileTooLarge: "“{name}” 파일이 너무 큽니다. 파일은 {limit} MB 미만으로 유지해 주세요.",
     photoTooLarge:
       "사진이 너무 큽니다. {limit} MB 미만으로 해 주세요 — 한 페이지를 찍은 보통 휴대폰 사진이라면 충분히 그 안에 들어갑니다.",
     tooManyPhotos: "한 번에 사진 {max}장까지 올릴 수 있습니다.",
@@ -931,7 +931,7 @@ const ko: Dictionary = {
     passwordMustDiffer: "새 비밀번호는 현재 비밀번호와 달라야 합니다.",
     currentPasswordWrong: "현재 비밀번호가 올바르지 않습니다.",
     passwordUpdated: "비밀번호를 변경했습니다!",
-    resetEmailSent: "{email}(으)로 비밀번호 재설정 메일을 보냈습니다. 메일함을 확인해 주세요!",
+    resetEmailSent: "{email} 주소로 비밀번호 재설정 메일을 보냈습니다. 메일함을 확인해 주세요!",
     usernameMin: "사용자 이름은 3자 이상이어야 합니다.",
     usernameMax: "사용자 이름은 20자 미만이어야 합니다.",
     usernameCharset: "영문자, 숫자, 밑줄만 쓸 수 있습니다.",
@@ -1293,7 +1293,7 @@ const ko: Dictionary = {
   },
   weakSpots: {
     noWeakSpots: "지금은 약점이 없습니다",
-    noWeakSpotsSub: "공부하면서 {hard}(으)로 평가한 카드는 모두 여기에 자동으로 모여, 계속 놓치는 것만 골라 훈련할 수 있습니다. 아직 발목을 잡는 것이 없네요 — 계속 그렇게 가 봐요.",
+    noWeakSpotsSub: "공부하면서 {hard} 버튼을 누른 카드는 모두 여기에 자동으로 모여, 계속 놓치는 것만 골라 훈련할 수 있습니다. 아직 발목을 잡는 것이 없네요 — 계속 그렇게 가 봐요.",
     clearedSub: "지금은 평가한 카드 중 {hard} 표시가 붙은 카드가 없습니다. 공부하면서 {hard} 버튼을 누른 카드는 여기에 모입니다.",
     hard: "까먹음",
     goToReview: "매일 복습으로 가기",
@@ -1648,7 +1648,7 @@ const ko: Dictionary = {
     failed: "그 파일을 읽지 못했습니다.",
     tooBig: "그 파일은 {size}이고 업로드 한도는 {limit}입니다. 장이나 강의 단위로 나눠 올리면 카드도 더 좋아집니다.",
     photosTooBig: "그 사진들은 합쳐서 {size}이고 업로드 한도는 {limit}입니다. 한 번에 더 적게 보내 주세요.",
-    photoTooBig: "{name}은(는) {size}이고, 사진 한 장은 {limit} 미만이어야 합니다. 더 낮은 해상도로 다시 찍거나 공부하는 부분만 잘라 주세요.",
+    photoTooBig: "{name} 파일은 {size}이고, 사진 한 장은 {limit} 미만이어야 합니다. 더 낮은 해상도로 다시 찍거나 공부하는 부분만 잘라 주세요.",
     partial: "한 번에 읽기에 너무 길어 아래 텍스트는 중간에서 끊깁니다. 남은 페이지는 별도 파일로 올려 주세요.",
     tooLittleText: "그 파일에는 텍스트가 거의 없었어요 — 팩을 만들기에는 부족합니다. 나머지 페이지를 추가하거나 아래에 직접 입력하세요.",
     // w43 upload-text-mixed

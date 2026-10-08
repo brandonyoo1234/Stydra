@@ -595,7 +595,7 @@ const zh: Dictionary = {
     totalPacks: "共 {count} 个",
     searchPlaceholder: "搜索你的学习包…",
     emptyTitle: "来建你的第一个学习包",
-    emptyBody: "粘贴你的笔记，Stydra 大约 8 秒就把它变成抽认卡、学习指南和测验。",
+    emptyBody: "粘贴你的笔记，Stydra 大约 20 秒就把它变成抽认卡、学习指南和测验。",
     step1: "粘贴笔记",
     step2: "AI 生成你的学习包",
     step3: "学习并记住",

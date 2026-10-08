@@ -615,7 +615,7 @@ const es: Dictionary = {
     totalPacks: "{count} en total",
     searchPlaceholder: "Busca en tus packs…",
     emptyTitle: "Vamos a crear tu primer pack",
-    emptyBody: "Pega tus apuntes y Stydra los convierte en tarjetas, una guía de estudio y un test en unos 8 segundos.",
+    emptyBody: "Pega tus apuntes y Stydra los convierte en tarjetas, una guía de estudio y un test en unos 20 segundos.",
     step1: "Pega los apuntes",
     step2: "La IA crea tu pack",
     step3: "Estudia y recuerda",

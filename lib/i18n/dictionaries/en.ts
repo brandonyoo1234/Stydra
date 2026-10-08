@@ -837,7 +837,7 @@ const en = {
     searchPlaceholder: "Search your packs…",
     // Empty state
     emptyTitle: "Let’s build your first pack",
-    emptyBody: "Paste your notes and Stydra turns them into flashcards, a study guide, and a quiz in about 8 seconds.",
+    emptyBody: "Paste your notes and Stydra turns them into flashcards, a study guide, and a quiz in about 20 seconds.",
     step1: "Paste notes",
     step2: "AI builds your pack",
     step3: "Study & remember",

@@ -49,7 +49,17 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { RIVALS } from "../lib/comparison";
+import { LOCALES } from "../lib/i18n";
 import en from "../lib/i18n/dictionaries/en";
+import es from "../lib/i18n/dictionaries/es";
+import fr from "../lib/i18n/dictionaries/fr";
+import pt from "../lib/i18n/dictionaries/pt";
+import de from "../lib/i18n/dictionaries/de";
+import hi from "../lib/i18n/dictionaries/hi";
+import zh from "../lib/i18n/dictionaries/zh";
+import ja from "../lib/i18n/dictionaries/ja";
+import ko from "../lib/i18n/dictionaries/ko";
+import si from "../lib/i18n/dictionaries/si";
 import { llmsTxt } from "../lib/llms-txt";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -276,6 +286,24 @@ test(
     assert.deepEqual(offenders("language"), [], "languageInstruction() takes the interface locale, not the notes' language");
   },
 );
+
+test("the empty dashboard promises the same number of seconds as the page that brought the student in", () => {
+  // The landing eyebrow, the how-it-works step, the footer line and the
+  // reminder mail all say a pack takes about 20 seconds. The first screen a
+  // new account sees with no pack on it said about 8, in ten languages: a
+  // promise two and a half times the one the student signed up on, read at the
+  // moment before the first Generate. One number per sentence, and the same one.
+  const seconds = (s: string) => s.match(/\d+/g) ?? [];
+  const all = { en, es, fr, pt, de, hi, zh, ja, ko, si };
+  assert.deepEqual(Object.keys(all).sort(), [...LOCALES].sort(), "a locale was added — hold its dashboard to its landing too");
+  for (const locale of LOCALES) {
+    const eyebrow = seconds(all[locale].landing.hero.eyebrow);
+    const empty = seconds(all[locale].dashboard.emptyBody);
+    assert.equal(eyebrow.length, 1, `${locale} landing.hero.eyebrow no longer quotes one number: ${all[locale].landing.hero.eyebrow}`);
+    assert.deepEqual(empty, eyebrow, `${locale} dashboard.emptyBody: ${all[locale].dashboard.emptyBody}`);
+    assert.deepEqual(empty, seconds(en.landing.hero.eyebrow), `${locale} quotes a different time from English`);
+  }
+});
 
 test("the premises are the ones this file was written against", () => {
   // Each is what turns a family on. Asserted, so that the day one flips the

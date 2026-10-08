@@ -615,7 +615,7 @@ const de: Dictionary = {
     totalPacks: "{count} insgesamt",
     searchPlaceholder: "Deine Pakete durchsuchen…",
     emptyTitle: "Bauen wir dein erstes Paket",
-    emptyBody: "Füge deine Notizen ein und Stydra macht daraus in etwa 8 Sekunden Karteikarten, einen Lernleitfaden und ein Quiz.",
+    emptyBody: "Füge deine Notizen ein und Stydra macht daraus in etwa 20 Sekunden Karteikarten, einen Lernleitfaden und ein Quiz.",
     step1: "Notizen einfügen",
     step2: "Die KI baut dein Paket",
     step3: "Lernen und behalten",
