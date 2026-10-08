@@ -228,3 +228,121 @@ export function clearQuizRun(userId: string | null | undefined, packId: number |
     // Nothing to do and nothing to say: the run on screen is already gone.
   }
 }
+
+/**
+ * The score of the last quiz finished on a pack, kept so the next one can be
+ * told it did better.
+ *
+ * Not part of the run above, and on purpose. A run is one quiz, and Retake
+ * removes it (so does lib/quiz-retake.ts, from the pack page) before the next
+ * one is bought; the score to beat is the one thing about it the next quiz
+ * needs, so it is written under a prefix of its own that `clearQuizRun` and
+ * the week's sweep of runs never match.
+ *
+ * `run` is the `at` of the quiz that earned the score, and `prev` is the score
+ * that quiz was measured against when it ended. Together they are what lets a
+ * reload of the results say "up from 6/10" again: the record on disk is by
+ * then this quiz's own, and comparing the score on screen with it would be
+ * comparing a quiz with itself.
+ */
+export type StoredScore = {
+  score: number;
+  total: number;
+  /** When it was finished, as `Date.now()`. */
+  at: number;
+  /** The `at` of the quiz it was scored on. */
+  run: number;
+  /** The score before it on the same number of questions, or null. */
+  prev: number | null;
+};
+
+const SCORE_PREFIX = "stydra-quiz-score-";
+
+/**
+ * How long a score is still "last time".
+ *
+ * Its own life, three months, counted from the finish: a term's worth of
+ * coming back to one pack, and an end for a key that is otherwise written once
+ * per pack and removed by nothing. Reading any pack's score sweeps this
+ * account's expired ones on every other pack, the way the runs are swept.
+ */
+const SCORE_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+
+const isCount = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
+
+function coerceScore(raw: string | null): StoredScore | null {
+  let value: unknown;
+  try {
+    value = raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const o = objectFields(value);
+  if (!o) return null;
+  const { score, total, at, run, prev } = o;
+  if (!isCount(score) || !isCount(total) || total < 1 || score > total) return null;
+  if (typeof at !== "number" || !Number.isFinite(at)) return null;
+  if (typeof run !== "number" || !Number.isFinite(run)) return null;
+  if (prev !== null && (!isCount(prev) || prev > total)) return null;
+  return { score, total, at, run, prev };
+}
+
+function stillLastTime(score: StoredScore | null, now: number): score is StoredScore {
+  return score !== null && Math.abs(now - score.at) <= SCORE_MAX_AGE_MS;
+}
+
+/**
+ * The last score this account finished this pack's quiz with, or nothing:
+ * another account, another pack, a value this module did not write and one
+ * past its three months all read the same way.
+ */
+export function readQuizScore(
+  userId: string | null | undefined,
+  packId: number | null,
+  now: number = Date.now(),
+): StoredScore | null {
+  if (packId === null) return null;
+  const key = scopedKey(SCORE_PREFIX + packId, userId);
+  if (!key) return null;
+  let kept: StoredScore | null = null;
+  try {
+    const score = coerceScore(localStorage.getItem(key));
+    if (stillLastTime(score, now)) kept = score;
+    else localStorage.removeItem(key);
+  } catch {
+    // Storage off or unreadable: no last time, which is a first quiz.
+  }
+  sweepScoped(SCORE_PREFIX, userId, (_key, raw) => !stillLastTime(coerceScore(raw), now));
+  return kept;
+}
+
+/**
+ * Write down the score a quiz just ended on, and answer with the one it had
+ * to beat: the last score on the same number of questions, or null.
+ *
+ * Read first, then written, in that order and in one place, so no caller can
+ * compare a quiz with the record of itself. A different total is a pack that
+ * has been edited since, and 9 of 10 against 6 of 8 is not a sentence. Asked
+ * twice about the same quiz (two tabs on one results screen) it writes once
+ * and gives the same answer both times.
+ */
+export function recordQuizScore(
+  userId: string | null | undefined,
+  packId: number | null,
+  done: { score: number; total: number; run: number },
+  now: number = Date.now(),
+): number | null {
+  if (packId === null) return null;
+  const key = scopedKey(SCORE_PREFIX + packId, userId);
+  if (!key) return null;
+  const last = readQuizScore(userId, packId, now);
+  if (last && last.run === done.run) return last.prev;
+  const prev = last && last.total === done.total ? last.score : null;
+  try {
+    const { score, total, run } = done;
+    localStorage.setItem(key, JSON.stringify({ score, total, at: now, run, prev }));
+  } catch {
+    // Private mode or a full quota. This finish still knows what it beat.
+  }
+  return prev;
+}

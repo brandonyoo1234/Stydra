@@ -1255,6 +1255,7 @@ const zh: Dictionary = {
     nextQuestion: "下一题 →",
     seeResults: "查看结果 →",
     percentCorrect: "{percent}% 正确",
+    upFrom: "上次 {prev}/{total}，这次更高",
     resultExcellent: "干得漂亮！你真的掌握了。",
     resultGood: "做得不错！继续复习你答错的那些。",
     // quiz-missed-cards: the results screen's way into the cards behind the

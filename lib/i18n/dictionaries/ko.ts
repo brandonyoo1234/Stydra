@@ -1383,6 +1383,7 @@ const ko: Dictionary = {
     nextQuestion: "다음 문제 →",
     seeResults: "결과 보기 →",
     percentCorrect: "{percent}% 정답",
+    upFrom: "지난번 {prev}/{total}보다 올랐어요",
     resultExcellent: "훌륭해요! 정말 잘 알고 있네요.",
     resultGood: "잘했어요! 놓친 부분만 더 봐 두세요.",
     // quiz-missed-cards: the results screen's way into the cards behind the

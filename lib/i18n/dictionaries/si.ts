@@ -1297,6 +1297,7 @@ const si: Dictionary = {
     nextQuestion: "ඊළඟ ප්‍රශ්නය →",
     seeResults: "ප්‍රතිඵල බලන්න →",
     percentCorrect: "{percent}% නිවැරදියි",
+    upFrom: "පසුගිය වතාවේ {prev}/{total} සිට ඉහළට",
     resultExcellent: "විශිෂ්ට වැඩක්! ඔබ මෙය ඇත්තටම දන්නවා.",
     resultGood: "හොඳ වැඩක්! ඔබ මගහැරුණු ඒවා දිගටම පාඩම් කරන්න.",
     // quiz-missed-cards: the results screen's way into the cards behind the

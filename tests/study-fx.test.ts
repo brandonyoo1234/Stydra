@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, ratingRun, showsRun, sparkStart,
+  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, ratingRun, showsRun, sparkStart, upFrom,
   RUN_MILESTONES, SPARKS, SPARK_GAP, SPARK_SIZE,
 } from "../lib/study-fx";
 import { START, flipCard, rateCard } from "../lib/review-session";
@@ -40,13 +40,17 @@ test("the question on screen, not yet answered, neither ends nor extends a run",
   assert.equal(correctRun([0, 1, 2, 3, 0], q), 4);
 });
 
-test("a run is named from two, and bursts at 3, 5 and 10 only", () => {
+test("a run is named from two, and bursts at 3, 5, 10 and on through a long session", () => {
   assert.deepEqual([0, 1, 2, 3].map(showsRun), [false, false, true, true]);
-  assert.deepEqual([...RUN_MILESTONES], [3, 5, 10]);
+  assert.deepEqual([...RUN_MILESTONES], [3, 5, 10, 15, 20, 30, 50]);
   assert.deepEqual(
-    Array.from({ length: 12 }, (_, n) => n).filter(isRunMilestone),
-    [3, 5, 10],
+    Array.from({ length: 61 }, (_, n) => n).filter(isRunMilestone),
+    [3, 5, 10, 15, 20, 30, 50],
   );
+  // A thirty-card review with nothing forgotten: bursts after the tenth card too.
+  const session = Array.from({ length: 30 }, () => "medium" as const);
+  const bursts = session.map((_, i) => ratingRun(session.slice(0, i + 1))).filter(isRunMilestone);
+  assert.deepEqual(bursts, [3, 5, 10, 15, 20, 30]);
 });
 
 test("a review run is the Got its and Easys since the last Forgot", () => {
@@ -103,6 +107,40 @@ test("the big burst is for a perfect quiz finished on this visit", () => {
   // Results a reload put back: finished arrives without an answer on this visit.
   assert.equal(celebratesQuiz({ finished: false, live: false }, { finished: true, score: 10, total: 10 }), false);
   assert.equal(celebratesQuiz({ finished: true, live: false }, { finished: true, score: 10, total: 10 }), false);
+});
+
+test("the big burst is also for a retake two or more up on the last score", () => {
+  const live = { finished: false, live: true };
+  const done = (score: number, prev: number | null) => ({ finished: true, score, total: 10, prev });
+  assert.equal(celebratesQuiz(live, done(9, 6)), true, "6 to 9");
+  assert.equal(celebratesQuiz(live, done(5, 3)), true, "3 to 5: two up is two up at any score");
+  assert.equal(celebratesQuiz(live, done(9, 8)), false, "one better gets the line, not the burst");
+  assert.equal(celebratesQuiz(live, done(9, 9)), false);
+  assert.equal(celebratesQuiz(live, done(7, 9)), false, "9 to 7");
+  assert.equal(celebratesQuiz(live, done(9, null)), false, "a first quiz has nothing to beat");
+  assert.equal(celebratesQuiz(live, done(10, null)), true, "and a perfect one needs nothing to beat");
+  assert.equal(celebratesQuiz(live, done(10, 10)), true, "10 of 10 again is still 10 of 10");
+  // A reopened run's results are never celebrated, whatever they beat.
+  assert.equal(celebratesQuiz({ finished: false, live: false }, done(9, 6)), false);
+  assert.equal(celebratesQuiz({ finished: true, live: false }, done(9, 6)), false);
+  assert.equal(celebratesQuiz(live, { finished: false, score: 9, total: 10, prev: 6 }), false, "not before it ends");
+});
+
+test("the line under the percent is said only when the score went up", () => {
+  assert.equal(upFrom(9, 6), 6);
+  assert.equal(upFrom(5, 3), 3);
+  assert.equal(upFrom(1, 0), 0, "up from nothing right is still up");
+  assert.equal(upFrom(9, 9), null);
+  assert.equal(upFrom(7, 9), null);
+  assert.equal(upFrom(9, null), null);
+  assert.equal(upFrom(9, undefined), null);
+});
+
+test("the celebration is handed the score the quiz had to beat", () => {
+  const fx = src("components/study-fx/QuizCelebration.tsx");
+  assert.match(fx, /celebratesQuiz\(was, \{ finished, score, total, prev \}\)/);
+  const page = src("app/quiz/[id]/page.tsx");
+  assert.match(page, /<QuizCelebration [^>]*prev=\{lastScore\}/);
 });
 
 // ── The stylesheet ──────────────────────────────────────────────────────────
@@ -241,7 +279,7 @@ test("the quiz wears the feedback: option, check, streak, bar, burst", () => {
   assert.match(page, /\{showResult && isCorrect && <Icon name="check" size=\{19\} weight=\{2\.25\} className="study-fx-check ml-auto shrink-0" \/>\}/);
   assert.match(page, /<div className="panel relative mb-6 p-6 sm:p-7">[\s\S]{0,200}<StreakBadge run=\{correctRun\(answers, questions\)\} live=\{answeredHere\} \/>/);
   assert.match(page, /<div className="study-fx-fill h-1\.5 rounded-full"\s+style=\{\{ width: `\$\{progress\.percent\}%`/);
-  assert.match(page, /<QuizCelebration finished=\{finished\} live=\{answeredHere\} score=\{result\.score\} total=\{result\.total\} \/>/);
+  assert.match(page, /<QuizCelebration finished=\{finished\} live=\{answeredHere\} score=\{result\.score\} total=\{result\.total\} prev=\{lastScore\} \/>/);
   // Outside the results block: it has to be mounted to see the quiz end.
   assert.ok(page.indexOf("<QuizCelebration") < page.indexOf("{finished && (\n          <div className=\"text-center mt-8\">"));
 });

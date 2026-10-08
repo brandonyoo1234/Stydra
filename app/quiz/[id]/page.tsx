@@ -24,7 +24,7 @@ import { useFocusOnArrival, useFocusRescue } from "@/lib/focus-on-arrival";
 import type { QuizQuestion as Question } from "@/lib/quiz-shape";
 import { packIdFrom } from "@/lib/pack-id";
 import { cardsFor, EXPLAIN_CARDS } from "@/lib/card-context";
-import { clearQuizRun, readQuizRun, saveQuizRun } from "@/lib/quiz-run-store";
+import { clearQuizRun, readQuizRun, readQuizScore, recordQuizScore, saveQuizRun } from "@/lib/quiz-run-store";
 import { quizSource } from "@/lib/quiz-source";
 import { missedCards, missedStudyHref } from "@/lib/quiz-missed";
 import { beginExplain, endExplain, explainSignal, explainTurns, replyApplies } from "@/lib/explain-turn";
@@ -32,7 +32,7 @@ import { heldKey, nextPressTaken, pressStamp } from "@/lib/next-press";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { RESULT_CARD_FILENAME, resultCardFits, resultCardPath, resultShareUrl } from "@/lib/result-card";
 import { Icon } from "@/components/Icon";
-import { correctRun, optionFx } from "@/lib/study-fx";
+import { correctRun, optionFx, upFrom } from "@/lib/study-fx";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
 import { ExplainPanel } from "@/components/study-fx/ExplainPanel";
 import { QuizCelebration } from "@/components/study-fx/QuizCelebration";
@@ -80,6 +80,12 @@ function QuizScreen({ id }: { id: string }) {
   const [generating, setGenerating] = useState(false);
   const [finished, setFinished] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  // The score this run had to beat: the last one this student finished this
+  // pack's quiz with, on the same number of questions, or null when there was
+  // none. Set by the press that ends the run, in the same batch as `finished`,
+  // so the celebration sees both at once; put back with a reopened run's
+  // results; and dropped by Retake with the run it was about.
+  const [lastScore, setLastScore] = useState<number | null>(null);
   // Read back at the end, and only shown if it is real. `null` is a read that
   // failed and 0 is a student with no streak; the badge says "your N-day streak
   // is safe", which is a claim neither state can support.
@@ -302,7 +308,15 @@ function QuizScreen({ id }: { id: string }) {
         // back (the pill stays off rather than claiming a day this visit did
         // not check), and no explanation is bought. It is a read of what is
         // already in the browser and costs nothing.
-        if (resumed.finished) setFinished(true);
+        if (resumed.finished) {
+          setFinished(true);
+          // What this run beat, read back and never written: the record was
+          // made when the run ended, and it is this run's own only when it
+          // names it. Any other record is of a different quiz and says nothing
+          // about the results on screen.
+          const kept = readQuizScore(userData.user?.id, packId);
+          setLastScore(kept && kept.run === resumed.at ? kept.prev : null);
+        }
       }
       setLoading(false);
     }
@@ -535,6 +549,13 @@ function QuizScreen({ id }: { id: string }) {
       setStreakDue(true);
       void showStreak(userId).finally(() => setStreakDue(false));
     }
+    // The one place a score is written down: the press that ends a run. The
+    // answer is the score it had to beat, which the results say and the
+    // celebration reads. A reopened run's results never pass here.
+    if (generatedAt !== null) {
+      const done = quizResult(answers, questions);
+      setLastScore(recordQuizScore(userId, packId, { score: done.score, total: done.total, run: generatedAt }));
+    }
   }
 
   /** Every click on the question passes here first, and leaves the time it was made. */
@@ -586,6 +607,7 @@ function QuizScreen({ id }: { id: string }) {
   // never on a finished run picked back up: neither one asks.
   const streakBox = (userId !== null && streakDue) || (streak !== null && streak > 0);
   const result = quizResult(answers, questions);
+  const beaten = finished ? upFrom(result.score, lastScore) : null;
   // The question on screen counts once it is answered, not once it is reached
   // — see `quizProgress`.
   const progress = quizProgress(answers, questions.length);
@@ -941,8 +963,9 @@ function QuizScreen({ id }: { id: string }) {
           </div>
         )}
 
-        {/* A perfect quiz, finished on this visit, gets the big burst. */}
-        <QuizCelebration finished={finished} live={answeredHere} score={result.score} total={result.total} />
+        {/* A perfect quiz, or one two or more up on the last, finished on this
+            visit, gets the big burst. */}
+        <QuizCelebration finished={finished} live={answeredHere} score={result.score} total={result.total} prev={lastScore} />
 
         {/* Results */}
         {finished && (
@@ -952,6 +975,14 @@ function QuizScreen({ id }: { id: string }) {
               {result.score}/{result.total}
             </h1>
             <p className="tnum mt-2 text-base" style={{ color: S.prose }}>{t("quiz.percentCorrect", { percent: result.percent })}</p>
+            {/* What a retake is for. The row is drawn on every results screen
+                and holds one line's height when it has nothing to say (a first
+                quiz, an equal or lower score, a pack edited since), so the
+                sentence, the button and the list under it sit where they do
+                when it speaks. */}
+            <p data-quiz-up-from className="tnum mt-1 min-h-5 text-sm font-semibold leading-5" style={{ color: S.primary }}>
+              {beaten !== null && t("quiz.upFrom", { prev: beaten, total: result.total })}
+            </p>
             <p className="mx-auto mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
               {t(`quiz.${bandKey(result.band)}`)}
             </p>
@@ -1096,7 +1127,7 @@ function QuizScreen({ id }: { id: string }) {
                   questions — otherwise the load effect restores it over the
                   start screen the moment this page is opened again. It is the
                   only thing that removes a finished run. */}
-              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); clearQuizRun(userId, packId); }}
+              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); setLastScore(null); clearQuizRun(userId, packId); }}
                 className="btn-ghost px-5 py-2.5 text-sm">
                 {t("quiz.retakeQuiz")}
               </button>

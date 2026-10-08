@@ -1285,6 +1285,7 @@ const hi: Dictionary = {
     nextQuestion: "अगला प्रश्न →",
     seeResults: "परिणाम देखें →",
     percentCorrect: "{percent}% सही",
+    upFrom: "पिछली बार {prev}/{total} था, अब बेहतर",
     resultExcellent: "बढ़िया काम! आप वाकई यह जानते हैं।",
     resultGood: "अच्छा काम! जो चूके उन्हें पढ़ते रहें।",
     // quiz-missed-cards: the results screen's way into the cards behind the

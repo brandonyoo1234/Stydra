@@ -1292,6 +1292,7 @@ const es: Dictionary = {
     nextQuestion: "Siguiente pregunta →",
     seeResults: "Ver resultados →",
     percentCorrect: "{percent}% correcto",
+    upFrom: "Mejor que la última vez: {prev}/{total}",
     resultExcellent: "¡Excelente trabajo! Te lo sabes de verdad.",
     resultGood: "¡Buen trabajo! Sigue estudiando las que fallaste.",
     // quiz-missed-cards: the results screen's way into the cards behind the

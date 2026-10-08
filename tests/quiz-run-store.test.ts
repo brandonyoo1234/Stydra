@@ -20,6 +20,8 @@ import { join } from "node:path";
 import {
   clearQuizRun,
   readQuizRun,
+  readQuizScore,
+  recordQuizScore,
   saveQuizRun,
   type StoredQuiz,
 } from "../lib/quiz-run-store";
@@ -449,8 +451,121 @@ test("finishing keeps the run, marked finished, instead of removing it", () => {
 test("a finished run is restored as its results, and buys nothing on the way", () => {
   const load = QUIZ_PAGE.match(/const resumed = [^\n]*readQuizRun\([\s\S]*?\n      \}\n/);
   assert.ok(load, "found the restore");
-  assert.match(load[0], /if \(resumed\.finished\) setFinished\(true\)/);
+  assert.match(load[0], /if \(resumed\.finished\) \{\n\s*setFinished\(true\);/);
   // The study day went in with the answers, the streak belongs to the visit
   // that earned it, and an explanation is a metered call.
   assert.doesNotMatch(load[0], /showStreak|study_sessions|logStudy|fetchExplanation|quiz-explain/);
+});
+
+// ── The score to beat ───────────────────────────────────────────────────────
+
+const SCORE_KEY = scopedKey(`stydra-quiz-score-${PACK}`, USER)!;
+/** The module's three months, spelled again here for the reason the week is. */
+const SCORE_AGE_MS = 90 * DAY;
+
+test("the first quiz on a pack has nothing to beat, and leaves its score behind", () => {
+  assert.equal(readQuizScore(USER, PACK, NOW), null);
+  assert.equal(recordQuizScore(USER, PACK, { score: 6, total: 10, run: NOW }, NOW + 1), null);
+  assert.deepEqual(readQuizScore(USER, PACK, NOW + 2), { score: 6, total: 10, at: NOW + 1, run: NOW, prev: null });
+});
+
+test("the next quiz is told the score before it, and takes its place", () => {
+  recordQuizScore(USER, PACK, { score: 6, total: 10, run: NOW }, NOW);
+  assert.equal(recordQuizScore(USER, PACK, { score: 9, total: 10, run: NOW + DAY }, NOW + DAY), 6);
+  assert.deepEqual(readQuizScore(USER, PACK, NOW + DAY), { score: 9, total: 10, at: NOW + DAY, run: NOW + DAY, prev: 6 });
+  // And the one after that is measured against the 9, not the 6.
+  assert.equal(recordQuizScore(USER, PACK, { score: 7, total: 10, run: NOW + 2 * DAY }, NOW + 2 * DAY), 9);
+});
+
+test("a quiz asked about twice is written once and is never its own last time", () => {
+  recordQuizScore(USER, PACK, { score: 6, total: 10, run: NOW }, NOW);
+  assert.equal(recordQuizScore(USER, PACK, { score: 9, total: 10, run: NOW + 5 }, NOW + 10), 6);
+  const first = storage.store.get(SCORE_KEY);
+  assert.equal(recordQuizScore(USER, PACK, { score: 9, total: 10, run: NOW + 5 }, NOW + 20), 6, "not 9");
+  assert.equal(storage.store.get(SCORE_KEY), first);
+});
+
+test("a different number of questions is a different quiz, and beats nothing", () => {
+  recordQuizScore(USER, PACK, { score: 6, total: 8, run: NOW }, NOW);
+  assert.equal(recordQuizScore(USER, PACK, { score: 9, total: 10, run: NOW + 5 }, NOW + 5), null);
+  assert.equal(readQuizScore(USER, PACK, NOW + 5)?.prev, null);
+});
+
+test("Retake forgets the run and keeps the score it has to beat", () => {
+  saveQuizRun(USER, PACK, run({ finished: true }));
+  recordQuizScore(USER, PACK, { score: 2, total: 3, run: NOW }, NOW);
+  clearQuizRun(USER, PACK);
+  assert.equal(readQuizRun(USER, PACK, NOW), null);
+  assert.equal(readQuizScore(USER, PACK, NOW)?.score, 2);
+});
+
+test("the week that ends a run does not end the score, and its own three months do", () => {
+  recordQuizScore(USER, PACK, { score: 2, total: 3, run: NOW }, NOW);
+  saveQuizRun(USER, 7, run());
+  // Past the runs' week: the sweep of runs takes pack 7's and leaves the score.
+  assert.equal(readQuizRun(USER, PACK, NOW + MAX_AGE_MS + 1), null);
+  assert.equal(storage.store.has(runKey(7, USER)), false);
+  assert.equal(readQuizScore(USER, PACK, NOW + SCORE_AGE_MS)?.score, 2);
+  assert.equal(readQuizScore(USER, PACK, NOW + SCORE_AGE_MS + 1), null);
+  assert.equal(storage.store.has(SCORE_KEY), false, "an expired score is removed, not left");
+});
+
+test("reading one pack's score takes back the expired scores on the others", () => {
+  recordQuizScore(USER, 7, { score: 1, total: 3, run: NOW }, NOW);
+  recordQuizScore(OTHER, 7, { score: 1, total: 3, run: NOW }, NOW);
+  recordQuizScore(USER, 8, { score: 1, total: 3, run: NOW }, NOW + DAY);
+  readQuizScore(USER, PACK, NOW + SCORE_AGE_MS + 1);
+  assert.equal(storage.store.has(scopedKey("stydra-quiz-score-7", USER)!), false);
+  assert.equal(storage.store.has(scopedKey("stydra-quiz-score-8", USER)!), true);
+  assert.equal(storage.store.has(scopedKey("stydra-quiz-score-7", OTHER)!), true, "never another account's");
+});
+
+test("another student and another pack have no last time here", () => {
+  recordQuizScore(USER, PACK, { score: 6, total: 10, run: NOW }, NOW);
+  assert.equal(readQuizScore(OTHER, PACK, NOW), null);
+  assert.equal(readQuizScore(USER, PACK + 1, NOW), null);
+  assert.equal(recordQuizScore(OTHER, PACK, { score: 9, total: 10, run: NOW + 1 }, NOW), null);
+  assert.equal(recordQuizScore(USER, PACK + 1, { score: 9, total: 10, run: NOW + 1 }, NOW), null);
+  assert.equal(readQuizScore(USER, PACK, NOW)?.score, 6, "and neither wrote over this one");
+});
+
+test("with no account or no pack no score is kept", () => {
+  assert.equal(recordQuizScore(null, PACK, { score: 6, total: 10, run: NOW }, NOW), null);
+  assert.equal(recordQuizScore(USER, null, { score: 6, total: 10, run: NOW }, NOW), null);
+  assert.equal(storage.store.size, 0);
+  assert.equal(readQuizScore(undefined, PACK, NOW), null);
+  assert.equal(readQuizScore(USER, null, NOW), null);
+});
+
+test("a stored score that is not one reads as no last time and is dropped", () => {
+  const good = { score: 6, total: 10, at: NOW, run: NOW, prev: null };
+  const bad: unknown[] = [
+    "{not json", "null", "[]", '"6/10"',
+    { ...good, score: 11 }, { ...good, score: -1 }, { ...good, score: 6.5 }, { ...good, score: "6" },
+    { ...good, total: 0 }, { ...good, at: "today" }, { ...good, run: null },
+    { ...good, prev: 11 }, { ...good, prev: "6" }, { score: 6, total: 10, at: NOW, run: NOW },
+  ];
+  for (const value of bad) {
+    storage.store.set(SCORE_KEY, typeof value === "string" ? value : JSON.stringify(value));
+    assert.equal(readQuizScore(USER, PACK, NOW), null, JSON.stringify(value));
+    assert.equal(storage.store.has(SCORE_KEY), false, JSON.stringify(value));
+  }
+  storage.store.set(SCORE_KEY, "{not json");
+  assert.equal(recordQuizScore(USER, PACK, { score: 9, total: 10, run: NOW + 1 }, NOW), null);
+  assert.equal(readQuizScore(USER, PACK, NOW)?.score, 9);
+});
+
+test("a store that cannot be written still says what this quiz beat", () => {
+  recordQuizScore(USER, PACK, { score: 6, total: 10, run: NOW }, NOW);
+  storage.fail(/quiz-score/);
+  assert.equal(recordQuizScore(USER, PACK, { score: 9, total: 10, run: NOW + 1 }, NOW), 6);
+  storage.fail(null);
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("denied", "SecurityError");
+    },
+  });
+  assert.doesNotThrow(() => readQuizScore(USER, PACK, NOW));
+  assert.equal(recordQuizScore(USER, PACK, { score: 9, total: 10, run: NOW + 2 }, NOW), null);
 });

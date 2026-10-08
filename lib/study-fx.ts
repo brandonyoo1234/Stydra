@@ -45,8 +45,12 @@ export function ratingRun(ratings: readonly Ease[]): number {
   return run;
 }
 
-/** The runs that get a burst. Few on purpose: a burst every answer is noise. */
-export const RUN_MILESTONES: readonly number[] = [3, 5, 10];
+/**
+ * The runs that get a burst. Few on purpose: a burst every answer is noise.
+ * They thin out and do not stop: a thirty-card review used to mark nothing
+ * after the tenth card, which is the stretch where a run is hardest to keep.
+ */
+export const RUN_MILESTONES: readonly number[] = [3, 5, 10, 15, 20, 30, 50];
 
 export function isRunMilestone(run: number): boolean {
   return RUN_MILESTONES.includes(run);
@@ -126,16 +130,37 @@ export function ratingFlourish(before: RatingCounts, after: RatingCounts): "good
   return after.easy > before.easy ? "easy" : "good";
 }
 
+/** How far past the last score a quiz has to land to be worth the big burst. */
+export const BEST_BY = 2;
+
+/**
+ * The score a finished quiz went up from, or null when it did not go up.
+ *
+ * `prev` is the last score on the same number of questions and null when
+ * there was none (lib/quiz-run-store.ts): a first quiz has nothing to be up
+ * from, and an equal or lower score is not said.
+ */
+export function upFrom(score: number, prev: number | null | undefined): number | null {
+  return typeof prev === "number" && score > prev ? prev : null;
+}
+
 /**
  * Whether the quiz that just ended gets the big burst: every question right,
- * and finished on this visit. Results put back by a reload have been
- * celebrated once already.
+ * or the last score beaten by two or more, and finished on this visit. Results
+ * put back by a reload have been celebrated once already.
+ *
+ * One better than last time gets the line under the percent and no burst. A
+ * single question is as often luck as learning, and a burst that fires on
+ * every retake stops meaning anything.
  */
 export function celebratesQuiz(
   was: { finished: boolean; live: boolean },
-  now: { finished: boolean; score: number; total: number },
+  now: { finished: boolean; score: number; total: number; prev?: number | null },
 ): boolean {
-  return !was.finished && was.live && now.finished && now.total > 0 && now.score === now.total;
+  if (was.finished || !was.live || !now.finished || now.total <= 0) return false;
+  if (now.score === now.total) return true;
+  const beaten = upFrom(now.score, now.prev);
+  return beaten !== null && now.score - beaten >= BEST_BY;
 }
 
 /**

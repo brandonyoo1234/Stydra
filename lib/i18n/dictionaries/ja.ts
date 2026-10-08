@@ -1257,6 +1257,7 @@ const ja: Dictionary = {
     nextQuestion: "次の問題 →",
     seeResults: "結果を見る →",
     percentCorrect: "{percent}% 正解",
+    upFrom: "前回の {prev}/{total} からアップ",
     resultExcellent: "素晴らしい！本当に理解しています。",
     resultGood: "よくできました！間違えたものを引き続き学びましょう。",
     // quiz-missed-cards: the results screen's way into the cards behind the

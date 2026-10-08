@@ -1674,6 +1674,7 @@ const en = {
     nextQuestion: "Next question →",
     seeResults: "See results →",
     percentCorrect: "{percent}% correct",
+    upFrom: "Up from {prev}/{total} last time",
     resultExcellent: "Excellent work! You really know this.",
     resultGood: "Good job! Keep studying the ones you missed.",
     // quiz-missed-cards: the results screen's way into the cards behind the
