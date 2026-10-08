@@ -45,6 +45,10 @@ const isStandIn = (day: string) => day >= "9999";
  *
  * `rows` is the snapshot the queue was built from, queued offline ratings
  * included, so the finish and the deal cannot disagree about a card.
+ *
+ * What comes back holds days, not stored values: the column is read here,
+ * once, through `dayKey`, which is the one way the app reads a stored day
+ * (tests/day-key.test.ts).
  */
 export function scheduledElsewhereOf(
   packs: readonly QueuePack[],
@@ -59,8 +63,9 @@ export function scheduledElsewhereOf(
   return rows
     .filter((row) => studyable.get(row.pack_id)?.has(row.card_index) ?? false)
     .filter((row) => !inQueue.has(idOf(row.pack_id, row.card_index)))
-    .filter((row) => !isStandIn(dayKey(row.next_review)))
-    .map((row) => ({ pack_id: row.pack_id, card_index: row.card_index, next_review: row.next_review }));
+    .map((row) => ({ pack_id: row.pack_id, card_index: row.card_index, day: dayKey(row.next_review) }))
+    .filter(({ day }) => !isStandIn(day))
+    .map(({ day, ...card }) => ({ ...card, next_review: day }));
 }
 
 /**
@@ -114,7 +119,7 @@ export function finishNextReview(
       key = -(keys.size + 1);
       keys.set(id, key);
     }
-    others.push({ card_index: key, next_review: row.next_review });
+    others.push({ card_index: key, next_review: dayKey(row.next_review) });
   }
   return nextReview([...landed, ...others], today);
 }

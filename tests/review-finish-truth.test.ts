@@ -128,6 +128,24 @@ test("the page hands over only rows the review would deal, and none of the cards
   );
 });
 
+test("a stored day is read once, as a day, however the column came back", () => {
+  // Postgres hands a day written into a timestamp column back as midnight UTC.
+  const packs = [{ id: 1, title: "a", flashcards: [{ question: "q", answer: "a" }, { question: "q", answer: "a" }] }];
+  const rows = [
+    { pack_id: 1, card_index: 0, next_review: `${D2}T00:00:00+00:00` },
+    { pack_id: 1, card_index: 1, next_review: "9999-12-31T00:00:00+00:00" }, // still a stand-in
+  ];
+  assert.deepEqual(scheduledElsewhereOf(packs, rows, []), [{ pack_id: 1, card_index: 0, next_review: D2 }]);
+  // The fold does not trust its caller to have done so.
+  assert.deepEqual(
+    finishNextReview(landedOn(3, D3), queueOf(2, 3), [{ pack_id: 1, card_index: 0, next_review: `${D2}T00:00:00+00:00` }], TODAY),
+    { day: D2, count: 1 },
+  );
+  const fold = src("lib/finish-next-review.ts");
+  assert.match(fold, /card_index: row\.card_index, day: dayKey\(row\.next_review\) \}\)\)/);
+  assert.match(fold, /others\.push\(\{ card_index: key, next_review: dayKey\(row\.next_review\) \}\);/);
+});
+
 test("/review passes the rows the queue was built from, and none after a read that did not all arrive", () => {
   const page = src("app/review/page.tsx");
   assert.match(page, /setElsewhere\(scheduledElsewhereOf\(packsRes\.rows, known, dealt\)\)/);
@@ -149,6 +167,10 @@ test("both faces of a review card are drawn through proseLinesOf, never as the s
   const face = /function FaceProse\([^)]*\) \{([\s\S]*?)\n\}/.exec(session)?.[1] ?? "";
   assert.match(face, /proseLinesOf\(text\)/);
   assert.match(face, /className="block"/);
+  // The one-line face is most cards. It is the first prose line and nothing
+  // else, so the argument is read once, by proseLinesOf, and never drawn.
+  assert.match(face, /if \(lines\.length <= 1\) return <>\{lines\[0\] \?\? ""\}<\/>;/);
+  assert.equal(face.match(/\btext\b/g)?.length, 1, "the stored string is read once, by proseLinesOf");
 });
 
 // ── 3. The milestone ────────────────────────────────────────────────────────
