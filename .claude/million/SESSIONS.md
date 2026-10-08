@@ -11635,3 +11635,211 @@ New owner calls from w46:
    their own files (seconds), so the integrator is not the first to see
    them.
 9. **Carried from Session 55 (d)6–7**, minus what w46 landed (see 6).
+
+## Session 57 — w47, ten fixes on the Mac: Live Notes drops its free wall the moment the plan turns paid, the whole phone row under Next presses Next and a queued second tap no longer skips a question, a pressed rating button or quiz option is tinted instead of shrunk away from the finger, the home card tells a student whose day already counts that the streak is safe, the weak-spots finish counts the cards it cleared, the pack page draws its summary, concepts and card faces without markdown marks and a missed-quiz pass ends on Retake the quiz, LaTeX is written as plain characters, a table is printed as plain rows, a long dashed line is cleaned in milliseconds with a code block's indents kept, and an old stored study plan reads as plain lines
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome, load about 15 from Remotion renders beside it). The w47
+script (`6728a457`): a plan of 10 → 10 built, reviewed and landed; nothing
+was skipped. Five items carry a second commit from their review
+(notes-paid-wall, pack-page-prose-and-missed-finish, math-plain,
+table-rows, plainprose-linear-and-fence). **The integrator's prompt was cut
+at about 90k characters and three of the ten items (table-rows,
+plainprose-linear-and-fence, stored-plan-clean) were missing from it**;
+their records were read back from the workflow journal (wf_51c1e330-19e).
+Pass big pools by file.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8243 pass
+/ 0 fail / 0 skipped** (Session 56: 8125; +118), run as `STYDRA_GATE=1 npm
+test` after the build · build **87/87** (AGENTS.md untouched). Main was
+`6728a457`; 16 cherry-picks, no conflicts. Seven dictionary keys were added
+in all ten locales; HANDOFF-CONVERSION.md now quotes 1,646 (`8c84f6e9`).
+- `notes-paid-wall` 415cd563 → 6975d0b6, 6ee06656 → 1731dde9 ·
+  `quiz-next-row-and-results` 79f95e2a → ff8c1838 ·
+  `study-fx-press-hitbox` 042d01b3 → 45d1e8fd · `home-streak-truth`
+  b120822f → 9648b448 · `weak-spots-cleared-tile` 8ed4c889 → 2b8ce90b ·
+  `pack-page-prose-and-missed-finish` 7bb26586 → 7a9b8382, fix 4e2bbfcc →
+  28e055bf · `math-plain` a95668d6 → 1cbd8ebd, fix 6ec02662 → 969e11af ·
+  `table-rows` b1a759f5 → fd90d7d8, fix f8fc9c08 → 18d8361e ·
+  `plainprose-linear-and-fence` 7b1a69a1 → 55b6a782, fix f543f44d →
+  9fa24b70 · `stored-plan-clean` 95bd59e6 → 454dfe35 · briefs 9a4d4154
+  (`.claude/million/waves/w47-briefs/`).
+- **One test failed on the first whole-suite run** (8242 pass / 1 fail):
+  tests/math-plain.test.ts timed a 90 kB read once and got 254 ms under
+  load (56 ms alone). Integrator repair `ecaffccc`: best of three.
+
+**Deploy.** The integrator pushed `9992bfaf..9a4d4154` at 02:54:22 UTC on
+2026-10-08; `stydra-ax3ueccw8` (dpl_6VPazEGDm8y1LJqwNRAsHEguQv45) Ready
+(Production) inside about two minutes. Seen only by curl at 02:56:32 UTC:
+`/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard` all 200; `/upgrade` has 149.99. Markers read from
+the served chunks and CSS: "Today already counts" and "held your" (home
+streak), "Quiz misses fixed" and "Retake the quiz" (pack page),
+`clearedTile` (weak spots), `data-now-paid` (Live Notes), `varepsilon`
+(math), `.study-fx-option:not(:disabled):active{box-shadow:inset …}` and
+`.study-fx-ratings>button:active{transform:none…}` (press tint),
+`.max-md\:after\:-inset-y-\[13px\]` (Next row). `npm run indexnow` ran at
+about 02:58 UTC (the list ended /zh, /ja, /ko, /si; the status line was cut
+off again). **The integrator then typed `npm run indexnow --dry-run` by
+mistake; npm does not honour that flag for a script, so the same list was
+most likely submitted a second time.** /api/generate and /api/try were
+never called on production; no browser on production.
+
+**Every before/after read of w47 starts from about 02:56 UTC on 2026-10-08.**
+Evidence is under `scratchpad/w47/<item>/` and `scratchpad/w47/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Everything below is a harness measurement on the merged production build
+(next start against a fake Supabase, headless Chrome, every non-local
+request failed by a kill switch, 0 blocked). At about 33 visitors a week
+and no paying customer, none of it is a funnel effect.
+
+**notes-paid-wall.** Before (brief): 8 s after the plan flipped to Pro
+the page still read `{"buy":2,"wall":true,"meter":"Free packs 3/3 this
+month"}`. After (en 390, ko 320): at 3/3 Generate is refused with 1 buy
+link and 0 generate requests; once the plan reads pro the buy links, the
+wall and the meter are gone, the status says "You're on Pro — press
+"Generate study pack" to build this pack." and the next press sends 1
+request (failed at CDP, never reached a server). A control that stays
+free keeps the wall; arriving already at 3/3 behaves the same.
+
+**quiz-next-row-and-results.** Before (brief, 320x568): taps at y498–502,
+in the 12 px under Next, went to the Quiz tab. After, at 320x568, 375x667,
+390x664 and 390x844: Next is 44 px in a 68 px row that ends at the tab
+bar; 12 taps above and 12 below the button inside the row all press Next,
+2 outside do not. A second tap queued behind a main thread blocked 600 ms
+advances one question only (the guard now times the press, not the
+handler). Results with a streak arriving late: CLS 0, nothing moved, pill
+38 px in en/ko/si at 390 and 320, no sideways scroll.
+
+**study-fx-press-hitbox.** Before (brief's replica): a press on the outer
+edge of a button that shrinks under the finger registered 14/24, 8/24 and
+9/24. After: 336/336 (review 144/144, pack 144/144, quiz 48/48; insets 1
+and 0.5 px, holds 40/90/160 ms); the held button's box is unchanged,
+transform none, the tint is a box-shadow.
+
+**home-streak-truth.** Before: the due card always said "Clear them to
+keep your N-day streak alive", also after today had been studied and
+after a held day. After, 18 cells (three states × en/ko/si × 390/320):
+studied today "Today already counts, so your 2-day streak is safe. These
+take about 3 minutes."; held "You missed yesterday and we held your 5-day
+streak. Clear these today to keep it."; at risk unchanged. No overflow,
+CLS 0.
+
+**weak-spots-cleared-tile.** Before: a pass that retired 2 cards finished
+on "2 reviewed | 0 mastered". After (en 320x568): "2 reviewed | 2
+cleared", label on one line, CLS 0, no overflow; reopening shows "No weak
+spots right now".
+
+**pack-page-prose-and-missed-finish.** Before (brief): a heading drawn as
+"### The quadratic formula", `**Complete the square**` with its stars,
+bullets and a table folded into one paragraph. After (en 320): no hashes,
+stars or backticks in the summary, concepts or card faces, lines kept;
+the edit inputs keep the raw value. A pass over the cards a quiz caught
+ends on "Quiz misses fixed / You went back over the 2 cards the quiz
+caught." with Retake the quiz (44 px) and Done, CLS 0; Retake after a
+finished stored run opens a fresh quiz (fix 28e055bf), an open run (2 of
+5 answered) is resumed untouched.
+
+**math-plain.** Before: `\( … \)`, `\frac`, `^2` and `\Delta` drawn
+literally on a card, a quiz question and /solve. After (/solve, en 320):
+"Solve x² - 5x + 6 = 0", "x = (-b ± √(b²-4ac))/(2a)", "ΔH = -285.8
+kJ/mol"; "Cost is $5 and $10 total." is kept as money.
+
+**table-rows.** Before: a markdown table drawn as pipe lines. After
+(/solve full solution): "Root · Value · Check / x₁ · 2 · 0 / x₂ · 3 · 0",
+no overflow. `| a + b | ≤ | a | + | b |` alone is not read as a row (fix
+18d8361e).
+
+**plainprose-linear-and-fence.** Before (brief; Session 56 (d)7): a 90 kB
+token with 40 dashes took 26.5–28.3 s, and a fenced block lost its
+indents and gained a stray "python" line. After (tsx on the merged tree):
+90,000 dashes cleaned in 26 ms; the block keeps its indentation and no
+tag line.
+
+**stored-plan-clean.** Before: a plan saved before the cleaner shipped
+drew "## Day 1", "- task", backticks and "Day 3 — Review". After (en
+320): "Day 1: Foundations" (semibold), "Review cards 1-5", "Day 2:
+Practice", "Day 3: Review".
+
+**Whole tree.** `/` en, `/` si, `/si`, `/try` en and `/try` si: 0
+hydration warnings, 0 console errors. Hard /dashboard and /upload: one
+browser `auth/v1/user` each. /upgrade shows 19.99 and 39.99.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. table-rows, plainprose-linear-and-fence and
+  stored-plan-clean have no signed-out production marker.
+- **Headless desktop Chrome only.** No WebKit, no real phone, no real
+  Instagram webview. Touch was emulated; the Next row, the press tint and
+  the edge presses were not tried under a real finger.
+- **No model was called.** Every solve, quiz, plan and pack text is a
+  canned reply or a function table; how often real packs carry LaTeX, a
+  table or emphasis is unproven.
+- notes-paid-wall: the plan flip is the fake's reply changing, not a
+  Lemon Squeezy webhook.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- The indexnow status line was not read, on either run.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–56, unchanged, except that w46's
+320x568 tap that left the quiz from under Next is now fixed (the lowest
+option sitting about 5 px above the tab bar is not).
+
+New owner calls from w47:
+- **A pressed rating button or quiz option no longer shrinks**; it is
+  tinted. The press feel changed on every study screen.
+- **The home card now says "we held your N-day streak"** after a missed
+  day; that sentence is new copy in ten languages.
+- **A quiz run stored before the deploy** still shows raw `\( … \)` and
+  `**Why**` in its review; only new runs are stored clean.
+- **An old stored plan line that was wholly bold** now draws as body
+  text; only "Day N" lines are semibold.
+- **The pack page's "cases" field still draws raw table rows**, and LaTeX
+  or a table inside an old stored plan or a quiz Why panel is still raw.
+- **Weak spots reopened after a cleared pass** ends "Nothing's tripping
+  you up yet — keep it that way.", the same line a new account reads.
+- **IndexNow was probably pinged twice** for this deploy (see Deploy).
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w47 after a week** (Session 53's list and dates,
+   w44 10-12, w45 and w46 10-13, w47 10-15 from 02:56 UTC 10-08),
+   read-only SQL with hashed ids.
+2. **Table rows and LaTeX inside `plainProse`** (quiz Why panel, grade,
+   old plans) and the pack page's cases field; the `tableRow` helper now
+   lives in lib/table-row.ts.
+3. **Raw summary fields left** on app/upload, app/notes and
+   components/ExamplePack.tsx; /solve's hint panel still shows pipes and
+   loses code indents.
+4. **Dropped by the w47 planner:** /upload's notes box under the tab bar
+   at 320x568; the review finish's "streak saved" line after a held day;
+   /review's sticky rating row, the same padded-row shape as Next,
+   unmeasured.
+5. **Not landed: `invite-title-font`** (Session 54 (d)2, unchanged).
+6. **Review Session 48 (d)2's list**, with mutants.
+7. **Strike from Session 56 (d)** as fixed: 2 (the tap under Next; the
+   last option's 5 px gap stays), 5's stored study plan, 7's
+   `event.timeStamp` note and plainprose's quadratic time. The rest of 5
+   and 7 carries unchanged.
+8. **Left non-blocking by the w47 reviews:**
+   - table-rows: the <100 ms timing test is a single reading and will
+     flake under load as math-plain's did.
+   - plainprose-linear-and-fence: fence indentation is not visible in
+     components/study-fx/ExplainPanel.tsx:67 (`whitespace-pre-line`) or
+     in the grade feedback at app/pack/[id]/page.tsx:1404 (no whitespace
+     class); `plainProse` is not idempotent on fenced input.
+   - stored-plan-clean: `plainPlan` is not idempotent on nested bold.
+   - quiz-next-row-and-results: the run-memo mutant hangs the suite
+     rather than failing it.
+9. **Timing tests under the whole suite.** Any bound read once will fail
+   on a loaded machine; take the best of three as `ecaffccc` does.
+10. **Carried from Session 56 (d)8–9**, unchanged.
