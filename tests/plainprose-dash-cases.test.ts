@@ -204,23 +204,68 @@ function bestRunMs(line: string): number {
   }
   return best;
 }
-const LONG_LINES: [string, string][] = [
-  ["one 90 kB token with 40 dashes", ("a".repeat(2250) + "—").repeat(40)],
-  ["90 kB of a— pairs", "a—".repeat(45000)],
-  ["a 90 kB run of bonds", "CH3—".repeat(22500)],
-  ["90 kB of compounds", "a 10—fold rise. ".repeat(5625)],
-  ["90 kB of asides after a quantity", "CO2—carbon dioxide ".repeat(4500)],
-  ["90 kB of spaced asides", "the cell — a unit ".repeat(4500)],
-  ["a dash and 90 kB of full stops", "x — y" + ".".repeat(90000)],
+/**
+ * Each shape is first read at a tenth of its size, and the 90 kB reading is
+ * taken only when that passes.
+ *
+ * A rule that goes back to re-reading per dash is quadratic, and at 90 kB one
+ * reading of the a— pairs then takes minutes: bestRunMs cannot stop a call it
+ * is inside, so the suite hung instead of failing. At 9 kB the same mistake is
+ * two seconds against ten milliseconds, on a Mac with fifteen builds beside
+ * it, and the bound sits between them. A slow reading is tried again only
+ * while the tries so far add up to under two seconds, so a broken rule is
+ * named by every test that depends on it within seconds. (Two of the shapes
+ * are 81 and 85.5 kB, so their tenth is a little under 9 kB.)
+ */
+const SMALL_MS = 250;
+const SMALL_TRIES_MS = 2000;
+const LONG_SHAPES: [string, (tenths: number) => string][] = [
+  ["one 90 kB token with 40 dashes", (tenths) => ("a".repeat(225 * tenths) + "—").repeat(40)],
+  ["90 kB of a— pairs", (tenths) => "a—".repeat(4500 * tenths)],
+  ["a 90 kB run of bonds", (tenths) => "CH3—".repeat(2250 * tenths)],
+  ["90 kB of compounds", (tenths) => "a 10—fold rise. ".repeat(Math.round(562.5 * tenths))],
+  ["90 kB of asides after a quantity", (tenths) => "CO2—carbon dioxide ".repeat(450 * tenths)],
+  ["90 kB of spaced asides", (tenths) => "the cell — a unit ".repeat(450 * tenths)],
+  ["a dash and 90 kB of full stops", (tenths) => "x — y" + ".".repeat(9000 * tenths)],
 ];
-for (const [name, line] of LONG_LINES) {
+const smallReadings = new Map<string, number>();
+function smallRunMs(name: string, line: string): number {
+  let best = smallReadings.get(name);
+  if (best !== undefined) return best;
+  best = Infinity;
+  let spent = 0;
+  for (let i = 0; i < 3 && best >= SMALL_MS && spent < SMALL_TRIES_MS; i++) {
+    const from = performance.now();
+    plainProse(line);
+    const ms = performance.now() - from;
+    best = Math.min(best, ms);
+    spent += ms;
+  }
+  smallReadings.set(name, best);
+  return best;
+}
+/** Fails, naming the shape, when its 9 kB form is already too slow to be linear. */
+function assertSmallFormIsQuick(name: string, small: string): void {
+  const ms = smallRunMs(name, small);
+  assert.ok(
+    ms < SMALL_MS,
+    `${name}: a tenth of it took ${Math.round(ms)} ms (limit ${SMALL_MS}), so the 90 kB line was not read`,
+  );
+}
+for (const [name, build] of LONG_SHAPES) {
+  test(`plainProse reads a tenth of ${name} in milliseconds`, () => {
+    assertSmallFormIsQuick(name, build(1));
+  });
   test(`plainProse reads ${name} in linear time`, () => {
-    const ms = bestRunMs(line);
+    assertSmallFormIsQuick(name, build(1));
+    const ms = bestRunMs(build(10));
     assert.ok(ms < LINEAR_MS, `${name}: ${Math.round(ms)} ms`);
   });
 }
 
 test("the long lines come out as the short ones do", () => {
+  // These are the 90 kB lines again, so none is read until every 9 kB form has passed.
+  for (const [name, build] of LONG_SHAPES) assertSmallFormIsQuick(name, build(1));
   assert.equal(plainProse("a—".repeat(45000)), "a, ".repeat(44999) + "a");
   assert.equal(plainProse("CH3—".repeat(22500)), "CH3—".repeat(22499) + "CH3");
   assert.equal(plainProse("a 10—fold rise. ".repeat(5625)), "a 10-fold rise. ".repeat(5625).trim());
