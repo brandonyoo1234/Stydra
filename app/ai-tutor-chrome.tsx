@@ -24,6 +24,7 @@ import { isSessionOutage } from "@/lib/supabase-errors";
 import { scrollBehavior } from "@/lib/reduced-motion";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { recentHistory, type TutorMessage } from "@/lib/tutor-history";
+import { tutorAnchor, retryableFailure, retryQuestion, withoutFailedTurn } from "@/lib/tutor-turn";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { tabStops, wrapTabStop } from "@/lib/use-fullscreen-dialog";
 import { cardsFor, packsFor, turnQuery, TUTOR_CARDS_PER_PACK, TUTOR_PACKS } from "@/lib/card-context";
@@ -196,7 +197,16 @@ type Pack = { id: number; title: string; flashcards: { question: string; answer:
  * it never goes back up the wire, and `speak` is handed the reply alone, so the
  * note is never read aloud.
  */
-type SidebarMessage = TutorMessage & { truncated?: true };
+type SidebarMessage = TutorMessage & {
+  truncated?: true;
+  /**
+   * On a failed turn that asking again could fix, which is every failure but a
+   * plan wall. Decided where the route's code is known and kept on the message,
+   * because by the time the list draws it the response is gone. Like `failed`
+   * it never goes up the wire: `recentHistory` drops the whole exchange.
+   */
+  retryable?: true;
+};
 
 /**
  * A tutor reply, a line at a time.
@@ -533,13 +543,21 @@ function useAITutor() {
     return new Promise<Pack[]>((resolve) => { awaitedRef.current.push(resolve); });
   }
 
-  async function runSendMessageText(text: string) {
+  /**
+   * `retry` is Try again under a failed turn: the same question, sent as if for
+   * the first time. The failed exchange comes off the transcript as the
+   * question goes back on, so it ends question then answer with one question
+   * bubble, and the box is left alone because whatever the student has typed
+   * since is not what is being sent.
+   */
+  async function runSendMessageText(text: string, retry = false) {
     if (!text.trim() || loading) return;
     // Captured before the optimistic append below, so the turn being sent isn't
-    // duplicated into its own history.
+    // duplicated into its own history. A failed exchange is never in it, so a
+    // retry sends the history its first attempt did.
     const history = recentHistory(messages);
-    setInput("");
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
+    if (!retry) setInput("");
+    setMessages((prev) => [...(retry ? withoutFailedTurn(prev) : prev), { role: "user", content: text }]);
     setLoading(true);
     // try/finally is load-bearing: this function guards on `loading`, so if a
     // network failure throws past setLoading(false) the tutor is stuck
@@ -554,6 +572,10 @@ function useAITutor() {
     // doesn't just go quiet. What it must not do is come back on the next turn
     // as something the tutor said. See lib/tutor-history.ts.
     let failed = true;
+    // Whether Try again is worth drawing under it. A throw never reaches the
+    // line that could say otherwise: a dropped connection and a deadline are
+    // the failures a second press fixes most often.
+    let retryable = true;
     try {
       // The library as the read left it. See `packsRef`: reading `packs` here
       // sends whatever had arrived by the time the student pressed send,
@@ -592,6 +614,7 @@ function useAITutor() {
       const r = await readApi<{ reply?: string; truncated?: boolean }>(res);
       const answer = r.ok ? apiTextOr(r.data.reply, "") : "";
       failed = !answer;
+      retryable = r.ok || retryableFailure(r.code);
       reply = answer || (r.ok ? t("tutor.failed") : apiErrorMessage(r, t, "tutor.failed"));
       // Only when there is a reply to be short of: an error message in the
       // bubble is a whole message, whatever the response that carried it said.
@@ -610,8 +633,19 @@ function useAITutor() {
       content: reply,
       ...(truncated && { truncated: true as const }),
       ...(failed && { failed: true as const }),
+      ...(failed && retryable && { retryable: true as const }),
     }]);
     speak(reply);
+  }
+
+  /**
+   * Try again, under a failed turn. Through the same single flight as Send, so
+   * a double press asks once: the second finds the first still running.
+   */
+  const retryText = retryQuestion(messages);
+  function retryLast() {
+    if (retryText === null || loading) return;
+    sendMessageText(retryText, true);
   }
 
   function sendMessage() {
@@ -620,7 +654,7 @@ function useAITutor() {
 
   const retryPacks = useCallback(() => setPacksKey((k) => k + 1), []);
 
-  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, usage, userId, userEmail, t };
+  return { ...speech, messages, input, setInput, loading, packs, packsFailed, retryPacks, warmPacks, sendMessage, canRetry: retryText !== null, retryLast, usage, userId, userEmail, t };
 }
 
 /** Everything the two tutor surfaces below read. One state, two renderings. */
@@ -638,14 +672,20 @@ export type AITutor = ReturnType<typeof useAITutor>;
  * is the same idea for the surface that is `display:none` at this width: an
  * element with no layout box can't be scrolled to, and asking is pointless.
  */
-function useScrollAnchor(dep: unknown, active: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
+function useScrollAnchor(dep: readonly SidebarMessage[], active: boolean) {
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const replyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = ref.current;
+    // An answer that has just landed is read from its first line; everything
+    // else, the student's own message and the dots under it, is followed to
+    // the end. See lib/tutor-turn.ts. `replyRef` is on the last row only while
+    // that row is the tutor's, so a stale one can't be scrolled to.
+    const reply = tutorAnchor(dep) === "reply" ? replyRef.current : null;
+    const el = reply ?? bottomRef.current;
     if (!active || !el || el.getClientRects().length === 0) return;
-    el.scrollIntoView({ behavior: scrollBehavior() });
+    el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   }, [dep, active]);
-  return ref;
+  return { bottomRef, replyRef };
 }
 
 /**
@@ -755,11 +795,11 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
   setCollapsed: (v: boolean) => void;
 }) {
   const {
-    messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, t,
+    messages, input, setInput, loading, packs, packsFailed, retryPacks, sendMessage, canRetry, retryLast, t,
     canHear, listening, speaking, startListening, stopListening, stopSpeaking,
   } = tutor;
   // Collapsed, the list isn't rendered at all, so there is nothing to follow.
-  const bottomRef = useScrollAnchor(messages, !collapsed);
+  const { bottomRef, replyRef } = useScrollAnchor(messages, !collapsed);
   // The mic in this header is on screen from the first paint on a desktop pack,
   // and by default it prefetched /voice-tutor inside the pack's own reads. It
   // waits for them the way the bottom nav's tabs and the pack's own tutor
@@ -837,9 +877,15 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
               the fold, and message bubbles are <div>s, so tabbing lands on the
               question box below and never on anything that would scroll this
               back up (WCAG 2.1.1). */}
+          {/* `relative` so the log is the containing block of the `sr-only`
+              thinking label, which is position:absolute. Without it the label
+              is laid out against the panel, as far down as the transcript is
+              long, and scrolling the dots into view scrolled the panel too:
+              in the phone sheet the question box rode up the screen while
+              the tutor thought. */}
           <div role="log" aria-live="polite" aria-relevant="additions" aria-label={t("tutor.title")}
             tabIndex={0}
-            className="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar">
+            className="flex-1 overflow-y-auto relative p-3 space-y-2 no-scrollbar">
             <div className="flex justify-start">
               <div className="max-w-[90%] rounded-2xl px-3 py-2"
                 style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
@@ -847,7 +893,8 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
               </div>
             </div>
             {messages.map((msg, i) => (
-              <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+              <div key={i} ref={i === messages.length - 1 && msg.role === "assistant" ? replyRef : undefined}
+                className={`flex scroll-mt-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className="max-w-[90%] rounded-2xl px-3 py-2"
                   style={{
                     background: msg.role === "user" ? S.primary : S.bg,
@@ -859,6 +906,16 @@ export function AISidebar({ tutor, collapsed, setCollapsed }: {
                 </div>
               </div>
             ))}
+            {/* Under a turn that failed, and only the last one: the question
+                was cleared from the box when it was sent, so without this the
+                way forward is typing it again. Not under a plan wall, where a
+                second press gets the same sentence. See lib/tutor-turn.ts. */}
+            {canRetry && (
+              <div className="flex justify-start">
+                <button type="button" onClick={retryLast} disabled={loading}
+                  className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-50">{t("common.retry")}</button>
+              </div>
+            )}
             {loading && (
               <div className="flex justify-start">
                 <div className="rounded-2xl px-3 py-2" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
@@ -1004,12 +1061,12 @@ function MobileAISheet({ tutor, open, onClose }: {
   onClose: () => void;
 }) {
   const {
-    messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, t,
+    messages, input, setInput, loading, packsFailed, retryPacks, sendMessage, canRetry, retryLast, t,
     canHear, listening, speaking, startListening, stopListening, stopSpeaking,
   } = tutor;
   // Closed, the sheet is still mounted and merely translated off-screen, so it
   // would otherwise chase a conversation nobody is looking at.
-  const bottomRef = useScrollAnchor(messages, open);
+  const { bottomRef, replyRef } = useScrollAnchor(messages, open);
   // Null in a browser with no visualViewport, and null while the sheet is
   // closed — both of which draw the unchanged `bottom-0` / `70dvh` sheet.
   const visible = useVisibleViewport(open);
@@ -1023,14 +1080,15 @@ function MobileAISheet({ tutor, open, onClose }: {
     if (open) {
       openerRef.current = document.activeElement as HTMLElement | null;
       setTimeout(() => inputRef.current?.focus(), 300);
-      bottomRef.current?.scrollIntoView();
+      // Where the conversation was left: at the top of an answer, or at its end.
+      (replyRef.current ?? bottomRef.current)?.scrollIntoView();
       return;
     }
     // `inert` sends focus to <body> when the sheet closes. Put it back where
     // the student left it instead, so the next Tab carries on from there.
     openerRef.current?.focus?.();
     openerRef.current = null;
-  }, [open, bottomRef]);
+  }, [open, bottomRef, replyRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -1120,10 +1178,11 @@ function MobileAISheet({ tutor, open, onClose }: {
 
         {/* Messages. See the sidebar's copy for why this is a log. `inert`
             above takes the sheet out of the accessibility tree while it is
-            closed, so only the surface actually on screen announces. */}
+            closed, so only the surface actually on screen announces. And for
+            why it is `relative`: that is what keeps the sheet itself still. */}
         <div role="log" aria-live="polite" aria-relevant="additions" aria-label={t("tutor.title")}
           tabIndex={0}
-          className="flex-1 overflow-y-auto p-3 space-y-2 scroll-touch no-scrollbar">
+          className="flex-1 overflow-y-auto relative p-3 space-y-2 scroll-touch no-scrollbar">
           <div className="flex justify-start">
             <div className="max-w-[85%] rounded-2xl px-3 py-2"
               style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
@@ -1131,7 +1190,8 @@ function MobileAISheet({ tutor, open, onClose }: {
             </div>
           </div>
           {messages.map((msg, i) => (
-            <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+            <div key={i} ref={i === messages.length - 1 && msg.role === "assistant" ? replyRef : undefined}
+              className={`flex scroll-mt-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               <div className="max-w-[85%] rounded-2xl px-3 py-2"
                 style={{
                   background: msg.role === "user" ? S.primary : S.bg,
@@ -1143,6 +1203,12 @@ function MobileAISheet({ tutor, open, onClose }: {
               </div>
             </div>
           ))}
+          {canRetry && (
+            <div className="flex justify-start">
+              <button type="button" onClick={retryLast} disabled={loading}
+                className="btn-ghost min-h-11 px-4 text-sm disabled:opacity-50">{t("common.retry")}</button>
+            </div>
+          )}
           {loading && (
             <div className="flex justify-start">
               <div className="rounded-2xl px-3 py-2" style={{ background: S.bg, border: `1px solid ${S.border}` }}>
