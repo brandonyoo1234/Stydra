@@ -101,6 +101,7 @@ import { UploadTabLabel } from "@/components/UploadPhoneHeader";
 import { NOT_A_SENTENCE } from "@/lib/field-keyboard";
 import { isSubmitEnter } from "@/lib/keyboard";
 import { Icon } from "@/components/Icon";
+import { ModelProse } from "@/components/ModelProse";
 import {
   coerceCard,
   coerceConcept,
@@ -3379,8 +3380,8 @@ function UploadForm() {
                       // valid content inside a button.
                       <button type="button" onClick={() => setEditingStep(i)} className="w-full text-left cursor-pointer">
                         <span className="label mono block" style={{ color: S.muted }}>{t("upload.stepLabel", { n: step.step })}</span>
-                        <span className="block text-lg font-semibold mt-1" style={{ color: S.text }}>{step.heading}</span>
-                        <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{step.content}</span>
+                        <span className="block text-lg font-semibold mt-1" style={{ color: S.text }}><ModelProse text={step.heading} /></span>
+                        <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={step.content} /></span>
                         <span className="label block mt-2">{t("upload.clickToEdit")}</span>
                       </button>
                     )}
@@ -3410,8 +3411,8 @@ function UploadForm() {
                       </div>
                     ) : (
                       <button type="button" onClick={() => setEditingConcept(i)} className="w-full text-left cursor-pointer">
-                        <span className="block font-semibold" style={{ color: S.text }}>{concept.term}</span>
-                        <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{concept.definition}</span>
+                        <span className="block font-semibold" style={{ color: S.text }}><ModelProse text={concept.term} /></span>
+                        <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={concept.definition} /></span>
                         <span className="label block mt-2">{t("upload.clickToEdit")}</span>
                       </button>
                     )}
@@ -3444,9 +3445,9 @@ function UploadForm() {
                     ) : (
                       <button type="button" onClick={() => setEditingCard(i)} className="w-full text-left cursor-pointer">
                         <span className="label block mb-1" style={{ color: S.primary }}>{t("upload.question")}</span>
-                        <span className="block max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}>{card.question}</span>
+                        <span className="block max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}><ModelProse text={card.question} /></span>
                         <span className="label block mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</span>
-                        <span className="block max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>{card.answer}</span>
+                        <span className="block max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={card.answer} /></span>
                         <span className="label block mt-2">{t("upload.clickToEdit")}</span>
                       </button>
                     )}

@@ -38,6 +38,7 @@ import UsageMeter from "@/components/UsageMeter";
 import LastFreePack from "@/components/LastFreePack";
 import { UpgradePrompt } from "@/components/UpgradePrompt";
 import { Icon } from "@/components/Icon";
+import { ModelProse } from "@/components/ModelProse";
 import { BrowserHint } from "@/components/BrowserHint";
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import {
@@ -1442,8 +1443,8 @@ export default function LiveNotesPage() {
                   {studyGuide.map((step, i) => (
                     <div key={i} className="py-3">
                       <span className="label mono">{t("notes.step", { n: step.step })}</span>
-                      <p className="font-medium mt-1" style={{ color: S.text }}>{step.heading}</p>
-                      <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>{step.content}</p>
+                      <p className="font-medium mt-1" style={{ color: S.text }}><ModelProse text={step.heading} /></p>
+                      <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}><ModelProse text={step.content} /></p>
                     </div>
                   ))}
                 </div>
@@ -1456,8 +1457,8 @@ export default function LiveNotesPage() {
                 <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
                   {keyConcepts.map((concept, i) => (
                     <div key={i} className="py-3">
-                      <p className="font-medium" style={{ color: S.text }}>{concept.term}</p>
-                      <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>{concept.definition}</p>
+                      <p className="font-medium" style={{ color: S.text }}><ModelProse text={concept.term} /></p>
+                      <p className="mt-1 max-w-[var(--measure)] text-sm" style={{ color: S.prose }}><ModelProse text={concept.definition} /></p>
                     </div>
                   ))}
                 </div>
@@ -1471,9 +1472,9 @@ export default function LiveNotesPage() {
                   {flashcards.map((card, i) => (
                     <div key={i} className="py-3">
                       <p className="label mb-1">{t("pack.question")}</p>
-                      <p className="max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}>{card.question}</p>
+                      <p className="max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}><ModelProse text={card.question} /></p>
                       <p className="label mb-1 mt-3">{t("pack.answer")}</p>
-                      <p className="max-w-[var(--measure)] text-sm" style={{ color: S.prose }}>{card.answer}</p>
+                      <p className="max-w-[var(--measure)] text-sm" style={{ color: S.prose }}><ModelProse text={card.answer} /></p>
                     </div>
                   ))}
                 </div>

@@ -6,6 +6,7 @@ import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useSingleFlight } from "@/lib/single-flight";
 import { S } from "@/lib/theme-tokens";
 import { NavLogo } from "@/components/NavLogo";
+import { ModelProse } from "@/components/ModelProse";
 import { useI18n } from "@/app/language-provider";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { readApi } from "@/lib/api-response";
@@ -159,13 +160,13 @@ function FlashcardItem({ question, answer }: Flashcard) {
         <div aria-hidden={flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden]"
           style={{ background: S.surface }}>
           <span className="label" {...fpText("pack.question")}>{t("pack.question")}</span>
-          <p className="text-base font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}>{question}</p>
+          <p className="text-base font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}><ModelProse text={question} /></p>
           <span className="label" {...fpText("pack.clickToReveal")}>{t("pack.clickToReveal")}</span>
         </div>
         <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex flex-col justify-between gap-2 rounded-xl p-6 [backface-visibility:hidden] [transform:rotateY(180deg)]"
           style={{ background: TINT, border: `1px solid ${TINT_BORDER}` }}>
           <span className="label" style={{ color: S.primary }} {...fpText("pack.answer")}>{t("pack.answer")}</span>
-          <p className="text-base leading-relaxed wrap-anywhere" style={{ color: S.text }}>{answer}</p>
+          <p className="text-base leading-relaxed wrap-anywhere" style={{ color: S.text }}><ModelProse text={answer} /></p>
           <span className="label" {...fpText("share.clickToSeeQuestion")}>{t("share.clickToSeeQuestion")}</span>
         </div>
       </div>

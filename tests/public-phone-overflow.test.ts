@@ -67,7 +67,7 @@ test("a shared pack's title and both faces of its cards break a word that is wid
   const column = classesBefore(SHARE, "div", SHARE.lastIndexOf("<p", SHARE.indexOf("{packTitle}</h1>")), "the title's column");
   need(column, ["min-w-0"], "the title's column");
 
-  for (const [side, anchor] of [["question", "{question}</p>"], ["answer", "{answer}</p>"]] as const) {
+  for (const [side, anchor] of [["question", "<ModelProse text={question} /></p>"], ["answer", "<ModelProse text={answer} /></p>"]] as const) {
     need(classesBefore(SHARE, "p", SHARE.indexOf(anchor), `the shared card's ${side}`), ["wrap-anywhere"], `the shared card's ${side}`);
   }
 });
