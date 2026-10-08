@@ -75,6 +75,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   "stydra-study-plan-": "PER_USER",
   "stydra-podcast-recap-": "PER_USER",
   "stydra-quiz-run-": "PER_USER",
+  // The score this account last finished a pack's quiz with, which a retake is
+  // told it beat (lib/quiz-run-store.ts). One student's own result, and scoped
+  // because the sentence it feeds is a claim about the reader: on the school
+  // computer the next student's first quiz on a shared pack would otherwise be
+  // congratulated for going up from a score somebody else got.
+  "stydra-quiz-score-": "PER_USER",
   "stydra-last-solve": "PER_USER",
   stydra_upgrade_nudge_dismissed_at: "PER_USER",
   // Whether this account's first pack has already been counted. One student's
