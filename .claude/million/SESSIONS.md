@@ -11843,3 +11843,230 @@ New owner calls from w47:
 9. **Timing tests under the whole suite.** Any bound read once will fail
    on a loaded machine; take the best of three as `ecaffccc` does.
 10. **Carried from Session 56 (d)8–9**, unchanged.
+
+## Session 58 — w48, ten fixes on the Mac: the daily review's finish names the same next-review day as the home and draws card faces as prose with a line for a streak milestone day, a table and LaTeX are printed plain by every prose cleaner and a list marker comes off only where two lines carry one, a just-made pack is drawn without the model's marks on /upload, /notes and the shared-pack page, the quiz Why panel, the typed-answer feedback and /solve's hint keep line breaks and code indents, the long-line tests fail in seconds when a dash rule turns quadratic, a long tutor answer opens at its first line with Try again under a failed turn, Voice Tutor's typed-tutor link opens the sheet where the student stands and the Korean paywall headline drops 은(는), an emptied weak-spots list says none is marked Forgot right now, the home rail counts cards over own packs and says "You studied today", and a quiz retake that beat the last score says so
+
+**Where it ran.** The owner's Mac (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w48 script (`9e8bc41e`): a plan of 10 → 10 built and
+landed. Four items carry a fix commit from their review
+(review-finish-truth, plainprose-table-math, quiz-beat-last-score, and
+home-momentum-truth's count commit rewritten). **The integrator's prompt
+was cut at about 99k characters again**: home-momentum-truth's record
+stopped inside its review (the verdict read SHIP, six mutants killed) and
+quiz-beat-last-score's record was not in it at all. Quiz was landed on its
+branch's three commits, its own tests and the merged gate; **its review
+text was never read by the integrator.** Pass big pools by file.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8348 pass
+/ 0 fail** (Session 57: 8243; +105), run as `STYDRA_GATE=1 npm test` after
+the build · build **87/87** (AGENTS.md untouched). Main was `de6606a2` +
+the script commit; 17 cherry-picks. Five dictionary leaves were added in
+all ten locales; HANDOFF-CONVERSION.md quotes 1,651. The three branches
+that each quoted their own count conflicted there and were resolved to the
+running number (1,648 → 1,649 → 1,650 → 1,651).
+- `review-finish-truth` e4a3f3b3 → 65afa635, 50860da4 → 577f751d, fix
+  b446735c → c25778fc · `plainprose-table-math` a797c338 → 1d6744fc, fix
+  a9790530 → 653875f3 · `model-prose-screens` fef11d91 → 641aa27d ·
+  `prose-whitespace` 954238a9 → 0aeb7d3f · `plainprose-mutant-guard`
+  0d466a8d → ad4598a8 · `tutor-reply-top-and-retry` efc566a0 → 46786c76 ·
+  `voice-tutor-link-and-ko-wall` 6505c3dd → 4f4dae09 ·
+  `weak-spots-cleared` 6ff7710e → a56616d0, 69138d59 → d0b668d5 ·
+  `home-momentum-truth` 6e8fafa6 → b0eadb9b, 22e8def8 → 089ee705 ·
+  `quiz-beat-last-score` 10f2748b → abbaf5c2, 8653e2f5 → 913970b0, fix
+  dc979b76 → ac1c6b67 · briefs 23b435ed
+  (`.claude/million/waves/w48-briefs/`).
+- **Two integrator repairs.** `0bcb251e`: tests/model-prose-screens.test.ts
+  expected "- case one" on a just-made pack, and plainprose-table-math's
+  rule takes the marker off when two lines carry one; the expectation now
+  reads "case one" / "case two". `4db0085a`: the handoff's parity line
+  read "1,651/1,648" after the count conflicts and tests/docs.test.ts
+  failed on it.
+
+**Deploy.** The integrator pushed `de6606a2..23b435ed` at 13:37:24 UTC on
+2026-10-08; `stydra-36q9if8hn` (dpl_B8H7M4HhirsZJw67QUJyvrznkGGX) Ready
+(Production) inside about two minutes. Seen only by curl at 13:39:34 UTC:
+`/api/health/ai` `{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`,
+`/upgrade`, `/dashboard` all 200; `/upgrade` has 149.99. Markers read from
+the served chunks: "Up from {prev}/{total} last time" (quiz), "You studied
+today" (home rail), "None of the cards you have rated is marked" (weak
+spots), "That is a real streak" (review finish). `npm run indexnow` ran
+once, at about 13:41 UTC: "IndexNow 200: submitted 23 URLs for
+stydra.xyz". /api/generate and /api/try were never called on production;
+no browser on production.
+
+**Every before/after read of w48 starts from about 13:40 UTC on 2026-10-08.**
+Evidence is under `scratchpad/w48/<item>/` and `scratchpad/w48/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Everything below is a harness measurement on the merged production build
+(next start against a fake Supabase, headless Chrome, every non-local
+request failed by a kill switch, 0 blocked), or a test on the merged tree
+where it says so. At about 33 visitors a week and no paying customer, none
+of it is a funnel effect.
+
+**review-finish-truth.** Before (main, en 390): 20 cards rated with 4
+others already scheduled for Sat Oct 10; the finish said "Next review:
+Sun, Oct 11 (8 cards)" and its calendar link 10-11, while the home said
+Sat Oct 10 · 4 cards. Faces drew `\( x^2 \)` and `**x**` raw. After
+(merged, en 390): finish "Next review: Sat, Oct 10 (4 cards)", calendar
+20261010T210000, home "Next review: Sat, Oct 10 · 4 cards"; face "What is
+x² when x = 3?" with the answer on three lines; day 3 reads "3 days in a
+row. That is a real streak.", day 5 the plain streak line, row height 20
+on both. 18 taps above, below and between the rating buttons at 320x568
+and 390x664 still do nothing (measured harmless on main, nothing built).
+
+**plainprose-table-math.** Before (tsx on main): `plainProse`, `plainPlan`
+and `proseLinesOf` returned a table and `\( x^2 \)` byte for byte. After
+(merged tests): "Because x² grows and a/b < 1. / Phase · Result / Mitosis
+· 2 cells"; a list marker comes off only when two or more lines carry
+one, so a one-line "- 285.8 kJ/mol" keeps its minus (fix 653875f3, which
+also made the bullet rule and `isPlanDayHeading` linear).
+
+**model-prose-screens.** Before (main, dev): the /upload and /notes result
+showed 3 "###", 8 "**", 2 backticks and the step as one run-on line;
+/share 1 and 4. After (merged, en 320 and 390): 0 / 0 / 0 on all three,
+"case one" and "case two" on their own lines, the edit inputs keep the raw
+text, flipping a shared card moves nothing.
+
+**prose-whitespace.** Before: the Why panel and /solve's hint were
+`whitespace-pre-line` (code at 0 px indent), the typed-answer feedback
+folded 12 lines into 7, a hint's table showed its pipes. After: pinned by
+tests/prose-whitespace.test.ts on the merged tree only; no in-app walk.
+
+**plainprose-mutant-guard.** Before: with the run memo deleted the dash
+test file had not finished after 308 s. After (branch, per its review):
+it fails in seconds naming the shape; on the merged tree the file passes.
+
+**tutor-reply-top-and-retry.** Before (main): a 30-paragraph reply opened
+on "Paragraph 24"/"26"; a failed turn had no button. After (merged, ko
+rail 1024x600): first visible line "Paragraph 1", the composer does not
+move on the second question; a 500 draws "다시 시도" (86x44), one press
+sends the same question once (2 requests, 1 user bubble) and the answer
+replaces the failure; a quota wall draws no button.
+
+**voice-tutor-link-and-ko-wall.** Before: the link was an `<a>` that left
+for `/` with the sheet shut; ko walls read "심층 해설은(는) Pro 전용
+기능입니다". After (merged; free and pro, en and ko, 390 and 320): a
+button, path stays /voice-tutor, the sheet is on screen in about 240 ms
+and a typed question gets its reply; si/de/fr labels stay inside the
+paragraph at 320; ko walls "Pro 전용 기능: 심층 해설" and "Max 전용 기능:
+팟캐스트 요약", scrollWidth 320.
+
+**weak-spots-cleared.** Before: an account with three rated cards and none
+Forgot read the new-account explanation. After (merged; en/ko/si at 320
+and 390): "None of the cards you have rated is marked Forgot right now.
+Rate one Forgot while studying and it lands here."; a new account keeps
+the old text; a failed read keeps could-not-load; one card_progress read,
+no overflow, CLS 0.
+
+**home-momentum-truth.** Before (main's expressions): sample only read
+"packs built 0 / cards created 16"; a day studied in another browser read
+"Nothing reviewed yet today". After (merged; en/ko/si at 390 and 320):
+sample only 0 / 0, sample + a 12-card pack 1 / 12, studied elsewhere "You
+studied today", not studied "Nothing reviewed yet today"; one
+`auth/v1/user`, no overflow, CLS 0.
+
+**quiz-beat-last-score.** Before: a retake's results never named the last
+score. After (merged; en/ko/si at 320x568 and 390x844): first 6/10 says
+nothing; a retake at 9/10 says "Up from 6/10 last time" with the burst,
+and says it again after a reload without the burst; 7/10 after 9 says
+nothing; 8/10 after 7 says "Up from 7/10 last time" with no burst; row
+height 20 in every state, CLS 0, no sideways scroll.
+
+**Whole tree.** `/` and `/try` in en and si: 0 hydration warnings, 0
+console errors, scrollWidth 390. Hard /dashboard and /upload: one browser
+`GET auth/v1/user` each (plus its preflight). /upgrade shows 19.99 and
+39.99.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. The prose cleaners, the tutor, Voice Tutor and the pack
+  screens have no signed-out production marker.
+- **quiz-beat-last-score's review was not read** by the integrator (see
+  Where it ran); home-momentum-truth's was read only as far as its
+  verdict.
+- **Headless desktop Chrome only.** No WebKit, no real phone, no real
+  Instagram webview, no soft keyboard over the tutor sheet.
+- **No model was called.** Every pack, tutor reply and quiz is canned.
+- prose-whitespace and plainprose-mutant-guard were not walked in a
+  browser on the merged tree; tests only.
+- **/upload after Generate, canned stream landing in one chunk:** CLS read
+  0.21 on some runs and 1.04 (320) / 0.68 (390) on others, all of it
+  within 120 ms of the press as the three sections swap places (the item
+  itself read 0.22, main under dev 0.25). Not traced to a w48 commit and
+  not measured on a real stream.
+- /notes after save still runs to about 424 px at 320 (the Start studying
+  / Open pack / New recording row), as on main.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- The nine non-English milestone, weak-spots, home and quiz sentences were
+  not read by a speaker.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–57, unchanged.
+
+New owner calls from w48:
+- **The emptied weak-spots copy** says "None of the cards you have rated
+  is marked Forgot right now", not "you cleared them": card_progress holds
+  no history. The page now reads every progress row of the account.
+- **The review finish says "N days in a row. That is a real streak."** on
+  milestone days, on every finish of that day; new copy in ten languages.
+- **A list marker is taken off a pack field** only when two or more lines
+  carry one; a one-line field keeps its hyphen, because it may be a minus.
+- **Reopening the phone tutor sheet** lands at the top of the last reply,
+  not the transcript's end; Try again also shows for a 401 or a 400 a
+  second press cannot fix.
+- **The quiz burst** now needs a retake two or more up; the run sparks
+  come at 15, 20, 30 and 50 in a row.
+- **A table's cells and x² now reach the voice** (plainProse feeds speech);
+  unheard.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w48 after a week** (Session 57's dates; w48
+   10-15 from 13:40 UTC 10-08), read-only SQL with hashed ids.
+2. **/upload's layout shift after Generate** on a real-paced stream, and
+   /notes' 424 px row after save (see (b)).
+3. **Dropped by the w48 planner:** walk-phone-overflow (no fix found);
+   a signed-out owner on /pack reading PackNotYours; a perfect pack run
+   leading to the quiz as primary; a best-run tile on the review finish;
+   halfway and last-card labels in a session; the lapse sentence; the
+   "Streak saved" line; the merged candidates.
+4. **Carried from Session 57 (d)**: 5 (`invite-title-font`), 6, 9, 10 and
+   what is left of 3, 4 and 8. Struck as fixed: 2 (tables and LaTeX in
+   plainProse, the Why panel, grade and old plans), 3's /upload and
+   /notes fields, 8's fence indentation in ExplainPanel and the grade
+   feedback, 8's `plainPlan` on nested bold and the run-memo mutant that
+   hung the suite. The pack page's cases field and
+   components/ExamplePack.tsx were not checked.
+5. **Left non-blocking by the w48 reviews:**
+   - review-finish-truth: a paused finish names the later day while the
+     home reads the unrated due cards as today; a "today" calendar link
+     can be for 21:00 already past; a face that opens "# of protons"
+     loses its "#".
+   - plainprose-table-math: `plainProse` keeps "- 5 apples" where
+     `proseLinesOf` would strip it; "Run `ls | grep foo`" above a lone
+     separator reads as a table header.
+   - model-prose-screens: the tests do not tie a field to its slot;
+     `ModelProse` exists twice (components/ and the pack page's copy).
+   - prose-whitespace: /solve's hint turns "- 5 is negative" into "• 5 is
+     negative"; a tab mutant in `folded()` survives; a hint wrapped in one
+     bare fence or sent with CRLF still loses its indent.
+   - plainprose-mutant-guard: tuned to one mutant; with the operator memo
+     broken instead it still takes tens of seconds, and six of the seven
+     tenth-size guards were never shown to fail.
+   - tutor-reply-top-and-retry: coverage is mostly source pins.
+   - voice-tutor-link-and-ko-wall: a `disabled` on the button passes the
+     test; the event name is a literal in three files; ko
+     `noWeakSpotsSub` still carries "(으)로".
+   - weak-spots-cleared: the wiring tests are exact-source pins; hi reads
+     awkwardly once filled.
+6. **Read quiz-beat-last-score's review** from the workflow journal
+   (wf_a17f8c7c-f87) and carry its notes.
