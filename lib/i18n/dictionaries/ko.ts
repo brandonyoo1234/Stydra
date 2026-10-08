@@ -1143,7 +1143,7 @@ const ko: Dictionary = {
     footer: "플래시카드 하나당 {xp} XP · 친구를 더 추가해 리더보드를 키워 보세요",
   },
   upgradeWall: {
-    isFeature: "{feature}은(는) {plan} 전용 기능입니다",
+    isFeature: "{plan} 전용 기능: {feature}",
     switchMax: "Max로 변경 — 일할 계산",
     proPortalBlurb: "Pro를 이용 중이므로 구독을 하나 더 사지 마세요 — 결제 포털을 열고 “요금제 변경”에서 Max를 고르시면 됩니다. Pro 이번 달의 남은 기간은 자동으로 적립됩니다.",
     paidPortal: "결제 관리",

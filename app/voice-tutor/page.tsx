@@ -1206,9 +1206,21 @@ Cover these, in order: ${topics.join(", ")}`;
                 can read it. */}
             <p className="mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
               {t("voiceTutor.textTutorHere")}{" "}
-              <Link href="/" className="relative tap font-medium underline underline-offset-4" style={{ color: S.accent }}>
+              {/* A button that opens the tutor where the student is standing.
+                  It was a link to Home, and Home does not open the tutor: on
+                  a phone the typed tutor is a sheet that comes up on this
+                  event and nothing else (app/loading-wrapper.tsx listens, on
+                  every signed-in screen but /auth and /onboarding, this one
+                  included), so the press landed on Home with the sheet shut
+                  and the row that opens it two screens down. At the rail's
+                  width the same event expands a collapsed rail and is
+                  otherwise nothing. Dressed as the link it replaces: the
+                  sentence it ends has not changed. */}
+              <button type="button" data-open-text-tutor
+                onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
+                className="relative tap inline cursor-pointer bg-transparent p-0 text-left font-medium underline underline-offset-4" style={{ color: S.accent }}>
                 {t("voiceTutor.openTextTutor")}
-              </Link>
+              </button>
             </p>
           </div>
         </div>
