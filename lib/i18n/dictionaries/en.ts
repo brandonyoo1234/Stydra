@@ -1581,6 +1581,7 @@ const en = {
   weakSpots: {
     noWeakSpots: "No weak spots right now",
     noWeakSpotsSub: "Every card you rate {hard} while studying lands here automatically, so you can drill exactly what you keep missing. Nothing’s tripping you up yet — keep it that way.",
+    clearedSub: "None of the cards you have rated is marked {hard} right now. Rate one {hard} while studying and it lands here.",
     hard: "Forgot",
     goToReview: "Go to Daily Review",
     backToDashboard: "Back to dashboard",

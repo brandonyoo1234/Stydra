@@ -1169,6 +1169,7 @@ const zh: Dictionary = {
   weakSpots: {
     noWeakSpots: "现在没有薄弱点",
     noWeakSpotsSub: "你在学习时评为{hard}的每张卡都会自动来到这里，让你专练总是答错的内容。目前还没有什么卡住你——保持下去。",
+    clearedSub: "你评过的卡片中，目前没有一张标为{hard}。学习时把某张卡评为{hard}，它就会来到这里。",
     hard: "忘了",
     goToReview: "前往每日复习",
     backToDashboard: "返回仪表盘",

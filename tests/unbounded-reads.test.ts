@@ -254,6 +254,11 @@ test("every read whose length is an account's business is one this suite can fin
     "app/signed-in-home.tsx exam_dates",
     "app/signed-in-home.tsx study_sessions",
     "app/voice-tutor/page.tsx packs",
+    // Every rating of the account since the empty list began telling a student
+    // who cleared it from one who never had one (lib/weak-spots-empty.ts). With
+    // `.eq("ease", "hard")` beside the user this read passed for one that
+    // states its own length; it was paged then and is paged now.
+    "app/weak-spots/page.tsx card_progress",
     // Not screens: the read that lists what a student owns on the way to
     // deleting one of them, the roster behind a shared pack's member panel, and
     // the sessions the streak is counted from: once for the home, and once for

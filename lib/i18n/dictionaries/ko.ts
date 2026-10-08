@@ -1292,6 +1292,7 @@ const ko: Dictionary = {
   weakSpots: {
     noWeakSpots: "지금은 약점이 없습니다",
     noWeakSpotsSub: "공부하면서 {hard}(으)로 평가한 카드는 모두 여기에 자동으로 모여, 계속 놓치는 것만 골라 훈련할 수 있습니다. 아직 발목을 잡는 것이 없네요 — 계속 그렇게 가 봐요.",
+    clearedSub: "지금은 평가한 카드 중 {hard} 표시가 붙은 카드가 없습니다. 공부하면서 {hard} 버튼을 누른 카드는 여기에 모입니다.",
     hard: "까먹음",
     goToReview: "매일 복습으로 가기",
     backToDashboard: "대시보드로 돌아가기",

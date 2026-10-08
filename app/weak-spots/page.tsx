@@ -16,6 +16,7 @@ import { SessionNavLink } from "@/components/SessionNavLink";
 import { ReviewSession, useSessionWarnings, type SessionCard } from "@/components/ReviewSession";
 import { retired } from "@/lib/review-session";
 import { weakSpotsTitle } from "@/lib/weak-spots-title";
+import { hasRatedCard, weakSpotsEmpty } from "@/lib/weak-spots-empty";
 import LoadFailed from "@/components/LoadFailed";
 import { useI18n } from "@/app/language-provider";
 
@@ -24,10 +25,12 @@ import { type Flashcard } from "@/lib/pack-shape";
 import { toEase, type Ease } from "@/lib/spaced-repetition";
 import { Icon } from "@/components/Icon";
 type Pack = { id: number; title: string; flashcards: Flashcard[] };
-// `ease` is read back as well as filtered on — it is the string "hard" repeated
-// once per weak card, and it buys `ratedCardsByPack` deciding what a weak card
-// is for this screen and for the dashboard button that opens it. The narrowing
-// stays on the server: no reason to fetch every rating to throw two thirds away.
+// `ease` is read back and `ratedCardsByPack` decides what a weak card is, for
+// this screen and for the dashboard button that opens it. The read is every
+// rating of the account, as /review and the dashboard read them, and no longer
+// only the hard ones: with those alone an empty list could not tell a student
+// who has cleared it from an account that has never rated a card, and both
+// were told how the feature works. See lib/weak-spots-empty.ts.
 // `next_review` rides along into the queue so the session grades with it: these
 // cards were rated hard and are usually due tomorrow, and an Easy on one now is
 // the early success `gradeCard` holds rather than climbs (see `gradeQueuedCard`).
@@ -45,6 +48,10 @@ export default function WeakSpotsPage() {
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Whether this account has rated any card a pack still holds: what tells a
+  // student who cleared the list from one who never had one. See
+  // lib/weak-spots-empty.ts.
+  const [rated, setRated] = useState(false);
   // Pack -> exam date, for the clamp in `gradeCard`. Its own state and not
   // part of `loadFailed`: see `readExamDates`.
   const [examDates, setExamDates] = useState<ReadonlyMap<number, string>>(new Map());
@@ -91,8 +98,7 @@ export default function WeakSpotsPage() {
         fetchAllRows<CardProgress>(() =>
           supabase.from("card_progress")
             .select("pack_id, card_index, review_count, next_review, ease")
-            .eq("user_id", userData.user.id)
-            .eq("ease", "hard"), "id",
+            .eq("user_id", userData.user.id), "id",
         ),
         // Last, and unlike the two above it this one cannot fail the load.
         // A missing exam date costs a longer interval on cards that are on the
@@ -112,8 +118,8 @@ export default function WeakSpotsPage() {
 
       const packs = packsRes.rows as Pack[];
       // Narrowed at the read like every other screen that takes `ease` back
-      // out of the column — the filter above is the server's word for it, and
-      // `ratedCardsByPack` compares against an `Ease`, not against a string.
+      // out of the column: `ratedCardsByPack` compares against an `Ease`, not
+      // against a string.
       //
       // Then as the outbox will leave them (lib/rating-outbox.ts): a card rated
       // Good or Easy in a tunnel still has its Forgot row until the flush lands,
@@ -148,6 +154,7 @@ export default function WeakSpotsPage() {
       }
 
       setQueue(weak);
+      setRated(hasRatedCard(packs, progress));
       setLoading(false);
     }
     // Nothing used to be waiting on the far end of this promise, so a throw
@@ -179,11 +186,17 @@ export default function WeakSpotsPage() {
     setReloadKey((k) => k + 1);
   };
 
+  // A student who has rated cards and has none on the list is told that, not
+  // how the feature works. Both sentences name the rating, once or twice, and
+  // both are drawn through the one split that keeps the word red. A failed
+  // load is neither student: `empty` below draws the could-not-load screen
+  // for it and this panel is never shown.
+  const cleared = weakSpotsEmpty({ failed: loadFailed, rated }) === "cleared";
   const emptyState = (
     <div className="panel mt-12 p-6">
       <h1 className="font-semibold font-display text-2xl sm:text-3xl">{t("weakSpots.noWeakSpots")}</h1>
       <p className="mt-2 max-w-[var(--measure)] text-base" style={{ color: S.prose }}>
-        {t("weakSpots.noWeakSpotsSub")
+        {t(cleared ? "weakSpots.clearedSub" : "weakSpots.noWeakSpotsSub")
           .split(/(\{hard\})/)
           .map((part, i) => (part === "{hard}" ? <span key={i} style={{ color: "#F87171" }}>{t("weakSpots.hard")}</span> : <span key={i}>{part}</span>))}
       </p>

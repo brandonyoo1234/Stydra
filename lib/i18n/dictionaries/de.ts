@@ -1202,6 +1202,7 @@ const de: Dictionary = {
   weakSpots: {
     noWeakSpots: "Gerade keine Schwachstellen",
     noWeakSpotsSub: "Jede Karte, die du beim Lernen als {hard} bewertest, landet hier automatisch, damit du genau das übst, was du immer wieder verpasst. Noch bringt dich nichts ins Stolpern — halte es so.",
+    clearedSub: "Keine der Karten, die du bewertet hast, ist gerade als {hard} markiert. Bewerte beim Lernen eine als {hard}, und sie landet hier.",
     hard: "Vergessen",
     goToReview: "Zur täglichen Wiederholung",
     backToDashboard: "Zurück zum Dashboard",

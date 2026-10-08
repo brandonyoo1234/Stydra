@@ -1171,6 +1171,7 @@ const ja: Dictionary = {
   weakSpots: {
     noWeakSpots: "今のところ弱点はありません",
     noWeakSpotsSub: "学習中に{hard}と評価したカードは、すべて自動的にここに来ます。だから、いつも取りこぼす所をピンポイントで練習できます。まだつまずいているものはありません——この調子で。",
+    clearedSub: "評価したカードのうち、いま{hard}になっているものはありません。学習中に{hard}と評価したカードは、ここに来ます。",
     hard: "忘れた",
     goToReview: "毎日の復習へ",
     backToDashboard: "ダッシュボードに戻る",

@@ -1203,6 +1203,7 @@ const es: Dictionary = {
   weakSpots: {
     noWeakSpots: "No hay puntos débiles ahora mismo",
     noWeakSpotsSub: "Cada tarjeta que valoras como {hard} al estudiar aparece aquí automáticamente, para que practiques justo lo que sigues fallando. Nada te está costando aún — mantenlo así.",
+    clearedSub: "Ninguna de las tarjetas que has valorado está marcada como {hard} ahora mismo. Valora una como {hard} al estudiar y aparecerá aquí.",
     hard: "Olvidé",
     goToReview: "Ir al repaso diario",
     backToDashboard: "Volver al panel",

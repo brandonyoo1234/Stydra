@@ -1203,6 +1203,7 @@ const fr: Dictionary = {
   weakSpots: {
     noWeakSpots: "Aucun point faible pour l’instant",
     noWeakSpotsSub: "Chaque carte que vous notez {hard} pendant la révision atterrit ici automatiquement, pour travailler exactement ce que vous ratez sans cesse. Rien ne vous bloque encore — gardez ça comme ça.",
+    clearedSub: "Aucune des cartes que vous avez notées n’est marquée {hard} pour le moment. Notez-en une {hard} pendant la révision et elle arrivera ici.",
     hard: "Oublié",
     goToReview: "Aller à la révision quotidienne",
     backToDashboard: "Retour au tableau de bord",

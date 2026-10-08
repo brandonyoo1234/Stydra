@@ -1203,6 +1203,7 @@ const pt: Dictionary = {
   weakSpots: {
     noWeakSpots: "Nenhum ponto fraco agora",
     noWeakSpotsSub: "Todo cartão que você avalia como {hard} durante o estudo vem parar aqui automaticamente, para você treinar exatamente o que continua errando. Nada está te travando ainda — mantenha assim.",
+    clearedSub: "Nenhum dos cartões que você avaliou está marcado como {hard} agora. Avalie um como {hard} durante o estudo e ele vem parar aqui.",
     hard: "Esqueci",
     goToReview: "Ir para a revisão diária",
     backToDashboard: "Voltar ao painel",
