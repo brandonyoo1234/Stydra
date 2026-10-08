@@ -14,7 +14,9 @@
  * every other function answers "what, if anything, of this is usable".
  */
 
-import { fenceParts, stripEmphasis } from "./markdown-inline";
+import { fenceParts, stripEmphasis, type FencePart } from "./markdown-inline";
+import { mathToPlain } from "./math-plain";
+import { rowText, tableLines } from "./table-row";
 
 /**
  * A non-empty string safe to render, or null.
@@ -553,10 +555,15 @@ const LINE_MARKER = /^\s*(?:#{2,6}\s+|#\s+(?![\s\p{Ll}])|-\s+(?!\s|\.?\d)|[•*]
 /** Three backticks or tildes anywhere: the only text `fenceParts` is asked about. */
 const MAY_HOLD_A_FENCE = /`{3}|~{3}/;
 
-/** One line of prose, cleaned. */
+/**
+ * One line of prose, cleaned. LaTeX is written out before a star or an
+ * underscore is read as emphasis, the order `proseLine` in
+ * lib/markdown-inline.ts uses: `\( x^2 \)` is `x²`, and no screen or voice
+ * this feeds draws a backslash as anything but a backslash.
+ */
 function plainLine(line: string): string {
   return proseDashes(
-    stripEmphasis(line.replace(LINE_MARKER, ""))
+    stripEmphasis(mathToPlain(line.replace(LINE_MARKER, "")))
       .replace(BOLD_BEFORE_A_PARTICLE, "$1")
       .replace(/`+/g, ""),
   )
@@ -568,17 +575,34 @@ function plainLine(line: string): string {
 
 export function plainProse(text: string): string {
   const lines = text.split("\n");
-  if (!MAY_HOLD_A_FENCE.test(text)) return joined(lines.map(plainLine)).trim();
-  const parts = fenceParts(lines);
-  // The block the reply ends inside was never closed: prose, as it always was.
-  for (let i = lines.length - 1; i >= 0 && parts[i] === "code"; i--) parts[i] = "prose";
+  let parts: FencePart[] | null = null;
+  if (MAY_HOLD_A_FENCE.test(text)) {
+    parts = fenceParts(lines);
+    // The block the reply ends inside was never closed: prose, as it always was.
+    for (let i = lines.length - 1; i >= 0 && parts[i] === "code"; i--) parts[i] = "prose";
+  }
+  // A table is a header, the line of dashes under it and the rows below; a
+  // line of code is never one of the three, and neither is a line with bars
+  // in it and no line of dashes beside it (`| a + b | ≤ | a | + | b |`).
+  const held = parts;
+  const table = text.includes("|")
+    ? tableLines(held ? lines.map((line, i) => (held[i] === "prose" ? line : null)) : lines)
+    : null;
   const kept: string[] = [];
   lines.forEach((line, i) => {
-    if (parts[i] === "code") kept.push(line.trimEnd());
-    else if (parts[i] === "prose") kept.push(plainLine(line));
+    if (held && held[i] !== "prose") {
+      if (held[i] === "code") kept.push(line.trimEnd());
+      return;
+    }
+    const at = table?.[i] ?? null;
+    if (at === null) kept.push(plainLine(line));
+    else if (at.kind === "row") {
+      const row = rowText(at.cells, plainLine);
+      if (row) kept.push(row);
+    }
   });
-  // Not `trim`: the first line may be a line of code, and its indent is the code.
-  return joined(kept).replace(/^\n+/, "").trimEnd();
+  // Not `trim` where there is code: the first line may be a line of it, and its indent is the code.
+  return held ? joined(kept).replace(/^\n+/, "").trimEnd() : joined(kept).trim();
 }
 
 function joined(lines: string[]): string {

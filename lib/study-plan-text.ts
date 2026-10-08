@@ -47,6 +47,8 @@
  */
 
 import { stripEmphasis } from "./markdown-inline";
+import { mathToPlain } from "./math-plain";
+import { rowText, tableLines, tableRow } from "./table-row";
 
 /**
  * What may stand between a day's label and the rest of its line.
@@ -166,11 +168,15 @@ const BOLD_BEFORE_A_PARTICLE = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*?[^\s*])\*
  */
 const LABEL_DASH = /^(?:\s*[—–―]\s*|\s+-\s+)/u;
 
-/** One line with the markdown taken off, the bullet too unless told to keep it. */
+/**
+ * One line with the markdown taken off, the bullet too unless told to keep it.
+ * LaTeX is written out before a star is read as emphasis, the order
+ * `proseLine` in lib/markdown-inline.ts uses.
+ */
 function plainLine(line: string, keepBullet: boolean): string {
   let text = line.replace(HEADING_OR_QUOTE, "");
   if (!keepBullet) text = text.replace(BULLET, "");
-  return stripEmphasis(text)
+  return stripEmphasis(mathToPlain(text))
     .replace(BOLD_BEFORE_A_PARTICLE, "$1")
     .replace(/`+/g, "")
     .replace(/ {2,}/g, " ")
@@ -209,18 +215,66 @@ function colonAfterLabel(heading: string): string {
  * the screen would draw a day pill round a task.
  */
 export function plainPlan(text: string): string {
+  const lines = text.split("\n");
+  // A rule ends a table as it ends anything else, and is never a row of one.
+  const table = text.includes("|") ? tableLines(lines.map((line) => (RULE_LINE.test(line) ? null : line))) : null;
   const out: string[] = [];
-  for (const raw of text.split("\n")) {
-    if (RULE_LINE.test(raw)) continue;
-    const wasDay = isPlanDayHeading(raw);
-    let line = plainLine(raw, false);
-    if (wasDay) {
-      line = colonAfterLabel(line);
-      if (!isPlanDayHeading(line)) line = raw.trim();
-    } else if (isPlanDayHeading(line)) {
-      line = plainLine(raw, true);
-    }
-    out.push(line);
-  }
+  lines.forEach((raw, i) => {
+    const at = table?.[i] ?? null;
+    if (at?.kind === "separator") return;
+    const line = settled(at ? rowAsLine(raw, at.cells) : raw);
+    if (line !== null) out.push(line);
+  });
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/**
+ * A table row as one line, its cells joined by a middle dot. Which lines are
+ * days does not change here either: a row that would read as a day heading
+ * only once its bars are off, or stop reading as one, is not printed as a row.
+ * It goes on as the line it came as, and is cleaned the way it was before a
+ * table was read here.
+ */
+function rowAsLine(raw: string, cells: readonly string[]): string {
+  const text = rowText(cells, (cell) => plainLine(cell, false));
+  return isPlanDayHeading(text) === isPlanDayHeading(raw) ? text : raw;
+}
+
+/** How many times a line is cleaned at most; see `settled`. */
+const MAX_PASSES = 8;
+
+/**
+ * One line cleaned until cleaning it again changes nothing, or null for a line
+ * that is dropped.
+ *
+ * One pass is not the end of it: `**a **nested** b**` loses its inner pair on
+ * the first and its outer pair on the second, and `- # Title` its bullet and
+ * then its heading mark. A plan is cleaned by the route and again every time
+ * the stored copy is read (lib/study-plan-store.ts), so a line that needed two
+ * passes showed its stars on the first view and lost them after a reload. The
+ * answer has to be the one a second call leaves alone.
+ */
+function settled(raw: string): string | null {
+  let line = raw;
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    // A rule, or what is left of a table's line of dashes once its stars are off.
+    if (RULE_LINE.test(line) || tableRow(line)?.length === 0) return null;
+    const next = cleaned(line);
+    if (next === line) break;
+    line = next;
+  }
+  return line;
+}
+
+/** One pass over one line. */
+function cleaned(raw: string): string {
+  const wasDay = isPlanDayHeading(raw);
+  let line = plainLine(raw, false);
+  if (wasDay) {
+    line = colonAfterLabel(line);
+    if (!isPlanDayHeading(line)) line = raw.trim();
+  } else if (isPlanDayHeading(line)) {
+    line = plainLine(raw, true);
+  }
+  return line;
 }

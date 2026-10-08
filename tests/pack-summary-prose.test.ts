@@ -35,7 +35,7 @@ test("a heading loses its hashes and a sentence its stars", () => {
 test("three cases stay three lines, and a blank line between them is not a fourth", () => {
   assert.deepEqual(
     proseLinesOf("- D > 0: two real roots\n- D = 0: one root\n- D < 0: none\n\nThat is all."),
-    ["- D > 0: two real roots", "- D = 0: one root", "- D < 0: none", "That is all."],
+    ["D > 0: two real roots", "D = 0: one root", "D < 0: none", "That is all."],
   );
   assert.deepEqual(proseLinesOf("1. Prophase\r\n2. Metaphase"), ["1. Prophase", "2. Metaphase"]);
   assert.deepEqual(proseLinesOf("First\n---\nSecond"), ["First", "Second"], "a rule between two lines draws nothing");
@@ -62,9 +62,12 @@ test("a field that is not text draws what it did before and does not throw", () 
 });
 
 test("the cleaning is lib/markdown-inline's, not a second copy", () => {
-  assert.match(LIB, /import \{ lineAsProse \} from "\.\/markdown-inline";/);
-  assert.match(LIB, /lineAsProse\(line\)/);
-  assert.doesNotMatch(LIB, /\.replace\(/, "a local regex here is a cleaner the next fix to proseLine never reaches");
+  assert.match(LIB, /import \{ [^}]*\blineAsProse\b[^}]*\} from "\.\/markdown-inline";/);
+  assert.match(LIB, /lineAsProse\(withoutBullet\(line\)\)/);
+  assert.match(LIB, /rowText\(at\.cells, lineAsProse\)/, "a table's cells are cleaned by the same call");
+  // The one thing read here and not there is the list marker a line opens with.
+  assert.deepEqual(LIB.match(/\.replace\([^)]*\)/g), ['.replace(BULLET, "")'],
+    "any other local regex here is a cleaner the next fix to proseLine never reaches");
 });
 
 /** The component every read-only draw goes through. */
