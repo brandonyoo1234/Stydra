@@ -44,8 +44,9 @@ test("several lines are one block span each, in order, with nothing added around
     draw(STEP),
     '<span class="block">The quadratic formula</span>'
       + '<span class="block">Complete the square</span>'
-      + '<span class="block">- case one</span>'
-      + '<span class="block">- case two</span>',
+      + '<span class="block">case one</span>'
+      + '<span class="block">case two</span>',
+    "two marked lines are a list, and lib/model-prose.ts takes a list's markers off",
   );
   const markup = draw("**Two** roots:\n\n- x = 1\n- x = 2");
   assert.equal(count(markup, "<span"), 3, "a blank line between two lines is not a fourth");
