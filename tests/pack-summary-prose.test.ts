@@ -63,11 +63,12 @@ test("a field that is not text draws what it did before and does not throw", () 
 
 test("the cleaning is lib/markdown-inline's, not a second copy", () => {
   assert.match(LIB, /import \{ [^}]*\blineAsProse\b[^}]*\} from "\.\/markdown-inline";/);
-  assert.match(LIB, /lineAsProse\(withoutBullet\(line\)\)/);
+  assert.match(LIB, /lineAsProse\(isList \? line\.slice\(bullets\[i\]\) : line\)/);
   assert.match(LIB, /rowText\(at\.cells, lineAsProse\)/, "a table's cells are cleaned by the same call");
   // The one thing read here and not there is the list marker a line opens with.
-  assert.deepEqual(LIB.match(/\.replace\([^)]*\)/g), ['.replace(BULLET, "")'],
-    "any other local regex here is a cleaner the next fix to proseLine never reaches");
+  // It is measured and sliced off, so nothing in this file rewrites a line.
+  assert.equal(LIB.match(/\.replace(?:All)?\(/g), null,
+    "a local replace here is a cleaner the next fix to proseLine never reaches");
 });
 
 /** The component every read-only draw goes through. */

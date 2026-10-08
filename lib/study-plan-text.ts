@@ -101,7 +101,19 @@ const MAX_LABEL_LETTERS = 5;
  * an empty label is how a bullet gets rejected.
  */
 const LEADING_DECORATION = /^[\s*_#>]+/u;
-const TRAILING_DECORATION = /[\s*_#]+$/u;
+const TRAILING_DECORATION = /[\s*_#]/u;
+
+/**
+ * The line without the decoration it ends on. Walked back from the end one
+ * character at a time: `/[\s*_#]+$/` starts again at every space in a line,
+ * and a long run of spaces that does not reach the end is then read once per
+ * space in it.
+ */
+function withoutTrailingDecoration(text: string): string {
+  let end = text.length;
+  while (end > 0 && TRAILING_DECORATION.test(text[end - 1])) end--;
+  return text.slice(0, end);
+}
 
 /** A numbered task — `1. Review chapter 3`, `2) 復習` — which opens with a digit. */
 const NUMBERED_ITEM = /^\p{Nd}+[.)]/u;
@@ -125,7 +137,7 @@ function firstSeparator(text: string): number {
  * generated in Sinhala is read the same way as one generated in English.
  */
 export function isPlanDayHeading(line: string): boolean {
-  const text = line.replace(LEADING_DECORATION, "").replace(TRAILING_DECORATION, "");
+  const text = withoutTrailingDecoration(line.replace(LEADING_DECORATION, ""));
   if (text === "" || NUMBERED_ITEM.test(text)) return false;
 
   const cut = firstSeparator(text);

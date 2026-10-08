@@ -170,8 +170,8 @@ test("plainPlan still cleans what it cleaned, and which lines are days does not 
 
 test("a pack field prints its table as rows and its list without the markers", () => {
   assert.deepEqual(
-    proseLinesOf("Three cases:\n- a\n| Case | Roots |\n|---|---|\n| D > 0 | two |"),
-    ["Three cases:", "a", `Case${DOT}Roots`, `D > 0${DOT}two`],
+    proseLinesOf("Three cases:\n- a\n* b\n| Case | Roots |\n|---|---|\n| D > 0 | two |"),
+    ["Three cases:", "a", "b", `Case${DOT}Roots`, `D > 0${DOT}two`],
   );
   assert.deepEqual(
     proseLinesOf("- **D > 0**: two real roots\n* D = 0: one root\n- 2 ATP per glucose"),
@@ -188,11 +188,31 @@ test("proseLinesOf: bars without a line of dashes, a minus and a rule are not a 
   }
   assert.deepEqual(proseLinesOf("First\n* * *\nSecond\n- - -\nThird"), ["First", "Second", "Third"]);
   assert.deepEqual(proseLinesOf("- "), ["-"], "a field that is only a marker is not drawn blank");
+  // In a list a number keeps its minus unless words follow it.
+  assert.deepEqual(proseLinesOf("- first\n- 5\n- 3x = 7\n-  .5\n- 2 ATP"), ["first", "- 5", "- 3x = 7", "-  .5", "2 ATP"]);
   // A fenced block is never a table.
   assert.deepEqual(
     proseLinesOf(`See:\n${FENCE}py\n| a | b |\n|---|---|\n| 1 | 2 |\n${FENCE}`),
     ["See:", "| a | b |", "|---|---|", "| 1 | 2 |"],
   );
+});
+
+test("one line is never a list: a card's signed answer keeps its sign", () => {
+  // A card face is drawn through proseLinesOf too, and these are whole answers.
+  for (const answer of [
+    "- 285.8 kJ/mol", "- 40 kJ/mol", "- 13.6 eV", "- 3 cm", "- 0.5 mol", "- 273.15 degrees Celsius",
+    "- sin x", "- \u221e", "- x", "- 273 \u00b0C", "- 9.8 m/s\u00b2", "  - x", "* x",
+  ]) {
+    assert.deepEqual(proseLinesOf(answer), [answer.trim()], `${answer} lost its sign`);
+  }
+  // Nor is one marked line under a sentence, or beside a table or a blank line.
+  assert.deepEqual(proseLinesOf("The enthalpy of formation is\n- 285.8 kJ/mol"), ["The enthalpy of formation is", "- 285.8 kJ/mol"]);
+  assert.deepEqual(proseLinesOf("- sin x\n\n"), ["- sin x"]);
+  assert.deepEqual(proseLinesOf("- sin x\n- 5"), ["- sin x", "- 5"], "a minus line beside it does not make a list");
+  assert.deepEqual(proseLinesOf("- sin x\n* * *\n---"), ["- sin x"], "a rule is not a second item");
+  // Two marked lines are a list.
+  assert.deepEqual(proseLinesOf("- sin x\n- cos x"), ["sin x", "cos x"]);
+  assert.deepEqual(proseLinesOf("Either:\n  - one\n\n  * two"), ["Either:", "one", "two"]);
 });
 
 // ── one reading of each line ───────────────────────────────────────────────
@@ -219,6 +239,11 @@ test("ninety kilobytes of table or formula are still read in one pass", () => {
     ["90 kB of unclosed brackets", "\\(".repeat(45000)],
     ["90 kB of nested stars", "**a ".repeat(13000) + "b**".repeat(13000)],
     ["90 kB of bullets", "- ".repeat(45000)],
+    ["a bullet, 60 kB of spaces and 30 kB of digits", "- " + " ".repeat(60000) + "1 ".repeat(15000)],
+    ["two such bullets", ("- " + " ".repeat(30000) + "1 ".repeat(7500) + "\n").repeat(2)],
+    ["a bullet and 90 kB of spaces", "x\n- " + " ".repeat(90000)],
+    ["90 kB of spaces and a bullet", " ".repeat(90000) + "- 1 a"],
+    ["a numbered bullet and 90 kB of letters apart", "- a\n- 1" + " a".repeat(45000)],
   ];
   for (const [name, text] of texts) {
     assert.equal(text.length >= 88000, true, name);
