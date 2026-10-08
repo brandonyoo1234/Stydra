@@ -1633,6 +1633,7 @@ const en = {
     // "1 day streak" and "3 day streak" alike; the other languages do not.
     inARow: "{count} in a row",
     streakDays: { one: "🔥 {count} day streak. Today is locked in.", other: "🔥 {count} day streak. Today is locked in." },
+    streakMilestone: { one: "{count} day in a row. That is a real streak.", other: "{count} days in a row. That is a real streak." },
   },
   quiz: {
     pickTitle: "Quiz yourself",

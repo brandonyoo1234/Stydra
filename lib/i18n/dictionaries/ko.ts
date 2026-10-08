@@ -1342,6 +1342,7 @@ const ko: Dictionary = {
     // streak in days on the finish once today is on record.
     inARow: "{count}장 연속",
     streakDays: { other: "🔥 {count}일 연속. 오늘은 확정됐습니다." },
+    streakMilestone: { other: "{count}일 연속. 진짜 연속 기록입니다." },
   },
   quiz: {
     pickTitle: "스스로 퀴즈 풀기",

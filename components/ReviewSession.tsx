@@ -27,7 +27,10 @@ import { offersIosHomeScreen } from "@/lib/ios-home-screen";
 import { EXIT_WAIT_MS, holdExit, settleWithin, trackSave } from "@/lib/pending-saves";
 import { markKeepGoing, takeKeepGoingArrival } from "@/lib/keep-going-arrival";
 import { useI18n } from "@/app/language-provider";
-import { nextReview as soonestReview, reviewDayLabel } from "@/lib/next-review";
+import { reviewDayLabel } from "@/lib/next-review";
+import { finishNextReview, type ScheduledElsewhere } from "@/lib/finish-next-review";
+import { isStreakMilestone } from "@/lib/finish-milestone";
+import { proseLinesOf } from "@/lib/model-prose";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
 import { START, armsBackGuard, flipCard, followsInTab, leaveBy, onSecondLook, pressExit, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
@@ -44,6 +47,23 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * that was reserved for it.
  */
 const STREAK_ROOM = 888;
+
+/**
+ * A card face as the lines a student should read.
+ *
+ * Both faces were drawn as the stored string, so a card the model wrote with
+ * TeX delimiters and bold markers around its terms showed every backslash and
+ * star here, on the screen most ratings happen on, while the pack page drew
+ * the same card clean. This is that page's `ModelProse`, through the same
+ * `proseLinesOf`: one line is a bare string, exactly the node the face held
+ * before, and several are block spans inside the same paragraph. Read-only,
+ * and the card is never written back from what is drawn.
+ */
+function FaceProse({ text }: { text: unknown }) {
+  const lines = proseLinesOf(text);
+  if (lines.length <= 1) return <>{lines[0] ?? ""}</>;
+  return <>{lines.map((line, i) => <span key={i} className="block">{line}</span>)}</>;
+}
 
 /** Named here because this is the component that consumes it. */
 export type SessionCard = QueuedCard;
@@ -90,6 +110,7 @@ export function ReviewSession({
   banner,
   queueIncomplete = false,
   more,
+  scheduledElsewhere,
   warnings,
   examDates,
 }: {
@@ -181,6 +202,15 @@ export function ReviewSession({
    * Forgot, and there is no further run of new ones behind it.
    */
   more?: { count: number; onMore: () => void };
+  /**
+   * Every scheduled card this session was not dealt, so the finish can name
+   * the soonest day across all of them and not only the cards rated here.
+   *
+   * Optional. /weak-spots passes none and /review passes none after a read
+   * that did not all arrive; absent, the finish folds its own ratings alone,
+   * as it always did. See lib/finish-next-review.ts.
+   */
+  scheduledElsewhere?: readonly ScheduledElsewhere[];
 }) {
   const { t, locale } = useI18n();
   const [session, setSession] = useState(START);
@@ -669,7 +699,11 @@ export function ReviewSession({
   // rows and this component redraws on every keypress of the session behind it.
   // Overdue folds into today the same way the pack screen's does — a card the
   // scheduler wanted yesterday is waiting now, not last Tuesday.
-  const upcoming = soonestReview(landed, localDateKey());
+  //
+  // Over every card, when the page handed the rest of the schedule in: the
+  // cards of this queue are left out of that by identity, so a card dealt here
+  // speaks only through the row this session wrote (lib/finish-next-review.ts).
+  const upcoming = finishNextReview(landed, cards, scheduledElsewhere, localDateKey());
   // "Add to calendar" for that day. This screen draws from every pack, so the
   // event is named for the app rather than one of them — the title /continue
   // gives it — and it links back to the review, not to a pack.
@@ -702,6 +736,10 @@ export function ReviewSession({
   // a number only when today was recorded and the read came back with one.
   const streakLine = finishStreak({ known: dayKnown, recorded: dayRecorded }, streak);
   const streakDays = streakLine.line === "days" ? streakLine.count : null;
+  // The same number, on the days the app makes something of. It is null on
+  // every other day and whenever the count itself is: a milestone is never
+  // said for a day that was not recorded or a streak that was not read.
+  const milestoneDay = dayKnown && streakDays !== null && isStreakMilestone(streakDays) ? streakDays : null;
 
   if (finished) {
     return (
@@ -760,12 +798,25 @@ export function ReviewSession({
             <p data-streak-line className="mt-1 grid text-sm" style={{ color: dayKnown && !dayRecorded ? "#F59E0B" : S.primary }}>
               <span aria-hidden className="invisible col-start-1 row-start-1">{t("review.streakSafe")}</span>
               <span aria-hidden className="invisible col-start-1 row-start-1">{t("review.streakDays", { count: STREAK_ROOM })}</span>
-              {userId && dayKnown && (
-                streakDays !== null ? (
-                  <span key="days" className="col-start-1 row-start-1">{t("review.streakDays", { count: streakDays })}</span>
-                ) : (
-                  <span key="plain" className="col-start-1 row-start-1">{dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}</span>
-                )
+              {/* The third, seventh, fourteenth day and the rest of
+                  `STREAK_MILESTONES` get their own sentence, on the finish
+                  that earned them and not only in the dashboard's modal a
+                  screen later. Its sizer is drawn every day, like the two
+                  above, so the row is as tall on day 4 as on day 3 and the
+                  sentence arrives into room that was already there. */}
+              <span aria-hidden data-milestone-room className="invisible col-start-1 row-start-1 font-semibold">{t("review.streakMilestone", { count: STREAK_ROOM })}</span>
+              {milestoneDay !== null ? (
+                <span key="milestone" data-milestone className="study-fx-reveal col-start-1 row-start-1 font-semibold">{t("review.streakMilestone", { count: milestoneDay })}</span>
+              ) : (
+                <>
+                  {userId && dayKnown && (
+                    streakDays !== null ? (
+                      <span key="days" className="col-start-1 row-start-1">{t("review.streakDays", { count: streakDays })}</span>
+                    ) : (
+                      <span key="plain" className="col-start-1 row-start-1">{dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}</span>
+                    )
+                  )}
+                </>
               )}
             </p>
           )}
@@ -966,13 +1017,13 @@ export function ReviewSession({
           <div aria-hidden={flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden]"
             style={{ background: S.surface, border: `1px solid ${S.border}` }}>
             <span className="label" style={{ color: S.primary }}>{t("review.question")}</span>
-            <p className="text-xl sm:text-2xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
+            <p className="text-xl sm:text-2xl font-medium leading-relaxed" style={{ color: S.text }}><FaceProse text={card.question} /></p>
             <span className="text-xs" style={{ color: S.muted }}>{t("review.flipHint")}</span>
           </div>
           <div aria-hidden={!flipped} className="col-start-1 row-start-1 flex min-w-0 flex-col justify-between gap-2 rounded-xl p-6 sm:p-7 [overflow-wrap:anywhere] [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid ${S.primary}` }}>
             <span className="label" style={{ color: S.primary }}>{t("review.answer")}</span>
-            <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}>{card.answer}</p>
+            <p className="text-lg sm:text-xl leading-relaxed" style={{ color: S.text }}><FaceProse text={card.answer} /></p>
             <span className="text-xs" style={{ color: S.muted }}>{t("review.ratePrompt")}</span>
           </div>
         </div>

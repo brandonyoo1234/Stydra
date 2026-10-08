@@ -1216,6 +1216,7 @@ const zh: Dictionary = {
     // streak in days on the finish once today is on record.
     inARow: "连续 {count} 张",
     streakDays: { other: "🔥 连续 {count} 天。今天已计入。" },
+    streakMilestone: { other: "连续 {count} 天。这是真正的连续记录。" },
   },
   quiz: {
     pickTitle: "来测测自己",

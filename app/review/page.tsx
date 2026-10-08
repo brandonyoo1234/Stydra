@@ -21,6 +21,7 @@ import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
 import { useNewDay } from "@/lib/use-new-day";
 import { readOutbox, withQueuedRatings, withoutQueuedRated } from "@/lib/rating-outbox";
+import { scheduledElsewhereOf, type ScheduledElsewhere } from "@/lib/finish-next-review";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -88,6 +89,16 @@ export default function ReviewPage() {
    * was to leave and come back in. Counted once, when the queue is built.
    */
   const [moreNew, setMoreNew] = useState(0);
+  /**
+   * Every scheduled card this session was not dealt, for the finish to name
+   * the soonest day across all of them.
+   *
+   * The finish knew only the ratings it had just written, so twenty cards
+   * rated into Sunday beside four waiting for Saturday read "Next review: Sun"
+   * and the home said Saturday one tap later. Taken once, when the queue is
+   * built and from the same rows it was built from. lib/finish-next-review.ts.
+   */
+  const [elsewhere, setElsewhere] = useState<ScheduledElsewhere[]>([]);
   // The cards of every session finished on this screen before a Keep going.
   // Their ratings may still be on the way when the next queue is read; see
   // `withRatedHere`.
@@ -243,6 +254,7 @@ export default function ReviewPage() {
         { progressComplete: progressRes.complete },
       );
       setQueue(dealt);
+      setElsewhere(scheduledElsewhereOf(packsRes.rows, known, dealt));
       setMoreNew(unseenBeyond(
         packsRes.rows,
         known,
@@ -380,6 +392,10 @@ export default function ReviewPage() {
           // A count taken over rows that did not all arrive is not passed at
           // all (tests/counts-from-a-read.test.ts).
           more={loadFailed ? undefined : { count: moreNew, onMore: keepGoing }}
+          // The same rule for the same reason: a soonest day folded over rows
+          // that did not all arrive is not passed, and the finish names its
+          // own ratings' day as it did before.
+          scheduledElsewhere={loadFailed ? undefined : elsewhere}
           warnings={warnings}
           examDates={examDates}
         />

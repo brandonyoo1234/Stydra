@@ -213,11 +213,16 @@ test("the corpus reaches every counted key in every locale", () => {
   // caught." It is drawn only after a deal of one card or more, so zero is
   // unreachable on screen and read here anyway; zh, ja and ko have only
   // `other`.
+  // Then 2026-10-08: review.streakMilestone, the review finish's "{count}
+  // days in a row. That is a real streak." It is drawn only on a day in
+  // `STREAK_MILESTONES` (lib/daily.ts), the smallest of which is 3, so zero
+  // and one are unreachable on screen and read here anyway; zh, ja and ko
+  // have only `other`.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 66, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 67, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

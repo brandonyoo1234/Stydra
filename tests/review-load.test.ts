@@ -43,6 +43,7 @@ import { fetchAllRows } from "../lib/paged";
 import { buildReviewQueue, studyableCards, unseenBeyond, withRatedHere } from "../lib/review-queue";
 import { localDateKey } from "../lib/dates";
 import { dropRating, pending, queueRating, readOutbox, withQueuedRatings } from "../lib/rating-outbox";
+import { scheduledElsewhereOf } from "../lib/finish-next-review";
 
 const HOST = "https://review-load.supabase.co";
 const AUTH_KEY = "sb-reviewload-auth-token";
@@ -212,7 +213,7 @@ const LOAD = (() => {
   return `async function load() ${block(PAGE, PAGE.indexOf("{", at))}`;
 })();
 
-const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew"];
+const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere"];
 const NAMES = [
   "alive", "supabase", "MOCK_QUEUE", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console",
   "readStudyPacks", "fetchAllRows", "readExamDates", "studyableCards", "buildReviewQueue", "localDateKey",
@@ -223,6 +224,9 @@ const NAMES = [
   // before the deal (lib/rating-outbox.ts). The real box: with no window it
   // lives in the module's own memory, which is where the tests below put it.
   "readOutbox", "withQueuedRatings",
+  // The rest of the schedule, for the finish to name its day over
+  // (lib/finish-next-review.ts).
+  "scheduledElsewhereOf",
   ...SETTERS,
 ];
 
@@ -252,7 +256,7 @@ async function review(client: unknown, clock: () => number = Date.now) {
     speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readExamDates, studyableCards,
     buildReviewQueue, localDateKey,
     unseenBeyond, withRatedHere, ratedHere: { current: [] },
-    readOutbox, withQueuedRatings,
+    readOutbox, withQueuedRatings, scheduledElsewhereOf,
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };

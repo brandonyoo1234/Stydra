@@ -1258,6 +1258,7 @@ const si: Dictionary = {
     // streak in days on the finish once today is on record.
     inARow: "එක දිගට {count}ක්",
     streakDays: { one: "🔥 දින {count} අඛණ්ඩ පෙළ. අද ලකුණු කර ඇත.", other: "🔥 දින {count} අඛණ්ඩ පෙළ. අද ලකුණු කර ඇත." },
+    streakMilestone: { one: "දින {count}ක් එක දිගට. මෙය සැබෑ අඛණ්ඩ පෙළකි.", other: "දින {count}ක් එක දිගට. මෙය සැබෑ අඛණ්ඩ පෙළකි." },
   },
   quiz: {
     pickTitle: "ඔබවම පරීක්ෂා කරන්න",
