@@ -18,6 +18,7 @@ import { imageFormats, readImagePayload } from "@/lib/image-mime";
 import { base64Bytes, formatMb, overImageBudget } from "@/lib/upload-limits";
 import { lineAsProse } from "@/lib/markdown-inline";
 import { replyLines } from "@/lib/reply-lines";
+import { solveHintText } from "@/lib/solve-hint-text";
 import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
@@ -61,6 +62,10 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
  * in Korean or Japanese its bolded word has a particle against the closing
  * marker, which `stripEmphasis` leaves on purpose. A `###` in front of the
  * line and a `---` under it are read the way `renderText` reads them.
+ *
+ * This draws the subject chip and the problem line, which are a line each.
+ * The hint can hold a table or a fenced block, which a line on its own cannot
+ * know it is part of: it goes through `solveHintText` (lib/solve-hint-text.ts).
  */
 function plain(text: string): string {
   return text.split("\n").map((line) => lineAsProse(line)).join("\n");
@@ -788,10 +793,13 @@ export default function SolvePage() {
                 <Icon name="bulb" size={16} weight={2} style={{ color: S.primary }} />
                 <h2 id="solve-hint-title" className="font-display text-lg font-semibold" style={{ color: S.text }}>{t("solve.yourHint")}</h2>
               </div>
-              {/* `whitespace-pre-line`: a hint can be more than one line now
-                  that the parser stops throwing the rest away, and a plain <p>
-                  would run them together into one paragraph. */}
-              <p className="max-w-[var(--measure)] text-base leading-relaxed whitespace-pre-line" style={{ color: S.prose }}>{plain(hint)}</p>
+              {/* `whitespace-pre-wrap`: a hint can be more than one line, and
+                  a plain <p> would run them together into one paragraph. Not
+                  `pre-line`, which keeps the breaks and folds the indent of a
+                  line of code. `solveHintText` reads the hint with the lines
+                  around each line, so a table is rows and not pipes; it stays
+                  one paragraph for the box and the cut-off notice under it. */}
+              <p className="max-w-[var(--measure)] text-base leading-relaxed whitespace-pre-wrap wrap-anywhere" style={{ color: S.prose }}>{solveHintText(hint)}</p>
               {hintTruncated && <PartialAnswer />}
               <p className="mt-4 text-sm leading-relaxed" style={{ color: S.prose }}>
                 {t("solve.thinkFirst")}

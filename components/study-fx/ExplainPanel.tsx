@@ -64,7 +64,11 @@ export function ExplainPanel({
           </div>
         ) : explanation ? (
           <div className="study-fx-reveal">
-            <p className="max-w-[var(--measure)] whitespace-pre-line text-[15px] leading-relaxed wrap-anywhere" style={{ color: S.text }}>
+            {/* `whitespace-pre-wrap`, not `pre-line`: the explanation keeps the
+                indent of a fenced block (`plainProse`), and pre-line folded
+                it away, which makes Python a different program. Every other
+                line arrives trimmed, so only code changes. */}
+            <p className="max-w-[var(--measure)] whitespace-pre-wrap text-[15px] leading-relaxed wrap-anywhere" style={{ color: S.text }}>
               {explanation}
             </p>
             {children}

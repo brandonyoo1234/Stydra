@@ -49,6 +49,7 @@ import assert from "node:assert/strict";
 import { parseSolveHint } from "../lib/solve-hint";
 import { headingOf, isRuleLine, lineAsProse, proseLine, stripEmphasis } from "../lib/markdown-inline";
 import { replyLines } from "../lib/reply-lines";
+import { solveHintText } from "../lib/solve-hint-text";
 import { block, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -69,10 +70,23 @@ function declared(name: string): { body: string; param: string } {
 /** Every JSX text hole on the page, as the expression inside the braces. */
 const HOLES = [...SOLVE.matchAll(/\{([^{}]*)\}\s*<\/(?:p|span)>/g)].map((m) => m[1].trim());
 
-/** The hint channel: whatever function the hole printing `hint` calls. */
+/**
+ * The field channel: whatever function the hole printing `subject` calls. It
+ * is the page's own, and it is lifted and run below.
+ */
+const FIELD_CALL = /\{\s*([A-Za-z_$][\w$]*)\(\s*subject\s*\)\s*\}/.exec(SOLVE);
+if (!FIELD_CALL) throw new Error("the subject is no longer drawn by a call — is it printed raw again?");
+const UNWRAP = FIELD_CALL[1];
+
+/**
+ * The hint channel. Since w48 the hint is read with the lines around each
+ * line, by `replyLines`, so that a table is rows and a fenced block keeps its
+ * indent: the hole calls `solveHintText` (lib/solve-hint-text.ts), and that
+ * function is imported and run here, the way the solution's classifier is.
+ */
 const HINT_CALL = /\{\s*([A-Za-z_$][\w$]*)\(\s*hint\s*\)\s*\}/.exec(SOLVE);
 if (!HINT_CALL) throw new Error("the hint is no longer drawn by a call — is it printed raw again?");
-const UNWRAP = HINT_CALL[1];
+const HINT_UNWRAP = HINT_CALL[1];
 
 /** The solution channel: whatever function the hole printing `solution` calls. */
 const SOLUTION_CALL = /\{\s*([A-Za-z_$][\w$]*)\(\s*solution\b/.exec(SOLVE);
@@ -118,8 +132,12 @@ const unwrapFn = new Function(lifted.param, ...INLINE_NAMES, lifted.body) as (
   text: string,
   ...fns: typeof INLINE_FNS
 ) => string;
-/** What the hint panel puts on screen for a model's field. */
-const hintChannel = (text: string) => unwrapFn(text, ...INLINE_FNS);
+/** What the subject chip and the problem line put on screen for a model's field. */
+const fieldChannel = (text: string) => unwrapFn(text, ...INLINE_FNS);
+/** What the hint panel puts on screen for the model's hint. */
+const hintChannel = solveHintText;
+/** The channel a parsed field of this kind is drawn through. */
+const channelOf = (kind: "subject" | "problem" | "hint") => (kind === "hint" ? hintChannel : fieldChannel);
 
 /**
  * What the solution panel puts on screen for one line of the working: the
@@ -305,16 +323,22 @@ test("the two channels unwrap a model's line the same way", () => {
       solutionChannel(line),
       `the hint panel and the solution panel disagree about ${JSON.stringify(line)}`,
     );
+    assert.equal(
+      fieldChannel(line),
+      solutionChannel(line),
+      `the subject chip and the solution panel disagree about ${JSON.stringify(line)}`,
+    );
   }
 });
 
 test("and what they draw is the app's unwrapper, a line at a time", () => {
   for (const f of FIELDS) {
-    assert.equal(hintChannel(f.raw), perLine(f.raw), `the ${f.kind} is not drawn as the app unwraps it`);
+    const drawn = channelOf(f.kind)(f.raw);
+    assert.equal(drawn, perLine(f.raw), `the ${f.kind} is not drawn as the app unwraps it`);
     // Which is the same as saying: no marker pair is read across a line break,
     // and every asterisk that was not half of a pair is still there.
     assert.equal(
-      hintChannel(f.raw).split("\n").length,
+      drawn.split("\n").length,
       f.raw.split("\n").length,
       "a line went missing on the way to the screen",
     );
@@ -339,7 +363,7 @@ test("an operator reaches the student and a marker does not", () => {
     const { maths, closed } = PROMISE.get(raw)!;
     if (maths) carrying++;
     if (closed) balanced++;
-    for (const [name, drawn] of [["hint", hintChannel(raw)], ["solution", solutionChannel(raw)]] as const) {
+    for (const [name, drawn] of [["hint", hintChannel(raw)], ["subject", fieldChannel(raw)], ["solution", solutionChannel(raw)]] as const) {
       if (maths) {
         assert.ok(
           drawn.includes(maths),
@@ -365,10 +389,14 @@ test("every hole that draws the model's own words calls it", () => {
   for (const hole of drawn) {
     assert.match(
       hole,
-      new RegExp(`^${UNWRAP}\\(`),
+      new RegExp(`^${/\bhint\b/.test(hole) ? HINT_UNWRAP : UNWRAP}\\(`),
       `/solve prints a model's own words without unwrapping them: {${hole}}`,
     );
   }
+  // The hint's reader is the one this file imports and runs, not a namesake.
+  assert.equal(HINT_UNWRAP, "solveHintText");
+  assert.match(SOLVE, /import \{ solveHintText \} from "@\/lib\/solve-hint-text";/);
+  assert.doesNotMatch(SOLVE, /function solveHintText\(/, "the page shadows the hint reader this test runs");
 });
 
 test("no line of the worked solution has its text decided by its shape", () => {

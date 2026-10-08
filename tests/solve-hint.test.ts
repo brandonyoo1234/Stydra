@@ -290,8 +290,10 @@ test("the solve screen shows a multi-line hint as more than one line", () => {
   // The rule is that the hint is drawn in a box that keeps its line breaks —
   // not that the hole holds the bare identifier. What the hint is put through
   // on the way there belongs to whoever owns that screen; that it still
-  // arrives inside `whitespace-pre-line` is what this test is about.
-  assert.match(code, /whitespace-pre-line[^>]*>\{[^{}]*\bhint\b[^{}]*\}/, "the hint collapses to one paragraph");
+  // arrives inside a class that keeps a line break is what this test is
+  // about. `pre-wrap` since the indent of a line of code is kept as well
+  // (tests/prose-whitespace.test.ts); `pre-line` kept the breaks alone.
+  assert.match(code, /whitespace-pre-wrap[^>]*>\{[^{}]*\bhint\b[^{}]*\}/, "the hint collapses to one paragraph");
 });
 
 // ── The prompt ─────────────────────────────────────────────────────────────

@@ -1483,9 +1483,11 @@ function RecallMode({
                   )}
                   {/* Guarded, because a graded answer can now arrive with no
                       sentence at all: an empty paragraph is a margin below a
-                      badge and nothing else. */}
+                      badge and nothing else. `whitespace-pre-wrap`: feedback
+                      of more than one line ran together into one paragraph,
+                      and a line of code in it lost its indent. */}
                   {result.feedback && (
-                    <p className={`${vs.label ? "mt-2 " : ""}text-sm leading-relaxed`} style={{ color: S.text }}>{result.feedback}</p>
+                    <p className={`${vs.label ? "mt-2 " : ""}text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere`} style={{ color: S.text }}>{result.feedback}</p>
                   )}
                   <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
                     <span className="label" style={{ color: S.muted }}>{t("pack.modelAnswer")}</span>
