@@ -536,6 +536,8 @@ const si: Dictionary = {
       other: "අද කාඩ්පත් {count}ක් පුනරීක්ෂණය කළා",
     },
     nothingReviewed: "අද තවම කිසිවක් පුනරීක්ෂණය කර නැත",
+    // home-momentum-truth (w48): the server holds a study day this browser never counted.
+    studiedToday: "ඔබ අද පාඩම් කර ඇත",
     packsBuilt: "පැකේජ සෑදුවා",
     cardsCreated: "කාඩ්පත් සෑදුවා",
     studyActivity: "අධ්‍යයන ක්‍රියාකාරකම්",

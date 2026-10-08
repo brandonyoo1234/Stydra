@@ -548,6 +548,8 @@ const ko: Dictionary = {
     dayStreak: "일 연속",
     cardsReviewedToday: { other: "오늘 카드 {count}장 복습함" },
     nothingReviewed: "오늘은 아직 복습한 것이 없습니다",
+    // home-momentum-truth (w48): the server holds a study day this browser never counted.
+    studiedToday: "오늘은 이미 공부했습니다",
     packsBuilt: "만든 팩",
     cardsCreated: "만든 카드",
     studyActivity: "학습 기록",

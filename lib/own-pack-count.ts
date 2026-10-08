@@ -28,6 +28,13 @@ import { isSamplePackTitle } from "@/lib/demo-packs/titles";
  * them, so the definition of "one they made" is this function and not this
  * function plus whatever its caller remembered to filter first.
  *
+ * `isOwnPack` is that definition for one row, so anything else counted over
+ * "the ones they made" counts the same rows. The rail prints "cards created"
+ * directly under "packs built", and summed over every owned row it read
+ * "packs built 0 / cards created 16" to the student who had only taken the
+ * sample: our sixteen cards, credited to them, beside a button asking them to
+ * create their first pack.
+ *
  * @param rows The library as read, or `null` when it could not be read whole.
  *   `null` answers `null`: a library nobody managed to read is "don't know",
  *   and a filter that turned it into 0 would tell a student with forty packs
@@ -39,5 +46,13 @@ export function ownPackCount(
   sharedIds: ReadonlySet<number>,
 ): number | null {
   if (rows === null) return null;
-  return rows.filter((p) => !sharedIds.has(p.id) && !isSamplePackTitle(p.title)).length;
+  return rows.filter((p) => isOwnPack(p, sharedIds)).length;
+}
+
+/** Whether one library row is a pack the student made. See `ownPackCount`. */
+export function isOwnPack(
+  row: { id: number; title: string | null },
+  sharedIds: ReadonlySet<number>,
+): boolean {
+  return !sharedIds.has(row.id) && !isSamplePackTitle(row.title);
 }

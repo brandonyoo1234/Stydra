@@ -723,6 +723,8 @@ const en = {
     dayStreak: "day streak",
     cardsReviewedToday: { one: "{count} card reviewed today", other: "{count} cards reviewed today" },
     nothingReviewed: "Nothing reviewed yet today",
+    // home-momentum-truth (w48): the server holds a study day this browser never counted.
+    studiedToday: "You studied today",
     packsBuilt: "packs built",
     cardsCreated: "cards created",
     studyActivity: "Study activity",

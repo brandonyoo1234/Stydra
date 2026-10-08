@@ -514,6 +514,8 @@ const ja: Dictionary = {
     dayStreak: "日連続",
     cardsReviewedToday: { other: "今日{count}枚のカードを復習した" },
     nothingReviewed: "今日はまだ何も復習していません",
+    // home-momentum-truth (w48): the server holds a study day this browser never counted.
+    studiedToday: "今日はもう学習しました",
     packsBuilt: "作成したパック",
     cardsCreated: "作成したカード",
     studyActivity: "学習アクティビティ",

@@ -513,6 +513,8 @@ const zh: Dictionary = {
     dayStreak: "天连续",
     cardsReviewedToday: { other: "今天已复习 {count} 张卡" },
     nothingReviewed: "今天还没复习任何内容",
+    // home-momentum-truth (w48): the server holds a study day this browser never counted.
+    studiedToday: "你今天已经学习过了",
     packsBuilt: "已创建学习包",
     cardsCreated: "已创建卡片",
     studyActivity: "学习活动",

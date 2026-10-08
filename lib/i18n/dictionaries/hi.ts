@@ -527,6 +527,8 @@ const hi: Dictionary = {
     dayStreak: "दिन की स्ट्रीक",
     cardsReviewedToday: { one: "आज {count} कार्ड की समीक्षा की", other: "आज {count} कार्ड की समीक्षा की" },
     nothingReviewed: "आज अभी तक कुछ समीक्षा नहीं की",
+    // home-momentum-truth (w48): the server holds a study day this browser never counted.
+    studiedToday: "आज आपने पढ़ाई कर ली है",
     packsBuilt: "पैक बनाए",
     cardsCreated: "कार्ड बनाए",
     studyActivity: "अध्ययन गतिविधि",

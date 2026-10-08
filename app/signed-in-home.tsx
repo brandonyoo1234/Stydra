@@ -50,6 +50,8 @@ import { isPlan, planRank } from "@/lib/plan";
 import { fetchAllRows } from "@/lib/paged";
 import { readStudyPacks } from "@/lib/study-packs";
 import { ownPackCount } from "@/lib/own-pack-count";
+import { isOwnPack } from "@/lib/own-pack-count";
+import { momentumLineKey } from "@/lib/momentum-line";
 import { nearestExam, type ExamRow, type NextExam } from "@/lib/exam-countdown";
 import { ExamPill } from "@/components/ExamPill";
 import { storedCardCount } from "@/lib/pack-shape";
@@ -373,6 +375,15 @@ export default function SignedInHome({
   const [libraryCount, setLibraryCount] = useState<number | null>(null);
   const [totalCards, setTotalCards] = useState<number | null>(null);
   /**
+   * The cards in the packs this student made: the rail's "cards created".
+   *
+   * Not `totalCards`, which is every owned row and stays the XP's source,
+   * since studying the sample is how its cards were earned. "Created" is the
+   * word beside "packs built", so it is counted over the same rows; with the
+   * sample in, the pair read "0 / 16" on the first home most signups see.
+   */
+  const [cardsCreated, setCardsCreated] = useState<number | null>(null);
+  /**
    * The pack at the top of the library, which is the one made most recently —
    * `readStudyPacks` sorts by `created_at` and nothing else here re-sorts it.
    *
@@ -434,7 +445,7 @@ export default function SignedInHome({
       // ?mockhome=free previews the upgrade surfaces; any other value is pro.
       setUsername("Brandon");
       setPlan(new URLSearchParams(window.location.search).get("mockhome") === "free" ? "free" : "pro");
-      setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setLibraryCount(8); setTotalCards(214);
+      setStreak(12); setDueCount(16); setReviewedToday(4); setPacksCount(8); setLibraryCount(8); setTotalCards(214); setCardsCreated(214);
       setNewestPack({ id: 1, title: "Organic Chemistry — Ch. 4 Substitution", cards: 25 });
       const ds = new Set<string>();
       for (let i = 0; i < 84; i++) {
@@ -498,6 +509,8 @@ export default function SignedInHome({
         setPacksCount(ownPackCount(libraryWhole ? packsRes.rows : null, packsRes.sharedIds));
         setLibraryCount(libraryWhole ? packs.length : null);
         setTotalCards(libraryWhole ? packs.reduce((n, p) => n + storedCardCount(p.flashcards), 0) : null);
+        // "cards created" is the cards in "packs built", so the same rows.
+        setCardsCreated(libraryWhole ? packs.filter((p) => isOwnPack(p, packsRes.sharedIds)).reduce((n, p) => n + storedCardCount(p.flashcards), 0) : null);
         // `rows` is newest-first by `created_at`, so this is the newest pack
         // the student made — not the one they last had open, which nothing
         // here can know. See the state declaration.
@@ -623,6 +636,9 @@ export default function SignedInHome({
    * print is not a number this browser never saw.
    */
   const dayDoneElsewhere = studiedToday && reviewedToday === 0 && scheduledCount === 0;
+  // The rail's line under the streak. A study day that could not be read is
+  // passed as unknown, not as "no". See lib/momentum-line.ts.
+  const momentumLine = momentumLineKey(reviewedToday, studiedDates === null ? null : studiedToday);
   const ringProgress = dayDoneElsewhere ? 100 : goalProgress;
   /**
    * The streak that today will end, or null.
@@ -1321,7 +1337,7 @@ export default function SignedInHome({
               </span>
             </div>
             <p className="mt-1.5 text-xs" style={{ color: S.muted }}>
-              {reviewedToday > 0 ? t("home.cardsReviewedToday", { count: reviewedToday }) : t("home.nothingReviewed")}
+              {momentumLine === "home.cardsReviewedToday" ? t(momentumLine, { count: reviewedToday }) : t(momentumLine)}
             </p>
           </div>
 
@@ -1339,7 +1355,7 @@ export default function SignedInHome({
           <div className="rows">
             {([
               [packsCount === null ? "—" : formatNumber(locale, packsCount), t("home.packsBuilt")],
-              [totalCards === null ? "—" : formatNumber(locale, totalCards), t("home.cardsCreated")],
+              [cardsCreated === null ? "—" : formatNumber(locale, cardsCreated), t("home.cardsCreated")],
             ] as [string, string][]).map(([n, label]) => (
               <div key={label} className="flex items-baseline justify-between gap-3 py-2.5">
                 <span className="text-sm" style={{ color: S.prose }}>{label}</span>

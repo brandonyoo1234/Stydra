@@ -530,6 +530,8 @@ const es: Dictionary = {
     dayStreak: "días de racha",
     cardsReviewedToday: { one: "{count} tarjeta repasada hoy", other: "{count} tarjetas repasadas hoy" },
     nothingReviewed: "Aún no has repasado nada hoy",
+    // home-momentum-truth (w48): the server holds a study day this browser never counted.
+    studiedToday: "Hoy ya estudiaste",
     packsBuilt: "packs creados",
     cardsCreated: "tarjetas creadas",
     studyActivity: "Actividad de estudio",
