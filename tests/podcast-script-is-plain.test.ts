@@ -522,10 +522,10 @@ test("the route cleans the script before it decides the answer was empty", () =>
 });
 
 test("the cleaner can be loaded by the page: nothing in it is server-only", () => {
-  for (const file of ["lib/recap-script.ts", "lib/model-json.ts", "lib/markdown-inline.ts", "lib/math-plain.ts", "lib/table-row.ts"]) {
+  for (const file of ["lib/recap-script.ts", "lib/model-json.ts", "lib/markdown-inline.ts", "lib/math-plain.ts", "lib/table-row.ts", "lib/list-marker.ts"]) {
     const imports = [...withoutComments(src(file)).matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]);
     for (const from of imports) {
-      assert.match(from, /^\.\/(model-json|markdown-inline|math-plain|table-row)$/, `${file} imports ${from}`);
+      assert.match(from, /^\.\/(model-json|markdown-inline|math-plain|table-row|list-marker)$/, `${file} imports ${from}`);
     }
   }
 });

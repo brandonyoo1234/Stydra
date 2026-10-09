@@ -85,7 +85,8 @@ test("only code is indented: a sentence that arrives with leading spaces is not"
   // Under pre-line the screen folded these. Under pre-wrap nothing does, so
   // the text has to arrive already folded.
   assert.equal(solveHintText("   Start with  the   radius.\n\tThen square it."), "Start with the radius.\nThen square it.");
-  assert.equal(solveHintText("  - first\n- second  one"), "- first\n\u2022 second one");
+  // Two lines that open with a marker are a list, indented or not.
+  assert.equal(solveHintText("  - first\n- second  one"), "\u2022 first\n\u2022 second one");
 });
 
 test("gaps in a hint are single and never at an end", () => {

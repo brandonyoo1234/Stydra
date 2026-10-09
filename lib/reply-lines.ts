@@ -35,8 +35,18 @@
  * stays the sentence it is. A row is one text line, its cells joined by a
  * middle dot; the header row is drawn like a line the model wrote as bold; the
  * separator is dropped without a gap, so the header sits on its rows.
+ *
+ * And a fourth: a hyphen. A line that opens `- ` was a bullet whatever came
+ * next, and the marker was taken off, so the last line of "The answer is:"
+ * and "- 5" was drawn as a bullet reading 5, and `- 3x = 7` in a column of
+ * working lost its sign. lib/list-marker.ts holds the rule a pack's stored
+ * fields already used: a hyphen is a marker only where the reply holds a
+ * list, two lines or more that open with one, and never in front of a bare
+ * number or a line of working. Otherwise the line is text, hyphen and all.
+ * `* ` is a bullet on any line, as it was: a star and a space is not a sign.
  */
 
+import { bulletLength, holdsAList } from "./list-marker";
 import { fenceParts, headingOf, isRuleLine, proseLine, withoutQuoteMark } from "./markdown-inline";
 import { rowText, tableLines } from "./table-row";
 
@@ -48,7 +58,7 @@ export type ReplyLine =
   | { kind: "heading"; level: number; text: string }
   /** `1. step`, with its numeral: the numbering is the model's. */
   | { kind: "numbered"; text: string }
-  /** `- item` or `* item`, without the marker. */
+  /** `* item`, or `- item` in a reply that holds a list, without the marker. */
   | { kind: "bullet"; text: string }
   /** A line wrapped whole in `**`: a title the model wrote as bold. */
   | { kind: "strong"; text: string }
@@ -61,6 +71,10 @@ export function replyLines(content: string): ReplyLine[] {
   // bullet. `withoutQuoteMark` keeps the `>` of an inequality.
   const unquoted = lines.map((sent, i) => (parts[i] === "prose" ? withoutQuoteMark(sent) : null));
   const table = tableLines(unquoted);
+  // Counted once, over the lines that could be an item: not code, not a row of
+  // a table, not a rule. A hyphen is a bullet only in a reply that holds a list.
+  const markers = unquoted.map((line, i) => (line === null || table[i] ? 0 : bulletLength(line)));
+  const isList = holdsAList(markers);
   const out: ReplyLine[] = [];
   let code: string[] | null = null;
 
@@ -104,8 +118,8 @@ export function replyLines(content: string): ReplyLine[] {
       out.push({ kind: "numbered", text: proseLine(line) });
       return;
     }
-    if (line.startsWith("- ") || line.startsWith("* ")) {
-      out.push({ kind: "bullet", text: proseLine(line.replace(/^[-*] /, "")) });
+    if (line.startsWith("* ") || (isList && markers[i] > 0)) {
+      out.push({ kind: "bullet", text: proseLine(line.startsWith("* ") ? line.slice(2) : line.slice(markers[i])) });
       return;
     }
     const text = proseLine(line);

@@ -322,6 +322,8 @@ export function isRuleLine(line: string): boolean {
   return /^[ \t]*([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line);
 }
 
+const STARTS_LOWER_CASE = /^\p{Ll}/u;
+
 /**
  * `# Title` to `###### Title`, or null.
  *
@@ -329,10 +331,16 @@ export function isRuleLine(line: string): boolean {
  * marker was in front of, with the closing `##` some models add taken off and
  * nothing else: it is still a line of the reply, and the caller cleans it with
  * `proseLine` like any other. A marker with nothing after it is not a heading.
+ *
+ * One `#` in front of a lower-case word is the number sign: `# of protons in
+ * carbon` is a card face, and as a heading it read "of protons in carbon".
+ * A title opens with a capital, a numeral or a script that has no case, and
+ * `##` and deeper are never a count.
  */
 export function headingOf(line: string): { level: number; text: string } | null {
   const m = /^[ \t]*(#{1,6})[ \t]+(\S.*)$/.exec(withoutQuoteMark(line));
   if (!m) return null;
+  if (m[1].length === 1 && STARTS_LOWER_CASE.test(m[2])) return null;
   const text = m[2].replace(/[ \t]+#+[ \t]*$/, "").trim();
   return text ? { level: m[1].length, text } : null;
 }

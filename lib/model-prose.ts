@@ -1,4 +1,5 @@
-import { fenceParts, isRuleLine, lineAsProse } from "./markdown-inline";
+import { bulletLength, holdsAList } from "./list-marker";
+import { fenceParts, lineAsProse } from "./markdown-inline";
 import { rowText, tableLines } from "./table-row";
 
 /**
@@ -34,40 +35,12 @@ import { rowText, tableLines } from "./table-row";
  * already drawn one under the other, but only in a field that holds a list:
  * two or more lines that open with a marker. One line is never a list, and a
  * card whose whole answer is `- 285.8 kJ/mol` or `- sin x` is a quantity with
- * a sign. Shown without its hyphen it is a different fact.
+ * a sign. Shown without its hyphen it is a different fact. The rule is
+ * lib/list-marker.ts, which every other cleaner asks too.
  *
  * This is for the read-only draw. An edit box keeps the raw value: what the
  * student saves is what was stored, markers and all.
  */
-
-/** A line's opening marker and the space after it, up to the first character of the item. */
-const MARKER = /^\s*([-*])\s+(?=\S)/;
-const OPENS_WITH_NUMBER = /^\.?\d/;
-const TWO_LETTERS = /\p{L}{2}/u;
-
-/**
- * How many characters of a line are its list marker: 0 when it has none.
- * Not `-5` or `*x*`, which have no space, and not a rule (`* * *`), which is
- * dropped whole further on. A hyphen in front of a number is a bullet only
- * when words follow the number before any equals sign (`- 2 ATP per
- * glucose`): `- 5` and `- 3x = 7` in a line of working are a minus.
- *
- * Each step reads the line once from where it stands, so a line of any
- * length costs its length: the single pattern this replaced looked ahead
- * over the whole line again for every space it gave back.
- */
-function bulletLength(line: string): number {
-  const marker = MARKER.exec(line);
-  if (!marker || isRuleLine(line)) return 0;
-  if (marker[1] === "*") return marker[0].length;
-  const item = line.slice(marker[0].length);
-  if (!OPENS_WITH_NUMBER.test(item)) return marker[0].length;
-  const equals = item.indexOf("=");
-  return TWO_LETTERS.test(equals < 0 ? item : item.slice(0, equals)) ? marker[0].length : 0;
-}
-
-/** A field holds a list when at least this many of its lines open with a marker. */
-const LIST_FROM = 2;
 
 /** The lines `tableLines` may read as rows: every one that is not code or a fence. */
 function tableCandidates(lines: string[]): (string | null)[] {
@@ -83,7 +56,7 @@ export function proseLinesOf(text: unknown): string[] {
   const sent = text.split("\n");
   const table = text.includes("|") ? tableLines(tableCandidates(sent)) : null;
   const bullets = sent.map((line, i) => (table?.[i] ? 0 : bulletLength(line)));
-  const isList = bullets.filter((length) => length > 0).length >= LIST_FROM;
+  const isList = holdsAList(bullets);
   const lines: string[] = [];
   sent.forEach((line, i) => {
     const at = table?.[i] ?? null;

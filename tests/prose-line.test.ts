@@ -356,6 +356,7 @@ test("a line between two fences is code, whatever it opens with", () => {
     "```",
     "# After",
     "- item",
+    "- other",
   ].join("\n");
   assert.deepEqual(replyLines(reply), [
     { kind: "text", text: "Here it is:" },
@@ -367,6 +368,7 @@ test("a line between two fences is code, whatever it opens with", () => {
     { kind: "space" },
     { kind: "heading", level: 1, text: "After" },
     { kind: "bullet", text: "item" },
+    { kind: "bullet", text: "other" },
   ]);
   assert.deepEqual(fenceParts(["a", "```js", "# x", "```", "b"]), ["prose", "fence", "code", "fence", "prose"]);
   // Only a bare fence closes: a fence with a word inside a block is a line of it.
@@ -385,10 +387,11 @@ test("a line between two fences is code, whatever it opens with", () => {
 
 test("a fence drawn around the whole reply, or around prose, is a wrapper and not a code block", () => {
   // A model that fences its whole answer: the lines are still the answer.
-  assert.deepEqual(replyLines("```\n## Step 1\n- item\n```"), [
+  assert.deepEqual(replyLines("```\n## Step 1\n- item\n- other\n```"), [
     { kind: "space" },
     { kind: "heading", level: 2, text: "Step 1" },
     { kind: "bullet", text: "item" },
+    { kind: "bullet", text: "other" },
     { kind: "space" },
   ]);
   assert.deepEqual(fenceParts(["", "```", "# Title", "text"]), ["prose", "fence", "prose", "prose"]);

@@ -147,7 +147,10 @@ test("a line that opens on a minus or on the hash sign itself keeps it", () => {
   assert.equal(plainProse("# 왜 그런가요"), "왜 그런가요");
   assert.equal(plainProse("## why"), "why");
   assert.equal(plainProse("- 3rd point"), "- 3rd point");
-  assert.equal(plainProse("- Three ATP"), "Three ATP");
+  // A hyphen is a list marker where the text holds a list (lib/list-marker.ts):
+  // one line is never one, and `- Three ATP` alone may be a quantity with a sign.
+  assert.equal(plainProse("- Three ATP\n- Two NADH"), "Three ATP\nTwo NADH");
+  assert.equal(plainProse("- Three ATP"), "- Three ATP");
 });
 
 test("a dash between two thoughts is still a comma, in every language", () => {

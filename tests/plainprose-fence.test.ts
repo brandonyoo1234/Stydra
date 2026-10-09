@@ -82,7 +82,7 @@ test("a block that is never closed swallows nothing: what follows is cleaned as 
 test("a fence that wraps prose is taken off and the prose is cleaned", () => {
   assert.equal(plainProse(`${FENCE}markdown\n**Bold** point — made.\n${FENCE}`), "Bold point, made.");
   assert.equal(plainProse(`${FENCE}\nIt is **only** this.\n${FENCE}`), "It is only this.");
-  assert.equal(plainProse(`${FENCE}text\n## Why\n- First\n${FENCE}\nAfter.`), "Why\nFirst\nAfter.");
+  assert.equal(plainProse(`${FENCE}text\n## Why\n- First\n- Second\n${FENCE}\nAfter.`), "Why\nFirst\nSecond\nAfter.");
 });
 
 test("prose with no fence, or with backticks that are not one, is cleaned exactly as before", () => {

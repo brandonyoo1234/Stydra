@@ -14,6 +14,7 @@
  * every other function answers "what, if anything, of this is usable".
  */
 
+import { bulletLength, holdsAList } from "./list-marker";
 import { fenceParts, stripEmphasis, type FencePart } from "./markdown-inline";
 import { mathToPlain } from "./math-plain";
 import { rowText, tableLines } from "./table-row";
@@ -203,8 +204,12 @@ export function readProse(value: unknown): Prose {
  * (`proseDashes`, which also says which dashes are content and stay).
  *
  * The line markers have two exceptions, both because the marker is also a
- * character a sentence can open with. `- ` before a digit is a minus
- * (`- 5 is the answer`), so it stays. A single `#` before a lowercase letter
+ * character a sentence can open with. `- ` is a minus as often as a bullet,
+ * so it comes off only by the rule in lib/list-marker.ts, the one a pack's
+ * stored fields and the replies on /solve and in the tutor are read by: the
+ * text holds a list (two lines or more open with a marker), and the hyphen is
+ * not in front of a bare number or a line of working. `- 5 is the answer` on
+ * its own keeps its sign. A single `#` before a lowercase letter
  * is the sign being talked about (`# is the hash symbol`), so it stays; a
  * heading opens on a capital, a digit or a script without case, and a run of
  * two to six is a heading whatever follows.
@@ -549,8 +554,12 @@ function proseDashes(line: string): string {
   );
 }
 
-/** A heading or bullet marker opening a line; see `plainProse` for the two it leaves. */
-const LINE_MARKER = /^\s*(?:#{2,6}\s+|#\s+(?![\s\p{Ll}])|-\s+(?!\s|\.?\d)|[•*]\s+)/u;
+/**
+ * A heading or a `*` or `•` bullet marker opening a line; see `plainProse` for
+ * the `#` it leaves. A hyphen is not here: whether it is a marker depends on
+ * the lines around it, and `plainProse` hands `plainLine` its length.
+ */
+const LINE_MARKER = /^\s*(?:#{2,6}\s+|#\s+(?![\s\p{Ll}])|[•*]\s+)/u;
 
 /** Three backticks or tildes anywhere: the only text `fenceParts` is asked about. */
 const MAY_HOLD_A_FENCE = /`{3}|~{3}/;
@@ -561,9 +570,9 @@ const MAY_HOLD_A_FENCE = /`{3}|~{3}/;
  * lib/markdown-inline.ts uses: `\( x^2 \)` is `x²`, and no screen or voice
  * this feeds draws a backslash as anything but a backslash.
  */
-function plainLine(line: string): string {
+function plainLine(line: string, marker = 0): string {
   return proseDashes(
-    stripEmphasis(mathToPlain(line.replace(LINE_MARKER, "")))
+    stripEmphasis(mathToPlain(marker > 0 ? line.slice(marker) : line.replace(LINE_MARKER, "")))
       .replace(BOLD_BEFORE_A_PARTICLE, "$1")
       .replace(/`+/g, ""),
   )
@@ -588,6 +597,12 @@ export function plainProse(text: string): string {
   const table = text.includes("|")
     ? tableLines(held ? lines.map((line, i) => (held[i] === "prose" ? line : null)) : lines)
     : null;
+  // A hyphen is a list marker only where the text holds a list: the rule in
+  // lib/list-marker.ts, asked of the lines that are neither code nor a row.
+  const markers = text.includes("-") || text.includes("*")
+    ? lines.map((line, i) => ((held && held[i] !== "prose") || table?.[i] ? 0 : bulletLength(line)))
+    : null;
+  const isList = markers !== null && holdsAList(markers);
   const kept: string[] = [];
   lines.forEach((line, i) => {
     if (held && held[i] !== "prose") {
@@ -595,9 +610,9 @@ export function plainProse(text: string): string {
       return;
     }
     const at = table?.[i] ?? null;
-    if (at === null) kept.push(plainLine(line));
+    if (at === null) kept.push(plainLine(line, isList && markers ? markers[i] : 0));
     else if (at.kind === "row") {
-      const row = rowText(at.cells, plainLine);
+      const row = rowText(at.cells, (cell) => plainLine(cell));
       if (row) kept.push(row);
     }
   });
