@@ -29,9 +29,11 @@ const LINK_CLASS = "inline-flex min-h-11 min-w-11 items-center hover:underline";
  * Korean for everybody; `/` is whatever the reader has stored or the browser
  * says, so on a translated landing "English" led a Korean reader to `/` in
  * Korean. That entry is a LocaleChoiceLink: the same anchor in the served
- * HTML, with a press that chooses English the way the selector does. It is
- * the only client child here and `/` never renders it, since `/` leaves its
- * own language out.
+ * HTML, which in the browser of a reader of another language becomes
+ * `/?lang=en`, the way that page's own buttons name theirs, loaded as a
+ * document so the root is never drawn in the old language. It is the only
+ * client child here and `/` never renders it, since `/` leaves its own
+ * language out.
  *
  * `prefetch={false}` on every one. A `<Link>` left at its default fetches its
  * route the moment it scrolls into view, and these nine are whole landing

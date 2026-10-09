@@ -270,20 +270,24 @@ function subtree(entry: string): string[] {
 const TRANSLATED_ISLANDS: readonly string[] = ["components/PrivacyChoices.tsx"];
 
 /**
- * Controls on a fixed-language page that reach the provider to hand it a
- * choice, and take no words from it.
+ * Controls on a fixed-language page that reach the provider to ask what the
+ * reader's language is, and take no words from it.
  *
  * The "English" link in the language row of /es … /si is the one: its URL is
- * `/`, which is drawn in the reader's language, so the press has to tell the
- * provider the reader chose English (components/LocaleChoiceLink.tsx). That
- * is a call to `useI18n`, and the walk below would read it as the Korean
- * landing speaking the reader's language, which it does not: the link's one
- * word is the language's own name, marked by the `lang` its caller passes.
+ * `/`, which is drawn in the reader's language, so for a reader of another
+ * language it has to become `/?lang=en` (components/LocaleChoiceLink.tsx),
+ * and knowing who that is means a call to `useI18n`. The walk below would
+ * read that as the Korean landing speaking the reader's language, which it
+ * does not: the link's one word is the language's own name, marked by the
+ * `lang` its caller passes.
  *
  * It is not a translated island, and listing it there would be claiming a
  * translation that is not made. So this exemption is paid for differently,
  * by the test after the islands' own: a file named here may not call `t(` at
- * all, which is the only way words in the reader's language get drawn.
+ * all, which is the only way words in the reader's language get drawn. Nor
+ * may it call `setLocale`: that is the reader picking, which outranks every
+ * `?lang=` link for the rest of the document, and a link that did it shut
+ * the reader's own landing out of its own language.
  */
 const LANGUAGE_CHOICES: readonly string[] = ["components/LocaleChoiceLink.tsx"];
 
@@ -335,11 +339,12 @@ test("a translated control inside a fixed-language page declares its own languag
   }
 });
 
-test("a control that only hands the provider a choice draws none of the reader's words", () => {
+test("a link that only asks the provider who is reading draws none of the reader's words and picks nothing", () => {
   for (const rel of LANGUAGE_CHOICES) {
     const source = code(rel);
     assert.match(source, /\buseI18n\b/, `${rel} is listed as reaching the provider and does not`);
-    assert.match(source, /\bsetLocale\(/, `${rel} is listed as choosing a language and chooses none`);
+    assert.match(source, /\bLANG_PARAM\b/, `${rel} is listed as naming a language in its address and names none`);
+    assert.doesNotMatch(source, /\bsetLocale\b/, `${rel} picks for the reader: every ?lang= link after it is ignored`);
     assert.doesNotMatch(
       source,
       /\bt\s*\(|\bt\b\s*[,}]|\btranslate\b|\bgetDictionary\b/,

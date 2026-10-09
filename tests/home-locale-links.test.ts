@@ -29,7 +29,10 @@
  * "English" gave `/` with the h1 "다시 읽지 마세요. 이제 기억하세요." and /try
  * and /auth in Korean after it. Nothing here could see that: the row was held
  * to its hrefs, and the href was right. The last block holds the English
- * entry to what a press does, on the element the component returns, and the
+ * entry to the address it gives a reader of another language (`/?lang=en`,
+ * loaded as a document; the bare root and no handler for everyone else and
+ * in the served HTML), walks a reader
+ * to English and back through the real `followLinkLanguage`, and holds the
  * other nine to being the plain links they were.
  */
 import "./async-local-storage";
@@ -40,7 +43,8 @@ import { createElement, isValidElement, type ComponentType, type ReactElement, t
 import Link from "next/link";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 
-import { LOCALES, LOCALE_NAMES, bcp47, localeHomePath, type Locale } from "../lib/i18n/config";
+import { LOCALES, LOCALE_NAMES, bcp47, localeFromSearch, localeHomePath, type Locale } from "../lib/i18n/config";
+import { followLinkLanguage, type LinkLanguageDoors } from "../lib/i18n/follow-link";
 import { DEFAULT_LOCALE, getDictionary, loadDictionary } from "../lib/i18n";
 import en from "../lib/i18n/dictionaries/en";
 import { LocaleLinks } from "../components/LocaleLinks";
@@ -362,7 +366,7 @@ test("the home page's own links to the legal pages are not prefetched either, an
   for (const door of doors) assert.doesNotMatch(door.tag, /\bprefetch=/, `a door lost its prefetch: ${door.tag}`);
 });
 
-// ── "English" chooses English ──────────────────────────────────────────────
+// ── "English" leads to English ─────────────────────────────────────────────
 
 /**
  * The language context, answered by its shape: app/language-provider does not
@@ -383,11 +387,18 @@ type Pressable = LinkProps & { onClick?: (e?: unknown) => void; lang?: string; c
 /**
  * The row on `current`, with its English entry rendered for a reader whose
  * page is in `locale` and who asked for `wanted`. `picks` is every language
- * handed to the provider's `setLocale`, the call the language selector makes.
+ * handed to the provider's `setLocale`, the call the language selector makes
+ * and a link must not: `onPick` is what that call does to the app.
  */
-function rowFor(current: Locale, reader: { locale: Locale; wanted: Locale | null }, color?: string) {
+function rowFor(
+  current: Locale,
+  reader: { locale: Locale; wanted: Locale | null },
+  color?: string,
+  onPick: (l: Locale) => void = () => {},
+) {
   const picks: Locale[] = [];
-  const ctx = new Reader({ ...reader, setLocale: (l: Locale) => picks.push(l), t, ready: true });
+  const setLocale = (l: Locale) => { picks.push(l); onPick(l); };
+  const ctx = new Reader({ ...reader, setLocale, t, ready: true });
   const row = LocaleLinks({ current, label: "Language", color });
   const entries = [...elements(row)].filter((e) => e.type === Link || e.type === LocaleChoiceLink);
   const english = entries.filter((e) => e.type === LocaleChoiceLink);
@@ -399,47 +410,152 @@ function rowFor(current: Locale, reader: { locale: Locale; wanted: Locale | null
   return { picks, order: entries.map((e) => (e.props as { href: string }).href), english, link, plain };
 }
 
-test("on every translated landing, pressing English chooses English the way the selector does", () => {
+/**
+ * One press on a link. `prevented` is whether the handler took the click from
+ * next/link, which then starts no navigation of its own; `loaded` is every
+ * address the handler asked the browser to load as a document.
+ */
+function pressOn(link: Pressable, keys: Partial<Record<"metaKey" | "ctrlKey" | "shiftKey" | "altKey", boolean>> & { button?: number } = {}) {
+  const loaded: string[] = [];
+  const event = {
+    defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...keys,
+    preventDefault() { this.defaultPrevented = true; },
+  };
+  const g = globalThis as { window?: unknown };
+  const had = "window" in g, was = g.window;
+  g.window = { location: { assign: (url: string) => { loaded.push(url); } } };
+  try {
+    link.onClick?.(event);
+  } finally {
+    if (had) g.window = was; else delete g.window;
+  }
+  return { prevented: event.defaultPrevented, loaded };
+}
+
+/** The language an href asks the app for, read the way the provider reads the address. */
+const asksFor = (href: string) => localeFromSearch(href.includes("?") ? href.slice(href.indexOf("?")) : "");
+
+test("on every translated landing, English leads its reader to the root asking for English", () => {
   for (const current of TRANSLATED) {
     const { picks, english, link, order } = rowFor(current, { locale: current, wanted: current });
-    assert.equal(english.length, 1, `on ${current}: one entry chooses a language`);
-    assert.equal(english[0].props.locale, DEFAULT_LOCALE, `on ${current}: the entry that chooses is English`);
+    assert.equal(english.length, 1, `on ${current}: one entry has to say its language`);
+    assert.equal(english[0].props.locale, DEFAULT_LOCALE, `on ${current}: that entry is English`);
+    assert.equal(english[0].props.href, "/", `on ${current}: the row hands English the bare root`);
     assert.deepEqual(order, LOCALES.filter((l) => l !== current).map(localeHomePath), `on ${current}: the row's order moved`);
     assert.ok(link, `on ${current}: the English entry renders`);
     assert.equal(link.type, Link, `on ${current}: English is still a next/link`);
-    assert.equal(link.props.href, "/", `on ${current}: English is the root, with no parameter for a crawler to index`);
-    assert.equal(typeof link.props.onClick, "function", `on ${current}: a press on English does nothing but navigate`);
-    assert.deepEqual(picks, [], `on ${current}: a language was chosen before any press`);
-    link.props.onClick!();
-    assert.deepEqual(picks, ["en"], `on ${current}: the press did not choose English`);
+    assert.equal(link.props.href, "/?lang=en", `on ${current}: English leads a ${current} reader to a root drawn in ${current}`);
+    assert.equal(asksFor(link.props.href), "en", `on ${current}: the provider does not read English out of ${link.props.href}`);
+    // A plain press loads that address as a document: the head's script
+    // reads it before `/` is drawn, where a client-side navigation drew `/`
+    // in the old language first.
+    assert.deepEqual(pressOn(link.props), { prevented: true, loaded: ["/?lang=en"] }, `on ${current}: a plain press`);
+    // The browser's own presses are left to it, and open the same address.
+    for (const keys of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      assert.deepEqual(pressOn(link.props, keys), { prevented: false, loaded: [] }, `on ${current}: ${JSON.stringify(keys)} was taken from the browser`);
+    }
+    assert.deepEqual(picks, [], `on ${current}: English was recorded as the reader picking in the selector`);
   }
 });
 
-test("a reader of another language who opened someone else's landing is chosen English too", () => {
+test("a reader of another language who opened someone else's landing is led to English too", () => {
   // Stored Korean, reading /es: `/` would be Korean for them.
-  const { picks, link } = rowFor("es", { locale: "ko", wanted: "ko" });
-  link!.props.onClick!();
-  assert.deepEqual(picks, ["en"]);
+  const { link } = rowFor("es", { locale: "ko", wanted: "ko" });
+  assert.equal(link!.props.href, "/?lang=en");
 });
 
-test("a reader whose language failed to load is shown English and still chooses it", () => {
+test("a reader whose language failed to load is shown English and is still led there by name", () => {
   // The page says en because the si chunk never came; storage still says si,
   // and the next load of `/` would try Sinhala again.
-  const { picks, link } = rowFor("si", { locale: "en", wanted: "si" });
-  link!.props.onClick!();
-  assert.deepEqual(picks, ["en"], "judged by the words on screen, not by what the reader asked for");
+  const { link } = rowFor("si", { locale: "en", wanted: "si" });
+  assert.equal(link!.props.href, "/?lang=en", "judged by the words on screen, not by what the reader asked for");
 });
 
-test("a reader already in English is navigated and nothing else: no pick, so nothing stored and no account client fetched", () => {
+test("a reader already in English, a crawler and the hydrating render all get the bare root", () => {
   for (const reader of [
     { locale: "en" as Locale, wanted: "en" as Locale },
+    // Before the provider's effect has run, which is every server render and
+    // the render that hydrates it: nobody's language is known, and the anchor
+    // has to be the one in the served HTML.
     { locale: "en" as Locale, wanted: null },
   ]) {
     const { picks, link } = rowFor("ko", reader);
-    assert.equal(link!.props.href, "/");
-    link!.props.onClick!();
-    assert.deepEqual(picks, [], `wanted ${reader.wanted}: an English reader's press was recorded as a pick`);
+    assert.equal(link!.props.href, "/", `wanted ${reader.wanted}: a second address for the root`);
+    assert.equal(link!.props.onClick, undefined);
+    assert.deepEqual(picks, []);
   }
+  // And what is actually served, with no provider above it at all.
+  const markup = renderToStaticMarkup(createElement(LocaleLinks, { current: "ko", label: "Language" }));
+  assert.match(markup, /<a\s[^>]*href="\/"/, "the served row has no anchor to the bare root");
+  assert.doesNotMatch(markup, /lang=en/, "the served HTML names /?lang=en, a second URL for the root");
+});
+
+test("English and back again: the row never stops the reader's own landing from speaking their language", async () => {
+  // The walk the first version of this link broke. A Korean reader on /ko
+  // presses English, reads `/`, presses 한국어 to go back, and then presses a
+  // button on /ko, every one of which is a `?lang=ko` link. The app here is
+  // the provider's side of that, shaped as app/language-provider.tsx shapes
+  // it: a pick sets a flag for the life of the document, and the real
+  // `followLinkLanguage` is what every address followed inside one goes
+  // through.
+  const app = { picked: false, followed: null as Locale | null, stored: "ko" as Locale, shown: "ko" as Locale };
+  const doors: LinkLanguageDoors = {
+    picked: () => app.picked,
+    claim: (l) => { app.followed = l; },
+    latest: () => app.followed,
+    store: (l) => { app.stored = l; },
+    adopt: async (l) => l,
+    show: (l) => { app.shown = l; },
+  };
+  /** A navigation to `href`: what HtmlLanguage does with the address it finds. */
+  const arrive = async (href: string) => {
+    const asked = asksFor(href);
+    if (asked) await followLinkLanguage(asked, doors);
+  };
+  /**
+   * A new document at `href`: the pick flag and the followed link die with
+   * the old one, and the address's language is stored and shown by the head's
+   * script and the provider's mount (tests/lang-link.test.ts runs both).
+   */
+  const load = (href: string) => {
+    app.picked = false;
+    app.followed = null;
+    const asked = asksFor(href);
+    if (asked) { app.stored = asked; app.shown = asked; } else app.shown = app.stored;
+  };
+  /** A press: the link's own handler, then whichever navigation it left to happen. */
+  const press = async (link: Pressable) => {
+    const { prevented, loaded } = pressOn(link);
+    if (loaded.length) load(loaded[0]);
+    else if (!prevented) await arrive(link.href);
+  };
+  const pick = (l: Locale) => { app.picked = true; app.stored = l; app.shown = l; };
+
+  // /ko, in Korean. Press English.
+  const onKo = rowFor("ko", { locale: app.shown, wanted: app.stored }, undefined, pick);
+  await press(onKo.link!.props);
+  assert.deepEqual({ shown: app.shown, stored: app.stored }, { shown: "en", stored: "en" }, "English did nothing");
+  assert.equal(app.picked, false, "following a link was recorded as the reader picking, which shuts out every later link");
+
+  // `/`, in English. Press 한국어: a plain link to /ko, as it always was.
+  const korean = rowFor("en", { locale: app.shown, wanted: app.stored }, undefined, pick).plain.find((l) => l.href === "/ko");
+  assert.ok(korean, "the root's row lost its way back to /ko");
+  await press(korean);
+
+  // /ko again. Its buttons: "/try?lang=ko", "/auth?mode=signup&lang=ko".
+  for (const cta of ["/try?lang=ko", "/auth?mode=signup&lang=ko"]) {
+    await arrive(cta);
+    assert.deepEqual(
+      { shown: app.shown, stored: app.stored },
+      { shown: "ko", stored: "ko" },
+      `${cta} opened in English for a Korean reader who had pressed English and come back: the signup is filed as English`,
+    );
+  }
+
+  // And English again from there still works: the newest link wins both ways.
+  const again = rowFor("ko", { locale: app.shown, wanted: app.stored }, undefined, pick);
+  await press(again.link!.props);
+  assert.deepEqual({ shown: app.shown, stored: app.stored }, { shown: "en", stored: "en" });
 });
 
 test("the other nine are the plain links they were, and `/` has no entry that chooses", () => {
@@ -455,7 +571,9 @@ test("the other nine are the plain links they were, and `/` has no entry that ch
 });
 
 test("the English link carries what its neighbours carry: hreflang, lang, no prefetch, the tap target and the page's colour", () => {
-  const { link, plain } = rowFor("si", { locale: "si", wanted: "si" }, S.primary);
+  // An English reader's row, which is also the served one: the comparison
+  // with the neighbour below is of the anchors a crawler reads.
+  const { link, plain } = rowFor("si", { locale: "en", wanted: null }, S.primary);
   const p = link!.props;
   assert.equal(p.hrefLang, bcp47("en"));
   assert.equal(p.lang, bcp47("en"));
