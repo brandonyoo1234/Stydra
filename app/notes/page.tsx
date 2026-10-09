@@ -1388,18 +1388,28 @@ export default function LiveNotesPage() {
               </div>
             )}
 
+            {/* One line where the buttons leave the title 12rem, the buttons
+                under the title where they do not. As a single row that could
+                not wrap, the title and up to four buttons measured 480 px on a
+                320 px screen, so the page scrolled sideways and "Start
+                studying" sat past its right edge. The rule is the row's own
+                width and not a screen breakpoint, because the column is 400 px
+                at 768 (beside the sidebar) and 592 px at 640: stacked below
+                `sm`, one row above it, left the title no width at all at 768.
+                The buttons wrap among themselves and are 44 px tall, like the
+                rest of the app. */}
             {!generating && (
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="font-semibold font-display text-2xl">{title}</h2>
+            <div data-saved-row className="flex flex-wrap items-center justify-between gap-3 mb-6">
+              <div className="min-w-0 grow basis-48">
+                <h2 className="font-semibold font-display text-2xl wrap-anywhere">{title}</h2>
                 {saved && (
                   <p className="text-sm mt-1" style={{ color: S.primary }}><Icon name="check" size={16} weight={2.25} /> {t("notes.savedToLibrary")}</p>
                 )}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {!saved && (
                   <button onClick={retrySave} disabled={savingPack}
-                    className="btn-glow text-sm disabled:opacity-60 px-4 py-2"
+                    className="min-h-11 inline-flex items-center justify-center btn-glow text-sm disabled:opacity-60 px-4 py-2"
                     >
                     {savingPack ? t("notes.saving") : t("notes.saveAgain")}
                   </button>
@@ -1415,20 +1425,20 @@ export default function LiveNotesPage() {
                     overview. */}
                 {packId && (
                   <Link href={`/pack/${packId}?study=1`}
-                    className="btn-glow text-sm px-4 py-2"
+                    className="min-h-11 inline-flex items-center justify-center btn-glow text-sm px-4 py-2"
                     >
                     {t("pack.startStudying")}
                   </Link>
                 )}
                 {packId && (
                   <Link href={`/pack/${packId}`}
-                    className="btn-ghost text-sm px-4 py-2"
+                    className="min-h-11 inline-flex items-center justify-center btn-ghost text-sm px-4 py-2"
                     >
                     {t("notes.openPack")}
                   </Link>
                 )}
                 <button onClick={discard}
-                  className="btn-ghost text-sm px-4 py-2"
+                  className="min-h-11 inline-flex items-center justify-center btn-ghost text-sm px-4 py-2"
                   >
                   {asking && confirmDiscard ? t("notes.discardConfirm") : t("notes.newRecording")}
                 </button>
