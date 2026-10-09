@@ -357,6 +357,54 @@ test("the push pass and the mail ask one definition of studied today", () => {
   assert.match(call.slice(0, call.indexOf("});")), /\bstudiedToday\b/, "the due push is not told the student studied today");
 });
 
+// The rehearsal above stops at `continue` before the send, so nothing in it
+// reads the one call that mails a student. `studiedToday` is optional on
+// sendReminderEmail: with it deleted from that call the route still compiles,
+// the subject (built apart, and still told) says the streak is safe, and the
+// body under it says not to break it.
+const CRON = withoutComments(readFileSync(join(ROOT, "app/api/cron/reminders/route.ts"), "utf8"));
+
+/** The arguments of the one call to `name(` in the cron, parenthesis to parenthesis. */
+function onlyCall(name: string): string {
+  const calls = CRON.split(new RegExp(`(?<![\\w.])${name}\\(`));
+  // A `function name(` is a definition, not a call.
+  const made = calls.slice(1).filter((_, i) => !/\bfunction\s+$/.test(calls[i]));
+  assert.equal(made.length, 1, `the cron calls ${name}( ${made.length} times; this pin reads exactly one`);
+  let depth = 1;
+  let end = 0;
+  for (; end < made[0].length && depth > 0; end++) {
+    if (made[0][end] === "(") depth++;
+    else if (made[0][end] === ")") depth--;
+  }
+  assert.equal(depth, 0, `${name}( never closes`);
+  return made[0].slice(0, end - 1);
+}
+
+// Handed over as the variable itself: `studiedToday: false` names the word too.
+const HANDED_ON = /[{,]\s*studiedToday\s*[,}]/;
+
+test("the reminder mail that is really sent is told the student studied today", () => {
+  assert.match(onlyCall("sendReminderEmail"), HANDED_ON, "sendReminderEmail is not handed studiedToday: the body says don't break a streak that is safe");
+});
+
+test("the subject of that mail is told the same thing", () => {
+  assert.match(onlyCall("buildSubject"), HANDED_ON, "buildSubject is not handed studiedToday");
+});
+
+test("the one studiedToday both are handed comes from studiedTodayOn", () => {
+  assert.equal(CRON.match(/\bconst studiedToday\b/g)?.length, 1, "studiedToday is declared more or less than once in the cron");
+  assert.match(CRON, /\bconst studiedToday = studiedTodayOn\(/);
+});
+
+test("study days are read for a student who holds a pack with nothing due, not only for one with cards due", () => {
+  // Narrowed to `due.keys()`, a pack holder with no card due today has no study
+  // days: a streak of 0 and studiedToday false, whatever they did this morning.
+  const asked = onlyCall("studyDaysFor");
+  assert.match(asked, /^\s*admin\s*,/);
+  assert.match(asked, /\.\.\.due\.keys\(\)/, "students with cards due are no longer asked for");
+  assert.match(asked, /\.\.\.dueRead\.packUsers\b/, "pack holders with nothing due are no longer asked for");
+});
+
 for (const locale of ["en", "ko"] as const) {
   test(`${locale}: with a streak kept today, the subject and the first line come from the plain pool`, async () => {
     const tr = (key: string, vars?: Record<string, string | number>) => t(locale, key, vars);
