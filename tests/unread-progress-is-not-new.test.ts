@@ -79,7 +79,7 @@ test("the review screen gives the builder the progress read's own completeness",
   // card this screen dealt a moment ago (`withRatedHere`); what says whether an
   // absent row means "new" is still the read's own completeness, for the queue
   // and for the count of cards it held back.
-  assert.match(call, /const progress = withRatedHere\(progressRes\.rows, ratedHere\.current\);/);
+  assert.match(call, /const progress = withRatedHere\(\s*progressRes\.rows\.map\(\(row\) => \(\{ \.\.\.row, ease: toEase\(row\.ease\) \}\)\),\s*ratedHere\.current,\s*\);/);
   // ...and then the ratings still in the outbox laid over them (`known`,
   // tests/outbox-arrival.test.ts), which adds rows and never removes one, so
   // it cannot turn an unread card into a new one either.

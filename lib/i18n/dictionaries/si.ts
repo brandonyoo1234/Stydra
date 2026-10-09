@@ -1230,7 +1230,14 @@ const si: Dictionary = {
   review: {
     dashboardNav: "← උපකරණ පුවරුව",
     allCaughtUp: "ඔබ සියල්ල අවසන් කර ඇත",
-    allCaughtUpSub: "දැන් පුනරීක්ෂණයට කාඩ්පත් නියමිත නැත. ඔබේ අඛණ්ඩ පෙළ පවත්වා ගැනීමට හෙට නැවත එන්න — නැතහොත් කලින් පැකේජයක් අධ්‍යයනය කරන්න.",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { one: "දැන් පුනරීක්ෂණයට කාඩ්පත් නියමිත නැත. ඊළඟ පුනරීක්ෂණය: {day} · කාඩ්පත් {count}ක්. ඔබට කලින් පැකේජයක් අධ්‍යයනය කළ හැකිය.", other: "දැන් පුනරීක්ෂණයට කාඩ්පත් නියමිත නැත. ඊළඟ පුනරීක්ෂණය: {day} · කාඩ්පත් {count}ක්. ඔබට කලින් පැකේජයක් අධ්‍යයනය කළ හැකිය." },
+    emptyNoneScheduled: "දැන් පුනරීක්ෂණයට කාඩ්පත් නියමිත නැත. ඔබට කලින් පැකේජයක් අධ්‍යයනය කළ හැකිය.",
+    emptyQuiz: "ප්‍රශ්නාවලියක් කරන්න",
+    emptyWeakSpots: "දුර්වල තැන්",
     studyAnyway: "කෙසේ වෙතත් අධ්‍යයනය කරන්න",
     backToDashboard: "උපකරණ පුවරුවට ආපසු",
     newPack: "+ නව පැකේජය",

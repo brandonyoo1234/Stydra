@@ -1225,7 +1225,14 @@ const fr: Dictionary = {
   review: {
     dashboardNav: "← Tableau de bord",
     allCaughtUp: "Vous êtes à jour",
-    allCaughtUpSub: "Aucune carte à réviser pour l’instant. Revenez demain pour garder votre série — ou révisez un pack en avance.",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { one: "Aucune carte à réviser pour l’instant. Prochaine révision : {day} · {count} carte. Vous pouvez réviser un pack en avance.", other: "Aucune carte à réviser pour l’instant. Prochaine révision : {day} · {count} cartes. Vous pouvez réviser un pack en avance." },
+    emptyNoneScheduled: "Aucune carte à réviser pour l’instant. Vous pouvez réviser un pack en avance.",
+    emptyQuiz: "Faire un quiz",
+    emptyWeakSpots: "Points faibles",
     studyAnyway: "Réviser quand même",
     backToDashboard: "Retour au tableau de bord",
     newPack: "+ Nouveau pack",

@@ -280,7 +280,7 @@ test("/review counts the cards its queue left out and rebuilds on Keep going", (
     /setMoreNew\(unseenBeyond\(\s*packsRes\.rows,\s*known,\s*dealt,\s*\{ progressComplete: progressRes\.complete \},?\s*\)\);/,
     "the count is not taken from the queue that was dealt",
   );
-  assert.match(PAGE, /const progress = withRatedHere\(progressRes\.rows, ratedHere\.current\);/);
+  assert.match(PAGE, /const progress = withRatedHere\(\s*progressRes\.rows\.map\(\(row\) => \(\{ \.\.\.row, ease: toEase\(row\.ease\) \}\)\),\s*ratedHere\.current,\s*\);/);
   assert.match(PAGE, /const dealt = buildReviewQueue\(\s*packsRes\.rows,\s*known,/);
   assert.match(PAGE, /setQueue\(dealt\);/);
   assert.match(PAGE, /more=\{loadFailed \? undefined : \{ count: moreNew, onMore: keepGoing \}\}/);

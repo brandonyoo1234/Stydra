@@ -1188,7 +1188,14 @@ const zh: Dictionary = {
   review: {
     dashboardNav: "← 仪表盘",
     allCaughtUp: "你都跟上了",
-    allCaughtUpSub: "现在没有到期待复习的卡。明天再来保持你的连续记录——或提前学一个学习包。",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { other: "现在没有到期待复习的卡。下次复习：{day} · {count} 张卡。你可以提前学一个学习包。" },
+    emptyNoneScheduled: "现在没有到期待复习的卡。你可以提前学一个学习包。",
+    emptyQuiz: "做个测验",
+    emptyWeakSpots: "薄弱点",
     studyAnyway: "仍然学习",
     backToDashboard: "返回仪表盘",
     newPack: "+ 新学习包",

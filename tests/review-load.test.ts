@@ -44,6 +44,8 @@ import { buildReviewQueue, studyableCards, unseenBeyond, withRatedHere } from ".
 import { localDateKey } from "../lib/dates";
 import { dropRating, pending, queueRating, readOutbox, withQueuedRatings } from "../lib/rating-outbox";
 import { scheduledElsewhereOf } from "../lib/finish-next-review";
+import { reviewEmptyOf } from "../lib/review-empty";
+import { toEase } from "../lib/spaced-repetition";
 
 const HOST = "https://review-load.supabase.co";
 const AUTH_KEY = "sb-reviewload-auth-token";
@@ -213,7 +215,7 @@ const LOAD = (() => {
   return `async function load() ${block(PAGE, PAGE.indexOf("{", at))}`;
 })();
 
-const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere"];
+const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp"];
 const NAMES = [
   "alive", "supabase", "MOCK_QUEUE", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console",
   "readStudyPacks", "fetchAllRows", "readExamDates", "studyableCards", "buildReviewQueue", "localDateKey",
@@ -227,6 +229,9 @@ const NAMES = [
   // The rest of the schedule, for the finish to name its day over
   // (lib/finish-next-review.ts).
   "scheduledElsewhereOf",
+  // What the caught-up screen says about the schedule, folded from the same
+  // rows with their rating narrowed on the way in (lib/review-empty.ts).
+  "reviewEmptyOf", "toEase",
   ...SETTERS,
 ];
 
@@ -256,7 +261,7 @@ async function review(client: unknown, clock: () => number = Date.now) {
     speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readExamDates, studyableCards,
     buildReviewQueue, localDateKey,
     unseenBeyond, withRatedHere, ratedHere: { current: [] },
-    readOutbox, withQueuedRatings, scheduledElsewhereOf,
+    readOutbox, withQueuedRatings, scheduledElsewhereOf, reviewEmptyOf, toEase,
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };

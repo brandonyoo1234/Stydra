@@ -1190,7 +1190,14 @@ const ja: Dictionary = {
   review: {
     dashboardNav: "← ダッシュボード",
     allCaughtUp: "すべて追いつきました",
-    allCaughtUpSub: "今、復習の期限が来ているカードはありません。連続記録を保つため明日また来るか——パックを先取りして学びましょう。",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { other: "今、復習の期限が来ているカードはありません。次の復習：{day} · {count}枚。パックを先取りして学ぶこともできます。" },
+    emptyNoneScheduled: "今、復習の期限が来ているカードはありません。パックを先取りして学ぶこともできます。",
+    emptyQuiz: "クイズに挑戦",
+    emptyWeakSpots: "弱点",
     studyAnyway: "それでも学習する",
     backToDashboard: "ダッシュボードに戻る",
     newPack: "+ 新しいパック",

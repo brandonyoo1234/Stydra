@@ -22,6 +22,9 @@ import { speculate, storedUserId } from "@/lib/pack-load";
 import { useNewDay } from "@/lib/use-new-day";
 import { readOutbox, withQueuedRatings, withoutQueuedRated } from "@/lib/rating-outbox";
 import { scheduledElsewhereOf, type ScheduledElsewhere } from "@/lib/finish-next-review";
+import { reviewEmptyOf, type ReviewEmpty } from "@/lib/review-empty";
+import { reviewDayLabel } from "@/lib/next-review";
+import { toEase } from "@/lib/spaced-repetition";
 /**
  * Dev-only design preview for /review?mock — a card the student has never seen
  * and one they have, which is the pair worth looking at. Same affordance the
@@ -48,7 +51,7 @@ const MOCK_QUEUE: SessionCard[] = [
 ];
 
 export default function ReviewPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [queue, setQueue] = useState<SessionCard[]>([]);
@@ -120,6 +123,17 @@ export default function ReviewPage() {
    * the same dead end one click further on. Rows arrive newest first.
    */
   const [studyPack, setStudyPack] = useState<{ id: number } | null>(null);
+  /**
+   * What the caught-up screen says about the schedule: the day the next cards
+   * come back with their count, and whether a card is marked Forgot.
+   *
+   * The sentence there said "come back tomorrow" whatever the schedule held,
+   * beside a home that named the real day from the same rows. Taken once, in
+   * the same pass that deals the queue, so it is there on the first render
+   * that shows the empty state and nothing below it moves afterwards.
+   * lib/review-empty.ts.
+   */
+  const [caughtUp, setCaughtUp] = useState<ReviewEmpty>({ next: null, weakSpots: false });
   // Held here rather than inside the session, because the Retry below is
   // what destroys the session. See `useSessionWarnings`.
   const warnings = useSessionWarnings();
@@ -165,9 +179,12 @@ export default function ReviewPage() {
           // Paged. This is the review queue itself, and PostgREST caps a select
           // at 1000 rows without saying so — the cards past the cut-off simply
           // weren't offered, and nothing anywhere reported a shorter session.
-          fetchAllRows<QueueProgress>(() =>
+          //
+          // `ease` rides along for the caught-up screen's weak-spots link. It
+          // is a column of the same rows, so this is still the one read.
+          fetchAllRows<Omit<QueueProgress, "ease"> & { ease: string | null }>(() =>
             supabase.from("card_progress")
-              .select("pack_id, card_index, review_count, next_review")
+              .select("pack_id, card_index, review_count, next_review, ease")
               .eq("user_id", uid), "id",
           ),
           // Last, and unlike the two above it this one cannot fail the load.
@@ -235,7 +252,12 @@ export default function ReviewPage() {
 
       setStudyPack(packsRes.rows.find((p) => studyableCards(p).length > 0) ?? null);
 
-      const progress = withRatedHere(progressRes.rows, ratedHere.current);
+      // `ease` narrowed at the read, as /weak-spots does: `ratedCardsByPack`
+      // compares against an `Ease`, not against whatever the column holds.
+      const progress = withRatedHere(
+        progressRes.rows.map((row) => ({ ...row, ease: toEase(row.ease) })),
+        ratedHere.current,
+      );
       // Then as the outbox will leave them (lib/rating-outbox.ts), before the
       // deal and not only after it. A session introduces twenty new cards at
       // most, so a student who rated a full session of new cards in a tunnel
@@ -255,6 +277,7 @@ export default function ReviewPage() {
       );
       setQueue(dealt);
       setElsewhere(scheduledElsewhereOf(packsRes.rows, known, dealt));
+      setCaughtUp(reviewEmptyOf(packsRes.rows, known, localDateKey()));
       setMoreNew(unseenBeyond(
         packsRes.rows,
         known,
@@ -309,15 +332,22 @@ export default function ReviewPage() {
     setReloadKey((k) => k + 1);
   };
 
+  // The day the next cards come back, in the reader's language and through
+  // the label the finish and the home print it with. Empty when there is no
+  // day to name, and then the sentence without one is drawn.
+  const comeBackDay = caughtUp.next ? reviewDayLabel(locale, caughtUp.next.day) : "";
+
   const emptyState = (
     <div className="panel mt-12 p-8 text-center sm:p-10">
       <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{t("review.allCaughtUp")}</h1>
-      <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
-        {t("review.allCaughtUpSub")}
+      <p className="tnum mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+        {caughtUp.next && comeBackDay
+          ? t("review.emptyNextOn", { count: caughtUp.next.count, day: comeBackDay })
+          : t("review.emptyNoneScheduled")}
       </p>
-      <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-        {/* The sentence above already says "or study a pack ahead of
-            schedule". This is that sentence with a button under it, and it
+      <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+        {/* The sentence above already says a pack can be studied ahead of
+            schedule. This is that sentence with a button under it, and it
             takes the glow from "Back to dashboard" — a dashboard whose own
             bright button with nothing due is "+ New pack", so the brightest
             thing on two screens in a row was to generate more material rather
@@ -326,6 +356,22 @@ export default function ReviewPage() {
           <Link href={`/pack/${studyPack.id}?study=1`}
             className="btn-glow inline-flex items-center justify-center px-5 py-2.5 text-sm">
             {t("review.studyAnyway")}
+          </Link>
+        )}
+        {/* Two more things to do today, each drawn only when it leads
+            somewhere: a quiz needs a pack with cards in it, and /weak-spots
+            needs a card marked Forgot. A student with nothing due was offered
+            the whole deck again or the door. */}
+        {studyPack && (
+          <Link href={`/quiz/${studyPack.id}`}
+            className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+            {t("review.emptyQuiz")}
+          </Link>
+        )}
+        {caughtUp.weakSpots && (
+          <Link href="/weak-spots"
+            className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+            {t("review.emptyWeakSpots")}
           </Link>
         )}
         <Link href="/dashboard"

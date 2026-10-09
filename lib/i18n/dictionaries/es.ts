@@ -1225,7 +1225,14 @@ const es: Dictionary = {
   review: {
     dashboardNav: "← Panel",
     allCaughtUp: "Estás al día",
-    allCaughtUpSub: "No hay tarjetas pendientes de repaso ahora mismo. Vuelve mañana para mantener tu racha — o estudia un pack por adelantado.",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { one: "No hay tarjetas pendientes de repaso ahora mismo. Próximo repaso: {day} · {count} tarjeta. Puedes estudiar un pack por adelantado.", other: "No hay tarjetas pendientes de repaso ahora mismo. Próximo repaso: {day} · {count} tarjetas. Puedes estudiar un pack por adelantado." },
+    emptyNoneScheduled: "No hay tarjetas pendientes de repaso ahora mismo. Puedes estudiar un pack por adelantado.",
+    emptyQuiz: "Hacer un test",
+    emptyWeakSpots: "Puntos débiles",
     studyAnyway: "Estudiar igualmente",
     backToDashboard: "Volver al panel",
     newPack: "+ Nuevo pack",

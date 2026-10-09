@@ -1224,7 +1224,14 @@ const de: Dictionary = {
   review: {
     dashboardNav: "← Dashboard",
     allCaughtUp: "Du bist auf dem neuesten Stand",
-    allCaughtUpSub: "Gerade sind keine Karten zum Wiederholen fällig. Komm morgen wieder, um deine Serie zu halten — oder lerne ein Paket im Voraus.",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { one: "Gerade sind keine Karten zum Wiederholen fällig. Nächste Wiederholung: {day} · {count} Karte. Du kannst ein Paket im Voraus lernen.", other: "Gerade sind keine Karten zum Wiederholen fällig. Nächste Wiederholung: {day} · {count} Karten. Du kannst ein Paket im Voraus lernen." },
+    emptyNoneScheduled: "Gerade sind keine Karten zum Wiederholen fällig. Du kannst ein Paket im Voraus lernen.",
+    emptyQuiz: "Quiz machen",
+    emptyWeakSpots: "Schwachstellen",
     studyAnyway: "Trotzdem lernen",
     backToDashboard: "Zurück zum Dashboard",
     newPack: "+ Neues Paket",

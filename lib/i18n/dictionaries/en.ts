@@ -1603,7 +1603,14 @@ const en = {
   review: {
     dashboardNav: "← Dashboard",
     allCaughtUp: "You’re all caught up",
-    allCaughtUpSub: "No cards are due for review right now. Come back tomorrow to keep your streak going — or study a pack ahead of schedule.",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { one: "No cards are due for review right now. Next review: {day} · {count} card. You can study a pack ahead of schedule.", other: "No cards are due for review right now. Next review: {day} · {count} cards. You can study a pack ahead of schedule." },
+    emptyNoneScheduled: "No cards are due for review right now. You can study a pack ahead of schedule.",
+    emptyQuiz: "Take a quiz",
+    emptyWeakSpots: "Weak spots",
     studyAnyway: "Study anyway",
     backToDashboard: "Back to dashboard",
     newPack: "+ New pack",

@@ -1218,7 +1218,14 @@ const hi: Dictionary = {
   review: {
     dashboardNav: "← डैशबोर्ड",
     allCaughtUp: "आप पूरी तरह अपडेट हैं",
-    allCaughtUpSub: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। अपनी स्ट्रीक बनाए रखने के लिए कल फिर आएँ — या एक पैक पहले से पढ़ें।",
+    // w49 review-empty-next-day: the caught-up screen names the day the next
+    // cards come back (the home’s own line, inside a sentence) where it said
+    // “tomorrow” whatever the schedule held; the second sentence is for an
+    // account with nothing scheduled, and the two labels are its extra doors.
+    emptyNextOn: { one: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। अगली समीक्षा: {day} · {count} कार्ड। आप एक पैक पहले से पढ़ सकते हैं।", other: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। अगली समीक्षा: {day} · {count} कार्ड। आप एक पैक पहले से पढ़ सकते हैं।" },
+    emptyNoneScheduled: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। आप एक पैक पहले से पढ़ सकते हैं।",
+    emptyQuiz: "क्विज़ लें",
+    emptyWeakSpots: "कमज़ोर बिंदु",
     studyAnyway: "फिर भी पढ़ें",
     backToDashboard: "डैशबोर्ड पर वापस",
     newPack: "+ नया पैक",
