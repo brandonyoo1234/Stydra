@@ -115,8 +115,30 @@ export function keepSessionThroughServerErrors(base?: typeof fetch): typeof fetc
  * /rest/v1/. Only with a session stored: a visitor's own anon writes pass
  * untouched. The publishable key is read off the request (supabase-js sends it
  * as `apikey` on every one), so there is no second copy of it here to drift.
+ *
+ * And not an insert the database takes from anyone. `ANON_INSERTS` has those
+ * tables, and the reason they are let through is the reason the rest are held:
+ * holding is right where anon's answer is a refusal that reads like a verdict,
+ * and wrong where anon's answer is the row written.
  */
 const REST_WRITES: ReadonlySet<string> = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+/**
+ * The tables whose insert policy names the anon role, so an insert signed with
+ * the publishable key lands. Today that is `feedback` (db/feedback.sql: "anyone
+ * can send feedback"), and it matters most in exactly the minutes this guard
+ * works in: a student whose refresh is failing is a student with something to
+ * report, and /feedback is written so a message from someone it cannot
+ * identify still goes in. Held, that insert came back with no status, the page
+ * blamed their connection, and it kept failing for as long as the auth server
+ * did.
+ *
+ * Inserts only. Those policies grant nothing else, so an anon UPDATE or DELETE
+ * there is still the silent "0 rows" this guard exists for.
+ * tests/outbox-anon-guard.test.ts reads db/*.sql and fails if a policy there
+ * names anon for a table this set lacks, or the set names a table none does.
+ */
+export const ANON_INSERTS: ReadonlySet<string> = new Set(["feedback"]);
 
 /** What the rejected write says. It is a TypeError, as a dropped connection is, and not an abort: it is kept. */
 export const HELD_WRITE_MESSAGE = "write held: the session could not be refreshed, and the request would have gone out as a visitor";
@@ -141,7 +163,7 @@ export function sessionStoredFor(url: string): boolean {
   }
 }
 
-/** Is this a /rest/v1/ write carrying the publishable key where the student's token belongs? */
+/** Is this a /rest/v1/ write carrying the publishable key where the student's token belongs, to a table that would refuse it? */
 export function isAnonWrite(input: RequestInfo | URL, init?: RequestInit): boolean {
   const request = typeof input === "object" && !(input instanceof URL) ? input : null;
   const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
@@ -152,7 +174,9 @@ export function isAnonWrite(input: RequestInfo | URL, init?: RequestInit): boole
   } catch {
     return false;
   }
-  if (!path.includes("/rest/v1/")) return false;
+  const at = path.indexOf("/rest/v1/");
+  if (at < 0) return false;
+  if (method === "POST" && ANON_INSERTS.has(path.slice(at + "/rest/v1/".length))) return false;
   const headers = new Headers(init?.headers ?? request?.headers);
   const key = headers.get("apikey");
   return !!key && headers.get("authorization") === `Bearer ${key}`;

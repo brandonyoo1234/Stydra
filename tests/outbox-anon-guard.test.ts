@@ -23,16 +23,16 @@
  */
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { sendCardRating, worthKeeping } from "../lib/card-progress";
 import { flushOutbox } from "../lib/outbox-flush";
 import { queueRating, queueStudyDay } from "../lib/rating-outbox";
-import { HELD_WRITE_MESSAGE, holdWritesSentAsAnon, isAnonWrite, keepSessionThroughServerErrors, sessionStoredFor } from "../lib/refresh-fetch";
+import { ANON_INSERTS, HELD_WRITE_MESSAGE, holdWritesSentAsAnon, isAnonWrite, keepSessionThroughServerErrors, sessionStoredFor } from "../lib/refresh-fetch";
 import { recordStudyDayAt } from "../lib/streak";
 import { withDeadline } from "../lib/supabase-deadline";
-import { withoutComments } from "./strip-comments";
+import { withoutComments, withoutSqlComments } from "./strip-comments";
 
 const KEY = "sb-db-auth-token";
 const ANON = "anon-key";
@@ -87,6 +87,7 @@ function world(userId: string, { expired = true, guarded = false, refuse = false
     const anon = headers.get("authorization") === `Bearer ${ANON}`;
     sent.push({ method, path: new URL(url).pathname, anon });
     if (method === "GET") return json([]);
+    if (anon && method === "POST" && url.endsWith("/rest/v1/feedback")) return new Response(null, { status: 201 });
     if (anon || refuse) {
       if (method === "POST") return json({ code: "42501", message: "new row violates row-level security policy", details: null, hint: null }, anon ? 401 : 403);
       return json([]);
@@ -225,6 +226,50 @@ test("a visitor with no session stored writes as anon untouched", async () => {
   const { client, sent } = world(nextUser(), { stored: false, guarded: true });
   await client.from("funnel_events").insert({ name: "try_started" });
   assert.deepEqual(sent, [{ method: "POST", path: "/rest/v1/funnel_events", anon: true }]);
+});
+
+test("feedback sent while the refresh is failing still arrives, as the anon insert its policy takes", async () => {
+  const userId = nextUser();
+  const { client, sent, store } = world(userId, { guarded: true });
+  const { error, status } = await client.from("feedback").insert({ user_id: null, email: null, type: "bug", message: "I can't stay signed in" });
+  assert.equal(error, null, "the one support channel was held during the outage it would be used to report");
+  assert.equal(status, 201);
+  assert.deepEqual(sent, [{ method: "POST", path: "/rest/v1/feedback", anon: true }]);
+  assert.ok(store.has(KEY), "the student is still signed in");
+});
+
+test("only the insert is let through on a table anon may insert into, and only that exact table", async () => {
+  const held: [string, string][] = [
+    ["PATCH", `${REST}/feedback?id=eq.1`], ["DELETE", `${REST}/feedback?id=eq.1`], ["PUT", `${REST}/feedback`],
+    ["POST", `${REST}/feedback_votes`], ["POST", `${REST}/card_progress`], ["POST", `${REST}/study_sessions`], ["POST", `${REST}/rpc/feedback`],
+  ];
+  for (const [method, url] of held) {
+    const { calls, inner } = recorder();
+    await assert.rejects(() => holdWritesSentAsAnon(inner, () => true)(url, as(ANON, method)), TypeError, `${method} ${url}`);
+    assert.deepEqual(calls, [], `${method} ${url} went out`);
+  }
+  for (const url of [`${REST}/feedback`, `${REST}/feedback?select=id`, `${REST}/feedback?columns=%22message%22`]) {
+    const { calls, inner } = recorder();
+    await holdWritesSentAsAnon(inner, () => true)(url, as(ANON, "POST"));
+    assert.deepEqual(calls, [url]);
+  }
+});
+
+test("the tables let through are exactly the ones a policy in db/ lets the anon role insert into", () => {
+  const dir = join(process.cwd(), "db");
+  const open = new Set<string>();
+  let policies = 0;
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql"))) {
+    const sql = withoutSqlComments(readFileSync(join(dir, file), "utf8"));
+    for (const [, table, body] of sql.matchAll(/create\s+policy\s+(?:"[^"]*"|\S+)\s+on\s+(?:public\.)?"?(\w+)"?([^;]*);/gi)) {
+      policies++;
+      const verb = /\bfor\s+(\w+)/i.exec(body)?.[1].toLowerCase() ?? "all";
+      const roles = /\bto\s+([\w\s,]+?)\s*(?:using|with\s+check|$)/i.exec(body)?.[1].toLowerCase().split(/[\s,]+/) ?? [];
+      if ((verb === "insert" || verb === "all") && (roles.includes("anon") || roles.includes("public"))) open.add(table);
+    }
+  }
+  assert.ok(policies >= 5, `the scan read ${policies} policies out of db/: it is not reading the files`);
+  assert.deepEqual([...ANON_INSERTS].sort(), [...open].sort());
 });
 
 /* The wrapper alone. */

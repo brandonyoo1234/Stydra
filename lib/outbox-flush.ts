@@ -116,9 +116,12 @@ async function sendsAs(client: SupabaseClient, userId: string, waitMs: number): 
   const auth = (client as { auth?: SupabaseClient["auth"] }).auth;
   if (!auth) return true;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Awaited inside the race, so a read that rejects lands in the catch below
+  // whether it loses the race or wins it.
+  const read = async () => (await auth.getSession()).data.session;
   try {
     const session = await Promise.race([
-      auth.getSession().then(({ data }) => data.session),
+      read(),
       new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), waitMs);
       }),
