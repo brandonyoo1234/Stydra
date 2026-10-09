@@ -22,7 +22,7 @@ import { needsSession } from "@/lib/protected-routes";
 import PackNotYours from "@/components/PackNotYours";
 import { useNavPrefetch } from "@/lib/nav-prefetch";
 import { signInHref } from "@/lib/safe-path";
-import { railReserve, clearOfRail } from "@/lib/tutor-rail";
+import { railReserve, railStartsCollapsed } from "@/lib/tutor-rail";
 import { ownsScreen } from "@/lib/owns-screen";
 import { showsBottomNav } from "@/lib/bottom-nav";
 import { fifthTab } from "@/lib/fifth-tab";
@@ -427,7 +427,27 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
   // The session read, published by the mount effect so the navigation effect
   // can start it without re-running the mount effect.
   const readSessionRef = useRef<() => void>(() => {});
+  // The tutor rail, open or as its handle. Open is what the server renders and
+  // what a wide window keeps; a window too narrow to hold the rail and the
+  // page side by side starts it as the handle (lib/tutor-rail.ts has the
+  // width and the measurements behind it).
   const [collapsed, setCollapsed] = useState(false);
+  // Read once, on mount, which is before the rail or the margin it reserves
+  // can be on screen: both wait for `loggedIn`, which is never true on the
+  // first render and is settled by a read that starts in an effect below this
+  // one. So the page is laid out beside the rail it will have, once, and its
+  // column does not move after the first paint. No resize listener, on
+  // purpose: from here the rail is the student's, and a window dragged wider
+  // or narrower must not undo what they pressed.
+  // The window's width cannot be read while rendering — the server has none,
+  // and a first client render that disagreed with it is a hydration mismatch —
+  // so the effect is the only place this can be decided. The extra render the
+  // rule is about happens once, on mount, while the splash or the auth gate is
+  // still the whole screen.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (railStartsCollapsed(window.innerWidth)) setCollapsed(true);
+  }, []);
   const [plan, setPlan] = useState("free");
   const [userId, setUserId] = useState<string | null>(null);
   // Someone who just paid in the checkout tab comes back to this one.
@@ -902,11 +922,26 @@ export default function LoadingWrapper({ children }: { children: React.ReactNode
       {splash !== "show" && <BottomNav loggedIn={loggedIn} plan={plan} builtPack={builtPack} />}
       {/* Mobile install banner (self-hides on desktop, standalone, or after dismiss) */}
       {splash === "done" && <InstallPrompt />}
-      {/* Desktop: floating theme picker, top-right */}
+      {/* Desktop: the floating theme picker, in the bottom left corner.
+
+          It was in the top right for as long as it existed, which is where
+          every signed-in screen puts its header's right-hand button: the pill
+          covered half of "+ New pack" on the dashboard and of the Back link
+          on the pack page, /upgrade, /review and the rest, and a click aimed
+          at the middle of either opened this menu instead. The bottom left is
+          the one corner nothing is pinned to at this width (the bottom nav
+          and the install banner are a phone's, the rail is on the right), and
+          what passes under it there is the page's own scrolling content.
+
+          `dropUp` because the menu has nowhere to go but up, and the two
+          listbox classes because the picker hangs its menu from its right
+          edge: the menu is wider than the pill, so from this corner that put
+          its first 52px off the left of the screen. Both offsets carry the
+          safe-area inset, for a notched phone on its side. */}
       {splash !== "show" && loggedIn && !ownsScreen(pathname) && (
-        <div className="fixed top-4 z-50 hidden md:block"
-          style={{ right: clearOfRail(showSidebar, collapsed) }}>
-          <ThemePicker />
+        <div className="fixed z-50 hidden md:block [&_[role=listbox]]:left-0 [&_[role=listbox]]:right-auto"
+          style={{ left: "calc(1rem + var(--safe-left))", bottom: "calc(1rem + var(--safe-bottom))" }}>
+          <ThemePicker dropUp />
         </div>
       )}
     </>
