@@ -82,7 +82,7 @@ const PER_PACK: Record<Locale, string> = {
   de: "pro Paket",
   es: "por pack",
   fr: "par pack",
-  pt: "por pack",
+  pt: "por pacote",
   hi: "हर पैक में",
   ja: "1パックあたり",
   ko: "팩당",

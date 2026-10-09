@@ -368,7 +368,9 @@ const NOTES_MODE_SHA: Record<Locale, string> = {
   en: "afc0dfeebf344540",
   es: "40b06ddc50740524",
   fr: "e6d21fa85720105e",
-  pt: "a7e27918788ed685",
+  // w50: /try's pack word moved to the one the rest of pt.ts uses
+  // (pack → pacote); nothing else in pt's notes lines changed.
+  pt: "32d0b0430b2d7a91",
   de: "c62669801683ba72",
   hi: "ee32d9f5f3ea6f0b",
   zh: "963015f6a88e42b9",
