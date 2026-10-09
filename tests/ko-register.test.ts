@@ -57,8 +57,19 @@ const HELD_ELSEWHERE: Record<string, string> = {
 
 const KEPT = { ...STUDENT_VOICE, ...HELD_ELSEWHERE };
 
-/** What may follow the last syllable of a sentence or clause. */
-const AFTER = String.raw`(?=[\s.!?…,:;)"'”’~—–-]|$)`;
+/**
+ * What may follow the last syllable of a sentence or clause: anything that is
+ * not another Hangul syllable. A list of punctuation is not enough, because an
+ * emoji or a {placeholder} can sit against the ending with no space between
+ * ("완벽했어요🔥", "걸려요{mins}").
+ */
+const AFTER = String.raw`(?![가-힣])`;
+
+/**
+ * Nouns that end in 요 and so read like an ending when a space follows them:
+ * 주요 사건, 중요 개념. They are matched as the whole word before the 요.
+ */
+const NOUNS_IN_YO = ["필요", "주요", "중요", "개요", "수요", "소요"];
 
 /** A Hangul syllable whose final consonant is ㅂ, as in 습, 입, 됩, 합. */
 function endsInBieup(syllable: string): boolean {
@@ -69,7 +80,7 @@ function endsInBieup(syllable: string): boolean {
 /** The 합쇼체 endings in a string: -ㅂ니다 and -ㅂ니까. */
 function formalEndings(value: string): string[] {
   const found: string[] = [];
-  for (const m of value.matchAll(new RegExp(String.raw`(\S)(니다|니까)` + AFTER, "g"))) {
+  for (const m of value.matchAll(new RegExp(String.raw`(\S)(니다|니까)` + AFTER, "gu"))) {
     if (endsInBieup(m[1])) found.push(m[0]);
   }
   return found;
@@ -78,14 +89,18 @@ function formalEndings(value: string): string[] {
 /**
  * The 해요체 statements in a string: a word ending in -요 at the end of a
  * sentence or clause, other than a -세요 request, a -나요? / -가요? / -까요?
- * question, and the noun 필요.
+ * question, and a noun that happens to end in 요.
+ *
+ * One syllable before the 요 is enough. The stems a product uses most are one
+ * syllable long and stand after a space: 돼요, 해요, 봐요, 줘요, 써요, 가요.
+ * The syllable before that is read only so the answer names the word.
  */
 function politeStatements(value: string): string[] {
   const found: string[] = [];
-  for (const m of value.matchAll(new RegExp(String.raw`(\S)(\S)요` + AFTER, "g"))) {
+  for (const m of value.matchAll(new RegExp(String.raw`(\S?)(\S)요` + AFTER, "gu"))) {
     const word = m[0];
     if (m[2] === "세" || m[2] === "셔") continue;
-    if (word.endsWith("필요")) continue;
+    if (NOUNS_IN_YO.some((noun) => word.endsWith(noun))) continue;
     const next = value[m.index + word.length];
     if (next === "?" && /[나가까]요$/.test(word)) continue;
     found.push(word);
@@ -111,7 +126,23 @@ test("the reader of endings tells a 해요체 statement from a request, a questi
   assert.deepEqual(politeStatements("흐름을 제대로 탔네요"), ["탔네요"]);
   // A statement in -나요 with no question mark is still a statement.
   assert.deepEqual(politeStatements("한 단계만 하면 끝나요."), ["끝나요"]);
+  // A one-syllable stem after a space, where the signup line had one.
+  assert.deepEqual(politeStatements("무료 — 이메일만 있으면 돼요, 카드 없이."), ["돼요"]);
+  assert.deepEqual(politeStatements("이것만 끝내면 돼요 — 약 {mins}분 걸립니다."), ["돼요"]);
+  assert.deepEqual(politeStatements("해요"), ["해요"]);
+  assert.deepEqual(politeStatements("같이 가요."), ["가요"]);
+  // An emoji, a placeholder or a Latin letter against the ending hides nothing.
+  assert.deepEqual(politeStatements("완벽했어요🔥 모든 카드를 알고 있었습니다."), ["했어요"]);
+  assert.deepEqual(politeStatements("약 {mins}분 걸려요{mins}"), ["걸려요"]);
+  assert.deepEqual(politeStatements("좋아요(무료)"), ["좋아요"]);
   assert.deepEqual(politeStatements("다시 시도해 주세요."), []);
+  assert.deepEqual(politeStatements("보세요🔥"), []);
+  assert.deepEqual(politeStatements("어디로 가요?"), []);
+  assert.deepEqual(politeStatements("주요 사건: 1789–1799"), []);
+  assert.deepEqual(politeStatements("중요 개념만 봅니다."), []);
+  // 요 inside a word is not an ending.
+  assert.deepEqual(politeStatements("요약을 요청했습니다."), []);
+  assert.deepEqual(politeStatements("무료 요금제입니다."), []);
   assert.deepEqual(politeStatements("비밀번호를 잊으셨나요?"), []);
   assert.deepEqual(politeStatements("처음부터 다시 할까요? 저장되지 않았습니다"), []);
   assert.deepEqual(politeStatements("무료 요금제 · 카드 등록 불필요"), []);
@@ -120,6 +151,7 @@ test("the reader of endings tells a 해요체 statement from a request, a questi
   assert.deepEqual(formalEndings("오늘은 확정됐습니다"), ["습니다"]);
   assert.deepEqual(formalEndings("현재 무료 요금제입니다."), ["입니다"]);
   assert.deepEqual(formalEndings("삭제하시겠습니까?"), ["습니까"]);
+  assert.deepEqual(formalEndings("모든 카드를 알고 있었습니다🔥"), ["습니다"]);
   assert.deepEqual(formalEndings("어머니다운 말"), []);
 });
 
@@ -175,6 +207,10 @@ test("the screens a Korean reader opens every day greet, grade and warn at one l
     "quiz.right1", "quiz.right2", "quiz.right3", "quiz.right4",
     "quiz.wrong1", "quiz.wrong2", "quiz.wrong3", "quiz.wrong4",
     "nudge.lastFreePack", "growth.try.errIpUsed", "growth.try.errDayGlobal", "auth.claimSubtitle.other",
+    // The save box under a finished demo: its body, and both lines that can
+    // stand under its button. The second is the one an in-app browser shows,
+    // where the adverts open and Google sign-in is hidden.
+    "growth.try.saveBody", "growth.try.saveReassure", "growth.try.saveReassureEmail",
   ];
   for (const key of daily) {
     const value = VALUES.get(key);

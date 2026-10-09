@@ -1775,7 +1775,7 @@ const ko: Dictionary = {
       saveBody: "무료 계정을 만들면 이 팩이 내 라이브러리에 들어가고, 간격 반복과 퀴즈, 그리고 이 팩에 대해 답해 주는 AI 튜터까지 함께 붙습니다.",
       saveCta: "내 팩 저장하고 계속 공부하기",
       saveReassure: "무료 — Google 또는 이메일로, 카드 없이.",
-      saveReassureEmail: "무료 — 이메일만 있으면 돼요, 카드 없이.",
+      saveReassureEmail: "무료 — 이메일만 있으면 됩니다, 카드 없이.",
       whatsFree: "무료로 무엇을 쓸 수 있나요?",
       planNote: "첫 전체 팩은 플래시카드 {proCards}장으로 무료로 만들어집니다. 그 후 무료 요금제는 팩당 플래시카드 {freeCards}장, 첫 팩을 포함해 한 달에 학습 팩 {packs}개, 그리고 그 팩에 대한 AI 튜터 답변 {replies}회입니다. 그리고 계속 무료입니다. Pro는 월 {price}입니다: 팩당 플래시카드 {proCards}장, 무제한 학습 팩, 무제한 튜터 — 직접 고르기 전까지 카드 정보를 요구하지 않습니다.",
       sampleHeading: "이제 내 필기로 해 보세요",
