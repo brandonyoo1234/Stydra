@@ -1040,8 +1040,10 @@ function QuizScreen({ id }: { id: string }) {
               <div ref={explainBox} className="mb-4 scroll-mb-36 rounded-xl p-4" style={{ background: S.surface, border: `1px solid ${S.border}` }}>
                 {/* The right answer first, then why, in a panel that holds
                     its height while the why is on its way. It was a red box
-                    with one grey paragraph in it. */}
-                <ExplainPanel answer={questions[current].options[questions[current].correct]} loading={loadingExplanation} explanation={explanation}>
+                    with one grey paragraph in it. The answer goes in as
+                    its words: the panel prints the string it is handed, and
+                    the option above it has already lost its stars. */}
+                <ExplainPanel answer={plainAnswer(questions[current].options[questions[current].correct])} loading={loadingExplanation} explanation={explanation}>
                   {explanationTruncated && <PartialAnswer />}
                 </ExplainPanel>
               </div>

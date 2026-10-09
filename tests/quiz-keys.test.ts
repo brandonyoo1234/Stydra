@@ -26,10 +26,13 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { src, block, blockEnd, tag, guardsAt } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { isShortcutBlocked, pressesAButton, quizAdvanceKey, quizOptionKey } from "../lib/keyboard";
 import { proseLinesOf } from "../lib/model-prose";
+import { ExplainPanel } from "../components/study-fx/ExplainPanel";
 import { heldKey, nextPressTaken, pressStamp, NEXT_PRESS_GUARD_MS } from "../lib/next-press";
 
 const QUIZ = withoutComments(src("app/quiz/[id]/page.tsx"));
@@ -308,4 +311,17 @@ test("the model's own marks are not printed on the question, the options or the 
   for (const answer of inSentence) {
     assert.doesNotMatch(answer.replace(/plainAnswer\((?:[^()]|\[[^\]]*\])*\)/g, ""), /options\[/, `an option goes into a sentence as the model typed it: ${answer}`);
   }
+  // The explanation panel prints the string it is handed under "The answer",
+  // so the page hands it the words too. Drawn here from the page's own
+  // expression: a wrong answer on a marked question is the only way to see it.
+  const handed = [...QUIZ.matchAll(/<ExplainPanel answer=\{((?:[^{}]|\{[^{}]*\})*)\} loading=/g)].map((m) => m[1]);
+  assert.equal(handed.length, 1, "the explanation panel is drawn once, with an answer");
+  const lifted = /function plainAnswer\(option: unknown\): string (\{[^}]*\})/.exec(QUIZ);
+  assert.ok(lifted, "plainAnswer is where it was");
+  const plainAnswer = new Function("proseLinesOf", `return function plainAnswer(option) ${lifted[1]};`)(proseLinesOf);
+  const marked = [{ options: ["One", "**Two**, since \\( 2^2 = 4 \\)", "Three", "Four"], correct: 1 }];
+  const answer = new Function("questions", "current", "plainAnswer", `return (${handed[0]});`)(marked, 0, plainAnswer) as string;
+  const panel = renderToStaticMarkup(createElement(ExplainPanel, { answer, loading: false, explanation: "Because." }));
+  assert.match(panel, /Two, since 2² = 4/);
+  assert.doesNotMatch(panel, /\*\*|\\\(|\\\)|\^/, "the panel's answer line still carries the model's marks");
 });
