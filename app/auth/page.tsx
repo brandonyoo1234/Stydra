@@ -1036,14 +1036,23 @@ function AuthForm() {
             credentials" when taken. It is not removed: somebody who does
             have an account and landed on the signup link still needs the way
             across, and this is the shape that has always been used for it.
-            Same handler, same validity check, same single-flight lock. */}
+            Same handler, same validity check, same single-flight lock.
+
+            One line of `text-sm` is 20px tall, and that was all of it a thumb
+            could land on, on the page both adverts open. `tap-tall` grows the
+            region 12px up and down to 44 and draws nothing: the line, the
+            paragraph and everything under it stay where they were. The 12px
+            above comes out of this paragraph's own `mt-6`, so it stops 12px
+            short of the form and of the Terms and Privacy links that end it.
+            Login's way across is the outlined button beside Login, already
+            44. tests/auth-login-tap.test.ts adds these up. */}
         {intent === "signup" && (
           <p className="mt-6 text-center text-sm" style={{ color: "var(--muted)" }}>
             <button
               type="button"
               disabled={loading !== null}
               onClick={handleOtherClick}
-              className="underline transition hover:opacity-70 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="relative tap tap-tall underline transition hover:opacity-70 disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ color: "var(--muted)" }}
               {...fpText(loading === "login" ? "auth.loggingIn" : "auth.haveAccount")}
             >
