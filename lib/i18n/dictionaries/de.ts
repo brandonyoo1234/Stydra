@@ -1630,7 +1630,7 @@ const de: Dictionary = {
       fallback: "Von hier aus ging das nicht auf. Kopiere den Link und füge ihn in Safari oder Chrome ein – dort meldest du dich einmal an.",
       checking: "Du wirst angemeldet…",
       signedIn: "Du bist hier angemeldet",
-      signedInBody: "Dieser Browser hält dich angemeldet, damit deine Packs da sind, wann immer du zurückkommst.",
+      signedInBody: "Dieser Browser hält dich angemeldet, damit deine Pakete da sind, wann immer du zurückkommst.",
       expired: "Dieser Link ist abgelaufen. Melde dich an, um weiterzumachen.",
       continue: "Weiter",
       otherTitle: "Hier ist ein anderes Konto angemeldet",

@@ -61,7 +61,13 @@ const NOUNS = {
   fr: { uses: /\bpacks?\b/i, banned: [/\bpaquets?\b/i] },
   pt: { uses: /\bpacotes?\b/i, banned: [/\bpacks?\b/i, /\bbaralhos?\b/i] },
   // Case matters in German: "Set" the noun, not a syllable of another word.
-  de: { uses: /(?:Lern)?[Pp]akete?n?s?\b/, banned: [/(?:\b|Lern|Karten)[Ss]ets?\b/] },
+  // "Pack" is the English word left untranslated, one letter short of the
+  // noun, which is how a line survives a sweep for Set: "damit deine Packs da
+  // sind" beside "Meine Pakete". Stapel and Deck are the flashcard-app words.
+  de: {
+    uses: /(?:Lern)?[Pp]akete?n?s?\b/,
+    banned: [/(?:\b|Lern|Karten)[Ss]ets?\b/, /(?:\b|Lern|Karten)[Pp]acks?\b/, /[Ss]tapel[ns]?\b/, /(?:\b|Lern|Karten)[Dd]ecks?\b/],
+  },
   zh: { uses: /学习包/, banned: [/卡包/, /卡组/, /资料包/] },
   // Not the セット inside リセット ("resets on the 1st").
   ja: { uses: /パック/, banned: [/デッキ/, /(?<!リ)セット/] },
