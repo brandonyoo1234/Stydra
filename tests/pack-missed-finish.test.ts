@@ -139,9 +139,13 @@ function rows(): { missed: string; rest: string } {
   const body = flat(studyMode());
   const at = body.indexOf("{allDone && retake ? (");
   assert.notEqual(at, -1, "the finished missed deal has no row of its own");
-  const split = body.indexOf('<div className="mt-7 flex gap-3 justify-center">', at);
+  // Between the two sits the perfect pass's row (tests/pack-finish-quiz.test.ts),
+  // which is neither: the missed row ends where that one is asked for.
+  const end = body.indexOf(": quizNext ? (", at);
+  assert.notEqual(end, -1, "the perfect pass's row no longer follows the missed deal's");
+  const split = body.indexOf('<div className="mt-7 flex gap-3 justify-center">', end);
   assert.notEqual(split, -1, "every other session's row has moved");
-  return { missed: body.slice(at, split), rest: body.slice(split) };
+  return { missed: body.slice(at, end), rest: body.slice(split) };
 }
 
 test("the first button is a 44 px link to the quiz, and Study again is not in that row", () => {
@@ -161,7 +165,7 @@ test("the first button is a 44 px link to the quiz, and Study again is not in th
 
 test("Done still stands beside it and still leaves through the Back guard", () => {
   const { missed } = rows();
-  assert.match(missed, /<\/Link> <button onClick=\{leave\} className="btn-ghost px-5 py-2\.5 text-sm">\{t\("pack\.done"\)\}<\/button> <\/div> \) : \( $/);
+  assert.match(missed, /<\/Link> <button onClick=\{leave\} className="btn-ghost px-5 py-2\.5 text-sm">\{t\("pack\.done"\)\}<\/button> <\/div> \) $/);
 });
 
 test("every locale can say the three lines, with the count in the second", async () => {

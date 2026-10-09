@@ -1364,6 +1364,12 @@ const de: Dictionary = {
     missedFixed: "Quiz-Fehler behoben",
     missedFixedSub: { one: "Du hast die {count} Karte wiederholt, die im Quiz falsch war.", other: "Du hast die {count} Karten wiederholt, die im Quiz falsch waren." },
     retakeQuiz: "Quiz wiederholen",
+    // pack-perfect-to-quiz: the first button after a pass with no Forgot in
+    // it, and the two lines the session header says in place of its count:
+    // half the deck rated, and one card left to rate.
+    quizNext: "Teste dich: Quiz machen",
+    halfway: "Halbzeit",
+    lastCard: "Letzte Karte",
     quiz: "Quiz",
     recall: "Abrufen",
     exit: "← Beenden",

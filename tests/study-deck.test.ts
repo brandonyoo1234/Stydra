@@ -33,6 +33,7 @@ import {
   rateInDeck,
   deckTally,
   deckProgress,
+  deckMilestone,
   nextUnrated,
   exitDecision,
   headerPosition,
@@ -452,4 +453,59 @@ test("both exits on the pack screen ask that one rule, and the header that one p
     /if \(decision === "leave"\) \{ leave\(\); return; \}\s*if \(decision === "summary"\) \{ setDone\(true\); return; \}\s*pausedOnce\.current = true;\s*setPaused\(true\);/,
   );
   assert.match(PACK, /\{headerPosition\(\{ summaryShown: showSummary, passDone, current, total \}\)\} \/ \{total\}/);
+});
+
+/*
+ * The header's right-hand slot read "6/12 rated" on every card of a pass.
+ * Nothing marked the middle or the end, so twelve cards were twelve identical
+ * screens. It now says two things, each once, and `deckMilestone` is where.
+ */
+
+/** What the slot says after each rating of a pass, from none rated to all. */
+const milestones = (total: number) =>
+  Array.from({ length: total + 1 }, (_, done) => deckMilestone({ done, total }));
+
+test("half the deck rated is said once, and only from six cards up", () => {
+  for (const total of [1, 2, 5]) {
+    assert.ok(!milestones(total).includes("halfway"), `a deck of ${total} said halfway`);
+  }
+  // The first rating at or past the middle: 3 of 6, 6 of 12, 7 of 13.
+  for (const [total, at] of [[6, 3], [12, 6], [13, 7]] as const) {
+    const said = milestones(total);
+    assert.equal(said[at], "halfway", `${at} of ${total}`);
+    assert.equal(said.filter((m) => m === "halfway").length, 1, `halfway is said once in ${total}`);
+    assert.equal(said[at - 1], null, "not a card early");
+    assert.equal(said[at + 1], null, "and gone on the next rating");
+  }
+});
+
+test("one card left to rate is the last card, on any deck with more than one", () => {
+  assert.deepEqual(milestones(1), [null, null], "a deck of one has no last card to announce");
+  assert.deepEqual(milestones(2), [null, "last", null]);
+  assert.deepEqual(milestones(5), [null, null, null, null, "last", null]);
+  for (const total of [6, 12, 13]) {
+    const said = milestones(total);
+    assert.equal(said[total - 1], "last");
+    assert.equal(said.filter((m) => m === "last").length, 1);
+    assert.equal(said[total], null, "a finished pass has no card left to be the last");
+    assert.equal(said[0], null, "nothing rated is no milestone");
+  }
+});
+
+test("the two are never one rating", () => {
+  for (let total = 0; total <= 60; total++) {
+    const said = milestones(total);
+    const half = said.indexOf("halfway");
+    const last = said.indexOf("last");
+    if (half !== -1) assert.ok(last - half >= 2, `halfway and last touch on a deck of ${total}`);
+    assert.ok(said.filter(Boolean).length <= 2);
+  }
+});
+
+test("it counts cards rated, as the bar does, and never the position", () => {
+  // Arrowing to the end of twelve cards with one rated is not the last card.
+  const rated = rateInDeck(NOTHING_RATED, 11, "easy");
+  assert.equal(deckMilestone({ done: deckProgress(rated, 12).done, total: 12 }), null);
+  // And the header asks with that count, off the summary only.
+  assert.match(PACK, /const milestone = showSummary \? null : deckMilestone\(\{ done: deck\.done, total \}\);/);
 });

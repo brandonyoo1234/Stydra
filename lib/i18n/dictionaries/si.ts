@@ -1370,6 +1370,12 @@ const si: Dictionary = {
     missedFixed: "ප්‍රශ්නාවලියේ වැරදි නිවැරදි කළා",
     missedFixedSub: { one: "ප්‍රශ්නාවලියේ මගහැරුණු කාඩ්පත් {count} ඔබ නැවත බැලුවා.", other: "ප්‍රශ්නාවලියේ මගහැරුණු කාඩ්පත් {count} ඔබ නැවත බැලුවා." },
     retakeQuiz: "ප්‍රශ්නාවලිය නැවත කරන්න",
+    // pack-perfect-to-quiz: the first button after a pass with no Forgot in
+    // it, and the two lines the session header says in place of its count:
+    // half the deck rated, and one card left to rate.
+    quizNext: "ඔබව පරීක්ෂා කරන්න: ප්‍රශ්නාවලිය කරන්න",
+    halfway: "භාගයක් ඉවරයි",
+    lastCard: "අවසන් කාඩ්පත",
     quiz: "ප්‍රශ්නාවලිය",
     recall: "සිහිකැඳවීම",
     exit: "← ඉවත් වන්න",

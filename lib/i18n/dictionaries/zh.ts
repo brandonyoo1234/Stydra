@@ -1328,6 +1328,12 @@ const zh: Dictionary = {
     missedFixed: "测验错题已复习",
     missedFixedSub: { other: "你已重新学习测验中答错的 {count} 张卡。" },
     retakeQuiz: "重新测验",
+    // pack-perfect-to-quiz: the first button after a pass with no Forgot in
+    // it, and the two lines the session header says in place of its count:
+    // half the deck rated, and one card left to rate.
+    quizNext: "检验一下：做个测验",
+    halfway: "已过一半",
+    lastCard: "最后一张",
     quiz: "测验",
     recall: "回忆",
     exit: "← 退出",

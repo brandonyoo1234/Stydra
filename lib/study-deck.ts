@@ -292,3 +292,27 @@ export function recallPassDone(at: { current: number; total: number; answered: b
 export function headerPosition(at: { summaryShown: boolean; passDone: boolean; current: number; total: number }): number {
   return at.summaryShown && at.passDone ? at.total : at.current + 1;
 }
+
+/**
+ * The two places in a pass worth saying out loud, read where the header counts
+ * "6/12 rated": the rating that puts half the deck behind the student, and the
+ * moment exactly one card is left to rate.
+ *
+ * Counted in cards rated, like everything else in this file, so a card walked
+ * past with Next is not progress and a rating corrected with Prev is not a
+ * second one. Half is the first rating at or past the middle, `ceil(total / 2)`,
+ * and it is said only from six cards up: on a deck of five the middle and the
+ * end are a card apart, and two announcements in three presses is noise. A
+ * deck of one has neither, since its only card is the first as much as the
+ * last, and a finished pass has neither, since nothing is left.
+ *
+ * Never both. From six cards up the middle is at least three short of the last.
+ */
+export type DeckMilestone = "halfway" | "last";
+
+export function deckMilestone(at: { done: number; total: number }): DeckMilestone | null {
+  const { done, total } = at;
+  if (total >= 2 && total - done === 1) return "last";
+  if (total >= 6 && done === Math.ceil(total / 2)) return "halfway";
+  return null;
+}

@@ -1456,6 +1456,12 @@ const ko: Dictionary = {
     missedFixed: "퀴즈 오답 복습 완료",
     missedFixedSub: { other: "퀴즈에서 틀린 카드 {count}장을 다시 공부했습니다." },
     retakeQuiz: "퀴즈 다시 풀기",
+    // pack-perfect-to-quiz: the first button after a pass with no Forgot in
+    // it, and the two lines the session header says in place of its count:
+    // half the deck rated, and one card left to rate.
+    quizNext: "실력 확인: 퀴즈 풀기",
+    halfway: "절반 왔어요",
+    lastCard: "마지막 카드",
     quiz: "퀴즈",
     recall: "인출",
     exit: "← 나가기",

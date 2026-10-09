@@ -1330,6 +1330,12 @@ const ja: Dictionary = {
     missedFixed: "クイズの間違いを復習しました",
     missedFixedSub: { other: "クイズで間違えた{count}枚のカードを見直しました。" },
     retakeQuiz: "クイズをやり直す",
+    // pack-perfect-to-quiz: the first button after a pass with no Forgot in
+    // it, and the two lines the session header says in place of its count:
+    // half the deck rated, and one card left to rate.
+    quizNext: "力試し：クイズに挑戦",
+    halfway: "半分まで来ました",
+    lastCard: "最後の1枚",
     quiz: "クイズ",
     recall: "想起",
     exit: "← 終了",

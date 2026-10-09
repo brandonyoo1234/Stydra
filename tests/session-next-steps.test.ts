@@ -165,8 +165,10 @@ test("both session summaries end with the block", () => {
   // Measured without comments: the window is how far the block may sit from
   // the buttons, and a paragraph explaining a line is not distance.
   const code = withoutComments(PAGE);
-  const study = code.indexOf('t("pack.studyAgain")');
+  // The study summary's last row of buttons: a perfect pass has one of its own
+  // above it (tests/pack-finish-quiz.test.ts), and the block is under them all.
   const recall = code.indexOf('t("pack.recallAgain")');
+  const study = code.lastIndexOf('t("pack.studyAgain")', recall);
   assert.ok(study > 0 && recall > 0, "the two summaries no longer offer another round");
   for (const [name, at] of [["study", study], ["recall", recall]] as const) {
     assert.match(

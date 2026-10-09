@@ -51,7 +51,7 @@ import { inviteExpiryLine, readInvite, replaceInvite, revokeInvites } from "@/li
 import { isArmed, pressConfirm, type Armed } from "@/lib/confirm-press";
 import { membersBadge, membersPanel, parseMembers, type PackMember } from "@/lib/pack-members";
 import { useSingleFlight } from "@/lib/single-flight";
-import { dealOver, deckProgress, deckTally, exitDecision, headerPosition, newDeal, onSecondLook, rateInDeal, recallPassDone, type Deal } from "@/lib/study-deck";
+import { dealOver, deckMilestone, deckProgress, deckTally, exitDecision, headerPosition, newDeal, onSecondLook, rateInDeal, recallPassDone, type Deal } from "@/lib/study-deck";
 import { VERDICTS, type Verdict } from "@/lib/grade-answer";
 import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
@@ -796,6 +796,15 @@ function StudyMode({
   // The quiz to go back to, once the pass over its misses is done; null in
   // every other session and on a paused one. See `missedFromQuiz`.
   const retake = missedFromQuiz && quizHref && passDone ? quizHref : null;
+  // The quiz as the next press, after a pass with no Forgot in it: the run the
+  // summary calls perfect. "Study again" was the only way forward from there,
+  // over the cards the student had just said they knew. Null without a quiz to
+  // go to (weak spots and the due deal pass none), and on the pass over a
+  // quiz's misses, which ends on its own retake above.
+  const perfect = passDone && tally.hard === 0;
+  const quizNext = perfect && quizHref && !missedFromQuiz ? quizHref : null;
+  // What the header says in place of the count. Not on the summary.
+  const milestone = showSummary ? null : deckMilestone({ done: deck.done, total });
 
   return (
     <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={modeLabel}
@@ -814,7 +823,37 @@ function StudyMode({
               the same "Session complete". See `headerPosition`. */}
           <span className="text-sm font-medium" style={{ color: S.muted }}>{headerPosition({ summaryShown: showSummary, passDone, current, total })} / {total}</span>
         </div>
-        <span className="text-xs" style={{ color: S.muted }}>{t("pack.rated", { done: deck.done, total })}</span>
+        {/* The count, or one of the two places in a pass worth saying: half
+            the deck rated, and one card left. See `deckMilestone`.
+
+            The three lines are different widths in every language, and this
+            row is `justify-between`, so its middle block sits wherever the
+            widths either side leave it: a slot that changed width moved the
+            mode label and "7 / 12" sideways mid-session. So all three are laid
+            in one grid cell, two of them drawn invisible, and the cell is as
+            wide and as tall as the longest whatever it reads. `tnum` for the
+            same reason: "10/12" and "11/12" are one width. The count's own
+            sizer is the full deck, its longest, and the two lines' sizers are
+            the weight the lines are drawn in: measured at the regular weight,
+            "Halfway there" in medium was 2 px wider than the room kept for it.
+
+            The line rises in (`study-fx-reveal`, inside the reduced-motion
+            query like the rest of this overlay's motion); the count it
+            replaces does not, so the header is still on every other card. On
+            the summary there is no card to be the last one, and the count is
+            what the words under it are about. */}
+        <span className="tnum grid justify-items-end text-right text-xs" style={{ color: S.muted }}>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">{t("pack.rated", { done: total, total })}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-medium">{t("pack.halfway")}</span>
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-medium">{t("pack.lastCard")}</span>
+          {milestone ? (
+            <span key={milestone} className="study-fx-reveal col-start-1 row-start-1 font-medium" style={{ color: S.primary }}>
+              {milestone === "halfway" ? t("pack.halfway") : t("pack.lastCard")}
+            </span>
+          ) : (
+            <span className="col-start-1 row-start-1">{t("pack.rated", { done: deck.done, total })}</span>
+          )}
+        </span>
       </div>
 
       {/* The same feedback a rating gets on /review (components/study-fx):
@@ -948,6 +987,27 @@ function StudyMode({
               <div className="mt-7 flex justify-center gap-3">
                 <Link href={retake} onClick={() => { onRetake?.(); onExit(); }} prefetch={false}
                   className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-center text-sm">{t("pack.retakeQuiz")}</Link>
+                <button onClick={leave}
+                  className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
+              </div>
+            ) : quizNext ? (
+              // A perfect pass has a row of its own too: the quiz first, then
+              // Study again as one of the two quiet buttons, then Done. The
+              // quiz is the same material asked a different way, it is free,
+              // and it ends on a score to beat; the cards just rated Got it
+              // and Easy a second time are none of those.
+              //
+              // The same link as the retake above, for its reasons: it is
+              // navigating, so it closes the overlay with `onExit` and leaves
+              // the Back guard alone, and `onRetake` runs first so that a quiz
+              // finished last week opens ready for a new one and not on that
+              // old score. `flex-wrap`: three buttons are wider than a 320 px
+              // screen in most languages, and the quiz takes the first line.
+              <div className="mt-7 flex flex-wrap justify-center gap-3">
+                <Link href={quizNext} onClick={() => { onRetake?.(); onExit(); }} prefetch={false}
+                  className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-center text-sm">{t("pack.quizNext")}</Link>
+                <button onClick={restart}
+                  className="btn-ghost px-5 py-2.5 text-sm">{t("pack.studyAgain")}</button>
                 <button onClick={leave}
                   className="btn-ghost px-5 py-2.5 text-sm">{t("pack.done")}</button>
               </div>
@@ -1443,7 +1503,7 @@ function RecallMode({
           <div key={current} className="w-full max-w-xl" >
             <div className="panel p-6 sm:p-8">
               <span className="label" style={{ color: S.primary }}>{t("pack.recallThis")}</span>
-              <p className="mt-2 text-lg sm:text-xl font-medium leading-relaxed" style={{ color: S.text }}>{card.question}</p>
+              <p className="mt-2 text-lg sm:text-xl font-medium leading-relaxed" style={{ color: S.text }}><ModelProse text={card.question} /></p>
             </div>
 
             {/* Not the question above it. Naming the field with the whole
@@ -1491,7 +1551,7 @@ function RecallMode({
                   )}
                   <div className="mt-3 pt-3" style={{ borderTop: `1px solid ${S.border}` }}>
                     <span className="label" style={{ color: S.muted }}>{t("pack.modelAnswer")}</span>
-                    <p className="mt-1 text-sm leading-relaxed" style={{ color: S.muted }}>{card.answer}</p>
+                    <p className="mt-1 text-sm leading-relaxed" style={{ color: S.muted }}><ModelProse text={card.answer} /></p>
                   </div>
                   {/* Nothing graded it, so the student does — which is what the
                       feedback above already asks of them. Without this the card

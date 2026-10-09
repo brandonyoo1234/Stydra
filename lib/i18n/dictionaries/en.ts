@@ -1747,6 +1747,12 @@ const en = {
     missedFixed: "Quiz misses fixed",
     missedFixedSub: { one: "You went back over the {count} card the quiz caught.", other: "You went back over the {count} cards the quiz caught." },
     retakeQuiz: "Retake the quiz",
+    // pack-perfect-to-quiz: the first button after a pass with no Forgot in
+    // it, and the two lines the session header says in place of its count:
+    // half the deck rated, and one card left to rate.
+    quizNext: "Test yourself: take the quiz",
+    halfway: "Halfway there",
+    lastCard: "Last card",
     quiz: "Quiz",
     recall: "Recall",
     exit: "← Exit",

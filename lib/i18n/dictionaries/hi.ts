@@ -1358,6 +1358,12 @@ const hi: Dictionary = {
     missedFixed: "क्विज़ की गलतियाँ ठीक हुईं",
     missedFixedSub: { one: "आपने वह {count} कार्ड दोबारा पढ़ा जो क्विज़ में चूका था।", other: "आपने वे {count} कार्ड दोबारा पढ़े जो क्विज़ में चूके थे।" },
     retakeQuiz: "क्विज़ फिर से दें",
+    // pack-perfect-to-quiz: the first button after a pass with no Forgot in
+    // it, and the two lines the session header says in place of its count:
+    // half the deck rated, and one card left to rate.
+    quizNext: "खुद को परखें: क्विज़ दें",
+    halfway: "आधा हो गया",
+    lastCard: "आख़िरी कार्ड",
     quiz: "क्विज़",
     recall: "स्मरण",
     exit: "← बाहर निकलें",
