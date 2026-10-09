@@ -24,6 +24,35 @@ import {
 } from "@/lib/i18n";
 import { languageForEmptyProfile } from "@/lib/i18n/account-language";
 import { followLinkLanguage } from "@/lib/i18n/follow-link";
+import { requestDictionaryEarly } from "@/lib/i18n/early-dictionary";
+
+/**
+ * The reader's dictionary, asked for as this module is evaluated.
+ *
+ * The mount effect below is where the language is decided, and it used to be
+ * where the dictionary was first asked for: after the last first-wave script
+ * and after hydration, which on a slow phone is five seconds into a cold open
+ * for a 33 kB chunk the splash is waiting on. Asked for here it travels with
+ * the first wave instead.
+ *
+ * Only the request moves. `loadDictionary` never rejects and keeps one
+ * download per language, so the effect's `adoptLocale` joins this one, or
+ * finds the words already in memory, or finds the failure recorded and draws
+ * the same "Try again" line it drew before. No state is set, nothing is
+ * stored, and the page still claims a language only from the effect.
+ *
+ * Which language, and why a reader nobody has named a language for is left
+ * alone, is lib/i18n/early-dictionary.ts, and so is the raw loader: this file
+ * settles what the page claims and goes through `adoptLocale` for that, which
+ * tests/language-claimed-is-a-language-loaded.test.ts holds it to. Never on
+ * the server: there is no
+ * address to read and the dictionaries are ordinary modules there.
+ */
+if (typeof window !== "undefined") {
+  try {
+    requestDictionaryEarly(window.location.search, () => localStorage.getItem(STORAGE_KEY));
+  } catch {}
+}
 
 type I18nCtx = {
   locale: Locale;
