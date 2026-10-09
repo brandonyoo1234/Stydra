@@ -84,8 +84,11 @@ test("waiting cards join cards already due today that were not dealt, and are ne
 test("waiting does not speak where the finish says nothing or says only its own rows", () => {
   // No rating kept: the warning above it stands alone.
   assert.equal(finishNextReview([], queueOf(1, 3), [], TODAY, 3), null);
-  // No schedule to fold over (/weak-spots, or a read that did not all arrive).
-  assert.deepEqual(finishNextReview(landedOn(2, D3), queueOf(1, 3), undefined, TODAY, 1), nextReview(landedOn(2, D3), TODAY));
+  // No schedule to fold over (/weak-spots, or a read that did not all arrive)
+  // and nothing waiting. With a card waiting this line said the same, which
+  // was the pause naming a later day over cards due now: the card speaks from
+  // the day it was dealt with (tests/finish-next-review-failed-load.test.ts).
+  assert.deepEqual(finishNextReview(landedOn(2, D3), queueOf(1, 3), undefined, TODAY, 0), nextReview(landedOn(2, D3), TODAY));
 });
 
 // ── The count ───────────────────────────────────────────────────────────────

@@ -21,6 +21,9 @@ export type ScheduledElsewhere = { pack_id: number; card_index: number; next_rev
 
 type CardId = { packId: number; cardIndex: number };
 
+/** A card of the queue, with what it carries about its own row when dealt. */
+type DealtCard = CardId & { isNew?: boolean; nextReview?: string | null };
+
 const idOf = (packId: number, cardIndex: number) => `${packId}:${cardIndex}`;
 
 /**
@@ -73,12 +76,27 @@ export function scheduledElsewhereOf(
  * The soonest day across what this session wrote and what was already
  * scheduled, or null when the finish should say nothing.
  *
- * Four decisions:
+ * Six decisions:
  *
- * **No `elsewhere` is the old answer.** /weak-spots passes none, and so does
- * /review after a read that did not all arrive: a day folded over rows that
- * are partly missing is not a nearer day, it is a guess. Then this is
- * `nextReview(landed, today)` and nothing more.
+ * **No `elsewhere` folds no card the session was not dealt.** /weak-spots
+ * passes none, and so does /review after a read that did not all arrive: a
+ * day folded over rows that are partly missing is not a nearer day, it is a
+ * guess. On a finished pass this is `nextReview(landed, today)` and nothing
+ * more.
+ *
+ * **The cards behind a pause still speak without it, each from its own day.**
+ * They are not rows that may be missing: they are the queue, in hand, and
+ * every one carries the day its row held when it was dealt (`nextReview` on a
+ * `QueuedCard`). Returning before them, a pause at 5 of 20 on a flaky
+ * connection read "Next review: Sat (5 cards)" over fifteen cards due now.
+ * Their own day and not `today` outright, because the two screens that pass
+ * no `elsewhere` deal different cards: /review's are due, and an overdue day
+ * folds into today; /weak-spots deals cards rated Forgot that are usually due
+ * tomorrow, and "today" over those would be the same wrong day in the other
+ * direction. Only a card that carries no day at all is read as today: it has
+ * a row, it was dealt, and nothing later is known of it. A stand-in day needs
+ * no rule here either: a real day has landed, and the year 9999 is never
+ * sooner than one.
  *
  * **Nothing landed is still nothing said.** `landed` holds only the ratings
  * the database kept. A session where every write failed is under a warning
@@ -97,8 +115,9 @@ export function scheduledElsewhereOf(
  * of twenty were silent: the pause read "Next review: Sat (4 cards)" with a
  * Saturday calendar link while they sat due, and the home said so one tap
  * later. `waiting` is how many of them there are (`waitingOnPause`), each one
- * card due today. Nothing on a finished pass, where it is 0 and the answer is
- * what it was.
+ * card due today: with `elsewhere` in hand the page is /review and its deal
+ * is the due cards. Nothing on a finished pass, where it is 0 and the answer
+ * is what it was.
  *
  * **A card due today that was not dealt reads as today.** The deal takes
  * every due card, so this is the edge: a card that came due after the queue
@@ -110,13 +129,16 @@ export function scheduledElsewhereOf(
  */
 export function finishNextReview(
   landed: readonly { card_index: number; next_review: string }[],
-  dealt: readonly CardId[],
+  dealt: readonly DealtCard[],
   elsewhere: readonly ScheduledElsewhere[] | undefined,
   today: string,
   waiting = 0,
 ): ScheduledReview | null {
   const own = nextReview(landed, today);
-  if (elsewhere === undefined || own === null) return own;
+  if (own === null) return own;
+  if (elsewhere === undefined) {
+    return waiting > 0 ? nextReview([...landed, ...waitingRows(dealt, waiting, today)], today) : own;
+  }
 
   const inQueue = new Set(dealt.map((c) => idOf(c.packId, c.cardIndex)));
   const keys = new Map<string, number>();
@@ -134,6 +156,31 @@ export function finishNextReview(
   // Below every key the loop gave out, one each, so no two are one card.
   for (let i = 0; i < waiting; i++) others.push({ card_index: -(keys.size + 1 + i), next_review: today });
   return nextReview([...landed, ...others], today);
+}
+
+/**
+ * The cards behind a pause as rows, each on the day it was dealt with.
+ *
+ * `waitingOnPause` counts the cards with a row from the one on screen to the
+ * end of the queue, so they are the last `waiting` such cards of `dealt`. Keys
+ * below zero, one per card, as the fold above gives out. A count the queue
+ * cannot account for (a caller that hands over fewer cards than it counted)
+ * is still that many cards waiting, and with no day to read they are today's.
+ */
+function waitingRows(
+  dealt: readonly DealtCard[],
+  waiting: number,
+  today: string,
+): { card_index: number; next_review: string }[] {
+  const rows: { card_index: number; next_review: string }[] = [];
+  let found = 0;
+  for (let i = dealt.length - 1; i >= 0 && found < waiting; i--) {
+    if (dealt[i].isNew) continue;
+    found++;
+    rows.push({ card_index: -found, next_review: dayKey(dealt[i].nextReview) || today });
+  }
+  for (; found < waiting; found++) rows.push({ card_index: -(found + 1), next_review: today });
+  return rows;
 }
 
 /**
