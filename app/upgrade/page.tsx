@@ -422,6 +422,48 @@ export default function UpgradePage() {
     </span>
   );
 
+  /**
+   * The room the copy-link block is about to take, held while the plan is read.
+   *
+   * `buy` draws CopyCheckoutLink under the button once there is an id to put
+   * on the link, and the silhouette above had no such block: on a 390px phone
+   * the refund promise under Get Pro stood at 403 and then at 520, and the Max
+   * card went down the page with it, 117px, the moment the plan landed. That
+   * is every signed-in free student on every visit to the page that takes the
+   * money, and the line that jumped is the one about getting it back.
+   *
+   * So the same box is here first: the component's own button and sentence,
+   * the same classes and the same two strings, which is what makes it wrap to
+   * the same height in every language at every width. It is never seen and
+   * never reached. `.payer-reserve` in app/globals.css is `display: none`, and
+   * only `html[data-auth="in"]`, the mark app/layout.tsx sets before the first
+   * paint when a session is stored, turns it into a hidden box that keeps its
+   * room. A stranger is not about to be given the block, and holds nothing.
+   *
+   * Once per paid card and not inside `skeleton`, because Pro draws that twice
+   * while the month's copy stands beside the year's. And only while the read
+   * is still out: when it fails the buttons stay asleep for good, and when the
+   * student turns out to be subscribed or signed out there is no block coming,
+   * so in none of those does the card keep an empty gap.
+   *
+   * The classes are CopyCheckoutLink's, repeated because that file is not this
+   * page's to export from; tests/upgrade-payer-reserve.test.ts reads both and
+   * fails when they part.
+   */
+  const payerReserve = !signedOut && plan === null && !planFailed && (
+    <div className="payer-reserve" aria-hidden="true">
+      <button
+        type="button"
+        disabled
+        className="btn-ghost relative tap mt-3 w-full px-3 py-1.5 text-xs"
+        style={{ minHeight: 40 }}
+      >
+        {t("upgrade.payer.copy")}
+      </button>
+      <p className="mt-1.5 text-xs leading-relaxed">{t("upgrade.payer.note")}</p>
+    </div>
+  );
+
   // Who takes the card, in one line, because the answer is not us. Every
   // button on this page opens lemonsqueezy.com, and a student who has never
   // heard the name meets it at the form — the moment a checkout is most often
@@ -591,6 +633,7 @@ export default function UpgradePage() {
           {plan === "pro" && currentPill}
           {!signedOut && plan === null && skeleton(t("landing.pricing.proCta"), proPrice, true, twin ? "yearly" : undefined)}
           {twin && skeleton(t("landing.pricing.proCta"), twin.price, true, "monthly")}
+          {payerReserve}
           {(signedOut || plan === "free") && buy("pro", proCta, primaryClass)}
           {offering && objections}
         </>
@@ -607,6 +650,7 @@ export default function UpgradePage() {
         <>
           {plan === "max" && currentPill}
           {!signedOut && plan === null && skeleton(t("landing.pricing.maxCta"), t("landing.pricing.priceMax"), false)}
+          {payerReserve}
           {(signedOut || plan === "free") && buy("max", maxCta, ghostClass)}
           {/* Anybody already paying goes through the portal, which prorates
               what they've already paid — a second checkout charges twice for

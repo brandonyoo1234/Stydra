@@ -912,6 +912,18 @@ select:focus {
    page again rather than hiding it for good. */
 html[data-auth="in"] [data-anon-home] { display: none; }
 
+/* ── /upgrade: room for the copy-link block ───────────────────
+   A signed-in student's paid cards gain "copy a payment link" and its
+   sentence under the button once the plan is read, and the refund promise
+   below it used to jump 117px when they did. app/upgrade/page.tsx draws the
+   same box ahead of them; it takes no room at all until the same pre-paint
+   mark says a session is stored, and then it takes its room unseen.
+   No comment inside either block: Lightning CSS has dropped the declarations
+   after one in this file before. tests/upgrade-payer-reserve.test.ts holds
+   both rules. */
+.payer-reserve { display: none; }
+html[data-auth="in"] .payer-reserve { display: block; visibility: hidden; }
+
 /* ── Study feedback ───────────────────────────────────────────
    What a quiz answer and a review rating do on screen: the right pick pops and
    its check draws in, a wrong pick shakes once, the explanation and the next
