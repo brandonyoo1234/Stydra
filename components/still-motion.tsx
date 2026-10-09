@@ -293,12 +293,40 @@ export function loadMotionKit(take: (kit: MotionKit) => void, env: KitEnv = brow
 }
 
 /**
+ * `loadMotionKit`, for a drawing that may be on a page nobody is looking at.
+ *
+ * `/` renders its marketing page, hidden, for the moment it takes to confirm
+ * that a returning student is signed in, and the hero in it used to fetch
+ * `motion` all the same: 44 kB on mobile data and a 135 KB parse, beside the
+ * signed-in home's own chunks, for a reel that is unmounted before it is seen.
+ *
+ * While `hold` is true nothing is decided at all — no download, no deadline,
+ * and no settled kit either, since there is nobody to show a finished drawing
+ * to. The decision starts the moment it is called with `hold` false, which is
+ * what counts `SETTLE_AFTER_MS` from then: a stored token the server refuses
+ * turns that hidden page into the one on screen, and its hero then gets the
+ * same six seconds as a hero that was visible from the start, rather than
+ * whatever was left of a clock that began while it was hidden.
+ */
+export function loadMotionKitUnlessHeld(
+  hold: boolean,
+  take: (kit: MotionKit) => void,
+  env: KitEnv = browserKitEnv,
+): () => void {
+  if (hold) return () => {};
+  return loadMotionKit(take, env);
+}
+
+/**
  * The still kit on the server and at hydration, and then whichever kit
  * `loadMotionKit` decides on: `motion`'s own, or the settled one.
+ *
+ * `hold` keeps it on the still kit for as long as it is true; see
+ * `loadMotionKitUnlessHeld`. A caller that passes nothing is never held.
  */
-export function useMotionKit(): MotionKit {
+export function useMotionKit(hold = false): MotionKit {
   const [kit, setKit] = useState<MotionKit>(STILL_KIT);
-  useEffect(() => loadMotionKit(setKit), []);
+  useEffect(() => loadMotionKitUnlessHeld(hold, setKit), [hold]);
   return kit;
 }
 

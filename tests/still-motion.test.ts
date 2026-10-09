@@ -26,6 +26,7 @@ import {
   SETTLE_AFTER_MS,
   STILL_KIT,
   loadMotionKit,
+  loadMotionKitUnlessHeld,
   startDrawing,
   still,
   stillStyle,
@@ -35,7 +36,8 @@ import {
 import { MOTION_KIT } from "../components/motion-kit";
 import { ScrollStory, STEP_RANGES, TRACKS, cardTracks } from "../components/ScrollStory";
 import ScrollStoryMotion from "../components/ScrollStoryMotion";
-import { src } from "./source-scan";
+import { heroHeld } from "../lib/hero-hold";
+import { sources, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const EASE = [0.16, 1, 0.3, 1];
@@ -357,6 +359,117 @@ test("the hero goes through that decision, and the kit through the loader", () =
   assert.match(page, /useEffect\(\(\) => startDrawing\(K, \(\) => playReel\(\{ show \}\), \(\) => show\(REEL_END\)\), \[K\]\);/);
   assert.equal(page.match(/playReel\s*\(/g)?.length, 1, "the reel is started somewhere other than through startDrawing");
   const kit = withoutComments(src("components/still-motion.tsx"));
-  assert.match(kit, /useEffect\(\(\) => loadMotionKit\(setKit\), \[\]\);/);
+  assert.match(kit, /useEffect\(\(\) => loadMotionKitUnlessHeld\(hold, setKit\), \[hold\]\);/);
   assert.equal(kit.match(/setKit\(/g)?.length ?? 0, 0, "the kit is set somewhere other than by loadMotionKit");
+});
+
+/**
+ * The hero on a page nobody can see.
+ *
+ * `/` renders its marketing page, hidden, while it confirms that a returning
+ * student is signed in, and the hero in it fetched `motion` — 44 kB, beside
+ * the signed-in home's own chunks — for a reel that was unmounted unseen.
+ * These play the hook's effect by hand: each call is one run of it, and the
+ * function it returns is that run's cleanup.
+ */
+test("a held hero fetches nothing and decides nothing, however long it is held", async () => {
+  const b = fakeBrowser(false);
+  const stop = loadMotionKitUnlessHeld(true, b.take, b.env);
+  assert.equal(b.pending, 0, "a held hero is waiting on the page going idle, or on a deadline");
+  b.goIdle();
+  b.advance(SETTLE_AFTER_MS * 3);
+  assert.equal(b.loads, 0, "motion was fetched for a hero on a hidden page");
+  assert.deepEqual(b.used, [], "a held hero was handed a kit");
+  // Leaving while held — the signed-in home taking the page's place — is a
+  // cleanup with nothing to clean up, and has to be callable all the same.
+  stop();
+  b.goIdle();
+  b.advance(SETTLE_AFTER_MS);
+  assert.equal(b.loads, 0);
+  assert.deepEqual(b.used, []);
+
+  // Not even the finished frame for a reader who asked for less motion: there
+  // is nobody to show it to, and taking it is a render of a hidden window.
+  const calm = fakeBrowser(true);
+  loadMotionKitUnlessHeld(true, calm.take, calm.env);
+  assert.deepEqual(calm.used, []);
+});
+
+test("a hero let go of loads then, and its deadline counts from then", async () => {
+  // A stored token the server refuses: held while it is checked, then this is
+  // the marketing page on screen.
+  const HELD_FOR = SETTLE_AFTER_MS + 2500;
+  const arrives = fakeBrowser(false);
+  loadMotionKitUnlessHeld(true, arrives.take, arrives.env)();
+  arrives.advance(HELD_FOR);
+  loadMotionKitUnlessHeld(false, arrives.take, arrives.env);
+  assert.deepEqual(arrives.used, [], "the hero was settled on release, for time spent hidden");
+  arrives.goIdle();
+  assert.equal(arrives.loads, 1, "a released hero never asked for motion");
+  arrives.advance(SETTLE_AFTER_MS - 1);
+  await arrives.arrive(MOTION_KIT);
+  assert.deepEqual(arrives.used, [{ kit: MOTION_KIT, at: HELD_FOR + SETTLE_AFTER_MS - 1 }],
+    "motion that arrived inside six seconds of the release was not the kit");
+
+  // And never a blank window: a download that stalls after the release still
+  // ends on the finished frame, six seconds after it and not before.
+  const stalls = fakeBrowser(false);
+  loadMotionKitUnlessHeld(true, stalls.take, stalls.env)();
+  stalls.advance(HELD_FOR);
+  loadMotionKitUnlessHeld(false, stalls.take, stalls.env);
+  stalls.goIdle();
+  stalls.advance(SETTLE_AFTER_MS - 1);
+  assert.deepEqual(stalls.used, []);
+  stalls.advance(1);
+  assert.deepEqual(stalls.used, [{ kit: SETTLED_KIT, at: HELD_FOR + SETTLE_AFTER_MS }]);
+
+  const calm = fakeBrowser(true);
+  loadMotionKitUnlessHeld(true, calm.take, calm.env)();
+  calm.advance(HELD_FOR);
+  loadMotionKitUnlessHeld(false, calm.take, calm.env);
+  assert.deepEqual(calm.used, [{ kit: SETTLED_KIT, at: HELD_FOR }]);
+  assert.equal(calm.loads, 0);
+});
+
+test("a hero that was never held is the loader it was", async () => {
+  const b = fakeBrowser(false);
+  const stop = loadMotionKitUnlessHeld(false, b.take, b.env);
+  b.goIdle();
+  assert.equal(b.loads, 1);
+  stop();
+  await b.arrive(MOTION_KIT);
+  assert.deepEqual(b.used, [], "the cleanup handed back is not the loader's own");
+  assert.equal(b.pending, 0);
+});
+
+test("the hero is held exactly while its page is hidden from a returning student", () => {
+  // settled (the page's own answer), reader (a token in storage; null before
+  // storage has been asked, which is the hydration pass) → held
+  const rows: [boolean | null, boolean | null, boolean, string][] = [
+    [null, true, true, "a token in storage and no answer yet: the stylesheet is hiding this page"],
+    [null, false, false, "no token: this is the marketing page a visitor is looking at"],
+    [null, null, true, "storage not asked yet: nothing starts on the hydration pass"],
+    [false, true, false, "a token the server refused: the marketing page is now on screen"],
+    [false, false, false, "signed out"],
+    [false, null, false, "signed out"],
+    [true, true, true, "signed in: the home is what renders"],
+    [true, false, true, "signed in with nothing in storage (it refuses writes): still the home"],
+  ];
+  for (const [settled, reader, held, why] of rows) assert.equal(heroHeld(settled, reader), held, why);
+});
+
+test("the landing page's hero is the one that is held, and no other drawing is", () => {
+  const page = withoutComments(src("app/landing-page.tsx"));
+  assert.match(page, /const reader = useSyncExternalStore\(subscribeAuthHint, readerNow, readerBeforeAsking\);/,
+    "the hero reads storage some way the server render cannot agree with");
+  assert.match(page, /const K = useMotionKit\(heroHeld\(settled, reader\)\);/, "the hero's kit is no longer held");
+  assert.match(page, /<AppPreview settled=\{loggedIn\} \/>/, "the hero is not told what the session check found");
+  assert.equal(page.match(/useMotionKit\(/g)?.length, 1);
+  // Everything else that takes the kit passes nothing, and nothing is never held.
+  const kit = withoutComments(src("components/still-motion.tsx"));
+  assert.match(kit, /export function useMotionKit\(hold = false\): MotionKit \{/);
+  for (const [file, text] of sources()) {
+    if (file === "app/landing-page.tsx" || file === "components/still-motion.tsx") continue;
+    assert.doesNotMatch(withoutComments(text),/useMotionKit\(\s*[^)\s]/, `${file} holds its kit`);
+  }
 });

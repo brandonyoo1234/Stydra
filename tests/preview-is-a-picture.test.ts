@@ -132,9 +132,12 @@ const NOTHING = /^[\s{}]*$/;
 
 test("the hero window is a drawing of the app, and drawings are not read out", () => {
   const page = withoutComments(src(LANDING));
-  const at = page.indexOf("function AppPreview()");
+  // It takes the page's answer about who is here (see lib/hero-hold.ts), so the
+  // brace that opens its body is the one after its parameter list.
+  const SIGNATURE = "function AppPreview({ settled }: { settled: boolean | null }) {";
+  const at = page.indexOf(SIGNATURE);
   assert.notEqual(at, -1, "the hero window is drawn by something else now");
-  const body: Range = [at, blockEnd(page, page.indexOf("{", at))];
+  const body: Range = [at, blockEnd(page, at + SIGNATURE.length - 1)];
 
   // The namespace is the window's whole script — every key under
   // `landing.preview` is a line printed in that panel and nowhere else — so the

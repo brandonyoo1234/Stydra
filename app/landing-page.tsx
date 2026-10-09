@@ -7,7 +7,15 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
-import { addressCarriesSignIn, authAttrFor, authHint, subscribeAuthHint } from "@/lib/auth-hint";
+import {
+  addressCarriesSignIn,
+  authAttrFor,
+  authHint,
+  readerBeforeAsking,
+  readerNow,
+  subscribeAuthHint,
+} from "@/lib/auth-hint";
+import { heroHeld } from "@/lib/hero-hold";
 import {
   STANDALONE_SIGNED_OUT_HOLD_CSS,
   isStandalone,
@@ -77,6 +85,31 @@ const loadHome = () =>
   );
 let homeWarm: ReturnType<typeof loadHome> | null = null;
 const warmHome = () => (homeWarm ??= loadHome());
+/**
+ * A browser holding a token starts the signed-in home's downloads as this file
+ * is evaluated, not when `readSession` runs.
+ *
+ * `readSession` runs from a mount effect, which is after React has hydrated
+ * the whole marketing page — hidden, for this student — and on a cheap phone
+ * that is seconds of an idle connection: measured with the CPU held four times
+ * slower, the page's own scripts had all arrived by 4.4 s and these three were
+ * not asked for until 6.2 s. Nothing they need is known any later than now.
+ *
+ * It asks for nothing `readSession` would not: the same three downloads, on
+ * the same storage guess, and each is kept — `warmHome` in `homeWarm`,
+ * `loadSupabase` in its own cache, the import in the module cache — so
+ * `readSession` joins these rather than starting its own. One that fails is
+ * forgotten by the same rules (`homeWarm` is cleared, and so is the cache in
+ * lib/supabase-lazy.ts), and `readSession` asks again and answers for it as it
+ * always did; the failure is swallowed here only because nobody is waiting on
+ * it yet. No session is read and no request is sent to the auth server: that is
+ * still `readSession`'s, once. A browser with no token starts none of it.
+ */
+if (typeof window !== "undefined" && authHint() === "in") {
+  void warmHome();
+  void loadSupabase().catch(() => {});
+  void import("@/lib/home-reads").catch(() => {});
+}
 
 const TINT = "color-mix(in srgb, var(--primary) 10%, transparent)";
 const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
@@ -150,8 +183,11 @@ function SectionHead({ title, lede, children }: { title: string; lede?: string; 
  * lib/preview-reel.ts and is hidden from assistive tech as a whole, because
  * it is an illustration and not a control.
  */
-function AppPreview() {
+function AppPreview({ settled }: { settled: boolean | null }) {
   const { t } = useI18n();
+  // Whether storage holds a token: the guess the stylesheet hides this page on.
+  // Through the store, so the server and the first client render agree.
+  const reader = useSyncExternalStore(subscribeAuthHint, readerNow, readerBeforeAsking);
   const [{ phase, stepCount, cardCount }, show] = useState<ReelFrame>(REEL_BEATS[0].frame);
   // The window is drawn with the still kit until `motion` has arrived, which is
   // after the page's links work rather than before them — see
@@ -159,7 +195,11 @@ function AppPreview() {
   // so when `motion` arrives nobody sees the swap. When it settles instead
   // (reduced motion, or a chunk that failed or stalled) the swap is seen: the
   // window jumps from that first beat straight to the reel's last frame, below.
-  const K = useMotionKit();
+  //
+  // Held, with nothing fetched, for as long as this window is on a page hidden
+  // from a returning student — see lib/hero-hold.ts. Let go of, it loads or
+  // settles as it would have on mount, with the wait counted from then.
+  const K = useMotionKit(heroHeld(settled, reader));
   // The panel used to keep its own timers, which is how it came to be the one
   // piece of motion on this page that never asked. `K.Config` below covers
   // what Framer animates; a loop rewriting state every nine seconds isn't that,
@@ -1007,7 +1047,7 @@ export default function Home() {
               </p>
             </div>
             <div className="lg:col-span-6">
-              <AppPreview />
+              <AppPreview settled={loggedIn} />
               <p className="tnum mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs" style={{ color: S.muted }}>
                 <span className="inline-flex items-center gap-1.5">
                   <Icon name="clock" aria-hidden size={13} />
