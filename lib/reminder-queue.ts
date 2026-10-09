@@ -3,7 +3,8 @@
 // `studiedWithin` is named for its first caller and is really "is any of these
 // day keys inside the last N days", which is exactly the question a pack's age
 // is. Reading either date any other way is what tests/day-key.test.ts is for.
-import { dayKey, localDateKey, studiedWithin } from "./dates";
+import { dayAfterKey, dayKey, localDateKey, studiedWithin } from "./dates";
+import { isSamplePackTitle } from "./demo-packs/titles";
 
 /**
  * Who the daily reminder reaches, and when the run has to stop.
@@ -356,6 +357,25 @@ export function dormantVerdict(input: {
 // ── The one-time activation nudge ──────────────────────────────────────────
 
 /**
+ * Whether a student has already studied on the day the cron is running.
+ *
+ * `today` is the server's key and every key in `days` was written by a
+ * student's browser. The job runs at 14:00 UTC, by which hour everything from
+ * UTC+10 east has turned the page: a student in Auckland who cleared their
+ * queue at half past midnight wrote tomorrow's key. So the day after counts
+ * too, the same one-day allowance `streakFromDays` and `studiedWithin` make on
+ * the same rows, and no further: no timezone is more than a day from another.
+ *
+ * One definition because two messages lean on it. The streak-at-risk push is
+ * not sent to a streak that is already safe, and the due reminder, on mail and
+ * on push, does not open with "don't break your streak" to a student who kept
+ * it this morning. When each had its own copy only the first one asked.
+ */
+export function studiedTodayOn(days: readonly string[], today: string): boolean {
+  return days.includes(today) || days.includes(dayAfterKey(today));
+}
+
+/**
  * How new a student's pack has to be for the nudge that says it is waiting.
  *
  * The mail is about a pack somebody made and never opened again, and that
@@ -448,6 +468,16 @@ export type PackRow = {
  * filtered to rows due today, and a student who has rated everything into next
  * week is absent from it while being the last person who should hear that their
  * flashcards are waiting.
+ *
+ * Not the ready-made sample either. components/DemoPackOffer writes it as an
+ * ordinary row under the student's own id, and since every signup can take it
+ * free it is most of the new rows this reads: three of four in one fortnight.
+ * The mail this feeds says "your flashcards are waiting" and names the pack as
+ * theirs, which of our deck is false, and an account that got it was an account
+ * the no-pack nudge could never ask for its own notes. Skipped rather than
+ * ranked last, so a student with a pack of their own beside a newer sample is
+ * told about the one they made. `isSamplePackTitle` says how a sample is known
+ * and why a renamed one reads as theirs.
  */
 export function startersByUser(
   packs: readonly PackRow[],
@@ -456,6 +486,7 @@ export function startersByUser(
   const newest = new Map<string, StarterPack>();
   for (const p of packs) {
     if (!p.user_id || rated.has(p.user_id)) continue;
+    if (isSamplePackTitle(p.title)) continue;
     const createdAt = typeof p.created_at === "string" ? p.created_at : "";
     // No date, no window, and the window is what keeps this a nudge rather than
     // a mailshot at the whole backlog.
@@ -499,6 +530,35 @@ export function activationPack(input: {
 }
 
 // ── The no-pack nudge ──────────────────────────────────────────────────────
+
+/**
+ * Everyone who holds a pack of their own: one they made, or one somebody
+ * added them to.
+ *
+ * It was every owner of any row, and the sample is a row. So an account that
+ * had pressed "try the sample" and built nothing counted as holding a pack, and
+ * was out of reach of the one message written for it, on mail and on push. The
+ * rule is the home screen's (`isOwnPack` in lib/own-pack-count.ts): the sample
+ * is known by its exact title in any of the ten languages, and a sample the
+ * student renamed is theirs.
+ *
+ * It widens nobody's allowance. The mail is still `noPackNudge`, one per
+ * account for the life of the account and inside the fortnight; the push is
+ * still the three day-1/3/7 steps. What changes is who those caps are spent on.
+ *
+ * A joined pack counts whatever it is called. It is somebody else's work the
+ * student was invited to, and "your first pack takes 20 seconds" to a student
+ * studying a friend's deck is the sentence `holders` was written to stop.
+ */
+export function ownPackHolders(
+  owned: readonly PackRow[],
+  joined: readonly { pack_id: number; user_id: string }[],
+): Set<string> {
+  const holders = new Set<string>();
+  for (const p of owned) if (p.user_id && !isSamplePackTitle(p.title)) holders.add(p.user_id);
+  for (const m of joined) if (m.user_id) holders.add(m.user_id);
+  return holders;
+}
 
 /**
  * Whether tonight is the one night this account hears from us.

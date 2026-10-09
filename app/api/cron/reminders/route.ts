@@ -8,7 +8,7 @@ import { activationSubject, buildSubject, noPackSubject, sendActivationEmail, se
 import { runPushSends } from "@/lib/push-send";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { saveProfile } from "@/lib/profile";
-import { activationPack, activationWindowDays, activeWindowDays, dormantVerdict, dueByUser, noPackEnabled, noPackNudge, outOfTime, prefsVerdict, profilesByUser, sendOrder, startersByUser, type DueRow, type PackRow, type ReminderProfile, type StarterPack } from "@/lib/reminder-queue";
+import { activationPack, activationWindowDays, activeWindowDays, dormantVerdict, dueByUser, noPackEnabled, noPackNudge, outOfTime, ownPackHolders, prefsVerdict, profilesByUser, sendOrder, startersByUser, studiedTodayOn, type DueRow, type PackRow, type ReminderProfile, type StarterPack } from "@/lib/reminder-queue";
 import { getDaysUntilExam } from "@/lib/spaced-repetition";
 
 /**
@@ -110,8 +110,10 @@ async function dueCounts(
   counts: Map<string, number>;
   starters: Map<string, StarterPack>;
   startersKnown: boolean;
-  /** Everyone who owns a pack or was added to one. */
+  /** Everyone who made a pack or was added to one. The sample is neither. */
   holders: Set<string>;
+  /** Everyone with any pack row at all, the sample included. */
+  packUsers: Set<string>;
   holdersKnown: boolean;
   complete: boolean;
   rows: number;
@@ -156,8 +158,15 @@ async function dueCounts(
     startersKnown: rated.complete && owned.complete,
     // Both tables, because a student studying a pack somebody shared with them
     // is not an account that never started, and the nudge reading this says
-    // "your first pack takes 20 seconds" to whoever is left.
-    holders: new Set([
+    // "your first pack takes 20 seconds" to whoever is left. The ready-made
+    // sample does not count: it is our deck under their id, and an account
+    // holding only that has still made nothing. See ownPackHolders.
+    holders: ownPackHolders(owned.rows, joined.rows),
+    // The wider set `holders` used to be, kept for the one read that wants it:
+    // whose study days to fetch. A student working through the sample has a
+    // streak like anybody else, and narrowing that read with the rule above
+    // would score it at zero and drop their streak-at-risk push.
+    packUsers: new Set([
       ...owned.rows.map((r) => r.user_id),
       ...joined.rows.map((r) => r.user_id),
     ]),
@@ -441,7 +450,7 @@ export async function GET(req: Request) {
   // is the plain due reminder, and a starter never takes that branch. The one
   // place the new number is visible at all is the `streak` field of a `dryRun`
   // listing — a diagnostic printed on a run that sends nothing.
-  const studyDays = await studyDaysFor(admin, [...new Set([...due.keys(), ...dueRead.holders])]);
+  const studyDays = await studyDaysFor(admin, [...new Set([...due.keys(), ...dueRead.packUsers])]);
   // Only students with something due can get the subject line this feeds, so
   // an empty map is a run where nobody has an exam booked, not a broken read.
   const examDays = await examDaysByUser(admin);
@@ -536,7 +545,10 @@ export async function GET(req: Request) {
   // `kind` because the two messages read identically here otherwise: an
   // activation nudge is a line with `due: 0` on it, which is exactly what a bug
   // in the due count would also look like.
-  const wouldEmail: { user: string; kind: "due" | "activation" | "nopack"; due: number; streak: number; locale: string; subject: string }[] = [];
+  // `pack` is the id an activation nudge would name, so a rehearsal can show
+  // it is one the student made; `studiedToday` is why a student with a streak
+  // has a subject that does not mention it.
+  const wouldEmail: { user: string; kind: "due" | "activation" | "nopack"; due: number; streak: number; locale: string; subject: string; pack?: number; studiedToday?: boolean }[] = [];
 
   // Longest wait first. Any order at all is stable across runs, so a run that
   // can't reach everyone would otherwise serve the same prefix every day and
@@ -630,6 +642,10 @@ export async function GET(req: Request) {
     }
 
     const streak = streakFromDays(studyDays.get(u.id) ?? []);
+    // The push pass asks the same question of the same rows with the same
+    // function. A streak they kept this morning is not one tonight's mail
+    // should tell them not to break.
+    const studiedToday = studiedTodayOn(studyDays.get(u.id) ?? [], today);
     // The messages that leave the product, in the language the account reads
     // in. Three things can be in that column and only one of them is a
     // language: a locale code, some text we have no dictionary for, and NULL.
@@ -661,10 +677,13 @@ export async function GET(req: Request) {
       ? await activationSubject(locale)
       : nopack
         ? await noPackSubject(locale)
-        : await buildSubject({ due: dueToday, streak, username: prof?.username, locale, examDays: examDays.get(u.id) ?? null });
+        : await buildSubject({ due: dueToday, streak, username: prof?.username, locale, examDays: examDays.get(u.id) ?? null, studiedToday });
 
     if (dryRun) {
-      wouldEmail.push({ user: u.id.slice(0, 8), kind: starter ? "activation" : nopack ? "nopack" : "due", due: dueToday, streak, locale, subject });
+      wouldEmail.push({
+        user: u.id.slice(0, 8), kind: starter ? "activation" : nopack ? "nopack" : "due", due: dueToday, streak, locale, subject,
+        ...(starter ? { pack: starter.id } : nopack ? {} : { studiedToday }),
+      });
       continue;
     }
 
@@ -672,7 +691,7 @@ export async function GET(req: Request) {
       ? await sendActivationEmail({ to: u.email, userId: u.id, username: prof?.username, packTitle: starter.title, packId: starter.id, locale, subject })
       : nopack
         ? await sendNoPackEmail({ to: u.email, userId: u.id, username: prof?.username, locale, subject })
-        : await sendReminderEmail({ to: u.email, userId: u.id, username: prof?.username, due: dueToday, streak, locale, subject, examDays: examDays.get(u.id) ?? null });
+        : await sendReminderEmail({ to: u.email, userId: u.id, username: prof?.username, due: dueToday, streak, locale, subject, examDays: examDays.get(u.id) ?? null, studiedToday });
     if (result === "sent") {
       stats.sent++;
       // saveProfile, not a bare update: an UPDATE matching no rows is not an

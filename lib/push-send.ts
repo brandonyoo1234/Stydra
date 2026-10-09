@@ -14,9 +14,9 @@ import {
   type PushSub,
 } from "@/lib/push-store";
 import { buildSubject, dueCampaign, hasStreak, noPackSubject, reminderUrl } from "@/lib/reminders";
-import { prefsVerdict, type ReminderProfile } from "@/lib/reminder-queue";
+import { prefsVerdict, studiedTodayOn, type ReminderProfile } from "@/lib/reminder-queue";
 import { getDaysUntilExam } from "@/lib/spaced-repetition";
-import { dayAfterKey, dayKey, streakFromDays } from "@/lib/dates";
+import { dayKey, streakFromDays } from "@/lib/dates";
 
 /**
  * The send half of web push: who gets a notification tonight, and what it says.
@@ -151,7 +151,7 @@ async function pushCopy(locale: Locale): Promise<(key: string, vars?: Record<str
  */
 export async function pushNotificationFor(
   kind: PushKind,
-  ctx: { locale: Locale; due: number; streak: number; username?: string | null; examDays?: number | null },
+  ctx: { locale: Locale; due: number; streak: number; username?: string | null; examDays?: number | null; studiedToday?: boolean },
 ): Promise<PushNotification> {
   const t = await pushCopy(ctx.locale);
   if (kind === "due") {
@@ -163,6 +163,8 @@ export async function pushNotificationFor(
         username: ctx.username,
         locale: ctx.locale,
         examDays: ctx.examDays,
+        // So the title is not a streak warning to a streak already kept today.
+        studiedToday: ctx.studiedToday,
       }),
       body: t("pushDueBody"),
       url: reminderUrl("/review", campaign, { medium: "push", locale: ctx.locale }),
@@ -331,6 +333,8 @@ export async function runPushSends(input: PushRunInput): Promise<PushStats> {
     }
 
     const days = input.studyDays.get(u.id) ?? [];
+    // Asked once and used twice: which message, and how the due one is worded.
+    const studiedToday = studiedTodayOn(days, input.today);
     const kind = pushKindFor({
       due: input.due.get(u.id) ?? 0,
       streak: streakFromDays(days),
@@ -348,8 +352,9 @@ export async function runPushSends(input: PushRunInput): Promise<PushStats> {
       // makes on the line above and `studiedWithin` makes on the same rows —
       // no timezone is further from any other than that. It can only ever
       // suppress a notification, never add one: a browser west of this process
-      // cannot write a key past today unless its clock is wrong.
-      studiedToday: days.includes(input.today) || days.includes(dayAfterKey(input.today)),
+      // cannot write a key past today unless its clock is wrong. The rule is
+      // `studiedTodayOn`, shared with the mail.
+      studiedToday,
       holdsPack: input.holders.has(u.id),
       holdersKnown: input.holdersKnown,
       daysSinceSignup: daysSinceSignup(u.createdAt, now),
@@ -369,6 +374,7 @@ export async function runPushSends(input: PushRunInput): Promise<PushStats> {
       streak: streakFromDays(days),
       username: prof?.username,
       examDays: input.examDays.get(u.id) ?? null,
+      studiedToday,
     });
 
     // Everything above this line is the decision; everything below it is the

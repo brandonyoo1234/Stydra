@@ -159,12 +159,17 @@ test("a student east of the server has not missed a day this job started", () =>
   // wrote *tomorrow's* key — and a `days.includes(today)` read called that
   // "hasn't studied" and sent them the streak-ends-tonight push thirty minutes
   // later, which is exactly the lie `pushKindFor` exists to refuse.
-  // The call site, not the field on `PushDecision` above it.
-  const at = SEND.lastIndexOf("studiedToday:");
+  // The rule moved to `studiedTodayOn` in lib/reminder-queue.ts when the mail
+  // began asking the same question, so this pins both halves: the push pass
+  // asks it of this job's day, and the rule still makes the allowance.
+  const at = SEND.indexOf("studiedTodayOn(days, input.today)");
   assert.ok(at > SEND.indexOf("runPushSends"), "the push decision no longer reads a study day");
-  const line = SEND.slice(at, SEND.indexOf("\n", at));
-  assert.match(line, /days\.includes\(input\.today\)/, "today is no longer a study day");
-  assert.match(line, /days\.includes\(dayAfterKey\(input\.today\)\)/, "tomorrow's key is not accepted");
+  const QUEUE = withoutComments(src("lib/reminder-queue.ts"));
+  const from = QUEUE.indexOf("export function studiedTodayOn(");
+  assert.ok(from !== -1, "the shared rule is gone");
+  const line = QUEUE.slice(from, QUEUE.indexOf("\n}", from));
+  assert.match(line, /days\.includes\(today\)/, "today is no longer a study day");
+  assert.match(line, /days\.includes\(dayAfterKey\(today\)\)/, "tomorrow's key is not accepted");
   // Tomorrow and no further. The allowance can only ever suppress a push, and
   // a wider one starts suppressing them for days a student really did miss.
   assert.ok(!line.includes("shiftDays"), "the window is wider than one day");

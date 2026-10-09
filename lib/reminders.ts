@@ -47,6 +47,12 @@ export type ReminderCtx = {
    * number of days, which is the part that is ours to write.
    */
   examDays?: number | null;
+  /**
+   * Whether they have already studied today (`studiedTodayOn`). A streak that
+   * is kept is not one to warn about: see `streakAtStake`. Absent reads as
+   * false, which is every word this message said before the field existed.
+   */
+  studiedToday?: boolean;
 };
 
 /**
@@ -148,6 +154,24 @@ export function hasStreak(streak: number): boolean {
   return streak >= 2;
 }
 
+/**
+ * Is there a streak tonight's cards would save?
+ *
+ * `hasStreak`, and not already studied today. All three streak subjects and the
+ * body's streak line say the run is in danger ("don't break", "needs a review
+ * today", "clear today's cards to keep it alive"), and a student who studied
+ * this morning has a run that today can no longer break. The home screen tells
+ * them it is safe; a mail that evening saying otherwise is the app
+ * contradicting itself about a number they can see. They get the plain
+ * sentences about the cards, which are true of anybody with cards due.
+ *
+ * The one gate for the subject, the push title built from it and both halves
+ * of the body, for the reason `hasStreak` gives: they are one message.
+ */
+export function streakAtStake(ctx: Pick<ReminderCtx, "streak" | "studiedToday">): boolean {
+  return hasStreak(ctx.streak) && !ctx.studiedToday;
+}
+
 /** Three per case, picked at random so the same nudge isn't in the inbox daily. */
 const SUBJECT_KEYS = {
   streak: ["subjectStreak", "subjectStreakNext", "subjectStreakShort"],
@@ -163,7 +187,7 @@ const SUBJECT_KEYS = {
  * day and `{next}` is never two.
  */
 function templateSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string, string | number>) => string): string {
-  const pool = hasStreak(ctx.streak) ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
+  const pool = streakAtStake(ctx) ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
   const key = pool[Math.floor(Math.random() * pool.length)];
   return t(key, { count: ctx.due, streak: ctx.streak, next: ctx.streak + 1 });
 }
@@ -311,7 +335,7 @@ export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): s
     ? `<p style="margin:0 0 4px;color:#a1a1aa;font-size:15px">${t("greeting", { name: escapeHtml(ctx.username) })}</p>`
     : "";
   const dueLabel = escapeHtml(ctx.due === 1 ? t("cardDue") : t("cardsDue"));
-  const line = hasStreak(ctx.streak)
+  const line = streakAtStake(ctx)
     ? t("streakLine", { streak: `<b style="color:#10B981">${ctx.streak}</b>` })
     : t("freshLine");
   return `<!doctype html><html lang="${ctx.locale}"><body style="margin:0;background:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
@@ -353,7 +377,7 @@ export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   const lines: string[] = [];
   if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
   lines.push(`${ctx.due} ${ctx.due === 1 ? t("cardDue") : t("cardsDue")}`);
-  lines.push(hasStreak(ctx.streak) ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
+  lines.push(streakAtStake(ctx) ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
   // The arrow is a button affordance; in text it's just a stray character.
   lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", dueCampaign(ctx), { locale: ctx.locale })}`);
   lines.push("", "—", `${t("why")} ${t("unsubscribe")}: ${unsubUrl}`);

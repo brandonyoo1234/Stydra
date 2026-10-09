@@ -251,10 +251,21 @@ test("nothing in the email decides what a streak is on its own", () => {
     "a second copy of the rule — call hasStreak()",
   );
   // Four: the three call sites and the declaration they all point at. It was
-  // five while a prompt was one of the readers.
+  // five while a prompt was one of the readers. They ask `streakAtStake` now,
+  // which is `hasStreak` and "not already kept today", so a reader that went
+  // back to the bare `hasStreak` would warn a student about a safe streak.
   assert.ok(
-    (src.match(/hasStreak\(/g) ?? []).length >= 4,
+    (src.match(/streakAtStake\(/g) ?? []).length >= 4,
     "the subject, the HTML body and the text body all ask this",
+  );
+  assert.match(
+    src,
+    /function streakAtStake\([^)]*\): boolean \{\s*return hasStreak\(ctx\.streak\) && !ctx\.studiedToday;/,
+    "the gate the three share no longer rests on hasStreak",
+  );
+  assert.equal(
+    (src.match(/hasStreak\(/g) ?? []).length, 2,
+    "something reads hasStreak past the gate — it would warn about a streak kept today",
   );
 });
 
