@@ -14,6 +14,7 @@ import {
 import { useInAppBrowser } from "@/lib/use-in-app-browser";
 import { SITE_ORIGIN } from "@/lib/public-pages";
 import { urlWithLangParam } from "@/lib/i18n/config";
+import { copyLinkFor } from "@/lib/return-link";
 import { HINT_PREPAINT_ATTR, HINT_PREPAINT_CSS } from "@/lib/webview-prepaint";
 import { fpLabel, fpText } from "@/lib/i18n/first-paint";
 import { loadAuthHeaders } from "@/lib/supabase-lazy";
@@ -212,7 +213,11 @@ export function BrowserHint({
     // further in — nothing in the funnel re-appends the parameter — so the
     // Sinhala reader who did what the strip asked landed on an English login
     // page in a browser whose localStorage had never heard of them.
-    setHref(urlWithLangParam(window.location.href, locale));
+    //
+    // The signed-in strip copies the way back *in* instead: the sign-in page,
+    // returning here. Its own address, pasted into a browser with no session,
+    // told the pack's owner it was somebody else's — lib/return-link.ts.
+    setHref(copyLinkFor(window.location.href, locale, ownDismissal));
     setKind(escapeKind(navigator.userAgent));
     // In the same batch as `useInAppBrowser`'s answer, so a prepainted strip
     // goes straight from the HTML's copy to the guard's verdict, with no

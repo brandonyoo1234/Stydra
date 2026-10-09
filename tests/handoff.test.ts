@@ -42,6 +42,7 @@ import {
   type ArrivalAuth,
 } from "../lib/handoff";
 import { signInHref } from "../lib/safe-path";
+import { copyLinkFor } from "../lib/return-link";
 import { pixelLoadsOn, pixelMaySeeQuery } from "../lib/pixel-boot";
 import robots from "../app/robots";
 
@@ -437,19 +438,108 @@ test("another account signed in here is asked, never switched silently", async (
 
 const HINT = withoutComments(src("components/BrowserHint.tsx"));
 
-test("the copy button copies only the address the student is on", () => {
-  // The copy button copies `href`, and `href` is only ever the page's own
-  // address, which carries no token. The press is held below by running it.
+test("the copy button copies only an address built from the one the student is on", () => {
+  // The copy button copies `href`, and `href` is only ever built from the
+  // page's own address, which carries no token. Two branches, chosen by
+  // whether this is the signed-in strip: `copyLinkFor` is held below by
+  // calling it. The press is held further down by running it.
   const copied = [...HINT.matchAll(/\bcopyText\(([^)]*)\)/g)].map((m) => m[1]);
   assert.deepEqual(copied, ["href"]);
   const hrefs = [...HINT.matchAll(/\bsetHref\(([^;]*)\);/g)].map((m) => m[1]);
-  assert.deepEqual(hrefs, ["urlWithLangParam(window.location.href, locale)"]);
+  assert.deepEqual(hrefs, ["copyLinkFor(window.location.href, locale, ownDismissal)"]);
+  assert.match(HINT, /const ownDismissal = variant === "return";/);
+  assert.match(HINT, /import \{ copyLinkFor \} from "@\/lib\/return-link";/);
+  // Rebuilt when the language is restored or the strip changes its job.
+  const after = HINT.slice(HINT.indexOf("setHref("));
+  assert.match(after.slice(0, after.indexOf("useEffect(")), /\}, \[locale, ownDismissal\]\);/);
   // Nothing in the strip writes the clipboard except through `copyText`.
   const code = HINT.replace(/^import\b[^;]*;/gm, "");
   assert.doesNotMatch(code, /\bclipboard\b|\bwriteText\b|\bexecCommand\b|\bClipboardItem\b/);
   // One way to the escape, and it goes through the origin check first.
   assert.equal(HINT.match(/\bleaveFor\(/g)?.length, 1);
   assert.ok(HINT.indexOf("checkedHandoffUrl(") < HINT.indexOf("leaveFor("));
+});
+
+test("the signed-in strip copies the sign-in page, returning to where the student is", () => {
+  // The finish strip on a pack: "Copy the link to come back in Safari or
+  // Chrome". Pasted there with no session, the pack's own address told its
+  // owner the pack was somebody else's.
+  const link = copyLinkFor(`${ORIGIN}/pack/902`, "en", true);
+  assert.equal(link, `${ORIGIN}/auth?redirect=%2Fpack%2F902%3Flang%3Den&lang=en`);
+
+  for (const [here, locale] of [
+    ["/pack/902", "en"],
+    ["/pack/902?tab=quiz", "ko"],
+    ["/pack/902?tab=quiz&lang=si", "en"],
+    ["/review", "si"],
+    ["/dashboard?utm_source=reminder&utm_medium=email", "ko"],
+    ["/quiz/902#results", "hi"],
+  ] as const) {
+    const url = new URL(copyLinkFor(`${ORIGIN}${here}`, locale, true));
+    assert.equal(url.origin, ORIGIN, here);
+    // The sign-in page, in login mode: no `mode`, nothing but where to return
+    // and the language.
+    assert.equal(url.pathname, "/auth", here);
+    assert.deepEqual([...url.searchParams.keys()], ["redirect", "lang"], here);
+    assert.equal(url.hash, "", here);
+    // In the student's language on the form — `lang` on /auth, not only inside
+    // the redirect — and still in it on the page behind.
+    assert.equal(url.searchParams.get("lang"), locale, here);
+    const back = url.searchParams.get("redirect");
+    assert.ok(back, here);
+    // Through `signInHref`, so what /auth reads back is what it would accept…
+    const own = new URL(urlWithLangParam(`${ORIGIN}${here}`, locale));
+    assert.equal(url.pathname + url.search, `${signInHref(own.pathname + own.search)}&lang=${locale}`, here);
+    // …and it is the page they were on, query kept, the language the one they
+    // read in now rather than the one they arrived on.
+    const dest = new URL(back, ORIGIN);
+    assert.equal(dest.origin, ORIGIN, here);
+    assert.equal(dest.pathname, new URL(here, ORIGIN).pathname, here);
+    assert.deepEqual(dest.searchParams.getAll("lang"), [locale], here);
+    for (const [k, v] of new URL(here, ORIGIN).searchParams) {
+      if (k !== "lang") assert.equal(dest.searchParams.get(k), v, `${here} lost ${k}`);
+    }
+  }
+});
+
+test("a visitor with no account still copies the page they are on, tags and language kept", () => {
+  for (const here of [
+    "/try?utm_source=ig&utm_campaign=w50&lang=ko",
+    "/auth?mode=signup&redirect=%2Fclaim&utm_source=ig",
+    "/voice-tutor",
+    "/pack/902",
+  ]) {
+    assert.equal(copyLinkFor(`${ORIGIN}${here}`, "ko", false), urlWithLangParam(`${ORIGIN}${here}`, "ko"), here);
+  }
+  assert.equal(
+    copyLinkFor(`${ORIGIN}/try?utm_source=ig&utm_campaign=w50&lang=si`, "en", false),
+    `${ORIGIN}/try?utm_source=ig&utm_campaign=w50&lang=en`,
+  );
+  // The sign-in page does not return to the sign-in page, whoever asks.
+  for (const here of ["/auth", "/auth?redirect=%2Fpack%2F902", "/auth/reset?x=1"]) {
+    assert.equal(copyLinkFor(`${ORIGIN}${here}`, "en", true), urlWithLangParam(`${ORIGIN}${here}`, "en"), here);
+  }
+  // Something that is not an address comes back as it was.
+  assert.equal(copyLinkFor("not a url", "en", true), "not a url");
+});
+
+test("what the signed-in strip copies never carries a sign-in token", () => {
+  // The handoff link's fragment is off the address before the strip mounts
+  // (held above); if one were ever still there, the copy drops it.
+  const token = "a".repeat(40);
+  const link = copyLinkFor(`${ORIGIN}/continue?x=1#h=${token}&u=u1&next=%2Fdashboard`, "en", true);
+  assert.doesNotMatch(link, new RegExp(token));
+  assert.doesNotMatch(decodeURIComponent(link), /#|h=a/);
+  assert.equal(new URL(link).pathname, "/auth");
+  // The helper is a path, a query and a language: it reads no session and
+  // nothing but its arguments.
+  const LINK = withoutComments(src("lib/return-link.ts"));
+  assert.doesNotMatch(LINK, /\b(window|document|localStorage|sessionStorage|getSession|access_token|refresh_token|hash)\b/);
+  assert.deepEqual(
+    [...LINK.matchAll(/^import\b[^;]*from "([^"]+)";/gm)].map((m) => m[1]).sort(),
+    ["@/lib/i18n/config", "@/lib/safe-path"],
+    "the strip is in /auth's first chunk; this file may import only what it already loads",
+  );
 });
 
 type Call = { name: string; args: unknown[] };

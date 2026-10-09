@@ -18,6 +18,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { urlWithLangParam } from "../lib/i18n/config";
+import { copyLinkFor } from "../lib/return-link";
 import {
   BROWSER_HINT_DISMISS_KEY,
   IN_APP_TOKENS,
@@ -247,9 +248,20 @@ test("the copied link is the whole address, campaign tags and all", () => {
   // `?lang=` in the address to keep, so the promise came out false in the
   // reader's own language at the moment we asked them to leave the webview.
   // What that helper may do to the rest of the address is the test below.
-  assert.match(HINT, /setHref\(urlWithLangParam\(window\.location\.href, locale\)\)/);
-  assert.doesNotMatch(HINT, /window\.location\.origin\}\$\{window\.location\.pathname\}/);
-  assert.doesNotMatch(HINT, /searchParams\.delete|urlWithoutLangParam|href\.split\("\?"\)/);
+  //
+  // One step further away since the signed-in strip started copying the way
+  // back in (lib/return-link.ts; tests/handoff.test.ts holds that branch). For
+  // the visitor this test is about, with no account yet, the first thing that
+  // file does is still this and it is what it returns.
+  assert.match(HINT, /setHref\(copyLinkFor\(window\.location\.href, locale, ownDismissal\)\)/);
+  const LINK = withoutComments(src("lib/return-link.ts"));
+  assert.match(LINK, /const own = urlWithLangParam\(href, locale\);\s*if \(!signedIn\) return own;/);
+  const tagged = "https://stydra.com/try?utm_source=meta&utm_campaign=launch&fbclid=abc123";
+  assert.equal(copyLinkFor(tagged, "si", false), urlWithLangParam(tagged, "si"));
+  for (const code of [HINT, LINK]) {
+    assert.doesNotMatch(code, /window\.location\.origin\}\$\{window\.location\.pathname\}/);
+    assert.doesNotMatch(code, /searchParams\.delete|urlWithoutLangParam|href\.split\("\?"\)/);
+  }
 });
 
 test("the only thing the copied link changes is the language it opens in", () => {
