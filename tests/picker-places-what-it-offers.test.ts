@@ -337,8 +337,8 @@ test("a notes file is read into the box, not refused and not posted", () => {
   assert.ok(head.includes("const notesFile = textNotesIn(picked);"), "acceptFiles does not look for a notes file");
   const branch = head.slice(head.indexOf("const notesFile = textNotesIn(picked);"));
   assert.match(branch, /notesFile\.slice\(0, NOTES_FILE_READ_BYTES\)\.text\(\)/, "the notes file is not read, or not with a bound");
-  assert.match(branch, /if \(seq !== pickSeq\.current\) return;/, "a later pick can be overwritten by this read");
+  assert.match(branch, /if \(seq !== pickSeq\.current\) return false;/, "a later pick can be overwritten by this read");
   assert.match(branch, /setNotes\(/, "the notes file never reaches the box");
-  assert.match(branch, /setMode\("text"\);\s*setTopicOpen\(false\);\s*return;\s*\}/, "the box is not shown, or the branch falls through to the sort");
+  assert.match(branch, /setMode\("text"\);\s*setTopicOpen\(false\);\s*return false;\s*\}/, "the box is not shown, the branch falls through to the sort, or a page drop is told the file tab holds it");
   assert.doesNotMatch(branch, /fetch|setDocFiles|\/api\//, "a notes file is posted or held as an upload");
 });

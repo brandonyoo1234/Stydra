@@ -223,7 +223,7 @@ test("a second pick cannot be overtaken by the one it replaced", () => {
   // zone would leave five photos on screen that nothing is going to upload.
   const fn = body(UPLOAD, "async function acceptFiles(");
   assert.match(fn, /const seq = \+\+pickSeq\.current;/, "nothing marks which pick this is");
-  assert.match(fn, /if \(seq !== pickSeq\.current\) return;/, "a superseded pick still writes the screen");
+  assert.match(fn, /if \(seq !== pickSeq\.current\) return false;/, "a superseded pick still writes the screen");
   assert.match(fn, /if \(seq === pickSeq\.current\) setPreparing\(0\);/,
     "a superseded pick clears a spinner it doesn't own");
   // The mark is taken before the first await, or two picks can share a number.

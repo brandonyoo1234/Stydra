@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isFileDrag, listenForFiles, pastedImage, pasteHasText, takesPagePhoto, type Listenable } from "../lib/file-drop";
 import { canTryAnother, solveWall, solveWallOnArrival, type SolveWallKind } from "../lib/solve-wall";
+import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -214,9 +215,66 @@ test("/upload listens on the whole window for a dropped file and hands it to acc
   const source = readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8");
   const drop = source.match(/pageDrop\.current = \(files\) => \{([\s\S]*?)\n    \};/);
   assert.ok(drop, "the page's drop handler");
-  assert.match(drop[1], /if \(streaming \|\| extracting \|\| files\.length === 0\) return;/);
+  assert.match(drop[1], /if \(!pickerDrawn\.current \|\| streaming \|\| extracting \|\| files\.length === 0\) return;/);
   assert.match(drop[1], /setMode\("pdf"\)/);
   assert.match(drop[1], /void acceptFiles\(files\)/);
+});
+
+/**
+ * /upload's picker is one of two screens: it is drawn under
+ * `!hasContent && !streaming`, and a pack that has been written takes its
+ * place. A file let go over that pack went into the picker all the same —
+ * read on the build before this: the pack stayed up, and "New pack" then
+ * opened the file tab instead of the notes box, with "Unsupported file" under
+ * it when the file had been a .zip.
+ */
+test("/upload takes a page drop only while its picker is drawn", () => {
+  const source = withoutComments(readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8"));
+  // The gate is the picker's own condition, read after every render.
+  assert.match(source, /const pickerDrawn = useRef\(true\);/);
+  assert.match(source, /useEffect\(\(\) => \{ pickerDrawn\.current = !hasContent && !streaming; \}\);/);
+  assert.equal([...source.matchAll(/pickerDrawn\.current = /g)].length, 1, "one place says whether the picker is drawn");
+  assert.ok(source.includes("{!hasContent && !streaming && ("), "the picker is drawn under some other condition now");
+  // And it is asked before anything else the handler does.
+  const drop = source.match(/pageDrop\.current = \(files\) => \{([\s\S]*?)\n    \};/);
+  assert.ok(drop, "the page's drop handler");
+  const gate = drop[1].indexOf("if (!pickerDrawn.current ||");
+  assert.ok(gate >= 0, "a file dropped over a finished pack is taken");
+  for (const act of ["acceptFiles(", "setMode("]) {
+    assert.ok(drop[1].indexOf(act) > gate, `${act} runs before the page asks whether the picker is drawn`);
+  }
+});
+
+/**
+ * The file tab is where a taken file is listed. Opened before the file was
+ * looked at, it was also where a refused one left the student: a .zip let go
+ * on the notes box put an empty dashed box over the draft, with the sentence
+ * that it could not be used.
+ */
+test("/upload opens the file tab for a dropped file only once it has been taken", () => {
+  const source = withoutComments(readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8"));
+  const drop = source.match(/pageDrop\.current = \(files\) => \{([\s\S]*?)\n    \};/);
+  assert.ok(drop, "the page's drop handler");
+  assert.match(drop[1], /void acceptFiles\(files\)\.then\(\(taken\) => \{ if \(taken\) setMode\("pdf"\); \}\);/);
+  assert.equal([...drop[1].matchAll(/setMode\(/g)].length, 1, "the tab is switched somewhere else in the handler too");
+
+  // What `acceptFiles` answers: yes on the one path that lists the files, no
+  // on every path that refused them, lost the race, or filled the notes box.
+  const from = source.indexOf("async function acceptFiles(list: FileList | null): Promise<boolean> {");
+  const to = source.indexOf("const pickerDrawn = useRef(true);");
+  assert.ok(from > 0 && to > from, "acceptFiles no longer says whether it took the files");
+  const fn = source.slice(from, to);
+  assert.doesNotMatch(fn, /\breturn;/, "a path out of acceptFiles gives no answer");
+  assert.equal([...fn.matchAll(/return true;/g)].length, 1);
+  assert.match(fn, /setDocFiles\(chosen\);\s*return true;\s*\}/, "yes is said before the files are listed");
+  for (const refusal of [
+    /setError\(t\("uploads\.failed"\)\);\s*return false;/,
+    /setMode\("text"\);\s*setTopicOpen\(false\);\s*return false;/,
+    /if \(sorted === null\) return false;/,
+    /t\("uploads\.unsupported", \{ formats: imageFormats\(locale\) \}\),\s*\);\s*return false;/,
+    /\{ size: tooBig\.size, limit: tooBig\.limit \}\)\);\s*return false;/,
+  ]) assert.match(fn, refusal);
+  assert.equal([...fn.matchAll(/if \(seq !== pickSeq\.current\) return false;/g)].length, 2, "a superseded pick opens no tab");
 });
 
 test("/solve listens on the whole window for a dropped file and a pasted picture, both through handleFile", () => {

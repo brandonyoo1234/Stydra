@@ -1365,8 +1365,12 @@ function UploadForm() {
     };
   }, []);
 
-  /** Validate a drop/browse selection before it becomes state. */
-  async function acceptFiles(list: FileList | null) {
+  /**
+   * Validate a drop/browse selection before it becomes state. The answer is
+   * whether the file tab now holds it: not for a selection that was refused,
+   * superseded by a later pick, or read into the notes box.
+   */
+  async function acceptFiles(list: FileList | null): Promise<boolean> {
     const picked = Array.from(list ?? []);
     const seq = ++pickSeq.current;
     // A .txt or .md is already the notes: read here and put in the box, with
@@ -1381,9 +1385,9 @@ function UploadForm() {
       } catch (err) {
         console.error("[upload] reading a notes file failed:", err);
         if (seq === pickSeq.current) setError(t("uploads.failed"));
-        return;
+        return false;
       }
-      if (seq !== pickSeq.current) return;
+      if (seq !== pickSeq.current) return false;
       clearForNewInput();
       setIgnored([]);
       setCutShortAt(null);
@@ -1395,13 +1399,13 @@ function UploadForm() {
       }
       setMode("text");
       setTopicOpen(false);
-      return;
+      return false;
     }
     // Sorted in one place, and totally: every file the student picked comes
     // back either chosen or ignored-with-a-reason. See lib/picked-files.ts for
     // what the two halves of this used to do in silence.
     const sorted = sortPicked(picked, MAX_PHOTOS);
-    if (sorted === null) return;
+    if (sorted === null) return false;
 
     if (!sorted.ok) {
       setIgnored([]);
@@ -1410,7 +1414,7 @@ function UploadForm() {
           : sorted.reason === "textWithFile" ? t("uploads.textAlone")
           : t("uploads.unsupported", { formats: imageFormats(locale) }),
       );
-      return;
+      return false;
     }
     const { chosen: picked0, ignored } = sorted;
 
@@ -1432,7 +1436,7 @@ function UploadForm() {
         // one would leave the zone claiming to be idle while it is not.
         if (seq === pickSeq.current) setPreparing(0);
       }
-      if (seq !== pickSeq.current) return;
+      if (seq !== pickSeq.current) return false;
     }
 
     // Checked here, not on submit: the point is that the student finds out
@@ -1459,7 +1463,7 @@ function UploadForm() {
         ? t("uploads.photoTooBig", { name: tooBig.name, size: tooBig.size, limit: tooBig.limit })
         : t(uploadFileKind(chosen) === "photos" ? "uploads.photosTooBig" : "uploads.tooBig",
           { size: tooBig.size, limit: tooBig.limit }));
-      return;
+      return false;
     }
 
     clearForNewInput();
@@ -1471,6 +1475,7 @@ function UploadForm() {
     // student did not make when they dragged three decks in.
     setIgnored(ignored);
     setDocFiles(chosen);
+    return true;
   }
 
   /**
@@ -1480,16 +1485,23 @@ function UploadForm() {
    * the browser's answer is to open the file in the tab, over the draft.
    *
    * Not while a pack is being written or a file is being read: the selection
-   * under either is the one that run was asked about. The tab still stays on
-   * the app then, since lib/file-drop.ts answers every file drag.
+   * under either is the one that run was asked about. And not over a pack that
+   * is on the screen, where there is no dashed box to stand in for: the file
+   * went into a picker nobody could see, to turn up with "New pack", and a
+   * refused one left its error waiting there. The tab still stays on the app
+   * each time, since lib/file-drop.ts answers every file drag.
+   *
+   * The file tab is opened for a selection that was taken, and after it was.
+   * Opened first, a .zip let go on the notes box put an empty file tab over
+   * the draft to say it could not be used.
    */
+  const pickerDrawn = useRef(true);
   const pageDrop = useRef<(files: FileList) => void>(() => {});
   useEffect(() => {
     pageDrop.current = (files) => {
-      if (streaming || extracting || files.length === 0) return;
+      if (!pickerDrawn.current || streaming || extracting || files.length === 0) return;
       // A .txt or .md goes into the notes box, and `acceptFiles` opens that tab.
-      if (!textNotesIn(Array.from(files))) setMode("pdf");
-      void acceptFiles(files);
+      void acceptFiles(files).then((taken) => { if (taken) setMode("pdf"); });
     };
   });
   useEffect(
@@ -2335,6 +2347,9 @@ function UploadForm() {
   }
 
   const hasContent = studyGuide.length > 0 || keyConcepts.length > 0 || flashcards.length > 0;
+  // What a file let go on the page asks before it is taken: the condition the
+  // picker below is drawn under, and nothing looser.
+  useEffect(() => { pickerDrawn.current = !hasContent && !streaming; });
   // The selected files are the ones last read and their text is still in the
   // notes box, so reading them again would only say it twice.
   const filesRead = alreadyRead(readBatch, docFiles, notes);
@@ -3415,71 +3430,81 @@ function UploadForm() {
               </div>
             </section>
 
-            <section className="mb-10">
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.keyConceptsHeading")}</h2>
-              <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
-                {keyConcepts.map((concept, i) => (
-                  <div key={i} className="py-3" {...{ [HOLD_ATTR]: HOLD_ROW }}>
-                    {editingConcept === i ? (
-                      <div className="space-y-2">
-                        <input value={concept.term} aria-label={t("common.conceptTerm")}
-                          onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], term: e.target.value }; setKeyConcepts(u); }}
-                          className="w-full font-semibold bg-transparent outline-none pb-1"
-                          style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
-                        <textarea value={concept.definition} aria-label={t("common.conceptDefinition")}
-                          onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], definition: e.target.value }; setKeyConcepts(u); }}
-                          className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
-                          style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
-                        <button onClick={() => { setEditingConcept(null); saveEdits(); }}
-                          className="btn-glow px-3 py-1.5 text-xs"
-                          >{t("upload.save")}</button>
-                      </div>
-                    ) : (
-                      <button type="button" onClick={() => setEditingConcept(i)} className="w-full text-left cursor-pointer">
-                        <span className="block font-semibold" style={{ color: S.text }}><ModelProse text={concept.term} /></span>
-                        <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={concept.definition} /></span>
-                        <span className="label block mt-2">{t("upload.clickToEdit")}</span>
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
+            {/* Each of the two sections below comes in with its first row while
+                a pack is being written. Drawn from the start, their headings
+                sat over empty boxes and were pushed down the screen by every
+                step that arrived above them: a layout shift of 0.12 on every
+                Generate, measured at 390×844. A finished pack draws both,
+                whatever they hold. */}
+            {(!streaming || keyConcepts.length > 0) && (
+              <section className="mb-10">
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.keyConceptsHeading")}</h2>
+                <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
+                  {keyConcepts.map((concept, i) => (
+                    <div key={i} className="py-3" {...{ [HOLD_ATTR]: HOLD_ROW }}>
+                      {editingConcept === i ? (
+                        <div className="space-y-2">
+                          <input value={concept.term} aria-label={t("common.conceptTerm")}
+                            onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], term: e.target.value }; setKeyConcepts(u); }}
+                            className="w-full font-semibold bg-transparent outline-none pb-1"
+                            style={{ color: S.text, borderBottom: `1px solid ${S.primary}` }} />
+                          <textarea value={concept.definition} aria-label={t("common.conceptDefinition")}
+                            onChange={(e) => { const u = [...keyConcepts]; u[i] = { ...u[i], definition: e.target.value }; setKeyConcepts(u); }}
+                            className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
+                            style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
+                          <button onClick={() => { setEditingConcept(null); saveEdits(); }}
+                            className="btn-glow px-3 py-1.5 text-xs"
+                            >{t("upload.save")}</button>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => setEditingConcept(i)} className="w-full text-left cursor-pointer">
+                          <span className="block font-semibold" style={{ color: S.text }}><ModelProse text={concept.term} /></span>
+                          <span className="block mt-1 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={concept.definition} /></span>
+                          <span className="label block mt-2">{t("upload.clickToEdit")}</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
-            <section ref={cardsRef} className="scroll-mt-4">
-              <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.flashcardsHeading")}</h2>
-              <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
-                {flashcards.map((card, i) => (
-                  <div key={i} className="py-3" {...{ [HOLD_ATTR]: HOLD_CARD }}>
-                    {editingCard === i ? (
-                      <div className="space-y-2">
-                        <textarea value={card.question} aria-label={t("upload.question")}
-                          onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
-                          placeholder={t("upload.question")}
-                          className="w-full text-sm font-medium bg-transparent rounded-lg p-2 outline-none resize-none"
-                          style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
-                        <textarea value={card.answer} aria-label={t("upload.answer")}
-                          onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
-                          placeholder={t("upload.answer")}
-                          className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
-                          style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
-                        <button onClick={() => { setEditingCard(null); saveEdits(); }}
-                          className="btn-glow px-3 py-1.5 text-xs"
-                          >{t("upload.save")}</button>
-                      </div>
-                    ) : (
-                      <button type="button" onClick={() => setEditingCard(i)} className="w-full text-left cursor-pointer">
-                        <span className="label block mb-1" style={{ color: S.primary }}>{t("upload.question")}</span>
-                        <span className="block max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}><ModelProse text={card.question} /></span>
-                        <span className="label block mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</span>
-                        <span className="block max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={card.answer} /></span>
-                        <span className="label block mt-2">{t("upload.clickToEdit")}</span>
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
+            {(!streaming || flashcards.length > 0) && (
+              <section ref={cardsRef} className="scroll-mt-4">
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold mb-4">{t("upload.flashcardsHeading")}</h2>
+                <div className="rows" style={{ borderTop: `1px solid ${S.border}`, borderBottom: `1px solid ${S.border}` }}>
+                  {flashcards.map((card, i) => (
+                    <div key={i} className="py-3" {...{ [HOLD_ATTR]: HOLD_CARD }}>
+                      {editingCard === i ? (
+                        <div className="space-y-2">
+                          <textarea value={card.question} aria-label={t("upload.question")}
+                            onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
+                            placeholder={t("upload.question")}
+                            className="w-full text-sm font-medium bg-transparent rounded-lg p-2 outline-none resize-none"
+                            style={{ color: S.text, border: `1px solid ${S.border}` }} rows={2} />
+                          <textarea value={card.answer} aria-label={t("upload.answer")}
+                            onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], answer: e.target.value }; setFlashcards(u); }}
+                            placeholder={t("upload.answer")}
+                            className="w-full text-sm bg-transparent rounded-lg p-2 outline-none resize-none"
+                            style={{ color: S.muted, border: `1px solid ${S.border}` }} rows={2} />
+                          <button onClick={() => { setEditingCard(null); saveEdits(); }}
+                            className="btn-glow px-3 py-1.5 text-xs"
+                            >{t("upload.save")}</button>
+                        </div>
+                      ) : (
+                        <button type="button" onClick={() => setEditingCard(i)} className="w-full text-left cursor-pointer">
+                          <span className="label block mb-1" style={{ color: S.primary }}>{t("upload.question")}</span>
+                          <span className="block max-w-[var(--measure)] text-sm font-medium" style={{ color: S.text }}><ModelProse text={card.question} /></span>
+                          <span className="label block mt-3 mb-1" style={{ color: S.primary }}>{t("upload.answer")}</span>
+                          <span className="block max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}><ModelProse text={card.answer} /></span>
+                          <span className="label block mt-2">{t("upload.clickToEdit")}</span>
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Bottom CTA. On the screen wherever the student has scrolled
                 once the pack is saved — they have just watched it being
