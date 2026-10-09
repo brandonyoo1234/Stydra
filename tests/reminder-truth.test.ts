@@ -327,7 +327,10 @@ test("a sample-only account passes the no-pack nudge's own four conditions and n
   assert.equal(ask({}), true);
   // The cap and the cadence are the ones the nudge already had.
   assert.equal(ask({ lastSent: stamp(1) }), false, "a second mail to an account already written to");
-  assert.equal(ask({ createdAt: NOW.toISOString() }), false, "on the day they signed up");
+  // stamp(0), not NOW.toISOString(): between local midnight and the UTC one the
+  // ISO string still carries yesterday's date, and the test read a signup "today"
+  // as one from the day before.
+  assert.equal(ask({ createdAt: stamp(0) }), false, "on the day they signed up");
   assert.equal(ask({ createdAt: stamp(40) }), false, "past the fortnight");
 });
 
