@@ -957,13 +957,34 @@ function AuthForm() {
               which answers nothing and looks like the signup failing.
 
               Gone, not hidden: a returning student who landed on the signup
-              link is one press from the login form, and it is waiting there. */}
+              link is one press from the login form, and it is waiting there.
+
+              One line of `text-xs` is 16px tall, and `.tap` made it 28 for a
+              thumb: a press 14px under the middle of the words landed on the
+              form and did nothing, and the next thing down was Login, which
+              answers a forgotten password with "wrong password". The region
+              is 44 now and nothing is drawn or moved for it. It goes up the
+              8px of this button's `mt-2` and no further, so it ends where
+              the password box does and takes nothing from it, and down 20,
+              which stops short of the buttons: they stand at least 24px
+              under the line (`space-y-4` and their row's `pt-2`).
+
+              Lopsided because the room is. Even on both sides would need
+              14px above, and the line cannot move down to make it: the room
+              the first paint keeps for this button is set as `mt-2`
+              (lib/i18n/first-paint-script.ts), so 6px more here is Login
+              moving 6px when React arrives.
+
+              Spelled out here and not `tap tap-tall`, which reaches 12px
+              each way: 4px into the password box. And not beside `tap`,
+              whose rule in globals.css is outside every layer and so beats
+              these utilities. tests/auth-login-tap.test.ts adds these up. */}
           {intent !== "signup" && (
             <button
               type="button"
               disabled={loading !== null}
               onClick={() => void forgot()}
-              className="relative tap mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60"
+              className="relative mt-2 text-xs underline transition hover:opacity-70 disabled:opacity-60 after:absolute after:-inset-x-[8px] after:-top-[8px] after:-bottom-[20px] after:content-['']"
               style={{ color: "var(--muted)" }}
               {...fpText(loading === "reset" ? "auth.resetSending" : "auth.forgotPassword")}
             >
