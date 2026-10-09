@@ -12070,3 +12070,276 @@ New owner calls from w48:
      awkwardly once filled.
 6. **Read quiz-beat-last-score's review** from the workflow journal
    (wf_a17f8c7c-f87) and carry its notes.
+
+## Session 59 — w49, fourteen fixes on the Mac: one list-marker rule keeps the minus on a lone "- 5" and the # on "# of protons", /try's cards are drawn as words, the Live Notes saved row stays on a phone's screen, the signup page's "Log in" line gets a 44 px tap area, the desktop Themes pill moves to the bottom left and the tutor rail starts as its handle under 1100 px, a file dropped on /upload or /solve is taken and a pasted screenshot on /solve, "English" in the language row leads to English, reminders stop calling the sample "your pack", the empty home says 20 seconds, a caught-up Daily Review names the day the next cards come back, a perfect pack pass offers the quiz first, a paused review says the waiting cards are due today, the quiz can be taken from the keyboard with a line of words per answer, and a student back after a lost streak is greeted on the home
+
+**Where it ran.** The owner's Mac (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w49 script (`eaa5693b`): a plan of 14 → 14 built
+and landed. Three reviews came back blocking and each was closed by a fix
+commit before landing: quiz-keys-focus-words (the Why panel still drew the
+answer raw), desktop-drop-paste (a paste or page drop on /solve wiped the
+answer on screen, the last of a spent month included) and english-link
+(the press marked the reader as having picked English, after which
+`?lang=ko` buttons were ignored). The integrator ran out of context once
+mid-run and resumed from its summary; per-item tsc and tests were run in
+two batches (after nine items, after five), not after each one.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8518 pass
+/ 0 fail** (Session 58: 8348; +170), run as `STYDRA_GATE=1 npm test` after
+the build · build **87/87** (AGENTS.md untouched). Main was `1fc4ca3d` +
+the script commit; 17 cherry-picks. Twenty-one dictionary leaves were added
+in all ten locales; HANDOFF-CONVERSION.md quotes 1,672.
+- `list-marker` 7d242aba → 7a900b3c · `try-cards-prose` bbef250f →
+  5670dae1 · `notes-saved-row` a06258e2 → 163d64a9 · `auth-login-tap`
+  1180faad → c7404c18 · `desktop-chrome` 2bcc15f1 → 929ec41a ·
+  `desktop-drop-paste` 1ad8f30a → 5446a704, fix b58ac91c → 354faffd ·
+  `english-link` 8cefc216 → 70a063fd, fix 086e59c6 → 18ae8c28 ·
+  `reminder-truth` f26b7e9c → 815a019f · `copy-truth` 2d7b9c89 → 17875bea ·
+  `review-empty-next-day` 1f5e6537 → a13e5f85 · `pack-perfect-to-quiz`
+  b4c47e31 → 6a740e97 · `review-session-finish` 2b6d096c → 3b508cb0 ·
+  `quiz-keys-focus-words` c172b332 → 987df409, fix 8d159633 → a0e2a82c ·
+  `home-back-line` aa549e91 → 467a532b · briefs 3fbb8985
+  (`.claude/million/waves/w49-briefs/`).
+- **Two integrator repairs.** `a2b32638`: tests/reminder-truth.test.ts
+  built "signed up today" from `NOW.toISOString()`, which carries
+  yesterday's date between local midnight and 09:00 KST, and failed 1 at
+  00:42; it now reads the local day. `2090f673`: the handoff's parity line
+  (1,655 after the conflicts, 1,672 held) and the plural-sentence count in
+  tests/fallback-grammar.test.ts (68 → 69, `home.backDueSub`).
+
+**Deploy.** The integrator pushed `1fc4ca3d..3fbb8985` at about 16:19:50
+UTC on 2026-10-09 (01:19 KST 10-10); `stydra-41fbjtslb`
+(dpl_EqvAGipNtCPCVWZkTzwdE46Q5Pnm) Ready (Production) inside about three
+minutes. Seen only by curl at 16:23:11 UTC: `/api/health/ai`
+`{"ok":true}`; `/`, `/try`, `/auth`, `/si`, `/upload`, `/upgrade`,
+`/dashboard` all 200; `/upgrade` has 149.99. Signed-out markers:
+`/auth?mode=signup` serves `relative tap tap-tall underline` once;
+`/?lang=en` serves `<html lang="en">` with the root's canonical; `/`
+says "about 20 seconds" 4 times and no 8, 30 or 60. From the served
+chunks: "One session starts a new streak" (home), "You can study a pack
+ahead of schedule" with "Come back tomorrow to keep your streak going"
+gone (review), "Day 1 of a new streak" (finish), "Close. The reason is
+below." (quiz), "Test yourself: take the quiz" (pack), "a quiz in about
+20 seconds" with "about 8 seconds" gone (copy). `npm run indexnow` ran
+once, at 16:24 UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz".
+/api/generate and /api/try were never called on production; no browser on
+production; the reminder cron was not triggered.
+
+**Every before/after read of w49 starts from about 16:23 UTC on 2026-10-09.**
+Evidence is under `scratchpad/w49/<item>/` and `scratchpad/w49/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Everything below is a harness measurement on the merged production build
+(next start against a fake Supabase, headless Chrome, every non-local
+request failed by a kill switch), or a test on the merged tree where it
+says so. "Before" is the item's own read of main. At about 33 visitors a
+week and no paying customer, none of it is a funnel effect.
+
+**list-marker.** Before: the cleaners disagreed; /solve's hint and the
+tutor drew a lone "- 5" as a bullet 5 and "# of protons" lost its #.
+After (merged, tutor sheet and /solve): "The answer is: / - 5", "x = 2 /
+- 5 / - 3x = 7" kept as written, "Check these:" with two bullets, "# of
+protons in carbon = 6" whole; the hint reads "- 5 is negative". No
+console message.
+
+**try-cards-prose.** Before: /try's first maths card showed `\( x^2 \)`,
+`**x**` and backticks. After (merged, en and ko at 320 and 390, canned
+/api/try in the page): 6 cards, 0 stars, 0 TeX, 0 ticks; "What is x² when
+x = 3, using pow?"; a list answer on its own lines; scrollWidth = width.
+
+**notes-saved-row.** Before: after a Live Notes pack was saved the three
+buttons ran off a phone's screen. After (merged; en, de, si, ko at 320,
+390 and 1024, saved and unsaved, 24 states): scrollWidth = innerWidth in
+every one, every button 44 px, the buttons under the title on a phone.
+
+**auth-login-tap.** Before: "Already have an account? Log in" was 20 px
+of text. After (merged, en and ko at 390 and 320): class `relative tap
+tap-tall underline`, effective height 44, a press 12 px above and below
+reaches it, nothing else reached, submit still 44; login mode unchanged.
+
+**desktop-chrome.** Before: the Themes pill sat over the header's "+ New
+pack" on a laptop and took its click; under 1100 px the tutor rail opened
+at 320 px. After (merged; en and ko at 1440x900, 1280x720, 768x1024, 102
+page reads): the pill is at the bottom left (16 px in), 0 controls lose
+their centre to it, "+ New pack" lands on /upload in all 6 clicks, the
+theme menu opens on screen with 5 reachable options; the rail is 48 px
+under 1100 and 320 from 1100; no sideways scroll.
+
+**desktop-drop-paste.** Before: a file dropped beside the drop zone was
+opened by the tab; /solve took no paste. After (merged): a PDF dropped on
+/upload's heading is listed and the tab stays on /upload with the draft
+kept; a dragged text selection still goes into the textarea; a .zip gets
+the unsupported-file line; on /solve a pasted or dropped image shows its
+preview, pasted text is left alone, a PDF gets "Could not load image";
+no API call, no fake write. The fix's rule (only while the picker is
+drawn) is held by tests, not walked.
+
+**english-link.** Before (ko browser): /ko, "English", and `/` was still
+Korean. After (merged, four readers): the press loads `/?lang=en`, the h1
+is "Stop re-reading. Start remembering.", `en` is stored, and /try, /auth
+and `/` stay English soft and hard; a ko-stored reader in an English
+browser the same; an already-English reader gets the plain link. Console
+errors 0.
+
+**reminder-truth.** Tests only (tests/reminder-truth.test.ts 25/0; the
+cron was never called): a sample-only student is asked for their own
+notes, not told about "your pack"; no streak warning on a day already
+studied.
+
+**copy-truth.** Tests and the served page only: the empty home says "about
+20 seconds" as the landing does; five Korean lines lose their
+both-spellings particles and the Hindi cleared line its double negative.
+
+**review-empty-next-day.** Before: "Come back tomorrow to keep your streak
+going" whatever the schedule held. After (merged; en, ko, si at 390 and
+320, 24 states): "Next review: Tue, Oct 13 · 12 cards" inside the sentence
+and equal to the home's line; Study anyway, Take a quiz, Back to
+dashboard, + New pack; Weak spots added when a card is marked Forgot; an
+account with nothing scheduled gets the short sentence and two doors;
+one card_progress read, CLS 0, no overflow.
+
+**pack-perfect-to-quiz.** Before: a perfect pass ended on Study again.
+After (merged; en 390, ko, si, de 320): "Test yourself: take the quiz"
+is the first, glowing button to /quiz/<id>, Study again and Done ghost
+under it, all 44 px; the header slot reads "Halfway there" at 6 of 12 and
+"Last card" at 11, and the header's other parts do not move during the
+pass.
+
+**review-session-finish.** Before: a paused review named a later day for
+cards still waiting today; a student back after days away got the
+brand-new line; focus was lost after a rating. After (merged, en 390):
+paused at 5 of 20 says "Next review: Sat, Oct 10 (15 cards)" and the home
+"15 cards ready for review"; after a gap "Good to see you back. Day 1 of
+a new streak."; after a rating by pointer or key the next card's button
+holds focus (a focused Exit keeps it); CLS 0 and 0.009.
+
+**quiz-keys-focus-words.** Before: no keys, focus dropped to the body
+after an answer, no words back. After (merged; en 1280 and 390, ko, si,
+de 320): 2 answers option B and focus lands on Next, Enter moves on and
+focus lands on the new question's heading, a held Enter does not answer
+the next one, C answers, a digit typed in the tutor box stays in the box;
+"Got it." / "Close. The reason is below." in a 24 px row with no sideways
+scroll; "Halfway" and "Last question" in the header; 0 marks in a
+marked-up question, its options and the results' "Your answer".
+
+**home-back-line.** Before: a student whose streak had ended read the new
+account's "Clear today's queue and start a new streak." After (merged;
+en, ko, si at 390 and 320, 18 states): "Good to see you back. 12 cards
+are waiting. One session starts a new streak." and, with nothing due,
+"Good to see you back. Nothing is due. Study any pack to start a new
+streak."; a new account keeps its line; one `auth/v1/user`, CLS 0, no
+overflow.
+
+**Whole tree.** `/` and `/try` in en and si: 0 hydration warnings, 0
+console errors, scrollWidth 390. Hard /dashboard and /upload: one browser
+`GET auth/v1/user` each (plus its preflight). /upgrade shows 19.99 and
+39.99.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. list-marker, notes-saved-row, desktop-chrome,
+  desktop-drop-paste, try-cards-prose and reminder-truth have no
+  signed-out production marker a curl can tell from main.
+- **reminder-truth and copy-truth were not walked in a browser** on the
+  merged tree, and no reminder was sent anywhere. The mail call site's
+  `studiedToday` is unpinned (see (d)).
+- **Headless desktop Chrome only.** No WebKit, no real phone, no Instagram
+  webview, no real file dragged from a desktop, no screen reader on the
+  quiz's status lines.
+- **No model was called.** Every pack, tutor reply, hint and quiz is
+  canned.
+- The fix commits' own cases (a Cmd-V over a held photo on /solve; /ko →
+  English → 한국어 → a `?lang=ko` button) were read from the fix reports
+  and tests, not re-walked by the integrator.
+- pack-perfect-to-quiz: layout shift read 0.25 to 0.35 over a twelve-card
+  pass (card faces swapping); not compared with main on this build. /try
+  read 0.27 at 390 while the canned cards landed in one chunk.
+- desktop-chrome: CLS is not 0. /upgrade moves when the rail's reserve
+  arrives (0.04 under 1100 px, 0.10 to 0.15 from 1100, the latter as on
+  main).
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- The nine non-English versions of the twenty-one new lines were not read
+  by a speaker.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–58, unchanged.
+
+New owner calls from w49:
+- **A returner's home hero is a line taller.** The greeting is longer
+  than the sentence it replaces in all ten locales (en 43 → 76
+  characters; si runs to four lines at 320). Cut the strings if the height
+  matters.
+- **A reply with exactly one hyphen item** is now drawn as "- check
+  units", not a bullet, on /solve, in the tutor and in the hint; a list of
+  bare numbers reads "- 2 / - 3". The same rule that keeps "- 5" negative.
+- **Reminder volume can rise:** a sample-only subscriber with nothing of
+  their own is now asked for their notes, and keeps a streak-at-risk push.
+- **"English" costs a document load** to `/?lang=en` for a reader in
+  another language; the served href stays `/`, so middle-click and a
+  press before hydration still open `/` in the reader's language.
+- **The quiz's new line of words sits under the sticky Next** on a short
+  phone after a right answer; mostly unseen in an Instagram webview.
+- **Live Notes on a laptop:** with a long German or Sinhala title the
+  title is squeezed to about 196 px beside the buttons.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w49 after a week** (Session 57's dates; w48
+   10-15 from 13:40 UTC 10-08; w49 10-16 from 16:23 UTC 10-09), read-only
+   SQL with hashed ids.
+2. **Session 58 (d) 2, 4, 5 and 6 carried**, minus what w49 landed: the
+   lone hyphen and "# of protons" (list-marker), the perfect pass leading
+   to the quiz, halfway and last-card labels, the paused finish naming
+   the later day, the lapse sentence. Session 53 (d) 1–6 stand as carried
+   there.
+3. **Dropped by the w49 planner:** the Share header's save=1; Office-text
+   timing and the invite title font; one `ModelProse` / `FaceProse`
+   instead of two; a reminder magic link; re-enabling Remind me;
+   Generate's "done" marker; a fun-loop progress bar; the lone separator
+   read as a table header; the merged candidates.
+4. **Left non-blocking by the w49 reviews:**
+   - reminder-truth: the real `sendReminderEmail` call can lose
+     `studiedToday` with every test green (the route test only drives
+     `?preview=1`); narrowing the study-days read back to holders
+     survives.
+   - desktop-drop-paste: /upload takes a page drop while a finished pack
+     is on screen (no `hasContent` guard); the tab flips to file before
+     the file is validated; an unconditional `setMode("pdf")` survives.
+   - quiz-keys-focus-words: the wrong-answer lines point at a panel a
+     resumed run does not draw; the key listener does not check for an
+     open tutor sheet; fr's last-question header has about 5 px to spare
+     at 320.
+   - review-session-finish: BrowserHint still hands today's date to the
+     calendar hand-off after 21:00; a failed load leaves a paused finish
+     naming a later day.
+   - review-empty-next-day: /review folds the offline outbox in and the
+     home does not, so the two can name different days until a flush; one
+     ordering assertion is vacuous.
+   - pack-perfect-to-quiz: the header slot is 10 to 23 px wider than on
+     main; a long si or de mode label at 320 was not measured.
+   - list-marker: a lower-case "# introduction" is drawn as text;
+     `plainProse` and `proseLinesOf` still differ on some inputs.
+   - try-cards-prose: /try's generated title is still drawn raw; the
+     events route exports helpers the webpack dev validator rejects.
+   - notes-saved-row: `shrink-0` on the button group and
+     `whitespace-nowrap` on the title both pass the tests.
+   - auth-login-tap: the downward 12 px is unpinned; Forgot password and
+     the Terms / Privacy links are still under 44 px.
+   - copy-truth: hi `clearedSub` uses straight quotes and
+     `noWeakSpotsSub` prints {hard} unquoted; the seconds test allows one
+     number per line.
+   - desktop-chrome: the Pro card's price row spills 4 px inside its
+     padding at 768 in English; the pill floats over the bottom-left of
+     scrolling text.
+   - english-link, home-back-line: see (c).
+5. **Tests that read the clock:** the reminder case above failed only
+   between local midnight and 09:00 KST; others built from
+   `toISOString()` were not looked for.
