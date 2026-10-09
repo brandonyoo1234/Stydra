@@ -18,6 +18,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { localDateKey } from "../lib/dates";
 import { PUBLIC_PAGES, SITE_ORIGIN, canonicalUrl } from "../lib/public-pages";
 import { withoutComments } from "./strip-comments";
 
@@ -88,7 +89,13 @@ test("every date is a plain day, not a fabricated timestamp", () => {
 });
 
 test("no page claims to have changed in the future", () => {
-  const today = new Date().toISOString().slice(0, 10);
+  // The later of the UTC day and the day where the suite runs: a page dated on
+  // the owner's own morning in Seoul is not in the future because UTC has not
+  // turned the page yet.
+  const now = new Date();
+  const utcDay = now.toISOString().slice(0, 10);
+  const localDay = localDateKey(now);
+  const today = localDay > utcDay ? localDay : utcDay;
   for (const { path, updated } of PUBLIC_PAGES) {
     assert.ok(updated <= today, `${path} says it changed on ${updated}, which is after ${today}`);
   }

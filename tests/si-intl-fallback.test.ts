@@ -88,6 +88,9 @@ beforeEach(() => setRuntime("no-si"));
 // Noon UTC, so the zone-less cases name the same calendar day wherever the
 // suite runs between UTC−11 and UTC+11.
 const noon = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d, 12));
+// Noon where the suite runs, for a case that names its day and passes no zone:
+// noon UTC is already the next day in UTC+12 and beyond.
+const localNoon = (y: number, m: number, d: number) => new Date(y, m, d, 12);
 
 const DATES: Date[] = [
   // Every month, on days that also walk the week.
@@ -124,12 +127,12 @@ test("the simulated browser really is one without Sinhala", () => {
 });
 
 test("the day to come back is Sinhala where the browser has no Sinhala", () => {
-  const d = noon(2026, 9, 7);
+  const d = localNoon(2026, 9, 7);
   assert.equal(formatDate("si", d, { weekday: "short", month: "short", day: "numeric" }), "වප් 7 බදාදා");
   assert.equal(formatDate("si", d, { weekday: "long", month: "long", day: "numeric" }), "වප් 7 බදාදා");
   assert.equal(formatDate("si", d), "2026 වප් 7");
   assert.equal(formatMonthShort("si", d), "වප්");
-  assert.equal(formatDate("si", noon(2026, 1, 5), { weekday: "long", year: "numeric", month: "long", day: "numeric" }), "2026 නවම් 5, බ්‍රහස්පතින්දා");
+  assert.equal(formatDate("si", localNoon(2026, 1, 5), { weekday: "long", year: "numeric", month: "long", day: "numeric" }), "2026 නවම් 5, බ්‍රහස්පතින්දා");
 });
 
 test("every call-site shape equals a full-ICU runtime's Sinhala, byte for byte", () => {

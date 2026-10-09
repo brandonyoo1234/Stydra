@@ -381,8 +381,15 @@ test("a window is read as days, spaces and all", () => {
   assert.equal(activeWindowDays("3650"), 3650);
 });
 
+/**
+ * Noon on 26 August 2026 where the suite runs. `studiedWithin` reads the day
+ * off the process's own calendar, so an instant written in UTC is the 27th in
+ * Kiritimati and the keys below would be a day out there.
+ */
+const NOON_26_AUG = () => new Date(2026, 7, 26, 12);
+
 test("a window of 14 counts the fourteen days ending today, not fifteen", () => {
-  const today = new Date("2026-08-26T12:00:00Z");
+  const today = NOON_26_AUG();
   assert.equal(studiedWithin(["2026-08-26"], 14, today), true);
   assert.equal(studiedWithin(["2026-08-13"], 14, today), true, "the fourteenth day back is inside");
   assert.equal(studiedWithin(["2026-08-12"], 14, today), false, "the fifteenth is not");
@@ -391,7 +398,7 @@ test("a window of 14 counts the fourteen days ending today, not fifteen", () => 
 });
 
 test("a student who has never studied is never inside the window", () => {
-  const today = new Date("2026-08-26T12:00:00Z");
+  const today = NOON_26_AUG();
   assert.equal(studiedWithin([], 14, today), false);
   assert.equal(studiedWithin([], 3650, today), false);
 });
@@ -400,7 +407,7 @@ test("tomorrow's key counts, because a browser east of us writes one", () => {
   // The same correction streakFromDays makes and for the same reason: this job
   // runs at 14:00 UTC, by which hour Auckland has turned the page. Refusing the
   // key would file the student who just finished studying as dormant.
-  const today = new Date("2026-08-26T12:00:00Z");
+  const today = NOON_26_AUG();
   assert.equal(studiedWithin(["2026-08-27"], 14, today), true);
   // A device with a badly wrong date is still not a study session.
   assert.equal(studiedWithin(["2027-01-01"], 14, today), false);

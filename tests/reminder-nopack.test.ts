@@ -28,6 +28,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ACTIVATION_WITHIN_DAYS, noPackEnabled, noPackNudge } from "../lib/reminder-queue";
+import { localDateKey } from "../lib/dates";
 import { copyFor, noPackHtml, noPackSubject, noPackText } from "../lib/reminders";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import { LANG_PARAM } from "../lib/i18n";
@@ -40,9 +41,16 @@ const CRON = withoutComments(readFileSync(join(ROOT, "app/api/cron/reminders/rou
 // Links are only made with a signing key; lib/reminders.ts has no default.
 process.env.UNSUB_SECRET = "test-signing-key";
 
-const TODAY = new Date("2026-08-13T09:00:00Z");
-/** A timestamp `n` days before TODAY, as `auth.users.created_at` stores it. */
-const daysAgo = (n: number) => new Date(TODAY.getTime() - n * 86_400_000).toISOString();
+/**
+ * Nine in the morning on 13 August 2026 where the suite runs. `noPackNudge`
+ * takes today from the process's own calendar and the signup day from the
+ * first ten characters of the stamp; on the server both are UTC. Written as a
+ * UTC instant, TODAY was the evening of the 12th in UTC-12 while every stamp
+ * below still began with the 13th, so the two are built from one local day.
+ */
+const TODAY = new Date(2026, 7, 13, 9);
+/** A timestamp whose day is `n` days before TODAY, as `auth.users.created_at` stores it. */
+const daysAgo = (n: number) => `${localDateKey(new Date(2026, 7, 13 - n, 9))}T09:00:00.000Z`;
 
 const nudge = (over: Parameters<typeof noPackNudge>[0]) =>
   noPackNudge({ today: TODAY, ...over });
@@ -64,7 +72,7 @@ test("one send per account, ever", () => {
 test("nothing goes out on the day somebody signs up", () => {
   // They are in the product right now. A mail telling them to make their first
   // pack, on the afternoon they made an account, is the app talking over them.
-  assert.equal(nudge({ holdsPack: false, createdAt: TODAY.toISOString(), lastSent: null }), false);
+  assert.equal(nudge({ holdsPack: false, createdAt: daysAgo(0), lastSent: null }), false);
   assert.equal(nudge({ holdsPack: false, createdAt: daysAgo(1), lastSent: null }), true);
 });
 

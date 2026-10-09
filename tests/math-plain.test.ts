@@ -222,7 +222,38 @@ test("a second reading changes nothing", () => {
   }
 });
 
-test("ninety kilobytes are read in well under a fifth of a second, hostile or not", () => {
+/**
+ * What one reading may cost, in milliseconds of this process's own processor
+ * time. A wall clock also counts the time the reader spent waiting its turn:
+ * with sixteen builds beside the suite a 70 ms reading was clocked at 237 ms
+ * against a 200 ms budget, on correct code. Processor time leaves the queue
+ * out; what is left of the load is a slower core, which is why the bound is a
+ * second and not a fifth of one. The slowest shape here takes about 70 ms on an
+ * idle machine, and a rule that re-reads the text for every delimiter takes
+ * several seconds.
+ */
+const READ_CPU_MS = 1000;
+function cpuMsOf(run: () => void): number {
+  const from = process.cpuUsage();
+  run();
+  const { user, system } = process.cpuUsage(from);
+  return (user + system) / 1000;
+}
+/**
+ * The best of up to three readings: a collection or a compile that lands inside
+ * one reading is the runtime's cost, not the reader's. A reading inside the
+ * bound ends it, and so does one three times over, which no second try mends.
+ */
+function bestCpuMs(text: string, bound: number): number {
+  let best = Infinity;
+  for (let run = 0; run < 3 && best >= bound && best > 0; run++) {
+    best = Math.min(best, cpuMsOf(() => mathToPlain(text)));
+    if (best >= 3 * bound) break;
+  }
+  return best;
+}
+
+test("ninety kilobytes are read in well under a second of processor time, hostile or not", () => {
   const inputs: [string, string][] = [
     ["formulas", "$a^2$ ".repeat(15000)],
     ["unclosed brackets", "\\(".repeat(45000)],
@@ -241,14 +272,11 @@ test("ninety kilobytes are read in well under a fifth of a second, hostile or no
   ];
   for (const [name, text] of inputs) {
     mathToPlain(text.slice(0, 2000));
-    // The best of three: the whole suite runs beside this, and one reading taken under that load is the machine's, not the reader's.
-    let took = Infinity;
-    for (let run = 0; run < 3 && took >= 200; run++) {
-      const began = performance.now();
-      mathToPlain(text);
-      took = Math.min(took, performance.now() - began);
-    }
-    assert.ok(took < 200, `${name}: ${took.toFixed(0)} ms for ${text.length} characters`);
+    // The first tenth is read first and held to a tenth of the bound, so a rule gone quadratic on the whole shape
+    // is named after a fraction of a second and not after the minute its ninety kilobytes would take.
+    assert.ok(bestCpuMs(text.slice(0, text.length / 10), READ_CPU_MS / 10) < READ_CPU_MS / 10, `${name}: its first ${Math.floor(text.length / 10)} characters took over ${READ_CPU_MS / 10} ms of processor time`);
+    const took = bestCpuMs(text, READ_CPU_MS);
+    assert.ok(took < READ_CPU_MS, `${name}: ${took.toFixed(0)} ms of processor time for ${text.length} characters`);
   }
   assert.equal(mathToPlain("$a^2$ ".repeat(3)), `a${SQUARED} `.repeat(3));
 });
