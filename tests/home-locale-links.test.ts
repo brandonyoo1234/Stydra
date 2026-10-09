@@ -22,7 +22,17 @@
  *   requests for /es … /si and 12 for /privacy, /terms and /feedback; /es sent
  *   36 and 15. `prefetch` is a prop, not an attribute, so no markup shows it:
  *   the checks below read the element tree the components return.
+ *
+ * w49, english-link. Nine of the row's ten links carry their language in the
+ * path. English's is `/`, which is drawn in the reader's own language, so on a
+ * build of main with the browser set to ko-KR and nothing stored, /ko then
+ * "English" gave `/` with the h1 "다시 읽지 마세요. 이제 기억하세요." and /try
+ * and /auth in Korean after it. Nothing here could see that: the row was held
+ * to its hrefs, and the href was right. The last block holds the English
+ * entry to what a press does, on the element the component returns, and the
+ * other nine to being the plain links they were.
  */
+import "./async-local-storage";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -34,6 +44,8 @@ import { LOCALES, LOCALE_NAMES, bcp47, localeHomePath, type Locale } from "../li
 import { DEFAULT_LOCALE, getDictionary, loadDictionary } from "../lib/i18n";
 import en from "../lib/i18n/dictionaries/en";
 import { LocaleLinks } from "../components/LocaleLinks";
+import { LocaleChoiceLink } from "../components/LocaleChoiceLink";
+import { elements, hookHost } from "./hook-host";
 import { LegalLinks, PublicFooter, SupportContact } from "../components/PublicFooter";
 import LocalizedLanding from "../components/LocalizedLanding";
 import { S } from "../lib/theme-tokens";
@@ -199,7 +211,9 @@ type LinkProps = { href: string; prefetch?: unknown; hrefLang?: string; style?: 
  *
  * `prefetch` never reaches the markup, so this reads props. A component that
  * needs a renderer (it calls a hook) throws when called bare and is left
- * unopened; the footer's own components are plain functions and open.
+ * unopened; the footer's own components are plain functions and open. The
+ * row's English entry reads the language context, so it is opened on
+ * tests/hook-host.ts, which answers that context with its default.
  */
 function linksIn(node: ReactNode, out: LinkProps[] = []): LinkProps[] {
   if (Array.isArray(node)) {
@@ -211,6 +225,9 @@ function linksIn(node: ReactNode, out: LinkProps[] = []): LinkProps[] {
   if (el.type === Link) {
     out.push(el.props as unknown as LinkProps);
     return out;
+  }
+  if (el.type === LocaleChoiceLink) {
+    return linksIn(hookHost(LocaleChoiceLink).render(el.props as never), out);
   }
   if (typeof el.type === "function") {
     let inner: ReactNode = null;
@@ -343,4 +360,120 @@ test("the home page's own links to the legal pages are not prefetched either, an
   const doors = tags.filter((l) => (l.href![1] !== undefined ? pathOf(l.href![1]) === "/try" : /signupPath|loginPath|signInHref/.test(l.href![2])));
   assert.ok(doors.length >= 8, `the demo and the account links, found ${doors.length}`);
   for (const door of doors) assert.doesNotMatch(door.tag, /\bprefetch=/, `a door lost its prefetch: ${door.tag}`);
+});
+
+// ── "English" chooses English ──────────────────────────────────────────────
+
+/**
+ * The language context, answered by its shape: app/language-provider does not
+ * export it, and it is the one context whose default carries `setLocale`
+ * (tests/yearly-alt-on.test.ts reads it the same way).
+ */
+class Reader extends Map<unknown, unknown> {
+  constructor(private readonly value: unknown) { super(); }
+  private isLanguage(ctx: unknown) {
+    return typeof (ctx as { _currentValue?: { setLocale?: unknown } })?._currentValue?.setLocale === "function";
+  }
+  override has(ctx: unknown) { return this.isLanguage(ctx) || super.has(ctx); }
+  override get(ctx: unknown) { return this.isLanguage(ctx) ? this.value : super.get(ctx); }
+}
+
+type Pressable = LinkProps & { onClick?: (e?: unknown) => void; lang?: string; className?: string; children?: unknown };
+
+/**
+ * The row on `current`, with its English entry rendered for a reader whose
+ * page is in `locale` and who asked for `wanted`. `picks` is every language
+ * handed to the provider's `setLocale`, the call the language selector makes.
+ */
+function rowFor(current: Locale, reader: { locale: Locale; wanted: Locale | null }, color?: string) {
+  const picks: Locale[] = [];
+  const ctx = new Reader({ ...reader, setLocale: (l: Locale) => picks.push(l), t, ready: true });
+  const row = LocaleLinks({ current, label: "Language", color });
+  const entries = [...elements(row)].filter((e) => e.type === Link || e.type === LocaleChoiceLink);
+  const english = entries.filter((e) => e.type === LocaleChoiceLink);
+  const plain = entries.filter((e) => e.type === Link).map((e) => e.props as unknown as Pressable);
+  const link =
+    english.length === 1
+      ? (hookHost(LocaleChoiceLink, ctx).render(english[0].props as never) as unknown as { type: unknown; props: Pressable })
+      : null;
+  return { picks, order: entries.map((e) => (e.props as { href: string }).href), english, link, plain };
+}
+
+test("on every translated landing, pressing English chooses English the way the selector does", () => {
+  for (const current of TRANSLATED) {
+    const { picks, english, link, order } = rowFor(current, { locale: current, wanted: current });
+    assert.equal(english.length, 1, `on ${current}: one entry chooses a language`);
+    assert.equal(english[0].props.locale, DEFAULT_LOCALE, `on ${current}: the entry that chooses is English`);
+    assert.deepEqual(order, LOCALES.filter((l) => l !== current).map(localeHomePath), `on ${current}: the row's order moved`);
+    assert.ok(link, `on ${current}: the English entry renders`);
+    assert.equal(link.type, Link, `on ${current}: English is still a next/link`);
+    assert.equal(link.props.href, "/", `on ${current}: English is the root, with no parameter for a crawler to index`);
+    assert.equal(typeof link.props.onClick, "function", `on ${current}: a press on English does nothing but navigate`);
+    assert.deepEqual(picks, [], `on ${current}: a language was chosen before any press`);
+    link.props.onClick!();
+    assert.deepEqual(picks, ["en"], `on ${current}: the press did not choose English`);
+  }
+});
+
+test("a reader of another language who opened someone else's landing is chosen English too", () => {
+  // Stored Korean, reading /es: `/` would be Korean for them.
+  const { picks, link } = rowFor("es", { locale: "ko", wanted: "ko" });
+  link!.props.onClick!();
+  assert.deepEqual(picks, ["en"]);
+});
+
+test("a reader whose language failed to load is shown English and still chooses it", () => {
+  // The page says en because the si chunk never came; storage still says si,
+  // and the next load of `/` would try Sinhala again.
+  const { picks, link } = rowFor("si", { locale: "en", wanted: "si" });
+  link!.props.onClick!();
+  assert.deepEqual(picks, ["en"], "judged by the words on screen, not by what the reader asked for");
+});
+
+test("a reader already in English is navigated and nothing else: no pick, so nothing stored and no account client fetched", () => {
+  for (const reader of [
+    { locale: "en" as Locale, wanted: "en" as Locale },
+    { locale: "en" as Locale, wanted: null },
+  ]) {
+    const { picks, link } = rowFor("ko", reader);
+    assert.equal(link!.props.href, "/");
+    link!.props.onClick!();
+    assert.deepEqual(picks, [], `wanted ${reader.wanted}: an English reader's press was recorded as a pick`);
+  }
+});
+
+test("the other nine are the plain links they were, and `/` has no entry that chooses", () => {
+  for (const current of LOCALES) {
+    const { plain, english } = rowFor(current, { locale: current, wanted: current });
+    const want = LOCALES.filter((l) => l !== current && l !== DEFAULT_LOCALE);
+    assert.deepEqual(plain.map((l) => l.href), want.map(localeHomePath), `on ${current}: the translated landings' hrefs`);
+    for (const link of plain) {
+      assert.equal(link.onClick, undefined, `on ${current}: ${link.href} grew a handler; its path already says its language`);
+    }
+    assert.equal(english.length, current === DEFAULT_LOCALE ? 0 : 1, `on ${current}`);
+  }
+});
+
+test("the English link carries what its neighbours carry: hreflang, lang, no prefetch, the tap target and the page's colour", () => {
+  const { link, plain } = rowFor("si", { locale: "si", wanted: "si" }, S.primary);
+  const p = link!.props;
+  assert.equal(p.hrefLang, bcp47("en"));
+  assert.equal(p.lang, bcp47("en"));
+  assert.equal(p.prefetch, false, "/ is fetched when the footer scrolls into view");
+  assert.equal(p.children, LOCALE_NAMES.en);
+  assert.equal(p.style?.color, S.primary);
+  assert.equal(p.className, plain[0].className, "one tap target for the row");
+  assert.match(p.className ?? "", /\bmin-h-11\b.*\bmin-w-11\b/);
+
+  // And the HTML a crawler is served: the same attributes as the link beside it.
+  const markup = renderToStaticMarkup(createElement(LocaleLinks, { current: "si", label: "Language", color: S.primary }));
+  const tags = [...markup.matchAll(/<a\s([^>]*)>/g)].map((m) => m[1]);
+  const served = tags.find((tag) => /href="\/"/.test(tag));
+  const beside = tags.find((tag) => /href="\/es"/.test(tag));
+  assert.ok(served && beside, "the row serves both anchors");
+  assert.equal(
+    served,
+    beside.replace('href="/es"', 'href="/"').replaceAll(bcp47("es"), bcp47("en")),
+    "apart from its path and its language, the English anchor is its neighbour's",
+  );
 });

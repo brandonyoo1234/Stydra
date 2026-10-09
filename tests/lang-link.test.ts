@@ -236,7 +236,9 @@ function subtree(entry: string): string[] {
       const resolved = resolveImport(m[1], rel);
       // Not walked *into* either: an island reaches the provider, and a page
       // that imports one would otherwise inherit `useI18n` from it.
-      if (resolved && !TRANSLATED_ISLANDS.includes(resolved)) stack.push(resolved);
+      if (resolved && !TRANSLATED_ISLANDS.includes(resolved) && !LANGUAGE_CHOICES.includes(resolved)) {
+        stack.push(resolved);
+      }
     }
   }
   return [...seen];
@@ -266,6 +268,24 @@ function subtree(entry: string): string[] {
  * that the page around it is still, as a whole, written in one language.
  */
 const TRANSLATED_ISLANDS: readonly string[] = ["components/PrivacyChoices.tsx"];
+
+/**
+ * Controls on a fixed-language page that reach the provider to hand it a
+ * choice, and take no words from it.
+ *
+ * The "English" link in the language row of /es … /si is the one: its URL is
+ * `/`, which is drawn in the reader's language, so the press has to tell the
+ * provider the reader chose English (components/LocaleChoiceLink.tsx). That
+ * is a call to `useI18n`, and the walk below would read it as the Korean
+ * landing speaking the reader's language, which it does not: the link's one
+ * word is the language's own name, marked by the `lang` its caller passes.
+ *
+ * It is not a translated island, and listing it there would be claiming a
+ * translation that is not made. So this exemption is paid for differently,
+ * by the test after the islands' own: a file named here may not call `t(` at
+ * all, which is the only way words in the reader's language get drawn.
+ */
+const LANGUAGE_CHOICES: readonly string[] = ["components/LocaleChoiceLink.tsx"];
 
 /**
  * Does this file put anything on screen in the reader's language?
@@ -311,6 +331,19 @@ test("a translated control inside a fixed-language page declares its own languag
       code(rel),
       /\buseI18n\b/,
       `${rel} is listed as a translated island but doesn't translate anything`,
+    );
+  }
+});
+
+test("a control that only hands the provider a choice draws none of the reader's words", () => {
+  for (const rel of LANGUAGE_CHOICES) {
+    const source = code(rel);
+    assert.match(source, /\buseI18n\b/, `${rel} is listed as reaching the provider and does not`);
+    assert.match(source, /\bsetLocale\(/, `${rel} is listed as choosing a language and chooses none`);
+    assert.doesNotMatch(
+      source,
+      /\bt\s*\(|\bt\b\s*[,}]|\btranslate\b|\bgetDictionary\b/,
+      `${rel} is exempt from the page-language walk, so it may not draw translated words`,
     );
   }
 });

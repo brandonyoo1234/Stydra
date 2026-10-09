@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { LOCALES, LOCALE_NAMES, bcp47, localeHomePath, type Locale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, bcp47, localeHomePath, type Locale } from "@/lib/i18n/config";
+import { LocaleChoiceLink } from "@/components/LocaleChoiceLink";
+
+/** The row's tap target, on the one class string both kinds of link carry. */
+const LINK_CLASS = "inline-flex min-h-11 min-w-11 items-center hover:underline";
 
 /**
  * A plain row of links to the translated landing pages, for a crawler and for
@@ -20,6 +24,14 @@ import { LOCALES, LOCALE_NAMES, bcp47, localeHomePath, type Locale } from "@/lib
  * script, and that costs no font on an English page: the web fonts for
  * Sinhala and Devanagari are named only under those readers' data-lang
  * (globals.css), and CJK comes from the device.
+ *
+ * **English is the one link whose URL does not carry its language.** `/ko` is
+ * Korean for everybody; `/` is whatever the reader has stored or the browser
+ * says, so on a translated landing "English" led a Korean reader to `/` in
+ * Korean. That entry is a LocaleChoiceLink: the same anchor in the served
+ * HTML, with a press that chooses English the way the selector does. It is
+ * the only client child here and `/` never renders it, since `/` leaves its
+ * own language out.
  *
  * `prefetch={false}` on every one. A `<Link>` left at its default fetches its
  * route the moment it scrolls into view, and these nine are whole landing
@@ -55,16 +67,29 @@ export function LocaleLinks({
       <ul className="mt-3 flex flex-wrap gap-x-5 text-sm">
         {LOCALES.filter((l) => l !== current).map((l) => (
           <li key={l}>
-            <Link
-              href={localeHomePath(l)}
-              hrefLang={bcp47(l)}
-              lang={bcp47(l)}
-              prefetch={false}
-              style={color ? { color } : undefined}
-              className="inline-flex min-h-11 min-w-11 items-center hover:underline"
-            >
-              {LOCALE_NAMES[l]}
-            </Link>
+            {l === DEFAULT_LOCALE ? (
+              <LocaleChoiceLink
+                locale={l}
+                href={localeHomePath(l)}
+                hrefLang={bcp47(l)}
+                lang={bcp47(l)}
+                style={color ? { color } : undefined}
+                className={LINK_CLASS}
+              >
+                {LOCALE_NAMES[l]}
+              </LocaleChoiceLink>
+            ) : (
+              <Link
+                href={localeHomePath(l)}
+                hrefLang={bcp47(l)}
+                lang={bcp47(l)}
+                prefetch={false}
+                style={color ? { color } : undefined}
+                className={LINK_CLASS}
+              >
+                {LOCALE_NAMES[l]}
+              </Link>
+            )}
           </li>
         ))}
       </ul>
