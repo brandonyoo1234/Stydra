@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, useMemo, useRef, type MouseEvent, typ
 import type { Ease } from "@/lib/spaced-repetition";
 import { saveCardRating } from "@/lib/card-progress";
 import { useOutboxFlush } from "@/lib/use-outbox-flush";
+import { useKeptRatings } from "@/lib/use-kept-ratings";
 import { trackFirstStudy } from "@/lib/first-study";
 import { gradeQueuedCard, moreToOffer, type QueuedCard } from "@/lib/review-queue";
 import { logStudySession } from "@/lib/streak";
@@ -244,17 +245,23 @@ export function ReviewSession({
   /**
    * The ratings and the study day this browser couldn't send, sent again on
    * mount, on `online` and on the way out (lib/rating-outbox.ts). A flush that
-   * puts today on record answers `dayMissed` with the fact that outranks it;
-   * `left.ratings` is what the notice below reads to tell "still unsaved"
-   * from "saved now".
+   * puts today on record answers `dayMissed` with the fact that outranks it.
    */
-  const { left: outboxLeft, flush: flushOutbox } = useOutboxFlush(
+  const { flush: flushOutbox } = useOutboxFlush(
     supabase,
     userId,
     useCallback((result: { daysRecorded: string[] }) => {
       if (result.daysRecorded.includes(localDateKey())) raise("dayRecorded");
     }, [raise]),
   );
+  /**
+   * What the notice below reads to tell "still unsaved" from "saved now": the
+   * ratings that failed and are kept. Not everything in the box. A rating is
+   * in the box from before its request leaves, so the box's own count goes to
+   * one and back on every healthy card, and read here it turned "saved now"
+   * back into "didn't save" for as long as the next card's write was out.
+   */
+  const keptRatings = useKeptRatings(userId);
   // Not `!raised.dayMissed`. That reads "we have not heard back yet" as "the
   // day is safe", and those are the two things the summary's streak line is
   // choosing between — so a one-card session, which reaches this panel in the
@@ -642,11 +649,12 @@ export function ReviewSession({
    * the same colour as the panel it sits in is one more way of not saying it.
    */
   //
-  // Until the outbox has sent every rating it holds, that is. A failure it
-  // holds is still a failure, and the notice stays; once nothing is left and
-  // nothing was refused, every rating this screen warned about is in the
-  // database, and the sentence becomes the one that is true now.
-  const sentSince = !raised.writeRefused && outboxLeft.ratings === 0;
+  // Until the outbox has sent every rating it was left holding, that is. A
+  // failure it holds is still a failure, and the notice stays; once none is
+  // left and nothing was refused, every rating this screen warned about is in
+  // the database, and the sentence becomes the one that is true now. A rating
+  // whose write is out is neither: it has its own answer coming.
+  const sentSince = !raised.writeRefused && keptRatings === 0;
   const notice = raised.writeFailed && (sentSince ? (
     <p role="status" className="mb-4 rounded-lg px-4 py-3 text-sm" style={{
       background: `color-mix(in srgb, ${S.primary} 12%, var(--bg))`,
@@ -943,13 +951,15 @@ export function ReviewSession({
               the date above is a day this student can only keep in a browser
               that keeps them signed in, and this panel ended on "Back to
               dashboard" — the same app's browser, the same lost session
-              tomorrow. Compact and under the date, as on the pack's summary
+              tomorrow. It carries the day only when the link above would be
+              offered for it (`offersCalendar`): after 21:00 a review named for
+              today would reach the other browser as tomorrow's event. Compact and under the date, as on the pack's summary
               (components/SessionNextSteps.tsx); unconditional, because the
               strip returns null anywhere else, and the wrapper with it has no
               margin, so outside an app's browser nothing on this panel moves.
               It only lends the strip a left edge in a centred panel. */}
           <div className="mx-auto max-w-sm text-left">
-            <BrowserHint variant="return" compact embedded next="/dashboard" reviewDay={upcoming?.day ?? null} />
+            <BrowserHint variant="return" compact embedded next="/dashboard" reviewDay={upcoming && offersCalendar(upcoming.day) ? upcoming.day : null} />
           </div>
           <PushAsk userId={userId} className="mt-6 justify-center" />
           {/* iOS delivers push only to a Home Screen app, so on an iPhone in

@@ -232,11 +232,11 @@ test("the review sends the outbox on its way out, inside the capped wait", () =>
 
 test("both screens tell a kept rating from a refused one, and only a kept one becomes 'saved now'", () => {
   assert.match(REVIEW, /if \(error\) \(queued \? failed : refused\)\(\);/);
-  assert.match(REVIEW, /const sentSince = !raised\.writeRefused && outboxLeft\.ratings === 0;/);
+  assert.match(REVIEW, /const sentSince = !raised\.writeRefused && keptRatings === 0;/);
   assert.match(REVIEW, /t\("ratingOutbox\.savedNow"\)/);
   assert.match(PACK, /const \{ error, created, queued \} = await saveCardRating\(/);
   assert.match(PACK, /if \(queued\) ratingQueued\.current = true;\s*else ratingRefused\.current = true;/);
-  assert.match(PACK, /if \(result\.ratingsLeft > 0 \|\| !ratingQueued\.current \|\| ratingRefused\.current\) return;/);
+  assert.match(PACK, /if \(!userId \|\| kept\(userId\)\.ratings > 0 \|\| !ratingQueued\.current \|\| ratingRefused\.current\) return;/);
   assert.match(PACK, /t\("ratingOutbox\.savedNow"\)/);
 });
 
@@ -268,9 +268,12 @@ test("a rating still out owns its card: a flush meanwhile doesn't replay the old
   await tick();
   const replay = fakeWriteClient([FOUND]);
   await flushOutbox(replay.client, r.userId);
-  assert.equal(replay.calls.length, 0, "the flush wrote the old Hard while the Easy was in flight");
+  // The Easy is in the box from before its request left (tests/write-ahead.test.ts),
+  // so the flush may send it a second time. What it must never send is the Hard.
+  assert.deepEqual(replay.calls.map((c) => c.payload.ease), ["easy"], "the flush wrote the old Hard while the Easy was in flight");
   live.waiting[0].answer(FOUND);
   await easy;
+  assert.deepEqual(pending(r.userId), { ratings: 0, days: 0 });
 });
 
 test("an older rating that gives up after a newer one landed is not kept", async () => {

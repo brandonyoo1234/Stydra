@@ -14,15 +14,34 @@ import { scopedKey } from "@/lib/user-scope";
  * day was never written, and the streak — the habit the reminders lean on —
  * breaks the next morning over a review the student did.
  *
- * So those two write here when they give up, per account, in localStorage so
- * it outlives the tab: `saveCardRating` on a failure that is the connection
- * rather than an answer (`worthKeeping`, which counts a request that ran out
- * its deadline), `logStudySession` on a day it couldn't put on record. `flushOutbox` (lib/outbox-flush.ts) sends it all
- * again when the browser says it is back online, when a study screen or the
- * dashboard mounts, and when the review is left by its own way out. A refusal
- * — RLS 42501, an expired token PGRST301, a constraint 23xxx — is a verdict,
- * and asking again later gets the same one, so it is not kept: the warning
- * that says so stays on screen, as it always has.
+ * So those two write here, per account, in localStorage so it outlives the
+ * tab, and `flushOutbox` (lib/outbox-flush.ts) sends it all again when the
+ * browser says it is back online, when a study screen or the dashboard mounts,
+ * and when the review is left by its own way out. A refusal — RLS 42501, an
+ * expired token PGRST301, a constraint 23xxx — is a verdict, and asking again
+ * later gets the same one, so it is not kept: the warning that says so stays
+ * on screen, as it always has.
+ *
+ * WRITTEN BEFORE THE REQUEST LEAVES
+ *
+ * They used to write here when they gave up: a rating after its three tries
+ * or its 30 s deadline, a day after its check had answered. Until then the
+ * rating was a promise held by the page, and the page goes away: the review's
+ * way out waits 1.5 s and then navigates, a reload waits for nothing. The last
+ * cards of a review finished in a lift were lost every time, with their day.
+ *
+ * So the entry goes in first and comes out when the database has answered:
+ * landed, or refused. A failure that is the connection (`worthKeeping`, which
+ * counts a request that ran out its deadline) leaves it where it is. An entry
+ * whose write is out can therefore be sent a second time, by a flush after a
+ * reload or in another tab, and that is the replay described below: the same
+ * row written twice.
+ *
+ * "Waiting" now has two meanings, and a screen that says "didn't save" wants
+ * only one of them. `pending` is everything in the box. `kept` leaves out the
+ * ratings a write of this tab is still out for (`holdAsOut`), which is what a
+ * notice reads: a healthy rating is in the box for one round trip and must not
+ * be called unsaved for it.
  *
  * This module is only the box, with nothing to send with, so the two writers
  * can put things in it without importing the flush that imports them.
@@ -30,10 +49,10 @@ import { scopedKey } from "@/lib/user-scope";
  * NEWEST WINS, PER CARD
  *
  * One entry per card, and a newer rating replaces an older one (by the time it
- * was given, not the order it was queued in). A rating given online drops any
- * queued one for its card the moment it starts (`saveCardRating`), so a flush
- * can't write an offline Hard over the Easy the student gave the same card a
- * minute later. `card_progress` has no column saying when a row was last
+ * was given, not the order it was queued in). A rating's own entry takes the
+ * place of any queued one for its card the moment it starts (`saveCardRating`),
+ * so a flush can't write an offline Hard over the Easy the student gave the
+ * same card a minute later. `card_progress` has no column saying when a row was last
  * written, so there is no server-side "newer than this" to check an entry
  * against; within one browser the rule above is exact, and across two devices
  * the last write to land wins, which is what the table has always done.
@@ -143,6 +162,40 @@ export function onOutboxChange(listener: Listener): () => void {
 export function pending(userId: string): { ratings: number; days: number } {
   const box = readOutbox(userId);
   return { ratings: Object.keys(box.ratings).length, days: box.days.length };
+}
+
+/**
+ * The ratings a write of this tab is out for right now: account, card and the
+ * time the rating was given. Memory only. After a reload nothing is out, and
+ * every entry storage still holds is one nobody answered.
+ */
+const out = new Set<string>();
+const outKey = (userId: string, packId: number, cardIndex: number, ratedAt: number) =>
+  `${userId}/${cardKey(packId, cardIndex)}/${ratedAt}`;
+
+/**
+ * Say that this rating's write is out, before queuing it. Returns what to call
+ * once the write has been answered or given up on, whichever way it went; a
+ * rating still in the box then is a kept one, and listeners hear that it is.
+ */
+export function holdAsOut(userId: string, packId: number, cardIndex: number, ratedAt: number): () => void {
+  const key = outKey(userId, packId, cardIndex, ratedAt);
+  out.add(key);
+  return () => {
+    if (out.delete(key)) for (const l of listeners) l(userId);
+  };
+}
+
+/**
+ * How much is waiting that no write of this tab is still out for: the ratings
+ * that failed and were kept, and the days. What a screen reads before saying
+ * that something has not saved.
+ */
+export function kept(userId: string): { ratings: number; days: number } {
+  const box = readOutbox(userId);
+  const ratings = Object.values(box.ratings).filter((entry) =>
+    !entry || !out.has(outKey(userId, entry.packId, entry.cardIndex, entry.ratedAt))).length;
+  return { ratings, days: box.days.length };
 }
 
 /** Keep a rating to send later. An older entry for the card gives way; a newer one stays. */

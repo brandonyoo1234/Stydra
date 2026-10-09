@@ -15,6 +15,7 @@ import { logStudySession } from "@/lib/streak";
 import { markFirstSessionDone } from "@/lib/install-boot";
 import { saveCardRating } from "@/lib/card-progress";
 import { useOutboxFlush } from "@/lib/use-outbox-flush";
+import { kept } from "@/lib/rating-outbox";
 import { trackFirstStudy } from "@/lib/first-study";
 import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
@@ -1849,17 +1850,22 @@ function PackScreen({ id }: { id: string }) {
    * landed, then says so — unless this screen also refused a write the outbox
    * was never given (no session, a failed history read, an RLS answer), which
    * nothing will send and the banner keeps saying.
+   *
+   * "All landed" is read from what failed and is kept (`kept`), not from what
+   * the flush left in the box: a card rated while the flush was out is in the
+   * box too, from before its own request leaves, and no later flush would come
+   * to say it had gone. That rating answers for itself below.
    */
   const ratingQueued = useRef(false);
   const ratingRefused = useRef(false);
   const [ratingsSavedNow, setRatingsSavedNow] = useState(false);
-  useOutboxFlush(supabase, userId, useCallback((result: { ratingsLeft: number }) => {
-    if (result.ratingsLeft > 0 || !ratingQueued.current || ratingRefused.current) return;
+  useOutboxFlush(supabase, userId, useCallback(() => {
+    if (!userId || kept(userId).ratings > 0 || !ratingQueued.current || ratingRefused.current) return;
     ratingQueued.current = false;
     const notSaved = t("pack.progressNotSaved");
     setWriteError((shown) => (shown === notSaved ? null : shown));
     setRatingsSavedNow(true);
-  }, [t]));
+  }, [t, userId]));
   // The address, read out of the same session object the id comes from, so the
   // Lemon Squeezy form the offer below opens arrives with it already filled in.
   // A lookup on the click would be a round-trip standing in front of a

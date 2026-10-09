@@ -97,7 +97,9 @@ test("the counter never wraps mid-number", () => {
 test("the way back is told the next review day", () => {
   const body = completion();
   const hint = tag(body, body.indexOf("<BrowserHint"));
-  assert.match(hint, /reviewDay=\{upcoming\?\.day \?\? null\}/, `the handoff lands without the day: ${hint}`);
+  // Only on the evenings the on-screen link is offered for it (`offersCalendar`,
+  // tests/write-ahead.test.ts): after 21:00 today's review is tomorrow's event.
+  assert.match(hint, /reviewDay=\{upcoming && offersCalendar\(upcoming\.day\) \? upcoming\.day : null\}/, `the handoff lands without the day: ${hint}`);
   assert.match(hint, /next="\/dashboard"/, hint);
 });
 

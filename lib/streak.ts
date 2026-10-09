@@ -85,32 +85,30 @@ export function logStudySession(
   const already = onRecord.get(userId);
   if (already) return already;
 
-  const attempt = recordStudyDay(supabase, userId, today)
+  // In the box before the check leaves, not after it answers. The last card
+  // of a session has no next card to try again, and the page that holds this
+  // promise is about to be left: a day that existed only here was lost with
+  // it. It comes out once the database has answered, either way; a failure
+  // that is the connection leaves it to be sent again (lib/rating-outbox.ts).
+  // A replay of a day whose first write did land finds the day and stops.
+  queueStudyDay(userId, today);
+  const attempt = recordStudyDayAt(supabase, userId, today)
     .catch((err) => {
       // The promise above is that this doesn't reject. supabase-js turns a
       // dropped connection into `{ error }` rather than a throw, which is what
       // made that true before — but a promise nobody is holding is not the place
       // to depend on it.
       console.error("[streak] couldn't log today's session:", err);
-      return false;
+      return { recorded: false, retry: true };
     })
-    .then((recorded) => {
+    .then(({ recorded, retry }) => {
+      // The next card retries a day that failed, whatever kept it from landing.
       if (!recorded) onRecord.delete(userId);
-      // The next card retries a day that failed, but the last card of a
-      // session has no next card — so a day that didn't land is kept, under
-      // its own date, and sent again when the browser is back online
-      // (lib/rating-outbox.ts). One that did land needs nothing kept.
-      if (recorded) dropStudyDay(userId, today);
-      else queueStudyDay(userId, today);
+      if (recorded || !retry) dropStudyDay(userId, today);
       return recorded;
     });
   onRecord.set(userId, attempt);
   return attempt;
-}
-
-/** Whether the day ends up on record: found already there, or written now. */
-async function recordStudyDay(supabase: SupabaseClient, userId: string, today: string): Promise<boolean> {
-  return (await recordStudyDayAt(supabase, userId, today)).recorded;
 }
 
 /**

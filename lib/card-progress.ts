@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadFailure } from "@/lib/supabase-errors";
 import { updateOrInsert } from "@/lib/upsert";
 import type { Ease } from "@/lib/spaced-repetition";
-import { dropRating, queueRating } from "@/lib/rating-outbox";
+import { cardKey, dropRating, holdAsOut, queueRating, readOutbox } from "@/lib/rating-outbox";
 
 /** Where a rating goes and what it says. */
 export type CardRating = {
@@ -148,18 +148,30 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
  *   same card has started, and answers with no error: the newer call owns the
  *   card and reports for it.
  *
- * KEPT WHEN THE TRIES RUN OUT
+ * KEPT FROM BEFORE THE FIRST TRY
  *
- * Three tries inside 3.3 seconds cover a blip, not a tunnel. A failure that is
- * still the connection after the last one goes to lib/rating-outbox.ts, which
- * outlives the tab and is sent again once the browser is back online
- * (lib/outbox-flush.ts); `queued: true` says so. The error is still handed
- * back, because nothing has landed yet and the screen keeps saying so until it
- * has. So does a write that ran out its 30 s deadline, which is not tried a
- * second time but is the connection all the same (`worthKeeping`). A refusal
- * comes back `queued: false` and is not kept. And a rating starting drops
- * whatever an earlier one left queued for its card, so the replay can never
- * write the older rating over this one.
+ * Three tries inside 3.3 seconds cover a blip, not a tunnel, and a screen is
+ * left in less time than they take: the review's way out waits 1.5 s. So the
+ * rating goes to lib/rating-outbox.ts, which outlives the tab, before anything
+ * is sent, and comes out when the database has answered: landed, or refused.
+ * A failure that is still the connection after the last try leaves it there,
+ * to be sent again once the browser is back online (lib/outbox-flush.ts);
+ * `queued: true` says so. The error is still handed back, because nothing has
+ * landed yet and the screen keeps saying so until it has. So does a write that
+ * ran out its 30 s deadline, which is not tried a second time but is the
+ * connection all the same (`worthKeeping`). A refusal comes back
+ * `queued: false` and is not kept.
+ *
+ * The entry takes the place of whatever an earlier rating left queued for the
+ * card, so the replay can never write the older rating over this one; and an
+ * older rating that is answered later takes out only an entry no newer than
+ * itself, so it cannot remove this one's either.
+ *
+ * A flush can send the entry while this call is between tries (the review's
+ * way out, the `online` event). This call then stands down for it, as it would
+ * for a newer rating. Standing down is not landing: if the entry is still this
+ * rating's, the replay has not landed it either, and the answer is the kept
+ * one (`queued: true`) rather than a save nobody made.
  */
 export async function saveCardRating(
   client: SupabaseClient,
@@ -167,22 +179,36 @@ export async function saveCardRating(
   options: { sleep?: (ms: number) => Promise<void> } = {}
 ): Promise<{ error: ReadFailure | null; created: boolean; queued?: boolean }> {
   const card = `${rating.userId}/${rating.packId}/${rating.cardIndex}`;
-  const ratedAt = Math.max(Date.now(), (started.get(card) ?? 0) + 1);
+  const key = cardKey(rating.packId, rating.cardIndex);
+  // Later than anything this tab has started for the card, and than anything
+  // the box holds for it (an entry from before a reload, or from before the
+  // clock was set back): this is the rating the student gave last.
+  const heldAt = readOutbox(rating.userId).ratings[key]?.ratedAt;
+  const ratedAt = Math.max(Date.now(), (started.get(card) ?? 0) + 1, (Number.isFinite(heldAt) ? heldAt : 0) + 1);
   started.set(card, ratedAt);
-  dropRating(rating.userId, rating.packId, rating.cardIndex);
-  const result = await sendCardRating(client, rating, options);
-  if (!result.error) {
-    // An older rating of this card that gave up while this one was out may
-    // have queued itself after the drop above. This one landed, so that one
-    // must never be replayed over it.
-    dropRating(rating.userId, rating.packId, rating.cardIndex, ratedAt);
-    return result;
+  const answered = holdAsOut(rating.userId, rating.packId, rating.cardIndex, ratedAt);
+  try {
+    queueRating(rating, ratedAt);
+    const { stoodDown, ...result } = await send(client, rating, options);
+    if (stoodDown) {
+      // A newer rating has put its own entry in the box (or landed and taken
+      // it out), and reports for the card. A flush's replay has not: the
+      // entry is still this one, and still unsent as far as anyone knows.
+      if (readOutbox(rating.userId).ratings[key]?.ratedAt !== ratedAt) return result;
+      return { error: { message: "The rating is kept: a replay took it over and has not landed it", code: "" }, created: false, queued: true };
+    }
+    if (!result.error) {
+      // Only an entry no newer than this rating: one given since owns the card.
+      dropRating(rating.userId, rating.packId, rating.cardIndex, ratedAt);
+      return result;
+    }
+    const queued = worthKeeping(result.error);
+    if (!queued) dropRating(rating.userId, rating.packId, rating.cardIndex, ratedAt);
+    return { ...result, queued };
+  } finally {
+    // Whatever is still in the box now is a rating that was not saved.
+    answered();
   }
-  // Kept only while nothing newer has started for the card: a newer rating
-  // owns it, and keeps itself if it fails too.
-  const queued = worthKeeping(result.error);
-  if (queued && started.get(card) === ratedAt) queueRating(rating, ratedAt);
-  return { ...result, queued };
 }
 
 /** When the newest rating per card started, as the outbox orders them. */
@@ -195,9 +221,19 @@ const started = new Map<string, number>();
  */
 export async function sendCardRating(
   client: SupabaseClient,
+  rating: CardRating,
+  options: { sleep?: (ms: number) => Promise<void> } = {}
+): Promise<{ error: ReadFailure | null; created: boolean }> {
+  const { error, created } = await send(client, rating, options);
+  return { error, created };
+}
+
+/** `sendCardRating`, saying when it answered by standing down for a later send. */
+async function send(
+  client: SupabaseClient,
   { userId, packId, cardIndex, ease, reviewCount, nextReview }: CardRating,
   { sleep = wait }: { sleep?: (ms: number) => Promise<void> } = {}
-): Promise<{ error: ReadFailure | null; created: boolean }> {
+): Promise<{ error: ReadFailure | null; created: boolean; stoodDown?: true }> {
   const card = `${userId}/${packId}/${cardIndex}`;
   const turn = ++turns;
   newest.set(card, turn);
@@ -231,7 +267,7 @@ export async function sendCardRating(
       if (tries >= RETRY_DELAYS_MS.length || !worthRetrying(error)) return { error, created: false };
       unanswered = insertSent;
       await sleep(RETRY_DELAYS_MS[tries]);
-      if (newest.get(card) !== turn) return { error: null, created: false };
+      if (newest.get(card) !== turn) return { error: null, created: false, stoodDown: true };
     }
   } finally {
     if (newest.get(card) === turn) newest.delete(card);
