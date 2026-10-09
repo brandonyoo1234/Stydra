@@ -9,7 +9,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isShortcutBlocked } from "../lib/keyboard";
+import { isShortcutBlocked, quizAdvanceKey, quizOptionKey, QUIZ_KEY_OPTIONS } from "../lib/keyboard";
 
 /** A keyboard event aimed at an element. The real types are DOM interfaces. */
 function press(
@@ -70,4 +70,65 @@ test("a browser or OS shortcut is never also an app shortcut", () => {
 test("keys pressed while composing belong to the IME", () => {
   // Normal typing in the Japanese, Chinese and Hindi locales.
   assert.equal(isShortcutBlocked(press(" ", el("BODY"), { isComposing: true })), true);
+});
+
+// ── The quiz's keys ────────────────────────────────────────────────────────
+// A quiz draws A to D on its options and, until these, could only be answered
+// with a pointer or a Tab to each one.
+
+test("1 to 4 pick the first four options of a quiz, by the key's place", () => {
+  for (let n = 1; n <= 4; n++) {
+    assert.equal(quizOptionKey({ key: String(n), code: `Digit${n}` }, 4), n - 1);
+    assert.equal(quizOptionKey({ key: String(n), code: `Numpad${n}` }, 4), n - 1);
+    // No `code` at all (an on-screen keyboard): the character is enough.
+    assert.equal(quizOptionKey({ key: String(n) }, 4), n - 1);
+  }
+  // AZERTY: the top row types "&", "é", the quote marks; the place is still 1 to 4.
+  assert.equal(quizOptionKey({ key: "&", code: "Digit1" }, 4), 0);
+  assert.equal(quizOptionKey({ key: "é", code: "Digit2" }, 4), 1);
+  assert.equal(quizOptionKey({ key: "'", code: "Digit4" }, 4), 3);
+});
+
+test("A to D pick the option with that letter on it, by the letter typed", () => {
+  for (const [i, letter] of ["a", "b", "c", "d"].entries()) {
+    assert.equal(quizOptionKey({ key: letter, code: `Key${letter.toUpperCase()}` }, 4), i);
+    assert.equal(quizOptionKey({ key: letter.toUpperCase(), code: `Key${letter.toUpperCase()}` }, 4), i, "Caps Lock");
+    assert.equal(quizOptionKey({ key: letter }, 4), i);
+  }
+  // AZERTY: "a" is typed from the key QWERTY calls Q, and "q" from the one it calls A.
+  assert.equal(quizOptionKey({ key: "a", code: "KeyQ" }, 4), 0);
+  assert.equal(quizOptionKey({ key: "q", code: "KeyA" }, 4), null);
+  // A layout with no Latin letters: the key in A's place is A.
+  assert.equal(quizOptionKey({ key: "ㅁ", code: "KeyA" }, 4), 0);
+  assert.equal(quizOptionKey({ key: "ㅊ", code: "KeyC" }, 4), 2);
+  assert.equal(quizOptionKey({ key: "ㄷ", code: "KeyE" }, 4), null);
+});
+
+test("a key past the options picks nothing", () => {
+  for (const [key, code] of [["5", "Digit5"], ["0", "Digit0"], ["9", "Numpad9"], ["e", "KeyE"], ["z", "KeyZ"], ["Enter", "Enter"], [" ", "Space"], ["ArrowRight", "ArrowRight"], ["Tab", "Tab"], ["F1", "F1"], ["", ""]]) {
+    assert.equal(quizOptionKey({ key, code }, 4), null, `${key} (${code})`);
+  }
+  // A question with fewer options has fewer keys.
+  assert.equal(quizOptionKey({ key: "4", code: "Digit4" }, 3), null);
+  assert.equal(quizOptionKey({ key: "d", code: "KeyD" }, 3), null);
+  assert.equal(quizOptionKey({ key: "3", code: "Digit3" }, 3), 2);
+  assert.equal(quizOptionKey({ key: "1", code: "Digit1" }, 0), null);
+  // And one with more has no fifth: the options are lettered A to D.
+  assert.equal(QUIZ_KEY_OPTIONS, 4);
+  assert.equal(quizOptionKey({ key: "5", code: "Digit5" }, 6), null);
+  assert.equal(quizOptionKey({ key: "e", code: "KeyE" }, 6), null);
+});
+
+test("Cmd+1 is a browser tab and Ctrl+C a copy, and neither is an answer", () => {
+  for (const mod of ["metaKey", "ctrlKey", "altKey"] as const) {
+    assert.equal(quizOptionKey({ key: "1", code: "Digit1", [mod]: true }, 4), null, mod);
+    assert.equal(quizOptionKey({ key: "c", code: "KeyC", [mod]: true }, 4), null, mod);
+  }
+  // Shift is not one of them: it is how a capital is typed.
+  assert.equal(quizOptionKey({ key: "B", code: "KeyB" }, 4), 1);
+});
+
+test("Enter, Space and the right arrow move a quiz on, and nothing else does", () => {
+  for (const key of ["Enter", " ", "ArrowRight"]) assert.equal(quizAdvanceKey(key), true, key);
+  for (const key of ["ArrowLeft", "ArrowDown", "Tab", "Escape", "1", "a", "n", "Backspace", ""]) assert.equal(quizAdvanceKey(key), false, key);
 });

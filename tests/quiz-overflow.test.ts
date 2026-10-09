@@ -32,7 +32,7 @@ function classes(source: string, tag: RegExp, why: string): string[] {
 test("an option's words break inside the button and its row may shrink to it", () => {
   const row = classes(page, /<div className="([^"]*)">\s*<div className="mono h-6 w-6 /, "the option row");
   assert.ok(row.includes("flex") && row.includes("min-w-0"), "a flex row sized to its longest word pushes the button past the screen");
-  const text = classes(page, /<span className="([^"]*)">\{option\}<\/span>/, "the option text");
+  const text = classes(page, /<span className="([^"]*)"><ModelProse text=\{option\} \/><\/span>/, "the option text");
   assert.ok(text.includes("min-w-0"), "a flex child will not shrink below its longest word without min-w-0");
   assert.ok(text.includes("wrap-anywhere"), "one long word, or Korean with no spaces, does not break");
   // The letter chip and the verdict glyph give up no room to a long option.
@@ -42,7 +42,7 @@ test("an option's words break inside the button and its row may shrink to it", (
 });
 
 test("the question breaks a word wider than its panel", () => {
-  const h2 = classes(page, /<h2 className="([^"]*)"[^>]*>\s*\{questions\[current\]\.question\}/, "the question");
+  const h2 = classes(page, /<h2 [^>]*?className="([^"]*)"[^>]*>\s*<ModelProse text=\{questions\[current\]\.question\} \/>/, "the question");
   assert.ok(h2.includes("wrap-anywhere"));
 });
 
@@ -58,9 +58,9 @@ test("the results list breaks long questions and answers too", () => {
   assert.match(list, /className="mt-0\.5 shrink-0"/, "the glyph is squeezed by a long question");
   assert.match(list, /<div className="min-w-0 flex-1">/);
   for (const [tag, why] of [
-    [/<p className="([^"]*)"[^>]*>\{q\.question\}<\/p>/, "the question"],
+    [/<p className="([^"]*)"[^>]*><ModelProse text=\{q\.question\} \/><\/p>/, "the question"],
     [/<p className="([^"]*)"[^>]*>\s*\{t\("quiz\.yourAnswer"/, "your answer"],
-    [/<p className="([^"]*)"[^>]*>\s*\{t\("quiz\.correctLabel", \{ answer: q\.options\[q\.correct\] \}\)\}/, "the correct answer"],
+    [/<p className="([^"]*)"[^>]*>\s*\{t\("quiz\.correctLabel", \{ answer: plainAnswer\(q\.options\[q\.correct\]\) \}\)\}/, "the correct answer"],
   ] as const) {
     assert.ok(classes(list, tag, why).includes("wrap-anywhere"), `${why} in the results list does not break`);
   }

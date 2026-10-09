@@ -36,6 +36,13 @@
  *      used to leave Next disabled for the length of the explanation request;
  *      it is never disabled now, and the rescue fires at the press, with the
  *      explanation still on its way.
+ *   3. "The browser drops it on `<body>`" is true a frame late. Chrome goes on
+ *      naming the option just switched off as `document.activeElement` while
+ *      the effects of that render run, which is exactly when the rescue looks,
+ *      and lets go of it afterwards. A rescue that asks only "is focus on the
+ *      body?" sees somebody standing there and never fires: measured in Chrome,
+ *      Next did not receive focus once. The screen modelled below lets go late,
+ *      the way Chrome does, and at once, the way this file used to assume.
  *
  * Everything below is lifted out of the page and out of the hook and run:
  * the option button's `disabled`, the answer handler's own guard, the rescue
@@ -329,10 +336,32 @@ const HOOK_SRC = (() => {
   assert.doesNotMatch(js, /\barrived\s*:/, `the parameter kept its type: ${js}`);
   assert.doesNotMatch(js, /<[A-Za-z]/, `a type argument survived: ${js}`);
   assert.doesNotMatch(js, /:\s*(?:boolean|number|string|HTMLElement|T)\b/, `an annotation survived: ${js}`);
-  return js;
+  // The question the hook asks of the focus, lifted with it: the rule is the
+  // shipped one or it is nothing.
+  const asks = /\b(\w+)\(\)\) return;\s*ref\.current\?\.focus\(\);/.exec(js);
+  assert.ok(asks, `the rescue no longer asks who holds the focus before it moves it: ${js}`);
+  const helperAt = HOOKS.indexOf(`export function ${asks[1]}(`);
+  assert.notEqual(helperAt, -1, `${asks[1]} is not in lib/focus-on-arrival.ts`);
+  const helper = HOOKS.slice(helperAt, blockEnd(HOOKS, HOOKS.indexOf("{", helperAt))).replace("export ", "");
+  assert.doesNotMatch(helper, /\)\s*:\s*\w+\s*\{|:\s*(?:boolean|number|string|HTMLElement|Element)\b/, `an annotation survived: ${helper}`);
+  return `${helper}\n${js}`;
 })();
 
-type El = { disabled: boolean; focused: number };
+type El = { disabled: boolean; focused: number; isConnected: boolean; matches: (selector: string) => boolean };
+
+/** An element as far as the focus rule can tell one from another. */
+function el(): El {
+  const it: El = {
+    disabled: false,
+    focused: 0,
+    isConnected: true,
+    matches(selector) {
+      assert.equal(selector, ":disabled", `the model does not know the selector ${selector}`);
+      return it.disabled;
+    },
+  };
+  return it;
+}
 
 /** A React small enough to see through: ordered refs, effects with deps. */
 function react() {
@@ -366,9 +395,11 @@ function react() {
 
 /** A screen: one body, one Next button, and whatever currently holds focus. */
 function screen() {
-  const body = { disabled: false, focused: 0 } as El;
-  const next: El = { disabled: false, focused: 0 };
-  const elsewhere: El = { disabled: false, focused: 0 };
+  const body = el();
+  const next = el();
+  const elsewhere = el();
+  // The option the student pressed: the one that is switched off under them.
+  const option = el();
   const doc = { body, activeElement: body as El };
   const focusable = (el: El) => ({
     ...el,
@@ -379,7 +410,7 @@ function screen() {
       doc.activeElement = el;
     },
   });
-  return { doc, next, elsewhere, focusable };
+  return { doc, next, elsewhere, option, focusable };
 }
 
 function mountRescue() {
@@ -402,17 +433,27 @@ test("the rescue fires on the change, and only from an empty focus", () => {
   let expected = 0;
   let transitions = 0;
   let blocked = 0;
+  const from = { body: 0, "a disabled element": 0, "a removed element": 0 };
+  m.option.disabled = true;
+  const removed = el();
+  removed.isConnected = false;
   for (let step = 0; step < 400; step++) {
     const arrived = r() < 0.5;
     const held = r() < 0.4;
     // Somebody else has taken focus in the meantime — a Tab, the tutor, a
-    // click. Or nothing has, and focus is sitting on <body> where a disabled
-    // control left it.
-    m.doc.activeElement = held ? m.elsewhere : m.doc.body;
+    // click. Or nobody has, and there are three ways a browser says so: focus
+    // on <body>, focus still named on the control that was just switched off
+    // (Chrome, for as long as this effect runs), and focus still named on an
+    // element that has left the page.
+    const empty = (["body", "a disabled element", "a removed element"] as const)[Math.floor(r() * 3)];
+    m.doc.activeElement = held ? m.elsewhere : empty === "body" ? m.doc.body : empty === "a disabled element" ? m.option : removed;
     if (was !== null && arrived && !was) {
       transitions++;
       if (held) blocked++;
-      else expected++;
+      else {
+        expected++;
+        from[empty]++;
+      }
     }
     was = arrived;
     m.react.render(() => {
@@ -424,6 +465,7 @@ test("the rescue fires on the change, and only from an empty focus", () => {
   assert.ok(transitions >= 40, `only ${transitions} transitions, so "on the change" proved little`);
   assert.ok(blocked >= 15, `only ${blocked} of them found focus already taken`);
   assert.ok(expected >= 15, `only ${expected} of them were real rescues`);
+  for (const [where, n] of Object.entries(from)) assert.ok(n >= 5, `only ${n} rescues started from ${where}`);
 });
 
 test("one press, one rescue — and none at all for a run picked back up", () => {
@@ -432,18 +474,25 @@ test("one press, one rescue — and none at all for a run picked back up", () =>
   // `optionDisabled` are all expressions compiled off the page, and the hook
   // underneath them is the shipped one. Next itself is never disabled (the
   // test above reads that off its tag).
-  function run(script: State[], meddle?: (step: number, m: ReturnType<typeof mountRescue>) => void) {
+  type Meddle = (step: number, m: ReturnType<typeof mountRescue>) => void;
+  function runAs(letsGo: "late" | "at once", script: State[], meddle?: Meddle) {
     const m = mountRescue();
     const target = m.focusable(m.next);
     let wasDead = false;
     script.forEach((s, step) => {
       const drawn = nextDrawn(s, 0);
       const dead = optionDisabled(s, 0);
-      // A browser empties focus at the moment the element holding it is
-      // switched off, and never again afterwards. Doing it on every render
-      // instead would hide the very thing being checked: that the button
-      // rescued keeps what it was given.
-      if (dead && !wasDead) m.doc.activeElement = m.doc.body;
+      m.option.disabled = dead;
+      // A browser empties focus when the element holding it is switched off,
+      // once, and never again afterwards. Doing it on every render instead
+      // would hide the very thing being checked: that the button rescued keeps
+      // what it was given. When it empties it is the difference between the
+      // two browsers modelled here. "At once": the body holds focus by the
+      // time the effect looks. "Late", which is Chrome: the dead option is
+      // still named while the effect runs and is let go after it.
+      const pressed = dead && !wasDead;
+      if (pressed && s.answeredHere) m.doc.activeElement = m.option;
+      if (pressed && (letsGo === "at once" || !s.answeredHere)) m.doc.activeElement = m.doc.body;
       wasDead = dead;
       m.next.disabled = false;
       meddle?.(step, m);
@@ -451,8 +500,9 @@ test("one press, one rescue — and none at all for a run picked back up", () =>
         const ref = m.hook(rescueFires(s, 0));
         ref.current = drawn ? target : null;
       });
+      if (m.doc.activeElement.disabled) m.doc.activeElement = m.doc.body;
     });
-    return { landed: m.next.focused, holding: m.doc.activeElement, elsewhere: m.elsewhere, next: m.next };
+    return { landed: m.next.focused, holding: m.doc.activeElement, elsewhere: m.elsewhere, next: m.next, body: m.doc.body };
   }
 
   const asked: State = { selected: null, loadingExplanation: false, answeredHere: false, finished: false, generating: false, questions: [0, 0, 0] };
@@ -460,31 +510,39 @@ test("one press, one rescue — and none at all for a run picked back up", () =>
   const explained: State = { ...wrong, loadingExplanation: false };
   const right: State = { ...asked, selected: 2, answeredHere: true };
 
-  // A wrong answer: one rescue at the press, with the explanation still in
-  // flight, no second one when it lands, and Next still holding it two renders
-  // later.
-  const pressed = run([asked, wrong]);
-  assert.equal(pressed.landed, 1, "the rescue waited for the explanation, and Next can be pressed before it");
-  const one = run([asked, wrong, wrong, explained, explained]);
-  assert.equal(one.landed, 1, "the wrong answer left the student on <body>");
-  assert.equal(one.holding, one.next, "focus did not stay where it was put");
+  for (const letsGo of ["late", "at once"] as const) {
+    const run = (script: State[], meddle?: Meddle) => runAs(letsGo, script, meddle);
 
-  // Next, then a right answer: the second question is rescued too, so the
-  // rescue is not a once-per-visit trick.
-  const two = run([asked, wrong, explained, asked, right, right]);
-  assert.equal(two.landed, 2, "the second question was left on <body>");
+    // A wrong answer: one rescue at the press, with the explanation still in
+    // flight, no second one when it lands, and Next still holding it two renders
+    // later.
+    const pressed = run([asked, wrong]);
+    assert.equal(pressed.landed, 1, "the rescue waited for the explanation, and Next can be pressed before it");
+    const one = run([asked, wrong, wrong, explained, explained]);
+    assert.equal(one.landed, 1, "the wrong answer left the student on <body>");
+    assert.equal(one.holding, one.next, "focus did not stay where it was put");
 
-  // A run restored out of storage: an answer on screen from the first render
-  // on, and nothing to rescue, because nothing was taken.
-  const resumed = run([asked, { ...asked, selected: 3 }, { ...asked, selected: 3 }]);
-  assert.equal(resumed.landed, 0, "a resumed run jumped the student to Next");
+    // Next, then a right answer: the second question is rescued too, so the
+    // rescue is not a once-per-visit trick.
+    const two = run([asked, wrong, explained, asked, right, right]);
+    assert.equal(two.landed, 2, "the second question was left on <body>");
 
-  // And the student who tabbed away while the explanation loaded keeps their
-  // place: the rescue was spent at the press, and the reply landing is not
-  // another one.
-  const moved = run([asked, wrong, explained, explained], (step, m) => {
-    if (step === 2) m.doc.activeElement = m.elsewhere;
-  });
-  assert.equal(moved.landed, 1, "focus was pulled out from under a student who had moved");
-  assert.equal(moved.holding, moved.elsewhere);
+    // A run restored out of storage: an answer on screen from the first render
+    // on, and nothing to rescue, because nothing was taken.
+    const resumed = run([asked, { ...asked, selected: 3 }, { ...asked, selected: 3 }]);
+    assert.equal(resumed.landed, 0, "a resumed run jumped the student to Next");
+
+    // And the student who tabbed away while the explanation loaded keeps their
+    // place: the rescue was spent at the press, and the reply landing is not
+    // another one.
+    const moved = run([asked, wrong, explained, explained], (step, m) => {
+      if (step === 2) m.doc.activeElement = m.elsewhere;
+    });
+    assert.equal(moved.landed, 1, "focus was pulled out from under a student who had moved");
+    assert.equal(moved.holding, moved.elsewhere);
+
+    // Where it lands is on Next, and not on <body> with the rescue spent.
+    assert.equal(pressed.holding, pressed.next, `a browser that lets go ${letsGo} left the press on <body>`);
+    assert.notEqual(two.holding, two.body);
+  }
 });

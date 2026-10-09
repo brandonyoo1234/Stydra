@@ -91,10 +91,31 @@ export function useFocusRescue<T extends HTMLElement>(arrived: boolean) {
     const justArrived = arrived && !was.current;
     was.current = arrived;
     if (!justArrived) return;
-    // Not `!document.activeElement`. A disabled element leaves focus on the
-    // body, which is an element, and reads as somebody standing there.
-    if (document.activeElement && document.activeElement !== document.body) return;
+    if (!focusIsFree()) return;
     ref.current?.focus();
   }, [arrived]);
   return ref;
+}
+
+/**
+ * Whether nobody is standing on the focus: it is on `<body>`, or on an element
+ * that can no longer hold it.
+ *
+ * Not `!document.activeElement`: the body is an element, and reads as somebody
+ * standing there. And not the body alone, which is what this asked until it
+ * was tried in Chrome. A button disabled while it holds focus does not hand
+ * the focus to the body at once. Chrome goes on reporting that button as
+ * `document.activeElement` through the effects of the render that disabled it
+ * and lets go a frame later, so the rescue above looked, saw "somebody", and
+ * left the focus to fall to the body behind its back. The quiz's Next button
+ * never once received it. An element removed from the page is the same case,
+ * in the browsers that keep reporting it.
+ *
+ * `matches` is asked for `:disabled` and not the `disabled` property, so a
+ * button inside a disabled fieldset counts too.
+ */
+export function focusIsFree() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return true;
+  return !active.isConnected || active.matches(":disabled");
 }

@@ -44,6 +44,7 @@ import assert from "node:assert/strict";
 import { src, block } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { LOCALES } from "../lib/i18n/config";
+import { proseLinesOf } from "../lib/model-prose";
 
 const QUIZ = withoutComments(src("app/quiz/[id]/page.tsx"));
 
@@ -138,7 +139,7 @@ type Said = { key: string; answer?: string };
  * than by a regex that would stop at the first `}` it met.
  */
 const SPOKEN = (() => {
-  const out: { at: number; guard: string; on: (chosen: number | null, questions: Q[], current: number) => boolean; say: (chosen: number | null, questions: Q[], current: number, t: unknown) => Said }[] = [];
+  const out: { at: number; guard: string; on: (chosen: number | null, questions: Q[], current: number) => boolean; say: (chosen: number | null, questions: Q[], current: number, t: unknown, plain: unknown) => Said }[] = [];
   for (const m of QUIZ.matchAll(/\{([^\n{}]*?) && \(\s*<p className="sr-only">/g)) {
     const open = QUIZ.indexOf("{", m.index + m[0].length);
     const expr = block(QUIZ, open).slice(1, -1);
@@ -146,16 +147,27 @@ const SPOKEN = (() => {
       at: m.index,
       guard: m[1],
       on: new Function("selected", "questions", "current", `return !!(${m[1]});`) as (a: number | null, b: Q[], c: number) => boolean,
-      say: new Function("selected", "questions", "current", "t", `return (${expr});`) as (a: number | null, b: Q[], c: number, t: unknown) => Said,
+      say: new Function("selected", "questions", "current", "t", "plainAnswer", `return (${expr});`) as (a: number | null, b: Q[], c: number, t: unknown, plain: unknown) => Said,
     });
   }
   return out;
 })();
 
+/**
+ * The page's own `plainAnswer`, lifted like the rest: the option goes into the
+ * sentence as its words, without the model's "**" and "\(", and which option
+ * it is must survive that.
+ */
+const PLAIN_ANSWER = (() => {
+  const m = /function plainAnswer\(option: unknown\): string (\{[^}]*\})/.exec(QUIZ);
+  assert.ok(m, "the quiz no longer cleans the option it puts in a sentence");
+  return new Function("proseLinesOf", `return function plainAnswer(option) ${m[1]};`)(proseLinesOf) as (option: unknown) => string;
+})();
+
 /** Everything the live region holds, for one question and one answer. */
 function spoken(q: Q, chosen: number | null): Said[] {
   const t = (key: string, vars?: { answer?: string }) => ({ key, answer: vars?.answer });
-  return SPOKEN.filter((s) => s.on(chosen, [q], 0)).map((s) => s.say(chosen, [q], 0, t));
+  return SPOKEN.filter((s) => s.on(chosen, [q], 0)).map((s) => s.say(chosen, [q], 0, t, PLAIN_ANSWER));
 }
 
 // ──────────────────────────────── the corpus ────────────────────────────────

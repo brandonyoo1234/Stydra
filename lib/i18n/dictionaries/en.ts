@@ -1683,6 +1683,19 @@ const en = {
     seeResults: "See results →",
     percentCorrect: "{percent}% correct",
     upFrom: "Up from {prev}/{total} last time",
+    // quiz-keys-focus-words: a line of words back for the eye, one of four
+    // each way by the question's place (the announced verdict stays
+    // answerCorrect / answerWrong), and the two landmarks the header names.
+    right1: "Got it.",
+    right2: "That’s the one.",
+    right3: "Spot on.",
+    right4: "Yes, exactly.",
+    wrong1: "Not this one. Here’s why.",
+    wrong2: "Close. The reason is below.",
+    wrong3: "Not quite. See below.",
+    wrong4: "Missed it. Read why.",
+    halfway: "Halfway",
+    lastQuestion: "Last question",
     resultExcellent: "Excellent work! You really know this.",
     resultGood: "Good job! Keep studying the ones you missed.",
     // quiz-missed-cards: the results screen's way into the cards behind the

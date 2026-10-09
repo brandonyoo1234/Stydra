@@ -16,8 +16,11 @@ import { isReadFailure, isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { logStudySession, getStreak } from "@/lib/streak";
-import { quizResult, quizProgress, bandKey } from "@/lib/quiz-progress";
-import { useFocusOnArrival, useFocusRescue } from "@/lib/focus-on-arrival";
+import { quizResult, quizProgress, bandKey, quizMilestone, verdictKey } from "@/lib/quiz-progress";
+import { focusIsFree, useFocusOnArrival, useFocusRescue } from "@/lib/focus-on-arrival";
+import { isShortcutBlocked, pressesAButton, quizAdvanceKey, quizOptionKey } from "@/lib/keyboard";
+import { ModelProse } from "@/components/ModelProse";
+import { proseLinesOf } from "@/lib/model-prose";
 
 
 
@@ -57,6 +60,16 @@ const STREAK_ROOM = 888;
 export default function QuizPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   return <QuizScreen key={id} id={id} />;
+}
+
+/**
+ * An option as the words in it, for the sentences that carry one inside a
+ * dictionary line ("Your answer: …", "Correct: …"). The option on its own goes
+ * through ModelProse; a sentence built by `t()` is a string, so the model's
+ * "**bold**" and "\( x^2 \)" are taken off before it is put in.
+ */
+function plainAnswer(option: unknown): string {
+  return proseLinesOf(option).join(" ");
 }
 
 function QuizScreen({ id }: { id: string }) {
@@ -190,6 +203,10 @@ function QuizScreen({ id }: { id: string }) {
   // nothing on the screen would show.
   const asking = !finished && questions.length > 0 && !generating;
 
+  // "Halfway" or "Last question", for the header's right-hand slot, or null on
+  // every other question. See lib/quiz-progress.ts.
+  const milestone = quizMilestone(current, questions.length);
+
   // The material a quiz would be written from — the exact string the request
   // sends, named once so the button that offers a quiz and the call that buys
   // one are drawn from the same value. See lib/quiz-source.ts: a count is not
@@ -220,6 +237,28 @@ function QuizScreen({ id }: { id: string }) {
   // nothing whatever, so this waited on `!loadingExplanation` too.) See
   // `useFocusRescue`.
   const nextRef = useFocusRescue<HTMLButtonElement>(answeredHere && asking && selected !== null);
+
+  // And the other half of the same hand-off: the press on Next removes Next,
+  // and the press on Start removes Start, so focus fell to <body> on every
+  // question of the quiz and the next Tab started again from the top of the
+  // page. The question's own heading takes it, so a screen reader reads the
+  // new question and one Tab reaches option A.
+  //
+  // Only for a question this visit's own press brought up (`questionDue` is
+  // set by that press and nowhere else): a run picked back up on load is the
+  // page arriving, not the student, and focus is not this screen's to place.
+  // And only when nobody is standing on it, by the rule the rescue above uses,
+  // so a student who has clicked into the tutor box keeps their caret. A
+  // heading focused by script draws no ring (`[tabindex="-1"]:focus` in
+  // globals.css), and `preventScroll` because focusing is not a reason to move
+  // the page.
+  const questionRef = useRef<HTMLHeadingElement>(null);
+  const questionDue = useRef(false);
+  useEffect(() => {
+    if (!asking || !questionDue.current) return;
+    questionDue.current = false;
+    if (focusIsFree()) questionRef.current?.focus({ preventScroll: true });
+  }, [asking, current]);
 
   // A wrong pick opens the panel that says the right answer, and on a phone it
   // opens under the fold. Next is pinned to the bottom now, so nothing else
@@ -393,6 +432,7 @@ function QuizScreen({ id }: { id: string }) {
         setGenError(t("quiz.generateFailed"));
         return;
       }
+      questionDue.current = true;
       setQuestions(r.data.questions);
       setAnswers(new Array(r.data.questions.length).fill(null));
       setGeneratedAt(Date.now());
@@ -414,6 +454,11 @@ function QuizScreen({ id }: { id: string }) {
   async function runHandleAnswer(optionIndex: number) {
     if (selected !== null) return;
     nextShownAt.current = press.current.take();
+    // Focus this screen put on the heading itself is nobody standing there.
+    // A key answers without moving it, and so does a click in Safari, which
+    // does not focus a button it clicks: left on the heading it would read to
+    // the rescue as taken, and Next would not get it.
+    if (questionRef.current && document.activeElement === questionRef.current) questionRef.current.blur();
     setSelected(optionIndex);
     setAnsweredHere(true);
     const newAnswers = [...answers];
@@ -537,6 +582,7 @@ function QuizScreen({ id }: { id: string }) {
     setAnsweredHere(false);
     leaveQuestion();
     if (current < questions.length - 1) {
+      questionDue.current = true;
       setCurrent(current + 1);
       setSelected(null);
       return;
@@ -601,6 +647,53 @@ function QuizScreen({ id }: { id: string }) {
     setDayRecorded((await studyLogged.current) !== false);
     setStreak(await getStreak(supabase, uid));
   }
+
+  // The keyboard, for a quiz taken at a desk: 1 to 4 or A to D pick the option
+  // with that letter on it, and once it is marked Enter, Space or the right
+  // arrow move on. Until this the only way through ten questions without a
+  // mouse was Tab, Tab, Enter, and then Tab again from the top of the page.
+  //
+  // Nothing here does its own answering or its own moving on. A key goes
+  // through `handleAnswer` and `handleNext`, the two a click goes through, so
+  // the single flight, the 400 ms a press on Next has to wait and the
+  // explanation's turn are asked exactly as before, and the key leaves its
+  // time with `press` first, which is what `notePress` does for a click.
+  //
+  // Subscribed again on every render, with no list of dependencies: the two
+  // handlers read this render's question and answer, and a listener kept from
+  // an older one would mark a question that has left the screen.
+  useEffect(() => {
+    if (!asking) return;
+    function handleKey(e: KeyboardEvent) {
+      // The tutor's text box is on this page: a "2" typed there is a 2. The
+      // same call leaves Enter and Space to a focused button, a modifier to
+      // the browser and a composing input method to itself.
+      if (isShortcutBlocked(e)) return;
+      if (selected === null) {
+        // A key held down picks once, on the way down.
+        if (e.repeat) return;
+        const option = quizOptionKey(e, questions[current].options.length);
+        if (option === null) return;
+        e.preventDefault();
+        press.current.note(e);
+        void handleAnswer(option);
+        return;
+      }
+      if (!quizAdvanceKey(e.key)) return;
+      // Enter or Space on a link or a button is a press on that, wherever
+      // inside it the key landed. The arrow presses nothing, so it moves on
+      // from anywhere, Next included.
+      if (pressesAButton(e.key) && e.target instanceof Element && e.target.closest("a, button, [role='button']")) return;
+      // Space would scroll the page and a held arrow would run through the
+      // quiz: a key still down from before the answer is not a press on Next.
+      e.preventDefault();
+      if (e.repeat || heldKey(e)) return;
+      press.current.note(e);
+      handleNext();
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  });
 
   // The results screen keeps room for the streak pill while the read is out
   // and for as long as the pill is drawn. Never for a signed-out student, and
@@ -802,8 +895,13 @@ function QuizScreen({ id }: { id: string }) {
                 <span className="mono text-sm" style={{ color: S.muted }}>
                   {t("quiz.questionOf", { current: current + 1, total: questions.length })}
                 </span>
-                <span className="label tnum" style={{ color: S.primary }}>
-                  {t("quiz.answered", { count: progress.answered })}
+                {/* "Halfway" on the question that reaches the middle and "Last
+                    question" on the last, in the place the count is every other
+                    time. A width held for it, and the text set against the
+                    right edge, so the label on the left does not move when the
+                    words change length. */}
+                <span className="label tnum min-w-[7.5rem] text-right" style={{ color: S.primary }}>
+                  {milestone ? t(`quiz.${milestone}`) : t("quiz.answered", { count: progress.answered })}
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full" style={{ background: S.border }}>
@@ -824,13 +922,16 @@ function QuizScreen({ id }: { id: string }) {
                   with no spaces (`:lang(ko)` is `word-break: keep-all`) is one
                   unbreakable word, and one of those was wider than a phone.
                   The whole page then scrolled sideways. */}
-              <h2 className="font-display text-xl sm:text-2xl font-semibold leading-relaxed wrap-anywhere" style={{ color: S.text }}>
-                {questions[current].question}
+              {/* Through ModelProse, with the options and the results rows: the
+                  model's own "**bold**" and "\( x^2 \)" were printed as typed. */}
+              <h2 ref={questionRef} tabIndex={-1} className="font-display text-xl sm:text-2xl font-semibold leading-relaxed wrap-anywhere" style={{ color: S.text }}>
+                <ModelProse text={questions[current].question} />
               </h2>
             </div>
 
-            {/* Options */}
-            <div className="space-y-3 mb-8">
+            {/* Options. Their bottom margin and the line under them add up to
+                the 2rem that was the margin alone. */}
+            <div className="space-y-3 mb-2">
               {questions[current].options.map((option, i) => {
                 const isSelected = selected === i;
                 const isCorrect = i === questions[current].correct;
@@ -859,7 +960,7 @@ function QuizScreen({ id }: { id: string }) {
                         }}>
                         {String.fromCharCode(65 + i)}
                       </div>
-                      <span className="min-w-0 text-sm leading-relaxed wrap-anywhere">{option}</span>
+                      <span className="min-w-0 text-sm leading-relaxed wrap-anywhere"><ModelProse text={option} /></span>
                       {showResult && isCorrect && <Icon name="check" size={19} weight={2.25} className="study-fx-check ml-auto shrink-0" />}
                       {showResult && isSelected && !isCorrect && <Icon name="x" size={19} weight={2.25} className="ml-auto shrink-0" />}
                     </div>
@@ -867,6 +968,30 @@ function QuizScreen({ id }: { id: string }) {
                 );
               })}
             </div>
+
+            {/* A line of words back, for the eye: a right answer got a tint
+                and a tick, a wrong one a red border, and neither got a word.
+                One of four lines each way, by the question's place, so a run
+                of right answers does not say the same thing four times.
+
+                The room is held before there is anything to say: this line is
+                on the page, empty and exactly as tall, from the moment the
+                question is, so the words arrive without moving the button
+                under them. One line, cut short rather than wrapped, for the
+                same reason.
+
+                `aria-hidden`, and outside the live region below on purpose.
+                That region already says "Correct" or "Incorrect" and the right
+                answer; a second sentence here would be the verdict announced
+                twice. */}
+            <p aria-hidden="true" data-quiz-verdict className="h-6 truncate text-sm font-medium leading-6"
+              style={{ color: selected !== null && selected === questions[current].correct ? S.primary : S.prose }}>
+              {selected !== null && (
+                <span key={current} className={answeredHere ? "study-fx-reveal inline-block max-w-full truncate align-top" : "inline-block max-w-full truncate align-top"}>
+                  {t(`quiz.${verdictKey(selected === questions[current].correct, current)}`)}
+                </span>
+              )}
+            </p>
 
             {/* Wrong answer explanation: a plain surface panel that leads with
                 the right answer and then says why (components/study-fx/ExplainPanel).
@@ -903,7 +1028,7 @@ function QuizScreen({ id }: { id: string }) {
                 glued end to end is a sentence no translator wrote. */}
             {selected !== null && selected !== questions[current].correct && (
               <p className="sr-only">
-                {t("quiz.correctLabel", { answer: questions[current].options[questions[current].correct] })}
+                {t("quiz.correctLabel", { answer: plainAnswer(questions[current].options[questions[current].correct]) })}
               </p>
             )}
             {/* `loadingExplanation || explanation` because a resumed quiz has
@@ -1105,13 +1230,13 @@ function QuizScreen({ id }: { id: string }) {
                         <Icon name={isCorrect ? "check" : "x"} size={16} weight={2.25} className="mt-0.5 shrink-0" style={{ color: isCorrect ? S.primary : "#F87171" }} />
                         <span className="sr-only">{isCorrect ? t("quiz.answerCorrect") : t("quiz.answerWrong")}</span>
                         <div className="min-w-0 flex-1">
-                          <p className="mb-1.5 max-w-[var(--measure)] text-sm font-medium wrap-anywhere" style={{ color: S.text }}>{q.question}</p>
+                          <p className="mb-1.5 max-w-[var(--measure)] text-sm font-medium wrap-anywhere" style={{ color: S.text }}><ModelProse text={q.question} /></p>
                           <p className="text-sm wrap-anywhere" style={{ color: isCorrect ? S.primary : "#F87171" }}>
-                            {t("quiz.yourAnswer", { answer: userAnswer !== null ? q.options[userAnswer] : t("quiz.notAnswered") })}
+                            {t("quiz.yourAnswer", { answer: userAnswer !== null ? plainAnswer(q.options[userAnswer]) : t("quiz.notAnswered") })}
                           </p>
                           {!isCorrect && (
                             <p className="mt-1 text-sm wrap-anywhere" style={{ color: S.prose }}>
-                              {t("quiz.correctLabel", { answer: q.options[q.correct] })}
+                              {t("quiz.correctLabel", { answer: plainAnswer(q.options[q.correct]) })}
                             </p>
                           )}
                         </div>

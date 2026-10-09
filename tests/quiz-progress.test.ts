@@ -26,7 +26,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { quizScore, quizResult, answeredCount, quizProgress, bandKey } from "../lib/quiz-progress";
+import { quizScore, quizResult, answeredCount, quizProgress, bandKey, verdictKey, quizMilestone, VERDICT_LINES } from "../lib/quiz-progress";
 import type { QuizQuestion } from "../lib/quiz-shape";
 import en from "../lib/i18n/dictionaries/en";
 import si from "../lib/i18n/dictionaries/si";
@@ -287,6 +287,93 @@ test("the bar and the number beside it come from the same place", () => {
   assert.match(QUIZ, /const progress = quizProgress\(answers, questions\.length\);/);
   assert.match(QUIZ, /t\("quiz\.answered", \{ count: progress\.answered \}\)/);
   assert.match(QUIZ, /width: `\$\{progress\.percent\}%`/);
+});
+
+// ── A line of words back, and the two landmarks ────────────────────────────
+// A quiz answered right said nothing a sighted student could read: a border
+// changed colour. The line is one of four each way, by the question's place,
+// so four right answers in a row read as four different lines.
+
+test("the line under an answer is one of four each way, by the question's place", () => {
+  const right = Array.from({ length: 10 }, (_, i) => verdictKey(true, i));
+  const wrong = Array.from({ length: 10 }, (_, i) => verdictKey(false, i));
+  assert.deepEqual(right, ["right1", "right2", "right3", "right4", "right1", "right2", "right3", "right4", "right1", "right2"]);
+  assert.deepEqual(wrong, ["wrong1", "wrong2", "wrong3", "wrong4", "wrong1", "wrong2", "wrong3", "wrong4", "wrong1", "wrong2"]);
+  assert.equal(VERDICT_LINES, 4);
+  // An index that is not one is the first line, not `rightNaN`.
+  for (const odd of [-1, NaN, Infinity, 2.7]) {
+    assert.match(verdictKey(true, odd), /^right[1-4]$/, String(odd));
+    assert.match(verdictKey(false, odd), /^wrong[1-4]$/, String(odd));
+  }
+  assert.equal(verdictKey(true, 2.7), "right3");
+});
+
+test("every line and both landmarks exist in every language, and no two lines of a kind are the same", () => {
+  for (const [code, dict] of Object.entries(DICTS)) {
+    const quiz = dict.quiz as unknown as Record<string, string>;
+    for (const kind of ["right", "wrong"]) {
+      const lines = [1, 2, 3, 4].map((n) => quiz[`${kind}${n}`]);
+      for (const line of lines) assert.ok(typeof line === "string" && line.trim().length > 0, `${code}: a ${kind} line is missing`);
+      assert.equal(new Set(lines).size, 4, `${code}: two ${kind} lines read the same`);
+      // One line at 320 px: these are a glance, not a sentence to read twice.
+      for (const line of lines) assert.ok([...line].length <= 36, `${code}: "${line}" is ${[...line].length} characters`);
+    }
+    for (const key of ["halfway", "lastQuestion"]) {
+      assert.ok(typeof quiz[key] === "string" && quiz[key].trim().length > 0, `${code}: quiz.${key} is missing`);
+      assert.ok([...quiz[key]].length <= 18, `${code}: "${quiz[key]}" will not fit the header's slot`);
+    }
+    // Nothing a right line says is a wrong line, in any order.
+    assert.equal(new Set([1, 2, 3, 4].flatMap((n) => [quiz[`right${n}`], quiz[`wrong${n}`]])).size, 8, code);
+  }
+});
+
+test("the header names the halfway question and the last one, and no other", () => {
+  const named = (total: number) => Array.from({ length: total }, (_, i) => quizMilestone(i, total));
+  assert.deepEqual(named(1), ["lastQuestion"]);
+  // Two questions: the first is not "halfway" before anything is answered.
+  assert.deepEqual(named(2), [null, "lastQuestion"]);
+  assert.deepEqual(named(5), [null, null, "halfway", null, "lastQuestion"]);
+  assert.deepEqual(named(10), [null, null, null, null, "halfway", null, null, null, null, "lastQuestion"]);
+  assert.deepEqual(named(3), [null, "halfway", "lastQuestion"]);
+  // Exactly one of each for any quiz long enough to have a middle.
+  for (let total = 3; total <= 40; total++) {
+    const all = named(total);
+    assert.equal(all.filter((m) => m === "halfway").length, 1, `${total} questions`);
+    assert.equal(all.filter((m) => m === "lastQuestion").length, 1, `${total} questions`);
+    assert.equal(all.indexOf("halfway"), Math.ceil(total / 2) - 1, `${total} questions`);
+    assert.equal(all[0], null, `${total} questions open on a landmark`);
+  }
+  // Off either end, or no quiz at all: nothing, rather than a wrong name.
+  for (const [current, total] of [[-1, 5], [5, 5], [0, 0], [NaN, 5], [2, NaN]]) assert.equal(quizMilestone(current, total), null);
+});
+
+test("the quiz draws the line and the landmark from those two, and keeps one announced verdict", () => {
+  assert.match(QUIZ, /const milestone = quizMilestone\(current, questions\.length\);/);
+  assert.match(QUIZ, /milestone \? t\(`quiz\.\$\{milestone\}`\) : t\("quiz\.answered", \{ count: progress\.answered \}\)/);
+  assert.match(QUIZ, /t\(`quiz\.\$\{verdictKey\(selected === questions\[current\]\.correct, current\)\}`\)/);
+
+  // The line is for the eye. What is announced is still the one sentence in
+  // the status region, so a screen reader does not hear the verdict twice.
+  const code = withoutComments(QUIZ);
+  const at = code.indexOf("data-quiz-verdict");
+  assert.notEqual(at, -1);
+  const open = code.lastIndexOf("<p", at);
+  const p = code.slice(open, code.indexOf(">", at) + 1);
+  assert.match(p, /aria-hidden="true"/, "the line is read out as well as the verdict");
+  // A slot of one line's height whether or not there is a line in it, so the
+  // answer panel and Next do not move when it arrives.
+  assert.match(p, /className="h-6 truncate [^"]*leading-6"/, "the line has no reserved height, or can wrap");
+  const status = code.indexOf('role="status"');
+  assert.notEqual(status, -1);
+  const statusOpen = code.lastIndexOf("<", status);
+  const statusTag = /^<(\w+)/.exec(code.slice(statusOpen))![1];
+  const statusEnd = code.indexOf(`</${statusTag}>`, status);
+  assert.ok(at < statusOpen || at > statusEnd, "the line sits inside the live region");
+  // The slot is filled only once there is an answer.
+  assert.match(code.slice(at, at + 400), /\{selected !== null && \(/);
+  // The motion is the shared class, which globals.css already stills under
+  // reduced motion, and only for an answer given here, not one reloaded.
+  assert.match(code.slice(at, at + 600), /answeredHere \? "study-fx-reveal /);
 });
 
 test("recall mode on the pack screen counts the same way", () => {

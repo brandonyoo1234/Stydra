@@ -116,3 +116,47 @@ export function ratingKey(e: KeyboardEvent): Ease | null {
   if (e.code === "Digit3" || e.code === "Numpad3") return "easy";
   return null;
 }
+
+/** How many answers a key can reach: A to D, 1 to 4. */
+export const QUIZ_KEY_OPTIONS = 4;
+
+/**
+ * Which option of a quiz question a key picks: 1 to 4 and A to D, the letters
+ * drawn on the options themselves. `null` for any other key, for an option the
+ * question does not have, and whenever Cmd, Ctrl or Alt is down, since Cmd+1
+ * is a browser tab and Ctrl+C a copy, and neither is an answer.
+ *
+ * Digits by `e.code` first, for the reason `ratingKey` gives: the top row of
+ * an AZERTY keyboard types "&" where the 1 is printed. Letters by `e.key`
+ * first, the other way round, because the letter printed on the key is what
+ * the student reads off the option: on AZERTY the key that types "a" sits
+ * where `e.code` says KeyQ. A layout that types no Latin letter at all (Korean
+ * 2-set, Sinhala, Devanagari) falls back to the position, so the key in A's
+ * place is still A.
+ */
+export function quizOptionKey(
+  e: { key: string; code?: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean },
+  options: number,
+): number | null {
+  if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  const code = e.code ?? "";
+  const key = e.key.length === 1 ? e.key.toLowerCase() : "";
+  let index = -1;
+  const digit = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+  const letter = /^Key([A-D])$/.exec(code);
+  if (digit) index = Number(digit[1]) - 1;
+  else if (key >= "1" && key <= "4") index = Number(key) - 1;
+  else if (key >= "a" && key <= "z") index = key.charCodeAt(0) - 97;
+  else if (letter && key !== "" && key.charCodeAt(0) > 127) index = letter[1].charCodeAt(0) - 65;
+  if (index < 0 || index >= QUIZ_KEY_OPTIONS || index >= options) return null;
+  return index;
+}
+
+/**
+ * The keys that move a quiz on once its question is answered: Enter and Space,
+ * the two that press a button, and the right arrow, which is "next" on the
+ * flashcards (app/pack/[id]/page.tsx).
+ */
+export function quizAdvanceKey(key: string): boolean {
+  return pressesAButton(key) || key === "ArrowRight";
+}

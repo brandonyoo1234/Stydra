@@ -100,6 +100,40 @@ export function quizProgress(
   return { answered, percent: total > 0 ? (answered / total) * 100 : 0 };
 }
 
+/** How many different lines each verdict has; `quiz.right1`…`quiz.right4`, `quiz.wrong1`…`quiz.wrong4`. */
+export const VERDICT_LINES = 4;
+
+/**
+ * The dictionary key, in the `quiz` namespace, for the line of words an answer
+ * gets back.
+ *
+ * Chosen by the question's place in the quiz and nothing else, so four right
+ * answers running read four different lines, a resumed question says what it
+ * said the first time, and nothing here is random: a random pick differs
+ * between two renders of the same answer, and the line would change under the
+ * student's eyes when the explanation arrived.
+ */
+export function verdictKey(correct: boolean, index: number): string {
+  const n = Number.isFinite(index) && index > 0 ? Math.floor(index) : 0;
+  return `${correct ? "right" : "wrong"}${(n % VERDICT_LINES) + 1}`;
+}
+
+/**
+ * The dictionary key for a question that is a landmark, or `null` for one that
+ * is not: the last question, and the one that reaches the middle,
+ * `ceil(total / 2)`.
+ *
+ * The last wins where they are the same question. The first question is never
+ * "halfway": in a quiz of one or two it would be by the arithmetic, and it
+ * would be the first thing the quiz said, before anything was answered.
+ */
+export function quizMilestone(current: number, total: number): "halfway" | "lastQuestion" | null {
+  if (!(total > 0) || current < 0 || current >= total) return null;
+  if (current === total - 1) return "lastQuestion";
+  if (current > 0 && current + 1 === Math.ceil(total / 2)) return "halfway";
+  return null;
+}
+
 function bandFor(percent: number) {
   // The last rung is min 0, so this cannot fall through — but a `?? BANDS[2]`
   // would hide a table someone edited into having no floor.
