@@ -74,6 +74,7 @@ import { NewTabLink } from "@/components/NewTabLink";
 import { readApi, apiErrorMessage } from "@/lib/api-response";
 import { IMAGE_ACCEPT } from "@/lib/image-mime";
 import { PartialAnswer } from "@/components/PartialAnswer";
+import { ModelProse } from "@/components/ModelProse";
 import {
   fetchWithDeadline,
   readWithStallDeadline,
@@ -455,8 +456,12 @@ function DemoCard({
       }}
     >
       <div className="flex items-start justify-between gap-4">
+        {/* Both faces as words, the way the pack page draws them after the
+            signup this card is asking for: "\( x^2 \)" is x², "**x**" is x,
+            and a two-line "- " list is two lines. One plain line is the same
+            text node it always was. See components/ModelProse.tsx. */}
         <p className="min-w-0 text-sm font-medium leading-relaxed wrap-anywhere" style={{ color: S.text }}>
-          {card.question}
+          <ModelProse text={card.question} />
         </p>
         <span className="mono shrink-0 text-xs leading-6" style={{ color: S.muted }}>
           {index + 1}
@@ -464,7 +469,7 @@ function DemoCard({
       </div>
       {flipped ? (
         <p className="mt-3 text-sm leading-relaxed wrap-anywhere" style={{ color: S.accent }}>
-          {card.answer}
+          <ModelProse text={card.answer} />
         </p>
       ) : (
         <p className="mt-3 text-xs" style={{ color: S.muted }}>
