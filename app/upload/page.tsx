@@ -1369,8 +1369,13 @@ function UploadForm() {
    * Validate a drop/browse selection before it becomes state. The answer is
    * whether the file tab now holds it: not for a selection that was refused,
    * superseded by a later pick, or read into the notes box.
+   *
+   * `shown` is how a caller that is not the file tab gets it opened, and it is
+   * called once, at the first moment the tab has something to say about the
+   * selection: the count of photos about to be redrawn, or the file taken.
+   * Never for a selection that was turned away before either.
    */
-  async function acceptFiles(list: FileList | null): Promise<boolean> {
+  async function acceptFiles(list: FileList | null, shown?: () => void): Promise<boolean> {
     const picked = Array.from(list ?? []);
     const seq = ++pickSeq.current;
     // A .txt or .md is already the notes: read here and put in the box, with
@@ -1427,7 +1432,14 @@ function UploadForm() {
     // hands back anything it cannot improve, so the refusal below still stands
     // for the selection that genuinely is too big.
     let chosen = picked0;
-    if (uploadFileKind(chosen) === "photos") {
+    const redrawn = uploadFileKind(chosen) === "photos";
+    if (redrawn) {
+      // Before the wait, not after it. Five photos off a phone are redrawn one
+      // at a time, and "5 photos selected / Loading" is drawn on the file tab
+      // alone: opened only once they were done, a drop on the notes box
+      // changed nothing on the screen for the whole of the redraw, and left
+      // the notes' own Generate button live under it.
+      shown?.();
       setPreparing(chosen.length);
       try {
         chosen = await downscalePhotos(chosen);
@@ -1437,6 +1449,10 @@ function UploadForm() {
         if (seq === pickSeq.current) setPreparing(0);
       }
       if (seq !== pickSeq.current) return false;
+      // The redraw is long enough to press Generate in. A pack begun since has
+      // its own selection, and photos listed behind it would be what "New
+      // pack" opened on.
+      if (!pickerDrawn.current) return false;
     }
 
     // Checked here, not on submit: the point is that the student finds out
@@ -1475,6 +1491,9 @@ function UploadForm() {
     // student did not make when they dragged three decks in.
     setIgnored(ignored);
     setDocFiles(chosen);
+    // Photos opened the tab before they were redrawn. Saying it again here
+    // would pull back a student who has since gone to another tab.
+    if (!redrawn) shown?.();
     return true;
   }
 
@@ -1491,9 +1510,11 @@ function UploadForm() {
    * refused one left its error waiting there. The tab still stays on the app
    * each time, since lib/file-drop.ts answers every file drag.
    *
-   * The file tab is opened for a selection that was taken, and after it was.
-   * Opened first, a .zip let go on the notes box put an empty file tab over
-   * the draft to say it could not be used.
+   * The file tab is opened by `acceptFiles`, for a selection it has not turned
+   * away: at once for photos, which it has a count to show for while they are
+   * redrawn, and with the file for everything else. Opened first, a .zip let
+   * go on the notes box put an empty file tab over the draft to say it could
+   * not be used.
    */
   const pickerDrawn = useRef(true);
   const pageDrop = useRef<(files: FileList) => void>(() => {});
@@ -1501,7 +1522,7 @@ function UploadForm() {
     pageDrop.current = (files) => {
       if (!pickerDrawn.current || streaming || extracting || files.length === 0) return;
       // A .txt or .md goes into the notes box, and `acceptFiles` opens that tab.
-      void acceptFiles(files).then((taken) => { if (taken) setMode("pdf"); });
+      void acceptFiles(files, () => setMode("pdf"));
     };
   });
   useEffect(

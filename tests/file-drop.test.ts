@@ -217,7 +217,7 @@ test("/upload listens on the whole window for a dropped file and hands it to acc
   assert.ok(drop, "the page's drop handler");
   assert.match(drop[1], /if \(!pickerDrawn\.current \|\| streaming \|\| extracting \|\| files\.length === 0\) return;/);
   assert.match(drop[1], /setMode\("pdf"\)/);
-  assert.match(drop[1], /void acceptFiles\(files\)/);
+  assert.match(drop[1], /void acceptFiles\(files, /);
 });
 
 /**
@@ -255,18 +255,27 @@ test("/upload opens the file tab for a dropped file only once it has been taken"
   const source = withoutComments(readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8"));
   const drop = source.match(/pageDrop\.current = \(files\) => \{([\s\S]*?)\n    \};/);
   assert.ok(drop, "the page's drop handler");
-  assert.match(drop[1], /void acceptFiles\(files\)\.then\(\(taken\) => \{ if \(taken\) setMode\("pdf"\); \}\);/);
+  // The handler hands the opening over and does none of its own: `acceptFiles`
+  // is the one that knows when the selection has been looked at.
+  assert.match(drop[1], /void acceptFiles\(files, \(\) => setMode\("pdf"\)\);/);
   assert.equal([...drop[1].matchAll(/setMode\(/g)].length, 1, "the tab is switched somewhere else in the handler too");
+  assert.doesNotMatch(drop[1], /\.then\(/, "the tab waits for the whole of acceptFiles again, redraw included");
 
   // What `acceptFiles` answers: yes on the one path that lists the files, no
   // on every path that refused them, lost the race, or filled the notes box.
-  const from = source.indexOf("async function acceptFiles(list: FileList | null): Promise<boolean> {");
+  const from = source.indexOf("async function acceptFiles(list: FileList | null, shown?: () => void): Promise<boolean> {");
   const to = source.indexOf("const pickerDrawn = useRef(true);");
   assert.ok(from > 0 && to > from, "acceptFiles no longer says whether it took the files");
   const fn = source.slice(from, to);
+  // Nothing before the sort opens it: that is every refusal of a file type,
+  // and the notes file, which opens the notes box instead.
+  const sortedOk = fn.indexOf("const { chosen: picked0, ignored } = sorted;");
+  assert.ok(sortedOk > 0, "the line a selection reaches once it has been sorted and not refused");
+  assert.ok(!fn.slice(0, sortedOk).includes("shown?.("), "the file tab is opened for a selection nobody has sorted yet");
+  assert.equal([...fn.matchAll(/shown\?\.\(\)/g)].length, 2, "the tab is opened once for photos and once for everything else");
   assert.doesNotMatch(fn, /\breturn;/, "a path out of acceptFiles gives no answer");
   assert.equal([...fn.matchAll(/return true;/g)].length, 1);
-  assert.match(fn, /setDocFiles\(chosen\);\s*return true;\s*\}/, "yes is said before the files are listed");
+  assert.match(fn, /setDocFiles\(chosen\);[^}]*return true;\s*\}/, "yes is said before the files are listed");
   for (const refusal of [
     /setError\(t\("uploads\.failed"\)\);\s*return false;/,
     /setMode\("text"\);\s*setTopicOpen\(false\);\s*return false;/,
@@ -275,6 +284,48 @@ test("/upload opens the file tab for a dropped file only once it has been taken"
     /\{ size: tooBig\.size, limit: tooBig\.limit \}\)\);\s*return false;/,
   ]) assert.match(fn, refusal);
   assert.equal([...fn.matchAll(/if \(seq !== pickSeq\.current\) return false;/g)].length, 2, "a superseded pick opens no tab");
+});
+
+/**
+ * Photos are the one selection with a wait in the middle: each is redrawn
+ * before it is weighed, one at a time (lib/photo-downscale.ts), and what the
+ * screen says meanwhile, "5 photos selected / Loading", is drawn on the file
+ * tab alone. With the tab opened only after `acceptFiles` had finished, five
+ * photos let go on the notes box changed nothing on the screen for the whole
+ * of the redraw, the notes' Generate button stayed live under them, and a
+ * pack begun in that window had the photos listed behind it when they were
+ * done: the file tab again for "New pack", by the other road.
+ */
+test("/upload opens the file tab for dropped photos before it redraws them, and lists none behind a pack begun meanwhile", () => {
+  const source = withoutComments(readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8"));
+  const from = source.indexOf("async function acceptFiles(list: FileList | null, shown?: () => void): Promise<boolean> {");
+  const to = source.indexOf("const pickerDrawn = useRef(true);");
+  assert.ok(from > 0 && to > from, "acceptFiles no longer takes the way to open the file tab");
+  const fn = source.slice(from, to);
+
+  // The wait is drawn in one place, and that place is the file tab.
+  assert.equal([...source.matchAll(/\{preparing > 0 \? \(/g)].length, 1);
+  const tab = source.indexOf('{mode === "pdf" && (\n              <div>');
+  const spinner = source.indexOf("{preparing > 0 ? (");
+  assert.ok(tab > 0 && spinner > tab, "the redraw is drawn somewhere other than the file tab; this test's premise has moved");
+
+  // So the tab is open, and the count up, before the first photo is touched.
+  const open = fn.indexOf("shown?.();");
+  const count = fn.indexOf("setPreparing(chosen.length);");
+  const wait = fn.indexOf("chosen = await downscalePhotos(chosen);");
+  assert.ok(open > 0 && count > open && wait > count, "dropped photos are redrawn behind whatever tab they were dropped on");
+  assert.match(fn, /const redrawn = uploadFileKind\(chosen\) === "photos";\s*if \(redrawn\) \{\s*shown\?\.\(\);\s*setPreparing\(chosen\.length\);\s*try \{/);
+  // Once, though: a student who went to another tab during the redraw is not
+  // pulled back when it ends.
+  assert.match(fn, /setDocFiles\(chosen\);\s*if \(!redrawn\) shown\?\.\(\);\s*return true;/);
+
+  // And after the wait the picker is asked for again, before anything is set.
+  const after = fn.slice(wait);
+  const gate = after.indexOf("if (!pickerDrawn.current) return false;");
+  assert.ok(gate > 0, "photos redrawn while a pack was started are listed behind it");
+  for (const act of ["overUploadLimit(", "setError(", "clearForNewInput(", "setIgnored(", "setDocFiles("]) {
+    assert.ok(after.indexOf(act) > gate, `${act} runs before the page asks whether its picker is still drawn`);
+  }
 });
 
 test("/solve listens on the whole window for a dropped file and a pasted picture, both through handleFile", () => {
