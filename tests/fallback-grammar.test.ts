@@ -222,11 +222,16 @@ test("the corpus reaches every counted key in every locale", () => {
   // review: {day} · {count} cards". It is drawn only over a day that holds
   // at least one card (lib/review-empty.ts), so zero is unreachable on
   // screen and read here anyway; zh, ja and ko have only `other`.
+  // Then 2026-10-10: home.backDueSub, the home's line for a student back
+  // after a streak ended: "Good to see you back. {count} cards are waiting."
+  // It is drawn only with at least one card due (lib/home-hero-sub.ts), so
+  // zero is unreachable on screen and read here anyway; zh, ja and ko have
+  // only `other`.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 68, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 69, `en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;
