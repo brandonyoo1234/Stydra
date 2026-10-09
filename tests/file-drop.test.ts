@@ -17,7 +17,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isFileDrag, listenForFiles, pastedImage, pasteHasText, type Listenable } from "../lib/file-drop";
+import { isFileDrag, listenForFiles, pastedImage, pasteHasText, takesPagePhoto, type Listenable } from "../lib/file-drop";
+import { canTryAnother, solveWall, solveWallOnArrival, type SolveWallKind } from "../lib/solve-wall";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -223,6 +224,63 @@ test("/solve listens on the whole window for a dropped file and a pasted picture
   assert.match(body, /onDrop: \(files\) => pageFile\.current\(files\[0\]\)/);
   assert.match(body, /onPasteImage: \(file\) => pageFile\.current\(file\)/);
   const source = readFileSync(join(ROOT, "app/solve/page.tsx"), "utf8");
-  assert.match(source, /const closed = loading \|\| !!wall\?\.replacesPicker;/);
+  assert.match(
+    source,
+    /const closed = !takesPagePhoto\(\{ photo: image !== null, pickerReplaced: !!wall\?\.replacesPicker \}\);/,
+  );
   assert.match(source, /pageFile\.current = \(file\) => \{\s*if \(file && !closed\) void handleFile\(file\);\s*\};/);
+});
+
+/**
+ * What /solve hands `takesPagePhoto`, built the way the page builds it: the
+ * wall from lib/solve-wall.ts, and a photo that is either held or not.
+ */
+function solveScreen(s: { refused: SolveWallKind | null; arrival: SolveWallKind | null; photo: boolean; answer: boolean }) {
+  return { photo: s.photo, pickerReplaced: !!solveWall(s)?.replacesPicker };
+}
+
+test("the fifth of five answers, read with its photo still held, is not replaced by a paste or a drop", () => {
+  const arrival = solveWallOnArrival({ used: 5, quota: 5 }, "free");
+  assert.equal(arrival, "free");
+  const screen = { refused: null, arrival, photo: true, answer: true };
+  // No wall on this screen (it waits for the photo), which is why a gate that
+  // asked only the wall let the paste through.
+  assert.equal(solveWall(screen), null);
+  assert.equal(canTryAnother(screen), false);
+  assert.equal(takesPagePhoto(solveScreen(screen)), false);
+});
+
+test("the page takes a dropped or pasted picture exactly when the picker is drawn", () => {
+  const kinds: (SolveWallKind | null)[] = [null, "free", "plan"];
+  for (const refused of kinds) for (const arrival of kinds) for (const photo of [false, true]) for (const answer of [false, true]) {
+    const screen = { refused, arrival, photo, answer };
+    // The page's own condition for drawing the picker, pinned in
+    // tests/solve-wall-on-arrival.test.ts: `!image && !wall?.replacesPicker`.
+    const pickerDrawn = !photo && !solveWall(screen)?.replacesPicker;
+    assert.equal(takesPagePhoto(solveScreen(screen)), pickerDrawn, JSON.stringify(screen));
+    // A photo held is never replaced, whatever else is on the screen: an
+    // analysis out for it, an answer under it, or a refusal about it.
+    if (photo) assert.equal(takesPagePhoto(solveScreen(screen)), false, JSON.stringify(screen));
+    // Once the count says the month is spent, "Try another problem" is
+    // withheld to protect the answer, and no drop or paste gets to do what
+    // that button would have, with the photo held or without it.
+    if (answer && arrival !== null) assert.equal(takesPagePhoto(solveScreen(screen)), false, JSON.stringify(screen));
+  }
+});
+
+test("with solves left and no photo, the picker's page still takes one, over a kept answer too", () => {
+  assert.equal(takesPagePhoto(solveScreen({ refused: null, arrival: null, photo: false, answer: false })), true);
+  assert.equal(takesPagePhoto(solveScreen({ refused: null, arrival: null, photo: false, answer: true })), true);
+});
+
+test("/solve's page handler runs handleFile from nowhere but behind that gate", () => {
+  const source = readFileSync(join(ROOT, "app/solve/page.tsx"), "utf8");
+  const picker = source.indexOf("{!image && !wall?.replacesPicker && (");
+  const preview = source.indexOf("{image && !hint && (");
+  assert.ok(picker > 0 && preview > picker, "the picker block, then the preview");
+  const calls = [...source.matchAll(/void handleFile\(/g)].map((m) => m.index);
+  assert.equal(calls.length, 4, "the page handler and the picker's three inputs");
+  const outside = calls.filter((at) => at < picker || at > preview);
+  assert.equal(outside.length, 1);
+  assert.match(source.slice(outside[0] - 30, outside[0]), /if \(file && !closed\) $/);
 });

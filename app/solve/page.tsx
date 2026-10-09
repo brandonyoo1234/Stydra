@@ -23,7 +23,7 @@ import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { fileDataUrl, redrawDataUrl } from "@/lib/photo-downscale";
-import { listenForFiles } from "@/lib/file-drop";
+import { listenForFiles, takesPagePhoto } from "@/lib/file-drop";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import { canTryAnother, liftsSolveWall, solveWall, solveWallOnArrival, solveWallSentence } from "@/lib/solve-wall";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -438,10 +438,12 @@ export default function SolvePage() {
    * the tab instead. Both now go where the picker's own choice goes, so the
    * size check and "Couldn't load that photo" are the same ones.
    *
-   * Not during an analysis, which is about the photo already here, and not
-   * over a spent month, where the picker itself is not drawn.
+   * Only while the picker itself is drawn, the same two conditions as the
+   * block below that draws it: a photo already held, its analysis or its
+   * answer with it, is not replaced by a stray drop or paste, and over a
+   * spent month there is no picker. See `takesPagePhoto`.
    */
-  const closed = loading || !!wall?.replacesPicker;
+  const closed = !takesPagePhoto({ photo: image !== null, pickerReplaced: !!wall?.replacesPicker });
   const pageFile = useRef<(file: File | undefined) => void>(() => {});
   useEffect(() => {
     pageFile.current = (file) => {

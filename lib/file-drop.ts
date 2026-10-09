@@ -70,6 +70,27 @@ export function pasteHasText<F>(data: ClipData<F> | null | undefined): boolean {
   return Array.from(data?.items ?? []).some((i) => i.kind === "string" && i.type === "text/plain");
 }
 
+/**
+ * Does /solve take a picture dropped on the page or pasted, right now?
+ *
+ * Only while its own picker is drawn: no photo held, and no wall standing
+ * where the picker stood. The picker's three inputs are the only other way a
+ * photo arrives, and they are not on the page once one is held, so a new
+ * photo could never land on an answer being read. The page-wide listeners
+ * first asked only "not loading, no wall in the picker's place", and the wall
+ * the count raises waits while a photo is on screen: a free student reading
+ * the fifth of five answers, photo still above it, pressed Cmd-V with a
+ * screenshot on the clipboard and lost the answer and its kept copy to a
+ * preview whose Analyze could only be refused. "Try another problem" is
+ * hidden at a spent month for that same loss (lib/solve-wall.ts).
+ *
+ * So the listeners open and close with the picker. A held photo is changed
+ * the way it always was, by Clear, which is a press the student meant.
+ */
+export function takesPagePhoto(screen: { photo: boolean; pickerReplaced: boolean }): boolean {
+  return !screen.photo && !screen.pickerReplaced;
+}
+
 /** What a page does with the files it is handed. */
 export interface PageFileHandlers<L, F> {
   /** Files dropped on the page, outside any zone that took them itself. */
