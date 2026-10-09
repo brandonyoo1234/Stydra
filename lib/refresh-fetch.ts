@@ -90,3 +90,81 @@ export function keepSessionThroughServerErrors(base?: typeof fetch): typeof fetc
     return new Response(response.body, { status, statusText: "Service Unavailable", headers: response.headers });
   };
 }
+
+/**
+ * A database write that would go out as nobody, held back.
+ *
+ * supabase-js signs each request with the session's access token, and when it
+ * has no usable session it signs with the publishable key instead: the anon
+ * role. That is right for a visitor. It is wrong for a student whose session
+ * is stored but could not be refreshed just now, which is the state the fetch
+ * above keeps them in through a 429 or a 5xx: signed in on the screen, anon on
+ * the wire. Row-level security then answers their UPDATE with "0 rows" and
+ * their INSERT with 42501, and both read exactly like the database refusing
+ * the student. lib/outbox-flush.ts threw away every queued rating and the
+ * queued study day on that answer, and a rating given in the same minutes
+ * resolved as saved with nothing written.
+ *
+ * So a write that carries the publishable key as its bearer while a session
+ * sits in storage does not go out. It rejects the way a dropped connection
+ * does, which every caller already keeps for later (`worthKeeping` in
+ * lib/card-progress.ts: no code, not an abort), and the write goes again once
+ * the refresh works.
+ *
+ * Only writes: an anon read returns nothing and destroys nothing. Only
+ * /rest/v1/. Only with a session stored: a visitor's own anon writes pass
+ * untouched. The publishable key is read off the request (supabase-js sends it
+ * as `apikey` on every one), so there is no second copy of it here to drift.
+ */
+const REST_WRITES: ReadonlySet<string> = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+/** What the rejected write says. It is a TypeError, as a dropped connection is, and not an abort: it is kept. */
+export const HELD_WRITE_MESSAGE = "write held: the session could not be refreshed, and the request would have gone out as a visitor";
+
+/**
+ * Is a session stored for the project this URL belongs to? The key is the one
+ * supabase-js derives from its URL: `sb-<first host label>-auth-token`. Exact,
+ * because `-auth-token-code-verifier` sits beside it for a visitor halfway
+ * through a password reset, and that is not a session. A storage that refuses
+ * to be read answers no, and the request goes out as it would have.
+ *
+ * Asked of the key names, as lib/auth-hint.ts asks: the value is the SDK's to
+ * read, and whether it is there is all this needs.
+ */
+export function sessionStoredFor(url: string): boolean {
+  try {
+    if (typeof localStorage === "undefined") return false;
+    const ref = new URL(url).hostname.split(".")[0];
+    return Object.keys(localStorage).includes(`sb-${ref}-auth-token`);
+  } catch {
+    return false;
+  }
+}
+
+/** Is this a /rest/v1/ write carrying the publishable key where the student's token belongs? */
+export function isAnonWrite(input: RequestInfo | URL, init?: RequestInit): boolean {
+  const request = typeof input === "object" && !(input instanceof URL) ? input : null;
+  const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+  if (!REST_WRITES.has(method)) return false;
+  let path: string;
+  try {
+    path = new URL(urlOf(input), "http://localhost").pathname;
+  } catch {
+    return false;
+  }
+  if (!path.includes("/rest/v1/")) return false;
+  const headers = new Headers(init?.headers ?? request?.headers);
+  const key = headers.get("apikey");
+  return !!key && headers.get("authorization") === `Bearer ${key}`;
+}
+
+/**
+ * `inner`, except that a write which would go out as anon while a session is
+ * stored rejects instead. `stored` is for tests.
+ */
+export function holdWritesSentAsAnon(inner: typeof fetch, stored: (url: string) => boolean = sessionStoredFor): typeof fetch {
+  return (input, init) => {
+    if (isAnonWrite(input, init) && stored(urlOf(input))) return Promise.reject(new TypeError(HELD_WRITE_MESSAGE));
+    return inner(input, init);
+  };
+}

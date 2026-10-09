@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { keepSessionThroughServerErrors } from "@/lib/refresh-fetch";
+import { holdWritesSentAsAnon, keepSessionThroughServerErrors } from "@/lib/refresh-fetch";
 import { withDeadline } from "@/lib/supabase-deadline";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -29,9 +29,13 @@ const supabasePublishableKey =
  * it one 500 from the auth server signed the student out. Around that,
  * lib/supabase-deadline.ts puts a clock on every auth and database request, so
  * one that stalls ends in the screen's error and Retry instead of a spinner.
+ * Outermost, `holdWritesSentAsAnon` stops a write the SDK signed with the
+ * publishable key while a session is stored: a refresh that is failing leaves
+ * the student signed in here and anon to the database, whose refusal is then
+ * not about them.
  */
 export const supabase = createClient(supabaseUrl, supabasePublishableKey, {
-  global: { fetch: withDeadline(keepSessionThroughServerErrors()) },
+  global: { fetch: holdWritesSentAsAnon(withDeadline(keepSessionThroughServerErrors())) },
 });
 
 /**

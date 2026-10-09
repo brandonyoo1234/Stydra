@@ -16,6 +16,15 @@ export type FlushResult = {
 
 const noWait = () => Promise.resolve();
 
+/**
+ * How long a flush waits to learn whose session the client holds. The read is
+ * local unless the token has expired, and then it is a refresh the SDK retries
+ * for up to 30 s. This is the longest any one request of a flush could already
+ * take (lib/supabase-deadline.ts's write deadline), so a flush is no slower to
+ * give up than it was.
+ */
+export const SESSION_WAIT_MS = 30_000;
+
 /** One flush per account at a time; a call during one asks it to go round again. */
 const running = new Map<string, { again: boolean; done: Promise<FlushResult> }>();
 
@@ -55,9 +64,15 @@ export function onFlushed(listener: (userId: string, result: FlushResult) => voi
  * `recordStudyDayAt` with the day they were queued under, and leave
  * `logStudySession`'s memo of today alone.
  *
- * A browser that knows it is offline is not asked to try at all.
+ * A browser that knows it is offline is not asked to try at all, and neither
+ * is a client that would not be sending as this student (`sendsAs`): the box
+ * is left as it is and the next mount or `online` asks again.
  */
-export function flushOutbox(client: SupabaseClient, userId: string): Promise<FlushResult> {
+export function flushOutbox(
+  client: SupabaseClient,
+  userId: string,
+  { sessionWaitMs = SESSION_WAIT_MS }: { sessionWaitMs?: number } = {},
+): Promise<FlushResult> {
   const live = running.get(userId);
   if (live) {
     live.again = true;
@@ -70,7 +85,7 @@ export function flushOutbox(client: SupabaseClient, userId: string): Promise<Flu
     try {
       do {
         state.again = false;
-        await pass(client, userId, daysRecorded);
+        await pass(client, userId, daysRecorded, sessionWaitMs);
       } while (state.again);
     } finally {
       running.delete(userId);
@@ -83,8 +98,44 @@ export function flushOutbox(client: SupabaseClient, userId: string): Promise<Flu
   return state.done;
 }
 
-async function pass(client: SupabaseClient, userId: string, daysRecorded: string[]): Promise<void> {
+/**
+ * Would this client's requests go out as this student?
+ *
+ * supabase-js signs with the publishable key when it has no usable session,
+ * and lib/refresh-fetch.ts keeps a session stored through a refresh the auth
+ * server failed. In that state every request of a flush is the anon role's:
+ * the UPDATE matches no rows, the INSERT is refused with 42501, and each one
+ * read as the database's verdict on the student emptied the box. So no
+ * session, somebody else's session, a read that threw and a read still out
+ * after `waitMs` all mean the same thing: not now.
+ *
+ * A client with no `auth` at all signs nothing on its own and has no anon
+ * fallback to guard against; it is taken at its word.
+ */
+async function sendsAs(client: SupabaseClient, userId: string, waitMs: number): Promise<boolean> {
+  const auth = (client as { auth?: SupabaseClient["auth"] }).auth;
+  if (!auth) return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const session = await Promise.race([
+      auth.getSession().then(({ data }) => data.session),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), waitMs);
+      }),
+    ]);
+    return session?.user?.id === userId;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pass(client: SupabaseClient, userId: string, daysRecorded: string[], sessionWaitMs: number): Promise<void> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  const waiting = pending(userId);
+  if (waiting.ratings + waiting.days === 0) return;
+  if (!(await sendsAs(client, userId, sessionWaitMs))) return;
   const queued = Object.values(readOutbox(userId).ratings).sort((a, b) => a.ratedAt - b.ratedAt);
   for (const entry of queued) {
     const { ratedAt, ...fields } = entry;

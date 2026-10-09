@@ -190,7 +190,7 @@ test("through a real client, a stalled read is one request and an error at 15 s,
 test("the app's browser client is built with the deadline around the refresh fetch", () => {
   const code = withoutComments(readFileSync(join(process.cwd(), "lib/supabase.ts"), "utf8"));
   const call = /createClient\(([\s\S]*?)\);/.exec(code)?.[1] ?? "";
-  assert.match(call, /global:\s*\{\s*fetch:\s*withDeadline\(\s*keepSessionThroughServerErrors\(\)\s*\)\s*\}/,
+  assert.match(call, /global:\s*\{\s*fetch:\s*(?:holdWritesSentAsAnon\(\s*)?withDeadline\(\s*keepSessionThroughServerErrors\(\)\s*\)\s*\)?\s*\}/,
     "lib/supabase.ts's createClient does not wrap its fetch in withDeadline");
   assert.match(code, /import\s*\{\s*withDeadline\s*\}\s*from\s*"@\/lib\/supabase-deadline"/);
 });
