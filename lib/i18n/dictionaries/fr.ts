@@ -506,6 +506,9 @@ const fr: Dictionary = {
     firstPackSub: "Collez vos notes et regardez Stydra les transformer en cartes, un guide et un quiz.",
     aheadStreakSub: "Rien à réviser pour l’instant — en attendant, prenez de l’avance avec un nouveau pack.",
     aheadNoStreakSub: "Rien à réviser. Étudiez n’importe quel pack aujourd’hui pour allumer votre série.",
+    // w49 home-back-line
+    backDueSub: { one: "Bon retour parmi nous. {count} carte vous attend. Une session lance une nouvelle série.", other: "Bon retour parmi nous. {count} cartes vous attendent. Une session lance une nouvelle série." },
+    backAheadSub: "Bon retour parmi nous. Rien à réviser. Étudiez n’importe quel pack pour lancer une nouvelle série.",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

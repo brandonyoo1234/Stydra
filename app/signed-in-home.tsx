@@ -35,6 +35,7 @@ import { forgetCheckoutOrigin, peekCheckoutOrigin } from "@/lib/checkout-origin"
 import { forgetPaidArrival, paidArrivalStands, paidArrivalWaitedOut, recordPaidArrival, recordWaitedOut } from "@/lib/paid-arrival";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { useNewDay } from "@/lib/use-new-day";
+import { homeHeroSub } from "@/lib/home-hero-sub";
 
 /**
  * Which offer these rows are about, on both halves of shown→checkout.
@@ -690,6 +691,19 @@ export default function SignedInHome({
     !loadFailed && dueCount === 0 && !studiedToday && atRiskStreak === null && streak === 0
       ? newestPack
       : null;
+  // The sentence under the heading. A student back after a streak ended is
+  // told so; a day list that could not be read greets nobody. See
+  // lib/home-hero-sub.ts.
+  const heroSub = homeHeroSub({
+    dueCount,
+    streak,
+    studiedToday,
+    heldYesterday,
+    atRiskStreak,
+    packsCount,
+    hasLapsedPack: lapsedPack !== null,
+    studiedDays: studiedDates === null ? null : studiedDates.size,
+  });
   /**
    * The day to come back, on the all-clear screen only — the same branch that
    * draws "All clear — you're ahead" below, and nowhere else.
@@ -1057,23 +1071,7 @@ export default function SignedInHome({
                           : t("home.allClearHeading")}
                   </h2>
                   <p className="mt-3 max-w-[var(--measure)] text-sm sm:text-base leading-relaxed" style={{ color: S.prose }}>
-                    {dueCount > 0
-                      ? streak !== null && streak > 0
-                        ? studiedToday
-                          ? t("home.dueStreakSafeSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
-                          : heldYesterday
-                            ? t("home.dueStreakHeldSub", { streak })
-                            : t("home.dueStreakSub", { streak, mins: Math.max(2, Math.ceil(dueCount / 6)) })
-                        : t("home.dueNoStreakSub")
-                      : atRiskStreak !== null
-                        ? heldYesterday
-                          ? t("home.keepStreakHeldSub")
-                          : t("home.keepStreakSub")
-                        : packsCount === 0 && !lapsedPack
-                          ? t("home.firstPackSub")
-                          : streak === null || streak > 0
-                            ? t("home.aheadStreakSub")
-                            : t("home.aheadNoStreakSub")}
+                    {t(heroSub.key, heroSub.vars)}
                   </p>
                   {/* The day, said out loud — see `comeBack`. The sentence
                       above no longer says "tomorrow", because it is not always

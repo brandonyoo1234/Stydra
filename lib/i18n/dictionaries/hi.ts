@@ -503,6 +503,9 @@ const hi: Dictionary = {
     firstPackSub: "अपने नोट्स पेस्ट करें और देखें Stydra उन्हें फ़्लैशकार्ड, एक गाइड और एक क्विज़ में बदल देता है।",
     aheadStreakSub: "अभी कुछ बकाया नहीं — तब तक एक नए पैक से आगे बढ़ें।",
     aheadNoStreakSub: "कुछ बकाया नहीं। अपनी स्ट्रीक जलाने के लिए आज कोई भी पैक पढ़ें।",
+    // w49 home-back-line
+    backDueSub: { one: "आपको वापस देखकर अच्छा लगा। {count} कार्ड इंतज़ार कर रहा है। एक सत्र से नई स्ट्रीक शुरू होती है।", other: "आपको वापस देखकर अच्छा लगा। {count} कार्ड इंतज़ार कर रहे हैं। एक सत्र से नई स्ट्रीक शुरू होती है।" },
+    backAheadSub: "आपको वापस देखकर अच्छा लगा। कुछ भी बकाया नहीं है। नई स्ट्रीक शुरू करने के लिए कोई भी पैक पढ़ें।",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

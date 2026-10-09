@@ -509,6 +509,9 @@ const si: Dictionary = {
     firstPackSub: "ඔබේ සටහන් අලවා Stydra ඒවා ෆ්ලෑෂ්කාඩ්, මාර්ගෝපදේශයක් සහ ප්‍රශ්නාවලියක් බවට පත් කරනු බලන්න.",
     aheadStreakSub: "දැන් නියමිත කිසිවක් නැත — ඒ අතරතුර නව පැකේජයකින් ඉදිරියට යන්න.",
     aheadNoStreakSub: "නියමිත කිසිවක් නැත. ඔබේ අඛණ්ඩ පෙළ දැල්වීමට අද ඕනෑම පැකේජයක් අධ්‍යයනය කරන්න.",
+    // w49 home-back-line
+    backDueSub: { one: "ඔබ නැවත පැමිණීම සතුටක්. කාඩ්පත් {count}ක් බලා සිටී. එක් සැසියකින් නව අඛණ්ඩ පෙළක් ඇරඹේ.", other: "ඔබ නැවත පැමිණීම සතුටක්. කාඩ්පත් {count}ක් බලා සිටී. එක් සැසියකින් නව අඛණ්ඩ පෙළක් ඇරඹේ." },
+    backAheadSub: "ඔබ නැවත පැමිණීම සතුටක්. නියමිත කිසිවක් නැත. නව අඛණ්ඩ පෙළක් පටන් ගැනීමට ඕනෑම පැකේජයක් අධ්‍යයනය කරන්න.",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

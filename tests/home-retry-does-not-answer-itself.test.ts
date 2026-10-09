@@ -358,7 +358,10 @@ test("every claim the flag gates is still on the far side of it", () => {
 
   // The heading and its sub are the two sentences the defect printed. Both sit
   // under the same guard as the banner, on the other branch of it.
-  for (const claim of ["home.allClearHeading", "home.aheadStreakSub", "home.dueHeading"]) {
+  // The sub is chosen in lib/home-hero-sub.ts since w49, so the claim on this
+  // screen is the one place that draws its answer.
+  for (const claim of ["home.allClearHeading", "t(heroSub.key, heroSub.vars)", "home.dueHeading"]) {
+    assert.ok(HOME.includes(claim), `${claim} is gone from the home; this guard would be reading the top of the file`);
     const guards = guardsAt(HOME, HOME.indexOf(claim));
     assert.ok(guards.some((g) => /\bloadFailed\b/.test(g)), `${claim} is stated without asking whether the read worked`);
   }

@@ -695,6 +695,11 @@ const en = {
     firstPackSub: "Paste your notes and watch Stydra turn them into flashcards, a guide and a quiz.",
     aheadStreakSub: "Nothing due right now — get ahead with a new pack in the meantime.",
     aheadNoStreakSub: "Nothing due. Study any pack today to light your streak.",
+    // w49 home-back-line: the same two no-streak lines for a student who has
+    // studied before and comes back to a streak that ended. See
+    // lib/home-hero-sub.ts.
+    backDueSub: { one: "Good to see you back. {count} card is waiting. One session starts a new streak.", other: "Good to see you back. {count} cards are waiting. One session starts a new streak." },
+    backAheadSub: "Good to see you back. Nothing is due. Study any pack to start a new streak.",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

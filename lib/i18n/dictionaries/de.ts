@@ -506,6 +506,9 @@ const de: Dictionary = {
     firstPackSub: "Füge deine Notizen ein und sieh zu, wie Stydra sie in Karteikarten, einen Leitfaden und ein Quiz verwandelt.",
     aheadStreakSub: "Gerade nichts fällig — leg in der Zwischenzeit mit einem neuen Paket vor.",
     aheadNoStreakSub: "Nichts fällig. Lerne heute ein beliebiges Paket, um deine Serie zu entfachen.",
+    // w49 home-back-line
+    backDueSub: { one: "Schön, dass du wieder da bist. {count} Karte wartet. Eine Sitzung startet eine neue Serie.", other: "Schön, dass du wieder da bist. {count} Karten warten. Eine Sitzung startet eine neue Serie." },
+    backAheadSub: "Schön, dass du wieder da bist. Nichts ist fällig. Lerne ein beliebiges Paket, um eine neue Serie zu starten.",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

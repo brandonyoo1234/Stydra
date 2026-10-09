@@ -144,7 +144,11 @@ test("the all-clear branch draws the next-review line and its calendar link", ()
     "the calendar link is not drawn in an in-app browser, where Google signs nobody in");
   // It sits in the hero's sentence block, after the all-clear sentence and
   // before the buttons row — not in the load-failed branch.
-  assert.ok(at > HOME.indexOf('t("home.aheadNoStreakSub")'));
+  // The sentence is chosen in lib/home-hero-sub.ts since w49; an anchor that
+  // is not found answers -1 and would pass this for any position.
+  const sentence = HOME.indexOf("{t(heroSub.key, heroSub.vars)}");
+  assert.ok(sentence > 0, "the hero's sentence is no longer drawn from heroSub");
+  assert.ok(at > sentence);
   assert.ok(at < HOME.indexOf('<div className="mt-6 flex flex-wrap gap-3">'));
   assert.match(HOME, /const \[inApp\] = useState\(\(\) => typeof navigator !== "undefined" && isInAppBrowser\(navigator\.userAgent\)\)/);
 });

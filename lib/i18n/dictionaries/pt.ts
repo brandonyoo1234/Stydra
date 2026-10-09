@@ -506,6 +506,9 @@ const pt: Dictionary = {
     firstPackSub: "Cole suas anotações e veja o Stydra transformá-las em flashcards, um guia e um quiz.",
     aheadStreakSub: "Nada pendente agora — enquanto isso, adiante-se com um novo pacote.",
     aheadNoStreakSub: "Nada pendente. Estude qualquer pacote hoje para acender sua sequência.",
+    // w49 home-back-line
+    backDueSub: { one: "Que bom ver você de volta. {count} cartão está esperando. Uma sessão começa uma nova sequência.", other: "Que bom ver você de volta. {count} cartões estão esperando. Uma sessão começa uma nova sequência." },
+    backAheadSub: "Que bom ver você de volta. Nada pendente. Estude qualquer pacote para começar uma nova sequência.",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

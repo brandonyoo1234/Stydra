@@ -524,6 +524,9 @@ const ko: Dictionary = {
     firstPackSub: "필기를 붙여 넣으면 Stydra가 플래시카드와 가이드, 퀴즈로 바꿔 줍니다.",
     aheadStreakSub: "지금은 복습할 것이 없습니다. 그동안 새 팩으로 앞서 나가 보세요.",
     aheadNoStreakSub: "복습할 것이 없습니다. 오늘 아무 팩이나 공부해 연속 기록에 불을 켜세요.",
+    // w49 home-back-line
+    backDueSub: { other: "다시 오셔서 반갑습니다. 카드 {count}장이 기다리고 있습니다. 한 번만 공부하면 새 연속 기록이 시작됩니다." },
+    backAheadSub: "다시 오셔서 반갑습니다. 복습할 것은 없습니다. 아무 팩이나 공부하면 새 연속 기록이 시작됩니다.",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

@@ -489,6 +489,9 @@ const zh: Dictionary = {
     firstPackSub: "粘贴你的笔记，看着 Stydra 把它们变成抽认卡、一份指南和一个测验。",
     aheadStreakSub: "现在没有待办——这段时间可以用一个新学习包提前准备。",
     aheadNoStreakSub: "没有待办。今天学任何学习包来点燃你的连续记录。",
+    // w49 home-back-line
+    backDueSub: { other: "欢迎回来。有 {count} 张卡在等你。学一次就能开启新的连续记录。" },
+    backAheadSub: "欢迎回来。没有待办。学任何学习包就能开启新的连续记录。",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

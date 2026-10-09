@@ -9,53 +9,53 @@
  * carried by the grace day, and read the words written for a student who
  * never missed, so the one thing the grace exists to do went unsaid.
  *
- * The screen has no runtime harness in the suite, so the choice is pinned
- * against its source, the way tests/nothing-due-is-not-a-dead-end.test.ts pins
- * the sentence beside it, and the words are held in all ten languages.
+ * The screen has no runtime harness in the suite. The choice was pinned
+ * against its source until w49 lifted it into lib/home-hero-sub.ts; it is
+ * asked there now, and the words are held in all ten languages.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LOCALES } from "../lib/i18n/config";
 import { loadDictionary, translate } from "../lib/i18n";
+import { homeHeroSub, type HomeHeroSubInput } from "../lib/home-hero-sub";
 import { src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const HOME = withoutComments(src("app/signed-in-home.tsx"));
 
-/** The hero's sub-line, from its opening tag to its close. */
-function subLine(): string {
-  const open = HOME.indexOf('<p className="mt-3 max-w-[var(--measure)] text-sm sm:text-base leading-relaxed"');
-  assert.ok(open > 0, "the hero's sub-line moved or changed its classes; this guard is reading nothing");
-  const close = HOME.indexOf("</p>", open);
-  return HOME.slice(open, close);
-}
-
-const MINS = String.raw`\{ streak, mins: Math\.max\(2, Math\.ceil\(dueCount \/ 6\)\) \}`;
+// Since w49 the choice is lib/home-hero-sub.ts and the screen draws its
+// answer, so these four ask the function what the regexes used to read off
+// the ternary. tests/home-hero-sub.test.ts holds the whole table, and that
+// the screen hands the function the values named here.
+const DUE: HomeHeroSubInput = {
+  dueCount: 14,
+  streak: 5,
+  studiedToday: false,
+  heldYesterday: false,
+  atRiskStreak: null,
+  packsCount: 2,
+  hasLapsedPack: false,
+  studiedDays: 5,
+};
 
 test("a day already on record is told the streak is safe before anything asks them to keep it", () => {
-  const sub = subLine();
-  const safe = sub.indexOf('"home.dueStreakSafeSub"');
-  const keep = sub.indexOf('"home.dueStreakSub"');
-  assert.ok(safe > 0, "the home never says the streak is safe");
-  assert.ok(keep > safe, "the at-risk sentence is chosen before the day is consulted");
-  assert.match(
-    sub,
-    new RegExp(
-      String.raw`dueCount > 0\s*\?\s*streak !== null && streak > 0\s*\?\s*studiedToday\s*\?\s*t\("home\.dueStreakSafeSub", ${MINS}\)`,
-    ),
-    "the safe sentence does not hang on studiedToday, inside the due-cards branch, under a real streak",
-  );
+  assert.match(HOME, /\{t\(heroSub\.key, heroSub\.vars\)\}/, "the hero's sub-line is not the function's answer");
+  assert.match(HOME, /const heroSub = homeHeroSub\(\{[^}]*\bstudiedToday,[^}]*\bheldYesterday,/, "the day is not handed to the choice");
+  // 14 cards at six a minute is three minutes: the same sum the line always quoted.
+  assert.deepEqual(homeHeroSub({ ...DUE, studiedToday: true }), { key: "home.dueStreakSafeSub", vars: { streak: 5, mins: 3 } });
+  assert.deepEqual(homeHeroSub(DUE), { key: "home.dueStreakSub", vars: { streak: 5, mins: 3 } });
+  // The safe sentence hangs on a real streak, inside the due-cards branch.
+  for (const streak of [null, 0]) {
+    assert.notEqual(homeHeroSub({ ...DUE, streak, studiedToday: true }).key, "home.dueStreakSafeSub");
+  }
+  assert.notEqual(homeHeroSub({ ...DUE, dueCount: 0, studiedToday: true }).key, "home.dueStreakSafeSub");
 });
 
 test("a missed day the grace carried is named, and only when today has no session", () => {
-  const sub = subLine();
-  assert.match(
-    sub,
-    new RegExp(
-      String.raw`studiedToday\s*\?\s*t\("home\.dueStreakSafeSub"[^)]*\)\)? \}\)\s*:\s*heldYesterday\s*\?\s*t\("home\.dueStreakHeldSub", \{ streak \}\)\s*:\s*t\("home\.dueStreakSub", ${MINS}\)`,
-    ),
-    "safe, then held, then the ordinary sentence: the order is the meaning",
-  );
+  // Safe, then held, then the ordinary sentence: the order is the meaning.
+  assert.deepEqual(homeHeroSub({ ...DUE, heldYesterday: true }), { key: "home.dueStreakHeldSub", vars: { streak: 5 } });
+  assert.equal(homeHeroSub({ ...DUE, heldYesterday: true, studiedToday: true }).key, "home.dueStreakSafeSub");
+  assert.equal(homeHeroSub(DUE).key, "home.dueStreakSub");
   // A read that failed is not a missed day, and a studied today is not held.
   assert.match(
     HOME,
@@ -65,16 +65,24 @@ test("a missed day the grace carried is named, and only when today has no sessio
 });
 
 test("with nothing due, the at-risk screen says the streak was held too", () => {
-  assert.match(
-    subLine(),
-    /atRiskStreak !== null\s*\?\s*heldYesterday\s*\?\s*t\("home\.keepStreakHeldSub"\)\s*:\s*t\("home\.keepStreakSub"\)/,
-  );
+  const atRisk = { ...DUE, dueCount: 0, atRiskStreak: 5 };
+  assert.deepEqual(homeHeroSub({ ...atRisk, heldYesterday: true }), { key: "home.keepStreakHeldSub" });
+  assert.deepEqual(homeHeroSub(atRisk), { key: "home.keepStreakSub" });
 });
 
 test("no streak and an unread streak keep the sentences they had", () => {
-  const sub = subLine();
-  assert.match(sub, /:\s*t\("home\.dueNoStreakSub"\)\s*:\s*atRiskStreak !== null/);
-  assert.equal(sub.split("studiedToday").length - 1, 1, "the day is consulted once, in the streak branch");
+  // No study day on record: the account the no-streak sentence was written for.
+  for (const streak of [null, 0]) {
+    for (const [studiedToday, heldYesterday] of [[false, false], [true, false], [false, true], [true, true]]) {
+      assert.deepEqual(
+        homeHeroSub({ ...DUE, streak, studiedToday, heldYesterday, studiedDays: 0 }),
+        { key: "home.dueNoStreakSub" },
+        "the day is consulted outside the streak branch",
+      );
+    }
+  }
+  // And an unread streak is never a streak that ended, whatever the days say.
+  assert.deepEqual(homeHeroSub({ ...DUE, streak: null }), { key: "home.dueNoStreakSub" });
 });
 
 test("the three sentences exist in every language, carry the number, and are not the old one", async () => {

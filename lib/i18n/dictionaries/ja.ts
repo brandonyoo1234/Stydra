@@ -490,6 +490,9 @@ const ja: Dictionary = {
     firstPackSub: "ノートを貼り付ければ、Stydra がフラッシュカード、ガイド、クイズに変えます。",
     aheadStreakSub: "今は予定がありません——その間に新しいパックで先に進みましょう。",
     aheadNoStreakSub: "予定はありません。連続記録に火を灯すため、今日どれかのパックを学びましょう。",
+    // w49 home-back-line
+    backDueSub: { other: "おかえりなさい。{count}枚のカードが待っています。1回の学習で新しい連続記録が始まります。" },
+    backAheadSub: "おかえりなさい。予定はありません。どれかのパックを学ぶと新しい連続記録が始まります。",
     // w34 home-next-review: the all-clear screen names the next review day
     // and count, and puts that day in a calendar — `comeBack` in
     // app/signed-in-home.tsx.

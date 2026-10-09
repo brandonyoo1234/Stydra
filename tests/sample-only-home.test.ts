@@ -23,6 +23,7 @@ import assert from "node:assert/strict";
 import { guardsAt, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 import { ownPackCount } from "../lib/own-pack-count";
+import { homeHeroSub } from "../lib/home-hero-sub";
 import { SAMPLE_PACK_TITLES } from "../lib/demo-packs/titles";
 
 const HOME = "app/signed-in-home.tsx";
@@ -100,7 +101,7 @@ test("the way-back strip moves under the hero for a student holding only the sam
 });
 
 test("the first-pack hero and its button are for a student who made nothing", () => {
-  for (const key of ["home.firstPackHeading", "home.firstPackSub", "home.createFirstPack"]) {
+  for (const key of ["home.firstPackHeading", "home.createFirstPack"]) {
     const sites = [...S.matchAll(new RegExp(`t\\("${key.replace(".", "\\.")}"\\)`, "g"))].map((m) => m.index);
     assert.ok(sites.length > 0, `${key} is gone from the home`);
     for (const at of sites) {
@@ -108,6 +109,18 @@ test("the first-pack hero and its button are for a student who made nothing", ()
       assert.match(guard, /\bpacksCount === 0\b/, `${key} is not behind the student's own count: ${guard}`);
       assert.doesNotMatch(guard, /\blibraryCount\b/, `${key} counts the sample again: ${guard}`);
     }
+  }
+  // The sentence under the heading is chosen in lib/home-hero-sub.ts since
+  // w49. It is handed the student's own count and nothing about the library,
+  // and it says "first pack" for a count of exactly zero.
+  const call = S.match(/const heroSub = homeHeroSub\(\{([\s\S]*?)\}\);/);
+  assert.ok(call, "the home no longer asks lib/home-hero-sub.ts for its sentence");
+  assert.match(call[1], /\bpacksCount,/, "the sentence is not chosen on the student's own count");
+  assert.doesNotMatch(call[1], /\blibraryCount\b/, "home.firstPackSub counts the sample again");
+  const nothingDue = { dueCount: 0, streak: 0, studiedToday: false, heldYesterday: false, atRiskStreak: null, hasLapsedPack: false, studiedDays: 0 };
+  assert.equal(homeHeroSub({ ...nothingDue, packsCount: 0 }).key, "home.firstPackSub");
+  for (const packsCount of [null, 1, 8]) {
+    assert.notEqual(homeHeroSub({ ...nothingDue, packsCount }).key, "home.firstPackSub", `first-pack words at a count of ${packsCount}`);
   }
 });
 
@@ -173,23 +186,30 @@ test("the heading and the button agree when the only pack is the sample", () => 
   // it. Before the sample that student could not exist — no pack, no
   // `newestPack`, no streak to keep — so the heading checked for zero packs
   // first. Now it checks the streak first, the same order as the buttons.
-  for (const [streakKey, firstKey] of [
-    ["home.keepStreakHeading", "home.firstPackHeading"],
-    ["home.keepStreakSub", "home.firstPackSub"],
-  ]) {
-    const streakAt = S.indexOf(`t("${streakKey}"`);
-    const firstAt = S.indexOf(`t("${firstKey}")`);
-    assert.ok(streakAt >= 0 && firstAt >= 0);
-    assert.ok(streakAt < firstAt, `${firstKey} is said before the streak it would contradict`);
-  }
+  const streakAt = S.indexOf('t("home.keepStreakHeading"');
+  const firstAt = S.indexOf('t("home.firstPackHeading")');
+  assert.ok(streakAt >= 0 && firstAt >= 0);
+  assert.ok(streakAt < firstAt, "home.firstPackHeading is said before the streak it would contradict");
   assert.match(S, /packsCount === 0 && !lapsedPack\s*\?\s*t\("home\.firstPackHeading"\)/,
     "a lapsed sample-only student is told to build a pack above a button saying to study one");
-  // The sentence under it, by the same guard: without `!lapsedPack` a lapsed
-  // sample-only student reads "All clear — you're ahead" over "Paste your
-  // notes…", and then a bright "Study anyway", in place of the sentence that
-  // asks for a study today.
-  assert.match(S, /packsCount === 0 && !lapsedPack\s*\?\s*t\("home\.firstPackSub"\)/,
-    "a lapsed sample-only student is told to build a pack below a heading, and above a button, that say to study one");
+  // The sentence under it, in the same order and by the same guard. It is
+  // chosen in lib/home-hero-sub.ts since w49, so it is asked rather than read:
+  // the streak outranks the empty library, and without the lapsed pack's say a
+  // lapsed sample-only student reads "Paste your notes…" above a bright
+  // "Study anyway", in place of a sentence that asks for a study today.
+  const sampleOnly = { dueCount: 0, studiedToday: false, heldYesterday: false, packsCount: 0 };
+  assert.equal(
+    homeHeroSub({ ...sampleOnly, streak: 3, atRiskStreak: 3, hasLapsedPack: false, studiedDays: 3 }).key,
+    "home.keepStreakSub",
+    "home.firstPackSub is said before the streak it would contradict",
+  );
+  assert.match(S, /hasLapsedPack: lapsedPack !== null,/, "the sentence is chosen without knowing a lapsed pack is on offer");
+  for (const studiedDays of [null, 0, 4]) {
+    const said = homeHeroSub({ ...sampleOnly, streak: 0, atRiskStreak: null, hasLapsedPack: true, studiedDays }).key;
+    assert.notEqual(said, "home.firstPackSub",
+      "a lapsed sample-only student is told to build a pack below a heading, and above a button, that say to study one");
+    assert.match(said, /^home\.(aheadNoStreakSub|backAheadSub)$/, `not a sentence that asks for a study today: ${said}`);
+  }
 });
 
 test("the upgrade nudge and the rail count packs the student made", () => {
