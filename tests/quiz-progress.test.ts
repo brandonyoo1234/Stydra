@@ -350,7 +350,9 @@ test("the header names the halfway question and the last one, and no other", () 
 test("the quiz draws the line and the landmark from those two, and keeps one announced verdict", () => {
   assert.match(QUIZ, /const milestone = quizMilestone\(current, questions\.length\);/);
   assert.match(QUIZ, /milestone \? t\(`quiz\.\$\{milestone\}`\) : t\("quiz\.answered", \{ count: progress\.answered \}\)/);
-  assert.match(QUIZ, /t\(`quiz\.\$\{verdictKey\(selected === questions\[current\]\.correct, current\)\}`\)/);
+  // Through `verdictLineKey`, which is `verdictKey` except for a wrong answer
+  // with no panel under it (tests/quiz-verdict-seen.test.ts).
+  assert.match(QUIZ, /t\(`quiz\.\$\{verdictLineKey\(selected === questions\[current\]\.correct, current, loadingExplanation \|\| !!explanation\)\}`\)/);
 
   // The line is for the eye. What is announced is still the one sentence in
   // the status region, so a screen reader does not hear the verdict twice.

@@ -16,7 +16,8 @@ import { isReadFailure, isSessionOutage } from "@/lib/supabase-errors";
 import { coerceStoredPack } from "@/lib/pack-shape";
 import { useSingleFlight } from "@/lib/single-flight";
 import { logStudySession, getStreak } from "@/lib/streak";
-import { quizResult, quizProgress, bandKey, quizMilestone, verdictKey } from "@/lib/quiz-progress";
+import { quizResult, quizProgress, bandKey, quizMilestone } from "@/lib/quiz-progress";
+import { verdictLineKey } from "@/lib/quiz-verdict";
 import { focusIsFree, useFocusOnArrival, useFocusRescue } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, pressesAButton, quizAdvanceKey, quizOptionKey } from "@/lib/keyboard";
 import { ModelProse } from "@/components/ModelProse";
@@ -271,6 +272,25 @@ function QuizScreen({ id }: { id: string }) {
   useEffect(() => {
     if (missedHere) explainBox.current?.scrollIntoView({ block: "nearest" });
   }, [missedHere, current]);
+
+  // The line of words an answer gets back is the other thing the pinned Next
+  // covers. Next is drawn by the same press that fills the line, 66 px of it
+  // pinned above the tab bar, and unless the page was already at its end the
+  // line was under it: measured at 320x568 and 360x620, a right answer's line
+  // sat 78 to 87 px below the top of that row in Korean and 9 px in English.
+  // So the line is scrolled clear at the press too, by as little as shows it,
+  // the way the panel is and by the same rule for motion. Its scroll margin is
+  // the room Next and the tab bar take (see the row itself).
+  //
+  // Not when the panel is drawn: the panel sits right under the line and the
+  // effect above brings it up, and two scrolls for one press would fight. Not
+  // for a quiz picked back up mid-question, and it touches no focus: that is
+  // Next's from the press.
+  const verdictRow = useRef<HTMLParagraphElement>(null);
+  const answeredLive = answeredHere && asking && selected !== null;
+  useEffect(() => {
+    if (answeredLive && !explainBox.current) verdictRow.current?.scrollIntoView({ block: "nearest" });
+  }, [answeredLive, current]);
 
   useEffect(() => {
     // Retry starts a second load without cancelling the first, so the attempt
@@ -983,12 +1003,22 @@ function QuizScreen({ id }: { id: string }) {
                 `aria-hidden`, and outside the live region below on purpose.
                 That region already says "Correct" or "Incorrect" and the right
                 answer; a second sentence here would be the verdict announced
-                twice. */}
-            <p aria-hidden="true" data-quiz-verdict className="h-6 truncate text-sm font-medium leading-6"
+                twice.
+
+                The scroll margin is what keeps it above the pinned Next when
+                the press scrolls it into view (`verdictRow`): 9rem for the tab
+                bar and the Next row, plus the safe area that row is lifted
+                by. A margin for scrolling only; it takes no room.
+
+                A wrong answer's four lines all say the reason is below. With
+                no panel below, a run picked back up on a missed question, the
+                line says "Incorrect" and points nowhere
+                (lib/quiz-verdict.ts). */}
+            <p ref={verdictRow} aria-hidden="true" data-quiz-verdict className="h-6 truncate scroll-mb-[calc(9rem+var(--safe-bottom))] text-sm font-medium leading-6"
               style={{ color: selected !== null && selected === questions[current].correct ? S.primary : S.prose }}>
               {selected !== null && (
                 <span key={current} className={answeredHere ? "study-fx-reveal inline-block max-w-full truncate align-top" : "inline-block max-w-full truncate align-top"}>
-                  {t(`quiz.${verdictKey(selected === questions[current].correct, current)}`)}
+                  {t(`quiz.${verdictLineKey(selected === questions[current].correct, current, loadingExplanation || !!explanation)}`)}
                 </span>
               )}
             </p>
