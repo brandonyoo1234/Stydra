@@ -60,25 +60,25 @@ const ko: Dictionary = {
   // Contextual upgrade prompt for engaged free users (components/UpgradeNudge).
   nudge: {
     heading: {
-      other: "벌써 팩을 {count}개 만들었어요 — 흐름을 제대로 탔네요",
+      other: "벌써 팩을 {count}개 만들었습니다 — 흐름을 제대로 탔습니다",
     },
     body: "같은 필기로 Pro는 플래시카드 {cards}장을 만들고, 팩 개수 제한이 없으며, AI 튜터의 월 한도도 없어지고, 심층 해설 글까지 — 더 빠르게 공부하는 데 필요한 모든 것이 열립니다.",
     cta: "Pro로 업그레이드 — 월 $19.99",
     ctaFirst: "Pro로 업그레이드 — 첫 달 {first}",
     later: "나중에",
-    lastFreePack: "이번 달 무료 팩은 이게 마지막이에요. Pro는 팩 개수 제한이 없어요.",
+    lastFreePack: "이번 달 무료 팩은 이번이 마지막입니다. Pro는 팩 개수 제한이 없습니다.",
   },
   // Add-to-home-screen banner (components/InstallPrompt).
   pwa: {
     installStydra: "Stydra 설치",
     getTheApp: "앱으로 받기",
     iosHint: "공유 버튼을 누른 뒤 “홈 화면에 추가”를 선택하세요.",
-    installHint: "Stydra를 홈 화면에 추가하면 복습할 카드를 한 번에 열 수 있어요.",
+    installHint: "Stydra를 홈 화면에 추가하면 복습할 카드를 한 번에 열 수 있습니다.",
     remindMe: "복습 알림 받기",
     remindersOn: "알림 켜짐",
     remindNotNow: "나중에",
-    remindBlocked: "브라우저 설정에서 알림이 차단돼 있어요.",
-    remindFailed: "알림을 켜지 못했어요. 다시 시도해 볼까요?",
+    remindBlocked: "브라우저 설정에서 알림이 차단되어 있습니다.",
+    remindFailed: "알림을 켜지 못했습니다. 다시 시도해 볼까요?",
     install: "설치",
   },
   nav: {
@@ -323,7 +323,7 @@ const ko: Dictionary = {
       q2: "Quizlet이나 Anki를 계속 써도 되나요?",
       a2: "네. 모든 Stydra 팩은 Anki가 그대로 가져올 수 있는 CSV 파일로 내보낼 수 있고, Quizlet에는 카드를 복사해 가져오기 칸에 붙여 넣을 수 있어서, 카드를 이미 공부하던 곳으로 옮길 수 있습니다. Stydra 안에서는 필기가 학습 가이드, 플래시카드, 퀴즈를 한데 묶은 팩이 되고, 카드는 간격 반복으로 일정이 잡히며, 같은 카드를 바탕으로 답하는 AI 튜터가 있고, 인출 모드는 기억해서 쓴 답을 각 카드의 정답과 대조해 채점합니다.",
       q3: "제 과목에도 되나요?",
-      a3: "어떤 과목이든 됩니다. 필기를 붙여 넣거나 PDF·강의 슬라이드를 올리고, 손글씨 페이지를 찍거나 유튜브 강의 링크를 넣어 보세요 — 생물, 미적분, 법학, 어학, 역사, 무엇이든요. 공부할 수 있는 것이라면 Stydra가 팩으로 만들 수 있습니다.",
+      a3: "어떤 과목이든 됩니다. 필기를 붙여 넣거나 PDF·강의 슬라이드를 올리고, 손글씨 페이지를 찍거나 유튜브 강의 링크를 넣어 보세요 — 생물, 미적분, 법학, 어학, 역사, 무엇이든 좋습니다. 공부할 수 있는 것이라면 Stydra가 팩으로 만들 수 있습니다.",
       q4: "언제든 해지할 수 있나요?",
       a4: "언제든 가능하고, 아무것도 묻지 않습니다. 앱에서 “설정 → 결제 관리”를 열고 결제 포털에서 해지하세요. 만든 것은 모두 그대로 남고, 이미 결제한 기간이 끝날 때까지 요금제가 유지됩니다.",
       q5: "제 데이터는 안전한가요?",
@@ -349,7 +349,7 @@ const ko: Dictionary = {
     },
   },
   auth: {
-    welcomeBack: "다시 오셨네요",
+    welcomeBack: "다시 오신 것을 환영합니다",
     createAccount: "계정 만들기",
     email: "이메일",
     password: "비밀번호",
@@ -361,7 +361,7 @@ const ko: Dictionary = {
     resetSending: "보내는 중…",
     checkEmail: "메일함에서 계정 확인 링크를 눌러 주세요.",
     subtitle: "로그인하거나 계정을 만들고 공부를 시작하세요.",
-    claimSubtitle: { other: "카드 {count}장이 준비됐어요 — 무료 계정을 만들면 그대로 보관됩니다. 결제 정보는 필요 없어요." },
+    claimSubtitle: { other: "카드 {count}장이 준비됐습니다 — 무료 계정을 만들면 그대로 보관됩니다. 결제 정보는 필요 없습니다." },
     signupSubtitle: "무료 계정을 만드세요 — 카드는 필요 없습니다.",
     login: "로그인",
     loggingIn: "로그인 중…",
@@ -390,7 +390,7 @@ const ko: Dictionary = {
     errSamePassword: "지금 쓰고 있는 비밀번호와 같습니다. 다른 것을 골라 주세요.",
     errReauthNeeded: "보안을 위해 다시 로그인한 뒤 변경해 주세요.",
     errSignedOut: "로그아웃되었습니다. 다시 로그인한 뒤 변경해 주세요.",
-    googleInWebview: "Google로 계정을 만드셨나요? 이 앱의 브라우저에서는 Google 로그인이 되지 않아요. Safari나 Chrome에서 Stydra를 열거나, 로그인 화면의 “비밀번호를 잊으셨나요?”를 눌러 비밀번호를 추가하세요.",
+    googleInWebview: "Google로 계정을 만드셨나요? 이 앱의 브라우저에서는 Google 로그인이 되지 않습니다. Safari나 Chrome에서 Stydra를 열거나, 로그인 화면의 “비밀번호를 잊으셨나요?”를 눌러 비밀번호를 추가하세요.",
   },
   /**
    * Setting a new password from an emailed recovery link (/reset-password).
@@ -454,11 +454,11 @@ const ko: Dictionary = {
       "한 팩에 담기는 양보다 자료가 많아 이 팩은 일찍 끝났습니다. 여기 있는 내용은 저장됐습니다 — 나머지는 따로 올리면 두 번째 팩이 됩니다.",
     carryLost:
       "가입하는 사이에 팩이 넘어오지 못했습니다 — 이 브라우저가 보관하지 않았습니다. 노트나 복사해 둔 카드를 붙여넣으면 몇 초 만에 다시 만들어집니다.",
-    carryNotYoursHeading: "그 팩은 로그인하기 전에 만들어졌어요",
+    carryNotYoursHeading: "그 팩은 로그인하기 전에 만들어졌습니다",
     carryNotYours:
-      "계정 없이 이 브라우저에서 만들어져서 이 계정 것이라고 확인할 수 없었습니다 — 그래서 붙지 않았어요. 본인 것이라면 아래에서 카드를 복사해 여기에 붙여 넣으세요. 몇 초면 다시 만들어집니다.",
+      "계정 없이 이 브라우저에서 만들어져서 이 계정 것이라고 확인할 수 없었습니다 — 그래서 붙지 않았습니다. 본인 것이라면 아래에서 카드를 복사해 여기에 붙여 넣으세요. 몇 초면 다시 만들어집니다.",
     carryCopy: "카드 복사하기",
-    proWouldMake: { other: "Pro였다면 같은 필기로 카드 {count}장을 만들었을 거예요." },
+    proWouldMake: { other: "Pro였다면 같은 필기로 카드 {count}장을 만들었을 것입니다." },
     firstPackReturns:
       "카드를 한 번 평가하면 잊어버릴 무렵에 다시 나옵니다. 내일의 복습은 그렇게 만들어집니다.",
     untitledPack: "학습 팩",
@@ -472,7 +472,7 @@ const ko: Dictionary = {
     restoreNotes: "내 노트 되돌리기",
     // upload-notes-box (w34): a draft put back into the form, the topic offer
     // under a short paste, and the cut for a paste over the ceiling.
-    restoredNotes: "지난번 노트를 복원했어요.",
+    restoredNotes: "지난번 노트를 복원했습니다.",
     clearRestored: "지우기",
     makeTopicInstead: "대신 “{topic}” 주제로 팩 만들기",
     useFirstChars: { other: "처음 {count}자만 사용하기" },
@@ -502,22 +502,22 @@ const ko: Dictionary = {
       other: "{count}자 초과했습니다. 줄이거나 두어 개의 작은 팩으로 나눠 보세요 — 어느 쪽이든 카드가 더 또렷해집니다.",
     },
     // upload-last-saved-pack
-    savedRow: "“{title}” 팩은 라이브러리에 저장되어 있어요.",
+    savedRow: "“{title}” 팩은 라이브러리에 저장되어 있습니다.",
     savedRowOpen: "팩 열기",
   },
   home: {
-    goodMorning: "좋은 아침이에요",
-    goodAfternoon: "좋은 오후예요",
-    goodEvening: "좋은 저녁이에요",
+    goodMorning: "좋은 아침입니다",
+    goodAfternoon: "안녕하세요",
+    goodEvening: "좋은 저녁입니다",
     signOut: "로그아웃",
     profile: "프로필",
     today: "오늘",
     dueHeading: { other: "복습할 카드 {count}장" },
     firstPackHeading: "첫 학습 팩을 만들어 보세요",
-    allClearHeading: "다 끝냈어요 — 앞서가고 있네요",
-    dueStreakSub: "{streak}일 연속 기록을 이어 가려면 이것만 끝내면 됩니다 — 약 {mins}분 걸려요.",
+    allClearHeading: "다 끝냈습니다 — 앞서가고 있습니다",
+    dueStreakSub: "{streak}일 연속 기록을 이어 가려면 이것만 끝내면 됩니다 — 약 {mins}분 걸립니다.",
     // w47 home-streak-truth
-    dueStreakSafeSub: "오늘은 이미 기록되어 {streak}일 연속 기록은 안전합니다. 남은 카드는 약 {mins}분 걸려요.",
+    dueStreakSafeSub: "오늘은 이미 기록되어 {streak}일 연속 기록은 안전합니다. 남은 카드는 약 {mins}분 걸립니다.",
     dueStreakHeldSub: "어제는 쉬셨지만 {streak}일 연속 기록은 지켜 두었습니다. 이어 가려면 오늘 이 카드들을 끝내세요.",
     keepStreakHeldSub: "어제는 쉬셨지만 연속 기록은 지켜 두었습니다. 복습할 것은 없으니, 오늘 아무 팩이나 몇 분만 공부하면 이어집니다.",
     dueNoStreakSub: "오늘 분량을 끝내고 새 연속 기록을 시작하세요.",
@@ -590,24 +590,24 @@ const ko: Dictionary = {
     examDateFailed: "시험 날짜를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     // Streak milestone celebration
     milestoneTitle: "{count}일 연속!",
-    milestone100: "학습자 상위 1%입니다. 전설적인 꾸준함이네요.",
+    milestone100: "학습자 상위 1%입니다. 전설적인 꾸준함입니다.",
     milestone30: "꼬박 한 달을 나타났습니다. 숙달은 이렇게 쌓입니다.",
-    milestone7: "일주일을 온전히 채웠습니다. 습관이 자리 잡고 있어요.",
+    milestone7: "일주일을 온전히 채웠습니다. 습관이 자리 잡고 있습니다.",
     milestoneDefault: "흐름을 만들어 가고 있습니다. 이대로 이어 가세요!",
     milestoneCta: "연속 기록 이어 가기 →",
     // streak-milestone-share: the text beside the /try link the milestone
     // dialog's Share sends. Read by a classmate, so it says what Stydra does.
     milestoneShareText: "Stydra에서 {count}일 연속 공부를 달성했어요 🔥 노트를 플래시카드로 바꿔 줘요 — 무료로 써 보세요:",
     // Welcome-back hero
-    goodMorning: "좋은 아침이에요",
-    goodAfternoon: "좋은 오후예요",
-    goodEvening: "좋은 저녁이에요",
+    goodMorning: "좋은 아침입니다",
+    goodAfternoon: "안녕하세요",
+    goodEvening: "좋은 저녁입니다",
     greetingName: "{greeting}, {name}님 👋",
     greetingPlain: "{greeting} 👋",
     todayLabel: "오늘",
     // Rendered next to a large streak number, so these are the bare unit word.
     dayUnit: { other: "일" },
-    goalMet: "오늘 목표를 달성했습니다. 연속 기록이 확정됐어요.",
+    goalMet: "오늘 목표를 달성했습니다. 연속 기록이 확정됐습니다.",
     goalMetOnly: "오늘 목표를 달성했습니다.",
     goalMetNotRecorded: "오늘 목표를 달성했습니다. 다만 오늘 학습이 아직 기록되지 않아 연속 기록에 반영되지 않을 수 있습니다.",
     // `home.dueHeading` plus what to do about it, and it has to stay that way:
@@ -649,7 +649,7 @@ const ko: Dictionary = {
     totalPacks: "총 {count}개",
     searchPlaceholder: "내 팩 검색…",
     // Empty state
-    emptyTitle: "첫 팩을 만들어 볼까요",
+    emptyTitle: "첫 팩을 만들어 보세요",
     emptyBody: "필기를 붙여 넣으면 Stydra가 약 20초 만에 플래시카드와 학습 가이드, 퀴즈로 만들어 줍니다.",
     step1: "필기 붙여넣기",
     step2: "AI가 팩을 만듭니다",
@@ -766,7 +766,7 @@ const ko: Dictionary = {
   notFound: {
     title: "이 페이지는 남아 있지 않습니다.",
     body: "찾으시는 페이지가 없거나 옮겨졌습니다. 팩은 안전하니 돌아가서 계속 공부하세요.",
-    sharedBody: "공유한 사람이 내렸거나, 링크가 복사되면서 잘렸을 수 있습니다. 대신 내 노트로 직접 팩을 만들 수 있어요 — 계정 없이 열립니다.",
+    sharedBody: "공유한 사람이 내렸거나, 링크가 복사되면서 잘렸을 수 있습니다. 대신 내 노트로 직접 팩을 만들 수 있습니다 — 계정 없이 열립니다.",
     myPacks: "내 팩",
   },
 
@@ -802,7 +802,7 @@ const ko: Dictionary = {
       "이번 달 이 기능의 공정 사용 한도에 도달했습니다. 매월 1일에 초기화되며, 정말 더 필요하다면 알려 주세요.",
     // The AI call itself failed. Deliberately says nothing about the provider
     // or our account with it — see lib/ai-error.ts.
-    aiBusy: "지금은 AI가 한계 부하 상태입니다. 잠시 후 다시 시도해 주세요.",
+    aiBusy: "지금 AI 이용이 몰리고 있습니다. 잠시 후 다시 시도해 주세요.",
     aiUnavailable: "방금 AI에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.",
     aiEmpty: "AI가 빈 응답을 돌려줬습니다. 한 번 더 시도해 보세요 — 대개 두 번째에는 됩니다.",
     packTruncated:
@@ -810,7 +810,7 @@ const ko: Dictionary = {
     answerTruncated:
       "답변이 끝나기 전에 잘렸습니다. 다시 시도하거나 주제를 좁혀 보세요.",
     partialAnswer:
-      "여기서 중간에 끊겼어요 — 담을 수 있는 양보다 내용이 많았습니다. 나머지가 필요하면 다시 시도해 보세요.",
+      "여기서 중간에 끊겼습니다 — 담을 수 있는 양보다 내용이 많았습니다. 나머지가 필요하면 다시 시도해 보세요.",
     proRequired: "Pro 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
     maxRequired: "Max 전용 기능입니다. 업그레이드하면 사용할 수 있습니다.",
     fileTooLarge: "“{name}” 파일이 너무 큽니다. 파일은 {limit} MB 미만으로 유지해 주세요.",
@@ -879,14 +879,14 @@ const ko: Dictionary = {
     // Notifications
     notifications: "알림",
     studyReminders: "학습 알림",
-    studyRemindersHint: "복습할 카드가 있는 날 하루 한 번 알려드려요. 끄면 이메일과 아래 알림이 모두 중단됩니다.",
+    studyRemindersHint: "복습할 카드가 있는 날 하루 한 번 알려 드립니다. 끄면 이메일과 아래 알림이 모두 중단됩니다.",
     remindersFailed: "저장되지 않았습니다 — 알림 설정은 그대로입니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.",
     pushReminders: "이 기기에서 알림 받기",
     pushRemindersHint: "같은 알림을 이메일을 기다리지 않고 휴대폰이나 컴퓨터에서 바로 받습니다.",
     pushTurnOn: "켜기",
     pushOn: "켜짐",
     pushUnsupported: "이 브라우저는 알림을 표시할 수 없습니다.",
-    pushFailed: "실패했어요 — 알림은 그대로 꺼져 있습니다. 연결을 확인하고 다시 시도해 주세요.",
+    pushFailed: "실패했습니다 — 알림은 그대로 꺼져 있습니다. 연결을 확인하고 다시 시도해 주세요.",
     // Subscription
     subscription: "구독",
     freePlan: "무료 요금제",
@@ -948,7 +948,7 @@ const ko: Dictionary = {
     deleteFailed: "계정을 삭제하지 못했습니다. 다시 시도하거나 지원팀에 문의해 주세요.",
   },
   voiceTutor: {
-    noPacksYet: "아직 팩이 없습니다 — 하나 만들면 튜터와 함께 공부할 수 있어요.",
+    noPacksYet: "아직 팩이 없습니다 — 하나 만들면 튜터와 함께 공부할 수 있습니다.",
     packPickerAria: "공부할 팩 고르기",
     generalNoPack: "일반 — 특정 팩 없음",
     title: "음성 튜터",
@@ -1049,13 +1049,13 @@ const ko: Dictionary = {
   solve: {
     solvesMeter: "사진 문제 풀이",
     myPacks: "내 팩",
-    title: "문제 해결사",
+    title: "사진 문제 풀이",
     subtitle: "어떤 문제든 사진을 올려 보세요. 먼저 힌트를 받고, 준비되면 전체 풀이를 확인하세요.",
     dropPhoto: "여기에 사진을 놓으세요",
     orBrowse: "또는 눌러서 파일을 찾으세요",
     supports: "{formats} 지원",
     takePhoto: "📷 카메라로 촬영",
-    worksWith: "이런 것에 쓸 수 있어요:",
+    worksWith: "이런 것에 쓸 수 있습니다:",
     w1: "수학 방정식", w2: "과학 문제", w3: "역사 문항", w4: "생물 도해",
     w5: "화학식", w6: "논술 문제", w7: "물리 문제", w8: "모든 과목",
     analyzing: "분석하는 중…",
@@ -1109,7 +1109,7 @@ const ko: Dictionary = {
     messageLabel: "의견",
     emailLabel: "이메일 (선택)",
     thankYou: "감사합니다",
-    thankYouSub: "정말로요 — 보내 주신 한 줄 한 줄이 다음에 만들 것을 정합니다. 전부 읽고 있습니다.",
+    thankYouSub: "진심으로 감사드립니다 — 보내 주신 한 줄 한 줄이 다음에 만들 것을 정합니다. 전부 읽고 있습니다.",
     backToStudying: "공부하러 돌아가기",
     sendAnother: "하나 더 보내기",
     title: "의견 보내기",
@@ -1283,10 +1283,10 @@ const ko: Dictionary = {
     studyReadyMade: "✨ 완성된 팩으로 바로 공부하기",
     noNotesHint: "지금 쓸 필기가 없나요? 완성된 팩으로 바로 시작하세요 — 진짜 플래시카드와 퀴즈, 학습 가이드가 준비돼 있습니다.",
     chooseUsername: "사용자 이름을 정하세요",
-    chooseUsernameSub: "친구들이 Stydra에서 나를 찾는 이름입니다. 한 단계만 하면 끝나요.",
-    namePicked: "이름을 대신 골라 뒀어요",
+    chooseUsernameSub: "친구들이 Stydra에서 나를 찾는 이름입니다. 한 단계만 하면 끝납니다.",
+    namePicked: "이름을 대신 골라 두었습니다",
     namePickedSub: "지금 바꿔도 되고, 나중에 설정에서 바꿔도 됩니다. 그대로 두려면 계속만 누르세요.",
-    packSavedHeading: "팩이 저장됐어요",
+    packSavedHeading: "팩이 저장됐습니다",
     packSavedSub: "마지막 한 단계 — 사용자 이름만 정하면 바로 내 카드로 넘어갑니다.",
     username: "사용자 이름",
     usernamePlaceholder: "yourusername",
@@ -1296,7 +1296,7 @@ const ko: Dictionary = {
   },
   weakSpots: {
     noWeakSpots: "지금은 약점이 없습니다",
-    noWeakSpotsSub: "공부하면서 {hard} 버튼을 누른 카드는 모두 여기에 자동으로 모여, 계속 놓치는 것만 골라 훈련할 수 있습니다. 아직 발목을 잡는 것이 없네요 — 계속 그렇게 가 봐요.",
+    noWeakSpotsSub: "공부하면서 {hard} 버튼을 누른 카드는 모두 여기에 자동으로 모여, 계속 놓치는 것만 골라 훈련할 수 있습니다. 아직 발목을 잡는 것이 없습니다 — 계속 이대로 가 보세요.",
     clearedSub: "지금은 평가한 카드 중 {hard} 표시가 붙은 카드가 없습니다. 공부하면서 {hard} 버튼을 누른 카드는 여기에 모입니다.",
     hard: "까먹음",
     goToReview: "매일 복습으로 가기",
@@ -1306,7 +1306,7 @@ const ko: Dictionary = {
       other: "모든 팩에서 모은, 까먹음으로 표시한 카드 {count}장입니다. 까먹음이 아닌 평가를 하는 순간 이 목록에서 빠집니다.",
     },
     crushed: "약점 정복",
-    crushedSub: "어려운 카드 {rated}장을 훈련하고 그중 {retired}장을 약점 목록에서 졸업시켰습니다. 진짜 실력은 이렇게 늘어요.",
+    crushedSub: "어려운 카드 {rated}장을 훈련하고 그중 {retired}장을 약점 목록에서 졸업시켰습니다. 진짜 실력은 이렇게 늡니다.",
     // w41 review-card-key: the summary's headline when no card left the list.
     drilled: "약점 집중 연습",
     // w47 weak-spots-cleared-tile: the second tile on the mistake journal’s
@@ -1394,19 +1394,19 @@ const ko: Dictionary = {
     nextQuestion: "다음 문제 →",
     seeResults: "결과 보기 →",
     percentCorrect: "{percent}% 정답",
-    upFrom: "지난번 {prev}/{total}보다 올랐어요",
-    right1: "정답이에요.",
-    right2: "바로 그거예요.",
-    right3: "정확해요.",
-    right4: "네, 맞아요.",
-    wrong1: "이건 아니에요. 이유는 아래에.",
-    wrong2: "아쉬워요. 이유는 아래에 있어요.",
-    wrong3: "조금 달라요. 아래를 보세요.",
-    wrong4: "틀렸어요. 이유를 읽어 보세요.",
-    halfway: "절반 왔어요",
+    upFrom: "지난번 {prev}/{total}보다 올랐습니다",
+    right1: "정답입니다.",
+    right2: "바로 그겁니다.",
+    right3: "정확합니다.",
+    right4: "네, 맞습니다.",
+    wrong1: "정답이 아닙니다. 이유는 아래에.",
+    wrong2: "아쉽습니다. 이유는 바로 아래에.",
+    wrong3: "조금 다릅니다. 아래를 보세요.",
+    wrong4: "틀렸습니다. 이유를 읽어 보세요.",
+    halfway: "절반 왔습니다",
     lastQuestion: "마지막 문제",
-    resultExcellent: "훌륭해요! 정말 잘 알고 있네요.",
-    resultGood: "잘했어요! 놓친 부분만 더 봐 두세요.",
+    resultExcellent: "훌륭합니다. 내용을 정확히 알고 계십니다.",
+    resultGood: "잘하셨습니다. 놓친 부분만 다시 확인해 보세요.",
     // quiz-missed-cards: the results screen's way into the cards behind the
     // wrong answers, dealt on the pack page.
     studyMissed: { other: "틀린 {count}장 학습" },
@@ -1437,8 +1437,8 @@ const ko: Dictionary = {
     showPlan: "계획 보기",
     planDay: "{total}일 중 {day}일째입니다",
     unseen: "안 본 카드",
-    almostThere: "거의 다 왔어요",
-    notQuite: "아직이에요",
+    almostThere: "거의 다 왔습니다",
+    notQuite: "아직입니다",
     gradeFailed: "채점하지 못했습니다 — 아래 모범 답안과 비교해 보세요.",
     planFailed: "계획을 만들지 못했습니다. 다시 시도해 주세요.",
     planNeedsHistory: "이 팩의 학습 기록을 불러오지 못했습니다. 지금 만든 계획은 모든 카드를 아직 학습하지 않은 것으로 취급합니다. 먼저 위에서 다시 불러와 주세요.",
@@ -1474,7 +1474,7 @@ const ko: Dictionary = {
     // it, and the two lines the session header says in place of its count:
     // half the deck rated, and one card left to rate.
     quizNext: "실력 확인: 퀴즈 풀기",
-    halfway: "절반 왔어요",
+    halfway: "절반 왔습니다",
     lastCard: "마지막 카드",
     quiz: "퀴즈",
     recall: "인출",
@@ -1509,7 +1509,7 @@ const ko: Dictionary = {
     focusNext: {
       other: "다음에 집중할 카드 {count}장 — 간격 반복이 때가 되면 다시 꺼내 줍니다.",
     },
-    perfectRun: "완벽했어요 — 모든 카드를 알고 있었습니다. 🔥",
+    perfectRun: "완벽했습니다 — 모든 카드를 알고 있었습니다. 🔥",
     studyAgain: "다시 공부하기",
     done: "완료",
     doneSeeToday: "완료 — 오늘의 플랜 보기",
@@ -1591,7 +1591,7 @@ const ko: Dictionary = {
       proSizeLine: "이 팩은 Pro 크기로 만들어졌습니다. 무료 팩은 카드 {free}장을 만듭니다.",
       firstPackFree: "첫 전체 팩은 플래시카드 {cards}장으로 무료로 만들어집니다. Pro는 모든 팩을 이 크기로 만듭니다.",
     },
-    sharePrompt: "같은 반 친구와 함께 공부하나요? 이 팩을 보내 보세요 — 여는 건 무료예요.",
+    sharePrompt: "같은 반 친구와 함께 공부하나요? 이 팩을 보내 보세요 — 여는 건 무료입니다.",
     shareLink: "공유 링크",
     stopSharing: "공유 중지",
     stopSharingBlurb: "링크를 건넨 모든 사람에게서 링크가 작동하지 않게 됩니다. 나중에 다시 공유할 수 있지만 새 링크가 만들어집니다.",
@@ -1654,7 +1654,7 @@ const ko: Dictionary = {
   // Word documents). Optional namespace — see the note on `growth` below.
   uploads: {
     tabFile: "📷 사진 / 파일",
-    photoHint: "필기가 종이에 있나요? 사진도 됩니다 — 손글씨도 읽어요.",
+    photoHint: "필기가 종이에 있나요? 사진도 됩니다 — 손글씨도 읽습니다.",
     topicHint: "지금 필기가 없나요? 주제로 시작하기",
     topicLabel: "무엇을 공부하고 있나요?",
     topicPlaceholder: "예: 수능 생명과학 세포 호흡",
@@ -1664,7 +1664,7 @@ const ko: Dictionary = {
     browseHint: "PDF, PowerPoint, Word, .txt/.md, 또는 필기 사진 — 손글씨도 됩니다",
     selectedPhotos: { other: "사진 {count}장 선택됨" },
     // upload-save-once
-    alreadyRead: "이미 필기에 들어 있어요",
+    alreadyRead: "이미 필기에 들어 있습니다",
     readingPhotos: "사진을 읽는 중입니다 — 텍스트보다 몇 초 더 걸립니다.",
     mixedTypes: "문서 하나나 사진 중 하나만 올려 주세요 — 둘을 한꺼번에 올릴 수는 없습니다.",
     ignoredExtra: "{kept}만 읽습니다 — 문서는 한 번에 하나씩. 읽지 않음: {names}. 이 파일들은 따로 올려 주세요.",
@@ -1677,7 +1677,7 @@ const ko: Dictionary = {
     photosTooBig: "그 사진들은 합쳐서 {size}이고 업로드 한도는 {limit}입니다. 한 번에 더 적게 보내 주세요.",
     photoTooBig: "{name} 파일은 {size}이고, 사진 한 장은 {limit} 미만이어야 합니다. 더 낮은 해상도로 다시 찍거나 공부하는 부분만 잘라 주세요.",
     partial: "한 번에 읽기에 너무 길어 아래 텍스트는 중간에서 끊깁니다. 남은 페이지는 별도 파일로 올려 주세요.",
-    tooLittleText: "그 파일에는 텍스트가 거의 없었어요 — 팩을 만들기에는 부족합니다. 나머지 페이지를 추가하거나 아래에 직접 입력하세요.",
+    tooLittleText: "그 파일에는 텍스트가 거의 없었습니다 — 팩을 만들기에는 부족합니다. 나머지 페이지를 추가하거나 아래에 직접 입력하세요.",
     // w43 upload-text-mixed
     textAlone: ".txt나 .md 파일은 따로 읽습니다 — 문서나 사진과 별도로 올려 주세요.",
   },
@@ -1709,8 +1709,8 @@ const ko: Dictionary = {
     // Shown only inside Instagram's and Facebook's in-app browsers.
     webview: {
       heading: "브라우저에서 열어 주세요",
-      body: "지금 앱에 내장된 브라우저를 쓰고 있습니다. 여기서 만든 계정은 이 앱 안에서만 로그인이 유지돼요 — 나중에 평소 쓰는 브라우저에서 {host}를 열면 로그아웃된 상태로 보입니다. 지금 그쪽에서 열면 로그인이 그대로 유지됩니다.",
-      how: "가장 쉬운 방법: 이 브라우저의 ⋯ 메뉴에 이 페이지를 평소 쓰는 브라우저로 여는 항목이 있어요. 아니면 아래 링크를 복사해서 그쪽에 붙여 넣으세요 — 언어도, 지금 보고 있는 페이지도 그대로 이어집니다:",
+      body: "지금 앱에 내장된 브라우저를 쓰고 있습니다. 여기서 만든 계정은 이 앱 안에서만 로그인이 유지됩니다 — 나중에 평소 쓰는 브라우저에서 {host}를 열면 로그아웃된 상태로 보입니다. 지금 그쪽에서 열면 로그인이 그대로 유지됩니다.",
+      how: "가장 쉬운 방법: 이 브라우저의 ⋯ 메뉴에 이 페이지를 평소 쓰는 브라우저로 여는 항목이 있습니다. 아니면 아래 링크를 복사해서 그쪽에 붙여 넣으세요 — 언어도, 지금 보고 있는 페이지도 그대로 이어집니다:",
       copyLink: "링크 복사",
       short: "앱 내장 브라우저에서 가입하고 있나요? {host}를 Safari나 Chrome에서도 열어 두세요. 그러지 않으면 그쪽에서는 로그아웃 상태입니다.",
       returnHeading: "내 팩을 한 번에 열 수 있게",
@@ -1721,13 +1721,13 @@ const ko: Dictionary = {
       openChrome: "Chrome에서 열기",
       openSafari: "Safari에서 열기",
       opening: "여는 중…",
-      fallback: "여기서는 열리지 않았어요. 링크를 복사해 Safari나 Chrome에 붙여 넣으세요. 그곳에서 한 번만 로그인하면 됩니다.",
+      fallback: "여기서는 열리지 않았습니다. 링크를 복사해 Safari나 Chrome에 붙여 넣으세요. 그곳에서 한 번만 로그인하면 됩니다.",
       checking: "로그인하는 중…",
-      signedIn: "이 브라우저에 로그인했어요",
-      signedInBody: "이 브라우저는 로그인을 유지하니, 언제 돌아와도 팩이 여기 있어요.",
+      signedIn: "이 브라우저에 로그인했습니다",
+      signedInBody: "이 브라우저는 로그인을 유지하니, 언제 돌아와도 팩이 여기 있습니다.",
       expired: "이 링크는 만료되었습니다. 계속하려면 로그인하세요.",
       continue: "계속하기",
-      otherTitle: "여기에는 다른 계정이 로그인되어 있어요",
+      otherTitle: "여기에는 다른 계정이 로그인되어 있습니다",
       otherBody: "연 링크는 다른 계정의 것입니다. 그 계정으로 전환하거나, 지금 로그인된 계정을 유지하세요.",
       switch: "계정 전환",
       stay: "이 계정 유지",
@@ -1760,14 +1760,14 @@ const ko: Dictionary = {
       needMore: {
         other: "{count}자 더 입력해 주세요 — 한두 문단이면 충분합니다.",
       },
-      willTrim: "데모는 최대 {limit}자를 읽습니다. 앞부분, 중간 일부, 끝부분이에요. 무료 계정을 만들면 전부 쓸 수 있어요.",
+      willTrim: "데모는 최대 {limit}자를 읽습니다. 앞부분, 중간 일부, 끝부분입니다. 무료 계정을 만들면 전부 쓸 수 있습니다.",
       // upload-notes-box (w34): a subject typed into the notes box, offered as a topic.
       makeTopicInstead: "대신 “{topic}” 주제로 카드 6장 만들기",
-      pasteTooLong: "데모가 한 번에 읽을 수 있는 양을 넘었어요. {limit}자 정도로 — 한 단원이나 한 강의 분량으로 — 줄이고 다시 눌러 주세요.",
-      pasteIsFile: "이건 파일이고 텍스트가 아니에요. 필기 사진이라면 아래 사진 버튼을 쓰세요 — 아니라면 안의 글을 붙여 넣으세요.",
+      pasteTooLong: "데모가 한 번에 읽을 수 있는 양을 넘었습니다. {limit}자 정도로 — 한 단원이나 한 강의 분량으로 — 줄이고 다시 눌러 주세요.",
+      pasteIsFile: "이건 파일이고 텍스트가 아닙니다. 필기 사진이라면 아래 사진 버튼을 쓰세요 — 아니라면 안의 글을 붙여 넣으세요.",
       errEmpty: "먼저 필기를 붙여 넣어 주세요.",
-      errIpUsed: "무료 데모 팩을 이미 사용했습니다. 무료 계정을 만들면 계속 만들 수 있어요 — 여전히 무료, 카드는 필요 없습니다.",
-      errDayGlobal: "무료 데모가 오늘 한도에 도달했습니다. 무료 계정을 만들면 계속할 수 있어요 — 여전히 무료입니다.",
+      errIpUsed: "무료 데모 팩을 이미 사용했습니다. 무료 계정을 만들면 계속 만들 수 있습니다 — 여전히 무료, 카드는 필요 없습니다.",
+      errDayGlobal: "무료 데모가 오늘 한도에 도달했습니다. 무료 계정을 만들면 계속할 수 있습니다 — 여전히 무료입니다.",
       errUnavailable: "데모를 일시적으로 쓸 수 없습니다. 무료 계정을 만들어 팩을 만들어 보세요.",
       failed: "실행하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       createAccount: "무료 계정 만들기",
@@ -1779,19 +1779,19 @@ const ko: Dictionary = {
       whatsFree: "무료로 무엇을 쓸 수 있나요?",
       planNote: "첫 전체 팩은 플래시카드 {proCards}장으로 무료로 만들어집니다. 그 후 무료 요금제는 팩당 플래시카드 {freeCards}장, 첫 팩을 포함해 한 달에 학습 팩 {packs}개, 그리고 그 팩에 대한 AI 튜터 답변 {replies}회입니다. 그리고 계속 무료입니다. Pro는 월 {price}입니다: 팩당 플래시카드 {proCards}장, 무제한 학습 팩, 무제한 튜터 — 직접 고르기 전까지 카드 정보를 요구하지 않습니다.",
       sampleHeading: "이제 내 필기로 해 보세요",
-      sampleBody: "예시 필기와 예시 카드예요. 팩이 어떤 모양인지 볼 수 있도록 미리 써 둔 것이고, 아무것도 저장되지 않았어요. 내 필기를 붙여 넣으면 실제로 외워야 할 내용에서 AI가 카드를 씁니다.",
+      sampleBody: "예시 필기와 예시 카드입니다. 팩이 어떤 모양인지 볼 수 있도록 미리 써 둔 것이고, 아무것도 저장되지 않았습니다. 내 필기를 붙여 넣으면 실제로 외워야 할 내용에서 AI가 카드를 씁니다.",
       sampleAccountNote: "필기가 생기면 그때 붙여 넣으세요 — 무료 요금제, 결제 정보 없이.",
       sampleUseMine: "내 필기 붙여 넣기",
       carryBlocked:
         "먼저 카드를 복사하세요 — 이 브라우저는 가입하는 동안 카드를 보관하지 못합니다. 무료 계정을 만든 뒤 바로 붙여넣으세요.",
       copyCards: "내 카드 복사하기",
       shareCards: "이 카드 보내기",
-      shareFailed: "보내지 못했어요. 대신 복사해 주세요.",
+      shareFailed: "보내지 못했습니다. 대신 복사해 주세요.",
       signedInNav: "앱으로 가기",
       signedInNotice:
-        "이미 로그인되어 있어요. 앱에서는 같은 필기로 더 알찬 팩이 만들어집니다 — 카드도 더 많고, 학습 가이드와 핵심 개념까지 붙고, 저장도 자동이에요.",
+        "이미 로그인되어 있습니다. 앱에서는 같은 필기로 더 알찬 팩이 만들어집니다 — 카드도 더 많고, 학습 가이드와 핵심 개념까지 붙고, 저장도 자동입니다.",
       topicSignedInNotice:
-        "이미 로그인되어 있어요. 앱에서는 같은 주제로 더 알찬 팩이 만들어집니다 — 카드도 더 많고, 학습 가이드와 핵심 개념까지 붙고, 저장도 자동이에요.",
+        "이미 로그인되어 있습니다. 앱에서는 같은 주제로 더 알찬 팩이 만들어집니다 — 카드도 더 많고, 학습 가이드와 핵심 개념까지 붙고, 저장도 자동입니다.",
       signedInNoticeCta: "앱 열기",
       signedInHeading: "이 팩을 그대로 보관하세요.",
       signedInBody:
@@ -1801,8 +1801,8 @@ const ko: Dictionary = {
       signedInFailed: "그 팩을 저장하지 못했습니다. 다시 시도해 주세요.",
       again: "다른 필기로 해 보기",
       topicAgain: "다른 주제로 해 보기",
-      fromStash: "아까 만든 팩이에요 — 지금도 저장할 수 있습니다.",
-      uploadNudge: "데모는 입력하거나 붙여 넣거나 찍은 텍스트를 읽어요. 필기가 PDF나 슬라이드, 강의 영상에 있나요? 정식 앱은 그것도 읽습니다 — {signup}.",
+      fromStash: "아까 만든 팩입니다 — 지금도 저장할 수 있습니다.",
+      uploadNudge: "데모는 입력하거나 붙여 넣거나 찍은 텍스트를 읽습니다. 필기가 PDF나 슬라이드, 강의 영상에 있나요? 정식 앱은 그것도 읽습니다 — {signup}.",
       uploadNudgeCta: "무료 계정 만들기",
       topicUploadNudge: "수업 슬라이드나 PDF, 강의 영상이 있나요? 정식 앱은 그것으로도 팩을 만듭니다 — {signup}.",
       footnote: { other: "이 데모는 앱에서 팩을 만드는 것과 같은 모델로 카드 {count}장을 썼습니다. 같은 노트로 앱에서는 더 많은 카드와 함께 학습 가이드와 핵심 개념까지 만듭니다." },
@@ -1812,7 +1812,7 @@ const ko: Dictionary = {
     },
     claim: {
       saving: "팩을 저장하는 중…",
-      savingSub: "잠시만요 — 라이브러리에 넣고 있습니다.",
+      savingSub: "잠시만 기다려 주세요 — 라이브러리에 넣고 있습니다.",
       failed: "그 팩을 저장하지 못했습니다.",
       failedHeading: "저장되지 않았습니다",
       buildInstead: "새 팩 만들기",
@@ -1936,7 +1936,7 @@ const ko: Dictionary = {
   },
   // w43 rating-outbox
   ratingOutbox: {
-    savedNow: "다시 연결되었어요. 저장되지 않았던 평가가 이제 저장되었어요.",
+    savedNow: "다시 연결되었습니다. 저장되지 않았던 평가가 이제 저장되었습니다.",
   },
 };
 

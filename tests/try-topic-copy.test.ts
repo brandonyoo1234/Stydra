@@ -375,7 +375,11 @@ const NOTES_MODE_SHA: Record<Locale, string> = {
   hi: "ee32d9f5f3ea6f0b",
   zh: "963015f6a88e42b9",
   ja: "cff43e3468e1494f",
-  ko: "a1994cb96d456b92",
+  // w50 ko-register: the Korean notes lines that stated things in 해요체
+  // (uploadNudge, signedInNotice, willTrim and the other statements) now end
+  // in 합쇼체 like the lines beside them, held by tests/ko-register; no
+  // meaning changed.
+  ko: "a7546a1913a6c86f",
   // w23: planNote's pack word moved to the one the rest of si.ts uses
   // (පැක් එක → පැකේජය); nothing else in si's notes lines changed.
   si: "03ae1cb1b71a2b03",
