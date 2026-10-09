@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { finishStreak } from "../lib/study-fx";
-import { readFinishStreak } from "../lib/finish-streak";
+import { finishStreakOf, readFinishStreak } from "../lib/finish-streak";
 import { localDateKey } from "../lib/dates";
 import { PAGE_SIZE } from "../lib/paged";
 import { dropStudyDay, queueStudyDay } from "../lib/rating-outbox";
@@ -71,6 +71,17 @@ test("until the write has answered there is no line at all", () => {
   for (const streak of [null, 0, 3]) assert.deepEqual(finishStreak(UNKNOWN, streak), { line: "none" });
   // `known` is asked first: recorded without known is not a state the claim reaches.
   assert.deepEqual(finishStreak({ known: false, recorded: true }, 3), { line: "none" });
+});
+
+test("day one for a student who has studied before is the welcome, in place of the one-day line", () => {
+  assert.deepEqual(finishStreak(SAVED, 1, true), { line: "back" });
+  assert.deepEqual(finishStreak(SAVED, 1, false), { line: "days", count: 1 }, "a first session ever keeps its line");
+  // Only on a count of exactly one, and never past the two gates above it.
+  assert.deepEqual(finishStreak(SAVED, 3, true), { line: "days", count: 3 });
+  assert.deepEqual(finishStreak(SAVED, null, true), { line: "safe" });
+  assert.deepEqual(finishStreak(SAVED, 0, true), { line: "safe" });
+  assert.deepEqual(finishStreak(NOT_SAVED, 1, true), { line: "notSaved" });
+  assert.deepEqual(finishStreak(UNKNOWN, 1, true), { line: "none" });
 });
 
 // ── The read ────────────────────────────────────────────────────────────────
@@ -136,7 +147,7 @@ function quiet<T>(run: () => Promise<T>): Promise<T> {
 test("three days in a row ending today read as three, in one request", async () => {
   const user = someone();
   const { db, ops } = fakeDb([{ data: rows(2, 1, 0) }]);
-  assert.equal(await readFinishStreak(db, user, TODAY), 3);
+  assert.deepEqual(await readFinishStreak(db, user, TODAY), { streak: 3, returning: false });
   assert.equal(ops.length, 1, "the finish asks once");
   assert.equal(ops[0].table, "study_sessions");
   assert.equal(ops[0].columns, "studied_at");
@@ -147,7 +158,34 @@ test("three days in a row ending today read as three, in one request", async () 
 
 test("a gap ends the count and a timestamp is read as its day", async () => {
   const { db } = fakeDb([{ data: [...rows(5, 1), { studied_at: `${day(0)}T09:00:00` }] }]);
-  assert.equal(await readFinishStreak(db, someone(), TODAY), 2);
+  assert.deepEqual(await readFinishStreak(db, someone(), TODAY), { streak: 2, returning: false });
+});
+
+test("no history, studied yesterday, and back after a gap are three different reads", () => {
+  // A first session ever: today is the only day there is.
+  assert.deepEqual(finishStreakOf([day(0)], TODAY), { streak: 1, returning: false });
+  // Yesterday and today: a streak going on, nobody came back from anywhere.
+  assert.deepEqual(finishStreakOf([day(1), day(0)], TODAY), { streak: 2, returning: false });
+  // Five days, three days away, today.
+  assert.deepEqual(finishStreakOf([day(8), day(7), day(6), day(5), day(4), day(0)], TODAY), { streak: 1, returning: true });
+  // One day long ago is enough to have been here before.
+  assert.deepEqual(finishStreakOf([day(200), day(0)], TODAY), { streak: 1, returning: true });
+  // Today not on the list yet: a zero is nobody's return, and the screen prints neither.
+  assert.deepEqual(finishStreakOf([day(9), day(8)], TODAY), { streak: 0, returning: false });
+  assert.deepEqual(finishStreakOf([], TODAY), { streak: 0, returning: false });
+  // An unreadable day is not an earlier day.
+  assert.deepEqual(finishStreakOf(["", day(0)], TODAY), { streak: 1, returning: false });
+});
+
+test("the read tells a returner from a first session", async () => {
+  const back = fakeDb([{ data: rows(8, 7, 6, 5, 4, 0) }]);
+  const read = await readFinishStreak(back.db, someone(), TODAY);
+  assert.deepEqual(read, { streak: 1, returning: true });
+  assert.deepEqual(finishStreak(SAVED, read!.streak, read!.returning), { line: "back" });
+  const first = fakeDb([{ data: rows(0) }]);
+  const one = await readFinishStreak(first.db, someone(), TODAY);
+  assert.deepEqual(one, { streak: 1, returning: false });
+  assert.deepEqual(finishStreak(SAVED, one!.streak, one!.returning), { line: "days", count: 1 });
 });
 
 test("a read that failed, came back empty-handed, was cut short or threw is null, not a number", async () => {
@@ -165,8 +203,8 @@ test("a read that failed, came back empty-handed, was cut short or threw is null
 test("an account whose table is really empty reads zero, which the screen does not print", async () => {
   const { db } = fakeDb([{ data: [] }]);
   const streak = await readFinishStreak(db, someone(), TODAY);
-  assert.equal(streak, 0);
-  assert.deepEqual(finishStreak(SAVED, streak), { line: "safe" });
+  assert.deepEqual(streak, { streak: 0, returning: false });
+  assert.deepEqual(finishStreak(SAVED, streak!.streak, streak!.returning), { line: "safe" });
 });
 
 test("a day still waiting in this browser's outbox is counted, as the home counts it", async () => {
@@ -176,10 +214,10 @@ test("a day still waiting in this browser's outbox is counted, as the home count
   queueStudyDay(user, day(1));
   try {
     const { db } = fakeDb([{ data: rows(0) }]);
-    assert.equal(await readFinishStreak(db, user, TODAY), 2);
+    assert.deepEqual(await readFinishStreak(db, user, TODAY), { streak: 2, returning: false });
     // Somebody else's queue is not this student's streak.
     const other = fakeDb([{ data: rows(0) }]);
-    assert.equal(await readFinishStreak(other.db, someone(), TODAY), 1);
+    assert.deepEqual(await readFinishStreak(other.db, someone(), TODAY), { streak: 1, returning: false });
     // And a queued day cannot rescue a read that failed.
     const failed = fakeDb([{ error: { message: "network" } }]);
     assert.equal(await quiet(() => readFinishStreak(failed.db, user, TODAY)), null);
@@ -194,17 +232,21 @@ const REVIEW = src("components/ReviewSession.tsx");
 const FINISH = REVIEW.slice(REVIEW.indexOf("if (finished) {"));
 
 test("the finish shows the count only from finishStreak's answer for this day and this read", () => {
-  assert.match(REVIEW, /const streakLine = finishStreak\(\{ known: dayKnown, recorded: dayRecorded \}, streak\);/);
+  assert.match(REVIEW, /const streakLine = finishStreak\(\{ known: dayKnown, recorded: dayRecorded \}, streak\?\.streak \?\? null, streak\?\.returning \?\? false\);/);
+  assert.match(REVIEW, /const welcomeBack = streakLine\.line === "back";/);
   assert.match(REVIEW, /const streakDays = streakLine\.line === "days" \? streakLine\.count : null;/);
   // The one place the counted sentence is rendered for reading, and what it is given.
   const shown = [...FINISH.matchAll(/<span key="days" className="col-start-1 row-start-1">\{t\("review\.streakDays", \{ count: (\w+) \}\)\}<\/span>/g)];
   assert.deepEqual(shown.map((m) => m[1]), ["streakDays"]);
   assert.match(
     FINISH,
-    /\{userId && dayKnown && \(\s*streakDays !== null \? \(\s*<span key="days" className="col-start-1 row-start-1">\{t\("review\.streakDays", \{ count: streakDays \}\)\}<\/span>\s*\) : \(\s*<span key="plain" className="col-start-1 row-start-1">\{dayRecorded \? t\("review\.streakSafe"\) : t\("review\.dayNotSaved"\)\}<\/span>\s*\)\s*\)\}/,
+    /\{userId && dayKnown && \(\s*welcomeBack \? \(\s*<span key="back" data-streak-back className="col-start-1 row-start-1">\{t\("review\.streakBack"\)\}<\/span>\s*\) : streakDays !== null \? \(\s*<span key="days" className="col-start-1 row-start-1">\{t\("review\.streakDays", \{ count: streakDays \}\)\}<\/span>\s*\) : \(\s*<span key="plain" className="col-start-1 row-start-1">\{dayRecorded \? t\("review\.streakSafe"\) : t\("review\.dayNotSaved"\)\}<\/span>\s*\)\s*\)\}/,
   );
   // `streak` itself never reaches a t() call: every count on screen went through the gate.
   assert.doesNotMatch(REVIEW, /count: streak\b/);
+  // The welcome is drawn once, and its room is held like the others'.
+  assert.equal(FINISH.split('t("review.streakBack")').length, 3, "one sizer and one line");
+  assert.match(FINISH, /<span aria-hidden data-back-room className="invisible col-start-1 row-start-1">\{t\("review\.streakBack"\)\}<\/span>/);
 });
 
 test("the streak is read once, after the day is on record, and never before", () => {
@@ -213,7 +255,7 @@ test("the streak is read once, after the day is on record, and never before", ()
     /useEffect\(\(\) => \{\s*if \(!finished \|\| !dayRecorded \|\| !userId \|\| streakAsked\.current\) return;\s*streakAsked\.current = true;\s*void readFinishStreak\(supabase, userId\)\.then\(setStreak\);\s*\}, \[finished, dayRecorded, userId\]\);/,
   );
   assert.equal(REVIEW.split("readFinishStreak(").length, 2, "one call");
-  assert.match(REVIEW, /const \[streak, setStreak\] = useState<number \| null>\(null\);/);
+  assert.match(REVIEW, /const \[streak, setStreak\] = useState<FinishStreakRead \| null>\(null\);/);
   // The helper is one paged read of the days and nothing else from the network.
   const helper = src("lib/finish-streak.ts");
   assert.equal(helper.split("supabase.from(").length, 2);
@@ -262,4 +304,21 @@ test("every language has the run label and the counted finish, each with its num
   assert.equal(en.review.inARow, "{count} in a row");
   assert.equal(en.review.streakDays.other, "🔥 {count} day streak. Today is locked in.");
   assert.equal(en.review.streakDays.one, en.review.streakDays.other, "\"1 day streak\" and \"3 day streak\" are the same English");
+});
+
+test("every language welcomes a returner in one plain sentence pair, and English opens with the home's words", () => {
+  const seen = new Set<string>();
+  for (const [locale, dict] of Object.entries(DICTS)) {
+    const text = (dict.review as unknown as Record<string, unknown>).streakBack;
+    assert.equal(typeof text, "string", `${locale} review.streakBack`);
+    const line = text as string;
+    assert.doesNotMatch(line, /\{/, `${locale} streakBack takes no number`);
+    assert.doesNotMatch(line, /[—–]| - /, `${locale} streakBack has a dash`);
+    assert.doesNotMatch(line, /🔥/u, `${locale} streakBack is not the counted line`);
+    assert.ok(line.length <= 60, `${locale} streakBack is ${line.length} characters on a 320px line`);
+    assert.ok(!seen.has(line), `${locale} streakBack is another language's`);
+    seen.add(line);
+  }
+  assert.equal(en.review.streakBack, "Good to see you back. Day 1 of a new streak.");
+  assert.ok(en.review.streakBack.startsWith("Good to see you back."));
 });

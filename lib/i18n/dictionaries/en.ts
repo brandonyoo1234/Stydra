@@ -1644,6 +1644,7 @@ const en = {
     inARow: "{count} in a row",
     streakDays: { one: "🔥 {count} day streak. Today is locked in.", other: "🔥 {count} day streak. Today is locked in." },
     streakMilestone: { one: "{count} day in a row. That is a real streak.", other: "{count} days in a row. That is a real streak." },
+    streakBack: "Good to see you back. Day 1 of a new streak.",
   },
   quiz: {
     pickTitle: "Quiz yourself",

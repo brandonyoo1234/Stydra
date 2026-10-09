@@ -1264,6 +1264,7 @@ const pt: Dictionary = {
     inARow: "{count} seguidos",
     streakDays: { one: "🔥 Sequência de {count} dia. Hoje está garantido.", other: "🔥 Sequência de {count} dias. Hoje está garantido." },
     streakMilestone: { one: "{count} dia seguido. Isso já é uma sequência de verdade.", other: "{count} dias seguidos. Isso já é uma sequência de verdade." },
+    streakBack: "Que bom ver você de volta. Dia 1 de uma nova sequência.",
   },
   quiz: {
     pickTitle: "Teste-se",

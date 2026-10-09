@@ -328,3 +328,24 @@ export function followsInTab(click: ExitClick): boolean {
 export function replacesGuard(click: ExitClick, state: unknown): boolean {
   return followsInTab(click) && leaveBy(state) === "replace";
 }
+
+/**
+ * Whether focus was lost to the page, so the next card may take it.
+ *
+ * A rating destroys the button that was pressed: the three ratings give way
+ * to Show answer, and the card is remounted for the next question. Focus
+ * falls to <body>, and a keyboard or switch student is back at the top of the
+ * document after every card. The session puts it on the new card, but only
+ * when nothing holds it. A student typing to the tutor, or standing on Exit,
+ * keeps their place.
+ *
+ * Three ways of holding nothing: no element or the body itself, an element
+ * that has left the document, and one that is disabled.
+ */
+export function focusIsLost(
+  active: { isConnected: boolean; matches(selector: string): boolean } | null,
+  body: unknown,
+): boolean {
+  if (active === null || active === body) return true;
+  return !active.isConnected || active.matches(":disabled");
+}

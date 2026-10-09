@@ -16,7 +16,7 @@ import { Confetti } from "@/components/Confetti";
 import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
 import { finishStreak, ratingRun } from "@/lib/study-fx";
-import { readFinishStreak } from "@/lib/finish-streak";
+import { readFinishStreak, type FinishStreakRead } from "@/lib/finish-streak";
 import { PushAsk } from "@/components/PushAsk";
 import { BrowserHint } from "@/components/BrowserHint";
 import { NewTabLink } from "@/components/NewTabLink";
@@ -28,12 +28,12 @@ import { EXIT_WAIT_MS, holdExit, settleWithin, trackSave } from "@/lib/pending-s
 import { markKeepGoing, takeKeepGoingArrival } from "@/lib/keep-going-arrival";
 import { useI18n } from "@/app/language-provider";
 import { reviewDayLabel } from "@/lib/next-review";
-import { finishNextReview, type ScheduledElsewhere } from "@/lib/finish-next-review";
+import { finishNextReview, offersCalendar, waitingOnPause, type ScheduledElsewhere } from "@/lib/finish-next-review";
 import { isStreakMilestone } from "@/lib/finish-milestone";
 import { proseLinesOf } from "@/lib/model-prose";
 import { localDateKey } from "@/lib/dates";
 import { isShortcutBlocked, ratingKey } from "@/lib/keyboard";
-import { START, armsBackGuard, flipCard, followsInTab, leaveBy, onSecondLook, pressExit, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
+import { START, armsBackGuard, flipCard, focusIsLost, followsInTab, leaveBy, onSecondLook, pressExit, rateCard, retired, sessionCounter, sessionProgress, sessionStep, type SessionState } from "@/lib/review-session";
 import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { NO_WARNINGS, raiseWarning, type SessionWarnings } from "@/lib/session-warnings";
 import { Icon, type IconName } from "@/components/Icon";
@@ -284,11 +284,12 @@ export function ReviewSession({
   const [run, setRun] = useState<{ ratings: readonly Ease[]; live: boolean }>({ ratings: [], live: false });
 
   /**
-   * The streak in days, for the finish. `null` until it has been read, and
-   * `null` again if the read failed: the line below says the uncounted
-   * sentence for both and never a zero (`finishStreak`).
+   * The streak in days, for the finish, and whether today is a return after
+   * time away. `null` until it has been read, and `null` again if the read
+   * failed: the line below says the uncounted sentence for both and never a
+   * zero (`finishStreak`).
    */
-  const [streak, setStreak] = useState<number | null>(null);
+  const [streak, setStreak] = useState<FinishStreakRead | null>(null);
   const streakAsked = useRef(false);
 
   // The step whose rating is already on its way. Turning the card back over is
@@ -591,6 +592,20 @@ export function ReviewSession({
     if (takeKeepGoingArrival()) firstCard.current?.focus();
   }, []);
 
+  // And every card after the first. The rating that was pressed is gone with
+  // the row it sat in, and the card is a new node (`key={step}`), so focus is
+  // on <body> after each one: a keyboard or switch student starts from the top
+  // of the page again on every card. The new card takes it, and only when
+  // nothing else holds it (`focusIsLost`), so the tutor's field and Exit keep
+  // a student who went to them. Not on mount, which is the effect above, and
+  // without scrolling: the card is where the last one was.
+  const focusedStep = useRef(step);
+  useEffect(() => {
+    if (focusedStep.current === step) return;
+    focusedStep.current = step;
+    if (focusIsLost(document.activeElement, document.body)) firstCard.current?.focus({ preventScroll: true });
+  }, [step]);
+
   // The streak, read once the summary is up and today is known to be on
   // record, and only then: before that there is no sentence a number could go
   // in, and a day that was not saved is told so without one. One read a
@@ -703,13 +718,23 @@ export function ReviewSession({
   // Over every card, when the page handed the rest of the schedule in: the
   // cards of this queue are left out of that by identity, so a card dealt here
   // speaks only through the row this session wrote (lib/finish-next-review.ts).
-  const upcoming = finishNextReview(landed, cards, scheduledElsewhere, localDateKey());
+  //
+  // A pause before the pass is over; with every first-pass card rated it is
+  // the finished pass's own summary, second looks still to come. Up here and
+  // not in the branch below: tests/review-complete-return.test.ts reads any
+  // ternary inside it as a condition in front of the return strip.
+  const pausedEarly = paused && !ended && !session.lap;
+  // The cards behind a pause are due now, and the day is said over them too.
+  const waiting = pausedEarly ? waitingOnPause(cards, current) : 0;
+  const upcoming = finishNextReview(landed, cards, scheduledElsewhere, localDateKey(), waiting);
   // "Add to calendar" for that day. This screen draws from every pack, so the
   // event is named for the app rather than one of them — the title /continue
   // gives it — and it links back to the review, not to a pack.
   // Safari on an iPhone gets the calendar file with its alarm; everything else
   // Google's page (`reviewCalendarLink`).
-  const calendar = upcoming
+  // No link on the evening the sentence says today and the event would be
+  // tomorrow's (`offersCalendar`).
+  const calendar = upcoming && offersCalendar(upcoming.day)
     ? reviewCalendarLink(
         {
           title: t("pack.calendarReviewTitle", { pack: "Stydra" }),
@@ -722,11 +747,7 @@ export function ReviewSession({
       )
     : null;
 
-  // Outside the branch below: tests/review-complete-return.test.ts reads any
-  // ternary inside it as a condition in front of the return strip.
-  // A pause before the pass is over; with every first-pass card rated it is
-  // the finished pass's own summary, second looks still to come.
-  const pausedEarly = paused && !ended && !session.lap;
+  // Outside the branch below, for the reason `pausedEarly` is.
   const completionTitle = pausedEarly
     ? t("pack.sessionPaused")
     : typeof completionTitleFor === "function" ? completionTitleFor(session) : completionTitleFor;
@@ -734,8 +755,11 @@ export function ReviewSession({
   const tile = secondTile?.(session);
   // Which streak sentence, decided out here for the same reason. The count is
   // a number only when today was recorded and the read came back with one.
-  const streakLine = finishStreak({ known: dayKnown, recorded: dayRecorded }, streak);
+  const streakLine = finishStreak({ known: dayKnown, recorded: dayRecorded }, streak?.streak ?? null, streak?.returning ?? false);
   const streakDays = streakLine.line === "days" ? streakLine.count : null;
+  // Day one for a student who has been here before: a welcome, in place of
+  // the one-day line a first session gets.
+  const welcomeBack = streakLine.line === "back";
   // The same number, on the days the app makes something of. It is null on
   // every other day and whenever the count itself is: a milestone is never
   // said for a day that was not recorded or a streak that was not read.
@@ -805,12 +829,18 @@ export function ReviewSession({
                   above, so the row is as tall on day 4 as on day 3 and the
                   sentence arrives into room that was already there. */}
               <span aria-hidden data-milestone-room className="invisible col-start-1 row-start-1 font-semibold">{t("review.streakMilestone", { count: STREAK_ROOM })}</span>
+              {/* And the returner's line, for the same reason: it lands with
+                  the read of the study days, after the row is drawn, into
+                  room that was kept for it on every other day too. */}
+              <span aria-hidden data-back-room className="invisible col-start-1 row-start-1">{t("review.streakBack")}</span>
               {milestoneDay !== null ? (
                 <span key="milestone" data-milestone className="study-fx-reveal col-start-1 row-start-1 font-semibold">{t("review.streakMilestone", { count: milestoneDay })}</span>
               ) : (
                 <>
                   {userId && dayKnown && (
-                    streakDays !== null ? (
+                    welcomeBack ? (
+                      <span key="back" data-streak-back className="col-start-1 row-start-1">{t("review.streakBack")}</span>
+                    ) : streakDays !== null ? (
                       <span key="days" className="col-start-1 row-start-1">{t("review.streakDays", { count: streakDays })}</span>
                     ) : (
                       <span key="plain" className="col-start-1 row-start-1">{dayRecorded ? t("review.streakSafe") : t("review.dayNotSaved")}</span>

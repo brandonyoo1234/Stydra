@@ -151,7 +151,7 @@ test("/review passes the rows the queue was built from, and none after a read th
   assert.match(page, /setElsewhere\(scheduledElsewhereOf\(packsRes\.rows, known, dealt\)\)/);
   assert.match(page, /scheduledElsewhere=\{loadFailed \? undefined : elsewhere\}/);
   const session = src("components/ReviewSession.tsx");
-  assert.match(session, /const upcoming = finishNextReview\(landed, cards, scheduledElsewhere, localDateKey\(\)\);/);
+  assert.match(session, /const upcoming = finishNextReview\(landed, cards, scheduledElsewhere, localDateKey\(\), waiting\);/);
   // /weak-spots passes none: its finish is the session's own fold.
   assert.doesNotMatch(src("app/weak-spots/page.tsx"), /scheduledElsewhere/);
 });

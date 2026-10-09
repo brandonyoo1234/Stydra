@@ -1229,6 +1229,7 @@ const ja: Dictionary = {
     inARow: "{count}枚連続",
     streakDays: { other: "🔥 {count}日連続。今日はカウント済みです。" },
     streakMilestone: { other: "{count}日連続。本物の連続記録です。" },
+    streakBack: "おかえりなさい。新しい連続記録の1日目です。",
   },
   quiz: {
     pickTitle: "自分をテストする",

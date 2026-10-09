@@ -175,16 +175,27 @@ export function celebratesQuiz(
  * not: `null` is a read that failed or has not landed, and is never a zero.
  * A zero is not said either. A day on record is a streak of one at least, and
  * a read that disagrees with that is not one to quote.
+ *
+ * `back` is day one for a student who has studied before (`finishStreakOf` in
+ * lib/finish-streak.ts): a welcome in place of the bare one-day line, never
+ * beside it. Only on a count of exactly one, so a `returning` that arrives
+ * with any other number changes nothing.
  */
 export type FinishStreak =
   | { line: "none" }
   | { line: "notSaved" }
   | { line: "safe" }
+  | { line: "back" }
   | { line: "days"; count: number };
 
-export function finishStreak(day: { known: boolean; recorded: boolean }, streak: number | null): FinishStreak {
+export function finishStreak(
+  day: { known: boolean; recorded: boolean },
+  streak: number | null,
+  returning = false,
+): FinishStreak {
   if (!day.known) return { line: "none" };
   if (!day.recorded) return { line: "notSaved" };
   if (streak === null || !Number.isInteger(streak) || streak < 1) return { line: "safe" };
+  if (streak === 1 && returning) return { line: "back" };
   return { line: "days", count: streak };
 }

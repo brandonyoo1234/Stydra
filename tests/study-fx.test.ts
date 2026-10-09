@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-  celebratesQuiz, correctRun, isRunMilestone, optionFx, ratingFlourish, ratingRun, showsRun, sparkStart, upFrom,
+  celebratesQuiz, correctRun, finishStreak, isRunMilestone, optionFx, ratingFlourish, ratingRun, showsRun, sparkStart, upFrom,
   RUN_MILESTONES, SPARKS, SPARK_GAP, SPARK_SIZE,
 } from "../lib/study-fx";
 import { START, flipCard, rateCard } from "../lib/review-session";
@@ -382,4 +382,20 @@ test("the pack page's own study screen wears the review's feedback, and the same
   assert.match(under, /top: 100%;\s*bottom: auto;\s*margin-top: 1\.25rem;/);
   // The rating buttons are direct children, which is what the press rule selects.
   assert.match(study, /<div className="study-fx-ratings [^"]*">\s*<button onClick=\{\(\) => handleRate\("hard"\)\}/);
+});
+
+test("the finish has a line of its own for day one of a student who has been here before", () => {
+  const saved = { known: true, recorded: true };
+  assert.deepEqual(finishStreak(saved, 1, true), { line: "back" });
+  // Never both: the welcome carries no count for the counted line to be drawn from.
+  assert.ok(!("count" in finishStreak(saved, 1, true)));
+  // A brand-new account, and every caller that does not say, is what it was.
+  assert.deepEqual(finishStreak(saved, 1, false), { line: "days", count: 1 });
+  assert.deepEqual(finishStreak(saved, 1), { line: "days", count: 1 });
+  // A streak going on is not a return, whatever the flag says.
+  for (const streak of [2, 3, 30]) assert.deepEqual(finishStreak(saved, streak, true), { line: "days", count: streak });
+  // And it does not get past a day that was not saved or a read nobody finished.
+  assert.deepEqual(finishStreak({ known: true, recorded: false }, 1, true), { line: "notSaved" });
+  assert.deepEqual(finishStreak({ known: false, recorded: false }, 1, true), { line: "none" });
+  assert.deepEqual(finishStreak(saved, null, true), { line: "safe" });
 });

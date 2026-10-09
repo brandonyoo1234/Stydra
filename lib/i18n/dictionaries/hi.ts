@@ -1257,6 +1257,7 @@ const hi: Dictionary = {
     inARow: "लगातार {count} याद",
     streakDays: { one: "🔥 {count} दिन की स्ट्रीक। आज दर्ज हो गया।", other: "🔥 {count} दिन की स्ट्रीक। आज दर्ज हो गया।" },
     streakMilestone: { one: "लगातार {count} दिन। यह एक असली स्ट्रीक है।", other: "लगातार {count} दिन। यह एक असली स्ट्रीक है।" },
+    streakBack: "आपको वापस देखकर अच्छा लगा। नई स्ट्रीक का पहला दिन।",
   },
   quiz: {
     pickTitle: "खुद को परखें",

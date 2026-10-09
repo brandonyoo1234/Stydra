@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  START, flipCard, onSecondLook, rateCard, retired, sessionCounter, sessionProgress, sessionStep,
+  START, flipCard, focusIsLost, onSecondLook, rateCard, retired, sessionCounter, sessionProgress, sessionStep,
   type SessionState,
 } from "../lib/review-session";
 import type { Ease } from "../lib/spaced-repetition";
@@ -722,4 +722,40 @@ test("the step the card is keyed on changes on every rating, a second look of th
   }
   assert.ok(seen.length > 4, "the session never reached its lap");
   for (let i = 1; i < seen.length; i++) assert.ok(seen[i] > seen[i - 1], `step repeated: ${seen.join(",")}`);
+});
+
+// ── Where focus goes after a rating ─────────────────────────────────────────
+//
+// The rating that was pressed is unmounted with its row and the card is a new
+// node, so focus fell to <body> after every card: a keyboard or switch student
+// started from the top of the page each time. The next card takes it, and only
+// when nothing else holds it.
+
+const el = (over: Partial<{ isConnected: boolean; disabled: boolean }> = {}) => ({
+  isConnected: over.isConnected ?? true,
+  matches: (selector: string) => selector === ":disabled" && (over.disabled ?? false),
+});
+
+test("focus is lost when nothing holds it: the body, no element, a removed one, a disabled one", () => {
+  const body = el();
+  assert.equal(focusIsLost(body, body), true);
+  assert.equal(focusIsLost(null, body), true);
+  assert.equal(focusIsLost(el({ isConnected: false }), body), true, "the rating button that was unmounted");
+  assert.equal(focusIsLost(el({ disabled: true }), body), true, "a button disabled while the write is in flight");
+});
+
+test("a control the student went to keeps focus through a rating", () => {
+  const body = el();
+  // The tutor's field, the Exit link: connected, enabled, and not the body.
+  assert.equal(focusIsLost(el(), body), false);
+});
+
+test("the session moves focus to the new card after a rating, only when it was lost, without scrolling", () => {
+  const code = withoutComments(readFileSync(join(process.cwd(), "components/ReviewSession.tsx"), "utf8"));
+  assert.match(
+    code,
+    /const focusedStep = useRef\(step\);\s*useEffect\(\(\) => \{\s*if \(focusedStep\.current === step\) return;\s*focusedStep\.current = step;\s*if \(focusIsLost\(document\.activeElement, document\.body\)\) firstCard\.current\?\.focus\(\{ preventScroll: true \}\);\s*\}, \[step\]\);/,
+  );
+  // The card on screen is the one the ref names, remounted per step.
+  assert.match(code, /ref=\{firstCard\}/);
 });

@@ -1263,6 +1263,7 @@ const de: Dictionary = {
     inARow: "{count} in Folge",
     streakDays: { one: "🔥 {count} Tag in Folge. Heute ist gesichert.", other: "🔥 {count} Tage in Folge. Heute ist gesichert." },
     streakMilestone: { one: "{count} Tag in Folge. Das ist eine echte Serie.", other: "{count} Tage in Folge. Das ist eine echte Serie." },
+    streakBack: "Schön, dass du wieder da bist. Tag 1 einer neuen Serie.",
   },
   quiz: {
     pickTitle: "Teste dich selbst",

@@ -1353,6 +1353,7 @@ const ko: Dictionary = {
     inARow: "{count}장 연속",
     streakDays: { other: "🔥 {count}일 연속. 오늘은 확정됐습니다." },
     streakMilestone: { other: "{count}일 연속. 진짜 연속 기록입니다." },
+    streakBack: "다시 만나서 반갑습니다. 새 연속 기록의 1일째입니다.",
   },
   quiz: {
     pickTitle: "스스로 퀴즈 풀기",

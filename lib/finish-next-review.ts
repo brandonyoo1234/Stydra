@@ -1,4 +1,5 @@
-import { dayKey } from "./dates";
+import { reviewSlot } from "./calendar-link";
+import { dayKey, localDateKey } from "./dates";
 import { nextReview, type ScheduledReview } from "./next-review";
 import { studyableCards, type QueuePack } from "./review-queue";
 
@@ -91,6 +92,14 @@ export function scheduledElsewhereOf(
  * paused session are all left out by identity. A card rated here counts once,
  * from the row this session wrote.
  *
+ * **A card still to come on a paused session is waiting today.** Left out by
+ * identity and counted nowhere, the fifteen cards behind an Exit after five
+ * of twenty were silent: the pause read "Next review: Sat (4 cards)" with a
+ * Saturday calendar link while they sat due, and the home said so one tap
+ * later. `waiting` is how many of them there are (`waitingOnPause`), each one
+ * card due today. Nothing on a finished pass, where it is 0 and the answer is
+ * what it was.
+ *
  * **A card due today that was not dealt reads as today.** The deal takes
  * every due card, so this is the edge: a card that came due after the queue
  * was built. It is waiting now, the home folds it into today the same way
@@ -104,6 +113,7 @@ export function finishNextReview(
   dealt: readonly CardId[],
   elsewhere: readonly ScheduledElsewhere[] | undefined,
   today: string,
+  waiting = 0,
 ): ScheduledReview | null {
   const own = nextReview(landed, today);
   if (elsewhere === undefined || own === null) return own;
@@ -121,5 +131,33 @@ export function finishNextReview(
     }
     others.push({ card_index: key, next_review: dayKey(row.next_review) });
   }
+  // Below every key the loop gave out, one each, so no two are one card.
+  for (let i = 0; i < waiting; i++) others.push({ card_index: -(keys.size + 1 + i), next_review: today });
   return nextReview([...landed, ...others], today);
+}
+
+/**
+ * How many cards of a paused first pass are still to come and due.
+ *
+ * `from` is the queue position on screen when Exit was pressed: every card
+ * before it has been rated, and it and the rest have not. A new card is not
+ * counted. It has no row, so the home's fold (`nextReviewAcross`, which walks
+ * rows) does not count it either, and the two screens are held to one number.
+ */
+export function waitingOnPause(cards: readonly { isNew: boolean }[], from: number): number {
+  return cards.slice(Math.max(0, from)).filter((card) => !card.isNew).length;
+}
+
+/**
+ * Whether the finish offers its day to a calendar.
+ *
+ * The sentence can say today: a card that came due after the queue was built,
+ * or the cards behind a pause. `reviewSlot` in lib/calendar-link.ts starts
+ * today's event at the next hour and, once 21:00 has gone, moves it to
+ * tomorrow. A link under "Next review: Thu" that writes Friday into the
+ * student's calendar is the disagreement this file exists to remove, so on
+ * that evening there is no link. Any other day is the day the event is on.
+ */
+export function offersCalendar(day: string, now: Date = new Date()): boolean {
+  return day !== localDateKey(now) || reviewSlot(day, now).day === day;
 }

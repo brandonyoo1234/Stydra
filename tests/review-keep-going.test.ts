@@ -232,7 +232,10 @@ test("the session dealt by Keep going puts focus on its first card", () => {
   const read = /useEffect\(\(\) => \{\s*if \(takeKeepGoingArrival\(\)\) firstCard\.current\?\.focus\(\);\s*\}, \[\]\);/;
   assert.match(SESSION, read, "nothing reads the note when the next session mounts");
   assert.equal(SESSION.split("takeKeepGoingArrival(").length, 2, "the note is read somewhere other than on mount");
-  assert.doesNotMatch(SESSION, /preventScroll/, "the card is focused where the student cannot see it");
+  // The one focus that does not scroll is the card after a rating, which is
+  // where the last card was (tests/review-session.test.ts). This one is a new
+  // screen, and the pattern above holds it to a plain focus().
+  assert.equal(SESSION.split("preventScroll").length, 2, "the card is focused where the student cannot see it");
 
   // The ref is on the card itself — the first control of the dealt session.
   const card = SESSION.indexOf("onClick={() => setSession(flipCard)} aria-expanded={flipped}");
