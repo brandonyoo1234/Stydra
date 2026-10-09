@@ -23,6 +23,7 @@ import { parseSolveHint } from "@/lib/solve-hint";
 import { PartialAnswer } from "@/components/PartialAnswer";
 import { readAllowance, spendOne, type Allowance } from "@/lib/usage-month";
 import { fileDataUrl, redrawDataUrl } from "@/lib/photo-downscale";
+import { listenForFiles } from "@/lib/file-drop";
 import { PLAN_SOLVE_QUOTA } from "@/lib/plan";
 import { canTryAnother, liftsSolveWall, solveWall, solveWallOnArrival, solveWallSentence } from "@/lib/solve-wall";
 import { usePlanRefresh } from "@/lib/use-plan-refresh";
@@ -428,6 +429,32 @@ export default function SolvePage() {
       setError(t("solve.loadError"));
     }
   }
+
+  /**
+   * A picture let go anywhere on the page, or pasted, is the photo.
+   *
+   * On a laptop the problem is a screenshot on the clipboard, and this page
+   * had no ear for a paste; a picture dropped beside the dashed box opened in
+   * the tab instead. Both now go where the picker's own choice goes, so the
+   * size check and "Couldn't load that photo" are the same ones.
+   *
+   * Not during an analysis, which is about the photo already here, and not
+   * over a spent month, where the picker itself is not drawn.
+   */
+  const closed = loading || !!wall?.replacesPicker;
+  const pageFile = useRef<(file: File | undefined) => void>(() => {});
+  useEffect(() => {
+    pageFile.current = (file) => {
+      if (file && !closed) void handleFile(file);
+    };
+  });
+  useEffect(
+    () => listenForFiles<FileList, File>(window, {
+      onDrop: (files) => pageFile.current(files[0]),
+      onPasteImage: (file) => pageFile.current(file),
+    }),
+    [],
+  );
 
   // One at a time — see lib/single-flight.ts. `loading` disables the button a
   // render after the click, which a double-tap fits through.

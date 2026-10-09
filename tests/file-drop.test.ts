@@ -1,0 +1,228 @@
+/**
+ * A file let go beside the box, and a screenshot on the clipboard.
+ *
+ * /upload and /solve each took a dropped file on one dashed label and nowhere
+ * else. A lecture PDF dragged from a folder onto the notes box, the heading or
+ * the margin was the browser's to handle, and a browser opens a dropped file in
+ * the tab: the app was replaced by a PDF viewer and the draft by nothing.
+ * /solve also had no paste listener at all, on the one screen whose laptop
+ * input is a screenshot.
+ *
+ * lib/file-drop.ts holds the decisions (what is a file drag, which pasted item
+ * is the picture, what is left alone) and the listeners themselves, written
+ * against the shape of `window` so they run here with no DOM. The last tests
+ * read the two pages, because the rule there is that each one is listening.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { isFileDrag, listenForFiles, pastedImage, pasteHasText, type Listenable } from "../lib/file-drop";
+
+const ROOT = join(import.meta.dirname, "..");
+
+interface FakeFile { name: string; type: string }
+const png: FakeFile = { name: "shot.png", type: "image/png" };
+const pdf: FakeFile = { name: "sheet.pdf", type: "application/pdf" };
+const fileItem = (f: FakeFile | null, type = f?.type ?? "") => ({ kind: "file", type, getAsFile: () => f });
+const textItem = (type = "text/plain") => ({ kind: "string", type, getAsFile: () => null });
+
+/** Something that takes listeners the way `window` does, and can fire them. */
+function fakeWindow() {
+  const held = new Map<string, Set<(event: Event) => void>>();
+  const target: Listenable = {
+    addEventListener(type, listener) {
+      if (!held.has(type)) held.set(type, new Set());
+      held.get(type)!.add(listener);
+    },
+    removeEventListener(type, listener) {
+      held.get(type)?.delete(listener);
+    },
+  };
+  return {
+    target,
+    count: (type: string) => held.get(type)?.size ?? 0,
+    fire(type: string, event: object) {
+      for (const listener of held.get(type) ?? []) listener(event as Event);
+    },
+  };
+}
+
+/** An event that remembers whether its default was prevented. */
+function fakeEvent<T extends object>(extra: T, alreadyPrevented = false) {
+  const event = {
+    defaultPrevented: alreadyPrevented,
+    preventDefault() { event.defaultPrevented = true; },
+    ...extra,
+  };
+  return event;
+}
+
+test("a drag is a file drag only when the browser says Files", () => {
+  assert.equal(isFileDrag(["Files"]), true);
+  assert.equal(isFileDrag(["text/uri-list", "Files"]), true);
+  assert.equal(isFileDrag(["text/plain"]), false);
+  assert.equal(isFileDrag(["text/plain", "text/html"]), false);
+  assert.equal(isFileDrag([]), false);
+  assert.equal(isFileDrag(null), false);
+  assert.equal(isFileDrag(undefined), false);
+  // A DOMStringList is array-like, not an array.
+  assert.equal(isFileDrag({ length: 1, 0: "Files" }), true);
+});
+
+test("the first picture in a paste is the one taken", () => {
+  const second = { name: "second.jpg", type: "image/jpeg" };
+  assert.equal(pastedImage({ items: [textItem(), fileItem(png), fileItem(second)] }), png);
+  assert.equal(pastedImage({ items: [fileItem(pdf), fileItem(second)] }), second);
+});
+
+test("a paste with no picture gives nothing", () => {
+  assert.equal(pastedImage({ items: [textItem(), textItem("text/html")] }), null);
+  assert.equal(pastedImage({ items: [fileItem(pdf)] }), null);
+  assert.equal(pastedImage({ items: [] }), null);
+  assert.equal(pastedImage({}), null);
+  assert.equal(pastedImage(null), null);
+  // An image item the browser could not turn into a file.
+  assert.equal(pastedImage({ items: [fileItem(null, "image/png")] }), null);
+});
+
+test("a picture copied from a folder is found in files when items has none", () => {
+  assert.equal(pastedImage({ items: [], files: [pdf, png] }), png);
+  assert.equal(pastedImage({ files: [pdf] }), null);
+});
+
+test("a paste carries words only when it has a plain-text item", () => {
+  assert.equal(pasteHasText({ items: [textItem(), fileItem(png)] }), true);
+  assert.equal(pasteHasText({ items: [fileItem(png)] }), false);
+  assert.equal(pasteHasText({ items: [textItem("text/html")] }), false);
+  assert.equal(pasteHasText(null), false);
+});
+
+test("a file dragged over the page and let go is prevented both times and handed over once", () => {
+  const w = fakeWindow();
+  const got: unknown[] = [];
+  listenForFiles<FakeFile[], FakeFile>(w.target, { onDrop: (files) => got.push(files) });
+
+  const over = fakeEvent({ dataTransfer: { types: ["Files"], files: [png], dropEffect: "none" } });
+  w.fire("dragover", over);
+  assert.equal(over.defaultPrevented, true, "without this the browser refuses the drop and opens the file");
+  assert.equal(over.dataTransfer.dropEffect, "copy");
+  assert.deepEqual(got, []);
+
+  const drop = fakeEvent({ dataTransfer: { types: ["Files"], files: [png] } });
+  w.fire("drop", drop);
+  assert.equal(drop.defaultPrevented, true);
+  assert.deepEqual(got, [[png]]);
+});
+
+test("a drop the page's own box already took is not handed over a second time", () => {
+  const w = fakeWindow();
+  let calls = 0;
+  listenForFiles<FakeFile[], FakeFile>(w.target, { onDrop: () => { calls++; } });
+  const drop = fakeEvent({ dataTransfer: { types: ["Files"], files: [png] } }, true);
+  w.fire("drop", drop);
+  assert.equal(calls, 0);
+  assert.equal(drop.defaultPrevented, true);
+});
+
+test("dragged text is left to the browser, over the page and on it", () => {
+  const w = fakeWindow();
+  let calls = 0;
+  listenForFiles<FakeFile[], FakeFile>(w.target, { onDrop: () => { calls++; } });
+  for (const type of ["dragover", "drop"]) {
+    const event = fakeEvent({ dataTransfer: { types: ["text/plain"], files: [] } });
+    w.fire(type, event);
+    assert.equal(event.defaultPrevented, false, `${type} of selected text must keep its default`);
+  }
+  const bare = fakeEvent({ dataTransfer: null });
+  w.fire("drop", bare);
+  assert.equal(bare.defaultPrevented, false);
+  assert.equal(calls, 0);
+});
+
+test("a pasted picture is taken and a pasted sentence is not touched", () => {
+  const w = fakeWindow();
+  const got: FakeFile[] = [];
+  listenForFiles<FakeFile[], FakeFile>(w.target, { onDrop: () => {}, onPasteImage: (f) => got.push(f) });
+
+  const words = fakeEvent({ clipboardData: { items: [textItem()] }, target: { tagName: "BODY" } });
+  w.fire("paste", words);
+  assert.equal(words.defaultPrevented, false);
+  assert.deepEqual(got, []);
+
+  const shot = fakeEvent({ clipboardData: { items: [fileItem(png)] }, target: { tagName: "BODY" } });
+  w.fire("paste", shot);
+  assert.equal(shot.defaultPrevented, true);
+  assert.deepEqual(got, [png]);
+});
+
+test("in a text field, a paste that is words and a picture of them stays words", () => {
+  const w = fakeWindow();
+  const got: FakeFile[] = [];
+  listenForFiles<FakeFile[], FakeFile>(w.target, { onDrop: () => {}, onPasteImage: (f) => got.push(f) });
+
+  const cell = fakeEvent({ clipboardData: { items: [textItem(), fileItem(png)] }, target: { tagName: "TEXTAREA" } });
+  w.fire("paste", cell);
+  assert.equal(cell.defaultPrevented, false);
+  assert.deepEqual(got, []);
+
+  // A screenshot has no words in it, so a focused field does not keep it out.
+  const shot = fakeEvent({ clipboardData: { items: [fileItem(png)] }, target: { tagName: "INPUT" } });
+  w.fire("paste", shot);
+  assert.deepEqual(got, [png]);
+});
+
+test("a page that takes no pasted picture does not listen for pastes", () => {
+  const w = fakeWindow();
+  listenForFiles<FakeFile[], FakeFile>(w.target, { onDrop: () => {} });
+  assert.equal(w.count("paste"), 0);
+  assert.equal(w.count("drop"), 1);
+  assert.equal(w.count("dragover"), 1);
+});
+
+test("the function handed back stops every listener", () => {
+  const w = fakeWindow();
+  let calls = 0;
+  const stop = listenForFiles<FakeFile[], FakeFile>(w.target, {
+    onDrop: () => { calls++; },
+    onPasteImage: () => { calls++; },
+  });
+  assert.deepEqual(["dragover", "drop", "paste"].map(w.count), [1, 1, 1]);
+  stop();
+  assert.deepEqual(["dragover", "drop", "paste"].map(w.count), [0, 0, 0]);
+  w.fire("drop", fakeEvent({ dataTransfer: { types: ["Files"], files: [png] } }));
+  assert.equal(calls, 0);
+});
+
+/**
+ * The effect that listens: `useEffect(() => listenForFiles(window, {...}), [])`.
+ * The arrow returns the call, so React is handed the function that stops it,
+ * and the empty list means it is put up once and taken down on the way out.
+ */
+function listeningEffect(file: string): string {
+  const source = readFileSync(join(ROOT, file), "utf8");
+  const found = source.match(/useEffect\(\s*\(\) => listenForFiles<FileList, File>\(window, \{([\s\S]*?)\}\),\s*\[\],\s*\);/);
+  assert.ok(found, `${file} must listen on window in an effect that returns listenForFiles' stop function`);
+  return found[1];
+}
+
+test("/upload listens on the whole window for a dropped file and hands it to acceptFiles", () => {
+  const body = listeningEffect("app/upload/page.tsx");
+  assert.match(body, /onDrop:/);
+  assert.doesNotMatch(body, /onPasteImage/, "a paste on /upload belongs to the notes box");
+  const source = readFileSync(join(ROOT, "app/upload/page.tsx"), "utf8");
+  const drop = source.match(/pageDrop\.current = \(files\) => \{([\s\S]*?)\n    \};/);
+  assert.ok(drop, "the page's drop handler");
+  assert.match(drop[1], /if \(streaming \|\| extracting \|\| files\.length === 0\) return;/);
+  assert.match(drop[1], /setMode\("pdf"\)/);
+  assert.match(drop[1], /void acceptFiles\(files\)/);
+});
+
+test("/solve listens on the whole window for a dropped file and a pasted picture, both through handleFile", () => {
+  const body = listeningEffect("app/solve/page.tsx");
+  assert.match(body, /onDrop: \(files\) => pageFile\.current\(files\[0\]\)/);
+  assert.match(body, /onPasteImage: \(file\) => pageFile\.current\(file\)/);
+  const source = readFileSync(join(ROOT, "app/solve/page.tsx"), "utf8");
+  assert.match(source, /const closed = loading \|\| !!wall\?\.replacesPicker;/);
+  assert.match(source, /pageFile\.current = \(file\) => \{\s*if \(file && !closed\) void handleFile\(file\);\s*\};/);
+});

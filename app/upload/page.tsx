@@ -45,6 +45,7 @@ import { formatList } from "@/lib/i18n/format";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
 import { imageFormats } from "@/lib/image-mime";
 import { readingStatusKey, uploadFileKind, UPLOAD_ACCEPT } from "@/lib/upload-file-kind";
+import { listenForFiles } from "@/lib/file-drop";
 import { alreadyRead, ignoredFor, sortPicked, textNotesIn, NOTES_FILE_READ_BYTES, type Ignored, type ReadBatch } from "@/lib/picked-files";
 import {
   notesHint,
@@ -1471,6 +1472,30 @@ function UploadForm() {
     setIgnored(ignored);
     setDocFiles(chosen);
   }
+
+  /**
+   * A file let go anywhere on the page is taken as if it had been let go on
+   * the dashed box. That box is one label on one of three tabs; a lecture PDF
+   * dragged from a folder onto the notes box was the browser's to handle, and
+   * the browser's answer is to open the file in the tab, over the draft.
+   *
+   * Not while a pack is being written or a file is being read: the selection
+   * under either is the one that run was asked about. The tab still stays on
+   * the app then, since lib/file-drop.ts answers every file drag.
+   */
+  const pageDrop = useRef<(files: FileList) => void>(() => {});
+  useEffect(() => {
+    pageDrop.current = (files) => {
+      if (streaming || extracting || files.length === 0) return;
+      // A .txt or .md goes into the notes box, and `acceptFiles` opens that tab.
+      if (!textNotesIn(Array.from(files))) setMode("pdf");
+      void acceptFiles(files);
+    };
+  });
+  useEffect(
+    () => listenForFiles<FileList, File>(window, { onDrop: (files) => pageDrop.current(files) }),
+    [],
+  );
 
   // Same guard as the transcript button beside it: `extracting` disables this
   // one a render after the click, and the second press re-uploads every file
