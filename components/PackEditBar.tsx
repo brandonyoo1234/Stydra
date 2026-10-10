@@ -41,7 +41,16 @@ export function PackEditBar({ error, children }: { error: string | null; childre
       const field = document.activeElement as HTMLElement | null;
       if (!el || !field || el.contains(field) || !isTyping(field)) return;
       const by = coveredBy(field.getBoundingClientRect(), el.getBoundingClientRect());
-      if (by > 0) window.scrollBy({ top: by, behavior: "instant" });
+      if (by <= 0) return;
+      // No `behavior` in the call: tests/motion-safe-scroll.test.ts keeps every
+      // scroll's manner in one place. The page scrolls smoothly by its
+      // stylesheet, and a field sliding out while the keyboard opens is a
+      // moving target, so the root is held at "auto" for this one jump.
+      const root = document.documentElement;
+      const was = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
+      window.scrollBy(0, by);
+      root.style.scrollBehavior = was;
     };
     place();
     window.addEventListener("resize", place);

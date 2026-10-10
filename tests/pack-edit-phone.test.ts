@@ -136,7 +136,8 @@ test("the bar moves the page, not itself, when a field is focused under it", () 
   assert.match(BAR, /document\.addEventListener\("focusin", uncover\)/);
   assert.match(BAR, /document\.removeEventListener\("focusin", uncover\)/);
   assert.match(BAR, /coveredBy\(field\.getBoundingClientRect\(\), el\.getBoundingClientRect\(\)\)/);
-  assert.match(BAR, /if \(by > 0\) window\.scrollBy\(\{ top: by, behavior: "instant" \}\)/);
+  assert.match(BAR, /if \(by <= 0\) return;/);
+  assert.match(BAR, /root\.style\.scrollBehavior = "auto";\s*window\.scrollBy\(0, by\);\s*root\.style\.scrollBehavior = was;/);
   // Unlike /upload's Start studying bar, never out of sight while typing.
   assert.ok(!/visibility/.test(BAR), "the bar hides; Save is the one press an editor cannot be without");
 });
