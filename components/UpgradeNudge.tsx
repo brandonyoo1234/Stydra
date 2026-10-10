@@ -178,9 +178,23 @@ export default function UpgradeNudge({
         border: `1px solid color-mix(in srgb, var(--primary) 25%, transparent)`,
       }}>
       {/* Full opacity. `opacity-60` on a `--muted` glyph is under the 3:1
-          WCAG 1.4.11 asks of a control's icon, and this is the dismiss. */}
+          WCAG 1.4.11 asks of a control's icon, and this is the dismiss.
+
+          `z-10`: the row below is `relative` and comes later, so it was
+          painted over this button, and its `pr-6`, the room kept clear for
+          the X, is padding of the very box that covered it. A press on the
+          middle of the X landed on that padding and the card stayed up;
+          only Tab and Enter could close it. Nothing in the row is layered,
+          so one step is above all of it.
+
+          The `after:` region is what answers a press: 44px each way around
+          a 27x36 box that has not moved. 12px right is the card's edge
+          (`right-3`, and `overflow-hidden` ends it there); 5px left is
+          where the heading's column ends at `p-5` (20 + 24 of `pr-6`, less
+          the 12 + 27 this box takes), so it is over no text; 4px up and
+          down. tests/upgrade-nudge-dismiss.test.ts adds these up. */}
       <button onClick={dismiss} aria-label={t("common.dismiss")}
-        className="absolute top-3 right-3 rounded-lg p-1.5"
+        className="absolute top-3 right-3 z-10 rounded-lg p-1.5 after:absolute after:-inset-y-[4px] after:-left-[5px] after:-right-[12px] after:content-['']"
         style={{ color: S.muted }}>
         <Icon name="x" weight={2.25} aria-hidden size={15} />
       </button>
