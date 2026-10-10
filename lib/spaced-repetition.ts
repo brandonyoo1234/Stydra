@@ -68,9 +68,24 @@ export function getNextReviewDate(
     else if (reviewCount === 2) daysUntilReview = 14;
     else daysUntilReview = 30;
   } else if (ease === "medium") {
+    // "Got it", the middle button and the default success, so this is the
+    // ladder a steady student lives on. It used to stop at a week: 1, 3, then 7
+    // for every rung after. A card recalled every time it was asked came back
+    // every seven days for ever — nineteen sittings in 120 days — and across a
+    // library that is a seventh of it every day, 43 cards a day on 300 known
+    // ones, all of it spent on cards that had been right many times running.
+    // The most regular students got the most of it, and nothing they owned was
+    // ever more than a week out, so a week away made the pile the whole library.
+    //
+    // So it keeps climbing, to 14 and then 21. Every rung stays at or under
+    // Easy's on the same rung (3, 7, 14, 30), or the better rating would be the
+    // one that brings a card back sooner; tests/spaced-repetition.test.ts holds
+    // that on every rung, with and without an exam, in three time zones.
     if (reviewCount === 0) daysUntilReview = 1;
     else if (reviewCount === 1) daysUntilReview = 3;
-    else daysUntilReview = 7;
+    else if (reviewCount === 2) daysUntilReview = 7;
+    else if (reviewCount === 3) daysUntilReview = 14;
+    else daysUntilReview = 21;
   } else {
     // Hard cards come back tomorrow
     daysUntilReview = 1;

@@ -16,7 +16,10 @@ import {
   clampToExam,
   EASES,
 } from "../lib/spaced-repetition";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { closeParen, skipString, src } from "./source-scan";
+import type { LadderSweep } from "./spaced-repetition-ladder.child";
 import { withoutComments } from "./strip-comments";
 
 /** A Date at a given LOCAL wall-clock time, whatever the host timezone is. */
@@ -145,8 +148,94 @@ test("a card rated for the first time starts on the first rung, not the second",
 
 test("recalling a card repeatedly walks up the ladder one rung at a time", () => {
   assert.deepEqual(replay(["easy", "easy", "easy", "easy", "easy"]), [3, 7, 14, 30, 30]);
-  assert.deepEqual(replay(["medium", "medium", "medium", "medium"]), [1, 3, 7, 7]);
+  // Got it used to stop at a week: [1, 3, 7, 7] was asserted on this line, and
+  // a card recalled every time it was asked came back every seven days for ever.
+  assert.deepEqual(
+    replay(["medium", "medium", "medium", "medium", "medium", "medium"]),
+    [1, 3, 7, 14, 21, 21],
+  );
 });
+
+/**
+ * Got it is the middle button and the default success, so its ladder is the
+ * one a steady student lives on. These three are what it costs them: how often
+ * a card they know comes back, measured through `gradeCard` the way the review
+ * screen calls it — each rating on the day the card fell due, with the date it
+ * had handed in as `currentDue`.
+ */
+function gotItForDays(days: number): { gaps: number[]; ratings: number } {
+  const start = at(2026, 1, 5, 19);
+  const offset = (key: string) =>
+    Math.round((Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) - Date.UTC(2026, 0, 5)) / 86_400_000);
+  const gaps: number[] = [];
+  let count = 0;
+  let due: string | null = null;
+  let today = 0;
+  while (today <= days) {
+    const now = new Date(start);
+    now.setDate(now.getDate() + today);
+    const out = gradeCard("medium", count, now, null, due);
+    gaps.push(offset(out.nextReview) - today);
+    count = out.reviewCount;
+    due = out.nextReview;
+    today = offset(out.nextReview);
+  }
+  return { gaps, ratings: gaps.length };
+}
+
+test("a card rated Got it every time it falls due keeps spacing out past a week", () => {
+  // 120 days of one known card. It was 19 ratings — 1, 3, 7 and then sixteen
+  // more sevens — which over a library is a seventh of it every day for ever:
+  // 300 known cards is 43 a day, all of them cards recalled many times.
+  const { gaps, ratings } = gotItForDays(120);
+  assert.deepEqual(gaps, [1, 3, 7, 14, 21, 21, 21, 21, 21]);
+  assert.equal(ratings, 9, "nine sittings in 120 days, not nineteen");
+});
+
+test("Got it tops out at three weeks, under Easy's thirty days", () => {
+  const now = at(2026, 7, 1);
+  const gap = (ease: "easy" | "medium", rung: number) =>
+    Number(getNextReviewDate(ease, rung, now).slice(-2)) - 1;
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 12, 99].map((r) => gap("medium", r)), [1, 3, 7, 14, 21, 21, 21, 21]);
+  // Easy is never the earlier of the two on any rung, or the better rating
+  // would be the one that brings the card back sooner.
+  for (let rung = 0; rung <= 12; rung++) {
+    assert.ok(gap("easy", rung) >= gap("medium", rung), `rung ${rung}: Easy is sooner than Got it`);
+  }
+});
+
+test("a Got it after a run of Easy is three weeks out, not back to one", () => {
+  // The step down from thirty days was to seven: one honest "Got it" on a card
+  // a month out cost the student three weeks of its interval.
+  assert.deepEqual(replay(["easy", "easy", "easy", "easy", "medium"]), [3, 7, 14, 30, 21]);
+});
+
+/**
+ * The same ladder asked everywhere at once. The zone is read when Node starts,
+ * so each one is a child process born with TZ set (the pattern is
+ * tests/heatmap-today-cell.test.ts's): every day of 2026 at three hours, rungs
+ * 0 to 12, no exam and one 3, 10 and 40 days out. Seoul has no clock change,
+ * Los Angeles changes at 02:00 and Santiago at midnight, which is the one that
+ * makes a day start at 01:00.
+ */
+const LADDER_CHILD = join(import.meta.dirname, "spaced-repetition-ladder.child.ts");
+
+for (const zone of ["Asia/Seoul", "America/Los_Angeles", "America/Santiago"]) {
+  test(`in ${zone}, Easy is never sooner than Got it, nothing is due today, and nothing lands past an exam`, () => {
+    const run = spawnSync(process.execPath, ["--import", "tsx", LADDER_CHILD], {
+      cwd: join(import.meta.dirname, ".."),
+      env: { ...process.env, TZ: zone },
+      encoding: "utf8",
+      timeout: 60_000,
+    });
+    assert.equal(run.status, 0, `child in ${zone} exited ${run.status}\n${run.stderr}`);
+    const out = JSON.parse(run.stdout) as LadderSweep;
+    // A zone name the runtime does not know falls back to UTC without a word.
+    assert.equal(out.zone, zone, `the child did not start in ${zone}`);
+    assert.ok(out.checked > 50_000, `only ${out.checked} cases were asked`);
+    assert.deepEqual(out.violations, []);
+  });
+}
 
 test("forgetting a card sends it back to the start of the ladder", () => {
   // The bug: review_count only ever went up, so a lapse cost nothing. This card
