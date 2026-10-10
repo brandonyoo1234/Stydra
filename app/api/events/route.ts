@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase-admin";
 import {
-  CONSENT_COOKIE,
-  consentFrom,
-  consentRequiredIn,
   FUNNEL_EVENTS,
   redactPath,
-  REGION_CONSENT_REQUIRED,
   SERVER_ONLY_EVENTS,
   SIGNED_IN_EVENTS,
   type FunnelEvent,
 } from "@/lib/funnel";
+import { requestConsent } from "@/lib/request-consent";
 import { requireAuth } from "@/lib/auth-api";
 import { capiConfigured, metaEventName, mintFbp, relayToMeta, sourceUrlFromPath, synthesizeFbc } from "@/lib/capi";
 import { clientIp } from "@/lib/anon-quota";
@@ -300,40 +297,6 @@ export function keepMetaCookies(
     if (rebuilt) out.push({ name: "_fbc", value: rebuilt });
   }
   return out;
-}
-
-/**
- * The same consent rule as lib/funnel.ts, answered from the request itself.
- *
- * The client already refuses to send anything without consent, so in normal
- * operation this decides nothing. It is here for the cases where that is not
- * true and where the cost of being wrong is a report to Meta that cannot be
- * withdrawn: a page cached from before the strip shipped, a hand-made POST, a
- * browser whose stored answer was lost between the head script and the beacon.
- *
- * Nothing the *body* claims is consulted — a client that says "I consented" is
- * saying nothing. The three inputs are the request's own: the cookie the
- * browser sends back, the `Sec-GPC` header, and `x-vercel-ip-country` read
- * fresh rather than through the region cookie proxy.ts writes, because the
- * header is the platform's and the cookie is the client's to withhold. That
- * last difference is the one that matters: an EEA visitor whose browser drops
- * cookies has no region cookie and no stored answer, and the header is the
- * only thing left that knows to treat them as pending.
- */
-function requestConsent(request: Request): "granted" | "denied" | "pending" {
-  const jar = request.headers.get("cookie") ?? "";
-  const found = jar
-    .split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${CONSENT_COOKIE}=`));
-  return consentFrom({
-    stored: found ? found.slice(CONSENT_COOKIE.length + 1) : null,
-    region: consentRequiredIn(request.headers.get("x-vercel-ip-country"))
-      ? REGION_CONSENT_REQUIRED
-      : null,
-    // The header spelling of `navigator.globalPrivacyControl`. Only "1".
-    gpc: request.headers.get("sec-gpc") === "1",
-  });
 }
 
 /** Always 204, for every outcome. See the note at the top of this file. */

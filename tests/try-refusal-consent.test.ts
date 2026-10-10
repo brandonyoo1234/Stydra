@@ -362,16 +362,20 @@ function bodyOf(source: string, name: string): string | null {
   return null;
 }
 
-test("the events route answers with the shared rule, or with a copy of it word for word", () => {
-  const shared = bodyOf(withoutComments(src("lib/request-consent.ts")), "requestConsent");
-  assert.ok(shared, "lib/request-consent.ts lost requestConsent");
+test("the events route answers with the shared rule and has none of its own", () => {
+  assert.ok(
+    bodyOf(withoutComments(src("lib/request-consent.ts")), "requestConsent"),
+    "lib/request-consent.ts lost requestConsent",
+  );
   const route = withoutComments(src("app/api/events/route.ts"));
-  const own = bodyOf(route, "requestConsent");
-  if (own === null) {
-    assert.match(route, /import \{[^}]*\brequestConsent\b[^}]*\} from "@\/lib\/request-consent"/);
-  } else {
-    assert.equal(own, shared, "the events route's private copy drifted from lib/request-consent.ts");
-  }
+  assert.match(route, /import \{[^}]*\brequestConsent\b[^}]*\} from "@\/lib\/request-consent"/);
+  // A second rule in the route is how the two drift: the next region or GPC
+  // change lands in one and /api/events keeps rows /api/try refuses. Neither a
+  // declaration of the name nor a direct reading of the rule's inputs belongs
+  // here, whatever the local function is called.
+  assert.doesNotMatch(route, /\b(?:function|const|let|var)\s+requestConsent\b/);
+  assert.doesNotMatch(route, /\b(?:consentFrom|consentRequiredIn|CONSENT_COOKIE|REGION_CONSENT_REQUIRED)\b/);
+  assert.match(route, /if \(requestConsent\(request\) !== "granted"\) return NOTED\(\);/);
 });
 
 test("the refusal log asks the request, before it has a database client", () => {

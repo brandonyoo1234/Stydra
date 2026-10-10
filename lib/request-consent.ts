@@ -19,9 +19,12 @@ import { CONSENT_COOKIE, consentFrom, consentRequiredIn, REGION_CONSENT_REQUIRED
  * answer, and the header is the only thing left that knows to treat them as
  * pending.
  *
- * app/api/events/route.ts carries a private copy of this function that
- * predates the file. tests/try-refusal-consent.test.ts holds the two to one
- * answer until the route imports this one.
+ * Two routes ask it. /api/events asks before it reads the body, where the cost
+ * of being wrong is a report to Meta that cannot be withdrawn: a page cached
+ * from before the strip shipped, a hand-made POST, a browser whose stored
+ * answer was lost between the head script and the beacon. /api/try asks before
+ * it logs a refusal. Both import this function, and
+ * tests/try-refusal-consent.test.ts fails a route that grows a rule of its own.
  */
 export function requestConsent(request: Request): "granted" | "denied" | "pending" {
   const jar = request.headers.get("cookie") ?? "";
