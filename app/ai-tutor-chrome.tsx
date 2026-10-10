@@ -671,6 +671,16 @@ export type AITutor = ReturnType<typeof useAITutor>;
  * `active` is "this surface is the one on screen". The check on `getClientRects`
  * is the same idea for the surface that is `display:none` at this width: an
  * element with no layout box can't be scrolled to, and asking is pointless.
+ *
+ * An empty transcript is not followed at all. The rail is on screen from the
+ * first paint of every signed-in page on a laptop, so this effect ran on load,
+ * with only the greeting drawn, and Chrome starts the next Tab from whatever
+ * `scrollIntoView` last scrolled to: the first Tab of every signed-in screen
+ * landed on the tutor's "Quiz me" chip, and "Skip to content" was the seventh
+ * stop. The test is the transcript and not a "first run" flag, because the
+ * effect runs again for a new array or a reopened surface, and what makes a
+ * scroll the student's own is that they have sent something. By then focus is
+ * in the composer, and a Tab starts from there.
  */
 function useScrollAnchor(dep: readonly SidebarMessage[], active: boolean) {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -682,6 +692,7 @@ function useScrollAnchor(dep: readonly SidebarMessage[], active: boolean) {
     // that row is the tutor's, so a stale one can't be scrolled to.
     const reply = tutorAnchor(dep) === "reply" ? replyRef.current : null;
     const el = reply ?? bottomRef.current;
+    if (dep.length === 0) return;
     if (!active || !el || el.getClientRects().length === 0) return;
     el.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
   }, [dep, active]);
@@ -760,31 +771,63 @@ export default function AITutorChrome({
  * Draws nothing on a paid plan (`usage` is null once the quota is infinite)
  * and nothing on a read that failed, which is the same rule every other meter
  * in the app follows: a reassuring wrong number is worse than none.
+ *
+ * `offer` is whether the offer is drawn here, under the meter. The rail has
+ * the height for that. The sheet does not: see TutorOffer.
  */
-function TutorMeter({ usage, userId, email }: {
+function TutorMeter({ usage, userId, email, offer = true }: {
   usage: Allowance | null;
   userId: string | null;
   email: string | null;
+  offer?: boolean;
 }) {
   const { t } = useI18n();
   if (!usage) return null;
   return (
     <div className="mb-2 px-1">
       <UsageMeter used={usage.used} quota={usage.quota} label={t("tutor.repliesMeter")} />
-      {/* Amber and `role="status"`, not red and not a wall: nothing has gone
-          wrong, and the conversation that used the ten replies up is still on
-          the screen above it. This is the one moment in the funnel where the
-          price is quoted to somebody who has just watched the thing work. */}
-      {usage.used >= usage.quota && (
-        <div className="mt-2 rounded-lg p-3" style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
-          <p role="status" className="text-xs leading-relaxed" style={{ color: "#F59E0B" }}>
-            {t("errors.quotaChatFree", { quota: usage.quota })}
-          </p>
-          <UpgradePrompt kind="free" userId={userId} email={email} />
-        </div>
-      )}
+      {offer && <TutorOffer usage={usage} userId={userId} email={email} className="mt-2" announced />}
     </div>
   );
+}
+
+/**
+ * The offer a free student is shown once this month's replies are gone.
+ *
+ * Amber and not red: nothing has gone wrong, and the conversation that used
+ * the ten replies up is still on the screen above it. This is the one moment
+ * in the funnel where the price is quoted to somebody who has just watched the
+ * thing work.
+ *
+ * Its own component because the phone sheet draws it somewhere else. Under the
+ * meter it is part of the composer, which never shrinks, and the block is 330
+ * px tall in Korean and 444 in Sinhala inside a sheet that is 398 px on a
+ * 320x568 phone: the transcript was left 24 px, the sheet's own box scrolled
+ * to keep the composer in view, and its header went off the top with the only
+ * close button on it. In the sheet it is the last thing in the transcript, so
+ * it scrolls with the conversation it ends and the header stays where it is.
+ *
+ * `announced` gives the sentence `role="status"`. The transcript is already a
+ * live region, and a status inside a log is read twice, so the sheet leaves
+ * it off.
+ */
+function TutorOffer({ usage, userId, email, className, announced = false }: {
+  usage: Allowance | null;
+  userId: string | null;
+  email: string | null;
+  className?: string;
+  announced?: boolean;
+}) {
+  const { t } = useI18n();
+  if (!usage) return null;
+  return usage.used >= usage.quota ? (
+    <div data-tutor-offer className={`rounded-lg p-3${className ? ` ${className}` : ""}`} style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
+      <p role={announced ? "status" : undefined} className="text-xs leading-relaxed" style={{ color: "#F59E0B" }}>
+        {t("errors.quotaChatFree", { quota: usage.quota })}
+      </p>
+      <UpgradePrompt kind="free" userId={userId} email={email} />
+    </div>
+  ) : null;
 }
 
 // Exported for tests/tutor-mic-prefetch, which renders it to read the mic's
@@ -1067,6 +1110,8 @@ function MobileAISheet({ tutor, open, onClose }: {
   // Closed, the sheet is still mounted and merely translated off-screen, so it
   // would otherwise chase a conversation nobody is looking at.
   const { bottomRef, replyRef } = useScrollAnchor(messages, open);
+  // This month's free replies are gone, which is when TutorOffer draws.
+  const spent = tutor.usage !== null && tutor.usage.used >= tutor.usage.quota;
   // Null in a browser with no visualViewport, and null while the sheet is
   // closed — both of which draw the unchanged `bottom-0` / `70dvh` sheet.
   const visible = useVisibleViewport(open);
@@ -1159,8 +1204,10 @@ function MobileAISheet({ tutor, open, onClose }: {
           paddingBottom: "var(--safe-bottom)",
         }}>
 
-        {/* Handle + header */}
-        <div className="flex items-center gap-3 px-4 pt-3 pb-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
+        {/* Handle + header. `shrink-0`, and nothing below it may be taller than
+            the room the sheet has left: the transcript is the one part that
+            gives, so this row and its close button stay on the screen. */}
+        <div data-sheet-header className="flex items-center gap-3 px-4 pt-3 pb-3 shrink-0" style={{ borderBottom: `1px solid ${S.border}` }}>
           <div className="mx-auto w-8 h-1 rounded-full absolute top-2 left-1/2 -translate-x-1/2" style={{ background: S.border }} />
           <div className="flex-1 min-w-0 mt-2">
             <p className="font-display text-base font-semibold" style={{ color: S.text }}>{t("tutor.title")}</p>
@@ -1182,7 +1229,7 @@ function MobileAISheet({ tutor, open, onClose }: {
             why it is `relative`: that is what keeps the sheet itself still. */}
         <div role="log" aria-live="polite" aria-relevant="additions" aria-label={t("tutor.title")}
           tabIndex={0}
-          className="flex-1 overflow-y-auto relative p-3 space-y-2 scroll-touch no-scrollbar">
+          className="flex-1 overflow-y-auto min-h-0 relative p-3 space-y-2 scroll-touch no-scrollbar">
           <div className="flex justify-start">
             <div className="max-w-[85%] rounded-2xl px-3 py-2"
               style={{ background: S.bg, color: S.text, border: `1px solid ${S.border}` }}>
@@ -1221,11 +1268,22 @@ function MobileAISheet({ tutor, open, onClose }: {
               </div>
             </div>
           )}
-          <div ref={bottomRef} />
+          {/* The offer ends the conversation it is about, inside the one part
+              of the sheet that scrolls. See TutorOffer. */}
+          <TutorOffer usage={tutor.usage} userId={tutor.userId} email={tutor.userEmail} />
+          {/* The end of the transcript, once there is one. A student who
+              arrives with the month already spent opens the sheet on the
+              greeting and the top of the offer, which is its sentence and its
+              button; scrolled to this row the log showed the offer's last
+              lines and the button was above it. */}
+          {messages.length > 0 && <div ref={bottomRef} />}
         </div>
 
-        {/* Quick prompts */}
-        {messages.length === 0 && (
+        {/* Quick prompts. Not beside the offer: a suggestion that can only be
+            answered with the same refusal is no suggestion, and at 320x568 in
+            Sinhala the three of them left the transcript, and the offer in
+            it, a 71 px window. */}
+        {messages.length === 0 && !spent && (
           <div className="px-3 pb-2 flex gap-1.5 flex-wrap shrink-0">
             {[t("tutor.suggestQuiz"), t("tutor.suggestSummarize"), t("tutor.suggestFocus")].map((s) => (
               <button key={s} onClick={() => setInput(s)}
@@ -1236,7 +1294,7 @@ function MobileAISheet({ tutor, open, onClose }: {
 
         {/* Input */}
         <div className="px-3 pb-3 pt-2 shrink-0" style={{ borderTop: `1px solid ${S.border}` }}>
-          <TutorMeter usage={tutor.usage} userId={tutor.userId} email={tutor.userEmail} />
+          <TutorMeter usage={tutor.usage} userId={tutor.userId} email={tutor.userEmail} offer={false} />
           {speaking && (
             <div className="flex items-center gap-1.5 mb-2 px-1">
               <div className="flex gap-0.5 items-end h-4">
