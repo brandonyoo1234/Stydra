@@ -1825,7 +1825,10 @@ const de: Dictionary = {
     cardsDue: "Karten heute fällig",
     cardDue: "Karte heute fällig",
     streakLine: "Du bist bei einer {streak}-Tage-Serie — schaff die heutigen Karten, dann bleibt sie.",
-    freshLine: "Wiederhol sie jetzt, solange sie frisch sind. Genau darum geht es beim verteilten Lernen.",
+    freshLine: {
+      one: "Wiederhol sie jetzt, solange sie frisch ist. Genau darum geht es beim verteilten Lernen.",
+      other: "Wiederhol sie jetzt, solange sie frisch sind. Genau darum geht es beim verteilten Lernen.",
+    },
     cta: "Jetzt lernen →",
     why: "Du bekommst das, weil auf Stydra Wiederholungen auf dich warten.",
     unsubscribe: "Erinnerungen abschalten",
@@ -1845,7 +1848,13 @@ const de: Dictionary = {
     noPackLine: "Füg eine Seite Notizen ein oder fotografier sie, und Stydra schreibt die Karten und plant die Wiederholungen für dich.",
     noPackCta: "Erstes Paket erstellen →",
     noPackWhy: "Du bekommst das einmal, weil du dich bei Stydra angemeldet und noch kein Paket erstellt hast.",
-    pushDueBody: "Fünf Minuten jetzt, dann sitzen sie.",
+    pushDueBody: {
+      one: "Eine Minute jetzt, dann sitzt sie.",
+      other: "Fünf Minuten jetzt, dann sitzen sie.",
+    },
+    // reminder-mail-truth: the due push past the backlog five minutes clears
+    // (see `fiveMinutesClearsIt`). It names no length of time.
+    pushDueBodyMany: "Jede Karte, die du jetzt wiederholst, sitzt.",
     pushStreakTitle: "Deine {streak}-Tage-Serie endet heute Abend",
     pushStreakBody: "Eine kurze Wiederholung hält sie am Leben.",
     pushNoPackBody: "Füg eine Seite Notizen ein – Stydra schreibt die Karten.",

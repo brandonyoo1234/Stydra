@@ -1,9 +1,11 @@
 import crypto from "crypto";
 
 import { fetchWithDeadline } from "./fetch-deadline";
+import { dueMinutes } from "./home-hero-sub";
 import { loadDictionary, translate } from "./i18n";
 import { DEFAULT_LOCALE, LANG_PARAM, type Locale } from "./i18n/config";
 import { SITE_ORIGIN } from "./public-pages";
+import { SUPPORT_EMAIL } from "./support";
 import { unsubPath } from "./unsub";
 
 /**
@@ -178,6 +180,24 @@ const SUBJECT_KEYS = {
   plain: ["subjectDue", "subjectForget", "subjectReady"],
 } as const;
 
+/** The one plain subject that names a length of time: "five minutes to lock them in". */
+const FIVE_MINUTE_SUBJECT = "subjectDue";
+
+/**
+ * Is "five minutes" true of this many cards?
+ *
+ * `subjectDue` and the push body under every due title both promise it, and
+ * neither asked how many cards there were. The home screen does ask:
+ * `dueMinutes` is the estimate it prints, six cards a minute, and for 340 due
+ * it prints 57. A student with the biggest backlog opened a session the app
+ * itself labels an hour, from a subject line that said five minutes. So the
+ * promise is made only where the app's own number agrees with it, and that
+ * number is read from the one place that computes it.
+ */
+export function fiveMinutesClearsIt(due: number): boolean {
+  return dueMinutes(due) <= 5;
+}
+
 /**
  * One of the six, filled in.
  *
@@ -187,7 +207,9 @@ const SUBJECT_KEYS = {
  * day and `{next}` is never two.
  */
 function templateSubject(ctx: ReminderCtx, t: (key: string, vars?: Record<string, string | number>) => string): string {
-  const pool = streakAtStake(ctx) ? SUBJECT_KEYS.streak : SUBJECT_KEYS.plain;
+  const pool = streakAtStake(ctx)
+    ? SUBJECT_KEYS.streak
+    : SUBJECT_KEYS.plain.filter((key) => key !== FIVE_MINUTE_SUBJECT || fiveMinutesClearsIt(ctx.due));
   const key = pool[Math.floor(Math.random() * pool.length)];
   return t(key, { count: ctx.due, streak: ctx.streak, next: ctx.streak + 1 });
 }
@@ -337,7 +359,8 @@ export function emailHtml(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   const dueLabel = escapeHtml(ctx.due === 1 ? t("cardDue") : t("cardsDue"));
   const line = streakAtStake(ctx)
     ? t("streakLine", { streak: `<b style="color:#10B981">${ctx.streak}</b>` })
-    : t("freshLine");
+    : // Counted, like the label above it: "1 card due today. Review them now".
+      t("freshLine", { count: ctx.due });
   return `<!doctype html><html lang="${ctx.locale}"><body style="margin:0;background:#0a0a0a;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a;padding:32px 16px">
     <tr><td align="center">
@@ -377,7 +400,7 @@ export function emailText(ctx: ReminderCtx, unsubToken: string, t: Translate): s
   const lines: string[] = [];
   if (ctx.username) lines.push(t("greeting", { name: ctx.username }), "");
   lines.push(`${ctx.due} ${ctx.due === 1 ? t("cardDue") : t("cardsDue")}`);
-  lines.push(streakAtStake(ctx) ? t("streakLine", { streak: ctx.streak }) : t("freshLine"));
+  lines.push(streakAtStake(ctx) ? t("streakLine", { streak: ctx.streak }) : t("freshLine", { count: ctx.due }));
   // The arrow is a button affordance; in text it's just a stray character.
   lines.push("", `${t("cta").replace(/\s*→\s*$/, "")}: ${reminderUrl("/review", dueCampaign(ctx), { locale: ctx.locale })}`);
   lines.push("", "—", `${t("why")} ${t("unsubscribe")}: ${unsubUrl}`);
@@ -646,6 +669,10 @@ async function postEmail(args: {
       headers: { Authorization: `Bearer ${key}`, "content-type": "application/json" },
       body: JSON.stringify({
         from: FROM,
+        // FROM is a sending domain with no mailbox: a student who answers
+        // "stop" or "I can't log in" got a bounce, and the next press is Spam.
+        // The address the app's own Contact links open is one somebody reads.
+        reply_to: SUPPORT_EMAIL,
         to: args.to,
         subject: args.subject,
         html,

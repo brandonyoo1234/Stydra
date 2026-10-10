@@ -13,7 +13,7 @@ import {
   MAX_PUSH_STEP,
   type PushSub,
 } from "@/lib/push-store";
-import { buildSubject, dueCampaign, hasStreak, noPackSubject, reminderUrl } from "@/lib/reminders";
+import { buildSubject, dueCampaign, fiveMinutesClearsIt, hasStreak, noPackSubject, reminderUrl } from "@/lib/reminders";
 import { prefsVerdict, studiedTodayOn, type ReminderProfile } from "@/lib/reminder-queue";
 import { getDaysUntilExam } from "@/lib/spaced-repetition";
 import { dayKey, streakFromDays } from "@/lib/dates";
@@ -166,7 +166,10 @@ export async function pushNotificationFor(
         // So the title is not a streak warning to a streak already kept today.
         studiedToday: ctx.studiedToday,
       }),
-      body: t("pushDueBody"),
+      // The line under a counted title has to be true of the same number. One
+      // card is "a minute" and "it"; a backlog the home screen calls an hour
+      // is not five minutes, so past that the body names no time at all.
+      body: fiveMinutesClearsIt(ctx.due) ? t("pushDueBody", { count: ctx.due }) : t("pushDueBodyMany"),
       url: reminderUrl("/review", campaign, { medium: "push", locale: ctx.locale }),
       tag: "stydra-due",
     };

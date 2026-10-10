@@ -1740,7 +1740,7 @@ const zh: Dictionary = {
     cardsDue: "张卡片今天到期",
     cardDue: "张卡片今天到期",
     streakLine: "你已经连续学习 {streak} 天了 —— 做完今天的卡片就能保住。",
-    freshLine: "趁记忆还新鲜赶紧复习。间隔重复的意义正在于此。",
+    freshLine: { other: "趁记忆还新鲜赶紧复习。间隔重复的意义正在于此。" },
     cta: "立即学习 →",
     why: "你收到这封邮件，是因为 Stydra 上还有复习等着你。",
     unsubscribe: "关闭提醒",
@@ -1760,7 +1760,10 @@ const zh: Dictionary = {
     noPackLine: "粘贴一页笔记，或者拍张照片，Stydra 就会写好卡片并安排好复习时间。",
     noPackCta: "创建第一个学习包 →",
     noPackWhy: "这封邮件只发一次，因为你注册了 Stydra，却还没有创建学习包。",
-    pushDueBody: "现在花五分钟，就能记牢。",
+    pushDueBody: { other: "现在花五分钟，就能记牢。" },
+    // reminder-mail-truth: the due push past the backlog five minutes clears
+    // (see `fiveMinutesClearsIt`). It names no length of time.
+    pushDueBodyMany: "现在复习一张，就记牢一张。",
     pushStreakTitle: "你的 {streak} 天连续记录今晚就断了",
     pushStreakBody: "一次快速复习就能保住。",
     pushNoPackBody: "粘贴一页笔记，Stydra 就能写出卡片。",

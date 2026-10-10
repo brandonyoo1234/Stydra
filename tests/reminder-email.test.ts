@@ -30,8 +30,13 @@ import {
   noPackHtml,
   noPackText,
   reminderUrl,
+  sendActivationEmail,
+  sendNoPackEmail,
+  sendReminderEmail,
   type ReminderCtx,
 } from "../lib/reminders";
+import { dueMinutes } from "../lib/home-hero-sub";
+import { SUPPORT_EMAIL } from "../lib/support";
 import { bcp47, localeFromSearch, LOCALES, LOCALE_ENGLISH_NAMES, type Locale } from "../lib/i18n/config";
 import en from "../lib/i18n/dictionaries/en";
 
@@ -314,7 +319,7 @@ test("a streak is mentioned only when there is one", async () => {
   const withStreak = emailHtml(ctx({ streak: 9 }), "tok", t);
   const without = emailHtml(ctx({ streak: 1 }), "tok", t);
   assert.ok(withStreak.includes(">9</b>"), "the streak count is not in the body");
-  assert.ok(without.includes(en.email.freshLine), "no streak, so no streak line");
+  assert.ok(without.includes(en.email.freshLine.other), "no streak, so no streak line");
   assert.ok(!without.includes("<b style"), "a streak was styled into a streakless email");
 });
 
@@ -584,4 +589,97 @@ test("the copy helper loads the dictionary before it binds", async () => {
   const src = readFileSync(join(ROOT, "lib", "reminders.ts"), "utf8");
   const body = src.slice(src.indexOf("export async function copyFor"));
   assert.match(body.slice(0, 260), /await loadDictionary\(locale\)/);
+});
+
+// ── A reply reaches somebody ───────────────────────────────────────────────
+
+/*
+ * The From address is a sending domain with no mailbox behind it, so a student
+ * who answers a reminder ("stop", "I can't log in") used to get a bounce, and
+ * the next thing they press is Spam. Every mail carries the monitored address
+ * as its Reply-To. Compared to the import, and never printed.
+ */
+async function postedBodies(): Promise<Record<string, unknown>[]> {
+  const realFetch = globalThis.fetch;
+  const realResend = process.env.RESEND_API_KEY;
+  const realUnsub = process.env.UNSUB_SECRET;
+  const bodies: Record<string, unknown>[] = [];
+  process.env.RESEND_API_KEY = "test-key";
+  process.env.UNSUB_SECRET = "test-signing-key";
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    assert.equal(String(input), "https://api.resend.com/emails", "a send went somewhere other than the stub");
+    bodies.push(JSON.parse(String(init?.body)));
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  try {
+    const common = { to: "student@example.test", userId: "user-1", subject: "s", locale: "en" as const };
+    assert.equal(await sendReminderEmail({ ...common, due: 3, streak: 0 }), "sent");
+    assert.equal(await sendActivationEmail({ ...common, packTitle: "Cells" }), "sent");
+    assert.equal(await sendNoPackEmail({ ...common }), "sent");
+  } finally {
+    globalThis.fetch = realFetch;
+    if (realResend === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = realResend;
+    if (realUnsub === undefined) delete process.env.UNSUB_SECRET;
+    else process.env.UNSUB_SECRET = realUnsub;
+  }
+  return bodies;
+}
+
+test("a reply to any of the three mails goes to the support address", async () => {
+  const bodies = await postedBodies();
+  assert.equal(bodies.length, 3);
+  for (const [i, body] of bodies.entries()) {
+    assert.ok(body.reply_to === SUPPORT_EMAIL, `mail ${i + 1} of 3 has no reply_to, or one that is not the support address`);
+    assert.ok(typeof body.from === "string" && !body.from.includes(SUPPORT_EMAIL), "the sender address changed");
+    const headers = body.headers as Record<string, string>;
+    assert.ok(headers["List-Unsubscribe"] && headers["List-Unsubscribe-Post"], "the one-click unsubscribe pair is gone");
+  }
+});
+
+// ── Five minutes is said only where it is true ─────────────────────────────
+
+test("a backlog the app calls longer than five minutes is not sold as five", async () => {
+  // `subjectDue` says five minutes; the home says `dueMinutes(due)`. At 31 due
+  // the home says six, and at 340 it says 57.
+  assert.equal(dueMinutes(30), 5);
+  assert.equal(dueMinutes(31), 6);
+  for (const locale of LOCALES) {
+    const t = await copyFor(locale);
+    for (const due of [31, 340]) {
+      const five = t("subjectDue", { count: due });
+      const seen = new Set<string>();
+      for (let i = 0; i < 300; i++) seen.add(await buildSubject(ctx({ due, locale })));
+      assert.ok(!seen.has(five), `${locale}: ${due} cards went out under the five-minute subject`);
+      assert.equal(seen.size, 2, `${locale}: ${due} cards should still rotate the other two subjects`);
+    }
+    const five = t("subjectDue", { count: 30 });
+    const seen = new Set<string>();
+    for (let i = 0; i < 300; i++) seen.add(await buildSubject(ctx({ due: 30, locale })));
+    assert.ok(seen.has(five), `${locale}: 30 cards is five minutes, and the subject that says so never came up`);
+  }
+});
+
+// ── One card is "it" ───────────────────────────────────────────────────────
+
+test("the line under one card speaks of one card", async () => {
+  const t = await copyFor("en");
+  const plural = /\bthem\b|they’re/;
+  assert.doesNotMatch(emailHtml(ctx({ due: 1 }), "tok", t), plural);
+  assert.doesNotMatch(emailText(ctx({ due: 1 }), "tok", t), plural);
+  assert.match(emailHtml(ctx({ due: 7 }), "tok", t), plural);
+  assert.match(emailText(ctx({ due: 7 }), "tok", t), plural);
+  for (const locale of LOCALES) {
+    const tl = await copyFor(locale);
+    for (const due of [1, 7]) {
+      const line = tl("freshLine", { count: due });
+      assert.ok(emailHtml(ctx({ due, locale }), "tok", tl).includes(line), `${locale}: the HTML at ${due} lost its line`);
+      assert.ok(emailText(ctx({ due, locale }), "tok", tl).includes(line), `${locale}: the text at ${due} lost its line`);
+    }
+  }
+  // The four that mark number on the pronoun or the verb say two sentences.
+  for (const locale of ["en", "es", "fr", "de"] as const) {
+    const tl = await copyFor(locale);
+    assert.notEqual(tl("freshLine", { count: 1 }), tl("freshLine", { count: 7 }), `${locale}: one card and seven read the same`);
+  }
 });

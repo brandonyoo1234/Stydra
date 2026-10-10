@@ -227,11 +227,18 @@ test("the corpus reaches every counted key in every locale", () => {
   // It is drawn only with at least one card due (lib/home-hero-sub.ts), so
   // zero is unreachable on screen and read here anyway; zh, ja and ko have
   // only `other`.
+  // Then 2026-10-10 (w52): email.freshLine and email.pushDueBody, the line
+  // under the reminder mail's count and under the due push's title: "Review
+  // it now while it’s still fresh" and "A minute now and it’s locked in" at
+  // one card. Both go out only with at least one card due (the cron's due
+  // branch), so zero is unreachable in a mail or a push and read here
+  // anyway; zh, ja and ko have only `other`, and neither sentence prints the
+  // count.
   // The corpus finds them on its own — `countedKeys` walks en.ts — so this
   // number is not what covers them; it is the tripwire
   // that says a plural node appeared, so that someone reads the two rules
   // above and checks the new sentence reads correctly at 0, 1 and 2.
-  assert.equal(KEYS.length, 69, `en.ts has ${KEYS.length} counted keys`);
+  assert.equal(KEYS.length, 71,`en.ts has ${KEYS.length} counted keys`);
   assert.equal(LOCALES.length, 10);
   assert.ok(COUNTS.length >= 200);
   const zero = COUNTS.filter((n) => n === 0).length;

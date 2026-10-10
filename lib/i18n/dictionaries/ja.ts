@@ -1742,7 +1742,7 @@ const ja: Dictionary = {
     cardsDue: "枚が今日の復習対象",
     cardDue: "枚が今日の復習対象",
     streakLine: "{streak}日連続で学習中です。今日のカードを終えれば記録は続きます。",
-    freshLine: "記憶が新しいうちに復習しましょう。間隔反復の狙いはそこにあります。",
+    freshLine: { other: "記憶が新しいうちに復習しましょう。間隔反復の狙いはそこにあります。" },
     cta: "今すぐ学習 →",
     why: "Stydraに復習待ちのカードがあるため、このメールが届いています。",
     unsubscribe: "リマインダーを停止",
@@ -1762,7 +1762,10 @@ const ja: Dictionary = {
     noPackLine: "ノートを貼り付けるか、写真を撮るだけです。Stydraがカードを作り、復習の予定まで組みます。",
     noPackCta: "最初のパックを作る →",
     noPackWhy: "このメールは一度だけ届きます。Stydraに登録したまま、まだパックを作っていないためです。",
-    pushDueBody: "いまの5分で、しっかり定着します。",
+    pushDueBody: { other: "いまの5分で、しっかり定着します。" },
+    // reminder-mail-truth: the due push past the backlog five minutes clears
+    // (see `fiveMinutesClearsIt`). It names no length of time.
+    pushDueBodyMany: "いま復習した分だけ、しっかり定着します。",
     pushStreakTitle: "{streak}日連続が今夜で途切れます",
     pushStreakBody: "さっと復習すれば続きます。",
     pushNoPackBody: "ノートを1ページ貼るだけで、Stydraがカードを作ります。",

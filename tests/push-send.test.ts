@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { NOPACK_DAYS, daysSinceSignup, nopackStepDue, pushKindFor, pushNotificationFor, type PushDecision } from "../lib/push-send";
 import { reminderUrl, type ReminderCampaign } from "../lib/reminders";
 import { DEFAULT_LOCALE, LANG_PARAM, LOCALES, localeFromSearch } from "../lib/i18n/config";
+import { translate } from "../lib/i18n";
 import { withoutComments } from "./strip-comments";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -195,4 +196,39 @@ test("push is not gated on the email sender's key", () => {
   const call = CRON.slice(from, CRON.indexOf("});", from));
   assert.ok(!call.includes("dryRun"), "the push pass reads dryRun");
   assert.ok(!call.includes("RESEND"), "the push pass reads the email key");
+});
+
+// ── The line under the title is true of the number in it ───────────────────
+
+test("one due card gets a body about one card and one minute", async () => {
+  const t = (key: string, vars?: Record<string, string | number>) => translate("en", `email.${key}`, vars);
+  const one = await pushNotificationFor("due", { locale: "en", due: 1, streak: 0 });
+  const seven = await pushNotificationFor("due", { locale: "en", due: 7, streak: 0 });
+  assert.equal(one.body, t("pushDueBody", { count: 1 }));
+  assert.equal(seven.body, t("pushDueBody", { count: 7 }));
+  assert.notEqual(one.body, seven.body, "one card and seven read the same");
+  assert.doesNotMatch(one.body, /\bthey|\bthem\b|five|5/i, "one card under a plural five-minute line");
+});
+
+test("a backlog longer than five minutes gets a body with no time in it", async () => {
+  await Promise.all(
+    LOCALES.map(async (locale) => {
+      const t = (key: string, vars?: Record<string, string | number>) => translate(locale, `email.${key}`, vars);
+      const thirty = await pushNotificationFor("due", { locale, due: 30, streak: 0 });
+      const many = t("pushDueBodyMany");
+      assert.notEqual(many, "email.pushDueBodyMany", `${locale} has no time-free body`);
+      assert.doesNotMatch(many, /\p{N}|\{\w+\}/u, `${locale}: the time-free body has a number or a hole in it`);
+      for (const due of [31, 340]) {
+        const note = await pushNotificationFor("due", { locale, due, streak: 0 });
+        assert.equal(note.body, many, `${locale}: ${due} due`);
+      }
+      assert.equal(thirty.body, t("pushDueBody", { count: 30 }), `${locale}: 30 due is still five minutes`);
+      assert.notEqual(thirty.body, many);
+    }),
+  );
+  const big = await pushNotificationFor("due", { locale: "en", due: 340, streak: 0 });
+  assert.doesNotMatch(big.body, /five|5|minute/i);
+  // A streak or an exam in the title changes nothing about how long 340 cards take.
+  const streak = await pushNotificationFor("due", { locale: "en", due: 340, streak: 6, examDays: 3 });
+  assert.equal(streak.body, big.body);
 });

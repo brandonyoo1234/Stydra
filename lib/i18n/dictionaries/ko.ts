@@ -1884,7 +1884,7 @@ const ko: Dictionary = {
     cardsDue: "오늘 복습할 카드",
     cardDue: "오늘 복습할 카드",
     streakLine: "{streak}일 연속 기록을 이어 가는 중입니다 — 오늘 분량을 끝내면 계속됩니다.",
-    freshLine: "기억이 아직 남아 있을 때 지금 복습하세요. 간격 반복은 바로 그것을 위한 것입니다.",
+    freshLine: { other: "기억이 아직 남아 있을 때 지금 복습하세요. 간격 반복은 바로 그것을 위한 것입니다." },
     cta: "지금 공부하기 →",
     why: "Stydra에 복습할 것이 남아 있어 이 메일을 보냅니다.",
     unsubscribe: "알림 끄기",
@@ -1904,7 +1904,10 @@ const ko: Dictionary = {
     noPackLine: "필기를 붙여 넣거나 사진만 찍으면 Stydra가 카드를 만들고 복습 일정까지 잡아 줍니다.",
     noPackCta: "첫 팩 만들기 →",
     noPackWhy: "이 메일은 한 번만 보냅니다. Stydra에 가입하신 뒤 아직 팩을 만들지 않으셨기 때문입니다.",
-    pushDueBody: "지금 5분이면 확실히 남습니다.",
+    pushDueBody: { other: "지금 5분이면 확실히 남습니다." },
+    // reminder-mail-truth: the due push past the backlog five minutes clears
+    // (see `fiveMinutesClearsIt`). It names no length of time.
+    pushDueBodyMany: "지금 복습한 만큼 확실히 남습니다.",
     pushStreakTitle: "{streak}일 연속 기록이 오늘 밤 끊깁니다",
     pushStreakBody: "짧게 한 번 복습하면 이어집니다.",
     pushNoPackBody: "필기 한 페이지만 붙여 넣으면 Stydra가 카드를 만듭니다.",

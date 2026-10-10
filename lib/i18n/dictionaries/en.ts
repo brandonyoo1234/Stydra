@@ -2435,7 +2435,10 @@ const en = {
     cardsDue: "cards due today",
     cardDue: "card due today",
     streakLine: "You’re on a {streak}-day streak — clear today’s cards to keep it alive.",
-    freshLine: "Review them now while they’re still fresh. That’s the whole point of spaced repetition.",
+    freshLine: {
+      one: "Review it now while it’s still fresh. That’s the whole point of spaced repetition.",
+      other: "Review them now while they’re still fresh. That’s the whole point of spaced repetition.",
+    },
     cta: "Study now →",
     why: "You get these because you have reviews waiting on Stydra.",
     unsubscribe: "Turn off reminders",
@@ -2468,7 +2471,13 @@ const en = {
     // Web push. The title is the same localised subject the email above
     // uses, so these are the second line only — a notification gets one line
     // on a lock screen and the rest is cut.
-    pushDueBody: "Five minutes now and they’re locked in.",
+    pushDueBody: {
+      one: "A minute now and it’s locked in.",
+      other: "Five minutes now and they’re locked in.",
+    },
+    // reminder-mail-truth: the due push past the backlog five minutes clears
+    // (see `fiveMinutesClearsIt`). It names no length of time.
+    pushDueBodyMany: "Every card you review now is one you keep.",
     pushStreakTitle: "Your {streak}-day streak ends tonight",
     pushStreakBody: "One quick review keeps it alive.",
     pushNoPackBody: "Paste a page of notes and Stydra writes the cards.",
