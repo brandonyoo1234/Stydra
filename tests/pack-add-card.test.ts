@@ -18,12 +18,20 @@
  *    that was in the pack when Edit opened is never dropped, whatever it holds.
  *  - Edit answers its press while it reads the row, and does not open the
  *    editor under a study overlay opened in that wait.
+ *  - A card added by hand does not change what the pack was built at. The Pro
+ *    offer under the cards reads the deck's size as evidence of a plan ("this
+ *    pack stopped at 10 cards", "this pack was built at Pro size"); with Add,
+ *    a free pack of ten became eleven and was told it was built at Pro size,
+ *    and one of nine became a ten nothing had stopped. So an added card is
+ *    saved marked, and the offer counts the cards in front of the first mark.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blockEnd, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
-import { ADDED_CARD_GAP, changedColumns, dropBlankAdded, EDIT_CARD_CAP, scrollForAddedCard } from "../lib/pack-edit";
+import { ADDED_CARD_GAP, builtCardCount, changedColumns, dropBlankAdded, EDIT_CARD_CAP, markAdded, scrollForAddedCard } from "../lib/pack-edit";
+import { coerceStoredCards } from "../lib/pack-shape";
+import { PLAN_CARDS } from "../lib/plan";
 import { LOCALES } from "../lib/i18n/config";
 
 const PAGE = withoutComments(src("app/pack/[id]/page.tsx"));
@@ -226,4 +234,94 @@ test("the button has a name in all ten languages, beside Edit", () => {
     seen.add(at[1]);
   }
   assert.equal(seen.size, LOCALES.length, "two languages share one wording for Add a card");
+});
+
+// ── what the pack was built at ──────────────────────────────────────────────
+
+/** A stored pack of `n` generated cards, as the row holds it. */
+const stored = (n: number): Card[] => Array.from({ length: n }, (_, i) => card(`Q${i + 1}`, `A${i + 1}`));
+
+test("an added card does not change the size the pack was built at", () => {
+  // The free pack the reviewer walked: ten cards, Edit, Add a card, type, Save.
+  const free = stored(PLAN_CARDS.free);
+  assert.equal(builtCardCount(free), PLAN_CARDS.free);
+  const written = markAdded([...free, card("What does PFK do?", "Commits glucose.")], builtCardCount(free));
+  assert.equal(written.length, PLAN_CARDS.free + 1);
+  // Read back after a reload, off the row: still a pack the free plan stopped,
+  // not one "built at Pro size".
+  const reread = JSON.parse(JSON.stringify(written)) as unknown;
+  assert.equal(builtCardCount(reread), PLAN_CARDS.free);
+  // And nine with one added is not a pack that "stopped at 10 cards".
+  const thin = stored(PLAN_CARDS.free - 1);
+  const grown = JSON.parse(JSON.stringify(markAdded([...thin, card("Q", "A")], builtCardCount(thin)))) as unknown;
+  assert.equal(builtCardCount(grown), PLAN_CARDS.free - 1);
+  assert.notEqual(builtCardCount(grown), PLAN_CARDS.free);
+});
+
+test("only the added cards are marked, and the cards before them go as they were", () => {
+  const before = stored(3);
+  const after = [...before, card("Q4", "A4"), card("Q5", "")];
+  const written = markAdded(after, 3);
+  assert.deepEqual(written, [
+    ...before,
+    { question: "Q4", answer: "A4", added: true },
+    { question: "Q5", answer: "", added: true },
+  ]);
+  // The same objects, not copies: cards 0..n-1 are byte-identical on the wire.
+  for (let i = 0; i < 3; i++) assert.equal(written[i], after[i]);
+  // What is on screen is not rewritten by sending it.
+  assert.deepEqual(after[3], card("Q4", "A4"));
+  // Nothing added is nothing marked, and the same array.
+  assert.equal(markAdded(before, 3), before);
+  assert.equal(markAdded(before, 10), before);
+});
+
+test("a card added last week keeps its mark when the deck is corrected this week", () => {
+  // The screen holds a question and an answer and nothing else, so the mark is
+  // put back by position each time the column is written.
+  const row = JSON.parse(JSON.stringify(markAdded([...stored(10), card("Q11", "A11")], 10))) as unknown;
+  const onScreen = coerceStoredCards(row);
+  assert.deepEqual(onScreen[10], card("Q11", "A11"));
+  onScreen[2] = card("Q3", "A3, corrected");
+  const again = markAdded([...onScreen, card("Q12", "A12")], builtCardCount(row));
+  assert.equal(builtCardCount(JSON.parse(JSON.stringify(again))), 10);
+  assert.deepEqual(again[2], card("Q3", "A3, corrected"));
+  assert.deepEqual(again.slice(10).map((c) => (c as { added?: boolean }).added), [true, true]);
+});
+
+test("a column that is not a list of marked cards counts as it always did", () => {
+  assert.equal(builtCardCount(stored(25)), 25);
+  assert.equal(builtCardCount([]), 0);
+  for (const odd of [null, undefined, "[]", 7, { length: 4 }]) assert.equal(builtCardCount(odd), 0);
+  // A card that is not an object, or whose mark is not `true`, was not added.
+  assert.equal(builtCardCount([null, "card", { question: "Q", answer: "A", added: "true" }, { added: 1 }]), 4);
+});
+
+test("the Pro offer is told the size the pack was built at, not the size it was grown to", () => {
+  const mounts = [...PAGE.matchAll(/<ProOffer\b[^>]*>/g)].map((m) => m[0]);
+  assert.equal(mounts.length, 2, "a new mount of the offer has to say which size it is about");
+  for (const mount of mounts) {
+    assert.match(mount, /\bcards=\{builtCards\}/, `an offer counts hand-added cards as built: ${mount}`);
+  }
+  assert.match(PAGE, /const asksFirstPack = offersUpgrade && builtCards < PLAN_CARDS\.free;/);
+  // Counted off the row as loaded, before the cards are normalised: the
+  // screen's copy has no mark left on it, and would count every card as built.
+  assert.match(PAGE, /const builtCards = builtCardCount\(pack\?\.flashcards\);/);
+  assert.doesNotMatch(PAGE, /builtCardCount\((?!pack\?\.flashcards\))/, "the built size is counted off something other than the row");
+  // And the row is kept as it arrived, so the marks are still on it.
+  assert.match(PAGE, /if \(data\) \{\s*setPack\(data\);/);
+  // Never by the editor: it is not state, so nothing can set it.
+  assert.doesNotMatch(PAGE, /\bsetBuiltCards\b|\bbuiltCards = (?!builtCardCount)/);
+});
+
+test("Save marks the added cards on what it sends, and only when the cards go", () => {
+  const save = body("saveEdits");
+  const mark = "if (changes.flashcards) changes.flashcards = markAdded(changes.flashcards, builtCards);";
+  const at = save.indexOf(mark);
+  assert.ok(at >= 0, "Save sends an added card with nothing saying it was added");
+  assert.ok(at > save.indexOf("changedColumns("), "the mark is put on before Save decided what changed");
+  assert.ok(at > save.indexOf("Object.keys(changes).length === 0"), "the mark runs for a Save that sends nothing");
+  assert.ok(at < save.indexOf(".update(changes)"), "the row is written before the added cards are marked");
+  // What goes back on screen is the cards without it.
+  assert.doesNotMatch(save, /setFlashcards\(changes/);
 });

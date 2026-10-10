@@ -120,7 +120,9 @@ test("the pack screen asks only where a price is drawn under a demo-sized pack",
   // of the sample marker, and it belongs to the share card.
   assert.match(
     PAGE,
-    /const asksFirstPack = offersUpgrade && flashcards\.length < PLAN_CARDS\.free;/,
+    // `builtCards`, not the deck's length: a nine-card demo with one card added
+    // by hand is still a demo-sized pack (tests/pack-add-card.test.ts).
+    /const asksFirstPack = offersUpgrade && builtCards < PLAN_CARDS\.free;/,
     "the first-pack question is asked somewhere it was not meant for",
   );
   const set = [...PAGE.matchAll(/\bsetFirstPackAhead\(/g)];

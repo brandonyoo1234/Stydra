@@ -119,3 +119,41 @@ export function scrollForAddedCard(at: { fieldTop: number; footBottom: number; b
   if (room < 0) return room;
   return Math.max(0, Math.min(over, room));
 }
+
+/**
+ * How many of a stored pack's cards the generator made: the ones in front of
+ * the first card added by hand.
+ *
+ * The pack screen reads the size of a deck as evidence of the plan it was
+ * built on: ten cards is a pack the free plan stopped, more is one built at
+ * Pro size. That held while nothing but a generator could set the size. Add a
+ * card ended it: ten cards and one typed in is eleven, and the screen told a
+ * free owner their pack "was built at Pro size"; nine and one is ten, a pack
+ * that "stopped at 10 cards" which nothing stopped. The row has no column for
+ * the size it was built at, so the cards carry it: an added card is saved with
+ * `added: true` (`markAdded`), and this counts up to the first of them.
+ *
+ * Read from the column as stored, before the cards are normalised, because
+ * the normaliser keeps a question and an answer and nothing else. A column
+ * that is not a list holds no cards.
+ */
+export function builtCardCount(stored: unknown): number {
+  if (!Array.isArray(stored)) return 0;
+  const first = stored.findIndex(
+    (card) => typeof card === "object" && card !== null && (card as { added?: unknown }).added === true,
+  );
+  return first === -1 ? stored.length : first;
+}
+
+/**
+ * The cards as Save writes them: every one past the `built` the generator made
+ * says it was added by hand.
+ *
+ * By position, not by remembering which were typed today, so a card added last
+ * week keeps its mark when the owner corrects it this week and the whole
+ * column is written again. Cards the generator made are sent as they are.
+ */
+export function markAdded<Card extends object>(cards: Card[], built: number): Card[] {
+  if (cards.length <= built) return cards;
+  return cards.map((card, i) => (i >= built ? { ...card, added: true as const } : card));
+}

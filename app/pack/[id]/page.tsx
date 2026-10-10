@@ -21,7 +21,7 @@ import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
 import { finishStreak, ratingRun } from "@/lib/study-fx";
 import { readFinishStreak, type FinishStreakRead } from "@/lib/finish-streak";
-import { changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, scrollForAddedCard, within } from "@/lib/pack-edit";
+import { builtCardCount, changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, markAdded, scrollForAddedCard, within } from "@/lib/pack-edit";
 import { Confetti } from "@/components/Confetti";
 import { finishCelebrates, NO_RUN, quietRun, runAfterPress, runEases, type PackRun } from "@/lib/study-finish";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
@@ -173,7 +173,11 @@ const TINT_BORDER = "color-mix(in srgb, var(--primary) 35%, transparent)";
 function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false, onSeen, className }: {
   userId: string | null;
   email: string | null;
-  /** How many cards this pack actually holds — what the offer is about. */
+  /**
+   * How many cards this pack was built with — what the offer is about. Not the
+   * deck's length: a card its owner added by hand was not built by any plan,
+   * so the page passes `builtCards`.
+   */
   cards: number;
   /** The pack is the ready-made sample — see `isSample` on the page. */
   sample?: boolean;
@@ -226,7 +230,8 @@ function ProOffer({ userId, email, cards, sample = false, firstPackAhead = false
   // reverse trial's first pack. One line, muted, no panel: below "Start
   // studying" in weight, which is the whole point of putting it on a pack this
   // good. The sentence claims only what this is evidence of — the size of the
-  // deck on screen — and not that it is anybody's first. On the sample it is
+  // deck as it was built, without the cards its owner added since
+  // (`builtCards`) — and not that it is anybody's first. On the sample it is
   // evidence of nothing, so the sample never takes this branch.
   if (!sample && cards > PLAN_CARDS.free) {
     return (
@@ -1988,6 +1993,20 @@ function PackScreen({ id }: { id: string }) {
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<KeyConcept[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+  /**
+   * How many of those cards the generator made — the deck without the ones its
+   * owner added by hand (`builtCardCount`, lib/pack-edit.ts). It is what the
+   * Pro offer may draw a claim from: "this pack stopped at 10 cards" and "this
+   * pack was built at Pro size" are sentences about a generator, and a card
+   * typed into the editor is evidence of neither.
+   *
+   * Counted off the row as it was loaded (`pack`), not off the cards on screen:
+   * the screen's copy is a question and an answer with the mark normalised
+   * away, and the row's count cannot go stale, since nothing a pack's owner
+   * can do changes how many cards were built — cards are only ever added, at
+   * the end, marked. Nothing the editor does reaches it.
+   */
+  const builtCards = builtCardCount(pack?.flashcards);
   // The card "Add a card" appended is on the page now: the cursor goes into
   // its question. The new card landed where the button was and pushed the
   // button down, under the Cancel and Save bar riding the foot of the screen
@@ -3053,6 +3072,10 @@ function PackScreen({ id }: { id: string }) {
       setEditMode(false);
       return;
     }
+    // The cards past the ones the generator made go out marked as added, so
+    // the size this pack was built at can still be read off the row after its
+    // owner has grown it (`builtCardCount`). Only when the cards go at all.
+    if (changes.flashcards) changes.flashcards = markAdded(changes.flashcards, builtCards);
     setSaving(true);
     setWriteError(null);
     try {
@@ -3523,7 +3546,7 @@ function PackScreen({ id }: { id: string }) {
    * the route would.
    */
   const [firstPackAhead, setFirstPackAhead] = useState<boolean | null>(null);
-  const asksFirstPack = offersUpgrade && flashcards.length < PLAN_CARDS.free;
+  const asksFirstPack = offersUpgrade && builtCards < PLAN_CARDS.free;
   useEffect(() => {
     if (!asksFirstPack || !userId) return;
     let alive = true;
@@ -3636,7 +3659,7 @@ function PackScreen({ id }: { id: string }) {
    * owner and would otherwise take this branch.
    */
   const summaryOffer = isSample && isOwner ? null : offersUpgrade ? (
-    <ProOffer userId={userId} email={userEmail} cards={flashcards.length}
+    <ProOffer userId={userId} email={userEmail} cards={builtCards}
       firstPackAhead={firstPackAhead === true} onSeen={markOfferSeen} />
   ) : null;
 
@@ -4648,7 +4671,7 @@ function PackScreen({ id }: { id: string }) {
                 summaries end on the way to a pack of their own instead; see
                 `summaryOffer`. */}
             {offersUpgrade && (
-              <ProOffer userId={userId} email={userEmail} cards={flashcards.length}
+              <ProOffer userId={userId} email={userEmail} cards={builtCards}
                 sample={isSample} firstPackAhead={firstPackAhead === true} onSeen={markOfferSeen}
                 className="mt-10" />
             )}
