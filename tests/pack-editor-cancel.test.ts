@@ -55,7 +55,11 @@ function savedFields(source: string): string[] {
   }
   const open = save.body.indexOf("{", from);
   const body = save.body.slice(open + 1, blockEnd(save.body, open) - 1);
-  return body.split(",").map((entry) => entry.split(":").pop()!.trim()).filter((name) => /^[a-z]\w*$/.test(name));
+  // A draft handed to changedColumns is a PackDraft, whose keys are the state
+  // names themselves; its value side may be a local made from the state (the
+  // cards without the blank one Add left at the end), which no setter restores.
+  const side = (entry: string) => (named ? entry.split(":")[0] : entry.split(":").pop()!);
+  return body.split(",").map((entry) => side(entry).trim()).filter((name) => /^[a-z]\w*$/.test(name));
 }
 
 /** The controls whose click runs `fn`, tag and label together. */

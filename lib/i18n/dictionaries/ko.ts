@@ -1562,6 +1562,7 @@ const ko: Dictionary = {
     statsLine: "플래시카드 {cards}장 · 쉬움 {easy} · 기억함 {medium} · ",
     hardStat: "까먹음 {count}",
     edit: "수정",
+    addCard: "카드 추가",
     cancelConfirm: "변경 내용을 되돌릴까요? 편집을 누른 뒤 입력한 내용이 모두 사라집니다.",
     invite: "초대",
     copied: "복사했습니다!",

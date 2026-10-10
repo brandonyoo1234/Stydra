@@ -1467,6 +1467,7 @@ const pt: Dictionary = {
     statsLine: "{cards} flashcards · {easy} fáceis · {medium} acertados · ",
     hardStat: "{count} esquecidos",
     edit: "Editar",
+    addCard: "Adicionar um cartão",
     cancelConfirm: "Desfazer as alterações? Tudo o que você digitou desde que clicou em Editar será perdido.",
     invite: "Convidar",
     copied: "Copiado!",

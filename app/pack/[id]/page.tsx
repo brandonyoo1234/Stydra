@@ -21,7 +21,7 @@ import { RatingFlourish } from "@/components/study-fx/RatingFlourish";
 import { StreakBadge } from "@/components/study-fx/StreakBadge";
 import { finishStreak, ratingRun } from "@/lib/study-fx";
 import { readFinishStreak, type FinishStreakRead } from "@/lib/finish-streak";
-import { changedColumns, EDIT_READ_MS, within } from "@/lib/pack-edit";
+import { changedColumns, dropBlankAdded, EDIT_CARD_CAP, EDIT_READ_MS, scrollForAddedCard, within } from "@/lib/pack-edit";
 import { Confetti } from "@/components/Confetti";
 import { finishCelebrates, NO_RUN, quietRun, runAfterPress, runEases, type PackRun } from "@/lib/study-finish";
 import { gradeCard, getDaysUntilExam, examUrgency, pullInToCeiling, studyPlanDays, toEase, type Ease } from "@/lib/spaced-repetition";
@@ -1895,6 +1895,19 @@ function PackScreen({ id }: { id: string }) {
   const [weakSpotsMode, setWeakSpotsMode] = useState(false);
   const [weakSpotsPairs, setWeakSpotsPairs] = useState<{ card: Flashcard; idx: number }[]>([]);
   const [dueMode, setDueMode] = useState(false);
+  // A study overlay is on screen. Kept in a ref as well because `startEdits`
+  // waits on a read, and what it closed over is the screen as it was at the
+  // press: a student who opened Study in that wait would get the editor
+  // opened underneath the card they are answering.
+  const overlayUp = studyDeal !== null || recallMode || weakSpotsMode || dueMode;
+  const overlayNow = useRef(false);
+  useEffect(() => { overlayNow.current = overlayUp; }, [overlayUp]);
+  // "Add a card" was pressed: the next render has the new card, and its
+  // question is where the typing goes. See the effect beside the card grid's
+  // state, and `addCard`.
+  const focusAdded = useRef(false);
+  const lastQuestion = useRef<HTMLTextAreaElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [duePairs, setDuePairs] = useState<{ card: Flashcard; idx: number }[]>([]);
   // The bare /share address. Every place it leaves this screen — the field,
   // the copy, the sheet — goes through `shareLinkFor`, which adds the owner's
@@ -1975,6 +1988,28 @@ function PackScreen({ id }: { id: string }) {
   const [studyGuide, setStudyGuide] = useState<StudyStep[]>([]);
   const [keyConcepts, setKeyConcepts] = useState<KeyConcept[]>([]);
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
+  // The card "Add a card" appended is on the page now: the cursor goes into
+  // its question. The new card landed where the button was and pushed the
+  // button down, under the Cancel and Save bar riding the foot of the screen
+  // (on a 320x568 phone the button sat 6 px behind it), so the page moves just
+  // far enough that the card and the button for the next one are both above
+  // the bar. Only after a press on Add, so opening the editor does not throw
+  // the reader to the last card.
+  useEffect(() => {
+    if (!focusAdded.current) return;
+    focusAdded.current = false;
+    const field = lastQuestion.current;
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    const bar = document.querySelector("[data-edit-bar]");
+    const foot = addButton.current ?? field.parentElement ?? field;
+    const by = scrollForAddedCard({
+      fieldTop: field.getBoundingClientRect().top,
+      footBottom: foot.getBoundingClientRect().bottom,
+      barTop: bar ? bar.getBoundingClientRect().top : window.innerHeight,
+    });
+    if (by !== 0) window.scrollBy({ top: by });
+  }, [flashcards.length]);
   // Exam + study plan
   const [examDate, setExamDate] = useState<string | null>(null);
   const [settingExamHere, setSettingExamHere] = useState(false);
@@ -2921,6 +2956,10 @@ function PackScreen({ id }: { id: string }) {
             .maybeSingle(),
           EDIT_READ_MS,
         );
+        // Up to three seconds have passed. If the student started studying in
+        // them, that is what they are doing now: the press on Edit is dropped
+        // and the screen under the overlay is left as it was.
+        if (overlayNow.current) return;
         const row = answer && !answer.error ? answer.data : null;
         if (row) {
           const fresh = {
@@ -2950,6 +2989,21 @@ function PackScreen({ id }: { id: string }) {
   }
 
   /**
+   * One more card, at the end, empty, with the cursor in its question.
+   *
+   * At the end and nowhere else: card_progress addresses a card by its index,
+   * so a card put in the middle would hand every later card the ratings of
+   * the one before it. For the same reason nothing here removes a card. An
+   * added card left empty is not saved and is not a change Cancel asks about
+   * (`dropBlankAdded`, lib/pack-edit.ts).
+   */
+  function addCard() {
+    if (flashcards.length >= EDIT_CARD_CAP) return;
+    focusAdded.current = true;
+    setFlashcards([...flashcards, { question: "", answer: "" }]);
+  }
+
+  /**
    * Put the pack back the way Edit found it.
    *
    * Asks once when anything actually changed. Before this, Cancel kept the
@@ -2960,7 +3014,10 @@ function PackScreen({ id }: { id: string }) {
    */
   function cancelEdits() {
     const kept = beforeEdits;
-    const changed = !kept || JSON.stringify(kept) !== JSON.stringify({ title, studyGuide, keyConcepts, flashcards });
+    // An added card nobody typed in is not work to lose: Cancel does not ask
+    // about it, and the restore below takes it off the screen.
+    const cards = dropBlankAdded(kept?.flashcards ?? null, flashcards);
+    const changed = !kept || JSON.stringify(kept) !== JSON.stringify({ title, studyGuide, keyConcepts, flashcards: cards });
     if (changed && !confirmCancel) { setConfirmCancel(true); return; }
     if (kept) {
       setTitle(kept.title);
@@ -2982,8 +3039,15 @@ function PackScreen({ id }: { id: string }) {
     // every time, so renaming a pack on a page that had been open a while wrote
     // that page's old cards over a correction made somewhere else since. With
     // nothing changed there is nothing to send, and Save closes the editor.
-    const changes = changedColumns(beforeEdits, { title, studyGuide, keyConcepts, flashcards });
+    //
+    // An added card left empty at the end is not sent and is not a change, and
+    // it comes off the screen when the editor closes: the list would otherwise
+    // end in an empty card the database does not have, at an index the next
+    // Add would be saved under.
+    const cards = dropBlankAdded(beforeEdits?.flashcards ?? null, flashcards);
+    const changes = changedColumns(beforeEdits, { title, studyGuide, keyConcepts, flashcards: cards });
     if (Object.keys(changes).length === 0) {
+      setFlashcards(cards);
       setConfirmCancel(false);
       setWriteError(null);
       setEditMode(false);
@@ -3015,6 +3079,7 @@ function PackScreen({ id }: { id: string }) {
         setWriteError(t("pack.saveFailed"));
         return;
       }
+      setFlashcards(cards);
       setConfirmCancel(false);
       setEditMode(false);
     } catch {
@@ -3917,8 +3982,12 @@ function PackScreen({ id }: { id: string }) {
                             caller, so hiding it under 640px left a phone with
                             no way to rename a pack or correct a wrong card.
                             The 44px a thumb needs is .btn-ghost's own floor. */}
-                        <button onClick={startEdits} aria-busy={editOpening}
-                          className="btn-ghost px-4 py-2 text-sm">{t("pack.edit")}</button>
+                        {/* The press is answered at once: the row is read
+                            before the editor opens, for up to three seconds,
+                            and a button that looked the same through them
+                            was pressed again or given up on. */}
+                        <button onClick={startEdits} aria-busy={editOpening} disabled={editOpening}
+                          className="btn-ghost px-4 py-2 text-sm disabled:opacity-60">{editOpening ? t("common.loading") : t("pack.edit")}</button>
                         {/* Once anyone joins, the label is a bare number beside a
                             silhouette — "3", with nothing saying three of what.
                             Three answers, not two: "Invite" is the pitch for a
@@ -4463,7 +4532,9 @@ function PackScreen({ id }: { id: string }) {
             )}
 
             {/* ── Flashcards ─────────────────────────────────────── */}
-            {flashcards.length > 0 && (
+            {/* In the editor even with no cards: "Add a card" lives here, and a
+                pack that came back without cards is the one that needs it. */}
+            {(flashcards.length > 0 || editMode) && (
               <section>
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <h2 className="font-display text-2xl sm:text-3xl font-semibold">{t("pack.flashcards")}</h2>
@@ -4512,6 +4583,7 @@ function PackScreen({ id }: { id: string }) {
                             names; the cards were missed. Same keys as the
                             headings the read-only card shows. */}
                         <textarea value={card.question} aria-label={t("pack.question")}
+                          ref={i === flashcards.length - 1 ? lastQuestion : undefined}
                           onChange={(e) => { const u = [...flashcards]; u[i] = { ...u[i], question: e.target.value }; setFlashcards(u); }}
                           placeholder={t("pack.question")}
                           className="w-full text-sm font-medium bg-transparent rounded-lg p-2 outline-none resize-none"
@@ -4534,6 +4606,18 @@ function PackScreen({ id }: { id: string }) {
                     )
                   )}
                 </div>
+                {/* The fact the generator missed. Until this, an owner could
+                    rewrite a card and could not add one: the only way to a
+                    complete deck was to generate the pack again, which spends
+                    one of the month's packs and throws away every rating.
+                    Under the last card, because that is where the new one
+                    goes (`addCard`). */}
+                {editMode && flashcards.length < EDIT_CARD_CAP && (
+                  <button type="button" data-add-card="" onClick={addCard} ref={addButton}
+                    className="btn-ghost mt-6 w-full px-4 py-2 text-sm" style={{ minHeight: 44 }}>
+                    {t("pack.addCard")}
+                  </button>
+                )}
               </section>
             )}
 

@@ -1867,6 +1867,9 @@ const en = {
     statsLine: "{cards} flashcards · {easy} easy · {medium} got it · ",
     hardStat: "{count} forgot",
     edit: "Edit",
+    // pack-add-card: the editor could rewrite a card and could not add one.
+    // Appended at the end, so every other card keeps its ratings.
+    addCard: "Add a card",
     cancelConfirm: "Undo your changes? Everything you have typed since you pressed Edit goes.",
     invite: "Invite",
     copied: "Copied!",

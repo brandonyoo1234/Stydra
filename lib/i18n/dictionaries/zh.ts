@@ -1424,6 +1424,7 @@ const zh: Dictionary = {
     statsLine: "{cards} 张抽认卡 · {easy} 简单 · {medium} 记得 · ",
     hardStat: "{count} 忘了",
     edit: "编辑",
+    addCard: "添加卡片",
     cancelConfirm: '撤销你的修改吗？点击"编辑"后输入的所有内容都会消失。',
     invite: "邀请",
     copied: "已复制！",

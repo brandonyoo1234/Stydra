@@ -1460,6 +1460,7 @@ const hi: Dictionary = {
     statsLine: "{cards} फ़्लैशकार्ड · {easy} आसान · {medium} याद थे · ",
     hardStat: "{count} याद नहीं",
     edit: "संपादित करें",
+    addCard: "कार्ड जोड़ें",
     cancelConfirm: "अपने बदलाव पलटें? संपादित करें दबाने के बाद आपने जो कुछ लिखा है, वह चला जाएगा।",
     invite: "आमंत्रित करें",
     copied: "कॉपी हुआ!",

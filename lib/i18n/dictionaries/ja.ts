@@ -1426,6 +1426,7 @@ const ja: Dictionary = {
     statsLine: "{cards}枚のフラッシュカード · 簡単 {easy} · 覚えた {medium} · ",
     hardStat: "忘れた {count}",
     edit: "編集",
+    addCard: "カードを追加",
     cancelConfirm: "変更を取り消しますか？「編集」を押してから入力した内容はすべて失われます。",
     invite: "招待",
     copied: "コピーしました！",

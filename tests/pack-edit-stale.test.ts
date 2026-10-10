@@ -109,9 +109,13 @@ function body(name: string): string {
 
 test("Save builds its update from what changed, and sends nothing when nothing did", () => {
   const save = body("saveEdits");
-  const built = /const (\w+) = changedColumns\((\w+),\s*\{\s*title,\s*studyGuide,\s*keyConcepts,\s*flashcards\s*\}\)/.exec(save);
+  // The cards are the screen's without an added card nobody typed in
+  // (tests/pack-add-card.test.ts holds that rule); the other three as they are.
+  const built = /const (\w+) = changedColumns\((\w+),\s*\{\s*title,\s*studyGuide,\s*keyConcepts,\s*flashcards: (\w+)\s*\}\)/.exec(save);
   assert.ok(built, "saveEdits does not ask changedColumns what to send");
-  const [, changes, before] = built;
+  const [, changes, before, cards] = built;
+  assert.ok(save.includes(`const ${cards} = dropBlankAdded(${before}?.flashcards ?? null, flashcards);`),
+    "the cards Save compares are not the ones on screen");
   // Against the copy Edit kept, which Cancel restores from too.
   assert.match(body("startEdits"), new RegExp(`set${before[0].toUpperCase()}${before.slice(1)}\\(`), `${before} is not what Edit opened on`);
 
@@ -150,6 +154,16 @@ test("Edit reads the row, by id and by owner, before the editor opens", () => {
   }
   const kept = open.indexOf("setBeforeEdits(");
   assert.ok(kept > read && kept < opened, "the copy Cancel restores is taken before the row was read");
+  // And that copy is the row that was read. Without `shown = fresh` the editor
+  // showed the fresh cards while Save compared against the stale ones: a
+  // rename then sent every column the other device had changed, as this
+  // page's own edit, and Cancel put the old cards back on screen.
+  const made = open.indexOf("const fresh = {");
+  const taken = open.indexOf("shown = fresh;");
+  assert.ok(made > read, "the row read is not gathered into one fresh copy");
+  assert.ok(taken > made && taken < kept, "what Cancel restores and Save compares against is not the row Edit just read");
+  assert.equal(open.slice(kept, open.indexOf(")", kept) + 1), "setBeforeEdits(shown)");
+  assert.match(open, /let shown = \{ title, studyGuide, keyConcepts, flashcards \};/);
   // One read a press.
   assert.match(open, /if \(openingEdits\.current\) return;/);
   assert.match(open, /finally \{\s*openingEdits\.current = false;/, "a read that threw leaves Edit dead for the rest of the visit");

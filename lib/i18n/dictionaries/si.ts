@@ -1472,6 +1472,7 @@ const si: Dictionary = {
     statsLine: "ෆ්ලෑෂ්කාඩ් {cards} · පහසු {easy} · මතකයි {medium} · ",
     hardStat: "අමතකයි {count}",
     edit: "සංස්කරණය",
+    addCard: "කාඩ්පතක් එක් කරන්න",
     cancelConfirm: "ඔබේ වෙනස්කම් අවලංගු කරන්නද? සංස්කරණය එබූ පසු ඔබ ලියූ සියල්ල නැති වේ.",
     invite: "ආරාධනා",
     copied: "පිටපත් කළා!",
