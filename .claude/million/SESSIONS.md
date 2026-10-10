@@ -13206,3 +13206,294 @@ New owner calls from w52:
    - the owner calls in (c) above are the rest of the reviewers' notes.
 5. **Review the integrator's count repair** (5e7e0272), and run the suite
    once on a normal-env build.
+
+## Session 63 — w53, ten fixes on the Mac: the pack editor opens on the row as it is now and saves only the columns it changed, its error has a close button and a finished pass says the streak, home, the dashboard and an untouched review re-read after 30 seconds away and a held Enter or Space leaves the answer showing, a second /upload tab leaves a pack that is still arriving alone, a Live Notes Try again writes over the half pack instead of beside it, the first sale is reported once and a yearly Pro at the yearly price, the browser is told the app is dark, the study calendar draws today in zones whose clocks go forward at midnight, share and invite cards are drawn without the title's emoji, quiz results keep the reason for each miss through a reload, and the phone tutor opens on the upgrade offer when the month is spent
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w53 script (`1e7c9f46`): six audits, a plan of 10 →
+10 built and landed. The wave was lean again: implementers and reviewers
+ran no build and no full suite. One review came back blocking and has a
+fix commit, landed with its item: og-emoji-no-fetch (U+FE0E, the
+text-presentation selector, was left in a title and still fetched
+jsdelivr or drew a box). Nothing was dropped and the first full gate was
+green with no integrator repair. tsc and the item's own test files ran
+after every pick, all 0 fail.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **9019 pass
+/ 0 fail / 0 skipped** (Session 62: 8910; +109), run as `STYDRA_GATE=1 npm
+test` after a normal-env build · build **87/87**, 87/87 again against the
+harness's fake Supabase, and 87/87 a third time with the normal
+`.env.local` after the harness was stopped (the suite ran on the first
+only; the last carries no harness URL; AGENTS.md untouched). Main was
+`d75ac8f3` + the script commit; 11 cherry-picks, no conflicts. No
+dictionary key was added (quiz-results-keep-reason rewrote the `wrong2`
+line in nine locales): still 1,678.
+- `notes-retry-one-pack` b70ac865 → 12640899 · `color-scheme-dark`
+  fb3a377e → c0ca3c56 · `tutor-wall-phone-open` 4a67b097 → e7afb36c ·
+  `pack-edit-stale-and-finish` 5af2adc6 → 3956a355 ·
+  `focus-reread-and-held-key` b988fd2f → 793df63a · `upload-second-tab`
+  ab764a8f → b31ab53e · `purchase-reported-right` 92b88623 → 48c1df5d ·
+  `heatmap-dst-and-tz-test` b7f467ca → 202d21f7 · `og-emoji-no-fetch`
+  167444e5 → 5ee4dd0f, fix 23c9bfa0 → 3fa2744e ·
+  `quiz-results-keep-reason` 09ce0e5d → 9ada0e32 · briefs 7c1c710a
+  (`.claude/million/waves/w53-briefs/`).
+
+**Deploy.** The integrator pushed `d75ac8f3..7c1c710a` at 09:40:30 UTC on
+2026-10-10 (18:40 KST); `stydra-h560xpsoo`
+(dpl_8zy4ZHxjPYAafS9huFQB2W2yUaHQ) Ready (Production) by 09:42:24. Seen
+only by curl at 09:42:33 UTC: `/api/health/ai` `{"ok":true}`; `/`, `/try`,
+`/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade`
+has 149.99. Signed-out markers: `/` and `/auth` each carry
+`<meta name="color-scheme" content="dark"/>` once and one served
+stylesheet carries `color-scheme:dark`; among the 40 scripts and sheets
+/pack/1, /quiz/1, /upload, /notes, /dashboard and /review name, one
+carries `data-streak-said`, one `data-edit-error`, one `data-quiz-reason`
+and one `writtenAt`. `npm run indexnow` ran once, at 09:43 UTC: "IndexNow
+200: submitted 23 URLs for stydra.xyz". /api/generate and /api/try were
+never called on production; no browser on production; the reminder cron
+was not triggered, no mail or push sent, and no webhook was posted to
+production.
+
+**Every before/after read of w53 starts from about 09:43 UTC on 2026-10-10.**
+Evidence is under `scratchpad/w53/<item>/` and `scratchpad/w53/integrate/`
+(each item's `merged.out`). Traffic is about 33 visitors a week with no
+paying customer: nothing below claims a funnel effect, only what the
+harness measured.
+
+### (a) What shipped
+
+"Before" is the implementer's measurement on main; "after" is the
+integrator's on the merged production build (`next start` on 3797, fake
+Supabase on 3798, kill switch, headless Chrome, /api answered in the
+page), en 390x844 unless said.
+
+**pack-edit-stale-and-finish.** Before: a window open since before
+another's save pressed Edit on the old card, and its rename PATCHed four
+columns and wiped the other window's correction; Edit then Save with
+nothing typed still sent a PATCH; a failed save's alert had no close
+button; a finished pass said nothing about the streak. After: B's save
+PATCHes `["flashcards"]`; A's Edit shows "B CORRECTED ANSWER 3"; A's
+rename is 1 PATCH of `["title"]` scoped by id and user_id, the row keeps
+B's card and 12 cards; untouched Save sends 0; with the row read held 8 s
+the editor opens at 3164 ms, with it failing it opens with 29 fields; the
+failed save's alert has a 44x44 "Close", Save stays pressable, the title
+is kept, 390/390; the finish says "🔥 5 day streak. Today is locked in."
+with the tally at top 249 before and after (ko 320x568: 289, row 40 px,
+320/320); with the day's write failing the line stays empty.
+
+**focus-reread-and-held-key.** Before: after another device cleared the
+queue, four tabs away 31 s and focused once read nothing and still said
+"14 cards ready"; a held Enter or Space ended face up or face down by the
+parity of the repeat count. After: 3 card_progress and 3 packs reads; the
+dashboard says "Daily goal smashed… Next review: Tue, Oct 13 · 14 cards"
+and home "All clear" with no spinner seen; the untouched /review says
+"You're all caught up" (spinner once); the /review with one card rated
+stays on "2 / 14" with no read. All eight held-key cases at 1280x720 end
+`aria-expanded="true"` with the three rating buttons and focus on the
+card.
+
+**upload-second-tab.** Before: a second tab opened 9 s into a stream
+offered "That pack stopped partway"; Keep there left two rows (0 and 12
+cards). After: the second tab shows the empty form, 0 of 48 samples
+showed the stopped panel, one row `[9000,"Train pack",12]`, POST
+/api/generate A=1 B=0, console 0/0; A crashed: B offers the stopped pack
+after 5302 ms; A closed: 512 ms; a reload mid-stream: 282 ms; A hidden
+then B opened: empty form. ko 320 was not re-run on the merged build.
+
+**notes-retry-one-pack.** Before: cut after 2 cards, Try again, 12 cards
+left two rows with the same title. After: 1 POST then a PATCH to id 326
+with `select=id`; one row "326:Train pack:12 cards", draft cleared; cut
+at 5 then at 2 keeps one row of 5; the half row deleted before the retry:
+the PATCH matches nothing, 1 POST, one row of 12; New recording then
+another lecture is its own row beside the half.
+
+**purchase-reported-right.** Tests only, through the real POST handler
+against a stub PostgREST and a stubbed Meta fetch
+(tests/purchase-reported-once.test.ts 40/0, tests/subscription.test.ts
+21/0). Before, main's sources under the new tests: 5 fail; a yearly
+created for "Stydra Pro Yearly" relayed 13.99, and a created that landed
+behind its own updated wrote 0 purchase rows. After: 104.99 for the
+yearly, and one funnel_events row and one Meta call however the two
+events are ordered or redelivered.
+
+**color-scheme-dark.** Before: no color-scheme anywhere, Canvas white, a
+black calendar glyph on the dark exam-date field. After: the meta and the
+computed `color-scheme` are `dark` on /onboarding (1280 and 390) and
+/auth, Canvas rgb(18,18,18) / white, Field rgb(59,59,59), autofill
+rgba(70,90,126,0.4) with white text; the /auth input's own colours are
+unchanged. The 50-screen regression sweep and the glyph luminance are the
+implementer's and were not repeated.
+
+**heatmap-dst-and-tz-test.** Tests only. Before: under America/Santiago
+main's calendar left today's square blank; reminder-activation failed 1
+of 40 under Pacific/Pago_Pago (a fixture, not the product). After:
+heatmap-today-cell 13/0 and reminder-activation 40/0 under the Mac's
+zone, Santiago and Pago_Pago.
+
+**og-emoji-no-fetch.** Before: with outbound fetches refused, a share or
+invite card for "Biology 🧬 finals" threw after asking jsdelivr. After:
+on the merged server behind the kill switch
+`/share/<id>/opengraph-image` for that title is 200 image/png, the kill
+switch blocked 0 requests, and the PNG reads "Biology finals" on one
+line; the page's own title keeps the emoji. The invite card and the
+U+FE0E fix were seen in tests only (invite-og-card 14/0, share-og-script
+14/0).
+
+**quiz-results-keep-reason.** Before: the results listed no reason for
+any miss, and a reload mid-quiz emptied the panel. After: rows 2, 5 and 9
+show "Why" and their reason with the second line on its own line, row 6
+(Next pressed before the reply) shows none and no error; the same after a
+reload; the stored run holds explanations at indexes 1, 4 and 8; POST
+/api/quiz-explain is 4 for 4 misses; 390/390, console clean. ko 320 and
+the mid-quiz reload were not re-run on the merged build.
+
+**tutor-wall-phone-open.** Before: at 10/10 the sheet opened with focus
+in the composer and, at si 320, the upgrade button under it. After, six
+spent cases (en 390, ko 320, si 320 on / and /pack/4240) at 1550 ms:
+focus on the close button, sentence and upgrade button inside the log and
+hit-testable (si: button 339..383, log scrolled 98 of 331), scrollWidth
+equal to the viewport. At 9/10 the input has focus; after the tenth reply
+and a reopen the close button has it and the offer is in the log.
+
+**Whole tree.** `/` and `/try` in en and si: 0 hydration warnings, 0
+console messages, scrollWidth 390, every page carries the dark
+color-scheme meta. Hard /dashboard and /upload: two `auth/v1/user`
+requests each in the harness's count, read as Session 62's one GET plus
+its preflight and not split by method this time. /upgrade shows 19.99 and
+39.99.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. The markers are strings in served files, not rendered
+  screens; focus-reread-and-held-key, notes-retry-one-pack,
+  heatmap-dst-and-tz-test, purchase-reported-right, og-emoji-no-fetch and
+  tutor-wall-phone-open have no signed-out marker that was looked for.
+- **The webhook change was never run against Lemon Squeezy or Meta,** and
+  that `LS_VARIANT_PRO_YEARLY` is unset in production is the brief's
+  claim; the name fallback is right either way.
+- **The final normal-env build was checked for 87/87 and for carrying no
+  harness URL only;** the suite ran on the first normal-env build of the
+  same source.
+- **The og fix commit was re-measured only by its tests,** not by its
+  reviewer and not in a render with U+FE0E on the merged server.
+- **"Before" figures are the briefs' and the implementers';** none was
+  re-measured on a production build of main in this session.
+- **Single runs,** one per case; the walks are the implementers' scripts
+  moved to the integrator's ports, so a blind spot in a script is shared.
+- **Headless desktop Chrome only.** No WebKit, no Firefox (the held Space
+  from the body leans on engine behaviour), no real phone, no soft
+  keyboard (that none is raised at the tutor's wall rests on focus being
+  on a button), no real tab switch (visibility and focus were dispatched),
+  no chat app fetching a card, no browser in a zone with a midnight
+  clock change.
+- **The study calendar was not looked at in a browser** by anyone; its
+  server-rendered HTML is byte-identical to main's in Seoul, Berlin and
+  Los Angeles by the implementer's hash.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- No Korean, Japanese, Sinhala or other reader read the new `wrong2`
+  wording.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–62, unchanged, except that w53
+closes three: Session 61's editor write error with no close button
+(pack-edit-stale-and-finish), Session 62's two Live Notes packs with the
+same title (notes-retry-one-pack; the retry still spends a second pack of
+the free month), and Session 62's tutor offer half under the composer on
+a small phone, for a sheet opened at the wall (tutor-wall-phone-open; as
+the tenth reply lands it is as before). Session 62's date answered on the
+sample is now applied only when the account is known to own no other
+pack.
+
+New owner calls from w53:
+- **Returning to an untouched /review after 30 s re-deals it** with a
+  spinner and face down, and the click that brought the window back can
+  land on the spinner and be lost. Only until the first rating.
+- **The dashboard runs its morning callback on every same-day return,**
+  so a standing "couldn't load" banner is cleared and set again, and a
+  failed empty library shows the Retry skeleton each time.
+- **A page that dies without pagehide and reopens at once shows the empty
+  /upload form for up to about 5 s** before the stopped pack is offered.
+- **A second Live Notes cut-off shorter than the first shows the shorter
+  half as saved** while the links open the larger stored one.
+- **A manual resend of an old `subscription_created` from the Lemon
+  Squeezy dashboard now reports a Purchase stamped now** if that
+  subscription has no funnel_events row (possibly the owner's test sub).
+  Know this before pressing resend.
+- **Max yearly is reported at the monthly figure (27.99);** no Max yearly
+  price is invented.
+- **A carried exam date is dropped silently when the one-row read fails**
+  for a genuine new user, where main saved it.
+- **A title with no letter or digit left after its emoji gets the card's
+  fallback headline.**
+- **The tutor's composer still shows at the wall;** the planner left
+  hiding it to the owner.
+- **A Live Notes half pack the provider stopped is still billed when
+  kept;** decided policy, left alone.
+- **A live Daily Review is still not re-dealt at midnight;** recorded
+  open call, unchanged by focus-reread-and-held-key.
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w53 after a week** (Session 62's dates; w53
+   10-17 from 09:43 UTC 10-10), read-only SQL with hashed ids. Watch
+   funnel_events purchase rows per subscription first.
+2. **Session 59 (d) 2 and 3 and the rest of its (d) 4 carried; Session 53
+   (d) 1–6 stand as carried there.** From Session 62 (d), w53 closed:
+   (d) 3's dismiss button on the edit bar's error, (d) 4's held Enter on
+   Show answer and (d) 4's emoji on the invite card. The rest of Session
+   62 (d) 3–5 stands, with (d) 4's upload starting line dropped again
+   below.
+3. **Dropped by the w53 planner** ("Ten picked, not fourteen: the rest
+   collided on files with a pick or were not plainly right"): Add a card
+   in the pack editor (a third time; needs a key in ten dictionaries);
+   /upload's "starting" line scrolled into view (unmeasured); the streak
+   milestone shown per run (a pinned product choice); the quiz's study
+   day across midnight (`studyLogged` is a promise ref); the reminder
+   cron using the UTC day; a two-subscriptions ledger in the webhook
+   (needs its own design); theme sync across tabs; a second-look reward
+   flourish and a "Forgot comes back" line; gone-pack messages on a
+   second device. Merged into picks rather than dropped: the held Enter,
+   the "Close." copy, the yearly value and created-after-updated, and the
+   three pack loose ends.
+4. **Left non-blocking by the w53 reviews:**
+   - pack-edit-stale-and-finish: deleting `shown = fresh;` in startEdits
+     passes every test (pin it before `setBeforeEdits(shown)`); Edit shows
+     nothing but aria-busy for up to 3 s; an overlay opened during that
+     wait gets the editor under it; an offline finish keeps an empty
+     20–40 px row.
+   - focus-reread-and-held-key: Firefox unmeasured; a same-day re-read
+     that fails while online.
+   - upload-second-tab: two surviving mutants in `waitForOtherTab` (the
+     `inTheAir` re-check and the `stopWaiting` guard); a second tab
+     arriving with a carried onboarding subject while the first streams
+     would start its own generation.
+   - notes-retry-one-pack: the "keep" path makes no request, so a deleted
+     half row is still linked; the held row survives a retry that fails
+     with no items; card_progress rows of a studied half point at
+     whatever card now has that index.
+   - purchase-reported-right: no test drives a created that maps to free;
+     funnel_events has no index on `event_id` (a unique one would close
+     the simultaneous-delivery double insert); a payload with no
+     subscription id falls back to the user id; the yearly name pattern
+     would read "first year offer" as yearly.
+   - color-scheme-dark: app/global-error.tsx renders its own `<html>`
+     and still gets the light scheme.
+   - heatmap-dst-and-tz-test: Atlantic/Azores is fixed but unnamed in the
+     test's cases; the component is covered by a source regex; a tab open
+     across midnight keeps yesterday's grid.
+   - og-emoji-no-fetch: a kept sign joined by ZWJ to a digit still
+     matches Satori's emoji regex; ★ ♪ ✓ still ask Google Fonts;
+     app/api/og/result/route.tsx was not checked for free text.
+   - quiz-results-keep-reason: ja `wrong2` has about 11 px to spare at
+     320; a truncated reason is redrawn without its "stops early" note.
+   - tutor-wall-phone-open: a sheet opened before the allowance lands at
+     10/10 focuses the input; a count spent elsewhere is stale until
+     send; WebKit may let the smooth scroll to the reply win on reopen.
+5. **Split the harness's auth/v1/user count by method,** so "one read"
+   on a hard /dashboard and /upload is a number and not a reading.
