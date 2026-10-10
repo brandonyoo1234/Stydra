@@ -11,7 +11,8 @@ import { clearCheckoutDraft, saveCheckoutDraft, takeCheckoutDraft } from "@/lib/
 import { clearUploadDraft, readUploadDraft, restorableDraft, saveUploadDraft } from "@/lib/upload-draft";
 import {
   carryBesideHeldPack, clearUnsavedPack, findSavedPackRow, savedPackOnArrival, topicBoxAfterNewPack, readUnsavedPack, restorableUnsavedPack,
-  savedLookupFor, savePackOnce, saveUnsavedPack, unsavedWriteDue,
+  savedLookupFor, savePackOnce, saveUnsavedPack, unsavedPackFresh, unsavedPackWritten, unsavedWriteDue,
+  UNSAVED_PACK_BEAT_MS, UNSAVED_PACK_RECHECK_MS,
   type SavedPackRow, type UnsavedPack,
 } from "@/lib/unsaved-pack";
 import {
@@ -191,8 +192,8 @@ type HeldPack = { uid: string; pack: UnsavedPack };
  * way out is registered once. It reads the ref when it runs, so what is kept
  * is what is on screen then. Nothing held, nothing written.
  */
-function keepHeld(held: { current: HeldPack | null }): void {
-  if (held.current) saveUnsavedPack(held.current.uid, held.current.pack);
+function keepHeld(held: { current: HeldPack | null }, liveAt: number | null): void {
+  if (held.current) saveUnsavedPack(held.current.uid, unsavedPackWritten(held.current.pack, liveAt));
 }
 
 // Streamed JSONL item shapes emitted by /api/generate when { stream: true }.
@@ -822,7 +823,13 @@ function UploadForm() {
    * See lib/last-saved-pack.ts.
    */
   const [lastSaved, setLastSaved] = useState<LastSavedPack | null>(() =>
-    lastSavedAtFirstPaint({ unsavedHeld: (uid) => readUnsavedPack(uid) !== null }),
+    lastSavedAtFirstPaint({
+      // The same answer the arrival below gives: a pack still streaming in
+      // another tab is not one this tab holds.
+      unsavedHeld: (uid) => restorableUnsavedPack({
+        pack: readUnsavedPack(uid), streaming: false, onScreen: false, now: Date.now(),
+      }) !== null,
+    }),
   );
   const [retrying, setRetrying] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -1057,6 +1064,16 @@ function UploadForm() {
   const unsaved = useRef<HeldPack | null>(null);
   /** When the streaming pack was last written, so a card is one write at most. */
   const unsavedWrittenAt = useRef<number | null>(null);
+  /**
+   * The run whose stream is open in this tab, or null. While it is, every
+   * write of the pack carries the time (`writtenAt`), which is what tells a
+   * second /upload tab that the pack is arriving and has not stopped. Null
+   * again when the run ends, however it ends, and when the page is going away:
+   * the writes after that carry no time, and the pack is the next tab's.
+   */
+  const liveRun = useRef<number | null>(null);
+  /** Stops this tab looking again at a pack another tab is writing. */
+  const stopWaiting = useRef<(() => void) | null>(null);
 
   /**
    * The first card of a run brings the cards on screen — on a phone they sit
@@ -1191,6 +1208,7 @@ function UploadForm() {
           pack: readUnsavedPack(uid),
           streaming: arriving,
           onScreen: shown.study_guide.length > 0 || shown.key_concepts.length > 0 || shown.flashcards.length > 0,
+          now: Date.now(),
         });
       };
       const lost = restorable();
@@ -1266,12 +1284,61 @@ function UploadForm() {
       // may be in it — for the row itself, not only its id, because the row is
       // what goes on screen. Not awaited — the reads below do not wait on it —
       // and decided again when it answers, on what is on the screen by then.
+      //
+      // A pack another tab is writing this second is neither: half of it is
+      // not "stopped partway" while its stream is open over there, and the
+      // whole of it is not "isn't saved yet" while its insert is in the air.
+      // This tab keeps its form and looks again (`waitForOtherTab`).
+      const inTheAir = (pack: UnsavedPack, row: SavedPackRow | null) =>
+        row === null && unsavedPackFresh(pack, Date.now());
+      const waitForOtherTab = () => {
+        if (stopWaiting.current !== null) return;
+        let asking = false;
+        const stop = () => {
+          window.clearInterval(id);
+          document.removeEventListener("visibilitychange", look);
+          if (stopWaiting.current === stop) stopWaiting.current = null;
+        };
+        const offer = (pack: UnsavedPack, row: SavedPackRow | null) => {
+          stop();
+          putBack(pack, row);
+        };
+        const look = () => {
+          const { payload: shown, streaming: arriving } = packOnScreen();
+          const held = readUnsavedPack(uid);
+          // Saved or discarded over there, or this tab has a pack of its own
+          // by now: nothing left to wait for.
+          if (held === null || arriving || shown.study_guide.length > 0 || shown.key_concepts.length > 0 || shown.flashcards.length > 0) {
+            stop();
+            return;
+          }
+          const still = restorable();
+          if (still === null || asking) return;
+          const sentNow = savedLookupFor(uid, still);
+          if (sentNow === null) {
+            offer(still, null);
+            return;
+          }
+          asking = true;
+          void findSavedPackRow(supabase, sentNow).then((row) => {
+            asking = false;
+            if (stopWaiting.current !== stop) return;
+            const now = restorable();
+            if (now !== null && !inTheAir(now, row)) offer(now, row);
+          });
+        };
+        const id = window.setInterval(look, UNSAVED_PACK_RECHECK_MS);
+        document.addEventListener("visibilitychange", look);
+        stopWaiting.current = stop;
+      };
       if (sent !== null) {
         void findSavedPackRow(supabase, sent).then((row) => {
           const still = restorable();
-          if (still !== null) putBack(still, row);
+          if (still !== null && inTheAir(still, row)) waitForOtherTab();
+          else if (still !== null) putBack(still, row);
         });
       }
+      if (lost === null && unsavedPackFresh(readUnsavedPack(uid), Date.now())) waitForOtherTab();
       // Beside the allowance read rather than after it: that one returns early
       // on an error, and this answer does not depend on it.
       void ownsAnyPack(supabase, uid).then(setOwnsPack);
@@ -1358,17 +1425,27 @@ function UploadForm() {
     held.pack = {
       ...held.pack, title, steps: studyGuide, concepts: keyConcepts, cards: flashcards, complete: !genFailed,
     };
-    const id = window.setTimeout(() => keepHeld(unsaved), 500);
+    const id = window.setTimeout(() => keepHeld(unsaved, null), 500);
     return () => window.clearTimeout(id);
   }, [streaming, saved, genFailed, title, studyGuide, keyConcepts, flashcards]);
+  // Leaving ends the stream, so the write on the way out carries no time and
+  // the page that opens next — a reload, the other tab — is offered the pack
+  // at once. Hidden is not leaving: a stream goes on in a background tab, and
+  // behind another tab is exactly when a second /upload is open to read this.
   useEffect(() => {
-    const flush = () => keepHeld(unsaved);
-    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    const flush = () => {
+      liveRun.current = null;
+      keepHeld(unsaved, null);
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") keepHeld(unsaved, liveRun.current === null ? null : Date.now());
+    };
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", onHide);
     return () => {
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHide);
+      stopWaiting.current?.();
       flush();
     };
   }, []);
@@ -1884,6 +1961,10 @@ function UploadForm() {
     if (uid) clearUnsavedPack(uid);
     const startedAt = Date.now();
     setStreaming(true);
+    // This tab is the one writing the pack from here to the `finally`, and it
+    // is not waiting on anybody else's.
+    stopWaiting.current?.();
+    liveRun.current = run;
 
     // Accumulate in locals (React state is async and would go stale across the read loop).
     const acc = { title: "", steps: [] as StudyStep[], concepts: [] as KeyConcept[], cards: [] as Flashcard[], stopped: false };
@@ -1909,8 +1990,20 @@ function UploadForm() {
       const now = Date.now();
       if (!unsavedWriteDue(unsavedWrittenAt.current, now)) return;
       unsavedWrittenAt.current = now;
-      keepHeld(unsaved);
+      keepHeld(unsaved, liveRun.current === run ? now : null);
     };
+    // And between items, once a second, so a model that pauses for longer than
+    // the window is not read by another tab as a stream that died. Only what
+    // this run has put there: nothing before the first item, and nothing after
+    // the screen walked away. Cleared in the `finally`, which every way out of
+    // the run passes through.
+    const beat = window.setInterval(() => {
+      if (abandoned() || liveRun.current !== run || unsaved.current === null) return;
+      const now = Date.now();
+      if (!unsavedWriteDue(unsavedWrittenAt.current, now)) return;
+      unsavedWrittenAt.current = now;
+      keepHeld(unsaved, now);
+    }, UNSAVED_PACK_BEAT_MS);
 
     const handleItem = (parsed: unknown) => {
       // Walked away from: nothing more of this pack goes on the screen.
@@ -2066,7 +2159,9 @@ function UploadForm() {
         if (abandoned()) clearUnsavedPack(uid);
         else {
           unsaved.current = null;
-          saveUnsavedPack(uid, whole.pack);
+          // With the time on it while the insert is out, so a second tab waits
+          // for the answer and does not call this one unsaved.
+          saveUnsavedPack(uid, unsavedPackWritten(whole.pack, Date.now()));
         }
         const { data: savedData, error: saveError } = await supabase.from("packs")
           .insert({ user_id: uid, ...pack }).select("id").single();
@@ -2139,7 +2234,7 @@ function UploadForm() {
       // reload as well: the generation is spent either way.
       if (uid && partway) {
         unsaved.current = { uid, pack: holding(false) };
-        keepHeld(unsaved);
+        keepHeld(unsaved, null);
       }
       // A request that never reached the server is the connection, and says so.
       setError(userMessage(err, partway ? t("upload.genStoppedBody") : t(nothingArrivedKey(err))));
@@ -2149,6 +2244,8 @@ function UploadForm() {
       // it is for, and is cleared by the next attempt either way.
       setGenFailed(true);
     } finally {
+      window.clearInterval(beat);
+      if (liveRun.current === run) liveRun.current = null;
       setStreaming(false);
       // Every way out of the run, the refusals that return from inside the
       // `try` included: the last-saved row back over the form when the run
@@ -2342,7 +2439,7 @@ function UploadForm() {
         startedAt: unsaved.current?.pack.startedAt ?? Date.now(),
       };
       const held: HeldPack = { uid, pack: { ...shown, sentAs: row.title } };
-      keepAgain = () => { unsaved.current = held; keepHeld(unsaved); };
+      keepAgain = () => { unsaved.current = held; keepHeld(unsaved, null); };
       unsaved.current = null;
       // While the library is being asked, the copy keeps the title the earlier
       // insert went out under (a reload then must still look for that row), or

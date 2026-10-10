@@ -21,6 +21,14 @@
  * offered as unsaved, so "Save again" and a reload never make a second copy of
  * a pack that landed; and a subject carried in from onboarding is held, not
  * started, beside a pack this visit put back.
+ *
+ * And a second /upload tab: the record is one per account and every tab reads
+ * it, so a pack still streaming in the first tab was put on the second as
+ * "That pack stopped partway" — Keep saved an empty copy beside the real one,
+ * Try again bought the pack twice. The streaming tab now stamps each write
+ * (`writtenAt`) and keeps stamping between items; a pack stamped inside the
+ * window is nobody else's to offer, and one whose tab died is offered when the
+ * window has passed.
  */
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -29,8 +37,9 @@ import { join } from "node:path";
 
 import {
   saveUnsavedPack, readUnsavedPack, clearUnsavedPack, restorableUnsavedPack, unsavedWriteDue,
-  savedLookupFor, carryBesideHeldPack, topicBoxAfterNewPack,
-  UNSAVED_PACK_KEY, UNSAVED_PACK_MAX_AGE_MS, UNSAVED_PACK_WRITE_EVERY_MS, type UnsavedPack,
+  savedLookupFor, carryBesideHeldPack, topicBoxAfterNewPack, unsavedPackFresh, unsavedPackWritten,
+  UNSAVED_PACK_KEY, UNSAVED_PACK_MAX_AGE_MS, UNSAVED_PACK_WRITE_EVERY_MS,
+  UNSAVED_PACK_FRESH_MS, UNSAVED_PACK_BEAT_MS, UNSAVED_PACK_RECHECK_MS, type UnsavedPack,
 } from "../lib/unsaved-pack";
 import { scopedKey } from "../lib/user-scope";
 import { withoutComments } from "./strip-comments";
@@ -207,10 +216,78 @@ test("a run with nothing in it yet is not written over a pack that has cards", (
 
 test("never restored over a pack that is streaming in or already on screen", () => {
   const p = pack();
-  assert.equal(restorableUnsavedPack({ pack: p, streaming: false, onScreen: false }), p);
-  assert.equal(restorableUnsavedPack({ pack: p, streaming: true, onScreen: false }), null);
-  assert.equal(restorableUnsavedPack({ pack: p, streaming: false, onScreen: true }), null);
-  assert.equal(restorableUnsavedPack({ pack: null, streaming: false, onScreen: false }), null);
+  assert.equal(restorableUnsavedPack({ pack: p, streaming: false, onScreen: false, now: NOW }), p);
+  assert.equal(restorableUnsavedPack({ pack: p, streaming: true, onScreen: false, now: NOW }), null);
+  assert.equal(restorableUnsavedPack({ pack: p, streaming: false, onScreen: true, now: NOW }), null);
+  assert.equal(restorableUnsavedPack({ pack: null, streaming: false, onScreen: false, now: NOW }), null);
+  // Whatever the stamp says: a stale one does not put it over this tab's pack.
+  const old = pack({ writtenAt: NOW - 60_000 });
+  assert.equal(restorableUnsavedPack({ pack: old, streaming: true, onScreen: false, now: NOW }), null);
+  assert.equal(restorableUnsavedPack({ pack: old, streaming: false, onScreen: true, now: NOW }), null);
+});
+
+// ---- a pack another tab is still writing -------------------------------------
+
+test("a pack another tab wrote a second ago is still arriving there, and is not offered here", () => {
+  const idle = { streaming: false, onScreen: false };
+  // Written a second ago by a stream that is open somewhere: not this tab's to offer.
+  assert.equal(restorableUnsavedPack({ pack: pack({ writtenAt: NOW - 1000 }), ...idle, now: NOW }), null);
+  assert.equal(restorableUnsavedPack({ pack: pack({ writtenAt: NOW }), ...idle, now: NOW }), null);
+  assert.equal(restorableUnsavedPack({ pack: pack({ writtenAt: NOW - UNSAVED_PACK_FRESH_MS + 1 }), ...idle, now: NOW }), null);
+  // Ten seconds of silence is a tab that died: what arrived is offered.
+  const dead = pack({ writtenAt: NOW - 10_000 });
+  assert.equal(restorableUnsavedPack({ pack: dead, ...idle, now: NOW }), dead);
+  const edge = pack({ writtenAt: NOW - UNSAVED_PACK_FRESH_MS });
+  assert.equal(restorableUnsavedPack({ pack: edge, ...idle, now: NOW }), edge);
+  // No stamp — a pack that stopped, a page that was left, a record from before
+  // the stamp existed — is offered as it always was.
+  const plain = pack();
+  assert.equal("writtenAt" in plain, false);
+  assert.equal(restorableUnsavedPack({ pack: plain, ...idle, now: NOW }), plain);
+  // A whole pack is answered whatever its age: its panel looks before it inserts.
+  for (const writtenAt of [NOW, NOW - 1000, NOW - 10_000, undefined]) {
+    const whole = pack({ complete: true, sentAs: "Enzymes, week 3", ...(writtenAt === undefined ? {} : { writtenAt }) });
+    assert.equal(restorableUnsavedPack({ pack: whole, ...idle, now: NOW }), whole, String(writtenAt));
+  }
+  // A stamp from the future is a clock that was set back, not a live stream:
+  // without this the pack is held back for as long as the clock is behind.
+  const ahead = pack({ writtenAt: NOW + 3_600_000 });
+  assert.equal(restorableUnsavedPack({ pack: ahead, ...idle, now: NOW }), ahead);
+});
+
+test("the window outlasts the beat, and a dead tab's pack is back within seconds", () => {
+  // A background tab's timers run about once a second; two missed beats and a
+  // slow write still land inside the window.
+  assert.ok(UNSAVED_PACK_BEAT_MS <= 1000);
+  assert.ok(UNSAVED_PACK_FRESH_MS >= 3 * UNSAVED_PACK_BEAT_MS + UNSAVED_PACK_WRITE_EVERY_MS);
+  // And the tab that waits is told inside six seconds of the last write.
+  assert.ok(UNSAVED_PACK_FRESH_MS + UNSAVED_PACK_RECHECK_MS <= 6000);
+  assert.equal(unsavedPackFresh(pack({ writtenAt: NOW - 1000 }), NOW), true);
+  assert.equal(unsavedPackFresh(pack({ writtenAt: NOW - UNSAVED_PACK_FRESH_MS }), NOW), false);
+  assert.equal(unsavedPackFresh(pack({ writtenAt: NOW + 1 }), NOW), false);
+  assert.equal(unsavedPackFresh(pack(), NOW), false);
+  assert.equal(unsavedPackFresh(null, NOW), false);
+});
+
+test("the stamp survives the device only as a number, and comes off a pack nobody is writing", () => {
+  saveUnsavedPack(ALICE, pack({ writtenAt: NOW - 250 }));
+  assert.equal(readUnsavedPack(ALICE, NOW)?.writtenAt, NOW - 250);
+  for (const junk of ["1700000000000", true, null, {}, Number.NaN]) {
+    localStorage.setItem(key(ALICE), JSON.stringify({ ...pack(), writtenAt: junk }));
+    assert.equal("writtenAt" in readUnsavedPack(ALICE, NOW)!, false, JSON.stringify(junk));
+  }
+  // What a tab writes: the time while its stream is open, nothing once it is not.
+  const live = unsavedPackWritten(pack(), NOW);
+  assert.equal(live.writtenAt, NOW);
+  assert.equal(unsavedPackWritten(live, NOW + 900).writtenAt, NOW + 900);
+  const released = unsavedPackWritten(live, null);
+  assert.equal("writtenAt" in released, false);
+  assert.deepEqual(released, pack());
+  // So a reload of the streaming tab, whose way out writes it released, gets
+  // its pack back at once and not after the window.
+  saveUnsavedPack(ALICE, released);
+  const back = readUnsavedPack(ALICE, NOW);
+  assert.deepEqual(restorableUnsavedPack({ pack: back, streaming: false, onScreen: false, now: NOW }), pack());
 });
 
 test("a streaming pack is written on its first item and then once a second at most", () => {
@@ -284,7 +361,7 @@ test("the first save keeps the pack on the device, marked as sent, until an id c
   // Written with the title it is sent under, after the last clear, and the ref
   // goes so the flush on the way out does not write over the mark.
   assert.match(before, /const whole: HeldPack = \{ uid, pack: \{ \.\.\.holding\(true\), title: pack\.title, sentAs: pack\.title \} \};/);
-  assert.match(before, /if \(abandoned\(\)\) clearUnsavedPack\(uid\);\s*else \{\s*unsaved\.current = null;\s*saveUnsavedPack\(uid, whole\.pack\);\s*\}\s*const \{ data: savedData, error: saveError \} = await supabase\.from\("packs"\)\s*$/,
+  assert.match(before, /if \(abandoned\(\)\) clearUnsavedPack\(uid\);\s*else \{\s*unsaved\.current = null;\s*saveUnsavedPack\(uid, unsavedPackWritten\(whole\.pack, Date\.now\(\)\)\);\s*\}\s*const \{ data: savedData, error: saveError \} = await supabase\.from\("packs"\)\s*$/,
     "the pack is off the device, or unmarked, while its insert is in the air");
   const fail = after.slice(after.indexOf("if (saveError)"), after.indexOf("else if (savedData)"));
   assert.match(fail, /saveUnsavedPack\(uid, whole\.pack\);\s*if \(!abandoned\(\)\) unsaved\.current = whole;/,
@@ -334,13 +411,66 @@ test("the pack is written as it streams, when the stream stops, and on the way o
     assert.match(run.slice(at, at + kind.length + 40), /keepArrived\(\);/, `nothing is kept after ${kind}`);
   }
   const caught = run.slice(run.indexOf("} catch (err)"));
-  assert.match(caught, /if \(uid && partway\) \{\s*unsaved\.current = \{ uid, pack: holding\(false\) \};\s*keepHeld\(unsaved\);/,
-    "a stream that stopped partway is not kept for a reload");
-  assert.ok(caught.indexOf("if (abandoned()) return;") < caught.indexOf("keepHeld(unsaved)"),
+  assert.match(caught, /if \(uid && partway\) \{\s*unsaved\.current = \{ uid, pack: holding\(false\) \};\s*keepHeld\(unsaved, null\);/,
+    "a stream that stopped partway is not kept for a reload, or is kept as one still arriving");
+  assert.ok(caught.indexOf("keepHeld(unsaved, null)") !== -1
+    && caught.indexOf("if (abandoned()) return;") < caught.indexOf("keepHeld(unsaved, null)"),
     "a run the student threw away is written back");
   // pagehide, a hidden tab, and unmount — the "My packs" link.
-  assert.match(page, /const flush = \(\) => keepHeld\(unsaved\);[\s\S]{0,260}addEventListener\("pagehide", flush\)[\s\S]{0,400}removeEventListener\("visibilitychange", onHide\);\s*flush\(\);/);
-  assert.match(page, /function keepHeld\(held: \{ current: HeldPack \| null \}\): void \{\s*if \(held\.current\) saveUnsavedPack\(held\.current\.uid, held\.current\.pack\);/);
+  assert.match(page, /const flush = \(\) => \{\s*liveRun\.current = null;\s*keepHeld\(unsaved, null\);\s*\};[\s\S]{0,360}addEventListener\("pagehide", flush\)[\s\S]{0,400}removeEventListener\("visibilitychange", onHide\);\s*stopWaiting\.current\?\.\(\);\s*flush\(\);/);
+  assert.match(page, /function keepHeld\(held: \{ current: HeldPack \| null \}, liveAt: number \| null\): void \{\s*if \(held\.current\) saveUnsavedPack\(held\.current\.uid, unsavedPackWritten\(held\.current\.pack, liveAt\)\);/);
+});
+
+test("the streaming tab stamps what it writes, between items too, and stops on every way out of the run", () => {
+  const run = page.slice(page.indexOf("const run = ++runSeq.current;"), page.indexOf("async function saveEdits"));
+  // The run is the live one from the busy flag on.
+  assert.match(run, /setStreaming\(true\);\s*stopWaiting\.current\?\.\(\);\s*liveRun\.current = run;/);
+  // Every item's write carries the time while this run's stream is open.
+  assert.match(run, /unsavedWrittenAt\.current = now;\s*keepHeld\(unsaved, liveRun\.current === run \? now : null\);/);
+  // One beat, started before the `try`, writing only this run's pack.
+  assert.equal(run.split("window.setInterval(").length - 1, 1, "one beat per run");
+  const beatAt = run.indexOf("const beat = window.setInterval(() => {");
+  const tryAt = run.indexOf("\n    try {");
+  assert.ok(beatAt !== -1 && tryAt !== -1 && beatAt < tryAt, "the beat is started where the finally cannot see it");
+  assert.match(run.slice(beatAt, beatAt + 420),
+    /if \(abandoned\(\) \|\| liveRun\.current !== run \|\| unsaved\.current === null\) return;[\s\S]{0,200}keepHeld\(unsaved, now\);\s*\}, UNSAVED_PACK_BEAT_MS\);/);
+  // Nothing between the beat and the `try` waits or leaves: from the beat on,
+  // every way out of the run is the `finally`.
+  const between = run.slice(run.indexOf("}, UNSAVED_PACK_BEAT_MS);"), tryAt);
+  assert.doesNotMatch(between, /\bawait\b/);
+  assert.doesNotMatch(between, /^ {4}(return|throw)\b/m);
+  assert.equal(run.split("\n    try {").length - 1, 1);
+  assert.match(run, /\n    \} finally \{\s*window\.clearInterval\(beat\);\s*if \(liveRun\.current === run\) liveRun\.current = null;\s*setStreaming\(false\);/,
+    "a run that ended goes on telling other tabs its pack is arriving");
+  assert.equal(run.split("window.clearInterval(beat)").length - 1, 1);
+  // A hidden tab is still streaming; a page that is leaving is not.
+  assert.match(page, /if \(document\.visibilityState === "hidden"\) keepHeld\(unsaved, liveRun\.current === null \? null : Date\.now\(\)\);/);
+  // Every other write of a held pack is of one nobody is streaming.
+  const stamped = page.match(/keepHeld\(unsaved, [^)]*\)/g) ?? [];
+  assert.deepEqual(stamped.filter((c) => c !== "keepHeld(unsaved, null)").sort(), [
+    "keepHeld(unsaved, liveRun.current === null ? null : Date.now()",
+    "keepHeld(unsaved, liveRun.current === run ? now : null)",
+    "keepHeld(unsaved, now)",
+  ]);
+});
+
+test("a second tab waits on a pack that is arriving elsewhere, and both first answers ask the same question", () => {
+  const mount = page.slice(page.indexOf("sharedGetUser(supabase).then("), page.indexOf(".catch(carry.lookupFailed)"));
+  // The arrival's question carries the time.
+  assert.match(mount, /streaming: arriving,\s*onScreen: [^\n]*\n\s*now: Date\.now\(\),/);
+  // Nothing offered and a fresh pack on the device: look again.
+  assert.match(mount, /if \(lost === null && unsavedPackFresh\(readUnsavedPack\(uid\), Date\.now\(\)\)\) waitForOtherTab\(\);/);
+  const wait = mount.slice(mount.indexOf("const waitForOtherTab = "), mount.indexOf("if (sent !== null) {"));
+  assert.match(wait, /const id = window\.setInterval\(look, UNSAVED_PACK_RECHECK_MS\);\s*document\.addEventListener\("visibilitychange", look\);\s*stopWaiting\.current = stop;/);
+  assert.match(wait, /const stop = \(\) => \{\s*window\.clearInterval\(id\);\s*document\.removeEventListener\("visibilitychange", look\);/);
+  // It stops when the pack is gone or this tab has one of its own, and offers
+  // through the arrival's own two doors: `restorable` and `putBack`.
+  assert.match(wait, /if \(held === null \|\| arriving \|\| [^\n]*\) \{\s*stop\(\);\s*return;\s*\}\s*const still = restorable\(\);\s*if \(still === null \|\| asking\) return;/);
+  assert.match(wait, /const offer = \(pack: UnsavedPack, row: SavedPackRow \| null\) => \{\s*stop\(\);\s*putBack\(pack, row\);/);
+  assert.doesNotMatch(wait, /\.insert\(|savePackOnce\(|saveUnsavedPack\(|clearUnsavedPack\(|keepHeld\(/, "the waiting tab writes");
+  // The row drawn at first paint is decided on the same answer.
+  assert.match(page, /lastSavedAtFirstPaint\(\{\s*unsavedHeld: \(uid\) => restorableUnsavedPack\(\{\s*pack: readUnsavedPack\(uid\), streaming: false, onScreen: false, now: Date\.now\(\),\s*\}\) !== null,\s*\}\)/);
+  assert.doesNotMatch(page, /readUnsavedPack\(uid\) !== null/);
 });
 
 test("it is restored on mount for the account that was read, into the stopped-pack panel", () => {
@@ -366,7 +496,10 @@ test("it is restored on mount for the account that was read, into the stopped-pa
 test("a restored pack whose insert went out is looked for before it is called unsaved", () => {
   const mount = page.slice(page.indexOf("sharedGetUser(supabase).then("), page.indexOf(".catch(carry.lookupFailed)"));
   // Decided again when the library answers, on what the screen holds by then.
-  assert.match(mount, /if \(sent !== null\) \{\s*void findSavedPackRow\(supabase, sent\)\.then\(\(row\) => \{\s*const still = restorable\(\);\s*if \(still !== null\) putBack\(still, row\);/);
+  // Unless it is whole and another tab's insert is in the air: then it is not
+  // "isn't saved yet", and this tab looks again.
+  assert.match(mount, /if \(sent !== null\) \{\s*void findSavedPackRow\(supabase, sent\)\.then\(\(row\) => \{\s*const still = restorable\(\);\s*if \(still !== null && inTheAir\(still, row\)\) waitForOtherTab\(\);\s*else if \(still !== null\) putBack\(still, row\);/);
+  assert.match(mount, /const inTheAir = \(pack: UnsavedPack, row: SavedPackRow \| null\) =>\s*row === null && unsavedPackFresh\(pack, Date\.now\(\)\);/);
   const adopted = mount.slice(mount.indexOf("if (arriving.savedAs === null)"), mount.indexOf("const sent = "));
   for (const set of ["clearUnsavedPack(uid)", "setPackId(arriving.savedAs)", "setSaved(true)", "setOwnsPack(true)", "clearUploadDraft(uid)"]) {
     assert.ok(adopted.includes(set), `a pack found in the library does not ${set}`);

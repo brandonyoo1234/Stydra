@@ -54,6 +54,26 @@ export const UNSAVED_PACK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
  */
 export const UNSAVED_PACK_WRITE_EVERY_MS = 1000;
 
+/**
+ * How long after its last write a pack still counts as being written by a
+ * stream that is open somewhere: in another tab of this browser, most often.
+ *
+ * The streaming tab stamps `writtenAt` on every item and on a one-second beat
+ * between them, and a browser holds a background tab's timers to about one a
+ * second, so a live stream is never this far behind. A tab that died without a
+ * word is offered to the next one this long after its last write.
+ */
+export const UNSAVED_PACK_FRESH_MS = 5000;
+
+/**
+ * How often the streaming tab says it is still there when no item has arrived
+ * to say it: a model that stalls for ten seconds is not a tab that died.
+ */
+export const UNSAVED_PACK_BEAT_MS = 1000;
+
+/** How often a tab waiting on another tab's pack looks again. */
+export const UNSAVED_PACK_RECHECK_MS = 1000;
+
 export type UnsavedPack = {
   title: string;
   steps: StudyStep[];
@@ -76,6 +96,16 @@ export type UnsavedPack = {
    * row to look for is the one that was sent. See `findSavedPack`.
    */
   sentAs?: string;
+  /**
+   * When a stream that was open, or an insert that was going out, last wrote
+   * this, on this device's clock. The record is one per account and every tab
+   * reads it, and without this a second /upload tab took a pack that was still
+   * arriving in the first for one that had stopped partway: "Keep what's here"
+   * saved an empty copy beside the real one, and "Try again" bought the pack
+   * twice. Absent on a pack nobody is writing any more: one that stopped, one
+   * whose page was left, and every record from before this existed.
+   */
+  writtenAt?: number;
 };
 
 /** Steps, concepts or cards: something a student would want back. */
@@ -152,6 +182,7 @@ function parse(raw: string, now: number): UnsavedPack | null {
     complete: o.complete === true,
     startedAt,
     ...(typeof o.sentAs === "string" ? { sentAs: o.sentAs } : {}),
+    ...(typeof o.writtenAt === "number" && Number.isFinite(o.writtenAt) ? { writtenAt: o.writtenAt } : {}),
   };
   return hasContent(pack) ? pack : null;
 }
@@ -168,19 +199,51 @@ export function clearUnsavedPack(userId: string | null | undefined): void {
 }
 
 /**
+ * Whether somebody wrote this pack a moment ago: a stream that is open in
+ * another tab, or an insert on its way out of one.
+ *
+ * A stamp from the future is a clock that was set back, and vouches for
+ * nothing; so does no stamp at all.
+ */
+export function unsavedPackFresh(pack: UnsavedPack | null | undefined, now: number): boolean {
+  if (!pack || typeof pack.writtenAt !== "number") return false;
+  const age = now - pack.writtenAt;
+  return age >= 0 && age < UNSAVED_PACK_FRESH_MS;
+}
+
+/**
  * Whether the stored pack goes on the screen, decided on what is there now.
  *
  * The account read this waits on can take seconds. Never over a pack that is
  * streaming in, and never over one already on screen — those are the student's
  * latest act and this is what they left behind.
+ *
+ * And never a pack that is still arriving in another tab: half of it is not a
+ * pack that stopped partway. The caller looks again (`UNSAVED_PACK_RECHECK_MS`)
+ * for as long as that holds. A whole pack is answered whatever its age, since
+ * its panel saves through `savePackOnce`, which looks before it inserts.
  */
 export function restorableUnsavedPack(input: {
   pack: UnsavedPack | null;
   streaming: boolean;
   onScreen: boolean;
+  now: number;
 }): UnsavedPack | null {
   if (!input.pack || input.streaming || input.onScreen) return null;
+  if (!input.pack.complete && unsavedPackFresh(input.pack, input.now)) return null;
   return input.pack;
+}
+
+/**
+ * The pack as a tab writes it: stamped while its stream is open (`liveAt`),
+ * and with no stamp once nobody is writing it — the stream ended or failed,
+ * or the page is going away — so the next tab to read it is offered it at once
+ * and not after the window.
+ */
+export function unsavedPackWritten(pack: UnsavedPack, liveAt: number | null): UnsavedPack {
+  const { writtenAt: stale, ...rest } = pack;
+  void stale;
+  return liveAt === null ? rest : { ...rest, writtenAt: liveAt };
 }
 
 /**

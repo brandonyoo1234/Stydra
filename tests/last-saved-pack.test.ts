@@ -417,10 +417,10 @@ test("every way out of a run decides the row again: the refusals, the catch and 
   // is covered along with every throw; from the tab's marker as it is now, so
   // a save made by this run is the one read; and never for a run the screen
   // has walked away from.
-  assert.match(flat, /\} finally \{ setStreaming\(false\); if \(!abandoned\(\)\) \{ setLastSaved\(lastSavedAfterRun\(\{ marker: readLastSavedPack\(uid\), arrived: acc\.steps\.length > 0 \|\| acc\.concepts\.length > 0 \|\| acc\.cards\.length > 0, unsavedHeld: unsaved\.current !== null, \}\)\); \} \} \}/);
+  assert.match(flat, /\} finally \{ window\.clearInterval\(beat\); if \(liveRun\.current === run\) liveRun\.current = null; setStreaming\(false\); if \(!abandoned\(\)\) \{ setLastSaved\(lastSavedAfterRun\(\{ marker: readLastSavedPack\(uid\), arrived: acc\.steps\.length > 0 \|\| acc\.concepts\.length > 0 \|\| acc\.cards\.length > 0, unsavedHeld: unsaved\.current !== null, \}\)\); \} \} \}/);
   // The refusal is a `return` inside that `try`, not a path of its own.
   const refusal = flat.indexOf('if (!r.ok && r.code === "quota_packs_free") { setError(message, "free"); setStreaming(false); return; }');
-  const finallyAt = flat.indexOf("} finally { setStreaming(false); if (!abandoned())");
+  const finallyAt = flat.indexOf("setStreaming(false); if (!abandoned()) { setLastSaved(lastSavedAfterRun(");
   const startAt = flat.indexOf("const abandoned = () => run !== runSeq.current;");
   assert.ok(startAt > 0 && refusal > startAt && finallyAt > refusal, "run start, then the refusal, then the finally");
   assert.equal(page.match(/lastSavedAfterRun\(/g)?.length, 1);
@@ -443,7 +443,7 @@ test("the row is in the first render, not inserted above a form already painted"
   // own height: 130 px at 390x844, 206 px in Sinhala at 320x568.
   assert.match(
     flat,
-    /const \[lastSaved, setLastSaved\] = useState<LastSavedPack \| null>\(\(\) => lastSavedAtFirstPaint\(\{ unsavedHeld: \(uid\) => readUnsavedPack\(uid\) !== null \}\), \);/,
+    /const \[lastSaved, setLastSaved\] = useState<LastSavedPack \| null>\(\(\) => lastSavedAtFirstPaint\(\{ unsavedHeld: \(uid\) => restorableUnsavedPack\(\{ pack: readUnsavedPack\(uid\), streaming: false, onScreen: false, now: Date\.now\(\), \}\) !== null, \}\), \);/,
   );
   // Read with the device's own stores: the page hands in nothing that would
   // make it wait, and no storage of its own choosing.
