@@ -20,7 +20,7 @@
  * All of it is a no-op on the server: `sendBeacon` and `localStorage` are the
  * transport and the identity, and neither exists there.
  */
-import type { Locale } from "@/lib/i18n/config";
+import { isLocale, type Locale } from "@/lib/i18n/config";
 import { fetchWithDeadline } from "./fetch-deadline";
 import { attributionPayload, firstTouch } from "./attribution";
 import { isInAppBrowser } from "./webview";
@@ -384,6 +384,21 @@ export type FunnelPayload = {
    * also carries `user_id`, so a count of strangers landing has to leave
    * these out, by `path` or with `user_id is null`.
    *
+   * And on a `page_view` whose label starts `ev_`, **a different event
+   * altogether**. The live table's check constraint was created before seven
+   * names in FUNNEL_EVENTS — demo_sample, signup_submitted, share_created,
+   * share_saved, first_study, return_visit, checkout_intent — and refuses
+   * them until db/funnel-events.sql is re-run. Rather than lose the row,
+   * /api/events keeps it as a `page_view` labelled `ev_<name>`, or
+   * `ev_<name>:<label>` when the event had a label of its own
+   * (`ev_checkout_intent:pricing_page`). So while the check is narrow:
+   *
+   *  - a page-view count adds
+   *    `and (refusal_code is null or refusal_code not like 'ev\_%')`;
+   *  - each of the seven is
+   *    `event = '<name>' or refusal_code like 'ev\_<name>%'`, which reads the
+   *    rows from before and after the table is widened as one series.
+   *
    * The honest alternative was a `surface` column, which is a migration and
    * therefore an owner action; this column is unconstrained `text` on every
    * row and already accepted by the ingest route on any event, so the label
@@ -689,11 +704,58 @@ export function trackFunnel(
     eventId,
     anonId: extra.anonId ?? anonId() ?? undefined,
     path: extra.path ?? currentPath(),
+    // The reader's language, on every event rather than on the ones whose call
+    // site remembered. A call site's own answer wins: /try's sample passes the
+    // language it actually built the deck in.
+    locale: extra.locale ?? pageLocale(),
     webview: extra.webview ?? inMetaWebview(),
     fbp: extra.fbp ?? readCookie("_fbp") ?? undefined,
     fbc: extra.fbc ?? readCookie("_fbc") ?? undefined,
   });
   return eventId;
+}
+
+/**
+ * The reader's language as the document states it, or undefined.
+ *
+ * `locale` used to reach a row only where a call site passed it, and the
+ * events that matter most to a price never did: every `upgrade_shown`,
+ * `initiate_checkout`, `checkout_intent`, `first_pack`, `first_study`,
+ * `return_visit`, `claim_lost` and `share_created` row had a null language.
+ * An account's row can be joined to `profiles.language`; a stranger's cannot,
+ * so the paywall rate per language had no denominator for exactly the visitors
+ * an advert buys.
+ *
+ * Read from `<html>` rather than from the provider because this is not a
+ * hook and half its callers are not components. The document has had the
+ * answer since before first paint — lib/i18n/pre-hydration.ts writes both
+ * attributes in the head — and app/language-provider.tsx rewrites them
+ * whenever the language is switched in the client or a navigation lands
+ * (tests/funnel-locale-default.test.ts holds that).
+ *
+ * `data-lang` first, then `lang`, because they are two different facts:
+ * `data-lang` is the reader's language and `lang` is the language of the words
+ * on this page, and on the fixed-language routes they differ — `/privacy` is
+ * `lang="en"` for a Korean reader, `/es` is `lang="es"` for everyone. The
+ * column is the reader's: that is what every call site passing `locale` hands
+ * over, and what `profiles.language` holds. `lang` is the fallback for a
+ * document whose `data-lang` is missing or says nothing we ship.
+ *
+ * Only one of LOCALES is ever returned. Anything else — an empty attribute, a
+ * browser extension's `en-US`, a document with no root element — is no answer,
+ * and the column stays null rather than holding a value no query groups by.
+ */
+export function pageLocale(): Locale | undefined {
+  if (typeof document === "undefined") return undefined;
+  try {
+    const root = document.documentElement;
+    const reader = root.getAttribute("data-lang");
+    if (isLocale(reader)) return reader;
+    const words = root.getAttribute("lang");
+    return isLocale(words) ? words : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

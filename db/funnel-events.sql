@@ -106,6 +106,27 @@ create table if not exists funnel_events (
   -- invite_live, invite_dead (expired, or never resolved) or invite_unreached
   -- (the load failed on our side).
   --
+  -- On page_view rows whose label starts ev_: A DIFFERENT EVENT, kept under
+  -- this name because the table refused its own. A table that already exists
+  -- keeps the event list it was created with until the alter block below is
+  -- re-run, and production's predates demo_sample, signup_submitted,
+  -- share_created, share_saved, first_study, return_visit and checkout_intent.
+  -- app/api/events/route.ts answers that one refusal (23514 naming
+  -- funnel_events_event_check) by inserting the same row as a page_view
+  -- labelled ev_<name>, or ev_<name>:<label> when the event carried a label of
+  -- its own, e.g. ev_checkout_intent:pricing_page. event_id, anon_id, user_id,
+  -- path, locale, the utm columns and webview are the event's own. Until the
+  -- alter block has been run against the live table:
+  --
+  --   a page-view count needs
+  --     and (refusal_code is null or refusal_code not like 'ev\_%')
+  --   and each of the seven is
+  --     event = '<name>' or refusal_code like 'ev\_<name>%'
+  --
+  -- The second form keeps working afterwards and reads the rows from before
+  -- and after the widening as one series. Nothing is backfilled by re-running
+  -- this file; the ev_ rows stay page_view rows.
+  --
   -- So: this column is no longer a synonym for "this row is a refusal".
   -- Group by `event` as well, or a demo cap count silently picks up every
   -- price impression in the app.

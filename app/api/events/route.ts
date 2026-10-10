@@ -420,11 +420,18 @@ export async function POST(request: Request) {
 
   const db = adminClient("events");
   if (db) {
-    const { error } = await db.from("funnel_events").insert(row);
+    let { error } = await db.from("funnel_events").insert(row);
+    // The one failure this route answers rather than reports: a name the
+    // table's event check was created before. Asked once more, under a name it
+    // does take. See `underAnAdmittedName`.
+    const renamed = error ? underAnAdmittedName(row, error) : null;
+    if (renamed) ({ error } = await db.from("funnel_events").insert(renamed));
     // Named rather than swallowed: the two failures that matter are the table
     // not existing (db/funnel-events.sql never run — 42P01) and a value the
-    // check constraint refuses, and both are silent forever otherwise.
-    if (error) console.error("[events] row dropped:", error.code, error.message);
+    // check constraint refuses, and both are silent forever otherwise. The
+    // event's own name is on the line because after a rename the row no longer
+    // says it.
+    if (error) console.error("[events] row dropped:", error.code, error.message, `(${String(row.event)})`);
   }
 
   await relay;
@@ -432,6 +439,67 @@ export async function POST(request: Request) {
   // refuse to store it and the pixel's own copy would be the only one.
   const secure = new URL(request.url).protocol === "https:";
   return NOTED(cookies, secure);
+}
+
+/** The name every version of the table's event check has admitted. */
+const ADMITTED_EVERYWHERE: FunnelEvent = "page_view";
+
+/** What marks a `page_view` row as another event kept under that name. */
+const KEPT_EVENT_PREFIX = "ev_";
+
+/**
+ * The same row under a name the table takes, when the table refused it for its
+ * name and for nothing else. Null for every other failure.
+ *
+ * `funnel_events.event` is a closed list in a check constraint, and a table
+ * that already exists keeps the list it was created with until somebody
+ * re-runs db/funnel-events.sql against it. Production's was made before seven
+ * of today's names — demo_sample, signup_submitted, share_created,
+ * share_saved, first_study, return_visit, checkout_intent — so each of those
+ * was refused with 23514, answered 204, and left one line in a log that is
+ * kept for about an hour. Two of them cannot be sent again afterwards:
+ * `first_study` fires once per account, ever, and `return_visit` is the only
+ * row that says a reminder brought somebody back.
+ *
+ * So the row is kept as a `page_view` whose `refusal_code` says what it really
+ * was: `ev_first_study`, or `ev_checkout_intent:pricing_page` where the event
+ * had a label of its own. Everything else on it is unchanged — the same
+ * `event_id`, browser, account, path, language, campaign — so it is the row
+ * the event would have been, findable with
+ * `event = '<name>' or refusal_code like 'ev\_<name>%'`. The price is paid by
+ * every page-view count, which now has to leave these out; lib/funnel.ts and
+ * db/funnel-events.sql both say so beside the column.
+ *
+ * It heals itself. This is only ever reached behind a refusal, so the day the
+ * list is widened the first insert succeeds and the rows land under their own
+ * names with no deploy.
+ *
+ * Deliberately narrow, because a second insert is a second round trip on the
+ * cheapest request this app serves:
+ *
+ *  - 23514 only. A missing table (42P01) refuses any name, and a database that
+ *    is down is not helped by being asked again.
+ *  - The event check only, by the name Postgres gives it. A check on another
+ *    column would refuse the renamed row for the same value.
+ *  - Never for a row that already is a `page_view`: there is no other name.
+ *
+ * Meta hears nothing different. The relay is keyed on the name the browser
+ * sent and none of the seven has a Conversions API name
+ * (tests/funnel-log.test.ts holds that).
+ */
+function underAnAdmittedName(
+  row: Record<string, unknown>,
+  error: { code?: string; message?: string },
+): Record<string, unknown> | null {
+  if (error.code !== "23514") return null;
+  if (!/\bfunnel_events_event_check\b/.test(error.message ?? "")) return null;
+  if (row.event === ADMITTED_EVERYWHERE) return null;
+  const own = typeof row.refusal_code === "string" && row.refusal_code ? `:${row.refusal_code}` : "";
+  return {
+    ...row,
+    event: ADMITTED_EVERYWHERE,
+    refusal_code: `${KEPT_EVENT_PREFIX}${String(row.event)}${own}`.slice(0, MAX_FIELD_CHARS),
+  };
 }
 
 /**

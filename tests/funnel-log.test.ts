@@ -402,8 +402,22 @@ test("the token never appears in a body, only in the query it authenticates", as
 
 /** Rows the stub PostgREST was asked to insert, newest last. */
 let inserted: Record<string, unknown>[] = [];
-/** What the stub does next: take the row, or behave like a missing table. */
-let dbMode: "ok" | "no-table" = "ok";
+/**
+ * What the stub does next: take the row, behave like a missing table, behave
+ * like production's table today ("live-check": the event check admits only the
+ * names in `admitted`), or refuse every row on a check that is not the event
+ * one ("other-check").
+ */
+let dbMode: "ok" | "no-table" | "live-check" | "other-check" = "ok";
+/** Every insert the stub was asked for, kept or refused. */
+let attempts = 0;
+/** The names production's `funnel_events_event_check` admits (SESSIONS.md). */
+const LIVE_NAMES: readonly string[] = [
+  "page_view", "view_content", "lead", "complete_registration", "initiate_checkout",
+  "purchase", "upgrade_shown", "demo_refused", "claim_lost", "first_pack",
+];
+/** What "live-check" admits right now. One test narrows it to nothing. */
+let admitted: readonly string[] = LIVE_NAMES;
 
 /** The one session token the stub GoTrue accepts, and whose account it is. */
 const GOOD_TOKEN = "good-session-token";
@@ -422,13 +436,32 @@ const server: Server = createServer((req, res) => {
         : { code: 401, error_code: "bad_jwt", msg: "invalid JWT" }));
       return;
     }
+    attempts += 1;
     if (dbMode === "no-table") {
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end('{"code":"42P01","message":"relation \\"funnel_events\\" does not exist"}');
       return;
     }
     const body = JSON.parse(raw || "[]");
-    for (const row of Array.isArray(body) ? body : [body]) inserted.push(row);
+    const rows: Record<string, unknown>[] = Array.isArray(body) ? body : [body];
+    const refusedBy =
+      dbMode === "other-check"
+        ? "funnel_events_path_check"
+        : dbMode === "live-check" && rows.some((row) => !admitted.includes(String(row.event)))
+          ? "funnel_events_event_check"
+          : null;
+    if (refusedBy) {
+      // PostgREST's own answer to a check violation, word for word.
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        code: "23514",
+        details: "Failing row contains (...).",
+        hint: null,
+        message: `new row for relation "funnel_events" violates check constraint "${refusedBy}"`,
+      }));
+      return;
+    }
+    for (const row of rows) inserted.push(row);
     res.writeHead(201, { "Content-Type": "application/json" });
     res.end("[]");
   });
@@ -455,6 +488,8 @@ after(() => server.close());
 
 beforeEach(() => {
   inserted = [];
+  attempts = 0;
+  admitted = LIVE_NAMES;
   dbMode = "ok";
   resetCaps();
 });
@@ -928,4 +963,150 @@ test("every event name the client can send is one the live table accepts", () =>
   const expected = [...FUNNEL_EVENTS].sort();
   assert.deepEqual(lists[0], expected, "the create-table constraint has drifted from FUNNEL_EVENTS");
   assert.deepEqual(lists[1], expected, "the alter-table constraint has drifted from FUNNEL_EVENTS");
+});
+
+// ── the live table's narrower list ─────────────────────────────────────────
+
+/** The seven names FUNNEL_EVENTS has and production's check does not. */
+const UNADMITTED = FUNNEL_EVENTS.filter((name) => !LIVE_NAMES.includes(name));
+
+test("an event the live check refuses is kept as a labelled page_view instead of lost", async () => {
+  // Production's `funnel_events_event_check` was created before seven of these
+  // names existed, and re-running db/funnel-events.sql is an owner action. Until
+  // it is done, each of the seven answered 204 and stored nothing — including
+  // first_study, which fires once per account ever and cannot be sent again.
+  const cookie = { cookie: `${CONSENT_COOKIE}=granted` };
+  const cases = [
+    { event: "first_study", extra: {}, label: "ev_first_study" },
+    { event: "return_visit", extra: { utm_source: "reminder", utm_medium: "email" }, label: "ev_return_visit" },
+    { event: "checkout_intent", extra: { refusal_code: "pricing_page" }, label: "ev_checkout_intent:pricing_page" },
+  ];
+  for (const { event, extra, label } of cases) {
+    dbMode = "live-check";
+    inserted = [];
+    attempts = 0;
+    const eventId = newEventId();
+    const res = await post(
+      { event, event_id: eventId, anon_id: "anon-7", user_id: SIGNED_IN, path: "/pack/abc123def456", locale: "ko", webview: false, ...extra },
+      cookie,
+    );
+    assert.equal(res.status, 204);
+    assert.equal(inserted.length, 1, `${event}: the row was lost at the live check`);
+    assert.equal(attempts, 2, `${event}: one refused insert and one kept, no more`);
+    const row = inserted[0];
+    assert.equal(row.event, "page_view", `${event}: kept under a name the live check still refuses`);
+    assert.equal(row.refusal_code, label);
+    assert.equal(row.event_id, eventId, `${event}: the kept row lost its id`);
+    assert.equal(row.user_id, SIGNED_IN, `${event}: the kept row lost its account`);
+    assert.equal(row.anon_id, "anon-7");
+    assert.equal(row.locale, "ko");
+    assert.equal(row.webview, false);
+    assert.equal(row.path, redactPath("/pack/abc123def456"));
+    if (event === "return_visit") {
+      assert.equal(row.utm_source, "reminder", "the return's own source did not survive the second insert");
+      assert.equal(row.utm_medium, "email");
+    }
+  }
+});
+
+test("every name the live check refuses lands once, and every name it admits lands as itself", async () => {
+  assert.equal(UNADMITTED.length, 7, "the list of names production refuses has changed; re-read SESSIONS.md");
+  for (const event of FUNNEL_EVENTS) {
+    if (SERVER_ONLY_EVENTS.includes(event)) continue;
+    resetCaps();
+    dbMode = "live-check";
+    inserted = [];
+    attempts = 0;
+    await post({ event, anon_id: "a" }, { Authorization: `Bearer ${GOOD_TOKEN}` });
+    assert.equal(inserted.length, 1, `${event}: not exactly one row`);
+    if (UNADMITTED.includes(event)) {
+      assert.deepEqual(
+        [inserted[0].event, inserted[0].refusal_code, attempts],
+        ["page_view", `ev_${event}`, 2],
+        event,
+      );
+    } else {
+      assert.equal(inserted[0].event, event, `${event}: an admitted name was renamed`);
+      assert.equal(inserted[0].refusal_code, undefined, `${event}: an admitted name was labelled`);
+      assert.equal(attempts, 1, `${event}: an admitted name was inserted more than once`);
+    }
+  }
+});
+
+test("once the table is widened the same events land under their own names", async () => {
+  // Self-healing: the second insert exists only behind the first one's refusal.
+  for (const event of UNADMITTED) {
+    resetCaps();
+    inserted = [];
+    attempts = 0;
+    await post({ event, anon_id: "a", refusal_code: "pricing_page" });
+    assert.deepEqual([inserted.length, attempts], [1, 1], event);
+    assert.equal(inserted[0].event, event);
+    assert.equal(inserted[0].refusal_code, "pricing_page", `${event}: a label that was the caller's own was rewritten`);
+  }
+});
+
+test("only the event check is answered with a second insert", async () => {
+  // A missing table refuses the second insert exactly as it refused the first,
+  // and a check on another column would refuse a page_view carrying the same
+  // values. Neither is a reason to ask twice.
+  dbMode = "no-table";
+  await post({ event: "first_study", anon_id: "a" });
+  assert.deepEqual([inserted.length, attempts], [0, 1], "a missing table was asked twice");
+
+  attempts = 0;
+  dbMode = "other-check";
+  await post({ event: "first_study", anon_id: "a" });
+  assert.deepEqual([inserted.length, attempts], [0, 1], "a check on another column was answered with a rename");
+
+  // A page_view the event check itself refuses has no other name to go under.
+  attempts = 0;
+  dbMode = "live-check";
+  admitted = [];
+  await post({ event: "page_view", anon_id: "a" });
+  assert.deepEqual([inserted.length, attempts], [0, 1], "a refused page_view was sent again as itself");
+});
+
+test("a second refusal is logged once and is still a 204", async () => {
+  // Nothing admitted at all: the fallback is refused too, and that is the one
+  // case left that has to be visible in the log.
+  dbMode = "live-check";
+  admitted = [];
+  const lines: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void lines.push(args.join(" "));
+  let status = 0;
+  try {
+    status = (await post({ event: "first_study", anon_id: "a" })).status;
+    dbMode = "live-check";
+    admitted = LIVE_NAMES;
+    await post({ event: "return_visit", anon_id: "a" });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(status, 204);
+  assert.equal(attempts, 4);
+  assert.equal(inserted.length, 1);
+  assert.equal(lines.length, 1, `a kept row was logged as dropped, or a lost one was not: ${lines.join(" | ")}`);
+  assert.match(lines[0], /\[events\] row dropped: 23514/);
+  assert.match(lines[0], /first_study/, "the log line does not say which event was lost");
+});
+
+test("a long label on a refused event is still a row", async () => {
+  // refusal_code is cut at the same 500 characters as every other field; the
+  // prefix must not carry a label the route had already cut past that.
+  dbMode = "live-check";
+  await post({ event: "checkout_intent", anon_id: "a", refusal_code: "x".repeat(900) });
+  assert.equal(inserted.length, 1);
+  const label = String(inserted[0].refusal_code);
+  assert.ok(label.startsWith("ev_checkout_intent:xxx"), label.slice(0, 40));
+  assert.equal(label.length, 500);
+});
+
+test("none of the seven has a Meta name, so the fallback cannot change what Meta hears", () => {
+  // The relay is keyed on the name the browser sent and is started before the
+  // insert. This is what makes "kept as a page_view" a statement about our own
+  // table and nothing else.
+  for (const event of UNADMITTED) assert.equal(metaEventName(event), null, event);
+  assert.equal(metaEventName("page_view"), null);
 });
