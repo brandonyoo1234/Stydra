@@ -166,7 +166,7 @@ test("the stopped stream says what stopped, and only when part of a pack is on s
   );
   assert.match(
     handler,
-    /setError\(userMessage\(err, partway \? t\("upload\.genStoppedBody"\) : t\("common\.error"\)\)\);/,
+    /setError\(userMessage\(err, partway \? t\("upload\.genStoppedBody"\) : t\(nothingArrivedKey\(err\)\)\)\);/,
     "a stream that stopped partway is back to 'Something went wrong'"
   );
   // The panel reads `error` for its body, so this is the sentence under the

@@ -116,7 +116,7 @@ test("below sm is Tailwind's sm, which this stylesheet does not move", () => {
 
 test("on a phone the offer comes after the notes box and its Generate row", () => {
   const box = UPLOAD.indexOf('id="upload-notes"');
-  const generate = UPLOAD.indexOf("onClick={handleGenerate} disabled={streaming || !canGenerate(notes)}");
+  const generate = UPLOAD.indexOf("onClick={handleGenerate} disabled={starting || streaming || !canGenerate(notes)}");
   const textBlock = UPLOAD.indexOf("{mode === \"text\" && !topicOpen && (\n");
   const youtube = UPLOAD.indexOf('{mode === "youtube" && (');
   const below = UPLOAD.indexOf("{offerAfterBox && noNotesOffer}");

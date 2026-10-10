@@ -197,7 +197,7 @@ test("the upload page says it while they type, not after they press", () => {
   assert.match(page, /t\("upload\.minChars", \{ min: NOTES_MIN_CHARS \}\)/);
   // The button and the sentence read the same rule, so they cannot disagree
   // the way "minimum 200" over a button that opened at 50 did.
-  assert.match(page, /disabled=\{streaming \|\| !canGenerate\(notes\)\}/);
+  assert.match(page, /disabled=\{starting \|\| streaming \|\| !canGenerate\(notes\)\}/);
 });
 
 test("a screen reader standing in the box hears the rule too", () => {

@@ -69,6 +69,7 @@ import {
 } from "@/lib/fetch-deadline";
 import { useLeaveSignal } from "@/lib/leave-signal";
 import { UserFacingError, userMessage } from "@/lib/user-error";
+import { nothingArrivedKey, pressedOffline } from "@/lib/upload-press";
 import { useSingleFlight } from "@/lib/single-flight";
 import { track } from "@/lib/pixel-boot";
 import { trackFirstPack } from "@/lib/first-pack";
@@ -596,6 +597,13 @@ function UploadForm() {
     carryScreen.current = { mode, topicOpen, topic, notes, files: docFiles.length, youtube: youtubeUrl };
   }, [mode, topicOpen, topic, notes, docFiles, youtubeUrl]);
   const [streaming, setStreaming] = useState(false);
+  // A press on Generate that has been taken and has not reached the stream
+  // yet. The run reads the session and this month's count first, and on a slow
+  // phone connection those take seconds: without this the form sat untouched
+  // with an idle button, the tap looked missed and the second tap was dropped
+  // in silence. True from the press to `setStreaming(true)` or to whichever
+  // refusal ends the run before it.
+  const [starting, setStarting] = useState(false);
   const [extracting, setExtracting] = useState(false);
   /**
    * How many photos are being redrawn right now, and zero the rest of the time.
@@ -1762,71 +1770,88 @@ function UploadForm() {
         return;
       }
     } else if (!notes.trim()) { setError(t("upload.errNoContent")); return; }
+    // Said at the press when the browser already knows there is no network.
+    // The reads below would each wait out their own failure first, and the
+    // sentence at the end of that named nothing. Before anything is cleared,
+    // so the notes and whatever else is on the form stay as they are.
+    if (pressedOffline()) { setError(t("errors.offline")); return; }
     setError(null);
     setNowPaid(null);
     setWallAtTop(false);
 
-    // Resolve the user from the session (reads local storage — the same
-    // reliable source the API calls use). getUser() makes a network round-trip
-    // that can transiently return null and silently skip the save.
-    const { data: { session } } = await supabase.auth.getSession();
-    const uid = session?.user?.id ?? userId ?? null;
-    // Remembered here rather than after a successful save, which is where it
-    // used to happen. The quota branch below returns before any save, so the
-    // upgrade buttons it renders had no buyer to attach — the one click in the
-    // app most likely to be a purchase was the one least able to be credited.
-    if (uid && uid !== userId) setUserId(uid);
-    if (session?.user?.email) setUserEmail(session.user.email);
-    // The sample notes already have their pack. Opened from lib/demo-packs, or
-    // the copy this account holds, instead of a full generation of paragraphs
-    // we wrote — and ahead of the meter, because it spends nothing
-    // (lib/sample-match.ts, lib/open-demo-pack.ts).
-    const pastedSample = !fromTopic && mode === "text" && uid ? sampleNotesLocale(notes) : null;
-    if (uid && pastedSample !== null) {
-      const sampleId = await openSamplePack(supabase, uid, samplePackLocale(pastedSample, locale));
-      if (sampleId === null) setError(t("onboarding.demoFailed"));
-      else router.push(samplePackHref(sampleId));
-      return;
-    }
-    if (uid) {
-      // Read again rather than trusting the meter drawn on mount: a pack
-      // generated in another tab, or half an hour of pasting, and the number
-      // on screen is last's. Counted from api_usage (generations), not from
-      // current packs, so the quota can't be reset by deleting packs — and
-      // over the server's own UTC month, see lib/usage-month.ts.
-      const { allowance, plan: userPlan, error: usageError } =
-        await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
-      // Replace the number on every answer, including no answer. Keeping the
-      // mount-time count after this refresh failed would leave a stale meter
-      // beside any quota refusal the server returns below.
-      setUsage(allowance);
-      setPlan(userPlan);
-      // A count that failed is not a month with nothing used. This branch is a
-      // courtesy that saves a round trip; when it can't be answered the request
-      // goes to the server, which has the service role and the last word.
-      if (usageError) {
-        console.error("[upload] couldn't count this month's packs:", usageError);
-      } else if (allowance) {
-        // Only the free plan has a visible pack cap now — Pro and Max are
-        // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
-        //
-        // `=== "free"` and not `!== "pro" && !== "max"`, because readPlan
-        // answers null when the read failed — which arrives here as a null
-        // allowance and no refusal. enforcePlanQuota in lib/rate-limit.ts is
-        // what actually refuses, with the service role and no client to lie to
-        // it. So an unknown plan goes to the server and the server decides —
-        // guessing "free" here would tell a subscriber they had run out of free
-        // packs they don't have, and hand them an upgrade button for their own
-        // plan. And the plan rather than the ceiling being finite, because the
-        // sentence below says "free packs" and sells the free plan's upgrade.
-        if (userPlan === "free" && allowance.used >= allowance.quota) {
-          // The same number the sentence quotes, from the same place the server
-          // counts against — a literal here would be a third copy, and the one
-          // nothing checks.
-          setError(t("upload.errQuotaFree", { quota: allowance.quota }), "free");
-          return;
+    // The press is answered here, ahead of the first await: both Generate
+    // buttons go quiet and the stream's first line is on screen while the
+    // reads are out. Cleared in the `finally`, which every way out of the
+    // reads passes through, the sample's hand-off, the quota wall and a throw
+    // included. When the run goes on, `setStreaming(true)` below lands in the
+    // same render, so the button is never enabled in between.
+    setStarting(true);
+    let uid: string | null;
+    try {
+      // Resolve the user from the session (reads local storage — the same
+      // reliable source the API calls use). getUser() makes a network round-trip
+      // that can transiently return null and silently skip the save.
+      const { data: { session } } = await supabase.auth.getSession();
+      uid = session?.user?.id ?? userId ?? null;
+      // Remembered here rather than after a successful save, which is where it
+      // used to happen. The quota branch below returns before any save, so the
+      // upgrade buttons it renders had no buyer to attach — the one click in the
+      // app most likely to be a purchase was the one least able to be credited.
+      if (uid && uid !== userId) setUserId(uid);
+      if (session?.user?.email) setUserEmail(session.user.email);
+      // The sample notes already have their pack. Opened from lib/demo-packs, or
+      // the copy this account holds, instead of a full generation of paragraphs
+      // we wrote — and ahead of the meter, because it spends nothing
+      // (lib/sample-match.ts, lib/open-demo-pack.ts).
+      const pastedSample = !fromTopic && mode === "text" && uid ? sampleNotesLocale(notes) : null;
+      if (uid && pastedSample !== null) {
+        const sampleId = await openSamplePack(supabase, uid, samplePackLocale(pastedSample, locale));
+        if (sampleId === null) setError(t("onboarding.demoFailed"));
+        else router.push(samplePackHref(sampleId));
+        return;
+      }
+      if (uid) {
+        // Read again rather than trusting the meter drawn on mount: a pack
+        // generated in another tab, or half an hour of pasting, and the number
+        // on screen is last's. Counted from api_usage (generations), not from
+        // current packs, so the quota can't be reset by deleting packs — and
+        // over the server's own UTC month, see lib/usage-month.ts.
+        const { allowance, plan: userPlan, error: usageError } =
+          await readAllowance(supabase, uid, "generate", PLAN_PACK_QUOTA);
+        // Replace the number on every answer, including no answer. Keeping the
+        // mount-time count after this refresh failed would leave a stale meter
+        // beside any quota refusal the server returns below.
+        setUsage(allowance);
+        setPlan(userPlan);
+        // A count that failed is not a month with nothing used. This branch is a
+        // courtesy that saves a round trip; when it can't be answered the request
+        // goes to the server, which has the service role and the last word.
+        if (usageError) {
+          console.error("[upload] couldn't count this month's packs:", usageError);
+        } else if (allowance) {
+          // Only the free plan has a visible pack cap now — Pro and Max are
+          // unlimited, guarded server-side by the fair-use caps in lib/rate-limit.
+          //
+          // `=== "free"` and not `!== "pro" && !== "max"`, because readPlan
+          // answers null when the read failed — which arrives here as a null
+          // allowance and no refusal. enforcePlanQuota in lib/rate-limit.ts is
+          // what actually refuses, with the service role and no client to lie to
+          // it. So an unknown plan goes to the server and the server decides —
+          // guessing "free" here would tell a subscriber they had run out of free
+          // packs they don't have, and hand them an upgrade button for their own
+          // plan. And the plan rather than the ceiling being finite, because the
+          // sentence below says "free packs" and sells the free plan's upgrade.
+          if (userPlan === "free" && allowance.used >= allowance.quota) {
+            // The same number the sentence quotes, from the same place the server
+            // counts against — a literal here would be a third copy, and the one
+            // nothing checks.
+            setError(t("upload.errQuotaFree", { quota: allowance.quota }), "free");
+            return;
+          }
         }
       }
+    } finally {
+      setStarting(false);
     }
 
     // Reset and switch to the live streaming view — cards appear as the model writes them.
@@ -2116,7 +2141,8 @@ function UploadForm() {
         unsaved.current = { uid, pack: holding(false) };
         keepHeld(unsaved);
       }
-      setError(userMessage(err, partway ? t("upload.genStoppedBody") : t("common.error")));
+      // A request that never reached the server is the connection, and says so.
+      setError(userMessage(err, partway ? t("upload.genStoppedBody") : t(nothingArrivedKey(err))));
       // Set even when nothing arrived. With no cards the panel this drives is
       // not rendered at all — the input view comes back on its own and
       // Generate is right there — so this only ever shows itself on the case
@@ -2444,6 +2470,18 @@ function UploadForm() {
    * event counts how often the wall is reached, so moving the box must not
    * move it.
    */
+  // The press answered, in words, while the run's reads are out: the line the
+  // stream opens with, so the sentence does not change when it takes over.
+  const startingLine = starting ? (
+    <div className="mt-4 flex items-center gap-3">
+      <div className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-t-transparent"
+        style={{ borderColor: S.primary, borderTopColor: "transparent" }} />
+      <p role="status" className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]" style={{ color: S.text }}>
+        {t(topicOpen ? "growth.try.stepTopic" : "upload.streamReading")}
+      </p>
+    </div>
+  ) : null;
+
   const freeWall = error && quota ? (
     <div className="mt-4 rounded-xl px-4 py-3"
       style={{ background: "color-mix(in srgb, #F59E0B 12%, var(--bg))", border: "1px solid #F59E0B" }}>
@@ -2736,7 +2774,7 @@ function UploadForm() {
                     style={{ color: S.primary }}>
                     {t("uploads.topicBack")}
                   </button>
-                  <button ref={topicGenerateButton} onClick={handleGenerate} disabled={streaming || !topicFits(topic)}
+                  <button ref={topicGenerateButton} onClick={handleGenerate} disabled={starting || streaming || !topicFits(topic)}
                     className="btn-glow min-h-11 px-5 py-2.5 w-full sm:w-auto text-sm disabled:opacity-60">
                     {t("upload.generateBtn")}
                   </button>
@@ -2790,7 +2828,7 @@ function UploadForm() {
                           ? t("upload.charCount", { count: notes.length })
                           : t("upload.minChars", { min: NOTES_MIN_CHARS })}
                   </p>
-                  <button onClick={handleGenerate} disabled={streaming || !canGenerate(notes)}
+                  <button onClick={handleGenerate} disabled={starting || streaming || !canGenerate(notes)}
                     className="btn-glow px-5 py-2.5 w-full sm:w-auto text-sm disabled:opacity-60">
                     {t("upload.generateBtn")}
                   </button>
@@ -2807,7 +2845,7 @@ function UploadForm() {
                     body's `break-word` does not shorten that, so one long
                     compound or code took the page 543px wide at 320. */}
                 {hint?.kind === "short" && looksLikeTopic(notes) && (
-                  <button type="button" disabled={streaming}
+                  <button type="button" disabled={starting || streaming}
                     onClick={() => {
                       topicOfferStart.current = true;
                       setTopic(notes.trim());
@@ -3037,6 +3075,7 @@ function UploadForm() {
                 *while* the zone above said "Reading your photos" — two
                 sentences about one upload, disagreeing. See
                 lib/upload-file-kind.ts. */}
+            {startingLine}
             {extracting && (
               <div className="mt-6 flex items-center gap-3">
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
@@ -3330,12 +3369,13 @@ function UploadForm() {
                             if (!confirmRegen) { setConfirmRegen(true); return; }
                             void handleGenerate();
                           }}
-                          disabled={retrying || !(topicOpen ? topicFits(topic) : canGenerate(notes))}
+                          disabled={starting || retrying || !(topicOpen ? topicFits(topic) : canGenerate(notes))}
                           className="btn-ghost relative tap tap-tall-under px-3 py-1.5 text-xs disabled:opacity-60">
                           {confirmRegen ? t("upload.newPackConfirm") : t("common.retry")}
                         </button>
                       )}
                     </div>
+                    {startingLine}
                   </div>
                 </div>
               </div>
