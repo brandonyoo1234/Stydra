@@ -12,7 +12,7 @@
  * field has focus: Save is the one press an editor cannot be without. The
  * page moves instead, so the field being typed in is above the bar.
  */
-import { navCovers } from "@/lib/study-bar";
+import { isTyping, navCovers } from "@/lib/study-bar";
 
 /** Clear air between the field being typed in and the top of the bar. */
 export const FIELD_GAP = 12;
@@ -41,4 +41,86 @@ export function coveredBy(field: Span, bar: Span, gap: number = FIELD_GAP): numb
   const over = field.bottom + gap - bar.top;
   if (over <= 0) return 0;
   return Math.max(0, Math.round(Math.min(over, field.top)));
+}
+
+type Listens = {
+  addEventListener(type: string, fn: () => void): void;
+  removeEventListener(type: string, fn: () => void): void;
+};
+type Boxed = { getBoundingClientRect(): Span };
+type Field = Boxed & { tagName: string; isContentEditable?: boolean; type?: string };
+
+/** What the bar reads and listens to: the browser's, or a test's stand-ins. */
+export type EditBarEnv = {
+  win: Listens & {
+    innerHeight: number;
+    visualViewport?: Listens | null;
+    getComputedStyle(el: Boxed): { display: string };
+    scrollBy(x: number, y: number): void;
+  };
+  doc: Listens & {
+    querySelector(selector: string): Boxed | null;
+    activeElement: Field | null;
+    documentElement: { style: { scrollBehavior: string } };
+    body: object;
+  };
+  /** MutationObserver: the reserve at the page's foot is a style on the body. */
+  Observer: new (changed: () => void) => {
+    observe(target: object, options: { attributes: boolean; attributeFilter: string[] }): void;
+    disconnect(): void;
+  };
+  /** lib/bottom-reserve.ts's `bottomReserved`. */
+  reserved: () => number;
+  /** The bar's own element, once it is drawn. */
+  bar: () => (Boxed & { contains(other: object | null): boolean }) | null;
+  /** Takes the pixels the bar rides above the screen's foot. */
+  setBelow: (px: number) => void;
+};
+
+/**
+ * Places the bar and keeps it placed; returns what undoes the listening.
+ *
+ * The bar is placed once here, before anything fires. A phone that opens the
+ * editor and never turns or resizes sends none of these events, and a bar left
+ * at 0 sits behind the tab bar: Save and Cancel drawn where no thumb reaches
+ * them. tests/pack-edit-phone.test.ts runs this against stand-ins, which is
+ * why it is here and not inside the component's effect.
+ */
+export function watchEditBar(env: EditBarEnv): () => void {
+  const { win, doc } = env;
+  const place = () => {
+    const nav = doc.querySelector("nav.bottom-nav");
+    const shown = nav && win.getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null;
+    env.setBelow(editBarBelow(shown ? shown.top : null, win.innerHeight, env.reserved()));
+  };
+  // The field a student just put the cursor in, moved out from under the
+  // bar. A tap scrolls nothing by itself when any of the field is showing.
+  const uncover = () => {
+    const el = env.bar();
+    const field = doc.activeElement;
+    if (!el || !field || el.contains(field) || !isTyping(field)) return;
+    const by = coveredBy(field.getBoundingClientRect(), el.getBoundingClientRect());
+    if (by <= 0) return;
+    // No `behavior` in the call: tests/motion-safe-scroll.test.ts keeps every
+    // scroll's manner in one place. The page scrolls smoothly by its
+    // stylesheet, and a field sliding out while the keyboard opens is a
+    // moving target, so the root is held at "auto" for this one jump.
+    const root = doc.documentElement;
+    const was = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    win.scrollBy(0, by);
+    root.style.scrollBehavior = was;
+  };
+  place();
+  win.addEventListener("resize", place);
+  win.visualViewport?.addEventListener("resize", place);
+  doc.addEventListener("focusin", uncover);
+  const reserve = new env.Observer(place);
+  reserve.observe(doc.body, { attributes: true, attributeFilter: ["style"] });
+  return () => {
+    win.removeEventListener("resize", place);
+    win.visualViewport?.removeEventListener("resize", place);
+    doc.removeEventListener("focusin", uncover);
+    reserve.disconnect();
+  };
 }

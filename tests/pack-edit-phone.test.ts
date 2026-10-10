@@ -16,12 +16,19 @@
  * screen in components/PackEditBar.tsx: sticky, after the last card, over the
  * phone tab bar, with the failed-save line beside them. The page is scanned
  * with its comments off, since several of them quote the markup this replaced.
+ *
+ * What places the bar is `watchEditBar` in lib/edit-bar.ts, run here against
+ * stand-ins for the window and the document. It was the body of the
+ * component's effect, pinned by the text of its lines, and the one line no pin
+ * read was the first `place()`: without it both this file and
+ * tests/motion-safe-scroll.test.ts passed, 16 of 16, while Save and Cancel sat
+ * behind the tab bar on every phone until something resized.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { src, tagEnd } from "./source-scan";
 import { withoutComments } from "./strip-comments";
-import { coveredBy, editBarBelow, FIELD_GAP } from "../lib/edit-bar";
+import { coveredBy, editBarBelow, FIELD_GAP, watchEditBar, type EditBarEnv } from "../lib/edit-bar";
 
 const PAGE = withoutComments(src("app/pack/[id]/page.tsx"));
 const BAR = withoutComments(src("components/PackEditBar.tsx"));
@@ -124,22 +131,266 @@ test("the bar rides the foot of the screen, above the tab bar, and is not fixed"
   assert.ok(!classes.includes("fixed"), "fixed, the bar sits over the last card for good");
   assert.ok(!classes.some((c) => /(^|:)hidden$/.test(c)), "the bar is hidden at some width");
   assert.match(root, /bottom: `\$\{below\}px`/);
-  // Measured, not assumed: the tab bar and whatever the fixed strips hold.
-  assert.match(BAR, /querySelector<HTMLElement>\("nav\.bottom-nav"\)/);
-  assert.match(BAR, /editBarBelow\(shown \? shown\.top : null, window\.innerHeight, bottomReserved\(\)\)/);
+  // Measured, not assumed, and before the first paint: the real window, the
+  // real document and the real reserve, handed to the function tested below.
+  const effect = /useLayoutEffect\(\(\) => \{\s*return watchEditBar\(\{([^}]*)\}\);\s*\}, \[\]\);/.exec(BAR);
+  assert.ok(effect, "the bar no longer hands its placing to watchEditBar from a layout effect, and returns its cleanup");
+  for (const given of [
+    "win: window,", "doc: document,", "Observer: MutationObserver,", "reserved: bottomReserved,", "bar: () => bar.current,",
+    "setBelow: (px) => setBelow((was) => (was === px ? was : px)),",
+  ]) {
+    assert.ok(effect[1].includes(given), `watchEditBar is not given \`${given}\``);
+  }
+  assert.match(BAR, /const \[below, setBelow\] = useState\(0\);/);
   // With nothing under it the bar pays for the home indicator itself.
   assert.match(root, /paddingBottom: below \? "0\.75rem" : "calc\(0\.75rem \+ var\(--safe-bottom\)\)"/);
   assert.match(BAR, /\{children\}/);
 });
 
+/** Who is listening for what, on one stand-in target. */
+class Ears {
+  heard = new Map<string, Set<() => void>>();
+  addEventListener(type: string, fn: () => void): void {
+    if (!this.heard.has(type)) this.heard.set(type, new Set());
+    this.heard.get(type)!.add(fn);
+  }
+  removeEventListener(type: string, fn: () => void): void {
+    this.heard.get(type)?.delete(fn);
+  }
+  fire(type: string): void {
+    for (const fn of [...(this.heard.get(type) ?? [])]) fn();
+  }
+  count(): number {
+    return [...this.heard.values()].reduce((n, set) => n + set.size, 0);
+  }
+}
+
+type Box = { top: number; bottom: number };
+type Typed = { tagName: string; type?: string; getBoundingClientRect(): Box };
+
+/**
+ * A phone with the editor open: an 844px screen, the tab bar from 779, the
+ * editor's bar riding from 710 to 779. Every part can be moved by the test.
+ */
+function phone(opts: { viewport?: boolean } = {}) {
+  const win = new Ears();
+  const viewport = new Ears();
+  const doc = new Ears();
+  const body = { is: "body" };
+  const root = { style: { scrollBehavior: "smooth" } };
+  const state = {
+    innerHeight: 844,
+    /** The tab bar: null when the page has none. */
+    nav: { top: 779, bottom: 844, display: "flex" } as (Box & { display: string }) | null,
+    reserve: 0,
+    barBox: { top: 710, bottom: 779 } as Box | null,
+    /** What has the cursor, and whether it is one of the bar's own. */
+    active: null as Typed | null,
+    activeInBar: false,
+  };
+  const seen = {
+    below: [] as number[],
+    asked: [] as string[],
+    scrolls: [] as { args: unknown[]; rootDuring: string }[],
+    observers: [] as { changed: () => void; target: unknown; options: unknown; live: boolean }[],
+  };
+  class Observer {
+    private me: (typeof seen.observers)[number];
+    constructor(changed: () => void) {
+      this.me = { changed, target: null, options: null, live: false };
+      seen.observers.push(this.me);
+    }
+    observe(target: object, options: object): void {
+      this.me.target = target;
+      this.me.options = options;
+      this.me.live = true;
+    }
+    disconnect(): void {
+      this.me.live = false;
+    }
+  }
+  const navEl = { getBoundingClientRect: (): Box => ({ top: state.nav!.top, bottom: state.nav!.bottom }) };
+  const barEl = {
+    getBoundingClientRect: (): Box => state.barBox!,
+    contains: (other: object | null) => other !== null && other === state.active && state.activeInBar,
+  };
+  const env: EditBarEnv = {
+    win: {
+      addEventListener: (type, fn) => win.addEventListener(type, fn),
+      removeEventListener: (type, fn) => win.removeEventListener(type, fn),
+      get innerHeight() { return state.innerHeight; },
+      ...(opts.viewport === false ? {} : { visualViewport: viewport }),
+      getComputedStyle: (el) => {
+        assert.equal(el, navEl, "a style read of something other than the tab bar");
+        return { display: state.nav!.display };
+      },
+      scrollBy: (...args: unknown[]) => { seen.scrolls.push({ args, rootDuring: root.style.scrollBehavior }); },
+    },
+    doc: {
+      addEventListener: (type, fn) => doc.addEventListener(type, fn),
+      removeEventListener: (type, fn) => doc.removeEventListener(type, fn),
+      querySelector: (selector) => { seen.asked.push(selector); return state.nav ? navEl : null; },
+      get activeElement() { return state.active; },
+      documentElement: root,
+      body,
+    },
+    Observer,
+    reserved: () => state.reserve,
+    bar: () => (state.barBox ? barEl : null),
+    setBelow: (px) => { seen.below.push(px); },
+  };
+  /** The body's style changed while the observer was connected. */
+  const bodyStyleChanged = () => { for (const o of seen.observers) if (o.live) o.changed(); };
+  return { env, win, viewport, doc, body, root, state, seen, bodyStyleChanged };
+}
+
+const textarea = (box: Box): Typed => ({ tagName: "TEXTAREA", getBoundingClientRect: () => box });
+
+test("the bar is placed above the tab bar before anything fires", () => {
+  const p = phone();
+  watchEditBar(p.env);
+  // No resize, no focus, no style change: a phone that opens the editor and
+  // holds still. 844 - 779, the tab bar's own height.
+  assert.deepEqual(p.seen.below, [65], "the editor opened with Save and Cancel behind the tab bar");
+  assert.deepEqual(p.seen.asked, ["nav.bottom-nav"]);
+  assert.deepEqual(p.seen.scrolls, [], "placing the bar moved the page");
+});
+
+test("the first placing counts what is there: no tab bar, a hidden one, a strip holding room", () => {
+  const desktop = phone();
+  desktop.state.nav = null;
+  desktop.state.innerHeight = 720;
+  watchEditBar(desktop.env);
+  assert.deepEqual(desktop.seen.below, [0]);
+
+  // Drawn in the page and switched off by the stylesheet at this width: its
+  // box is still measurable, and it covers nothing.
+  const wide = phone();
+  wide.state.nav!.display = "none";
+  watchEditBar(wide.env);
+  assert.deepEqual(wide.seen.below, [0], "a tab bar that is display:none lifted the bar");
+
+  const consent = phone();
+  consent.state.reserve = 58;
+  watchEditBar(consent.env);
+  assert.deepEqual(consent.seen.below, [123], "the consent strip's reserve is not under the bar");
+});
+
+test("a resize places the bar again, the window's or the visual viewport's", () => {
+  const p = phone();
+  watchEditBar(p.env);
+  // Turned on its side: the tab bar keeps its height on a shorter screen.
+  p.state.innerHeight = 390;
+  p.state.nav = { top: 325, bottom: 390, display: "flex" };
+  p.state.reserve = 10;
+  p.win.fire("resize");
+  assert.deepEqual(p.seen.below, [65, 75], "a window resize did not place the bar again");
+  // Wide enough for the sidebar: the tab bar goes.
+  p.state.nav.display = "none";
+  p.state.reserve = 0;
+  p.viewport.fire("resize");
+  assert.deepEqual(p.seen.below, [65, 75, 0], "a visual viewport resize did not place the bar again");
+
+  // A browser with no visualViewport still gets a placed bar and a clean exit.
+  const old = phone({ viewport: false });
+  const stop = watchEditBar(old.env);
+  assert.deepEqual(old.seen.below, [65]);
+  old.win.fire("resize");
+  assert.deepEqual(old.seen.below, [65, 65]);
+  stop();
+  assert.equal(old.win.count(), 0);
+});
+
+test("a strip claiming room at the foot of the page places the bar again", () => {
+  const p = phone();
+  watchEditBar(p.env);
+  assert.equal(p.seen.observers.length, 1);
+  const [watching] = p.seen.observers;
+  // lib/bottom-reserve.ts writes the reserve as padding on the body's style.
+  assert.equal(watching.target, p.body, "the observer is not watching the body");
+  assert.deepEqual(watching.options, { attributes: true, attributeFilter: ["style"] });
+  assert.ok(watching.live);
+  p.state.reserve = 58;
+  p.bodyStyleChanged();
+  assert.deepEqual(p.seen.below, [65, 123], "the install offer appeared and the bar stayed under it");
+  p.state.reserve = 0;
+  p.bodyStyleChanged();
+  assert.deepEqual(p.seen.below, [65, 123, 65]);
+});
+
 test("the bar moves the page, not itself, when a field is focused under it", () => {
-  assert.match(BAR, /document\.addEventListener\("focusin", uncover\)/);
-  assert.match(BAR, /document\.removeEventListener\("focusin", uncover\)/);
-  assert.match(BAR, /coveredBy\(field\.getBoundingClientRect\(\), el\.getBoundingClientRect\(\)\)/);
-  assert.match(BAR, /if \(by <= 0\) return;/);
-  assert.match(BAR, /root\.style\.scrollBehavior = "auto";\s*window\.scrollBy\(0, by\);\s*root\.style\.scrollBehavior = was;/);
+  const p = phone();
+  watchEditBar(p.env);
+  // Measured: a card's answer with 14px showing over the bar.
+  p.state.active = textarea({ top: 696, bottom: 760 });
+  p.doc.fire("focusin");
+  assert.equal(p.seen.scrolls.length, 1, "the covered field was left under the bar");
+  // No `behavior` in the call (tests/motion-safe-scroll.test.ts): two numbers.
+  assert.deepEqual(p.seen.scrolls[0].args, [0, 760 + FIELD_GAP - 710]);
+  // The page scrolls smoothly by its stylesheet; this one jump does not.
+  assert.equal(p.seen.scrolls[0].rootDuring, "auto", "the jump glides while the keyboard is opening");
+  assert.equal(p.root.style.scrollBehavior, "smooth", "the page's own scroll-behavior was not put back");
+  // Focus moves no bar: the placing is the resize's and the observer's.
+  assert.deepEqual(p.seen.below, [65]);
+
+  // An inline value of nothing is put back as nothing.
+  p.root.style.scrollBehavior = "";
+  p.doc.fire("focusin");
+  assert.equal(p.seen.scrolls[1].rootDuring, "auto");
+  assert.equal(p.root.style.scrollBehavior, "");
   // Unlike /upload's Start studying bar, never out of sight while typing.
   assert.ok(!/visibility/.test(BAR), "the bar hides; Save is the one press an editor cannot be without");
+});
+
+test("the page stays where it is when nothing being typed in is under the bar", () => {
+  const p = phone();
+  watchEditBar(p.env);
+  const still = (why: string) => {
+    p.doc.fire("focusin");
+    assert.deepEqual(p.seen.scrolls, [], why);
+    assert.equal(p.root.style.scrollBehavior, "smooth", `${why}, and the root's scroll-behavior was touched`);
+  };
+  p.state.active = null;
+  still("nothing has the cursor");
+  p.state.active = textarea({ top: 600, bottom: 698 });
+  still("a field clear of the bar moved the page");
+  // Save itself, or a field someone puts on the bar: under nothing.
+  p.state.active = textarea({ top: 696, bottom: 760 });
+  p.state.activeInBar = true;
+  still("a control on the bar itself moved the page");
+  p.state.activeInBar = false;
+  // A card's delete button under the bar opens no keyboard.
+  p.state.active = { tagName: "BUTTON", getBoundingClientRect: () => ({ top: 696, bottom: 760 }) };
+  still("a button moved the page");
+  p.state.active = { tagName: "INPUT", type: "checkbox", getBoundingClientRect: () => ({ top: 696, bottom: 760 }) };
+  still("a checkbox moved the page");
+  // The bar not drawn yet.
+  p.state.active = textarea({ top: 696, bottom: 760 });
+  p.state.barBox = null;
+  still("a bar that is not there moved the page");
+});
+
+test("leaving the editor stops all of it", () => {
+  const p = phone();
+  const stop = watchEditBar(p.env);
+  assert.deepEqual([...p.win.heard.keys()], ["resize"]);
+  assert.deepEqual([...p.viewport.heard.keys()], ["resize"]);
+  assert.deepEqual([...p.doc.heard.keys()], ["focusin"]);
+  assert.equal(p.win.count() + p.viewport.count() + p.doc.count(), 3);
+  stop();
+  assert.equal(p.win.count(), 0, "still listening to the window's resize");
+  assert.equal(p.viewport.count(), 0, "still listening to the visual viewport's resize");
+  assert.equal(p.doc.count(), 0, "still listening for focus");
+  assert.equal(p.seen.observers[0].live, false, "the observer on the body was not disconnected");
+  // And nothing is left that could set state on a bar that is gone.
+  p.state.reserve = 58;
+  p.state.active = textarea({ top: 696, bottom: 760 });
+  p.win.fire("resize");
+  p.viewport.fire("resize");
+  p.doc.fire("focusin");
+  p.bodyStyleChanged();
+  assert.deepEqual(p.seen.below, [65]);
+  assert.deepEqual(p.seen.scrolls, []);
 });
 
 test("how far above the foot the bar rides", () => {

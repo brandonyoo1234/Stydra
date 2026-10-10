@@ -3,8 +3,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { bottomReserved } from "@/lib/bottom-reserve";
-import { isTyping } from "@/lib/study-bar";
-import { coveredBy, editBarBelow } from "@/lib/edit-bar";
+import { watchEditBar } from "@/lib/edit-bar";
 
 /**
  * Cancel and Save for the pack editor, on the screen from any card.
@@ -28,42 +27,16 @@ export function PackEditBar({ error, children }: { error: string | null; childre
   const [below, setBelow] = useState(0);
 
   useLayoutEffect(() => {
-    const place = () => {
-      const nav = document.querySelector<HTMLElement>("nav.bottom-nav");
-      const shown = nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect() : null;
-      const px = editBarBelow(shown ? shown.top : null, window.innerHeight, bottomReserved());
-      setBelow((was) => (was === px ? was : px));
-    };
-    // The field a student just put the cursor in, moved out from under the
-    // bar. A tap scrolls nothing by itself when any of the field is showing.
-    const uncover = () => {
-      const el = bar.current;
-      const field = document.activeElement as HTMLElement | null;
-      if (!el || !field || el.contains(field) || !isTyping(field)) return;
-      const by = coveredBy(field.getBoundingClientRect(), el.getBoundingClientRect());
-      if (by <= 0) return;
-      // No `behavior` in the call: tests/motion-safe-scroll.test.ts keeps every
-      // scroll's manner in one place. The page scrolls smoothly by its
-      // stylesheet, and a field sliding out while the keyboard opens is a
-      // moving target, so the root is held at "auto" for this one jump.
-      const root = document.documentElement;
-      const was = root.style.scrollBehavior;
-      root.style.scrollBehavior = "auto";
-      window.scrollBy(0, by);
-      root.style.scrollBehavior = was;
-    };
-    place();
-    window.addEventListener("resize", place);
-    window.visualViewport?.addEventListener("resize", place);
-    document.addEventListener("focusin", uncover);
-    const reserve = new MutationObserver(place);
-    reserve.observe(document.body, { attributes: true, attributeFilter: ["style"] });
-    return () => {
-      window.removeEventListener("resize", place);
-      window.visualViewport?.removeEventListener("resize", place);
-      document.removeEventListener("focusin", uncover);
-      reserve.disconnect();
-    };
+    // Placed before the first paint and kept placed. lib/edit-bar.ts has what
+    // it listens to, and why the first placing is no event's to do.
+    return watchEditBar({
+      win: window,
+      doc: document,
+      Observer: MutationObserver,
+      reserved: bottomReserved,
+      bar: () => bar.current,
+      setBelow: (px) => setBelow((was) => (was === px ? was : px)),
+    });
   }, []);
 
   return (
