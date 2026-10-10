@@ -87,17 +87,16 @@ test("the region stops short of whatever is drawn under the line", () => {
   // would pass it with the line's lower edge 8px from the end of the region.
   assert.ok(down >= (MIN - TEXT_SM_LINE) / 2, `the region reaches ${down}px under the line, and a thumb a little low misses it`);
 
-  // What can stand under the paragraph: the error, the message, and the
-  // browser line. Each starts a top margin below it, and the region has to
-  // end inside that margin: the browser line has a button of its own.
+  // What can stand under the paragraph: the browser line, and nothing else.
+  // It starts a top margin below, and the region has to end inside that
+  // margin: the browser line has a button of its own. The error and the
+  // message stood here once; they are in the form now, above its button
+  // (tests/auth-message-in-view.test.ts), and one coming back would be a
+  // paragraph this test has not measured the region against.
   const paragraph = PAGE.lastIndexOf("<p", PAGE.indexOf('t("auth.haveAccount")'));
   const rest = PAGE.slice(PAGE.indexOf("</p>", paragraph), PAGE.indexOf('sessionState === "failed"'));
   const under = [...rest.matchAll(/<p\b[^>]*?role="(?:alert|status)"[^>]*?className="([^"]*)"/g)].map((m) => m[1]);
-  assert.equal(under.length, 2, "the error and the message are no longer the two paragraphs under the line");
-  for (const cls of under) {
-    const margin = /(?<![\w:-])mt-(\d+(?:\.\d+)?)\b/.exec(cls);
-    assert.ok(margin && down < Number(margin[1]) * STEP, `the region reaches ${down}px down, into a paragraph set ${cls}`);
-  }
+  assert.deepEqual(under, [], "the error or the message is drawn under the line again, off a small phone's screen");
   assert.ok(rest.includes('<BrowserHint variant="line"'), "the browser line is no longer what ends the page");
   const hint = /panel mx-auto \$\{detailed \? "[^"]*" : "([^"]*)"\}/.exec(withoutComments(src("components/BrowserHint.tsx")))?.[1];
   assert.ok(hint, "components/BrowserHint.tsx no longer sets the line variant's margin where this reads it");

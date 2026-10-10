@@ -388,6 +388,25 @@ function AuthForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  /**
+   * The line that answers a press: the alert, or "reset link sent".
+   *
+   * Brought into view whenever either is said, because being drawn above the
+   * button is not yet being seen: with Google's button over the form the line
+   * can still land under the fold of a 320x568 screen. `nearest`, so a line
+   * already on the screen moves nothing, and one that is not moves the page
+   * only as far as it must. No focus is taken: the student is still in the
+   * box they have to correct.
+   *
+   * The alert first when both are up, which happens: "reset link sent" stays
+   * while a press on Login with an empty password is refused, and the refusal
+   * is the newer of the two.
+   */
+  const alertRef = useRef<HTMLParagraphElement>(null);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error || message) (alertRef.current ?? statusRef.current)?.scrollIntoView({ block: "nearest" });
+  }, [error, message]);
 
   /**
    * Fetch the screen the button leads to while the visitor is still typing.
@@ -993,6 +1012,49 @@ function AuthForm() {
           )}
         </div>
 
+          {/* The answer to a press, above the button that was pressed. Both
+              lines used to be drawn after the form: under the buttons, the
+              Terms line and the have-an-account line, 190px below Login. On a
+              320x568 phone that is past the bottom of the screen, and on every
+              phone it is behind the keyboard, so a wrong password or a taken
+              address looked like a button that spun and did nothing, and
+              "Check your email for a reset link" was said to nobody about a
+              mail that had been sent. /reset-password has always drawn its
+              alert above Save.
+
+              Here, and brought onto the screen when it is not already there
+              (`alertRef`, `statusRef` and the effect that reads them). The
+              scroll margins are what "there" means: 12px clear of the top
+              edge, and 80px above the bottom one, which is the 24px down to
+              the submit button, its 44px and 12px more, so the button comes
+              onto the screen with the line and the next press is not a
+              scroll away. Where there is not room for both, the line wins.
+
+              Rendered only when there is something to say, so a form with
+              nothing to say is as tall as it was. `mt-6` puts either line 24px
+              under the password block, where the buttons stood: "Forgot
+              password?" reaches 20px down for a thumb
+              (tests/auth-login-tap.test.ts), and that region must stay its
+              own. The form's `space-y-4` and the buttons' `pt-2` keep the
+              same 24px under the line. Same id, same roles, same words, so
+              the fields' `aria-describedby` still names the alert. */}
+          {error && (
+            <p id="auth-error" ref={alertRef} role="alert" className="mt-6 scroll-mt-3 scroll-mb-20 rounded-lg px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
+              {error.text}
+              {googleHintFor === error && (
+                <span className="mt-2 block">
+                  {t("auth.googleInWebview")}
+                </span>
+              )}
+            </p>
+          )}
+
+          {message && (
+            <p ref={statusRef} role="status" className="mt-6 scroll-mt-3 scroll-mb-20 rounded-lg px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
+              {message}
+            </p>
+          )}
+
           {/* Filled button first, outlined one second, and which action sits
               in which slot follows the visit. A heading that says Create your
               account over a form whose one filled button says Login is the
@@ -1079,23 +1141,6 @@ function AuthForm() {
             >
               {loading === "login" ? t("auth.loggingIn") : t("auth.haveAccount")}
             </button>
-          </p>
-        )}
-
-        {error && (
-          <p id="auth-error" role="alert" className="mt-6 rounded-lg px-4 py-3 text-sm" style={{ background: "color-mix(in srgb, #F87171 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F87171 35%, var(--bg))", color: "#F87171" }}>
-            {error.text}
-            {googleHintFor === error && (
-              <span className="mt-2 block">
-                {t("auth.googleInWebview")}
-              </span>
-            )}
-          </p>
-        )}
-
-        {message && (
-          <p role="status" className="mt-6 rounded-lg px-4 py-3 text-sm" style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--accent)" }}>
-            {message}
           </p>
         )}
 
