@@ -62,6 +62,7 @@ import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
 import { stripEmphasis } from "@/lib/markdown-inline";
 import { proseLinesOf } from "@/lib/model-prose";
 import { Icon } from "@/components/Icon";
+import { PackEditBar } from "@/components/PackEditBar";
 import { CheckoutLink } from "@/components/CheckoutLink";
 import { YearlyAlt } from "@/components/YearlyAlt";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
@@ -3387,7 +3388,9 @@ function PackScreen({ id }: { id: string }) {
       {/* A failed write has to be visible from inside the study and recall
           overlays too — they're fixed z-50 and cover the page — so this sits
           above them rather than inside <main id="main" tabIndex={-1}>. */}
-      {writeError && (
+      {/* Not while editing: there the failure is a failed Save, and the bar
+          Save was pressed on says it, once (components/PackEditBar.tsx). */}
+      {writeError && !editMode && (
         <div role="alert" className="fixed inset-x-0 top-0 z-[60] flex items-start justify-center px-4 pt-4 safe-top">
           <div className="pop flex max-w-md items-start gap-3 px-4 py-3 text-sm" style={{
             background: "color-mix(in srgb, #F87171 14%, var(--surface))",
@@ -3551,18 +3554,11 @@ function PackScreen({ id }: { id: string }) {
                     </span>
                   </p>
                 </div>
-                {editMode && (
-                  <div className="flex gap-2 shrink-0">
-                    <button onClick={cancelEdits}
-                      className="btn-ghost px-4 py-2 text-sm">
-                      {confirmCancel ? t("pack.cancelConfirm") : t("common.cancel")}
-                    </button>
-                    <button onClick={saveEdits} disabled={saving}
-                      className="btn-glow px-4 py-2 text-sm disabled:opacity-50">
-                      {saving ? t("pack.saving") : t("pack.save")}
-                    </button>
-                  </div>
-                )}
+                {/* Cancel and Save were here, sharing this row with the
+                    title: the field was 191px wide on a 390px phone and 71px
+                    in Sinhala at 320px, and from the last card of a long pack
+                    Save was tens of screens up. They ride the foot of the
+                    screen now, in the PackEditBar after the last card. */}
               </div>
 
               {!editMode && (
@@ -3685,8 +3681,13 @@ function PackScreen({ id }: { id: string }) {
                         above this line stays. */}
                     {isOwner && (
                       <>
+                        {/* At every width, like Invite below it and for the
+                            reason written there: `startEdits` has this one
+                            caller, so hiding it under 640px left a phone with
+                            no way to rename a pack or correct a wrong card.
+                            The 44px a thumb needs is .btn-ghost's own floor. */}
                         <button onClick={startEdits}
-                          className="btn-ghost px-4 py-2 text-sm hidden sm:block">{t("pack.edit")}</button>
+                          className="btn-ghost px-4 py-2 text-sm">{t("pack.edit")}</button>
                         {/* Once anyone joins, the label is a bare number beside a
                             silhouette — "3", with nothing saying three of what.
                             Three answers, not two: "Invite" is the pitch for a
@@ -4479,7 +4480,7 @@ function PackScreen({ id }: { id: string }) {
                 dashboard, not anywhere: the only way to be rid of one
                 was to delete the whole account it lived in. Down here
                 rather than up in the header row for two reasons — that
-                row width-gates owner controls, Edit still, so a phone
+                row width-gated owner controls, Edit until w51, so a phone
                 might never have seen it, and the bottom of a long page
                 is not somewhere a thumb lands by accident. Hidden in
                 edit mode, where every other press saves something. */}
@@ -4514,6 +4515,25 @@ function PackScreen({ id }: { id: string }) {
                   </div>
                 )}
               </div>
+            )}
+            {/* Cancel and Save, after the last card and riding the foot of
+                the screen until the student scrolls down to them. The label
+                swap is still Cancel's question (see `cancelEdits`), and a
+                failed save is said on the bar it was pressed on. */}
+            {editMode && (
+              <PackEditBar error={writeError}>
+                {/* Half the row each on a phone. The question is a sentence
+                    ("Undo your changes? Everything you have typed..."), so
+                    once asked it takes the row and Save the one under it. */}
+                <button onClick={cancelEdits}
+                  className={`btn-ghost px-4 py-2 text-sm ${confirmCancel ? "basis-full sm:basis-auto" : "flex-1 sm:flex-none"}`}>
+                  {confirmCancel ? t("pack.cancelConfirm") : t("common.cancel")}
+                </button>
+                <button onClick={saveEdits} disabled={saving}
+                  className="btn-glow flex-1 sm:flex-none px-4 py-2 text-sm disabled:opacity-50">
+                  {saving ? t("pack.saving") : t("pack.save")}
+                </button>
+              </PackEditBar>
             )}
           </>
         )}
