@@ -59,9 +59,19 @@ process.env.UNSUB_SECRET = "test-signing-key";
 const ANA = "11111111-1111-1111-1111-111111111111";
 const BEN = "22222222-2222-2222-2222-222222222222";
 const TODAY = new Date("2026-08-13T09:00:00Z");
-/** A day key `n` days before TODAY, as `packs.created_at` stores it. */
+/**
+ * A day key `n` days before TODAY, as `packs.created_at` stores it.
+ *
+ * Counted back from the key this process calls today, because that is the key
+ * `activationPack` compares it with. It was cut from `toISOString()`, the UTC
+ * day, which is the same day wherever the cron runs and a day ahead of this
+ * process anywhere far enough west: at UTC-11 "yesterday" came out as today,
+ * and the pack was held back for the night by the rule further down. Stepped on
+ * the calendar rather than by 24 hours, so a clock change inside the window
+ * cannot move it either.
+ */
 const daysAgo = (n: number) =>
-  new Date(TODAY.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+  localDateKey(new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() - n, 12));
 
 const pack = (id: number, user: string, extra: Partial<PackRow> = {}): PackRow => ({
   id,

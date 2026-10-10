@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { localDateKey } from "@/lib/dates";
+import { buildHeatmapGrid } from "@/lib/heatmap-grid";
 import { formatDate, formatMonthShort } from "@/lib/i18n";
 import { useI18n } from "@/app/language-provider";
 
@@ -49,47 +49,36 @@ export function StudyHeatmap({
   const days = studiedDates ?? NO_DAYS;
 
   const { columns, monthLabels } = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    // Find the most recent Sunday (end of the current week column).
-    const end = new Date(today);
-    end.setDate(end.getDate() + (6 - end.getDay())); // upcoming Saturday-end grid
-
-    const totalDays = weeks * 7;
-    const start = new Date(end);
-    start.setDate(start.getDate() - (totalDays - 1));
-
     const cols: { date: Date; key: string; label: string; studied: boolean; future: boolean }[][] = [];
     const labels: { col: number; label: string }[] = [];
     let lastMonth = -1;
 
-    const cursor = new Date(start);
-    for (let w = 0; w < weeks; w++) {
-      const col: { date: Date; key: string; label: string; studied: boolean; future: boolean }[] = [];
-      for (let d = 0; d < 7; d++) {
-        const key = localDateKey(cursor);
-        const future = cursor > today;
-        const studied = days.has(key);
-        // The hover label is a real date in the reader's language, not the
-        // ISO key: "27 July 2026", not "2026-07-27".
-        const date = formatDate(locale, cursor, { year: "numeric", month: "long", day: "numeric" });
-        col.push({
-          date: new Date(cursor),
-          key,
-          label: future ? "" : t(studied ? "common.heatmapDayStudied" : "common.heatmapDay", { date }),
-          studied,
-          future,
-        });
-        // Month label when a new month starts in the top row of a column.
-        if (d === 0 && cursor.getMonth() !== lastMonth) {
-          labels.push({ col: w, label: formatMonthShort(locale, cursor) });
-          lastMonth = cursor.getMonth();
-        }
-        cursor.setDate(cursor.getDate() + 1);
+    // Which days, and which of them have not happened yet, is lib/heatmap-grid:
+    // it is the part a clock change at midnight used to get wrong, and it is
+    // tested under the zones where that happens.
+    buildHeatmapGrid(weeks).forEach((week, w) => {
+      cols.push(
+        week.map(({ date: day, key, future }) => {
+          const studied = days.has(key);
+          // The hover label is a real date in the reader's language, not the
+          // ISO key: "27 July 2026", not "2026-07-27".
+          const date = formatDate(locale, day, { year: "numeric", month: "long", day: "numeric" });
+          return {
+            date: day,
+            key,
+            label: future ? "" : t(studied ? "common.heatmapDayStudied" : "common.heatmapDay", { date }),
+            studied,
+            future,
+          };
+        }),
+      );
+      // Month label when a new month starts in the top row of a column.
+      const top = week[0].date;
+      if (top.getMonth() !== lastMonth) {
+        labels.push({ col: w, label: formatMonthShort(locale, top) });
+        lastMonth = top.getMonth();
       }
-      cols.push(col);
-    }
+    });
     return { columns: cols, monthLabels: labels };
   }, [days, weeks, locale, t]);
 
