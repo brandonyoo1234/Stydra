@@ -28,7 +28,10 @@ import assert from "node:assert/strict";
 import { type Locale } from "../lib/i18n/config";
 import type { StudyPack } from "../lib/pack-shape";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SAMPLE_PACK_TITLES, isSamplePackTitle, ownsPackBesides } from "../lib/demo-packs/titles";
+import {
+  ALL_SAMPLE_TITLES, RETIRED_SAMPLE_TITLES, SAMPLE_PACK_TITLES, isSamplePackTitle, ownsPackBesides,
+} from "../lib/demo-packs/titles";
+import { openSamplePack } from "../lib/open-demo-pack";
 import { block, blockEnd, guardsAt, src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
@@ -81,6 +84,71 @@ test("every locale's sample is recognised by the title it is written under", () 
   for (const [locale, pack] of Object.entries(PACKS) as [Locale, StudyPack][]) {
     assert.equal(SAMPLE_PACK_TITLES[locale], pack.title, `${locale}'s sample is written under a title the pack screen doesn't know`);
     assert.ok(isSamplePackTitle(pack.title), `${locale}'s sample reads as the student's own pack`);
+  }
+});
+
+/** What the Spanish and French samples were written under until w51. */
+const OLD_ES = "La fotosíntesis (paquete de ejemplo)";
+const OLD_FR = "La photosynthèse (paquet d’exemple)";
+
+test("the Spanish and French sample is a \"pack\", the noun the rest of the screen uses", () => {
+  // tests/one-noun-for-a-pack.test.ts holds the dictionaries to "pack" in
+  // both languages. The sample's title is not in a dictionary, and it is the
+  // one pack a new account sees under "Mis packs" / "Mes packs".
+  assert.equal(es.title, "La fotosíntesis (pack de ejemplo)");
+  assert.equal(fr.title, "La photosynthèse (pack d’exemple)");
+  assert.equal(SAMPLE_PACK_TITLES.es, es.title);
+  assert.equal(SAMPLE_PACK_TITLES.fr, fr.title);
+  for (const locale of ["es", "fr"] as const) {
+    assert.doesNotMatch(SAMPLE_PACK_TITLES[locale], /paquete|paquet/i, `${locale}'s sample is still titled with the retired noun`);
+  }
+});
+
+test("a sample saved under a retired title is still the sample", () => {
+  // A row keeps the title it was inserted with, and nothing rewrites it. An
+  // old Spanish sample read as the student's own pack would count against the
+  // free quota, take a share prompt and a price, and be named in a reminder.
+  assert.deepEqual([...RETIRED_SAMPLE_TITLES], [OLD_ES, OLD_FR]);
+  for (const title of [OLD_ES, OLD_FR, SAMPLE_PACK_TITLES.es, SAMPLE_PACK_TITLES.fr]) {
+    assert.ok(isSamplePackTitle(title), `"${title}" reads as the student's own pack`);
+  }
+  assert.deepEqual(
+    [...ALL_SAMPLE_TITLES].sort(),
+    [...Object.values(SAMPLE_PACK_TITLES), ...RETIRED_SAMPLE_TITLES].sort(),
+    "the full list is not the current titles plus the retired ones",
+  );
+  assert.equal(new Set(ALL_SAMPLE_TITLES).size, ALL_SAMPLE_TITLES.length, "a retired title is also a current one");
+  // No retired title is one a sample is written under today, in any locale.
+  for (const pack of Object.values(PACKS)) assert.ok(!RETIRED_SAMPLE_TITLES.includes(pack.title));
+});
+
+test("an account holding an old-title sample is not given a second one", async () => {
+  // The press on /upload looks for a sample already held before it writes
+  // one. Asked with only today's titles, it misses the "paquete de ejemplo"
+  // row and the library gets two photosynthesis packs.
+  for (const [old, locale] of [[OLD_ES, "es"], [OLD_FR, "fr"]] as const) {
+    const sent: unknown[][] = [];
+    let inserts = 0;
+    const rows = [{ id: 41, user_id: ME, title: old }];
+    const filters: ((r: { id: number; user_id: string; title: string }) => boolean)[] = [];
+    const q = {
+      select: () => q,
+      eq(col: "user_id", v: unknown) { filters.push((r) => r[col] === v); return q; },
+      in(col: "title", vs: unknown[]) { sent.push(vs); filters.push((r) => vs.includes(r[col])); return q; },
+      order: () => q,
+      limit: () => q,
+      insert() { inserts++; return q; },
+      single: () => Promise.resolve({ data: { id: 9000 }, error: null }),
+      then(resolve: (v: unknown) => void) {
+        resolve({ data: rows.filter((r) => filters.every((f) => f(r))).map(({ id }) => ({ id })), error: null });
+      },
+    };
+    const db = { from: () => q } as unknown as SupabaseClient;
+    assert.equal(await openSamplePack(db, ME, locale), 41, `${locale}: the old-title sample was not opened`);
+    assert.equal(inserts, 0, `${locale}: a second sample was written beside the old one`);
+    assert.equal(sent.length, 1);
+    assert.deepEqual([...sent[0]].sort(), [...ALL_SAMPLE_TITLES].sort(), "the lookup does not send every sample title");
+    assert.ok(sent[0].includes(old) && sent[0].includes(SAMPLE_PACK_TITLES[locale]));
   }
 });
 
@@ -333,7 +401,8 @@ test("a sampler whose only packs are samples is told it would be their first", a
   // /upload — and somebody else's pack. None of them is this student's own.
   const rows: Owned[] = [
     { id: 1, user_id: ME, title: SAMPLE_PACK_TITLES.en },
-    ...Object.values(SAMPLE_PACK_TITLES).map((title, i) => ({ id: 10 + i, user_id: ME, title })),
+    // The retired titles with them: an old Spanish or French sample.
+    ...ALL_SAMPLE_TITLES.map((title, i) => ({ id: 10 + i, user_id: ME, title })),
     { id: 99, user_id: SOMEONE_ELSE, title: "Cell biology, week 3" },
   ];
   const { db, asked } = packsTable(rows);

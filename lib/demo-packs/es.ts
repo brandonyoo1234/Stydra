@@ -1,7 +1,7 @@
 import type { StudyPack } from "@/lib/pack-shape";
 
 const es: StudyPack = {
-  title: "La fotosíntesis (paquete de ejemplo)",
+  title: "La fotosíntesis (pack de ejemplo)",
   study_guide: [
     { step: 1, heading: "Qué hace la fotosíntesis", content: "La fotosíntesis convierte la energía luminosa en energía química almacenada en la glucosa. Las plantas, las algas y algunas bacterias la usan para fabricar su propio alimento a partir de dióxido de carbono y agua, liberando oxígeno como subproducto. Piénsalo como lo contrario de la espiración de los animales." },
     { step: 2, heading: "Dónde ocurre", content: "Ocurre en los cloroplastos, orgánulos repletos del pigmento verde llamado clorofila. La clorofila absorbe sobre todo la luz roja y azul y refleja la verde, y por eso las hojas se ven verdes. Dentro del cloroplasto importan dos estructuras: las membranas tilacoidales y el estroma." },

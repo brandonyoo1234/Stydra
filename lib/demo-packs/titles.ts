@@ -26,13 +26,14 @@ import { type Locale } from "@/lib/i18n/config";
  * A row keeps the title it was inserted with. So a title changed in one of
  * those files — a translator's fix — turns every sample already written under
  * the old one back into the student's own pack as far as this is concerned:
- * keep the old string recognised alongside the new one. None has changed
- * since the packs were written.
+ * keep the old string recognised alongside the new one, in
+ * RETIRED_SAMPLE_TITLES below. This table is only what a sample is written
+ * under today; "is this row the sample" is asked of ALL_SAMPLE_TITLES.
  */
 export const SAMPLE_PACK_TITLES: Record<Locale, string> = {
   en: "Photosynthesis (sample pack)",
-  es: "La fotosíntesis (paquete de ejemplo)",
-  fr: "La photosynthèse (paquet d’exemple)",
+  es: "La fotosíntesis (pack de ejemplo)",
+  fr: "La photosynthèse (pack d’exemple)",
   pt: "Fotossíntese (pacote de exemplo)",
   de: "Photosynthese (Beispielpaket)",
   hi: "प्रकाश संश्लेषण (नमूना पैक)",
@@ -42,7 +43,34 @@ export const SAMPLE_PACK_TITLES: Record<Locale, string> = {
   si: "ප්‍රභාසංශ්ලේෂණය (නියැදි පැකේජය)",
 };
 
-const TITLES: ReadonlySet<string> = new Set(Object.values(SAMPLE_PACK_TITLES));
+/**
+ * Titles a sample was once written under and no longer is. Rows saved under
+ * them are still in students' libraries with the title unchanged, and they
+ * are still the sample: nothing rewrites a saved row.
+ *
+ * The Spanish and French samples said "paquete" and "paquet" until the two
+ * languages settled on "pack" for the thing everywhere else on the screen
+ * (tests/one-noun-for-a-pack.test.ts), which left a new account's one pack
+ * named with a word the product had stopped using, under "Mis packs".
+ *
+ * Add to this list when a title in SAMPLE_PACK_TITLES changes; never remove.
+ */
+export const RETIRED_SAMPLE_TITLES: readonly string[] = [
+  "La fotosíntesis (paquete de ejemplo)",
+  "La photosynthèse (paquet d’exemple)",
+];
+
+/**
+ * Every title that marks a row as the sample: the ten written today and the
+ * retired ones. What any "is this the sample" question, here or in a query
+ * (lib/open-demo-pack.ts), is asked against.
+ */
+export const ALL_SAMPLE_TITLES: readonly string[] = [
+  ...Object.values(SAMPLE_PACK_TITLES),
+  ...RETIRED_SAMPLE_TITLES,
+];
+
+const TITLES: ReadonlySet<string> = new Set(ALL_SAMPLE_TITLES);
 
 /**
  * Whether a pack's saved title is one the ready-made pack is written under.
@@ -89,7 +117,7 @@ export async function ownsPackBesides(
       .select("id")
       .eq("user_id", userId)
       .neq("id", besides)
-      .notIn("title", [...TITLES])
+      .notIn("title", [...ALL_SAMPLE_TITLES])
       .limit(1);
     if (error || !data) return null;
     return data.length > 0;

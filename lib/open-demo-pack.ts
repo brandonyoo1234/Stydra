@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Locale } from "@/lib/i18n/config";
 import type { StudyPack } from "@/lib/pack-shape";
-import { SAMPLE_PACK_TITLES } from "@/lib/demo-packs/titles";
+import { ALL_SAMPLE_TITLES } from "@/lib/demo-packs/titles";
 
 /**
  * The ready-made sample pack, written into a student's library as an ordinary
@@ -73,7 +73,9 @@ export async function openSamplePack(
       .from("packs")
       .select("id")
       .eq("user_id", userId)
-      .in("title", Object.values(SAMPLE_PACK_TITLES))
+      // The retired titles too: a sample saved as "paquete de ejemplo" is the
+      // sample this account already holds, and is opened, not doubled.
+      .in("title", [...ALL_SAMPLE_TITLES])
       .order("created_at", { ascending: false })
       .limit(1);
     if (lookErr) console.error("[demo-pack] could not look for a sample already held:", lookErr);

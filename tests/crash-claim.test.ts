@@ -75,8 +75,8 @@ const CONDITIONAL = offlineConditional();
  */
 const UNKNOWABLE: Record<Locale, [RegExp, RegExp]> = {
   en: [/\byour (?:packs|progress)\b/i, /\bnothing (?:was|is|has been) (?:lost|deleted)\b/i],
-  es: [/\btus? (?:paquetes|progreso)\b/i, /no se ha perdido nada|nada se ha perdido|nada se perdió/i],
-  fr: [/\bt(?:es|a) (?:paquets|progression)\b/i, /rien n['’](?:a été|est) perdu/i],
+  es: [/\btus? (?:packs|paquetes|progreso)\b/i, /no se ha perdido nada|nada se ha perdido|nada se perdió/i],
+  fr: [/\bt(?:es|a) (?:packs|paquets|progression)\b/i, /rien n['’](?:a été|est) perdu/i],
   pt: [/\b(?:teus|seus) pacotes|\b(?:teu|seu) progresso/i, /nada foi perdido|nada se perdeu/i],
   de: [/\bdeine[nr]? (?:pakete|fortschritt)\b/i, /nichts (?:ist )?verloren/i],
   hi: [/आपके पैक|आपकी प्रगति/, /कुछ (?:भी )?नहीं खोया/],
@@ -115,6 +115,23 @@ test("the crash screen's claim about stored work is the offline page's claim", (
     en.errors.body.endsWith(CONDITIONAL),
     `errors.body ends "${en.errors.body.slice(-60)}" where app/offline/page.tsx says "${CONDITIONAL}"`,
   );
+});
+
+test("the Spanish and French patterns know both nouns a pack has had", () => {
+  // Both languages call it "pack" now and called it "paquete" / "paquet"
+  // before. A pattern that knows only the old noun passes a crash screen that
+  // says "tus packs están a salvo": the promise, in the word the app uses.
+  const [es] = UNKNOWABLE.es;
+  const [fr] = UNKNOWABLE.fr;
+  for (const s of ["Tus packs están a salvo.", "Tus paquetes están a salvo.", "Tu progreso está guardado."]) {
+    assert.match(s, es, `es lets through: ${s}`);
+  }
+  for (const s of ["Tes packs sont en sécurité.", "Tes paquets sont en sécurité.", "Ta progression est enregistrée."]) {
+    assert.match(s, fr, `fr lets through: ${s}`);
+  }
+  // And not a sentence that names no pack of the student's.
+  assert.doesNotMatch("Los packs se guardan en el servidor.", es);
+  assert.doesNotMatch("Les packs sont enregistrés sur le serveur.", fr);
 });
 
 test("no crash copy states what a throw cannot establish, in any language", async () => {

@@ -1,7 +1,7 @@
 import type { StudyPack } from "@/lib/pack-shape";
 
 const fr: StudyPack = {
-  title: "La photosynthèse (paquet d’exemple)",
+  title: "La photosynthèse (pack d’exemple)",
   study_guide: [
     { step: 1, heading: "Ce que fait la photosynthèse", content: "La photosynthèse convertit l’énergie lumineuse en énergie chimique stockée dans le glucose. Les plantes, les algues et certaines bactéries s’en servent pour fabriquer leur propre nourriture à partir de dioxyde de carbone et d’eau, en libérant de l’oxygène comme sous-produit. Voyez-la comme l’inverse de l’expiration des animaux." },
     { step: 2, heading: "Où elle se déroule", content: "Elle a lieu dans les chloroplastes, des organites remplis du pigment vert appelé chlorophylle. La chlorophylle absorbe surtout la lumière rouge et bleue et réfléchit le vert, d’où la couleur des feuilles. Dans le chloroplaste, deux structures comptent : les membranes des thylakoïdes et le stroma." },
