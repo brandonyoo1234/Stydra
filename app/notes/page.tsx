@@ -985,8 +985,14 @@ export default function LiveNotesPage() {
    * too. This screen has one more thing to lose than that one: a lecture
    * cannot be recorded again, and the draft in storage is the only copy of it
    * until a pack is saved. So the transcript counts even with no pack yet.
+   *
+   * And it counts after a save, when the save was of a cut-off pack. Half a
+   * pack in the library is not the lecture: the cut-off path keeps the draft
+   * on purpose, because the rest exists only there. `!saved` alone read that
+   * screen as safe, and "New recording", under a notice saying the transcript
+   * is still here, emptied the draft on one tap with nothing asked.
    */
-  const asking = !saved && (hasResults || transcript.trim().length > 0);
+  const asking = (!saved && (hasResults || transcript.trim().length > 0)) || (cutOff && transcript.trim().length > 0);
 
   /**
    * The two buttons that promise something other than deletion.
@@ -1385,6 +1391,23 @@ export default function LiveNotesPage() {
                 <p role="status" className="text-sm" style={{ color: "#F59E0B" }}>
                   {t("notes.noticeCutOff")}
                 </p>
+                {/* The sentence above says the rest can be made again, and the
+                    only Generate button on this screen is drawn inside
+                    `{!hasResults && !generating && (`, so with half a pack up
+                    there was nothing to make it with. The same single-flight
+                    run the first press used, on the transcript still held.
+                    Only once the half is in the library (`saved`): the run
+                    clears the screen before it asks for anything, so on an
+                    unsaved half it would erase the only copy and then might
+                    be refused. That half has Save again in the row below. The
+                    new run saves its own pack and the half stays where it is,
+                    which is the student's to delete. */}
+                {saved && canGenerate(transcript) && (
+                  <button data-cutoff-retry onClick={generateFromTranscript}
+                    className="mt-3 min-h-11 inline-flex items-center justify-center btn-ghost text-sm px-4 py-2">
+                    {t("common.retry")}
+                  </button>
+                )}
               </div>
             )}
 
