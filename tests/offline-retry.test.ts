@@ -32,10 +32,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { runInNewContext } from "node:vm";
-import { createElement } from "react";
+import { Fragment, createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { DEFAULT_LOCALE, loadDictionary, translate } from "../lib/i18n";
+import { LOCALES, type Locale } from "../lib/i18n/config";
 import en from "../lib/i18n/dictionaries/en";
+import ko from "../lib/i18n/dictionaries/ko";
+import { hookHost } from "./hook-host";
 import { OFFLINE_MARKER, reloadWhenOnlineScript } from "../lib/offline-reload";
 import { routesOnDisk, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
@@ -304,6 +308,95 @@ test("the server's English is the page until a dictionary is in memory", async (
   assert.ok(html.includes('<a href="">Try again</a>'), html);
   assert.ok(!html.includes(en.errors.offline), "the English dictionary's line replaced the server's");
   assert.doesNotMatch(html, /errors\.offline|common\.retry/, "a raw key reached the page");
+});
+
+/**
+ * The language context, answered by its shape: app/language-provider does not
+ * export it, and it is the one context whose default carries `setLocale`
+ * (tests/home-locale-links.test.ts reads it the same way).
+ */
+class Reader extends Map<unknown, unknown> {
+  constructor(private readonly value: unknown) { super(); }
+  private isLanguage(ctx: unknown) {
+    return typeof (ctx as { _currentValue?: { setLocale?: unknown } })?._currentValue?.setLocale === "function";
+  }
+  override has(ctx: unknown) { return this.isLanguage(ctx) || super.has(ctx); }
+  override get(ctx: unknown) { return this.isLanguage(ctx) ? this.value : super.get(ctx); }
+}
+
+const SERVER_HEADING = "Stydra couldn’t load this page.";
+const SERVER_LINE = "We couldn’t reach Stydra.";
+const SERVER_LABEL = "Try again";
+
+/**
+ * The offline page's words as the two components draw them for a reader whose
+ * provider answers `reader`: the server's English goes in as children, exactly
+ * as app/offline/page.tsx hands it over, and what comes back is the HTML.
+ */
+async function offlineWordsFor(reader: { locale: Locale; ready: boolean; t: (key: string) => string }) {
+  const { OfflineCopy, OfflineRetryLabel } = await import("../components/OfflineRetry");
+  const ctx = new Reader({ wanted: reader.locale, setLocale: () => {}, ...reader });
+  const html = (node: ReactNode) => renderToStaticMarkup(createElement(Fragment, null, node));
+  const copy = html(
+    hookHost(OfflineCopy, ctx).render({
+      children: [
+        createElement("h1", { key: "h" }, SERVER_HEADING),
+        createElement("p", { key: "p" }, SERVER_LINE),
+      ],
+    }),
+  );
+  const label = html(hookHost(OfflineRetryLabel, ctx).render({ children: SERVER_LABEL }));
+  return { copy, label };
+}
+
+const SERVER_COPY = `<h1>${SERVER_HEADING}</h1><p>${SERVER_LINE}</p>`;
+
+test("a Korean reader whose dictionary is in memory reads the offline page in Korean", async () => {
+  await loadDictionary("ko");
+  const { copy, label } = await offlineWordsFor({ locale: "ko", ready: true, t: (key) => translate("ko", key) });
+  assert.equal(copy.match(/<h1\b/g)?.length, 1, `one heading, found: ${copy}`);
+  assert.match(copy, /^<h1\b[^>]*>[^<]+<\/h1>$/, `the heading is not the whole of the copy: ${copy}`);
+  assert.ok(copy.includes(`>${ko.errors.offline}</h1>`), `the heading is not the Korean line: ${copy}`);
+  assert.ok(!copy.includes(SERVER_HEADING) && !copy.includes(SERVER_LINE), `the server's English stayed beside it: ${copy}`);
+  assert.equal(label, ko.common.retry, "the retry link still reads in English");
+  assert.notEqual(ko.errors.offline, en.errors.offline);
+  assert.notEqual(ko.common.retry, SERVER_LABEL);
+});
+
+test("every translated language gets its own two lines, and none of them the English", async () => {
+  for (const locale of LOCALES) {
+    if (locale === DEFAULT_LOCALE) continue;
+    await loadDictionary(locale);
+    const { copy, label } = await offlineWordsFor({ locale, ready: true, t: (key) => translate(locale, key) });
+    const line = translate(locale, "errors.offline");
+    assert.notEqual(line, en.errors.offline, `${locale} has no offline line of its own`);
+    assert.equal(copy.replace(/<h1\b[^>]*>|<\/h1>/g, ""), renderToStaticMarkup(createElement(Fragment, null, line)), locale);
+    assert.equal(label, renderToStaticMarkup(createElement(Fragment, null, translate(locale, "common.retry"))), locale);
+    assert.notEqual(label, SERVER_LABEL, `${locale}'s retry link reads in English`);
+  }
+});
+
+test("a ready provider with no words for the key leaves the server's English", async () => {
+  // The dictionary chunk 404ed, or the key is not in it: `t` hands back the
+  // key, or nothing. Neither is a line to put in front of a reader.
+  for (const t of [(key: string) => key, () => ""]) {
+    const { copy, label } = await offlineWordsFor({ locale: "ko", ready: true, t });
+    assert.equal(copy, SERVER_COPY);
+    assert.equal(label, SERVER_LABEL);
+  }
+});
+
+test("Korean words in memory do not replace the server's before the provider is ready, nor English ones ever", async () => {
+  await loadDictionary("ko");
+  // Not ready: this is the render hydration compares with the server's HTML.
+  const early = await offlineWordsFor({ locale: "ko", ready: false, t: (key) => translate("ko", key) });
+  assert.equal(early.copy, SERVER_COPY);
+  assert.equal(early.label, SERVER_LABEL);
+  // English: `errors.offline` in English is a different sentence from the
+  // page's own, and the page's is the one that says saved work is safe.
+  const english = await offlineWordsFor({ locale: DEFAULT_LOCALE, ready: true, t: (key) => translate(DEFAULT_LOCALE, key) });
+  assert.equal(english.copy, SERVER_COPY);
+  assert.equal(english.label, SERVER_LABEL);
 });
 
 test("the swap waits for the provider to say the words are loaded, and is never English", () => {
