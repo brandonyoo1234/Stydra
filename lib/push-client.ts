@@ -1,7 +1,7 @@
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { browserTimeZone } from "@/lib/i18n/format";
 import { getAuthHeaders } from "@/lib/supabase";
-import { scopedKey } from "@/lib/user-scope";
+import { SCOPE, scopedKey } from "@/lib/user-scope";
 import { isInAppBrowser } from "@/lib/webview";
 
 /**
@@ -23,6 +23,11 @@ import { isInAppBrowser } from "@/lib/webview";
  * they get no reminders and the first student keeps getting theirs on a
  * machine they have walked away from. Scoped, the second sign-in looks like a
  * device that has never subscribed, which is exactly what it is for them.
+ *
+ * And a device that has never subscribed is not handed the first student's
+ * subscription either: `syncPush` leaves alone an endpoint another account's
+ * key names, and `endPushOnThisDevice` ends the subscription at sign-out. The
+ * second student gets reminders there by pressing the button, like the first.
  */
 
 /** The VAPID key this account's subscription on this device was created with. */
@@ -345,6 +350,78 @@ export async function enablePush(userId: string): Promise<EnableResult> {
 }
 
 /**
+ * The other accounts that have enabled reminders on this browser.
+ *
+ * The browser has one subscription and one permission per origin and neither
+ * knows about accounts, so the only record of *who asked* is the pair of
+ * scoped keys `postSubscription` writes. Read back out of storage by prefix:
+ * an account is in this list when it has an endpoint stored here and is not
+ * the one signed in.
+ *
+ * `syncPush` used to have no such list, and took "I have nothing stored" to
+ * mean "my first POST failed while offline". On a school computer that is
+ * also exactly what the second student looks like, so the first student's
+ * subscription was posted under the second: the first one's "cards due" lines
+ * went on arriving on a machine they had left, now under two accounts, and the
+ * second lost the reminders on their own phone to a browser they never said
+ * yes on, because the server keeps one subscription per student.
+ */
+function otherPushAccounts(userId: string): string[] {
+  const prefix = PUSH_ENDPOINT_STORAGE + SCOPE;
+  const ids: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const name = localStorage.key(i);
+      if (!name?.startsWith(prefix)) continue;
+      const id = name.slice(prefix.length);
+      if (id && id !== userId) ids.push(id);
+    }
+  } catch {
+    /* private mode — nobody has stored anything, which is the empty list */
+  }
+  return ids;
+}
+
+/** Is `endpoint` the one some account in `userIds` last had accepted? */
+function claimedByOneOf(endpoint: string, userIds: string[]): boolean {
+  return userIds.some((id) => {
+    const theirEndpointStore = scopedKey(PUSH_ENDPOINT_STORAGE, id);
+    return !!theirEndpointStore && readLocal(theirEndpointStore) === endpoint;
+  });
+}
+
+/**
+ * End this browser's push subscription. For the way out of a shared machine.
+ *
+ * Called by `signOutOfThisDevice` and by nothing else. A subscription outlives
+ * the session that made it: the push service goes on delivering to the browser
+ * and public/sw.js goes on showing what arrives, signed in or not. So a
+ * student who signed out of the library computer was still having "cards due"
+ * and "your streak ends tonight" shown, under their own account's wording, to
+ * whoever sat down next.
+ *
+ * The browser's half only. The server's copy is dropped the first time the
+ * reminder run is answered 410 for it (`removeSub` in lib/push-send.ts), which
+ * is the same path a cleared browser already takes — and a request from here
+ * would be one more thing between the student and the door, sent with a
+ * session that is being revoked at that moment.
+ *
+ * The two scoped keys stay. They are how the next open tells this account
+ * from the next one: `syncPush` re-subscribes an account that has them and
+ * finds no subscription, and leaves alone an account that has none on a
+ * browser where somebody else does.
+ *
+ * `getRegistration()`, not `ready`: `ready` never settles on a browser with no
+ * worker, and this runs in front of a page load.
+ */
+export async function endPushOnThisDevice(): Promise<void> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const held = await reg?.pushManager?.getSubscription();
+  if (held) await held.unsubscribe();
+}
+
+/**
  * Put the server back in step with this device, silently.
  *
  * Three things drift: the push service rotates an endpoint (the worker's
@@ -377,6 +454,16 @@ export async function syncPush(userId: string | null | undefined): Promise<void>
     if (existing && storedKey === key && existing.endpoint === readLocal(endpointStore)) {
       return; // in step
     }
+    // Somebody else's — see `otherPushAccounts`. Ahead of the unsubscribe as
+    // well as the POST: an account whose own key has gone stale must not tear
+    // down the reminders of whoever holds the browser's subscription now.
+    const others = otherPushAccounts(userId);
+    if (existing && claimedByOneOf(existing.endpoint, others)) return;
+    // Nothing here to sync, and nothing this account ever asked for: the
+    // "granted" above is another account's answer. Subscribing now would be
+    // enrolling them on a machine they said yes to nothing on, and taking the
+    // one slot lib/push-store.ts keeps away from their own phone.
+    if (!existing && storedKey === null && others.length > 0) return;
     if (existing && storedKey !== null && storedKey !== key) await existing.unsubscribe();
 
     const fresh =

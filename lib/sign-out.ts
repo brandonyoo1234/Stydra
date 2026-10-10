@@ -27,6 +27,11 @@ import { forgetSupabaseSession } from "@/lib/store-sweep";
  * change, because clearing storage does not empty the client that is holding
  * the session in memory, and that client's refresh timer would write it
  * straight back.
+ *
+ * And one thing the session never held: the browser's push subscription. It
+ * belongs to the browser, not to the sign-in, so it went on delivering "cards
+ * due" to that library computer after the student had left it. It is ended
+ * here, on the way out, whichever way the sign-out itself went.
  */
 
 /**
@@ -68,6 +73,50 @@ async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
 }
 
 /**
+ * How long the way out waits for the browser to end its push subscription.
+ *
+ * Shorter than the sign-out's own deadline, and never longer than it: this is
+ * one call to the browser, which answers in a few milliseconds when it is
+ * going to answer, and a student who is offline has already had the sign-out
+ * itself fail at once — they should not then stand at a library computer for
+ * six seconds on account of a notification.
+ */
+export const PUSH_END_DEADLINE_MS = 2500;
+
+/**
+ * The real `endPush`: lib/push-client.ts, reached the way the shell reaches it.
+ *
+ * By `import()` and not from the top of this file, because that module imports
+ * the Supabase client and the signed-in home reaches this one from its first
+ * chunk — it goes to some trouble (`loadSupabase()`) to keep the SDK out of
+ * there. The shell has already fetched this chunk on every signed-in open, for
+ * `syncPush`, so on the way out it is a lookup rather than a download.
+ */
+async function endPushFromItsOwnChunk(): Promise<void> {
+  const { endPushOnThisDevice } = await import("@/lib/push-client");
+  await endPushOnThisDevice();
+}
+
+/**
+ * Run `endPush`, and settle whatever it does: resolved, rejected, thrown
+ * before it returned a promise, or never answered at all.
+ *
+ * Never rejects, which is the point of it. Ending push is a courtesy to the
+ * next person at the machine; the sign-out is the thing the student pressed,
+ * and nothing here is allowed to be the reason `leave` was not reached.
+ */
+async function endedOrGivenUp(endPush: () => Promise<unknown>, ms: number): Promise<void> {
+  try {
+    await withDeadline(Promise.resolve().then(endPush), ms);
+  } catch (e) {
+    // The subscription may still be live. `syncPush` will not hand it to the
+    // next account — the scoped keys still name this one — so what is left is
+    // this student's reminders arriving here until the browser is cleared.
+    console.error("[sign-out] couldn't end this browser's push subscription:", e);
+  }
+}
+
+/**
  * Sign out, and be signed out afterwards either way.
  *
  * Never throws and never rejects. The three callers are click handlers whose
@@ -77,22 +126,29 @@ async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
  *
  * `forget` and `leave` are injected for the tests — one of them deletes from
  * storage and the other reloads the page, and neither is something a test can
- * be allowed to actually do.
+ * be allowed to actually do. `endPush` is injected for the same reason: the
+ * real one talks to the browser's push service.
  */
 export async function signOutOfThisDevice(
   client: SignsOut | Promise<SignsOut>,
   {
     deadlineMs = SIGN_OUT_DEADLINE_MS,
     forget = forgetSupabaseSession,
+    endPush = endPushFromItsOwnChunk,
     leave = () => {
       window.location.href = "/";
     },
   }: {
     deadlineMs?: number;
     forget?: () => void;
+    endPush?: () => Promise<unknown>;
     leave?: () => void;
   } = {},
 ): Promise<void> {
+  // Started now and collected just before leaving, so it runs beside the
+  // request below rather than after it and the two share one wait.
+  const pushEnded = endedOrGivenUp(endPush, Math.min(deadlineMs, PUSH_END_DEADLINE_MS));
+
   let failure: unknown = null;
   try {
     // `{ error }` for a server that answered and said no, a throw for one that
@@ -129,5 +185,8 @@ export async function signOutOfThisDevice(
     }
   }
 
+  // On both paths, confirmed or not: whether the server revoked the token has
+  // nothing to do with whether this browser is still subscribed.
+  await pushEnded;
   leave();
 }

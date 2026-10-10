@@ -18,7 +18,12 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { signOutOfThisDevice, SIGN_OUT_DEADLINE_MS, type SignsOut } from "../lib/sign-out";
+// lib/push-client.ts is reached by `import()` on the way out and builds the
+// Supabase client when it loads; nothing here reaches it.
+process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:9";
+process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "not-a-real-key";
+
+import { signOutOfThisDevice, PUSH_END_DEADLINE_MS, SIGN_OUT_DEADLINE_MS, type SignsOut } from "../lib/sign-out";
 import { forgetSupabaseSession } from "../lib/store-sweep";
 import { authHintFromKeys } from "../lib/auth-hint";
 import { sources, src } from "./source-scan";
@@ -58,17 +63,20 @@ function client(answer: "ok" | "error" | "throw" | "hang"): SignsOut & { calls: 
 function spies() {
   let forgot = 0;
   let left = 0;
+  let ended = 0;
   return {
     forget: () => void forgot++,
     leave: () => void left++,
+    endPush: async () => void ended++,
     forgot: () => forgot,
     left: () => left,
+    ended: () => ended,
   };
 }
 
 test("a sign-out the server confirms leaves storage alone", async () => {
   const s = spies();
-  await signOutOfThisDevice(client("ok"), { forget: s.forget, leave: s.leave });
+  await signOutOfThisDevice(client("ok"), { forget: s.forget, endPush: s.endPush, leave: s.leave });
   assert.equal(s.forgot(), 0, "the SDK already cleared it; a second sweep would only hide a regression");
   assert.equal(s.left(), 1);
 });
@@ -79,7 +87,7 @@ test("an error the SDK returns takes the session off the device", async () => {
   const s = spies();
   const log = captureErrors();
   try {
-    await signOutOfThisDevice(client("error"), { forget: s.forget, leave: s.leave });
+    await signOutOfThisDevice(client("error"), { forget: s.forget, endPush: s.endPush, leave: s.leave });
   } finally {
     log.restore();
   }
@@ -92,7 +100,7 @@ test("a throw is the same failure as a returned error", async () => {
   const s = spies();
   const log = captureErrors();
   try {
-    await signOutOfThisDevice(client("throw"), { forget: s.forget, leave: s.leave });
+    await signOutOfThisDevice(client("throw"), { forget: s.forget, endPush: s.endPush, leave: s.leave });
   } finally {
     log.restore();
   }
@@ -111,7 +119,7 @@ test("a request that never answers still ends in a sign-out", { timeout: 400 }, 
   const s = spies();
   const log = captureErrors();
   try {
-    await signOutOfThisDevice(client("hang"), { deadlineMs: 20, forget: s.forget, leave: s.leave });
+    await signOutOfThisDevice(client("hang"), { deadlineMs: 20, forget: s.forget, endPush: s.endPush, leave: s.leave });
   } finally {
     log.restore();
   }
@@ -149,7 +157,7 @@ test("a client that never arrives is a failure like any other", async () => {
 test("a client behind a promise that does arrive is used", async () => {
   const c = client("ok");
   const s = spies();
-  await signOutOfThisDevice(Promise.resolve(c), { forget: s.forget, leave: s.leave });
+  await signOutOfThisDevice(Promise.resolve(c), { forget: s.forget, endPush: s.endPush, leave: s.leave });
   assert.equal(c.calls(), 1, "awaited, not ignored");
   assert.equal(s.forgot(), 0);
 });
@@ -165,6 +173,7 @@ test("it never throws, whatever happens on the way", async () => {
         forget: () => {
           throw new Error("storage blocked");
         },
+        endPush: async () => {},
         leave: () => {},
       }),
     );
@@ -184,12 +193,188 @@ test("storage the browser refuses does not stop the page load", async () => {
       forget: () => {
         throw new Error("storage blocked");
       },
+      endPush: s.endPush,
       leave: s.leave,
     });
   } finally {
     log.restore();
   }
   assert.equal(s.left(), 1);
+});
+
+// ── the browser's push subscription goes too ────────────────────────────────
+
+/**
+ * A push subscription is the browser's, not the session's. Signing out left it
+ * live, so the library computer went on showing a student's "cards due" and
+ * "your streak ends tonight" to whoever sat down next, and the next account to
+ * sign in was handed it (tests/push-client.test.ts has that half).
+ *
+ * The cases are again the failures. Ending push is a courtesy to the next
+ * person at the machine; the sign-out is what the student pressed, and nothing
+ * the push service does — reject, throw, or never answer — may be the reason
+ * the page did not leave.
+ */
+test("the push subscription is ended when the server confirms the sign-out", async () => {
+  const s = spies();
+  await signOutOfThisDevice(client("ok"), { forget: s.forget, endPush: s.endPush, leave: s.leave });
+  assert.equal(s.ended(), 1, "signed out, and still subscribed on a machine they are walking away from");
+  assert.equal(s.left(), 1);
+});
+
+test("and when it does not: an error, a throw, no answer, no SDK", { timeout: 2000 }, async () => {
+  // Made when its turn comes: a rejection built up front sits unhandled while
+  // the cases before it are awaited.
+  const ways: [string, () => SignsOut | Promise<SignsOut>][] = [
+    ["an error returned", () => client("error")],
+    ["a throw", () => client("throw")],
+    ["a request that never answers", () => client("hang")],
+    ["a client that never arrives", () => Promise.reject(new Error("chunk load failed"))],
+  ];
+  const log = captureErrors();
+  try {
+    for (const [name, c] of ways) {
+      const s = spies();
+      await signOutOfThisDevice(c(), { deadlineMs: 20, forget: s.forget, endPush: s.endPush, leave: s.leave });
+      assert.equal(s.ended(), 1, `${name}: the subscription outlived a sign-out that cleared the session`);
+      assert.equal(s.forgot(), 1, name);
+      assert.equal(s.left(), 1, name);
+    }
+  } finally {
+    log.restore();
+  }
+});
+
+test("the page does not leave until the subscription has been ended", async () => {
+  // A page load abandons whatever the page was in the middle of. Asked for and
+  // not waited on, the unsubscribe is a request racing its own navigation.
+  let ended = false;
+  let endedWhenLeaving: boolean | null = null;
+  await signOutOfThisDevice(client("ok"), {
+    endPush: async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      ended = true;
+    },
+    leave: () => void (endedWhenLeaving = ended),
+  });
+  assert.equal(endedWhenLeaving, true);
+});
+
+test("it is asked for beside the sign-out, not after it", { timeout: 400 }, async () => {
+  // One wait, shared. In sequence a hung sign-out followed by a hung push
+  // service is two deadlines end to end, at a machine somebody wants to leave.
+  const order: string[] = [];
+  const log = captureErrors();
+  try {
+    await signOutOfThisDevice(
+      {
+        auth: {
+          signOut: async () => {
+            order.push("sign-out asked");
+            return await new Promise<never>(() => {});
+          },
+        },
+      },
+      {
+        deadlineMs: 40,
+        forget: () => void order.push("forgot"),
+        endPush: async () => {
+          order.push("push asked");
+          return await new Promise<never>(() => {});
+        },
+        leave: () => void order.push("left"),
+      },
+    );
+  } finally {
+    log.restore();
+  }
+  assert.deepEqual(order.slice(0, 2).sort(), ["push asked", "sign-out asked"], "both are in flight before either answers");
+  assert.deepEqual(order.slice(2), ["forgot", "left"]);
+});
+
+for (const [name, endPush, said] of [
+  ["rejects", async () => Promise.reject(new Error("push service said no")), /push service said no/],
+  [
+    "throws before it returns anything",
+    (() => {
+      throw new Error("no service worker here");
+    }) as () => Promise<unknown>,
+    /no service worker here/,
+  ],
+  ["never answers", async () => await new Promise<never>(() => {}), /no answer in 20ms/],
+] as [string, () => Promise<unknown>, RegExp][]) {
+  // The runner's timeout for the same reason as the hang above: without the
+  // deadline the last of these does not fail, it never ends.
+  test(`a push service that ${name} does not keep the student on the page`, { timeout: 400 }, async () => {
+    for (const answer of ["ok", "error"] as const) {
+      const s = spies();
+      const log = captureErrors();
+      try {
+        await assert.doesNotReject(
+          signOutOfThisDevice(client(answer), { deadlineMs: 20, forget: s.forget, endPush, leave: s.leave }),
+        );
+      } finally {
+        log.restore();
+      }
+      assert.equal(s.left(), 1, `sign-out ${answer}: the page never left`);
+      assert.equal(s.forgot(), answer === "error" ? 1 : 0, "and the session's own handling is as it was");
+      assert.match(log.lines.join("\n"), /\[sign-out\] couldn't end this browser's push subscription/);
+      assert.match(log.lines.join("\n"), said);
+    }
+  });
+}
+
+test("the wait for the push service is the shorter of the two", () => {
+  assert.ok(PUSH_END_DEADLINE_MS > 0 && PUSH_END_DEADLINE_MS <= SIGN_OUT_DEADLINE_MS);
+  // And is really applied: a hung push service under a sign-out that answered
+  // at once is over in this long, not in the sign-out's six seconds.
+  assert.match(withoutComments(src("lib/sign-out.ts")), /Math\.min\(deadlineMs, PUSH_END_DEADLINE_MS\)/);
+});
+
+test("with nothing injected, the real browser subscription is what gets ended", async () => {
+  // The three call sites pass no `endPush`, so the default is the behaviour.
+  // A browser made of what lib/push-client.ts reads on the way out.
+  const g = globalThis as Record<string, unknown>;
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  let ended = 0;
+  const held = { endpoint: "https://push.example/student-a", unsubscribe: async () => (ended++, true) };
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    writable: true,
+    value: {
+      serviceWorker: {
+        ready: new Promise(() => {}),
+        getRegistration: async () => ({ pushManager: { getSubscription: async () => held } }),
+      },
+    },
+  });
+  const mine = {
+    "stydra-push-key::11111111-1111-4111-8111-111111111111": "BPublicKey",
+    "stydra-push-endpoint::11111111-1111-4111-8111-111111111111": held.endpoint,
+  };
+  for (const [k, v] of Object.entries(mine)) store.set(k, v);
+  const s = spies();
+  try {
+    await signOutOfThisDevice(client("ok"), { forget: s.forget, leave: s.leave });
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "navigator", saved);
+    else delete g.navigator;
+  }
+  assert.equal(ended, 1);
+  assert.equal(s.left(), 1);
+  // Not cleared: the pair is what lets `syncPush` give this student their
+  // reminders back on the next sign-in and give the next student nothing.
+  assert.deepEqual(Object.fromEntries(store), mine);
+});
+
+test("the push module is reached by import(), so the home's first chunk has no SDK in it", () => {
+  // lib/push-client.ts imports the Supabase client. The signed-in home imports
+  // this file statically and reaches the SDK through `loadSupabase()` so that
+  // it is not in front of first paint — tests/push-sync-runs-on-every-open
+  // holds the shell to the same rule.
+  const code = withoutComments(src("lib/sign-out.ts"));
+  assert.match(code, /await import\("@\/lib\/push-client"\)/);
+  assert.ok(!/from "@\/lib\/(push-client|supabase)"/.test(code), "a static import puts the SDK in the home's first chunk");
 });
 
 // ── what gets taken off the device ──────────────────────────────────────────

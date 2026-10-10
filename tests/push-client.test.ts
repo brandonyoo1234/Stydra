@@ -212,3 +212,279 @@ test("the ask decides on the verdict alone, and the verdict asks lib/webview", (
     "the in-app answer no longer comes first",
   );
 });
+
+// ── whose subscription this browser is holding ──────────────────────────────
+
+/**
+ * A browser holds one push subscription per origin, and a notification
+ * permission per origin: neither knows about accounts. So on the shared
+ * computer lib/user-scope.ts is written for, the second student to sign in has
+ * a browser that is already subscribed and already permitted, and `syncPush`
+ * runs for them on every app open. It used to read "I have no key stored" as
+ * "the first POST failed while offline" and post the subscription it found
+ * under the new account — the first student's, so the first student's "cards
+ * due" lines kept arriving on that machine under two accounts, and the second
+ * student's one server slot (lib/push-store.ts keeps one) was taken from their
+ * own phone by a browser they never said yes on.
+ *
+ * Everything below runs `syncPush` itself in a browser made of what it reads:
+ * the permission, the worker's registration, localStorage and two routes.
+ * Nothing leaves the process — a request for anything but those two routes
+ * fails the test.
+ */
+const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const VAPID = "BPublicKey_now";
+
+type FakeSub = { endpoint: string; ended: number; unsubscribe: () => Promise<boolean>; toJSON: () => unknown };
+
+function subscription(endpoint: string): FakeSub {
+  const sub: FakeSub = {
+    endpoint,
+    ended: 0,
+    unsubscribe: async () => {
+      sub.ended++;
+      return true;
+    },
+    toJSON: () => ({ endpoint, keys: { p256dh: "p256dh", auth: "auth" } }),
+  };
+  return sub;
+}
+
+type Shared = {
+  /** What localStorage holds when the app opens. */
+  keys?: Record<string, string>;
+  /** The browser's one subscription, or none. */
+  held?: FakeSub | null;
+  /** No service worker registered at all. */
+  noRegistration?: boolean;
+  /** A registration with no `pushManager`, which is Safari in a tab. */
+  noPushManager?: boolean;
+};
+
+type Seen = {
+  store: Map<string, string>;
+  /** The endpoint of every POST to /api/push/subscribe. */
+  posted: string[];
+  /** How many times the browser was asked for a new subscription. */
+  subscribes: number;
+};
+
+async function onSharedBrowser(b: Shared, run: (seen: Seen) => Promise<void>): Promise<Seen> {
+  const g = globalThis as Record<string, unknown>;
+  const names = ["window", "navigator", "Notification", "localStorage", "fetch"] as const;
+  const saved = names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
+
+  const store = new Map<string, string>(Object.entries(b.keys ?? {}));
+  let held = b.held ?? null;
+  const seen: Seen = { store, posted: [], subscribes: 0 };
+
+  const notification = { permission: "granted" };
+  const registration = {
+    pushManager: b.noPushManager
+      ? undefined
+      : {
+          getSubscription: async () => held,
+          subscribe: async () => {
+            seen.subscribes++;
+            held = subscription(`https://push.example/made-here-${seen.subscribes}`);
+            return held;
+          },
+        },
+  };
+  const put = (name: string, value: unknown) =>
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  try {
+    put("window", { Notification: notification, PushManager: function PushManager() {} });
+    put("Notification", notification);
+    put("navigator", {
+      userAgent: UA.androidChrome,
+      serviceWorker: {
+        ready: b.noRegistration ? new Promise(() => {}) : Promise.resolve(registration),
+        getRegistration: async () => (b.noRegistration ? undefined : registration),
+      },
+    });
+    put("localStorage", {
+      get length() {
+        return store.size;
+      },
+      key: (i: number) => [...store.keys()][i] ?? null,
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    put("fetch", async (input: unknown, init?: { body?: string }) => {
+      const url = String(input);
+      if (url === "/api/push/key") return new Response(JSON.stringify({ key: VAPID }), { status: 200 });
+      if (url === "/api/push/subscribe") {
+        seen.posted.push((JSON.parse(init?.body ?? "{}") as { endpoint: string }).endpoint);
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      throw new Error(`the test let a request out: ${url}`);
+    });
+    await run(seen);
+  } finally {
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete g[name];
+    }
+  }
+  return seen;
+}
+
+/** The two keys an account that enabled reminders on this browser has. */
+const claims = (userId: string, endpoint: string, key = VAPID) => ({
+  [`stydra-push-key::${userId}`]: key,
+  [`stydra-push-endpoint::${userId}`]: endpoint,
+});
+
+const pushKeysOf = (seen: Seen, userId: string) => [...seen.store.keys()].filter((k) => k.endsWith(`::${userId}`));
+
+test("the next account on a browser does not take over the last one's subscription", async () => {
+  const { syncPush } = await pushClient();
+  const theirs = subscription("https://push.example/student-a");
+  const seen = await onSharedBrowser({ keys: claims(A, theirs.endpoint), held: theirs }, async () => {
+    await syncPush(B);
+  });
+  assert.deepEqual(seen.posted, [], "student A's endpoint was registered under student B");
+  assert.deepEqual(pushKeysOf(seen, B), [], "and B was marked as having enabled reminders here");
+  assert.equal(seen.subscribes, 0);
+  assert.equal(theirs.ended, 0, "A's subscription is A's to end — at sign-out, not by the next sign-in");
+  assert.deepEqual(Object.fromEntries(seen.store), claims(A, theirs.endpoint));
+});
+
+test("an account with a stale key does not tear down or take another account's subscription", async () => {
+  // A enabled reminders here before the VAPID key changed and never signed
+  // out; B has since pressed the button and holds the browser's subscription.
+  // A's own rotation path would unsubscribe it and post a new one under A.
+  const { syncPush } = await pushClient();
+  const theirs = subscription("https://push.example/student-b");
+  const keys = { ...claims(A, "https://push.example/student-a-old", "BPublicKey_before"), ...claims(B, theirs.endpoint) };
+  const seen = await onSharedBrowser({ keys, held: theirs }, async () => {
+    await syncPush(A);
+  });
+  assert.equal(theirs.ended, 0, "B's reminders were ended by A opening the app");
+  assert.deepEqual(seen.posted, []);
+  assert.equal(seen.subscribes, 0);
+  assert.deepEqual(Object.fromEntries(seen.store), keys);
+});
+
+test("an endpoint the push service rotated is still re-posted for its own account", async () => {
+  // The worker's `pushsubscriptionchange` cannot POST, so the page does. This
+  // is the path the owner check must not have closed.
+  const { syncPush } = await pushClient();
+  const rotated = subscription("https://push.example/student-a-rotated");
+  const seen = await onSharedBrowser(
+    { keys: claims(A, "https://push.example/student-a-before"), held: rotated },
+    async () => {
+      await syncPush(A);
+    },
+  );
+  assert.deepEqual(seen.posted, [rotated.endpoint]);
+  assert.deepEqual(Object.fromEntries(seen.store), claims(A, rotated.endpoint));
+  assert.equal(rotated.ended, 0);
+  assert.equal(seen.subscribes, 0);
+});
+
+test("a subscription no account has claimed is still adopted", async () => {
+  // Granted and subscribed, and the first POST failed while offline: nothing
+  // was stored, for anybody. Whoever is signed in is the one who pressed it.
+  const { syncPush } = await pushClient();
+  const unclaimed = subscription("https://push.example/never-posted");
+  const seen = await onSharedBrowser({ held: unclaimed }, async () => {
+    await syncPush(A);
+  });
+  assert.deepEqual(seen.posted, [unclaimed.endpoint]);
+  assert.deepEqual(Object.fromEntries(seen.store), claims(A, unclaimed.endpoint));
+
+  // The same on a browser another account once used: B pressed the button
+  // here (which ended A's subscription and made this one) and B's POST failed.
+  // A's keys name an endpoint that is gone, so nobody owns this one but B.
+  const lost = subscription("https://push.example/b-never-posted");
+  const before = claims(A, "https://push.example/student-a-ended");
+  const shared = await onSharedBrowser({ keys: before, held: lost }, async () => {
+    await syncPush(B);
+  });
+  assert.deepEqual(shared.posted, [lost.endpoint]);
+  assert.deepEqual(Object.fromEntries(shared.store), { ...before, ...claims(B, lost.endpoint) });
+});
+
+test("a device in step posts nothing, and a changed VAPID key still re-subscribes its owner", async () => {
+  const { syncPush } = await pushClient();
+  const mine = subscription("https://push.example/student-a");
+  const inStep = await onSharedBrowser({ keys: claims(A, mine.endpoint), held: mine }, async () => {
+    await syncPush(A);
+  });
+  assert.deepEqual(inStep.posted, []);
+
+  const old = subscription("https://push.example/student-a");
+  const rekeyed = await onSharedBrowser(
+    { keys: claims(A, old.endpoint, "BPublicKey_before"), held: old },
+    async () => {
+      await syncPush(A);
+    },
+  );
+  assert.equal(old.ended, 1, "a subscription signed with the old key cannot be re-signed");
+  assert.deepEqual(rekeyed.posted, ["https://push.example/made-here-1"]);
+  assert.deepEqual(Object.fromEntries(rekeyed.store), claims(A, "https://push.example/made-here-1"));
+});
+
+test("a permission another account gave does not subscribe the next one", async () => {
+  // After A signs out the browser holds no subscription and still says
+  // "granted", because the permission is the origin's. B said yes to nothing.
+  const { syncPush } = await pushClient();
+  const keys = claims(A, "https://push.example/student-a-ended");
+  const seen = await onSharedBrowser({ keys, held: null }, async () => {
+    await syncPush(B);
+  });
+  assert.equal(seen.subscribes, 0, "B was subscribed on a browser where only A ever asked for reminders");
+  assert.deepEqual(seen.posted, []);
+  assert.deepEqual(Object.fromEntries(seen.store), keys);
+});
+
+test("the account that enabled reminders gets them back when it signs in again", async () => {
+  // Sign-out ended the subscription and left A's two keys, which is what says
+  // this account asked for reminders on this browser.
+  const { syncPush } = await pushClient();
+  const seen = await onSharedBrowser({ keys: claims(A, "https://push.example/student-a-ended"), held: null }, async () => {
+    await syncPush(A);
+  });
+  assert.equal(seen.subscribes, 1);
+  assert.deepEqual(seen.posted, ["https://push.example/made-here-1"]);
+  assert.deepEqual(Object.fromEntries(seen.store), claims(A, "https://push.example/made-here-1"));
+});
+
+test("a granted browser nobody has claimed is still subscribed on the next open", async () => {
+  // One student, who said yes and whose subscribe failed. PushAsk does not ask
+  // a granted browser again, so this is the only thing that ever finishes it.
+  const { syncPush } = await pushClient();
+  const seen = await onSharedBrowser({ held: null }, async () => {
+    await syncPush(A);
+  });
+  assert.equal(seen.subscribes, 1);
+  assert.deepEqual(seen.posted, ["https://push.example/made-here-1"]);
+});
+
+test("ending push on this device ends the browser's subscription and asks the server nothing", async () => {
+  const client = await pushClient();
+  assert.equal(typeof client.endPushOnThisDevice, "function", "lib/push-client.ts has nothing that ends a subscription");
+  const mine = subscription("https://push.example/student-a");
+  const keys = claims(A, mine.endpoint);
+  const seen = await onSharedBrowser({ keys, held: mine }, async () => {
+    await client.endPushOnThisDevice();
+  });
+  assert.equal(mine.ended, 1);
+  assert.deepEqual(seen.posted, []);
+  // Kept: they are how the next open tells the account that asked from the
+  // one that did not — the two tests above.
+  assert.deepEqual(Object.fromEntries(seen.store), keys);
+});
+
+test("ending push is quiet on a browser with nothing to end", { timeout: 2000 }, async () => {
+  const client = await pushClient();
+  assert.equal(typeof client.endPushOnThisDevice, "function");
+  // `serviceWorker.ready` never settles without a worker; this must not wait on it.
+  await onSharedBrowser({ noRegistration: true }, async () => await client.endPushOnThisDevice());
+  await onSharedBrowser({ noPushManager: true }, async () => await client.endPushOnThisDevice());
+  await onSharedBrowser({ held: null }, async () => await client.endPushOnThisDevice());
+});
