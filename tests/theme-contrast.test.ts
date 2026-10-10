@@ -840,3 +840,66 @@ test("the subject cards carry the page's own text on their washes", () => {
     }
   }
 });
+
+/**
+ * The browser is told the app is dark, twice.
+ *
+ * Every theme above is dark, and for a long time nothing said so to the
+ * browser, which went on drawing its own parts for a light page: a black
+ * calendar glyph on the dark exam-date field of /onboarding (the field the
+ * countdown and the reminders are set from), Chrome's pale blue autofill with
+ * black text inside the dark login card, and a white canvas for as long as the
+ * stylesheet took to arrive. Measured in headless Chrome on main: computed
+ * `color-scheme` on <html> was `normal` and the system colour Canvas was
+ * rgb(255, 255, 255).
+ *
+ * Two statements, because they are read at different moments. The viewport
+ * export becomes <meta name="color-scheme" content="dark">, which is in the
+ * first bytes of the document and applies before any CSS. The declaration on
+ * :root is what the cascade carries afterwards.
+ */
+test("the viewport export tells the browser the page is dark before any CSS", () => {
+  const layout = withoutComments(src("app/layout.tsx"));
+  const viewport = /export const viewport\b[^=]*=\s*\{([^}]*)\}/.exec(layout);
+  assert.ok(viewport, "app/layout.tsx no longer exports a viewport object literal");
+  const scheme = /\bcolorScheme\s*:\s*(["'`])([^"'`]*)\1/.exec(viewport[1]);
+  assert.ok(scheme, "the viewport export has no colorScheme, so no <meta name=\"color-scheme\"> is written");
+  // Not "dark light" and not "light dark": there is no light theme to hand a
+  // light-mode reader, only dark tokens under light native controls.
+  assert.equal(scheme[2], "dark");
+});
+
+/**
+ * Where the sheet is, for the one test below that has to look at a comment.
+ * Everything else here reads `css`, the sheet with its comments out, and should.
+ */
+const SHEET_AS_WRITTEN = new URL("../app/globals.css", import.meta.url);
+
+test(":root declares color-scheme: dark, ahead of any comment in its block", () => {
+  // Found in the sheet with its comments out, like everything else in this
+  // file: which block, and on which lines its brace and the declaration sit.
+  const lineOf = (at: number) => css.slice(0, at).split("\n").length - 1;
+  const spans: [number, number][] = [];
+  for (const rule of css.matchAll(/^:root\s*\{([^}]*)\}/gm)) {
+    const decl = /(?:^|[;\s])color-scheme\s*:/.exec(rule[1]);
+    if (decl) spans.push([lineOf(rule.index), lineOf(rule.index + rule[0].indexOf("{") + 1 + decl.index + decl[0].length)]);
+  }
+  assert.equal(spans.length, 1, `expected one :root block declaring color-scheme, found ${spans.length}`);
+
+  // And then the one question a stripped sheet cannot answer, because it is a
+  // question about a comment: does one stand between that brace and that
+  // declaration? Lightning CSS has dropped every declaration after a comment
+  // inside a block in this file, silently and only in the compiled sheet.
+  // withoutCssComments keeps every newline, so the line numbers above are the
+  // lines of the file as written, and those lines are all that is read raw.
+  const written = readFileSync(SHEET_AS_WRITTEN, "utf8").split("\n").slice(spans[0][0], spans[0][1] + 1).join("\n");
+  assert.match(written, /^:root\s*\{[^}]*color-scheme\s*:\s*dark\s*;/, "the stripped sheet and the written one disagree about where :root's color-scheme is");
+  assert.ok(!/\/\*|\*\//.test(written), "a comment sits above color-scheme inside :root, and the compiler drops what follows one");
+
+  // Every value, wherever it is declared, with comments out: a parked
+  // declaration is not one, and a `light` anywhere hands native controls back.
+  const values = [...css.matchAll(/(?:^|[;{\s])color-scheme\s*:\s*([^;}]+)/g)].map((m) => m[1].trim());
+  assert.ok(values.length >= 1, "app/globals.css declares no color-scheme");
+  for (const value of values) assert.equal(value, "dark");
+  assert.ok(!/prefers-color-scheme/.test(css), "the sheet branches on prefers-color-scheme, and there is no light theme to branch to");
+});

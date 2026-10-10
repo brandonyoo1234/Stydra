@@ -216,6 +216,14 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Every theme in lib/themes.ts is dark, and the browser draws its own parts
+  // (the calendar glyph of a date field, an autofilled login field, the canvas
+  // before the stylesheet lands) for a light page unless it is told.
+  // Next writes this as <meta name="color-scheme" content="dark">, which is
+  // read before any CSS; `color-scheme: dark` on :root in globals.css is the
+  // same statement for everything painted after. Dark only: there is no light
+  // theme to fall back to, so this is not `dark light`.
+  colorScheme: "dark",
   // What the soft keyboard is allowed to do to the page. The default is
   // `resizes-visual`: the keyboard shrinks the *visual* viewport and leaves the
   // layout viewport the size it was, so `100dvh` and `position: fixed` — both

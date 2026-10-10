@@ -51,8 +51,19 @@
    Keep notes like this one outside the block. A comment sitting between two
    declarations inside :root made Lightning CSS drop every declaration after
    it — silently, and only in the compiled output, which is a bad way to lose
-   a token. */
+   a token.
+
+   color-scheme is the one line here that is not a token. Every theme in
+   lib/themes.ts is dark, and until the page says so the browser draws its own
+   parts for a light one: a black calendar glyph on the dark exam-date field,
+   a pale blue autofill inside the dark login card, and a white canvas until
+   this sheet lands. The viewport export in app/layout.tsx
+   says the same thing as a meta tag, which is read before any CSS is. It is
+   the first declaration so that no note can ever sit above it in the block.
+   tests/theme-contrast.test.ts holds both. */
 :root {
+  color-scheme: dark;
+
   --r-control: 8px;
   --r-card: 12px;
   --r-panel: 16px;
