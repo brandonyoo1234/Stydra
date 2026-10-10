@@ -74,7 +74,9 @@ function tutorEntrances(): [string, string][] {
   for (const [rel, text] of SCREENS) {
     for (const m of text.matchAll(/<(Link|a|button)(?=[\s>])/g)) {
       const opening = text.slice(m.index, tagEnd(text, m.index));
-      if (!/voice-tutor|open-ai-tutor/.test(opening)) continue;
+      // `openTypedTutor` is lib/tutor-entry.ts: the event on a phone, the
+      // rail's field in a window wide enough to have a rail.
+      if (!/voice-tutor|open-ai-tutor|openTypedTutor\(/.test(opening)) continue;
       out.push([rel, text.slice(m.index, elementEnd(text, m.index))]);
     }
   }
@@ -142,7 +144,7 @@ test(
     // opens the typed tutor (tests/pack-tutor-entry.test.ts), so it has to be
     // found both ways.
     const typed = ([rel, el]: [string, string]) =>
-      rel.startsWith("app/pack/[id]/page.tsx") && el.startsWith("<button") && el.includes("open-ai-tutor");
+      rel.startsWith("app/pack/[id]/page.tsx") && el.startsWith("<button") && el.includes("openTypedTutor(");
     const labelled = tutorLabelled();
     assert.ok(
       entrances.some(typed) && labelled.some(typed),

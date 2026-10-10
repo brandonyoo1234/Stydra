@@ -58,6 +58,7 @@ import { packIdFrom } from "@/lib/pack-id";
 import { useSpeechRecognitionSupported } from "@/lib/speech-recognition";
 import { scrollBehavior } from "@/lib/reduced-motion";
 import { readExamIntent, saveExamIntent } from "@/lib/exam-intent";
+import { openTypedTutor } from "@/lib/tutor-entry";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { useFullscreenDialog } from "@/lib/use-fullscreen-dialog";
 import { useBackGuard, useBackGuardPop } from "@/lib/session-back-guard";
@@ -3668,9 +3669,12 @@ function PackScreen({ id }: { id: string }) {
                         dead label over the feature they are sold.
 
                         So it is something to press again, and what it does is
-                        said in the pill. The tutor's sheet is mounted on every
-                        signed-in screen and opens on this event (app/loading
-                        -wrapper.tsx), the same one the home toolkit sends.
+                        said in the pill. On a phone that is the tutor's sheet,
+                        mounted on every signed-in screen; in a window wide
+                        enough for the tutor's rail the sheet is not drawn, so
+                        there the press lands in the rail's own field, opening
+                        the rail first if it is folded (lib/tutor-entry.ts — a
+                        browser with no recogniser is also desktop Firefox).
                         `min-h-11` because it is a tap target now.
 
                         `flex-wrap` on both, because the pill is the widest
@@ -3681,7 +3685,7 @@ function PackScreen({ id }: { id: string }) {
                         under the label. */}
                     {flashcards.length > 0 && !speechSupported && (
                       <button type="button"
-                        onClick={() => window.dispatchEvent(new CustomEvent("open-ai-tutor"))}
+                        onClick={() => openTypedTutor({ field: t("tutor.askAnything"), expand: t("tutor.expand") })}
                         className="flex min-h-11 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-4 py-2 text-left text-sm font-semibold"
                         style={{ background: "color-mix(in srgb, var(--primary) 12%, var(--bg))", border: `1px solid color-mix(in srgb, var(--primary) 40%, transparent)`, color: S.primary }}>
                         {/* The chat mark, not the microphone the link beside
