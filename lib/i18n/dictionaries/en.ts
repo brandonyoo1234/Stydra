@@ -2080,6 +2080,13 @@ const en = {
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "Reading the first {n} photos. Not read yet: {names}. Add those next — their text goes under this batch.",
     unsupported: "Unsupported file. Upload a PDF, .pptx, .docx, .txt, .md, or a photo ({formats}).",
+    // w54 upload-file-pick: a refused file whose name says what it is gets
+    // the way from it to something this screen reads, in place of the line
+    // above. Chosen by extension in lib/unsupported-file-hint.ts.
+    unsupportedHwp: "Hangul (.hwp) files can’t be read here. In Hangul, choose File > Save as PDF and upload the PDF.",
+    unsupportedHeic: "HEIC photos can’t be read here. Take a screenshot of the photo and upload the screenshot.",
+    unsupportedOldOffice: "Older .ppt and .doc files can’t be read here. Save it as .pptx, .docx or PDF and upload that.",
+    unsupportedExportPdf: "This kind of file can’t be read here. Export it as a PDF and upload the PDF.",
     failed: "Couldn’t read that file.",
     tooBig: "That file is {size} and uploads are capped at {limit}. Split it into smaller files — a chapter or a lecture each — and you’ll get better cards anyway.",
     photosTooBig: "Those photos come to {size} and uploads are capped at {limit}. Send fewer at a time.",

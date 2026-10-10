@@ -1680,6 +1680,11 @@ const ko: Dictionary = {
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "처음 {n}장의 사진을 읽습니다. 아직 읽지 않음: {names}. 이어서 추가하면 그 텍스트가 이 아래에 붙습니다.",
     unsupported: "지원하지 않는 파일입니다. PDF, .pptx, .docx, .txt, .md 또는 사진({formats})을 올려 주세요.",
+    // w54 upload-file-pick
+    unsupportedHwp: "한글(.hwp) 파일은 여기서 읽지 못합니다. 한글에서 파일 > PDF로 저장하기를 선택한 뒤 그 PDF를 올려 주세요.",
+    unsupportedHeic: "HEIC 사진은 여기서 읽지 못합니다. 사진을 스크린샷으로 찍은 뒤 그 스크린샷을 올려 주세요.",
+    unsupportedOldOffice: "예전 형식인 .ppt, .doc 파일은 여기서 읽지 못합니다. .pptx, .docx 또는 PDF로 저장한 뒤 올려 주세요.",
+    unsupportedExportPdf: "이런 파일은 여기서 읽지 못합니다. PDF로 내보낸 뒤 그 PDF를 올려 주세요.",
     failed: "그 파일을 읽지 못했습니다.",
     tooBig: "그 파일은 {size}이고 업로드 한도는 {limit}입니다. 장이나 강의 단위로 나눠 올리면 카드도 더 좋아집니다.",
     photosTooBig: "그 사진들은 합쳐서 {size}이고 업로드 한도는 {limit}입니다. 한 번에 더 적게 보내 주세요.",

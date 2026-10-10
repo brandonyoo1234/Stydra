@@ -1537,6 +1537,11 @@ const ja: Dictionary = {
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "最初の{n}枚の写真を読み込みます。まだ読み込んでいない写真：{names}。続けて追加すると、その文字はこの下に足されます。",
     unsupported: "対応していないファイルです。PDF、.pptx、.docx、.txt、.md、または写真（{formats}）をアップロードしてください。",
+    // w54 upload-file-pick
+    unsupportedHwp: "ハングル（.hwp）のファイルはここでは読み込めません。ハングルで「ファイル」>「PDF として保存」を選び、その PDF をアップロードしてください。",
+    unsupportedHeic: "HEIC の写真はここでは読み込めません。写真のスクリーンショットを撮って、それをアップロードしてください。",
+    unsupportedOldOffice: "古い形式の .ppt や .doc のファイルはここでは読み込めません。.pptx、.docx、または PDF で保存してからアップロードしてください。",
+    unsupportedExportPdf: "この種類のファイルはここでは読み込めません。PDF に書き出して、その PDF をアップロードしてください。",
     failed: "そのファイルを読み取れませんでした。",
     tooBig: "そのファイルは {size} で、アップロードの上限は {limit} です。章や講義ごとに小さく分けると、カードの出来もよくなります。",
     photosTooBig: "写真の合計が {size} で、アップロードの上限は {limit} です。一度に送る枚数を減らしてください。",

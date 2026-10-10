@@ -1593,6 +1593,11 @@ const si: Dictionary = {
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "පළමු ඡායාරූප {n} කියවනු ලැබේ. තවම නොකියවූ: {names}. ඒවා ඊළඟට එකතු කරන්න — ඒවායේ පෙළ මෙයට පහළින් එකතු වේ.",
     unsupported: "සහාය නොදක්වන ගොනුවක්. PDF, .pptx, .docx, .txt, .md, හෝ ඡායාරූපයක් ({formats}) උඩුගත කරන්න.",
+    // w54 upload-file-pick
+    unsupportedHwp: ".hwp ගොනු මෙතැන කියවිය නොහැක. එය සෑදූ යෙදුමෙන් PDF ලෙස සුරකින්න, ඉන්පසු එම PDF එක උඩුගත කරන්න.",
+    unsupportedHeic: "HEIC ඡායාරූප මෙතැන කියවිය නොහැක. ඡායාරූපයේ තිර පිටපතක් ගෙන, එම තිර පිටපත උඩුගත කරන්න.",
+    unsupportedOldOffice: "පැරණි .ppt සහ .doc ගොනු මෙතැන කියවිය නොහැක. එය .pptx, .docx හෝ PDF ලෙස සුරකින්න, ඉන්පසු එය උඩුගත කරන්න.",
+    unsupportedExportPdf: "මෙවැනි ගොනුවක් මෙතැන කියවිය නොහැක. එය PDF ලෙස සුරකින්න, ඉන්පසු එම PDF එක උඩුගත කරන්න.",
     failed: "එම ගොනුව කියවිය නොහැකි විය.",
     tooBig: "එම ගොනුව {size} ක් වන අතර උඩුගත කිරීමේ සීමාව {limit} කි. පරිච්ඡේදයක් හෝ දේශනයක් බැගින් කුඩා ගොනු වලට බෙදන්න — කාඩ්පත් ද වඩා හොඳ වේවි.",
     photosTooBig: "එම ඡායාරූප එකතුව {size} කි; උඩුගත කිරීමේ සීමාව {limit} කි. එක වර අඩුවෙන් එවන්න.",

@@ -1535,6 +1535,11 @@ const zh: Dictionary = {
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "将读取前 {n} 张照片。尚未读取：{names}。接着再添加它们——文字会接在这批下面。",
     unsupported: "不支持这个文件。请上传 PDF、.pptx、.docx、.txt、.md 或照片（{formats}）。",
+    // w54 upload-file-pick
+    unsupportedHwp: "这里读不了韩文（.hwp）文件。请在韩文软件里选择“文件 > 另存为 PDF”，然后上传那个 PDF。",
+    unsupportedHeic: "这里读不了 HEIC 照片。请给照片截个图，然后上传截图。",
+    unsupportedOldOffice: "这里读不了旧版的 .ppt 和 .doc 文件。请另存为 .pptx、.docx 或 PDF，然后上传。",
+    unsupportedExportPdf: "这里读不了这种文件。请导出为 PDF，然后上传那个 PDF。",
     failed: "读不了这个文件。",
     tooBig: "该文件为 {size}，上传上限是 {limit}。请拆成更小的文件——每份一章或一节课——生成的卡片也会更好。",
     photosTooBig: "这些照片共 {size}，上传上限是 {limit}。请一次少传几张。",

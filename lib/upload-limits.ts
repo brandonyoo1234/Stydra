@@ -157,6 +157,24 @@ export function formatMb(
 }
 
 /**
+ * The size under a picked file's name: "25 KB", "<1 KB", or `formatMb`'s
+ * "4.2 MB" from a tenth of a megabyte up.
+ *
+ * A label and nothing else. `formatMb` rounds to a tenth of a megabyte, which
+ * is right for a sentence about a 4 MB cap and prints "0.0 MB" for a one-page
+ * PDF, a short .docx and any photo once it has been redrawn — under the name of
+ * a file the student has just picked, that reads as a file with nothing in it.
+ * Limits and refusals stay on `formatMb`: they compare two numbers and need
+ * them in one unit. "KB" is written the same in every locale, as "MB" is.
+ */
+export function formatFileSize(locale: Locale, bytes: number): string {
+  if (bytes < 1024) return "<1 KB";
+  // 0.1 MB is where one decimal of a megabyte stops rounding to nothing.
+  if (bytes < 0.1 * 1024 * 1024) return `${formatNumber(locale, Math.round(bytes / 1024), { maximumFractionDigits: 0 })} KB`;
+  return formatMb(locale, bytes);
+}
+
+/**
  * Why a selection can't be sent, or null when it can.
  *
  * Two rules, because there are two ways to be refused and they have different

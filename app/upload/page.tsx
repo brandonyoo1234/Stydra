@@ -40,7 +40,9 @@ import { DemoPackOffer } from "@/components/DemoPackOffer";
 import { useI18n } from "@/app/language-provider";
 import { createJsonObjectStream } from "@/lib/jsonl-stream";
 import { STOPPED_T, TRUNCATED_T } from "@/lib/pack-stream";
-import { formatMb, overUploadLimit, readInBrowser } from "@/lib/upload-limits";
+import { formatFileSize, overUploadLimit, readInBrowser } from "@/lib/upload-limits";
+import { decodeNotesBytes } from "@/lib/notes-file-decode";
+import { unsupportedHintFor } from "@/lib/unsupported-file-hint";
 import { readPdfInBrowser, type ExtractedText } from "@/lib/pdf-in-browser";
 import { formatList } from "@/lib/i18n/format";
 import { uploadModeFrom, type UploadMode } from "@/lib/upload-mode";
@@ -1469,15 +1471,26 @@ function UploadForm() {
     // ceiling meets the box's own "Use the first N characters" below it.
     const notesFile = textNotesIn(picked);
     if (notesFile) {
-      let read: string;
+      // As bytes, not as the browser's own text of it: that reads UTF-8 only,
+      // and a file saved by Korean Notepad, a Japanese or Chinese editor or an
+      // old Windows program came back as a box of U+FFFD with Generate
+      // enabled. What the bytes are is worked out in lib/notes-file-decode.ts;
+      // when it cannot tell, the box is left as it was and the student is told
+      // the file was not read.
+      let decoded: ReturnType<typeof decodeNotesBytes>;
       try {
-        read = (await notesFile.slice(0, NOTES_FILE_READ_BYTES).text()).replace(/^﻿/, "");
+        decoded = decodeNotesBytes(new Uint8Array(await notesFile.slice(0, NOTES_FILE_READ_BYTES).arrayBuffer()), locale);
       } catch (err) {
         console.error("[upload] reading a notes file failed:", err);
         if (seq === pickSeq.current) setError(t("uploads.failed"));
         return false;
       }
       if (seq !== pickSeq.current) return false;
+      if (!decoded.ok) {
+        setError(t("uploads.failed"));
+        return false;
+      }
+      const read = decoded.text.replace(/^\uFEFF/, "");
       clearForNewInput();
       setIgnored([]);
       setCutShortAt(null);
@@ -1499,9 +1512,13 @@ function UploadForm() {
 
     if (!sorted.ok) {
       setIgnored([]);
+      // A file whose name says what it is gets the way from it to something
+      // this screen reads (lib/unsupported-file-hint.ts), not the list alone.
+      const hint = sorted.reason === "unsupported" ? unsupportedHintFor(picked) : null;
       setError(
         sorted.reason === "mixed" ? t("uploads.mixedTypes")
           : sorted.reason === "textWithFile" ? t("uploads.textAlone")
+          : hint ? t(hint)
           : t("uploads.unsupported", { formats: imageFormats(locale) }),
       );
       return false;
@@ -3021,13 +3038,13 @@ function UploadForm() {
                   ) : docFiles.length === 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{docFiles[0].name}</p>
-                      <p className="text-sm mt-1" style={{ color: S.muted }}>{formatMb(locale, docFiles[0].size)}</p>
+                      <p className="text-sm mt-1" style={{ color: S.muted }}>{formatFileSize(locale, docFiles[0].size)}</p>
                     </>
                   ) : docFiles.length > 1 ? (
                     <>
                       <p className="font-medium" style={{ color: S.primary }}>{t("uploads.selectedPhotos", { count: docFiles.length })}</p>
                       <p className="text-sm mt-1" style={{ color: S.muted }}>
-                        {formatMb(locale, docFiles.reduce((sum, f) => sum + f.size, 0))}
+                        {formatFileSize(locale, docFiles.reduce((sum, f) => sum + f.size, 0))}
                       </p>
                     </>
                   ) : (
@@ -3050,6 +3067,9 @@ function UploadForm() {
                     {(["extra", "kind"] as const).map((why) => {
                       const names = ignoredFor(ignored, why).map((f) => f.name);
                       if (names.length === 0) return null;
+                      // A HEIC among the photos, a .hwp beside the PDF: the
+                      // same way forward the refusal of one alone gives.
+                      const hint = why === "kind" ? unsupportedHintFor(ignoredFor(ignored, why)) : null;
                       return (
                         <p key={why} role="status" className="text-sm" style={{ color: "#F59E0B" }}>
                           {/* The list is built with the reader's own list
@@ -3070,6 +3090,7 @@ function UploadForm() {
                             : t("uploads.ignoredKind", {
                               names: formatList(locale, names, "conjunction"),
                             })}
+                          {hint && <span className="block mt-1">{t(hint)}</span>}
                         </p>
                       );
                     })}

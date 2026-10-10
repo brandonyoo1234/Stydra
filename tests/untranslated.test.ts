@@ -325,6 +325,7 @@ const LATIN_OK: Record<string, string> = {
   ppt: "*", pptx: "*", txt: "*", WebP: "*",
   md: "*", // uploads.browseHint / unsupported — .md notes go into the box (w40)
   CSV: "*", // landing.faq.a2 — the export downloads as a .csv (app/pack/[id])
+  hwp: "*", HEIC: "*", // uploads.unsupportedHwp / unsupportedHeic — the refused file, named as its icon names it (w54)
   URL: "hi ja si", // zh writes 网址
 
   // ── The demo pack's own content: notation, and the notes file it opens. ──

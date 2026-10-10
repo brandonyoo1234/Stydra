@@ -1588,6 +1588,11 @@ const pt: Dictionary = {
     // upload-notes-box (w34): photos past the limit are read next, not refused.
     ignoredExtraPhotos: "As primeiras {n} fotos serão lidas. Ainda não lidas: {names}. Envie essas em seguida — o texto delas entra embaixo deste.",
     unsupported: "Arquivo não suportado. Envie um PDF, .pptx, .docx, .txt, .md ou uma foto ({formats}).",
+    // w54 upload-file-pick
+    unsupportedHwp: "Arquivos do Hangul (.hwp) não podem ser lidos aqui. No Hangul, escolha Arquivo > Salvar como PDF e envie o PDF.",
+    unsupportedHeic: "Fotos HEIC não podem ser lidas aqui. Tire uma captura de tela da foto e envie a captura.",
+    unsupportedOldOffice: "Arquivos .ppt e .doc antigos não podem ser lidos aqui. Salve como .pptx, .docx ou PDF e envie esse arquivo.",
+    unsupportedExportPdf: "Este tipo de arquivo não pode ser lido aqui. Exporte como PDF e envie o PDF.",
     failed: "Não conseguimos ler esse arquivo.",
     tooBig: "Esse arquivo tem {size} e o limite de envio é {limit}. Divida em arquivos menores — um capítulo ou uma aula em cada — e os cartões ainda saem melhores.",
     photosTooBig: "Essas fotos somam {size} e o limite de envio é {limit}. Envie menos por vez.",
