@@ -514,6 +514,28 @@ export function startersByUser(
  * It also means the nudge never competes with the daily reminder. An account
  * that starts rating cards has `card_progress` rows, is no longer a starter,
  * and gets the due mail instead.
+ *
+ * Never on the day the pack was made. The cron runs at 14:00 UTC, which is
+ * 19:30 in Colombo and 23:00 in Seoul: the evening a student sits down in. A
+ * pack made eight minutes before the run belongs to somebody who is about to
+ * study it, "your flashcards are waiting" told them nothing, and the send
+ * stamped `last_reminder_sent` — so the one mail the account will ever get was
+ * spent on the one evening it was not needed. `noPackNudge` refuses the signup
+ * day for the same reason. The pack waits for the next run, and a student who
+ * rated a card in between has stopped being a starter by then.
+ *
+ * One clock for the whole function: the pack's day is `dayKey` of the stored
+ * `packs.created_at`, a timestamp Postgres hands back in UTC, and today is
+ * `localDateKey` of this process, which is UTC where the cron runs. They are
+ * the two keys `studiedWithin` compares one line down, so the floor and the
+ * window cannot disagree about which day it is. A pack dated after today waits
+ * too; the window alone used to let tomorrow's key through.
+ *
+ * The floor costs the window its first night and nothing else: a pack is
+ * eligible from the day after it was made to the last day of the window, which
+ * is thirteen nights of the default fourteen. A window of 1 means today only
+ * and so reaches nobody, here as in `noPackNudge`; 2 is the smallest value of
+ * `REMINDER_ACTIVATION_WITHIN_DAYS` that sends anything.
  */
 export function activationPack(input: {
   /** From `startersByUser`. */
@@ -526,7 +548,9 @@ export function activationPack(input: {
   const { pack, lastSent } = input;
   if (!pack || lastSent) return null;
   const days = input.windowDays ?? ACTIVATION_WITHIN_DAYS;
-  return studiedWithin([dayKey(pack.createdAt)], days, input.today) ? pack : null;
+  const made = dayKey(pack.createdAt);
+  if (made >= localDateKey(input.today)) return null;
+  return studiedWithin([made], days, input.today) ? pack : null;
 }
 
 // ── The no-pack nudge ──────────────────────────────────────────────────────

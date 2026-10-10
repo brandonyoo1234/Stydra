@@ -46,6 +46,7 @@ import {
 import { activationHtml, activationSubject, activationText, copyFor, makeUnsubToken } from "../lib/reminders";
 import { LOCALES, type Locale } from "../lib/i18n/config";
 import { LANG_PARAM } from "../lib/i18n";
+import { localDateKey } from "../lib/dates";
 import en from "../lib/i18n/dictionaries/en";
 import { withoutComments } from "./strip-comments";
 
@@ -142,6 +143,70 @@ test("the pack has to be recent enough for the sentence to be true", () => {
   const outside = { id: 2, title: "a", createdAt: daysAgo(ACTIVATION_WITHIN_DAYS + 1) };
   assert.deepEqual(activationPack({ pack: inside, lastSent: null, today: TODAY }), inside);
   assert.equal(activationPack({ pack: outside, lastSent: null, today: TODAY }), null);
+});
+
+// ── Not on the day the pack was made ───────────────────────────────────────
+//
+// The fixtures are written the way the column reads back, a UTC timestamp,
+// and on the key this process calls today, so each one is the same case in
+// whatever timezone the suite runs. In UTC, where the cron runs, the first is
+// to the minute what the w52 audit measured: a pack made at 13:52 and a run at
+// 14:00.
+
+const RUN = new Date("2026-10-10T14:00:00Z");
+const RUN_DAY = localDateKey(RUN);
+const nightsLater = (n: number) => new Date(RUN.getTime() + n * 86_400_000);
+
+test("a pack made eight minutes before the run is not mailed that evening", () => {
+  const starter = { id: 1, title: "Biology 101", createdAt: `${RUN_DAY}T13:52:00.000Z` };
+  assert.equal(activationPack({ pack: starter, lastSent: null, today: RUN }), null);
+});
+
+test("a pack made five minutes into the run's day waits as well", () => {
+  for (const createdAt of [`${RUN_DAY}T00:05:00+00:00`, `${RUN_DAY}T00:05:00.000Z`, `${RUN_DAY} 00:05:00+00`, RUN_DAY]) {
+    const starter = { id: 1, title: "Biology 101", createdAt };
+    assert.equal(activationPack({ pack: starter, lastSent: null, today: RUN }), null, createdAt);
+  }
+});
+
+test("the pack that waited is mailed by the next night's run", () => {
+  const starter = { id: 1, title: "Biology 101", createdAt: `${RUN_DAY}T13:52:00.000Z` };
+  assert.deepEqual(activationPack({ pack: starter, lastSent: null, today: nightsLater(1) }), starter);
+  // And it was only ever a wait: the cap and the window still decide the rest.
+  assert.equal(activationPack({ pack: starter, lastSent: "2026-10-11T14:00:03Z", today: nightsLater(1) }), null);
+  assert.equal(activationPack({ pack: starter, lastSent: null, today: nightsLater(ACTIVATION_WITHIN_DAYS) }), null);
+});
+
+test("a pack dated after today is not mailed either", () => {
+  // The window alone let tomorrow's key through, and a day two ahead was only
+  // refused by it. One rule now says both.
+  for (const ahead of [1, 3]) {
+    const starter = { id: 1, title: "Biology 101", createdAt: `${localDateKey(nightsLater(ahead))}T00:05:00.000Z` };
+    assert.equal(activationPack({ pack: starter, lastSent: null, today: RUN }), null, `${ahead} day(s) ahead`);
+  }
+});
+
+test("waiting a night cannot carry a pack out of the window", () => {
+  // Eligible from the day after it was made to the window's last day: every
+  // night of the default but the first, and never none of them.
+  const starter = { id: 1, title: "Biology 101", createdAt: `${RUN_DAY}T13:52:00.000Z` };
+  const mailedOn: number[] = [];
+  for (let n = 0; n <= ACTIVATION_WITHIN_DAYS + 1; n++) {
+    if (activationPack({ pack: starter, lastSent: null, today: nightsLater(n) })) mailedOn.push(n);
+  }
+  assert.deepEqual(mailedOn, Array.from({ length: ACTIVATION_WITHIN_DAYS - 1 }, (_, i) => i + 1));
+  assert.ok(ACTIVATION_WITHIN_DAYS >= 2, "a one-day window leaves no night on which this mail can be sent");
+});
+
+test("the dial's smallest useful value is two days", () => {
+  // `REMINDER_ACTIVATION_WITHIN_DAYS=1` means today only, and today is the day
+  // both nudges refuse. Said here so that nobody finds it out from a quiet run.
+  const starter = { id: 1, title: "Biology 101", createdAt: `${RUN_DAY}T13:52:00.000Z` };
+  for (let n = 0; n <= 3; n++) {
+    assert.equal(activationPack({ pack: starter, lastSent: null, windowDays: 1, today: nightsLater(n) }), null);
+  }
+  assert.deepEqual(activationPack({ pack: starter, lastSent: null, windowDays: 2, today: nightsLater(1) }), starter);
+  assert.equal(activationPack({ pack: starter, lastSent: null, windowDays: 2, today: nightsLater(2) }), null);
 });
 
 test("no pack, no mail", () => {
