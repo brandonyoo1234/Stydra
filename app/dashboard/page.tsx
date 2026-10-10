@@ -620,19 +620,30 @@ export default function Dashboard() {
       // A truncated pack read belongs here rather than below: the library did
       // arrive, just not all of it, and every number on the screen is then
       // counted over a slice.
+      //
+      // Said once per run, and for a read that worked too. The run used to
+      // write the banner only when it had something to complain of, so whoever
+      // started a re-read had to clear the last one first, and a read that
+      // failed again took the banner down and put it back: on a bad
+      // connection, a blink (and an alert read out again) at every return to
+      // the tab. Now the run's own verdict is the one write. A read that
+      // worked clears a banner left standing, and one that failed the same way
+      // hands React the value it already holds, which is no render at all.
+      let verdict: "loadIncomplete" | "loadFailed" | null = null;
       if (!packsRes.complete || !progressRes.complete || !sessionsRes.complete
           || examRes.error || !examRes.complete) {
         console.error("[dashboard] part of the dashboard didn't load:",
           packsRes.error ?? progressRes.error ?? sessionsRes.error ?? examRes.error);
-        setLoadError("loadIncomplete");
+        verdict = "loadIncomplete";
       }
       // Checked last because it outranks the above: an empty `packs` is the
       // "create your first pack" screen, shown to a student whose library is
       // perfectly intact and simply didn't arrive.
       if (packsRes.error) {
         console.error("[dashboard] couldn't load the packs:", packsRes.error);
-        setLoadError("loadFailed");
+        verdict = "loadFailed";
       }
+      setLoadError(verdict);
       const uname = profileRes.row?.username || userData.user.email?.split("@")[0] || "";
       setFirstName(uname.charAt(0).toUpperCase() + uname.slice(1));
       // Off the row the greeting just read. A profile read that failed leaves
@@ -792,11 +803,20 @@ export default function Dashboard() {
   // "Let's build your first pack" over an intact library until the read
   // lands. That one is a Retry. See lib/use-new-day.ts.
   //
-  // The hook calls this one callback for its second trigger too, the page
-  // back the same day after half a minute or more away, and every sentence
-  // above holds there: a queue cleared on another device left "14 cards ready
-  // for review" on this screen until a reload, the library is still the
-  // student's, and a banner from the read before is this read's to put back.
+  // The hook's second trigger, the page back the same day after half a minute
+  // or more away, has a callback of its own, and it starts the read and does
+  // nothing else. A queue cleared on another device left "14 cards ready for
+  // review" on this screen until a reload, so the read is wanted. But a
+  // student on a bad connection goes between this tab and their notes all
+  // evening, and through the morning's callback each return took the
+  // "couldn't load" banner down and put it back, and a library that had never
+  // arrived drew its skeleton again every time. So whatever the last read left
+  // on screen stays exactly as it is while this one is out. That includes the
+  // LoadFailed panel, and it is why the empty-library hero cannot be drawn
+  // here: the error that panel is gated on is not touched. The loader's one
+  // `setLoadError` at the end of its run is what changes the screen: to no
+  // banner when the read worked, and to the value already held, which is no
+  // render, when it failed the same way.
   useNewDay(() => {
     // `studyPacks`, the gate's own list, is declared further down.
     if (loadError === "loadFailed" && packs.length === 0 && sharedPacks.length === 0) {
@@ -804,6 +824,8 @@ export default function Dashboard() {
       return;
     }
     setLoadError(null);
+    setReloadKey((k) => k + 1);
+  }, () => {
     setReloadKey((k) => k + 1);
   });
 

@@ -209,9 +209,17 @@ test("restarting the read puts the total back to not knowing", () => {
   // failed there is no library up and the total is unknown, and that case
   // has to go to Retry, which resets it (Retry's own restart is checked
   // below). tests/new-day-reload pins the rest of that callback.
+  //
+  // The same-day return, the call's second callback, keeps the total up as
+  // well, and may because the bump is all it is: it clears no error, so a
+  // library that never arrived stays behind its LoadFailed panel and the
+  // stale total is drawn nowhere it was not already drawn. Exactly the bump
+  // is what is exempt; a second statement in there puts this test back to
+  // asking for the reset.
   const newDay = [...DASH.matchAll(
-    /useNewDay\(\(\) => \{\s*if \(loadError === "loadFailed" && packs\.length === 0 && sharedPacks\.length === 0\) \{\s*retry\(\);\s*return;\s*\}[\s\S]*?\n\s*\}\);/g,
+    /useNewDay\(\(\) => \{\s*if \(loadError === "loadFailed" && packs\.length === 0 && sharedPacks\.length === 0\) \{\s*retry\(\);\s*return;\s*\}(?:(?!\n  \}, \(\) => \{)[\s\S])*?\n  \}(?:, \(\) => \{\s*setReloadKey\(\(k\) => k \+ 1\);\s*\})?\);/g,
   )].map((n) => [n.index, n.index + n[0].length]);
+  assert.equal(newDay.length, 1, `${DASH_PATH} no longer calls useNewDay in the shape this exemption was written for`);
   let restarts = 0;
   for (const m of DASH.matchAll(/\bsetReloadKey\s*\(/g)) {
     restarts++;

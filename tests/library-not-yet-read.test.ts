@@ -200,6 +200,34 @@ function quietMorningReread(rel: string, code: string, handler: string, flag: st
   return retryAt >= 0 && raises(flag).test(block(code, code.indexOf("{", retryAt)));
 }
 
+/**
+ * The dashboard's same-day return — the tab shown again after half a minute —
+ * restarts the read without the skeleton too, and needs no failed-first
+ * statement, for a different reason: it changes nothing else. The error it
+ * found standing is still standing while the read is out, so a library that
+ * never arrived keeps its LoadFailed panel and there is no moment at which
+ * "Let's build your first pack" could be drawn; the loader alone replaces the
+ * error, once, when it has the answer.
+ *
+ * So it passes only as exactly the bump, as the second argument of the call
+ * whose first is the morning's, and only while the loader's one write of its
+ * verdict comes after the pack read.
+ */
+function quietSameDayReturn(rel: string, code: string, handler: string, flag: string): boolean {
+  if (rel !== "app/dashboard/page.tsx" || flag !== "loading") return false;
+  if (!/^\{\s*setReloadKey\(\(k\) => k \+ 1\);\s*\}$/.test(handler)) return false;
+  const call = code.indexOf("useNewDay(() => {");
+  if (call < 0) return false;
+  const morning = block(code, code.indexOf("{", call));
+  if (!quietMorningReread(rel, code, morning, flag)) return false;
+  const after = code.slice(call + "useNewDay(() => ".length + morning.length);
+  if (!after.startsWith(", () => " + handler + ");")) return false;
+  const loader = code.indexOf("async function loadAll() {");
+  const read = code.indexOf("await reads(userData.user.id)", loader);
+  const verdict = code.indexOf("setLoadError(verdict);", loader);
+  return loader >= 0 && read > loader && verdict > read && !/setLoadError\(null\)/.test(code.slice(loader, verdict));
+}
+
 test("nothing invites a student to build their first pack before their packs have been read", () => {
   const screens = scan();
   const sites = screens.reduce((n, s) => n + s.sites, 0);
@@ -231,6 +259,7 @@ test("restarting the read puts the screen back to not knowing", () => {
           const handler = enclosingBlock(code, m.index);
           if (raises(flag).test(handler)) continue;
           if (quietMorningReread(rel, code, handler, flag)) continue;
+          if (quietSameDayReturn(rel, code, handler, flag)) continue;
           stale.push(`${rel}: ${setterFor(dep)} starts the read again with ${flag} still saying it finished`);
         }
       }

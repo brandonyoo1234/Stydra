@@ -157,7 +157,8 @@ test("with a stored session the five reads leave before the auth server has answ
   assert.deepEqual((d.last("setPacks") as { id: number }[]).map((p) => p.id), [1]);
   assert.equal(d.last("setPackTotal"), 1);
   assert.equal(d.last("setPlan"), "free");
-  assert.equal(d.last("setLoadError"), undefined);
+  // The loader's one verdict for a run that read everything.
+  assert.equal(d.last("setLoadError"), null);
   assert.equal(d.last("setLoading"), false);
 });
 
@@ -196,7 +197,7 @@ test("another account's id in storage: its rows are never used and the reads run
   for (const [name, calls] of Object.entries(d.set)) {
     assert.ok(!JSON.stringify(calls).includes("mallory"), `${name} was handed the stored account's rows`);
   }
-  assert.equal(d.last("setLoadError"), undefined);
+  assert.equal(d.last("setLoadError"), null);
   assert.equal(d.last("setLoading"), false);
 });
 

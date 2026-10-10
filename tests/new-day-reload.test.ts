@@ -371,11 +371,22 @@ const SCREENS: { file: string; call: RegExp; why: string }[] = [
   },
 ];
 
-test("the dashboard's one callback is both triggers': the hook's onReturn defaults to onNewDay", () => {
-  // tests/library-not-yet-read and tests/library-total-counted let exactly one
-  // quiet `setReloadKey` stand on the dashboard, the one inside this callback,
-  // so the same-day return is the same callback and not a second handler.
-  dashboardNewDay();
+test("the dashboard's same-day return is its own callback, and only starts the read again", () => {
+  // It was the morning callback until w54, by the hook's default. The morning
+  // one clears last night's error and sends a library that never arrived to
+  // Retry; run on every return to the tab, that took the "couldn't load" banner
+  // down and put it back each time on a connection still failing, and blanked
+  // the LoadFailed panel to the skeleton. The same-day one changes nothing on
+  // screen: the loader writes what the read found when the read lands.
+  // tests/library-not-yet-read and tests/library-total-counted let this quiet
+  // `setReloadKey` stand only as exactly this.
+  const { sameDay } = dashboardNewDay();
+  assert.equal(sameDay.trim(), "setReloadKey((k) => k + 1);");
+  assert.doesNotMatch(sameDay, /\bretry\(/, "a return to the tab should not be a Retry, which puts the skeleton up");
+  assert.doesNotMatch(sameDay, /setLoadError\(/, "a return to the tab should leave the error for the loader to replace");
+  assert.doesNotMatch(sameDay, /setLoading\(/);
+  assert.doesNotMatch(sameDay, /setPackTotal\(/);
+  // The default is still there for a screen that passes one callback.
   assert.match(withoutComments(read(HOOK)), /onReturn: \(\) => void = onNewDay/);
 });
 
@@ -419,17 +430,26 @@ test("/review knows an untouched session from the session itself, and forgets at
 // Code only: a commented-out line must not pass a pin (Session 49 (d)).
 const FAILED_FIRST =
   /^\s*if \(loadError === "loadFailed" && packs\.length === 0 && sharedPacks\.length === 0\) \{\s*retry\(\);\s*return;\s*\}/;
-function dashboardNewDay(): { body: string; failed: RegExpExecArray | null; quiet: string } {
+// `sameDay` is the second callback's body, the one a return on the same day runs.
+function dashboardNewDay(): { body: string; failed: RegExpExecArray | null; quiet: string; sameDay: string } {
   const src = withoutComments(read("app/dashboard/page.tsx"));
   const open = "useNewDay(() => {";
   const at = src.indexOf(open);
   assert.ok(at > 0, "the dashboard should call useNewDay with a block callback");
   assert.equal(src.indexOf("useNewDay(", at + 1), -1, "the dashboard should call useNewDay once");
   const end = src.indexOf("\n  });", at);
-  assert.ok(end > at, "the callback should close with `});` at the component's indent");
-  const body = src.slice(at + open.length, end);
+  assert.ok(end > at, "the call should close with `});` at the component's indent");
+  const between = "\n  }, () => {";
+  const split = src.indexOf(between, at);
+  assert.ok(split > at && split < end, "the dashboard should pass the same-day return a callback of its own");
+  const body = src.slice(at + open.length, split);
   const failed = FAILED_FIRST.exec(body);
-  return { body, failed, quiet: failed ? body.slice(failed[0].length) : body };
+  return {
+    body,
+    failed,
+    quiet: failed ? body.slice(failed[0].length) : body,
+    sameDay: src.slice(split + between.length, end),
+  };
 }
 
 test("the dashboard's morning re-read clears last night's 'couldn't load' banner", () => {

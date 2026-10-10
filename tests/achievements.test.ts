@@ -205,7 +205,10 @@ function guardedComplete(code: string): string[] {
     const end = closeParen(code, m.index + m[0].length - 1);
     const open = code.indexOf("{", end);
     if (open < 0 || code.slice(end, open).trim() !== "") continue;
-    if (!/set(?:LoadError|LoadFailed)\(/.test(block(code, open))) continue;
+    // The dashboard's loader decides its banner once per run and writes it once,
+    // after every branch has had its say (`setLoadError(verdict)`), so there the
+    // guard's own block names the verdict rather than the setter.
+    if (!/set(?:LoadError|LoadFailed)\(|\bverdict = "load(?:Incomplete|Failed)"/.test(block(code, open))) continue;
     for (const c of code.slice(m.index, end).matchAll(/!(\w+)\.complete\b/g)) out.add(c[1]);
   }
   return [...out].sort();

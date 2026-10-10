@@ -39,7 +39,9 @@ test("a hard load of the dashboard asks the auth server once, with the language 
   assert.equal(w.userRequests(), 1, "the dashboard sent its own GET /auth/v1/user beside the provider's");
   assert.equal(d.last("setUserId"), USER.id);
   assert.equal(d.last("setFirstName"), "Ada");
-  assert.equal(d.last("setLoadError"), undefined);
+  // A run that read everything says so: the loader writes its one verdict per
+  // run, and a whole read's verdict is null (tests/dashboard-quiet-return.test.ts).
+  assert.equal(d.last("setLoadError"), null);
   assert.equal(d.last("setLoading"), false);
 });
 
@@ -119,5 +121,5 @@ test("an auth server that answers with a failure says loadFailed, and Try again 
   const retry = await dashboard(w.client);
   assert.equal(w.userRequests(), 2, "Try again was handed the failure it had already shown");
   assert.equal(retry.last("setUserId"), USER.id);
-  assert.equal(retry.last("setLoadError"), undefined);
+  assert.equal(retry.last("setLoadError"), null);
 });
