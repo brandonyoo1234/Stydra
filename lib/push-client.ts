@@ -1,5 +1,6 @@
 import { fetchWithDeadline } from "@/lib/fetch-deadline";
 import { browserTimeZone } from "@/lib/i18n/format";
+import { localSessionUid } from "@/lib/last-saved-pack";
 import { getAuthHeaders } from "@/lib/supabase";
 import { SCOPE, scopedKey } from "@/lib/user-scope";
 import { isInAppBrowser } from "@/lib/webview";
@@ -27,7 +28,9 @@ import { isInAppBrowser } from "@/lib/webview";
  * And a device that has never subscribed is not handed the first student's
  * subscription either: `syncPush` leaves alone an endpoint another account's
  * key names, and `endPushOnThisDevice` ends the subscription at sign-out. The
- * second student gets reminders there by pressing the button, like the first.
+ * second student gets reminders there by pressing the button, like the first —
+ * and has a button to press, because `pushSupport` does not call a permission
+ * "on" for an account that has no claim here while another one does.
  */
 
 /** The VAPID key this account's subscription on this device was created with. */
@@ -117,9 +120,45 @@ function standaloneNow(): boolean {
   }
 }
 
-/** What this browser, right now, can do about push. */
+/**
+ * Is the "granted" this browser reports somebody else's answer?
+ *
+ * The permission is the origin's, so on a shared computer it reads "granted"
+ * for every account after the first one says yes. `syncPush` will not enrol
+ * the next account on the strength of it, which left that account with a
+ * verdict of "on" and nothing behind it: Settings drew the tick, every ask is
+ * drawn for "ready" alone, and so the second student on a family laptop had
+ * no reminders there and no control anywhere that would give them any.
+ *
+ * True when the account signed in has no endpoint stored here and another
+ * account does. Who is signed in is read off the device (`localSessionUid`)
+ * because every caller asks `pushSupport()` in a render, with no argument and
+ * nothing to await. When the device does not say, or nobody else has a claim,
+ * this is false and the verdict is what it always was — a lone account with
+ * nothing stored is the offline first POST, which `syncPush` finishes itself.
+ */
+function grantedToSomebodyElse(): boolean {
+  const userId = localSessionUid();
+  const endpointStore = scopedKey(PUSH_ENDPOINT_STORAGE, userId);
+  if (!userId || !endpointStore || readLocal(endpointStore) !== null) return false;
+  return otherPushAccounts(userId).length > 0;
+}
+
+/**
+ * What this browser, right now, can do about push — for the account using it.
+ *
+ * "ready" rather than "on" when the permission was another account's doing:
+ * the press then goes through `enablePush` like anybody's first, the browser
+ * answers "granted" without raising a prompt, and the subscription it makes is
+ * this account's own.
+ */
 export function pushSupport(): PushSupport {
   if (typeof window === "undefined" || typeof navigator === "undefined") return "unsupported";
+  const verdict = pushSupportFromBrowser();
+  return verdict === "on" && grantedToSomebodyElse() ? "ready" : verdict;
+}
+
+function pushSupportFromBrowser(): PushSupport {
   return pushSupportFrom({
     hasServiceWorker: "serviceWorker" in navigator,
     hasPushManager: "PushManager" in window,
@@ -457,12 +496,23 @@ export async function syncPush(userId: string | null | undefined): Promise<void>
     // Somebody else's — see `otherPushAccounts`. Ahead of the unsubscribe as
     // well as the POST: an account whose own key has gone stale must not tear
     // down the reminders of whoever holds the browser's subscription now.
+    //
+    // And this account's own two keys go, if it has them. They name a
+    // subscription that no longer exists — the other account pressed the
+    // button after this one, which ended it — and while they are stored
+    // `pushSupport` answers "on" for reminders this account is not getting.
+    // Without them it answers "ready", and the button is how they come back.
     const others = otherPushAccounts(userId);
-    if (existing && claimedByOneOf(existing.endpoint, others)) return;
+    if (existing && claimedByOneOf(existing.endpoint, others)) {
+      clearLocal(keyStore);
+      clearLocal(endpointStore);
+      return;
+    }
     // Nothing here to sync, and nothing this account ever asked for: the
     // "granted" above is another account's answer. Subscribing now would be
     // enrolling them on a machine they said yes to nothing on, and taking the
-    // one slot lib/push-store.ts keeps away from their own phone.
+    // one slot lib/push-store.ts keeps away from their own phone. They are
+    // offered the button instead — `grantedToSomebodyElse`.
     if (!existing && storedKey === null && others.length > 0) return;
     if (existing && storedKey !== null && storedKey !== key) await existing.unsubscribe();
 

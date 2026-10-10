@@ -279,7 +279,7 @@ async function onSharedBrowser(b: Shared, run: (seen: Seen) => Promise<void>): P
   let held = b.held ?? null;
   const seen: Seen = { store, posted: [], subscribes: 0 };
 
-  const notification = { permission: "granted" };
+  const notification = { permission: "granted", requestPermission: async () => "granted" };
   const registration = {
     pushManager: b.noPushManager
       ? undefined
@@ -366,7 +366,82 @@ test("an account with a stale key does not tear down or take another account's s
   assert.equal(theirs.ended, 0, "B's reminders were ended by A opening the app");
   assert.deepEqual(seen.posted, []);
   assert.equal(seen.subscribes, 0);
-  assert.deepEqual(Object.fromEntries(seen.store), keys);
+  // A's two keys named a subscription B's press ended. Kept, they are what
+  // makes Settings tick "on" for reminders A is not getting.
+  assert.deepEqual(Object.fromEntries(seen.store), claims(B, theirs.endpoint));
+});
+
+// ── and what each account is told about it ──────────────────────────────────
+
+/**
+ * Not enrolling the second account is half of it. Every surface that offers
+ * the button draws it for `pushSupport() === "ready"` and nothing else, and
+ * Settings draws a tick for "on" — and the permission is the origin's, so it
+ * read "on" for the second student too: a tick, no subscription, and no
+ * button anywhere. Who is signed in is what supabase-js keeps on the device.
+ */
+const session = (userId: string) => ({ "sb-stub-auth-token": JSON.stringify({ user: { id: userId } }) });
+
+test("the next account is offered the button, not told reminders are on", async () => {
+  const { pushSupport, syncPush } = await pushClient();
+  const ended = claims(A, "https://push.example/student-a-ended");
+  // A signed out, which ended the subscription and kept A's keys.
+  await onSharedBrowser({ keys: { ...ended, ...session(B) }, held: null }, async () => {
+    assert.equal(pushSupport(), "ready");
+    await syncPush(B);
+    assert.equal(pushSupport(), "ready", "an app open that enrolled nobody took the button away");
+  });
+  // A's session ran out instead, and A's subscription is still the browser's.
+  const live = subscription("https://push.example/student-a");
+  await onSharedBrowser({ keys: { ...claims(A, live.endpoint), ...session(B) }, held: live }, async () => {
+    assert.equal(pushSupport(), "ready");
+  });
+  // The account that did ask is still told so, signed in again or never out.
+  await onSharedBrowser({ keys: { ...ended, ...session(A) }, held: null }, async () => {
+    assert.equal(pushSupport(), "on");
+  });
+  // One student, granted, nothing stored for anybody: `syncPush` finishes
+  // that by itself, so there is no question to put.
+  await onSharedBrowser({ keys: session(A), held: null }, async () => {
+    assert.equal(pushSupport(), "on");
+  });
+  // And a device that does not say who is signed in is told what it was.
+  await onSharedBrowser({ keys: ended, held: null }, async () => {
+    assert.equal(pushSupport(), "on");
+  });
+});
+
+test("pressing it gives the next account a subscription of its own", async () => {
+  const { enablePush, pushSupport } = await pushClient();
+  const theirs = subscription("https://push.example/student-a");
+  const seen = await onSharedBrowser({ keys: { ...claims(A, theirs.endpoint), ...session(B) }, held: theirs }, async () => {
+    assert.equal(await enablePush(B), "on");
+    assert.equal(pushSupport(), "on");
+  });
+  assert.equal(theirs.ended, 1, "B's reminders were put on the endpoint A's server row still names");
+  assert.equal(seen.subscribes, 1);
+  assert.deepEqual(seen.posted, ["https://push.example/made-here-1"]);
+  assert.deepEqual(pushKeysOf(seen, B).sort(), Object.keys(claims(B, "")).sort());
+});
+
+test("the account whose subscription was replaced is offered the button back", async () => {
+  // B pressed it after A, and now holds the browser's subscription. A opens
+  // the app: no reminders are coming to A here, and A's stored keys said "on".
+  const { enablePush, pushSupport, syncPush } = await pushClient();
+  const theirs = subscription("https://push.example/student-b");
+  const keys = { ...claims(A, "https://push.example/student-a-ended"), ...claims(B, theirs.endpoint), ...session(A) };
+  const seen = await onSharedBrowser({ keys, held: theirs }, async (now) => {
+    assert.equal(pushSupport(), "on", "before the app open has looked, A's keys are all there is to go on");
+    await syncPush(A);
+    assert.equal(pushSupport(), "ready");
+    assert.deepEqual(now.posted, []);
+    assert.equal(theirs.ended, 0);
+    assert.equal(await enablePush(A), "on");
+    assert.equal(pushSupport(), "on");
+  });
+  assert.equal(theirs.ended, 1);
+  assert.deepEqual(seen.posted, ["https://push.example/made-here-1"]);
+  assert.deepEqual(pushKeysOf(seen, A).sort(), Object.keys(claims(A, "")).sort());
 });
 
 test("an endpoint the push service rotated is still re-posted for its own account", async () => {
