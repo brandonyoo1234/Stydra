@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, type Ref } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { packIdFrom } from "@/lib/pack-id";
@@ -811,17 +811,19 @@ function TutorMeter({ usage, userId, email, offer = true }: {
  * live region, and a status inside a log is read twice, so the sheet leaves
  * it off.
  */
-function TutorOffer({ usage, userId, email, className, announced = false }: {
+function TutorOffer({ usage, userId, email, className, announced = false, ref }: {
   usage: Allowance | null;
   userId: string | null;
   email: string | null;
   className?: string;
   announced?: boolean;
+  /** The block itself, for the sheet that opens on it. */
+  ref?: Ref<HTMLDivElement>;
 }) {
   const { t } = useI18n();
   if (!usage) return null;
   return usage.used >= usage.quota ? (
-    <div data-tutor-offer className={`rounded-lg p-3${className ? ` ${className}` : ""}`} style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
+    <div ref={ref} data-tutor-offer className={`rounded-lg p-3${className ? ` ${className}` : ""}`} style={{ background: "color-mix(in srgb, #F59E0B 10%, var(--bg))", border: "1px solid color-mix(in srgb, #F59E0B 35%, var(--bg))" }}>
       <p role={announced ? "status" : undefined} className="text-xs leading-relaxed" style={{ color: "#F59E0B" }}>
         {t("errors.quotaChatFree", { quota: usage.quota })}
       </p>
@@ -1120,20 +1122,45 @@ function MobileAISheet({ tutor, open, onClose }: {
   const openerRef = useRef<HTMLElement | null>(null);
   // The sheet itself, so Tab can be kept inside it — see the effect below.
   const sheetRef = useRef<HTMLDivElement>(null);
+  // The offer and the close button: where a sheet opened at the wall starts.
+  const offerRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // This opening has been placed. `spent` is read below, so the effect runs
+  // again when the tenth reply lands in an open sheet, and that is not an open.
+  const placedRef = useRef(false);
 
   useEffect(() => {
     if (open) {
+      if (placedRef.current) return;
+      placedRef.current = true;
       openerRef.current = document.activeElement as HTMLElement | null;
+      if (spent) {
+        // Opened with the month already spent. The field can only be answered
+        // with the refusal that is already on the screen, and on a phone
+        // focusing it raises the keyboard, which takes half the sheet away
+        // from the one screen that quotes the price. Focus goes to the close
+        // button instead: inside the sheet, so Tab stays in it, and no
+        // keyboard. And the log opens on the offer, its sentence and its first
+        // button: in Sinhala at 320x568 the block is twice the height of the
+        // log and the button lay half under the composer. `nearest` moves the
+        // log alone and not the sheet, and moves nothing where both already
+        // show. The button second, for a log too short to hold both.
+        setTimeout(() => closeRef.current?.focus(), 300);
+        offerRef.current?.scrollIntoView({ block: "nearest" });
+        offerRef.current?.querySelector("a, button")?.scrollIntoView({ block: "nearest" });
+        return;
+      }
       setTimeout(() => inputRef.current?.focus(), 300);
       // Where the conversation was left: at the top of an answer, or at its end.
       (replyRef.current ?? bottomRef.current)?.scrollIntoView();
       return;
     }
+    placedRef.current = false;
     // `inert` sends focus to <body> when the sheet closes. Put it back where
     // the student left it instead, so the next Tab carries on from there.
     openerRef.current?.focus?.();
     openerRef.current = null;
-  }, [open, bottomRef, replyRef]);
+  }, [open, spent, bottomRef, replyRef]);
 
   useEffect(() => {
     if (!open) return;
@@ -1220,7 +1247,7 @@ function MobileAISheet({ tutor, open, onClose }: {
               )}
             </div>
           </div>
-          <button onClick={onClose} aria-label={t("common.close")} className="btn-ghost mt-2 h-8 w-8 flex items-center justify-center text-sm"><Icon name="x" size={16} weight={2} /></button>
+          <button onClick={onClose} aria-label={t("common.close")} ref={closeRef} className="btn-ghost mt-2 h-8 w-8 flex items-center justify-center text-sm"><Icon name="x" size={16} weight={2} /></button>
         </div>
 
         {/* Messages. See the sidebar's copy for why this is a log. `inert`
@@ -1270,7 +1297,7 @@ function MobileAISheet({ tutor, open, onClose }: {
           )}
           {/* The offer ends the conversation it is about, inside the one part
               of the sheet that scrolls. See TutorOffer. */}
-          <TutorOffer usage={tutor.usage} userId={tutor.userId} email={tutor.userEmail} />
+          <TutorOffer usage={tutor.usage} userId={tutor.userId} email={tutor.userEmail} ref={offerRef} />
           {/* The end of the transcript, once there is one. A student who
               arrives with the month already spent opens the sheet on the
               greeting and the top of the offer, which is its sentence and its
