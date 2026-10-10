@@ -4,6 +4,7 @@ import { enforceRateLimit, refundRateLimit, voidRateLimit } from "@/lib/rate-lim
 import { unreadableBody } from "@/lib/ai-error";
 import { fetchWithDeadline, raceDeadline } from "@/lib/fetch-deadline";
 import { captionLangs, pickCaptionTrack } from "@/lib/caption-track";
+import { youtubeVideoId } from "@/lib/youtube-id";
 import { coerceLocale } from "@/lib/i18n/content-language";
 import type { Locale } from "@/lib/i18n/config";
 import { YoutubeTranscript } from "youtube-transcript";
@@ -33,11 +34,6 @@ const PROVIDER_DEADLINE_MS = 20_000;
  * provider added later has to say when it has left the building too.
  */
 type Outbound = { sent: number };
-
-function extractVideoId(url: string): string | null {
-  const match = url.match(/(?:v=|\/embed\/|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  return match?.[1] ?? null;
-}
 
 async function fetchViaSupadata(videoId: string, locale: Locale, outbound: Outbound): Promise<string | null> {
   const apiKey = process.env.SUPADATA_API_KEY;
@@ -107,10 +103,14 @@ async function fetchViaInnerTube(videoId: string, locale: Locale, outbound: Outb
     .replace(/\s+/g, " ").trim();
 }
 
-async function fetchViaLibrary(url: string, locale: Locale, outbound: Outbound): Promise<string | null> {
+// Given the id, not what the student pasted. The library looks for an id in a
+// URL with a pattern of its own, which knows neither `/live/` nor `/shorts/`
+// and throws before asking YouTube anything; eleven characters it takes as
+// they are. One parser decides which links are videos (lib/youtube-id.ts).
+async function fetchViaLibrary(videoId: string, locale: Locale, outbound: Outbound): Promise<string | null> {
   const attempts = [
-    () => YoutubeTranscript.fetchTranscript(url),
-    ...captionLangs(locale).map((lang) => () => YoutubeTranscript.fetchTranscript(url, { lang })),
+    () => YoutubeTranscript.fetchTranscript(videoId),
+    ...captionLangs(locale).map((lang) => () => YoutubeTranscript.fetchTranscript(videoId, { lang })),
   ];
   for (const attempt of attempts) {
     try {
@@ -148,7 +148,7 @@ export async function POST(req: Request) {
   // this one didn't, so the transcript was fetched for nobody in particular
   // and English got the benefit of the doubt.
   const locale = coerceLocale(language);
-  // Typed, not just truthy. `extractVideoId` calls `url.match`, so anything
+  // Typed, not just truthy. The id was read with `url.match`, so anything
   // truthy that isn't a string — `{}`, `["…"]`, a number — walked past `!url`
   // and threw a TypeError out of POST, which the platform answers with a bare
   // 500 instead of the `{ error, code }` this route is supposed to speak. This
@@ -167,7 +167,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No URL provided", code: "bad_request" }, { status: 400 });
   }
 
-  const videoId = extractVideoId(url);
+  const videoId = youtubeVideoId(url);
   if (!videoId) return NextResponse.json({ error: "Invalid YouTube URL", code: "bad_youtube_url" }, { status: 400 });
 
   const limited = await enforceRateLimit(req, user.id, "youtube");
@@ -193,7 +193,7 @@ export async function POST(req: Request) {
 
   // 3. youtube-transcript library fallback
   try {
-    const text = await fetchViaLibrary(url, locale, outbound);
+    const text = await fetchViaLibrary(videoId, locale, outbound);
     if (text) { console.log("[youtube] library success"); return NextResponse.json({ text }); }
   } catch (err) {
     console.error("[youtube] library threw:", err instanceof Error ? err.message : err);
