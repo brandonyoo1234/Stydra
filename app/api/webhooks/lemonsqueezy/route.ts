@@ -279,39 +279,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Profile update failed" }, { status: 500 });
   }
 
-  if (skipped) {
-    // Either guard can be the one that refused: a retry of a delivery already
-    // overtaken, or an event from a subscription that no longer holds this
-    // plan — the Pro one expiring after they moved to Max. 200, not 500: the
-    // delivery is handled, and retrying it would only produce this again.
-    console.log(
-      `[ls-webhook] ${event}: user ${userId} — not applied (${changedAt}, subscription ` +
-        `${subscription ?? "unknown"}); something newer or stronger is already recorded`
-    );
-    return NextResponse.json({ ok: true, stale: true, event });
-  }
-
-  if (!changedAt) {
-    console.warn(`[ls-webhook] ${event}: no updated_at in the payload — applied without an ordering check`);
-  }
-  if (ungated) {
-    console.warn("[ls-webhook] profiles.plan_updated_at is missing — run db/plan-updated-at.sql; " +
-      "until then a retried delivery can overwrite a newer one");
-  }
-  if (unlinked) {
-    console.warn("[ls-webhook] profiles.plan_subscription_id is missing — run db/plan-subscription.sql; " +
-      "until then one subscription expiring can cancel a plan another one is paying for");
-  }
-  if (!subscription) {
-    console.warn(`[ls-webhook] ${event}: no subscription id in the payload — applied without an ownership check`);
-  }
-
   // The purchase, reported once, from the only place that knows there was one.
   //
-  // Everything above had to succeed first: this runs after the plan is written
-  // and only when the write was actually applied, so a stale or refused
-  // delivery reports nothing. `subscription_created` only — see the note in
-  // lib/purchase.ts about what reporting renewals would do to the numbers.
+  // Everything above had to succeed first: this is only ever called after the
+  // profile write answered without an error. `subscription_created` only — see
+  // the note in lib/purchase.ts about what reporting renewals would do to the
+  // numbers.
+  //
+  // It is called on both sides of the guard below, which it used not to be. A
+  // `subscription_created` that arrives after its own `subscription_updated`
+  // carries the same `updated_at`, so the guard refuses it as already applied —
+  // correctly, the plan is set — and the one event allowed to report the sale
+  // then reported nothing. The same when its first delivery failed and the
+  // retry landed behind the update. What makes a second call safe is in
+  // `reportPurchase`: it reads `funnel_events` for this subscription's event id
+  // and does nothing when the row is there.
   //
   // The address is the raw one out of the payload, not `buyerEmail`. That
   // variable has been through forLog(), which collapses whitespace and cuts
@@ -321,7 +303,8 @@ export async function POST(req: Request) {
   // zero forever.
   //
   // Awaited, and unable to reject. See lib/purchase.ts.
-  if (reportsPurchase(event) && newPlan !== "free") {
+  const reportSale = async (whenUnreadable: "report" | "skip") => {
+    if (!reportsPurchase(event) || newPlan === "free") return;
     const cookies = metaCookies(payload.meta?.custom_data);
     await reportPurchase(
       {
@@ -331,8 +314,9 @@ export async function POST(req: Request) {
         // The tier does not carry the price. A yearly Pro variant maps to the
         // same plan as a monthly one, and $149.99 was being reported as the
         // monthly list price — an order of magnitude under what the checkout
-        // had already told Meta the same click was worth.
-        billing: billingFromVariantId(variantId),
+        // had already told Meta the same click was worth. The name is passed
+        // because production lists the yearly id under LS_VARIANT_PRO only.
+        billing: billingFromVariantId(variantId, process.env, variantName),
         subscriptionId: subscription ?? userId,
         eventName: event,
         fbp: cookies.fbp,
@@ -351,8 +335,44 @@ export async function POST(req: Request) {
         name: payload.data?.attributes?.user_name ?? null,
       },
       admin,
+      { whenUnreadable },
     );
+  };
+
+  if (skipped) {
+    // Either guard can be the one that refused: a retry of a delivery already
+    // overtaken, or an event from a subscription that no longer holds this
+    // plan — the Pro one expiring after they moved to Max. 200, not 500: the
+    // delivery is handled, and retrying it would only produce this again.
+    console.log(
+      `[ls-webhook] ${event}: user ${userId} — not applied (${changedAt}, subscription ` +
+        `${subscription ?? "unknown"}); something newer or stronger is already recorded`
+    );
+    // Refused as a plan write, and possibly still the first word of a sale.
+    // "skip": if the log cannot be read, this delivery cannot be told from a
+    // redelivery, and a miss is cheaper than a double.
+    await reportSale("skip");
+    return NextResponse.json({ ok: true, stale: true, event });
   }
+
+  if (!changedAt) {
+    console.warn(`[ls-webhook] ${event}: no updated_at in the payload — applied without an ordering check`);
+  }
+  if (ungated) {
+    console.warn("[ls-webhook] profiles.plan_updated_at is missing — run db/plan-updated-at.sql; " +
+      "until then a retried delivery can overwrite a newer one");
+  }
+  if (unlinked) {
+    console.warn("[ls-webhook] profiles.plan_subscription_id is missing — run db/plan-subscription.sql; " +
+      "until then one subscription expiring can cancel a plan another one is paying for");
+  }
+  if (!subscription) {
+    console.warn(`[ls-webhook] ${event}: no subscription id in the payload — applied without an ownership check`);
+  }
+
+  // Applied by this delivery, so almost certainly the first: a log that cannot
+  // be read does not cost the sale its report.
+  await reportSale("report");
 
   console.log(`[ls-webhook] ${event}: user ${userId} → ${newPlan} (${created ? "created" : "updated"})`);
   return NextResponse.json({ ok: true, plan: newPlan });

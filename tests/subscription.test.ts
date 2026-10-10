@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  billingFromVariantId,
   findUserIdByEmail,
   planForSubscriptionEvent,
   planFromVariant,
@@ -180,4 +181,33 @@ test("variant matching is case-insensitive and prefers the higher tier", () => {
   assert.equal(planFromVariant("Pro Max"), "max");
   assert.equal(planFromVariant("Pro Yearly"), "pro");
   assert.equal(planFromVariant("Lifetime deal"), null);
+});
+
+test("a yearly variant is told by its name when the env does not list it", () => {
+  // Production's lists, as they are: the yearly id is under LS_VARIANT_PRO and
+  // LS_VARIANT_PRO_YEARLY was never set. The plan came out right and the
+  // period came out monthly, so a $104.99 sale was going to be reported at
+  // $13.99.
+  const env = { LS_VARIANT_PRO: "1771486,1771492", LS_VARIANT_MAX: "1771147" };
+  assert.equal(billingFromVariantId(1771492, env, "Stydra Pro Yearly"), "yearly");
+  assert.equal(billingFromVariantId(1771486, env, "Stydra Pro"), "monthly");
+  assert.equal(billingFromVariantId(1771147, env, "Stydra Max"), "monthly");
+  assert.equal(billingFromVariantId("1771492", env, "Pro (Annual)"), "yearly");
+  assert.equal(billingFromVariantId(1771492, env, "pro - billed annually"), "yearly");
+
+  // Not a substring match: the word has to start there.
+  assert.equal(billingFromVariantId(1771486, env, "Stydra Pro Midyear Promo"), "monthly");
+  // And a name that is not a string says nothing.
+  assert.equal(billingFromVariantId(1771486, env, 12), "monthly");
+  assert.equal(billingFromVariantId(1771486, env), "monthly");
+  assert.equal(billingFromVariantId(undefined, env, "Stydra Pro Yearly"), "yearly");
+});
+
+test("the env list still says yearly on its own", () => {
+  const env = { LS_VARIANT_PRO: "1771486,1771492", LS_VARIANT_PRO_YEARLY: "1771492" };
+  assert.equal(billingFromVariantId(1771492, env), "yearly");
+  assert.equal(billingFromVariantId(1771492, env, "Default"), "yearly");
+  assert.equal(billingFromVariantId(1771486, env, "Default"), "monthly");
+  assert.equal(billingFromVariantId("", env), "monthly");
+  assert.equal(billingFromVariantId(null, env), "monthly");
 });

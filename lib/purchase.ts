@@ -277,6 +277,49 @@ export async function purchaseAttribution(
   return out;
 }
 
+/**
+ * Whether this purchase is already in `funnel_events`.
+ *
+ * The id is derived from the subscription (`purchaseEventId`), so every
+ * delivery of one sale asks about the same row. That is what lets the report
+ * be made from more than one place: the webhook used to lean on the profile's
+ * watermark to stop a second report, which also stopped the *first* one
+ * whenever `subscription_created` arrived behind its own
+ * `subscription_updated` — same timestamp, already "applied", nothing
+ * reported, and the sale missing from Meta and from the runbook's queries.
+ *
+ * `event_id` has no unique index (db/funnel-events.sql), so this read is what
+ * keeps a redelivery from becoming a second row. Two deliveries that arrive in
+ * the same instant can both read "no" and both insert; Meta drops the second
+ * on the event id, and the two rows carry the same id, so they are visibly one
+ * sale to anyone counting distinct ids.
+ *
+ * "unknown" is every way of not finding out — no client, the table not created
+ * yet, a database that is down. The caller decides what that is worth.
+ */
+export async function purchaseRecorded(
+  admin: SupabaseClient | null,
+  eventId: string,
+): Promise<"yes" | "no" | "unknown"> {
+  if (!admin) return "unknown";
+  try {
+    const { data, error } = await admin
+      .from("funnel_events")
+      .select("event_id")
+      .eq("event_id", eventId)
+      .limit(1);
+    if (error) {
+      console.error("[purchase] earlier report unreadable:", error.code, error.message);
+      return "unknown";
+    }
+    if (!Array.isArray(data)) return "unknown";
+    return data.length > 0 ? "yes" : "no";
+  } catch (error) {
+    console.error("[purchase] earlier report unreadable", error);
+    return "unknown";
+  }
+}
+
 export type PurchaseReport = {
   /** The account the plan was just written to. Sent as external_id. */
   userId: string;
@@ -368,9 +411,30 @@ export function settledUsd(report: Pick<PurchaseReport, "plan" | "amountUsd" | "
 export async function reportPurchase(
   report: PurchaseReport,
   admin: SupabaseClient | null,
-  opts: { fetcher?: Fetcher; now?: number } = {},
+  opts: {
+    fetcher?: Fetcher;
+    now?: number;
+    /**
+     * What to do when the read for an earlier report of this sale fails.
+     *
+     * "report" is the default and the applied path's answer: the plan was just
+     * written by this delivery, so it is almost certainly the first, and a
+     * failed read must not cost the sale its only report. "skip" is for a
+     * delivery the profile guard refused — it may be the first report or the
+     * fifth, nothing but the read can say which, and a missed sale is cheaper
+     * than one counted twice.
+     */
+    whenUnreadable?: "report" | "skip";
+  } = {},
 ): Promise<void> {
   const eventId = purchaseEventId(report.subscriptionId, report.eventName);
+
+  // Once per subscription, decided here rather than by whoever called. A row
+  // with this id means the sale has been reported: no second row, and no
+  // second relay either.
+  const recorded = await purchaseRecorded(admin, eventId);
+  if (recorded === "yes") return;
+  if (recorded === "unknown" && opts.whenUnreadable === "skip") return;
 
   // Read once and used twice: the row below is written with it, and the relay
   // sends the browser id in it as a second external_id.

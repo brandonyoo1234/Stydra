@@ -96,15 +96,26 @@ export function planFromVariantId(
  * was the only thing the report carried. That understates a yearly sale to Meta
  * by an order of magnitude, on the one event the optimiser weights by value.
  *
- * LS_VARIANT_PRO_YEARLY is the subset of LS_VARIANT_PRO that bills annually.
- * Unset, or an id that isn't in it, is monthly — the period every variant is on
- * today, and the one that understates rather than overstates when the env has
- * not caught up with a new variant.
+ * LS_VARIANT_PRO_YEARLY is the subset of LS_VARIANT_PRO that bills annually,
+ * and it still wins when it is set. It was the only way to say "yearly", and
+ * production never got it: the yearly variant's id went into LS_VARIANT_PRO
+ * beside the monthly one, so the plan was right and the first yearly sale was
+ * going to reach Meta and the runbook at the monthly figure.
+ *
+ * So the variant's name is read too. The name is the weaker signal for the
+ * plan — "Promo" matches Pro — but for the period it is the only one the
+ * payload carries, and a variant called "Stydra Pro Yearly" or "Annual" is
+ * billed by the year. A name that says neither is monthly, as before: the
+ * reading that understates rather than overstates.
  */
+const YEARLY_NAME = /\b(year|yearly|annual)/i;
+
 export function billingFromVariantId(
   variantId: unknown,
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = process.env,
+  variantName?: unknown
 ): Billing {
+  if (typeof variantName === "string" && YEARLY_NAME.test(variantName)) return "yearly";
   if (typeof variantId !== "number" && typeof variantId !== "string") return "monthly";
   const id = String(variantId).trim();
   if (!id) return "monthly";

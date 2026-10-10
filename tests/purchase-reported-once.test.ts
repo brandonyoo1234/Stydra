@@ -11,9 +11,13 @@
  *     month. Counting it would tell Meta each subscriber bought twelve times a
  *     year, on the single metric the ad spend is judged by, with the error
  *     growing in proportion to how long people stay.
- *   - **Only when the plan was actually written.** A stale delivery, a
- *     checkout no account matches by id or by email — none of them is a sale,
- *     whether it answers 200 or a 500 for Lemon Squeezy to retry.
+ *   - **Only when the plan is on the account.** A checkout no account matches
+ *     by id or by email, a profile write that failed — neither is a sale. A
+ *     delivery the profile guard refused can be one: `subscription_created`
+ *     arriving behind its own `subscription_updated` is refused as a plan
+ *     write and is still the only word of the sale there will be. What keeps
+ *     that from counting twice is the read for the event id, not the guard.
+ *   - **At the price paid.** A year of Pro is not a month of it.
  *   - **And never at the cost of the 200.** The webhook's real job is to tell
  *     Lemon Squeezy the payment has been applied. If reporting it to Meta can
  *     turn that into a 500, then a bad afternoon at graph.facebook.com becomes
@@ -38,6 +42,7 @@ import {
   checkoutConsent,
   reportsToMeta,
   reportPurchase,
+  settledUsd,
 } from "../lib/purchase";
 import { adminClient } from "../lib/supabase-admin";
 import { hashName } from "../lib/capi";
@@ -106,6 +111,15 @@ let profileRow: Record<string, unknown> = { id: "p1" };
 let logRows: Record<string, unknown>[] = [];
 /** The accounts GoTrue's admin list answers, for a checkout matched by email. */
 let authUsers: { id: string; email: string }[] = [];
+/**
+ * The newest `plan_updated_at` a profile write has been applied with. The stub
+ * refuses a write that is not newer, which is the guard the real update's
+ * filter is (`lt`, so equal is refused): without it every delivery "applies",
+ * and the case this file most needs — a refused delivery — cannot happen.
+ */
+let watermark: string | null = null;
+/** Set when the earlier-report read should fail while the table still takes inserts. */
+let reportReadFails = false;
 let server: Server;
 let realFetch: typeof fetch;
 
@@ -132,7 +146,18 @@ before(async () => {
       // browser id back off it first, and a GET answered as an insert pushes a
       // null into `rows` and answers PostgREST with an object where it expects
       // an array.
-      if (req.method === "GET") return json(200, logRows);
+      if (req.method === "GET") {
+        // Two different reads, told apart by the query: "has this sale been
+        // reported" names an event id and is answered from what was actually
+        // inserted, so a second delivery sees the first one's row.
+        const asked = /[?&]event_id=eq\.([^&]+)/.exec(url);
+        if (asked) {
+          if (reportReadFails) return json(500, { code: "57014", message: "canceling statement due to statement timeout" });
+          const id = decodeURIComponent(asked[1]);
+          return json(200, rows.filter((r) => r.event_id === id).map((r) => ({ event_id: r.event_id })));
+        }
+        return json(200, logRows);
+      }
       return void read((body) => {
         rows.push(body as Record<string, unknown>);
         json(201, {});
@@ -141,8 +166,19 @@ before(async () => {
     if (url.startsWith("/rest/v1/profiles")) {
       // The guarded update matches the row, which is the applied case.
       if (req.method === "PATCH") {
-        profileWrites++;
-        return void read(() => json(200, [{ id: "p1" }]));
+        return void read((body) => {
+          const at = (body as Record<string, unknown> | null)?.plan_updated_at;
+          if (typeof at === "string" && watermark !== null && !(watermark < at)) return json(200, []);
+          if (typeof at === "string") watermark = at;
+          profileWrites++;
+          json(200, [{ id: "p1" }]);
+        });
+      }
+      // The count updateOrInsert asks for after an update matched nothing: one
+      // row exists, so the delivery was refused rather than left to insert.
+      if (req.method === "HEAD") {
+        res.writeHead(200, { "Content-Type": "application/json", "Content-Range": "0-0/1" });
+        return void res.end();
       }
       return json(200, [profileRow]);
     }
@@ -188,6 +224,8 @@ beforeEach(() => {
   profileRow = { id: "p1" };
   logRows = [];
   authUsers = [];
+  watermark = null;
+  reportReadFails = false;
 });
 
 /** A signed delivery, the way Lemon Squeezy sends one. */
@@ -435,8 +473,10 @@ test("a purchase the buyer opted out of is recorded by us and not by Meta", asyn
   assert.equal(purchase.user_id, USER);
 
   // The control: the same report with a yes on it is the report it always was.
+  // Another subscription's, because this one's sale is now on record and a
+  // second report of it is refused whatever the answer on it says.
   metaCalls = [];
-  await reportPurchase({ ...report, consent: "granted" }, admin);
+  await reportPurchase({ ...report, subscriptionId: "sub_9002", consent: "granted" }, admin);
   assert.equal(metaCalls.length, 1, "a consenting buyer stopped being reported");
 });
 
@@ -577,15 +617,175 @@ test("a purchase row that can't be written doesn't cost the 200 either", async (
   assert.equal((data.custom_data as Record<string, unknown>).value, 27.99, "the Max price came from somewhere else");
 });
 
+// ── At the price paid ──────────────────────────────────────────────────────
+
+/** Production's own list: the yearly id sits in LS_VARIANT_PRO, and nothing names it yearly. */
+function withProductionVariants<T>(run: () => Promise<T>): Promise<T> {
+  const keys = ["LS_VARIANT_PRO", "LS_VARIANT_MAX", "LS_VARIANT_PRO_YEARLY"] as const;
+  const held = keys.map((k) => process.env[k]);
+  process.env.LS_VARIANT_PRO = "1771486,1771492";
+  process.env.LS_VARIANT_MAX = "1771147";
+  delete process.env.LS_VARIANT_PRO_YEARLY;
+  return run().finally(() => {
+    keys.forEach((k, i) => {
+      if (held[i] === undefined) delete process.env[k];
+      else process.env[k] = held[i];
+    });
+  });
+}
+
+const purchases = () => rows.filter((r) => r.event === "purchase");
+const relayedValue = (call: Record<string, unknown>) =>
+  ((call.data as Record<string, unknown>[])[0].custom_data as Record<string, unknown>).value;
+
+test("a yearly Pro sale is reported at the yearly price, by the variant's name", async () => {
+  // 30% off 14999 cents, the figure CheckoutLink already reported the
+  // InitiateCheckout for the same click at. It went out as 13.99: the only
+  // thing that said "yearly" was an env list production does not have.
+  await withProductionVariants(async () => {
+    const res = await post(delivery("subscription_created", {
+      attributes: { variant_id: 1771492, variant_name: "Stydra Pro Yearly" },
+    }));
+    assert.deepEqual(res.body, { ok: true, plan: "pro" });
+    assert.equal(metaCalls.length, 1);
+    assert.equal(relayedValue(metaCalls[0]), 104.99, "a year of Pro was reported as a month of it");
+  });
+});
+
+test("the monthly Pro variant beside it is still a month", async () => {
+  await withProductionVariants(async () => {
+    await post(delivery("subscription_created", {
+      attributes: { variant_id: 1771486, variant_name: "Stydra Pro" },
+    }));
+    assert.equal(relayedValue(metaCalls[0]), 13.99);
+  });
+});
+
+test("a plan with no yearly price is not given one", () => {
+  // Max is sold by the month only. A variant named for a year must not make
+  // up a figure nobody is charged.
+  assert.equal(settledUsd({ plan: "max", billing: "yearly" }), 27.99);
+  assert.equal(settledUsd({ plan: "max", billing: "monthly" }), 27.99);
+  assert.equal(settledUsd({ plan: "pro", billing: "yearly" }), 104.99);
+});
+
+// ── Once, whatever order the deliveries land in ────────────────────────────
+
+test("a created that lands after its own updated is still the sale", async () => {
+  // Lemon Squeezy sends both for a new subscription, with one `updated_at`,
+  // and does not promise the order. Updated first sets the plan and the
+  // watermark; created is then refused as already applied — and it is the only
+  // event allowed to report. The sale reached nobody.
+  const first = await post(delivery("subscription_updated"));
+  assert.deepEqual(first.body, { ok: true, plan: "pro" });
+  assert.equal(purchases().length, 0, "the renewal event reported a sale");
+
+  const second = await post(delivery("subscription_created"));
+  assert.equal(second.status, 200);
+  assert.deepEqual(second.body, { ok: true, stale: true, event: "subscription_created" });
+  assert.equal(profileWrites, 1, "the refused delivery wrote the plan again");
+  assert.equal(purchases().length, 1, "the first sale was never recorded");
+  assert.equal(metaCalls.length, 1, "the first sale was never reported to Meta");
+  assert.equal(purchases()[0].event_id, purchaseEventId(SUBSCRIPTION, "subscription_created"));
+});
+
+test("a created delivered a second and a third time is one sale", async () => {
+  await post(delivery("subscription_updated"));
+  await post(delivery("subscription_created"));
+  await post(delivery("subscription_created"));
+  await post(delivery("subscription_created"));
+  assert.equal(purchases().length, 1, "a redelivery wrote a second purchase row");
+  assert.equal(metaCalls.length, 1, "a redelivery told Meta about a second sale");
+});
+
+test("created first, then redelivered, is one sale too", async () => {
+  const first = await post(delivery("subscription_created"));
+  assert.deepEqual(first.body, { ok: true, plan: "pro" });
+  assert.equal(purchases().length, 1);
+  await post(delivery("subscription_updated"));
+  await post(delivery("subscription_created"));
+  assert.equal(purchases().length, 1);
+  assert.equal(metaCalls.length, 1);
+});
+
+test("a redelivery is one sale even when the profile guard cannot refuse it", async () => {
+  // No `updated_at`, so the write goes through unordered every time — the gap
+  // the derived id was introduced for. The read is what closes it for our own
+  // table, which has no unique index on the id.
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await post(delivery("subscription_created", { attributes: { updated_at: undefined } }));
+    await post(delivery("subscription_created", { attributes: { updated_at: undefined } }));
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(profileWrites, 2, "the stub refused a write it had no timestamp to order");
+  assert.equal(purchases().length, 1, "an applied redelivery wrote a second purchase row");
+  assert.equal(metaCalls.length, 1);
+});
+
+test("a refused renewal reports nothing", async () => {
+  await post(delivery("subscription_updated"));
+  const again = await post(delivery("subscription_updated"));
+  assert.equal(again.body.stale, true);
+  assert.equal(purchases().length, 0);
+  assert.equal(metaCalls.length, 0, "every redelivered renewal is now a sale");
+});
+
+test("a refused delivery reports nothing when the log cannot say whether it already did", async () => {
+  // It may be the first report or the fifth, and only the read can tell. A
+  // missed sale is in Lemon Squeezy either way; a doubled one is in the ad
+  // account's return-on-spend.
+  await post(delivery("subscription_updated"));
+  reportReadFails = true;
+  const errors = console.error;
+  console.error = () => {};
+  try {
+    const res = await post(delivery("subscription_created"));
+    assert.equal(res.status, 200);
+  } finally {
+    console.error = errors;
+  }
+  assert.equal(purchases().length, 0);
+  assert.equal(metaCalls.length, 0);
+});
+
+test("an applied delivery still reports when that read fails", async () => {
+  reportReadFails = true;
+  const errors = console.error;
+  console.error = () => {};
+  try {
+    const res = await post(delivery("subscription_created"));
+    assert.deepEqual(res.body, { ok: true, plan: "pro" });
+  } finally {
+    console.error = errors;
+  }
+  assert.equal(purchases().length, 1, "a failed read cost the sale its only report");
+  assert.equal(metaCalls.length, 1);
+});
+
 // ── Where it is wired ──────────────────────────────────────────────────────
 
-test("the report happens after the write, and after the guard that refuses it", () => {
+test("the report is made after the write on both sides of the guard, and never on its error path", () => {
+  // The old rule was "after the guard that refuses it", and that rule is the
+  // defect: the refused delivery can be the sale. What stops a second report
+  // is the event-id read in lib/purchase.ts, exercised by the tests above.
   const write = ROUTE.indexOf("saveProfileIfNewer(admin, userId, fields");
+  const failed = ROUTE.indexOf('{ error: "Profile update failed" }');
   const stale = ROUTE.indexOf("if (skipped) {");
+  const answered = ROUTE.indexOf("return NextResponse.json({ ok: true, stale: true, event })");
   const report = ROUTE.indexOf("reportPurchase(");
-  assert.ok(write !== -1 && stale !== -1 && report !== -1);
+  assert.ok(write !== -1 && failed !== -1 && stale !== -1 && answered !== -1 && report !== -1);
   assert.ok(report > write, "a sale is reported before the plan it sold is written");
-  assert.ok(report > stale, "a redelivered event reports a second sale");
+  assert.ok(report > failed, "a sale can be reported for a plan write that failed");
+
+  const refused = ROUTE.slice(stale, answered);
+  assert.match(refused, /await reportSale\("skip"\)/, "a refused subscription_created reports nothing");
+  const applied = ROUTE.slice(answered);
+  assert.match(applied, /await reportSale\("report"\)/);
+  assert.equal(ROUTE.match(/reportSale\(/g)?.length, 2, "the sale is reported from somewhere this test does not know");
+  assert.match(ROUTE, /if \(!reportsPurchase\(event\) \|\| newPlan === "free"\) return;/);
 });
 
 test("the report cannot be the reason the webhook fails", () => {
