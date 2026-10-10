@@ -181,7 +181,9 @@ test("signup writes the pack in the language it was asked in", () => {
   assert.match(shared, /title: pack\.title/, "the shared insert writes some other title than the pack's");
   assert.doesNotMatch(page, /DEMO_PACK/, "a fixed pack is still named on the signup screen");
   const onboarding = withoutComments(src("app/onboarding/page.tsx"));
-  assert.match(onboarding, /<DemoPackOffer userId=\{userId\} \/>/, "signup stopped offering it");
+  // Not self-closed on one line since w51: onboarding hands it `onOpen`, which
+  // keeps the exam date typed on the same step (tests/exam-intent.test.ts).
+  assert.match(onboarding, /<DemoPackOffer\s+userId=\{userId\}\s/, "signup stopped offering it");
 });
 
 test("the loaders are written the way the bundler can read", () => {

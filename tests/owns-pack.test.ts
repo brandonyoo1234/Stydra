@@ -330,7 +330,9 @@ test("onboarding offers the sample only to an account the read says owns none", 
   // inserts a pack. An account that fails its username read, or built on
   // /upload before it named itself, owns one already: it was handed a second
   // copy of the sample or a pack it had not asked for. /upload's rule, here.
-  const offers = all(ONBOARDING, OFFER);
+  // By the tag's name, not `OFFER`: onboarding's carries an `onOpen` since w51
+  // (the exam date typed on this step; tests/exam-intent.test.ts).
+  const offers = all(ONBOARDING, "<DemoPackOffer");
   assert.equal(offers.length, 1, `${offers.length} offers on onboarding`);
   // `false` exactly. `!== true` or `!ownsPack` would draw it while the read
   // is out and after one that failed, which is the account nobody asked about.

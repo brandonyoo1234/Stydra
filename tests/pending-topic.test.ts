@@ -616,10 +616,11 @@ test("the topic path saves the date the student gave, and only when they gave on
   assert.deepEqual(blank.saved, [], "a blank date field is saved as an exam");
   assert.deepEqual(blank.pushed, ["/upload?draft=topic"], "and the subject goes either way");
 
-  // The Create button carries the same guard, the same way round.
+  // The Create button carries the same guard, the same way round, and so does
+  // the ready-made pack door (w51; run in tests/exam-intent.test.ts).
   const calls = ONBOARDING.match(/[^\n]*\bsaveExamIntent\([^\n]*/g) ?? [];
   const writes = calls.filter((line) => !/\bimport\b/.test(line));
-  assert.equal(writes.length, 2, "a third place saves the exam date, or one of the two stopped");
+  assert.equal(writes.length, 3, "a fourth place saves the exam date, or one of the three doors stopped");
   for (const line of writes) assert.equal(line.trim(), "if (examInput) saveExamIntent(userId, examInput);");
   assert.doesNotMatch(ONBOARDING, /!\s*examInput\b/);
 });

@@ -36,8 +36,21 @@ import { insertDemoPack } from "@/lib/open-demo-pack";
  * `useSingleFlight`, not a state guard: state reads false for a frame after
  * the first call, and two taps is a brand-new library that opens with the same
  * pack in it twice — on the screen whose entire job is the first impression.
+ *
+ * `onOpen` is the screen's own last word before the press takes the student
+ * away. Onboarding asks one question, when the exam is, and its other two
+ * doors each keep the answer on the way out (lib/exam-intent.ts). This door
+ * left without it, so the student who typed a date and had no notes found no
+ * countdown, no study plan and no exam reminder on the pack they built later,
+ * and was asked the same question again. It runs before the insert and not
+ * after it: a sample that fails to save is retried from this same button, and
+ * an answer kept twice is still one answer. The date is not written onto the
+ * sample row. It is for their exam, and this pack is our biology.
+ *
+ * Called inside its own `try`: what a screen does on the way out must never be
+ * the reason the pack does not open.
  */
-export function DemoPackOffer({ userId }: { userId: string | null }) {
+export function DemoPackOffer({ userId, onOpen }: { userId: string | null; onOpen?: () => void }) {
   const router = useRouter();
   const { t, locale } = useI18n();
   const [opening, setOpening] = useState(false);
@@ -45,6 +58,11 @@ export function DemoPackOffer({ userId }: { userId: string | null }) {
 
   async function runOpenDemoPack() {
     if (!userId) return;
+    try {
+      onOpen?.();
+    } catch (e) {
+      console.error("[demo-pack] the screen's onOpen threw:", e);
+    }
     setOpening(true);
     setFailed(false);
     try {

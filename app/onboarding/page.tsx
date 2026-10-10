@@ -583,7 +583,15 @@ function Onboarding() {
                 <div className="h-px flex-1" style={{ background: S.border }} />
               </div>
 
-              <DemoPackOffer userId={userId} />
+              {/* The third door keeps the date as the other two do. Not onto
+                  the sample: it waits for the first pack they build, which is
+                  the one the answer was about. */}
+              <DemoPackOffer
+                userId={userId}
+                onOpen={() => {
+                  if (examInput) saveExamIntent(userId, examInput);
+                }}
+              />
               <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
                 {t("onboarding.noNotesHint")}
               </p>
