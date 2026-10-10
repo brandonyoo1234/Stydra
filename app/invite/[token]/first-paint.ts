@@ -91,3 +91,32 @@ export function needsOwnRead(s: {
 export function keepsInvitation(hasInvitation: boolean, failureKey: string): boolean {
   return hasInvitation && loadFailureView(failureKey).retryable;
 }
+
+/**
+ * Where a link that is over sends a classmate who has no account: the
+ * generator that needs none, tagged so the arrival can be told from a shared
+ * pack's (`utm_medium=pack`, app/share/[share_id]/SharePackView.tsx).
+ */
+export const DEAD_INVITE_TRY = "/try?utm_source=share&utm_medium=invite_dead";
+
+/** The controls under a failed invitation: whether "make my own" is one, and which is bright. */
+export type FailureDoors = { make: boolean; bright: "retry" | "make" | "exit" };
+
+/**
+ * What the screen for an invitation we could not show offers.
+ *
+ * It used to end in one link, and for a reader with no account that link was
+ * "Back to home": somebody who tapped an invite because they wanted to study
+ * was handed the front page, where a shared pack hands the same reader "Make
+ * my own pack, free". So a reader who is not signed in gets that door too,
+ * above the way home.
+ *
+ * One bright button, always, and it is the first thing that can still work:
+ * the retry when the failure is ours, else making a pack, else, for a reader
+ * with an account, their dashboard. A signed-in reader is not offered the
+ * no-account generator; their own packs are one press away.
+ */
+export function failureDoors(s: { signedIn: boolean; retryable: boolean }): FailureDoors {
+  const make = !s.signedIn;
+  return { make, bright: s.retryable ? "retry" : make ? "make" : "exit" };
+}

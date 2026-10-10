@@ -20,7 +20,7 @@ import { Icon } from "@/components/Icon";
 import { useFunnelOnce } from "@/lib/use-funnel";
 import { useSingleFlight } from "@/lib/single-flight";
 import { addressCarriesSignIn, authHint, readerBeforeAsking, subscribeAuthHint } from "@/lib/auth-hint";
-import { keepsInvitation, needsOwnRead, startFrom, type InviteInitial } from "./first-paint";
+import { DEAD_INVITE_TRY, failureDoors, keepsInvitation, needsOwnRead, startFrom, type InviteInitial } from "./first-paint";
 import { claimAutoJoin, hasJoinIntent, releaseAutoJoin, wantsAutoJoin, withJoinIntent, withoutJoinIntent } from "./join-intent";
 import { inviteCounts } from "./invite-counts";
 import { fpText, settleFirstPaint } from "@/lib/i18n/first-paint";
@@ -450,6 +450,12 @@ export default function InviteScreen({ token, initial }: { token: string; initia
   // signed-out reader — nearly everyone who opens an invite — never sees them
   // hidden at all.
   const doorsGuess = hinted === null ? "[html[data-auth=in]_&]:invisible" : reader === null ? "invisible" : "";
+  // The same guess for the failure card's "Make my own pack", which is also an
+  // offer for a reader with no account. Taken out of the layout rather than
+  // kept as a gap: nothing is drawn in its place for a signed-in reader, so the
+  // room would close under their eyes when the page found out.
+  const makeGuess = hinted === null ? "[html[data-auth=in]_&]:hidden" : reader === null ? "hidden" : "";
+  const doors = failureDoors({ signedIn, retryable: failure?.retryable === true });
 
   if (loading) {
     return (
@@ -492,7 +498,7 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                 second time, and without a live region a reader hears nothing
                 back from the press. */}
             <p role="alert" className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }} {...fpText(errorKey)}>{t(errorKey)}</p>
-            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
               {/* First, and the primary of the two, whenever the link isn't
                   what went wrong. Everything this screen can fail at except an
                   expired or malformed token is a second request away from
@@ -510,8 +516,21 @@ export default function InviteScreen({ token, initial }: { token: string; initia
                   as the sole way out — and `signedIn` was sitting right here,
                   already read, unasked. Outlined once there is a retry above
                   it, so the two controls don't ask for the same press. */}
+              {/* And "Back to home" was all that classmate got: they tapped an
+                  invite to study, the link was over, and the front page was the
+                  whole answer. A shared pack ends on the generator that needs
+                  no account, in the same words; so does this, above the way
+                  home, and bright unless a retry already is. Not for a reader
+                  with an account: see `failureDoors`. */}
+              {doors.make && (
+                <Link href={DEAD_INVITE_TRY}
+                  className={`${doors.bright === "make" ? "btn-glow" : "btn-ghost"} inline-flex items-center justify-center px-5 py-2.5 text-sm ${makeGuess}`}
+                  {...fpText("share.ctaButton")}>
+                  {t("share.ctaButton")}
+                </Link>
+              )}
               <Link href={backToAppHref(signedIn)}
-                className={`${failure.retryable ? "btn-ghost" : "btn-glow"} inline-flex items-center justify-center px-5 py-2.5 text-sm`}
+                className={`${doors.bright === "exit" ? "btn-glow" : "btn-ghost"} inline-flex items-center justify-center px-5 py-2.5 text-sm`}
                 {...(signedIn ? {} : fpText("common.backHome"))}>
                 {signedIn ? t("invite.goToDashboard") : t("common.backHome")}
               </Link>

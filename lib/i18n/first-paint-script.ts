@@ -480,6 +480,7 @@ export const INVITE_FIRST_PAINT_KEYS = [
   "invite.expiredTitle",
   "invite.invalidLink",
   "invite.expiredLink",
+  "share.ctaButton",
   "common.backHome",
 ] as const;
 
