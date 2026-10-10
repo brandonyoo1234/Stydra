@@ -661,6 +661,39 @@ test("the monthly Pro variant beside it is still a month", async () => {
   });
 });
 
+for (const name of ["Pro first year offer", "Pro – first year offer", "New Year promo", "Back to school year 2026 monthly"]) {
+  test(`a monthly variant named "${name}" is still a month`, async () => {
+    // A discount on the monthly variant, with a word in its name. The name
+    // rule was "a word starting with year", so this sale went to Meta at seven
+    // and a half times what was charged.
+    await withProductionVariants(async () => {
+      const res = await post(delivery("subscription_created", {
+        attributes: { variant_id: 1771486, variant_name: name },
+      }));
+      assert.deepEqual(res.body, { ok: true, plan: "pro" });
+      assert.equal(purchases().length, 1);
+      assert.equal(metaCalls.length, 1);
+      assert.equal(relayedValue(metaCalls[0]), 13.99, "a month of Pro was reported as a year of it");
+    });
+  });
+}
+
+test("a sale of a variant that maps to no plan is not reported as one", async () => {
+  // Nobody was upgraded, so as far as the funnel and the ad account are
+  // concerned nothing was sold yet: the 500 puts the delivery in Lemon
+  // Squeezy's failed list, and the retry that succeeds once the variant is
+  // listed is the one that reports.
+  await withProductionVariants(async () => {
+    const res = await post(delivery("subscription_created", {
+      attributes: { variant_id: 999999, variant_name: "Stydra Premium Yearly" },
+    }));
+    assert.equal(res.status, 500);
+    assert.equal(profileWrites, 0, "an unrecognised variant changed a plan");
+    assert.equal(purchases().length, 0, "a purchase row was written for a sale that upgraded nobody");
+    assert.equal(metaCalls.length, 0, "Meta was told about a sale that upgraded nobody");
+  });
+});
+
 test("a plan with no yearly price is not given one", () => {
   // Max is sold by the month only. A variant named for a year must not make
   // up a figure nobody is charged.

@@ -200,7 +200,16 @@ export default function GlobalError({
     // `lang` earns more here than on a normal page: with globals.css possibly
     // never loaded there is no font stack but the system one, and system-ui is
     // what picks a Sinhala or a Japanese face off the device.
-    <html lang={lang}>
+    //
+    // The scheme is said twice, as the root layout says it: this file replaces
+    // that layout, so its viewport export's <meta name="color-scheme"> is gone
+    // with it, and `color-scheme: dark` on :root is in a sheet this page cannot
+    // count on. Without either the browser drew the scrollbar, the focus ring
+    // and the button's own chrome for a light page, on #0A1510.
+    <html lang={lang} style={{ colorScheme: "dark" }}>
+      <head>
+        <meta name="color-scheme" content="dark" />
+      </head>
       <body
         style={{
           margin: 0,

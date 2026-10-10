@@ -77,7 +77,7 @@ test("the crash screen actually renders all five of them", () => {
   for (const key of Object.keys(SOURCE_OF_TRUTH)) {
     assert.ok(code.includes(`{t.${key}}`), `${PAGE} never renders t.${key}`);
   }
-  assert.match(code, /<html lang=\{lang\}>/, "the crash screen still declares one fixed language");
+  assert.match(code, /<html lang=\{lang\}[\s>]/, "the crash screen still declares one fixed language");
 });
 
 // ── why it is a copy ───────────────────────────────────────────────────────

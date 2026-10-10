@@ -175,7 +175,17 @@ test("the root layout states its viewport through the Metadata API, in cover", (
 test("no file in the app hand-writes a <meta> into its JSX", () => {
   const offenders = sources()
     .filter(([rel]) => rel.endsWith(".tsx"))
-    .filter(([, text]) => /<meta\b/.test(withoutComments(text)))
+    .filter(([rel, text]) => {
+      const code = withoutComments(text);
+      // One exception, and for one tag written one way: app/global-error.tsx
+      // replaces the root layout, so Next emits no head for it to compete
+      // with — and the layout's color-scheme meta is gone exactly when this
+      // screen is up. Anything else it writes is an offence like any other.
+      if (rel === "app/global-error.tsx") {
+        return /<meta\b/.test(code.replace('<meta name="color-scheme" content="dark" />', ""));
+      }
+      return /<meta\b/.test(code);
+    })
     .map(([rel]) => rel);
   assert.deepEqual(
     offenders,

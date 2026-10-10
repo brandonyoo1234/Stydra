@@ -107,15 +107,38 @@ export function planFromVariantId(
  * payload carries, and a variant called "Stydra Pro Yearly" or "Annual" is
  * billed by the year. A name that says neither is monthly, as before: the
  * reading that understates rather than overstates.
+ *
+ * And the name has to say the period, not merely contain the word. The rule
+ * was "a word starting with year or annual", which a monthly variant called
+ * "Pro – first year offer", "New Year promo" or "Back to school year 2026
+ * monthly" meets: each of those sales would have been reported at $104.99
+ * against the $13.99 charged. What counts now is a period written the way a
+ * period is written — "yearly", "annual", "annually", "per year", "1-year",
+ * "12 months", "/ year", "/yr" — or the bare word closing the name, as in
+ * "Pro (year)". A name that also says "month" or "monthly" is a month,
+ * whatever else is in it; "12 months" is not that, it is a year said in
+ * months.
+ *
+ * The id list is asked either way, so an id in LS_VARIANT_PRO_YEARLY is yearly
+ * under any name. That is the precedence this always had — either signal can
+ * say yearly — and the list is the one the owner sets on purpose.
  */
-const YEARLY_NAME = /\b(year|yearly|annual)/i;
+const YEARLY_PERIOD = /\b(yearly|annual(ly)?|per year|1[- ]year|12[- ]months?)\b/i;
+const YEARLY_RATE = /\/ ?(yr|year)\b/i;
+const YEARLY_LAST_WORD = /\byear\s*[)\]]?\s*$/i;
+const MONTHLY_NAME = /(?<!\b12[- ])\bmonth(ly)?\b/i;
+
+function nameSaysYearly(name: string): boolean {
+  if (MONTHLY_NAME.test(name)) return false;
+  return YEARLY_PERIOD.test(name) || YEARLY_RATE.test(name) || YEARLY_LAST_WORD.test(name);
+}
 
 export function billingFromVariantId(
   variantId: unknown,
   env: Record<string, string | undefined> = process.env,
   variantName?: unknown
 ): Billing {
-  if (typeof variantName === "string" && YEARLY_NAME.test(variantName)) return "yearly";
+  if (typeof variantName === "string" && nameSaysYearly(variantName)) return "yearly";
   if (typeof variantId !== "number" && typeof variantId !== "string") return "monthly";
   const id = String(variantId).trim();
   if (!id) return "monthly";

@@ -211,3 +211,71 @@ test("the env list still says yearly on its own", () => {
   assert.equal(billingFromVariantId("", env), "monthly");
   assert.equal(billingFromVariantId(null, env), "monthly");
 });
+
+const NAME_ENV = { LS_VARIANT_PRO: "1771486,1771492", LS_VARIANT_MAX: "1771147" };
+
+// The old rule was "a word starting with year or annual", and a monthly variant
+// called "Pro – first year offer" met it: its sale would have gone to Meta at
+// $104.99 against the $13.99 charged, on the one event the optimiser weights
+// by value.
+for (const name of [
+  "Stydra Pro Yearly",
+  "Annual",
+  "Pro (Annual)",
+  "pro - billed annually",
+  "Pro (year)",
+  "Pro [Year]",
+  "Pro / year",
+  "Pro/yr",
+  "Pro per year",
+  "Pro 1-year",
+  "Pro 1 year",
+  "Pro 12 months",
+  "Pro 12-month",
+  "Stydra Pro Year",
+]) {
+  test(`a variant named "${name}" is billed by the year`, () => {
+    assert.equal(billingFromVariantId(1771486, NAME_ENV, name), "yearly");
+  });
+}
+
+for (const name of [
+  "Pro – first year offer",
+  "Pro first year offer",
+  "New Year promo",
+  "Back to school year 2026 monthly",
+  "School year 2026",
+  "Year one promo",
+  "Stydra Pro Midyear Promo",
+  "Pro 11-year plan",
+  "Pro 112 months",
+  "Annualised promo",
+  "Promo",
+  "Stydra Pro",
+  "Pro monthly",
+  "",
+]) {
+  test(`a variant named "${name}" is billed by the month`, () => {
+    assert.equal(billingFromVariantId(1771486, NAME_ENV, name), "monthly");
+  });
+}
+
+test("a name that says month is a month, whatever else it says", () => {
+  assert.equal(billingFromVariantId(1771486, NAME_ENV, "Pro monthly / year one"), "monthly");
+  assert.equal(billingFromVariantId(1771486, NAME_ENV, "Monthly (first year)"), "monthly");
+  assert.equal(billingFromVariantId(1771486, NAME_ENV, "Pro per month, annual promo"), "monthly");
+  // "12 months" is a year said in months, not a month.
+  assert.equal(billingFromVariantId(1771486, NAME_ENV, "Pro yearly (12 months)"), "yearly");
+  assert.equal(billingFromVariantId(1771486, NAME_ENV, "Pro annual, 12-month term"), "yearly");
+});
+
+test("the yearly id list outranks a name that says monthly", () => {
+  // The precedence kept from before: either signal can say yearly, and the id
+  // list is the one the owner sets on purpose. A name is display text in a
+  // dashboard; an id in LS_VARIANT_PRO_YEARLY is a decision.
+  const env = { ...NAME_ENV, LS_VARIANT_PRO_YEARLY: "1771492" };
+  assert.equal(billingFromVariantId(1771492, env, "Pro monthly"), "yearly");
+  assert.equal(billingFromVariantId(1771492, env, "Pro first year offer"), "yearly");
+  assert.equal(billingFromVariantId(1771486, env, "Pro first year offer"), "monthly");
+  assert.equal(billingFromVariantId(1771486, env, "Pro Yearly"), "yearly");
+});
