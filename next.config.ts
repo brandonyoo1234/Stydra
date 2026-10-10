@@ -77,7 +77,59 @@ export const LANGUAGE_HEADERS = LOCALES.map((locale) => ({
   headers: [{ key: "Content-Language", value: locale }],
 }));
 
+/**
+ * One origin, and the addresses a visitor guesses.
+ *
+ * **www.** `www.stydra.xyz` answered 200 with the whole app, which made it a
+ * second origin — and everything a student owns in a browser is bound to the
+ * origin: the Supabase session and every scoped key in localStorage, the
+ * service worker, the push subscription. /auth builds its Google, reset and
+ * confirmation returns from `window.location.origin`, so somebody who arrived
+ * on www signed up on www, while every reminder mail, push and share link
+ * names the apex (`SITE_ORIGIN` in lib/public-pages.ts), where they are signed
+ * out with none of it. So www sends every path, query string kept, to the same
+ * path on the apex, permanently. First in the list, so nothing below answers
+ * on www before it. Next reads a `has` value as a regular expression matched
+ * against the whole host, port dropped — hence the escaped dots.
+ *
+ * **Guessed paths.** /login, /signin, /signup, /register and /pricing are what
+ * a visitor types and what an AI answer links; none exists here, and the
+ * not-found page's two buttons lead to neither sign-in nor prices. They go
+ * where the app's own links go — the destinations are `loginPath()` and
+ * `signupPath()`'s output, pinned equal to them by
+ * tests/next-redirects.test.ts rather than imported, so this file's load keeps
+ * to the i18n config. Temporary, so a page that one day takes one of these
+ * names is not shadowed by a browser's memory of a 308.
+ *
+ * Checked before the filesystem and before proxy.ts (node_modules/next/dist/
+ * docs/01-app/03-api-reference/05-config/01-next-config-js/redirects.md), and
+ * compiled into the route manifest like `headers()` below, so no page turns
+ * dynamic. A rule with no host condition must never name a route under app/,
+ * a locale prefix or /api: the test reads app/ and `LOCALES` to hold that.
+ */
+export const APEX_ORIGIN = "https://stydra.xyz";
+export const WWW_HOST = "www.stydra.xyz";
+
+const GUESSED_PATHS = [
+  { source: "/login", destination: "/auth" },
+  { source: "/signin", destination: "/auth" },
+  { source: "/signup", destination: "/auth?mode=signup" },
+  { source: "/register", destination: "/auth?mode=signup" },
+  { source: "/pricing", destination: "/upgrade" },
+];
+
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host" as const, value: WWW_HOST.replaceAll(".", "\\.") }],
+        destination: `${APEX_ORIGIN}/:path*`,
+        permanent: true,
+      },
+      ...GUESSED_PATHS.map((rule) => ({ ...rule, permanent: false })),
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
