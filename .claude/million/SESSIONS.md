@@ -12615,3 +12615,282 @@ New owner calls from w50:
      the test.
 5. **Review the four fix commits** (9c57f577, 148af423, c76140d9,
    ccb9c413): landed on the fix reports and green tests alone.
+
+## Session 61 — w51, fourteen fixes on the Mac: a pack's owner can edit it on a phone with Cancel and Save at the foot of the screen, the whole library row opens the pack and Back lands on the row it was opened from, /auth says a wrong password, a taken email and "reset link sent" above the button and in view, Daily Review and weak spots send an account with no pack to make one, the exam date typed on onboarding survives taking the sample, the quiz reader takes wrapped JSON and keeps a floor, a cap and no repeats, repaired cards are deduplicated and capped at the plan's count, a failed YouTube import still counts against the minute, an older rating cannot land over a newer one, the offline box is sent when a token refresh succeeds, /upgrade holds the payer line's room for a visitor who signed in by router, a copied return link drops ?upgraded=1, and the Spanish and French sample is a "pack"
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w51 script (`bd379aa1`): six audits, a plan of 14 →
+14 built and landed. The wave was lean: implementers and reviewers ran no
+build and no full suite, so the integrator's gate was the first full one.
+No review came back blocking, so there is no fix commit. The first full
+gate was red twice, both repaired by the integrator and neither reviewed:
+the handoff quoted 1,672 keys where en.ts now holds 1,674 (d0d8342f), and
+pack-edit-phone's `scrollBy({ behavior: "instant" })` broke
+tests/motion-safe-scroll.test.ts (9d28fee3: the page's scroll-behavior is
+pinned to auto around a plain `scrollBy`, and the item's own source pin was
+moved to match). Nothing was dropped. The integrator ran out of context
+once and resumed from its summary. tsc ran after every item; the per-item
+test loop ran nothing (a zsh word-split slip), so the 27 touched test files
+were run together after the last pick: 515 pass / 0 fail.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8785 pass
+/ 0 fail / 0 skipped** (Session 60: 8634; +151), run as `STYDRA_GATE=1 npm
+test` after the normal-env build (the first run, before the scroll repair,
+was 8784 / 1) · build **87/87** (AGENTS.md untouched). Main was `95152027`
++ the script commit; 14 cherry-picks, no conflicts. Two dictionary keys
+were added in all ten locales (Daily Review's first-pack lines): 1,674.
+- `pack-edit-phone` 7d120957 → 33ffdd4e, repair 9d28fee3 ·
+  `dashboard-row-and-return` dd7417b0 → 80ae3406 · `auth-message-in-view`
+  46754185 → d7ed4e82 · `review-first-pack` 76812e59 → bf273409 ·
+  `weak-spots-first-pack` 43af7b47 → 5994e626 · `onboarding-exam-sample`
+  910b8630 → 7b30c1eb · `quiz-reader-tolerant` 883da1db → 2b1bf0bb ·
+  `card-repair-bounds` cea4403a → c6e64ff6 ·
+  `youtube-failed-import-counted` d22c594b → d3962b41 ·
+  `rating-order-and-truth` 654e7e28 → 0ef1dd9b · `outbox-token-refresh`
+  7f0d94c7 → 8bedae5f · `upgrade-auth-mark` 2d465cb3 → ec661717 ·
+  `return-link-one-shot` 2fce4354 → af6e5eb6 · `sample-title-es-fr`
+  6c9d6de1 → a8252deb · handoff count d0d8342f · briefs 9de7c6b6
+  (`.claude/million/waves/w51-briefs/`).
+
+**Deploy.** The integrator pushed `95152027..9de7c6b6` at 02:50:48 UTC on
+2026-10-10 (11:50 KST); `stydra-q3b8amj5b`
+(dpl_Fg1yyj2LrfePWP87wkkwX3g6JowL) Ready (Production) by 02:52:31. Seen
+only by curl at about 02:53 UTC: `/api/health/ai` `{"ok":true}`; `/`,
+`/try`, `/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200;
+`/upgrade` has 149.99. Signed-out markers, each one served chunk among the
+scripts the page names: /auth carries `scroll-mb-20` and `auth-error`;
+/upgrade's HTML and one chunk carry `data-auth`; /review's scripts carry
+"No cards to review yet"; /pack/1's carry `data-edit-bar`; /dashboard's
+carry `stydra-dashboard-scroll`; /onboarding's carry `stydra-exam-intent`;
+/es's carry "pack de ejemplo". `npm run indexnow` ran once, at 02:53:38
+UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz". /api/generate and
+/api/try were never called on production; no browser on production; the
+reminder cron was not triggered.
+
+**Every before/after read of w51 starts from about 02:53 UTC on 2026-10-10.**
+Evidence is under `scratchpad/w51/<item>/` and `scratchpad/w51/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Everything below is a harness measurement on the merged production build
+(next start against a fake Supabase, headless Chrome, every non-local
+request failed by a kill switch), or a test on the merged tree where it
+says so. "Before" is the item's own read of main, most of them on `next
+dev`. At about 33 visitors a week and no paying customer, none of it is a
+funnel effect.
+
+**pack-edit-phone.** Before: the Edit button was 0x0 on a phone (en 390, ko
+and si 320), so a pack could not be edited there; on desktop, with the last
+card open, Save sat 2643 px above the screen. After (merged, 25-card pack):
+Edit is 60x44 / 58x44 / 97x44, the title input 358 / 288 px; Save is in
+view, pressable and clear of the tab bar at the top, mid-list and on the
+last card; a field focused with 14 px showing over the bar is moved clear
+of it (the integrator's repaired scroll); Cancel asks once; Save sends one
+PATCH; a failed save says so inside the bar; a member sees no Edit.
+
+**dashboard-row-and-return.** Before: the row's link was 344x28 px inside a
+358x129 row, a tap on "9 flashcards" did nothing, and Back from a pack
+landed at 1088 (wanted 4339), "← My packs" at 0, a shared row at 202.
+After (merged, 390x844, 34 packs): the link is 356x66 and holds the count,
+the count tap opens the pack, Back lands at 4334 / 4339, "← My packs" at
+4334, a shared row at 5823, each with the row in view; "Set exam date" is
+outside the link and still opens its date field; the tab bar from the
+dashboard goes to the top; a cold load is 0; no sideways scroll.
+
+**auth-message-in-view.** Before (main's production build, 320x568 and
+375x667, en / ko / si, 20 cases): the line was fully on screen in 6 of 20,
+0 of 11 at 320. After (merged, the same 20): on screen and above the
+submit button in 20 of 20, inside the form, tied to its field by
+aria-describedby; the six "reset link sent" presses show a status line.
+
+**review-first-pack.** Before: an account with no pack read "You're all
+caught up" with the bright button on "Back to dashboard". After (merged):
+en 390 "No cards to review yet", the only bright button "+ New pack" →
+/upload (292x44), ghost "Back to dashboard"; ko 320 "아직 복습할 카드가
+없습니다", "+ 새 팩" 222x44; one pack with nothing due and a joined-only
+pack keep the caught-up panel with "Study anyway"; a failed pack read
+draws the could-not-load line and no panel; 0 writes.
+
+**weak-spots-first-pack.** Before: with no pack the bright button was "Go
+to Daily Review" → /review. After (merged): en 390 "Create a pack" →
+/upload, 44 px tall, ghost → /dashboard; ko 320 "팩 만들기"; one unrated
+pack still gets "Go to Daily Review"; no sideways scroll.
+
+**onboarding-exam-sample.** Before (360x740): a date typed on onboarding,
+then "Study a ready-made pack now" → the date was kept nowhere. After
+(merged): `stydra-exam-intent::<uid>` holds 2026-10-31 on /pack/5000?sample=1,
+0 exam_dates writes, one packs insert with no exam field; with the insert
+failing the student stays on /onboarding with the could-not-open line and
+the date kept.
+
+**quiz-reader-tolerant.** Tests only (tests/quiz-answer-wrapped.test.ts
+22/0). Before: a preamble, a closing note, prose round a fenced block or a
+bare array each read as unusable; 1 good question of 10 was delivered and
+billed; ten identical questions and 200 questions were kept. After: the
+wrapped forms are read; fewer than the floor is a voided attempt; repeats
+are dropped by question text; the count is capped.
+
+**card-repair-bounds.** Tests only (tests/card-repair-bounds.test.ts; main
+21 fail / 6 pass), through the real POST handler with stub Anthropic and
+Supabase. Before: ten copies of a card sent ten; 12, 30 and 40 model cards
+were all sent. After: copies are sent once and a pack stops at its plan's
+count, streamed and whole.
+
+**youtube-failed-import-counted.** Tests only. Before: 12 failing imports
+in a minute called the provider 12 times and left 0 rows. After: a failed
+import leaves a `youtube:void` row, so the per-minute limit of 4 holds; see
+(c) for what that does to the month.
+
+**rating-order-and-truth.** Tests only (tests/write-ahead.test.ts 29/0;
+main's libs 9 fail). Before: a replay of an older rating could land after
+a newer one, and `saveCardRating` could answer `queued: true` for a rating
+a flush had already landed. After: both are refused or reported as landed.
+
+**outbox-token-refresh.** Tests only (12/0; main 0/12). Before: after a
+failed refresh, a later successful one sent nothing until the next mount
+or `online`. After: the box is flushed when a session arrives.
+
+**upgrade-auth-mark.** Before: signed in on /auth and sent to /upgrade by
+router, `data-auth` stayed "out" and the refund line moved 403 → 520 (shift
+0.057). After (merged, plan read held 1.5 s): en 390 `data-auth` "in",
+reserve 117 px, 520 → 520 across the plan landing; ko 320 reserve 136, 539
+→ 539; a signed-out hard load is "out", reserve `display: none`, 403. One
+8 px shift of the whole main (512 → 520, 0.063) is recorded at the frame
+the route lands, before the plan read; not chased.
+
+**return-link-one-shot.** Tests only (tests/handoff 26/0). Before: the
+copied link carried `?upgraded=1` inside its redirect. After: it does not,
+signed in or out.
+
+**sample-title-es-fr.** Tests only (tests/sample-pack.test.ts 15/0) and
+the served /es chunk. The Spanish and French sample is titled "pack de
+ejemplo" / "pack d’exemple"; a sample saved under the old title is still
+recognised as the sample. No row was migrated.
+
+**Whole tree.** `/` and `/try` in en and si: 0 hydration warnings, 0
+console errors, scrollWidth 390. Hard /dashboard and /upload: one browser
+`GET auth/v1/user` each (plus its preflight). /upgrade shows 19.99 and
+39.99.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. The markers are strings in served scripts, not rendered
+  screens; the seven test-only items other than sample-title-es-fr have no
+  signed-out marker at all.
+- **The two integrator repairs were reviewed by nobody.** The scroll
+  repair was measured once on the merged build (field clear of the bar at
+  en 390, ko 320, si 320 and desktop 1280).
+- **Not walked in a browser on the merged tree:** the seven test-only
+  items. outbox-token-refresh's real autoRefresh ticker on a mounted page
+  was never seen; its stand-in is `refreshSession()` in node.
+- **"Before" figures are the implementers',** most on `next dev`; none was
+  re-measured on a production build of main in this session.
+- **Single runs,** one per case. upgrade-auth-mark was walked /auth →
+  /upgrade by router only: not /upgrade → /auth → /upgrade, not a paid
+  arrival, not the signup push, not /claim.
+- **Headless desktop Chrome only.** No WebKit, no real phone, no on-screen
+  keyboard (the editor's bar and the /auth line were measured against the
+  layout viewport), no Instagram webview beyond its user-agent string.
+- **No model was called.** Whether a real model returns fewer than the
+  quiz floor for a 1 to 3 card pack, or repeats a question stem, is not
+  known; nor how often real output is trimmed by the card cap.
+- The review and upgrade walks print "[tutor] couldn't read" console
+  errors from the fake, not from the app; not chased.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- No Korean, Sinhala, Spanish or French reader read the new wording.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–60, unchanged, except that Session
+60's sample-title call is closed by sample-title-es-fr (new samples only;
+existing es/fr accounts keep the old title on screen).
+
+New owner calls from w51:
+- **A failed YouTube import now costs one of the month's fair-use
+  imports.** The route has no plan quota; its monthly count reads void
+  rows too, so a free student is refused after 10 imports in a month,
+  worked or not (Pro 120, Max 240). On main failures were free. During an
+  outage on our side every honest retry burns one. The brief asked for the
+  per-minute bound and said the month would be given back; it is not.
+- **A signed-out payer's copied link no longer replays "payment arrived".**
+  Pasted into another browser it is the plain landing page. One line
+  restores the notice for signed-out readers if that is preferred.
+- **Quiz repeats are judged by question text alone,** so several questions
+  sharing a stem ("Which statement is correct?") collapse into one and can
+  take a quiz under its floor; and a small pack that yields under the
+  floor now gets "try again" where main delivered a short quiz.
+- **Weak spots with no pack** still says nothing is tripping you up yet,
+  now over "Create a pack"; a new line needs keys in ten dictionaries.
+- **The sample pack page still offers "Set exam date"** after a date was
+  typed on onboarding; a different date answered there is not the one the
+  first own pack gets.
+- **A write error that lands while editing a pack** is drawn in the bar
+  beside Save with no close button; it clears on the next Save or Cancel.
+- Korean /solve still shows "사진 문제 풀이" twice (Session 60).
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w51 after a week** (Session 57's dates; w50
+   10-17 from 00:49 UTC 10-10; w51 10-17 from 02:53 UTC 10-10), read-only
+   SQL with hashed ids. Watch the `[quiz]` void logs and `youtube:void`
+   rows first.
+2. **Session 59 (d) 2 and 3 and the rest of its (d) 4 carried; Session 53
+   (d) 1–6 stand as carried there.** From Session 60 (d) 4, w51 closed:
+   both rating-write-ahead notes (rating-order-and-truth), the flush not
+   retried on TOKEN_REFRESHED (outbox-token-refresh), the one-shot params
+   in the copied link (return-link-one-shot), `data-auth` written once per
+   document (upgrade-auth-mark). The rest of Session 60 (d) 3, 4 and 5
+   stands.
+3. **Dropped by the w51 planner:** the expired reset link's redirect (the
+   evidence does not hold: app/reset-password already uses
+   `resetAskAgainHref`, shipped in w42); a Delete pack shortcut near the
+   top of the pack page; Add a card in the pack editor (size M, a new key
+   in ten dictionaries, and it needed Edit on a phone first, which now
+   exists); the Korean /solve title shown twice (an owner wording call);
+   the failed plan read's upward jump on /upgrade (a pinned trade-off,
+   left alone). Merged, not dropped: quiz floor / cap / dedupe and wrapped
+   JSON into quiz-reader-tolerant, duplicate cards and the count cap into
+   card-repair-bounds, the row link and the scroll return into
+   dashboard-row-and-return.
+4. **Left non-blocking by the w51 reviews:**
+   - pack-edit-phone: nothing pins that the bar is placed on mount (delete
+     the first `place()` and Save sits behind the tab bar with tests
+     green); two new files outside the brief; see (c).
+   - dashboard-row-and-return: removing `cancelAnimationFrame` from
+     `stop()`, or the measured row from `land()`, passes all 25 tests; the
+     modifier-key guard is pinned by text only; the marker is spent only
+     by the next dashboard draw.
+   - auth-message-in-view: the scroll condition, `scroll-mt-3
+     scroll-mb-20` and the line's visibility are unpinned; a new shift of
+     0.003 to 0.024 on Forgot password; the line blinks on a retry.
+   - review-first-pack: the panel's own `!loadFailed` wrapper is
+     redundant; a membership whose pack is gone reads as no pack.
+   - weak-spots-first-pack: `packCount` is not reset by Retry; the source
+     pin matches exact JSX formatting.
+   - onboarding-exam-sample: tests/demo-pack's onboarding pin was
+     loosened; the unguarded-save mutant is killed only by an exact-line
+     pin in another file.
+   - quiz-reader-tolerant: the NFKC fold in the dedupe is unpinned; see (c).
+   - card-repair-bounds: a student who left is noticed only when a write
+     throws, so a run of skipped cards reads the provider on; the route
+     logs none of the trimmed / duplicate / over counters.
+   - rating-order-and-truth: the flush's `dropRating` has no `restoring`
+     check (a same-turn hole, reproduced by probe, not reachable with two
+     real responses); removing `ratedAt` from the flush's send passes.
+   - outbox-token-refresh: SIGNED_IN on tab focus now retries a non-empty
+     box too; a comment in lib/outbox-flush.ts is stale; the test waits on
+     the wall clock.
+   - upgrade-auth-mark: a stale token after a settled "out" restamps "in"
+     and holds 117 px until the user read answers.
+   - return-link-one-shot: a mark nested inside a signed-in /auth
+     redirect is left alone.
+   - sample-title-es-fr: retired-title recognition is pinned in one test
+     file only; a stale bundle keeps inserting the old title until reload.
+5. **Review the two integrator repairs** (d0d8342f, 9d28fee3) and add a
+   test that fails when the editor's bar is not placed on mount.
