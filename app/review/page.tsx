@@ -15,7 +15,7 @@ import { useI18n } from "@/app/language-provider";
 
 
 import { buildReviewQueue, isDue, sameCards, studyableCards, unseenBeyond, withRatedHere, type QueueProgress } from "@/lib/review-queue";
-import { readExamDates } from "@/lib/exam-dates";
+import { readExamDatesResult } from "@/lib/exam-dates";
 import { readStudyPacks } from "@/lib/study-packs";
 import { sharedGetUser } from "@/lib/shared-user";
 import { speculate, storedUserId } from "@/lib/pack-load";
@@ -128,6 +128,24 @@ export default function ReviewPage() {
    */
   const quiet = useRef(false);
   const shown = useRef<SessionCard[]>([]);
+  /**
+   * The exam dates the deal on screen was made from, for a quiet run whose
+   * exam read alone fails.
+   *
+   * That read cannot fail a load (lib/exam-dates.ts), so its failure reached
+   * the quiet run as an account with no exam: the session lost the dates it
+   * clamps each rating to, and the new cards were dealt newest pack first
+   * where the first load had dealt the pack with the nearest exam. That is
+   * twenty different cards, so a session nobody had touched was replaced by
+   * one on another pack, on one failed request of three, for the students
+   * with a date to study for. A quiet run now deals from these when its own
+   * exam read failed, so the same cards come out and stay. A first load, a
+   * Retry and Keep going take what they read, failed or not, and a quiet
+   * read that worked and found no date empties them. The one cost: a date
+   * deleted on another device is kept here until the next exam read that
+   * works.
+   */
+  const heldExams = useRef<ReadonlyMap<number, string>>(new Map());
   const [dealKey, setDealKey] = useState(0);
   // One function for the life of the page: the session's rating handler
   // depends on it, and its key listener is bound on that handler.
@@ -223,7 +241,11 @@ export default function ReviewPage() {
           // queue either way; it does not make the queue wrong. `readExamDates`
           // answers an empty Map rather than rejecting, which also keeps a
           // dropped connection here from taking the whole `Promise.all` down.
-          readExamDates(supabase, uid),
+          //
+          // On a quiet run a read that failed answers the dates the screen
+          // already has, not that empty Map: see `heldExams`.
+          readExamDatesResult(supabase, uid).then((read) =>
+            quietRun && !read.ok ? heldExams.current : read.dates),
         ]);
         return { packsRes, progressRes, exams, waiting };
       };
@@ -289,6 +311,7 @@ export default function ReviewPage() {
       if (quietRun && (failed || touched.current)) return;
       if (quietRun) setUserId(userData.user.id);
 
+      heldExams.current = exams;
       setExamDates(exams);
       setLoadFailed(!!packsRes.error || !packsRes.complete || !progressRes.complete);
 

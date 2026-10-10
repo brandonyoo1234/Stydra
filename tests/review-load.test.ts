@@ -38,7 +38,7 @@ import { sharedGetUser, SHARED_USER_KEEP_MS } from "../lib/shared-user";
 import { speculate, storedUserId } from "../lib/pack-load";
 import { isSessionOutage } from "../lib/supabase-errors";
 import { readStudyPacks } from "../lib/study-packs";
-import { readExamDates } from "../lib/exam-dates";
+import { readExamDatesResult } from "../lib/exam-dates";
 import { fetchAllRows } from "../lib/paged";
 import { buildReviewQueue, sameCards, studyableCards, unseenBeyond, withRatedHere } from "../lib/review-queue";
 import { localDateKey } from "../lib/dates";
@@ -224,7 +224,7 @@ const LOAD = (() => {
 const SETTERS = ["setQueue", "setLoading", "setLoadFailed", "setUserId", "setExamDates", "setStudyPack", "setMoreNew", "setElsewhere", "setCaughtUp", "setDealKey"];
 const NAMES = [
   "alive", "supabase", "MOCK_QUEUE", "sharedGetUser", "speculate", "storedUserId", "isSessionOutage", "console",
-  "readStudyPacks", "fetchAllRows", "readExamDates", "studyableCards", "buildReviewQueue", "localDateKey",
+  "readStudyPacks", "fetchAllRows", "readExamDatesResult", "studyableCards", "buildReviewQueue", "localDateKey",
   // The count of new cards the queue held back, and the cards an earlier
   // session on this screen already dealt (none: every run here is a first load).
   "unseenBeyond", "withRatedHere", "ratedHere",
@@ -242,6 +242,9 @@ const NAMES = [
   // this is one, the deal on screen for it to compare with, and whether a
   // card of that deal has been rated.
   "quietRun", "shown", "touched", "sameCards",
+  // The exam dates under the deal on screen, which a quiet run falls back to
+  // when its own exam read fails (tests/review-quiet-exam-dates.test.ts).
+  "heldExams",
   ...SETTERS,
 ];
 
@@ -275,11 +278,11 @@ async function review(
   const values: Record<string, unknown> = {
     alive: true, supabase: client, MOCK_QUEUE: [],
     sharedGetUser: (c: Parameters<typeof sharedGetUser>[0]) => sharedGetUser(c, clock),
-    speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readExamDates, studyableCards,
+    speculate, storedUserId, isSessionOutage, readStudyPacks, fetchAllRows, readExamDatesResult, studyableCards,
     buildReviewQueue, localDateKey,
     unseenBeyond, withRatedHere, ratedHere: { current: [] },
     readOutbox, withQueuedRatings, scheduledElsewhereOf, reviewEmptyOf, toEase,
-    quietRun: quiet, shown: { current: shown }, touched, sameCards,
+    quietRun: quiet, shown: { current: shown }, touched, sameCards, heldExams: { current: new Map() },
     console: { error: (...a: unknown[]) => { errors.push(a); } },
   };
   for (const s of SETTERS) values[s] = (v: unknown) => { (set[s] ??= []).push(v); };
@@ -585,7 +588,7 @@ test("the page starts its reads through speculate on the stored id, ahead of the
   // awaited on an id nobody confirmed: all three live inside the function
   // `speculate` is handed, and are reached only through `reads(confirmedId)`.
   const afterCheck = body.slice(asked);
-  for (const read of ["readStudyPacks(", "fetchAllRows", "readExamDates("]) {
+  for (const read of ["readStudyPacks(", "fetchAllRows", "readExamDatesResult("]) {
     assert.ok(body.includes(read), `/review no longer calls ${read}`);
     assert.ok(!afterCheck.includes(read), `${read} is called after the session check, outside the speculated reads`);
   }

@@ -93,7 +93,10 @@ test("both study screens pass the dates to the session", () => {
     // /review starts its reads on the stored session's id, beside the session
     // check, so there the id is the `uid` its reads are handed
     // (tests/review-load.test.ts is what ties that to the confirmed student).
-    assert.match(code, /readExamDates\(supabase, (?:userData\.user\.id|uid)\)/,
+    // And there it is `readExamDatesResult`, the same read with whether it
+    // worked, which a quiet re-read needs to keep the dates it already has
+    // (tests/review-quiet-exam-dates.test.ts).
+    assert.match(code, /readExamDates(?:Result)?\(supabase, (?:userData\.user\.id|uid)\)/,
       `${rel} should read the exam dates`);
     assert.match(code, /examDates=\{examDates\}/,
       `${rel} reads the dates and has to hand them to <ReviewSession>, or the clamp stops at the read`);

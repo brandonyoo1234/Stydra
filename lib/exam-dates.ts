@@ -35,7 +35,28 @@ export async function readExamDates(
   client: SupabaseClient,
   userId: string,
 ): Promise<ReadonlyMap<number, string>> {
+  return (await readExamDatesResult(client, userId)).dates;
+}
+
+/**
+ * The same read, with whether it worked.
+ *
+ * `readExamDates` answers an empty Map for an account with no exam and for a
+ * request that failed. That is right for a first load (see above) and wrong
+ * for a screen that already holds the dates and is reading them again: there
+ * "none came back" from a failed request is not "the student has none", and a
+ * caller that cannot tell the two apart throws away dates it had. /review's
+ * quiet re-read is that caller. `ok` is false on a reported error and on a
+ * throw; `dates` is then whatever arrived before it (nothing, or the whole
+ * pages ahead of the one that failed), which is what `readExamDates` has
+ * always answered. Like it, this never rejects.
+ */
+export async function readExamDatesResult(
+  client: SupabaseClient,
+  userId: string,
+): Promise<{ dates: ReadonlyMap<number, string>; ok: boolean }> {
   const map = new Map<number, string>();
+  let ok = true;
   try {
     // Paged for the same reason as the reads it sits next to: one row per pack,
     // and PostgREST stops at 1000 of them without saying so. A partial page is
@@ -44,7 +65,10 @@ export async function readExamDates(
       () => client.from("exam_dates").select("pack_id, exam_date").eq("user_id", userId),
       "id",
     );
-    if (error) console.error("[exam-dates] couldn't read the exam dates:", error);
+    if (error) {
+      ok = false;
+      console.error("[exam-dates] couldn't read the exam dates:", error);
+    }
     for (const row of rows) {
       const key = dayKey(row.exam_date);
       if (key) map.set(row.pack_id, key);
@@ -55,7 +79,8 @@ export async function readExamDates(
     // reject: these calls sit inside a `Promise.all` with the packs and
     // progress reads, and one rejecting there takes the whole queue down with
     // it — a blank screen because a date was missing.
+    ok = false;
     console.error("[exam-dates] couldn't read the exam dates:", e);
   }
-  return map;
+  return { dates: map, ok };
 }
