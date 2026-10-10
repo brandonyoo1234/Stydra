@@ -12343,3 +12343,275 @@ New owner calls from w49:
 5. **Tests that read the clock:** the reminder case above failed only
    between local midnight and 09:00 KST; others built from
    `toISOString()` were not looked for.
+
+## Session 60 — w50, fourteen fixes on the Mac: a card rating and its study day are in the offline box before the request leaves, the box is not emptied as nobody while a sign-in refresh is failing, the finish strip's copied link opens the login form, /upgrade holds the payer line's room for a signed-in visitor, a streaming pack on /upload draws each section when it arrives and a drop on a finished pack is refused, the reader's dictionary is asked for before the first scripts finish, a signed-in home never fetches the landing animation, es/fr/pt/de/zh call a pack by one noun, Korean states things at one level, the quiz's verdict line sits above the pinned Next, a paused finish with a failed load names today, and three suite repairs (the real reminder mail call, tests that read the clock, the Forgot password tap area)
+
+**Where it ran.** The owner's Mac again (`/Users/brandon/memora`, Node 24,
+installed Chrome). The w50 script (`b99ccc1d`): six audits, a plan of 14 →
+14 built and landed. The wave was lean: implementers and reviewers ran no
+build and no full suite, so the integrator's gate was the first full one;
+it was green without a repair and nothing was dropped. Four reviews came
+back blocking and each was closed by a fix commit before landing
+(outbox-anon-guard held the signed-in /feedback insert; upload-stream-and-drop
+gave no feedback while dropped photos were redrawn; one German line still
+said "Packs"; one Korean /try line was still 해요체). The fix commits were
+not re-reviewed. The integrator ran out of context once and resumed from
+its summary. tsc and each item's own tests ran after every item.
+
+Gate on the integrator's merged tree: tsc 0 · eslint silent · **8634 pass
+/ 0 fail / 0 skipped** (Session 59: 8518; +116), run as `STYDRA_GATE=1 npm
+test` after the build, once on the fake-env build and once on the normal
+one · build **87/87** (AGENTS.md untouched). Main was `0eea4f59` + the
+script commit; 18 cherry-picks, no conflicts. No dictionary key was added.
+- `rating-write-ahead` dab5c99a → 16a405b1 · `outbox-anon-guard` 6f650137
+  → f1a6d236, fix 1ac86585 → 9c57f577 · `handoff-copy-link` e3f7c298 →
+  aef1d93b · `upgrade-payer-reserve` 8fc021bb → ef2bf244 ·
+  `upload-stream-and-drop` 243317c0 → f44ba728, fix dc08a3ab → 148af423 ·
+  `early-dictionary` a05184dd → 52dafe11 · `home-motion-hold` c26a3f9f →
+  0fb20138 · `one-noun-for-a-pack` 79a27567 → d49a77fb, fix 1dfb28ac →
+  c76140d9 · `ko-register` 6d7b77fa → d69c842d, fix 5acd066f → ccb9c413 ·
+  `quiz-verdict-seen` d47d6ba1 → a6e16666 · `finish-failed-load` a0e33360
+  → 397288f4 · `reminder-mail-pin` 21b26603 → 2add3d5a · `gate-clock-tests`
+  d2203346 → 400ce2d6 · `auth-forgot-tap` 4f8bc60a → 70735e3b · briefs
+  a26d6295 (`.claude/million/waves/w50-briefs/`).
+
+**Deploy.** The integrator pushed `0eea4f59..a26d6295` at 00:47:14 UTC on
+2026-10-10 (09:47 KST); `stydra-qgnl30awu`
+(dpl_AwemupiYUv2azjD7XZRG7ejwfpkG) Ready (Production) by 00:48:49. Seen
+only by curl at 00:48:59 UTC: `/api/health/ai` `{"ok":true}`; `/`, `/try`,
+`/auth`, `/si`, `/upload`, `/upgrade`, `/dashboard` all 200; `/upgrade`
+has 149.99. Signed-out markers: `/upgrade` serves `class="payer-reserve"`
+twice and the stylesheet carries the rule; /auth's served chunk
+`2s4837vcuhqpi.js` carries `after:-bottom-[20px]` and the stylesheet its
+utility; `/es` has no "paquete" and `/fr` no "paquet", `/de` no "Lernset",
+`/zh` no 卡包, `/pt` says "pacote" (the 4 "mazo" / "baralho" / 卡组 left on
+each are the two lines whose English says "deck"). `npm run indexnow` ran
+once, at 00:49:37 UTC: "IndexNow 200: submitted 23 URLs for stydra.xyz".
+/api/generate and /api/try were never called on production; no browser on
+production; the reminder cron was not triggered.
+
+**Every before/after read of w50 starts from about 00:49 UTC on 2026-10-10.**
+Evidence is under `scratchpad/w50/<item>/` and `scratchpad/w50/integrate/`
+in session 4f05facd-6b6f-4f70-af01-c74187e83985; the briefs are in the repo.
+
+### (a) What shipped, before → after
+
+Everything below is a harness measurement on the merged production build
+(next start against a fake Supabase, headless Chrome, every non-local
+request failed by a kill switch), or a test on the merged tree where it
+says so. "Before" is the item's own read of main. At about 33 visitors a
+week and no paying customer, none of it is a funnel effect.
+
+**rating-write-ahead.** Before (auditor's run on main): three cards rated
+while the write hangs, the student leaves, the outbox is {} and the home
+says "3/6". After (merged; hang en 390, drop ko 320): the outbox holds the
+3 ratings and the day at the finish and at leave; back online it is {},
+the fake holds the three cards at easy/2/2026-10-17 and one session row
+for 10-10, the home reads "3/3" and /review "You're all caught up" /
+"모두 끝냈습니다"; no sideways scroll.
+
+**outbox-anon-guard.** Tests only (tests/outbox-anon-guard.test.ts; main's
+sources 14 fail). Before: with a stored session past expiry and the token
+endpoint failing, the flush sent all six writes as anon and emptied the
+box. After: nothing is sent and the box is kept; a later flush with a good
+token delivers all three. The fix lets the /feedback insert through. The
+walk above is its happy path (a valid session still flushes).
+
+**handoff-copy-link.** Before: the finish strip on a pack copied
+`/pack/902?lang=<l>`, which signed out reads "This pack belongs to
+someone's account" with no form. After (merged; en, ko, si): it copies
+`/auth?redirect=%2Fpack%2F902%3Flang%3D<l>&lang=<l>`; pasted signed out
+that is "Welcome back" / "다시 오신 것을 환영합니다" / the Sinhala line with
+email and password fields in the right `<html lang>`; signed-out /try
+still copies itself.
+
+**upgrade-payer-reserve.** Before: when the plan read landed for a
+signed-in free visitor the refund paragraph moved 403 → 520 (one shift of
+0.057). After (merged, plan read delayed 1.5 s): en 390 reserve 117 px,
+paragraph 520 → 520, no shift entry at the landing; ko 320 reserve 136,
+539 → 539; signed out the reserve is `display: none` and the button block
+240 as before.
+
+**upload-stream-and-drop.** Before: stream CLS 0.119 to 0.131 (empty Key
+concepts and Flashcards headings pushed down twice); a PDF dropped on a
+finished pack was taken. After (merged; en, ko at 390 and 320, canned
+paced stream in the page): CLS 0 in the prompt's order, 0 to 0.05 in the
+synthetic cards-first order; the pack ends 5 steps / 8 concepts / 12
+cards; a PDF or zip on a finished pack changes nothing, on a draft the
+PDF is listed, the zip gets the unsupported line with the notes kept, a
+.txt goes into the notes. The fix: three dropped photos open the file tab
+with "3 photos selected / Loading…" before they are redrawn.
+
+**early-dictionary.** Before (Slow 4G + 4x CPU, signed in): the ko / si
+dictionary chunk was asked for at 5.4 to 6.7 s, after the first wave of
+scripts had ended. After (merged, one run each): /upload ko 3838 ms and
+/review si 3837 ms against a first wave ending 4993 / 4846; `/` ko 3712;
+one request each, none for English, no warning, no failed-load banner.
+
+**home-motion-hold.** Before: a signed-in home fetched the 44.1 kB
+animation chunk at about 8 s for a hero it never shows; "Start review"
+pressable at about 11.5 s. After (merged, one run): signed in, no
+animation chunk, 386.2 kB over 30 scripts (main 429.8 over 31), one
+`auth/v1/user`, "Start review" live at 7198 ms; signed out the chunk
+still loads and the reel plays; reduced motion in ko gets the finished
+frame and no chunk.
+
+**one-noun-for-a-pack.** Tests and the served pages only
+(tests/one-noun-for-a-pack.test.ts; main failed es, fr, pt, de, zh with 21
+to 44 lines each). After: one noun per locale wherever English says
+"pack"; values only, 168 lines, no key or placeholder changed.
+
+**ko-register.** Tests only (tests/ko-register.test.ts; main 4 fail). 80
+Korean values moved to 합쇼체, plus the fix's /try line under the save
+button; 8 explained exceptions stay. Seen in passing on the merged build:
+the Korean quiz verdicts and auth heading in the walks above.
+
+**quiz-verdict-seen.** Before: after a right answer on a short phone the
+line of words sat 78 to 86 px under the pinned Next (ko), and a resumed
+wrong answer pointed at a panel that is not drawn. After (merged; en, ko
+at 320x568 and 360x620, plus reduced motion): verdict bottom = Next row
+top in all five runs, the line is the element at its own point for every
+answer, the Why panel clears Next by 10.8 px; resumed reads "Incorrect" /
+"오답" with no explain call; CLS without input 0, console empty.
+
+**finish-failed-load.** Tests only (tests/finish-next-review and its
+neighbours). Before: 5 of 20 rated with 15 waiting and the schedule read
+failed → "Sat, 5 cards". After: today, 15 cards; a paused /weak-spots
+drill names the day its waiting cards come back.
+
+**reminder-mail-pin.** Tests only (tests/reminder-truth.test.ts 29/0).
+Dropping `studiedToday` from the real mail call, or narrowing the
+study-days read to holders with cards due, passed green before; each now
+fails a named test. The cron was never called.
+
+**gate-clock-tests.** Tests only. Five day-bound files are 104/0 under
+UTC, Seoul, Kiritimati and GMT+12 (main: 2 and 1 red in the last two); the
+LaTeX reader's budget is processor time and held under 96 busy loops where
+main's failed 4 of 6.
+
+**auth-forgot-tap.** Before: a 28 px region; 15 px under the words was
+dead form. After (merged, login mode, en and ko at 390 and 320): region 44
+px (8 up, 20 down), a press 15 px below reaches Forgot, the password box
+and Login keep their own centres and edges, no shift, signup mode draws no
+such button.
+
+**Whole tree.** `/` and `/try` in en and si: 0 hydration warnings, 0
+console errors, scrollWidth 390. Hard /dashboard and /upload: one browser
+`GET auth/v1/user` each (plus its preflight). /upgrade shows 19.99 and
+39.99.
+
+### (b) Unverified
+
+- **No Vercel runtime logs and no Supabase reads** after the deploy; known
+  only by curl. Only upgrade-payer-reserve, auth-forgot-tap and
+  one-noun-for-a-pack were looked for on production; the other eleven have
+  no signed-out marker a curl was pointed at.
+- **Not walked in a browser on the merged tree:** outbox-anon-guard's
+  failing-refresh state (and its /feedback exception), finish-failed-load,
+  ko-register and one-noun-for-a-pack as pages, the two test-only items.
+- **Single runs.** early-dictionary and home-motion-hold were read once
+  per case under throttling, against the implementers' two or three runs
+  of main; the time to the Korean tile on /upload (5484 ms here) was not
+  compared with main on this build.
+- **Headless desktop Chrome only.** No WebKit, no real phone, no Instagram
+  webview, no real file dragged from a desktop, no real clipboard (the
+  copy was read from a stubbed `navigator.clipboard`).
+- **No model was called.** Every pack, stream, quiz and tutor reply is
+  canned. The stream's CLS 0 is for a paced canned stream.
+- upgrade-payer-reserve on a paid account, on a refused token, and after a
+  same-document sign-in was not re-measured (see (c) and (d)).
+- The review walks print "[tutor] couldn't read" console errors from the
+  fake, not from the app; not chased.
+- 149.99 is absent on the local build (this Mac has no
+  `NEXT_PUBLIC_CHECKOUT_PRO_YEARLY`) and present on production by curl.
+- No Korean, Spanish, French, Portuguese, German or Chinese reader read
+  the new wording.
+
+### (c) Still open
+
+**Owner items**, Session 53's list unchanged (4, 5, 6, 8, 9, 10, 11, 13
+open; 1, 2, 3, 7, 12 done or decided).
+
+Carried owner calls from Sessions 46–59, unchanged.
+
+New owner calls from w50:
+- **Korean wording.** 80 lines now end in 합쇼체. Left for the owner: the
+  rating label 까먹음 → 잊음, the rewording of `upgrade.title`, the reminder
+  subject `email.subjectDue.other` (still 해요체, pinned by a digest), and
+  whether "만들었습니다" / "아직입니다" read as stiff. /solve now shows "사진
+  문제 풀이" twice (title and meter).
+- **The copied return link is an /auth address**, and the strip shows it:
+  "copy the link to come back" sits beside `…/auth?redirect=…`.
+- **A subscriber's /upgrade moves more:** the reserve is held and then
+  collapses on a paid plan (0.24 on the branch, no main figure). No payer
+  today.
+- **A paused /weak-spots drill** now names the day its waiting cards come
+  back; the brief did not ask for that screen.
+- **Writes are held, not sent as anon,** for a signed-in student whose
+  refresh is failing: pack save, notes, settings and friends now get a
+  network-style error in that state instead of an RLS refusal.
+- **The sample pack's title** still says "paquete de ejemplo" / "paquet
+  d’exemple" on a dashboard headed "Mis packs" / "Mes packs" (saved rows
+  are recognised by that exact string).
+
+### (d) Next candidates
+
+1. **Measure handoff, w30–w50 after a week** (Session 57's dates; w49
+   10-16 from 16:23 UTC 10-09; w50 10-17 from 00:49 UTC 10-10), read-only
+   SQL with hashed ids.
+2. **Session 59 (d) 2 and 3 carried.** From its (d) 4 and 5 w50 closed:
+   the real mail call and the holders read (reminder-mail-pin), the drop
+   on a finished pack and the tab before validation
+   (upload-stream-and-drop), the resumed wrong-answer line and the line
+   under Next (quiz-verdict-seen), the failed-load finish
+   (finish-failed-load), Forgot password's tap area (auth-forgot-tap), the
+   clock tests (gate-clock-tests). The rest of (d) 4 stands. Session 53
+   (d) 1–6 stand as carried there.
+3. **Dropped by the w50 planner:** the tutor-sheet key guard; the desktop
+   tutor-rail prepaint reserve; the study rating row anchored on phones;
+   Export cards / Download a copy inside webviews; /upgrade's English
+   first paint for non-English hard loads; /review's early reads at module
+   scope. The calendar hand-off date after 21:00 was moved into
+   rating-write-ahead as a rider; the two Korean wording calls are in (c).
+4. **Left non-blocking by the w50 reviews:**
+   - rating-write-ahead: `saveCardRating` can answer `queued: true` for a
+     rating a flush already landed (pack page keeps a "not saved" banner,
+     "locked in N" one short); a flush replaying an in-flight older rating
+     can land after a newer one.
+   - outbox-anon-guard: a skipped flush is not retried on TOKEN_REFRESHED;
+     the in-memory storage fallback is covered only on the flush side.
+   - handoff-copy-link: one-shot query params (`?upgraded=1`) ride inside
+     the redirect; Google sign-in from the pasted link was not traced.
+   - upgrade-payer-reserve: `data-auth` is written once per document, so a
+     visitor who signs in and is sent to /upgrade by client navigation
+     still gets the 117 px jump; a refused token or failed plan read gets
+     one new upward jump.
+   - upload-stream-and-drop: all new tests are source pins; an
+     `acceptFiles` rejection is unhandled (as on main); the cards-first
+     order shifts once.
+   - early-dictionary: the in-flight join and "storage unchanged before
+     mount" are untested; the gain is about 1.5 s, less than the brief
+     predicted.
+   - home-motion-hold: whether a `<Link href="/">` prefetch evaluates the
+     landing module on signed-in screens; the auth client now exists at
+     script evaluation, before a `?code=` callback is read.
+   - one-noun-for-a-pack: tests/crash-claim.test.ts still bans only "tus
+     paquetes" / "tes paquets"; the test judges only lines whose English
+     says "pack".
+   - ko-register: the 320 px fit of the verdict row is bounded by a
+     syllable count; see (c).
+   - quiz-verdict-seen: Next slides up about 11.5 px after a right answer
+     (9rem is 11 to 13 px generous); the margin also applies at md+; si
+     and a real safe-area inset unmeasured.
+   - finish-failed-load: the padding loop in `waitingRows` survives
+     deletion.
+   - reminder-mail-pin: the study-days pin is a source pin a filter can
+     defeat; the real send path is still run by no test.
+   - gate-clock-tests: the LaTeX budget now passes a linear slowdown of
+     about 8 to 14x; lib/reminder-queue.ts compares a UTC day with a local
+     one (equal on Vercel).
+   - auth-forgot-tap: the region is 8 up / 20 down, so a press more than 8
+     px above still lands in the password box; `after:hidden` would pass
+     the test.
+5. **Review the four fix commits** (9c57f577, 148af423, c76140d9,
+   ccb9c413): landed on the fix reports and green tests alone.
