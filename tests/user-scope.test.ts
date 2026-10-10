@@ -185,6 +185,12 @@ const CLASSIFIED: Record<string, "PER_USER" | "DEVICE" | "NOT_STORAGE"> = {
   // scoped: unscoped, a second account on that tab of the school computer is
   // told somebody else's pack is saved in its library, by its title.
   "stydra-last-saved-pack": "PER_USER",
+  // Where on the dashboard a student was when they pressed a pack — the pack's
+  // id and a scroll offset — kept for the tab and taken by the next draw of the
+  // library (lib/dashboard-scroll.ts). One student's own place in their own
+  // library, so scoped: unscoped, the next account on that tab of the school
+  // computer opens its dashboard scrolled to wherever the last one stopped.
+  "stydra-dashboard-scroll": "PER_USER",
   // The VAPID public key this browser's push subscription was created against.
   // One student's own state and scoped for the sharpest form of the
   // shared-computer reason: a subscription belongs to the browser, but the

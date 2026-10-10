@@ -5,9 +5,12 @@ import { supabase } from "@/lib/supabase";
 import { readProfile, saveExamDate as storeExamDate } from "@/lib/profile";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { getDaysUntilExam, getReadinessScore, examUrgency, toEase, type Ease } from "@/lib/spaced-repetition";
 import { bySoonestDeadline } from "@/lib/library-order";
+import {
+  consumeDashboardScroll, landingTop, packOfHref, rememberDashboardScroll, DASHBOARD_RETURN_SETTLE_MS,
+} from "@/lib/dashboard-scroll";
 import { fetchAllRows } from "@/lib/paged";
 import { isSessionOutage } from "@/lib/supabase-errors";
 import { useOutboxFlush } from "@/lib/use-outbox-flush";
@@ -676,6 +679,92 @@ export default function Dashboard() {
     });
     return () => { alive = false; };
   }, [reloadKey, router]);
+
+  // Coming back from a pack lands where the student left (lib/dashboard-scroll.ts).
+  //
+  // The press: one listener on the document rather than an onClick on every
+  // Link, so the library rows, the "Shared with me" rows and the hero's pack
+  // link are all covered and none of their markup has to know. A click is
+  // what a tap, a mouse and Enter on a focused link all end in. One with a
+  // modifier key or another mouse button opens a new tab and leaves this one
+  // where it is, so it buys no return.
+  useEffect(() => {
+    if (!userId) return;
+    const rememberPackPress = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest("a") : null;
+      const packId = packOfHref(link?.getAttribute("href"));
+      if (!link || !packId) return;
+      // The row is only worth finding again when the press was on a row, and
+      // where it sat in the window is what the return puts back.
+      const row = link.closest(".rows") ? link.closest(".rows > *") ?? link : null;
+      rememberDashboardScroll(userId, {
+        packId: row ? packId : null,
+        y: window.scrollY,
+        rowTop: row ? row.getBoundingClientRect().top : null,
+      });
+    };
+    document.addEventListener("click", rememberPackPress);
+    return () => document.removeEventListener("click", rememberPackPress);
+  }, [userId]);
+
+  // The return: in a layout effect, so the library is never painted at the
+  // top and then moved. `loading` going false is the commit the rows arrive
+  // in, and the account is in state by then (it is set earlier in the same
+  // load). The marker is taken, not read, so this happens once per press.
+  //
+  // Then it is held for a second, a frame at a time. Two things move the page
+  // after the first scroll and neither is the student: on Back the browser is
+  // still gliding toward the offset it tried to restore on the loading screen
+  // (the page scrolls smoothly, and a glide in flight adds its next step on
+  // top of an instant scroll: measured 15 to 56 px past the row), and the
+  // panels above the library can arrive a commit later, which moves every row
+  // in a browser that does not anchor its scroll. The first touch, wheel or
+  // key ends the hold: from there the page is the student's.
+  useLayoutEffect(() => {
+    if (loading || !userId) return;
+    const left = consumeDashboardScroll(userId);
+    if (!left) return;
+    const land = () => {
+      const link = left.packId
+        ? [...document.querySelectorAll<HTMLElement>(".rows a")].find((a) => packOfHref(a.getAttribute("href")) === left.packId)
+        : undefined;
+      const box = (link?.closest<HTMLElement>(".rows > *") ?? link)?.getBoundingClientRect();
+      const top = landingTop({
+        y: left.y,
+        rowTop: left.rowTop,
+        maxScroll: document.documentElement.scrollHeight - window.innerHeight,
+        viewport: window.innerHeight,
+        row: box ? { top: box.top + window.scrollY, height: box.height } : null,
+      });
+      if (Math.abs(top - window.scrollY) > 1) window.scrollTo(0, top);
+    };
+    // A return is a jump, not a glide: 4,000 px of library sliding past is
+    // movement nobody asked for, and a frame-by-frame hold cannot aim at a
+    // page that is still gliding. The stylesheet makes the page scroll
+    // smoothly, so the root's own behaviour is pinned for the hold and given
+    // back when it ends.
+    const root = document.documentElement;
+    const smooth = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    const HANDS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    let frame = 0;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      for (const hand of HANDS) window.removeEventListener(hand, stop, true);
+      root.style.scrollBehavior = smooth;
+    };
+    const until = performance.now() + DASHBOARD_RETURN_SETTLE_MS;
+    const hold = () => {
+      // A browser that will not scroll leaves the page where it opened.
+      try { land(); } catch { stop(); return; }
+      if (performance.now() < until) frame = requestAnimationFrame(hold);
+      else stop();
+    };
+    for (const hand of HANDS) window.addEventListener(hand, stop, { capture: true, passive: true });
+    hold();
+    return stop;
+  }, [loading, userId]);
 
   // The skeleton comes back with it: the second attempt is a load like the
   // first one, and leaving the failed screen up underneath a spinner-less
@@ -1566,23 +1655,33 @@ export default function Dashboard() {
                 style={{ borderLeft: `2px solid ${isUrgent ? "#F59E0B" : "transparent"}` }}>
 
                 <div className="min-w-0 flex-1">
-                  <Link href={`/pack/${pack.id}`} className="group block">
+                  {/* The link is the title AND the line under it. It used to
+                      close after the h2: a 28 px strip in a 129 px row on a
+                      phone, with the card count, the date and the due badge
+                      under it looking like part of the same row and doing
+                      nothing when pressed. Everything in the line is a span.
+                      The exam editor, which has buttons, is the column after
+                      this one and stays outside. The negative margins with
+                      the same padding move nothing: they let the link reach
+                      into the row's own padding, so a thumb a little above
+                      the title or left of it still lands on it. */}
+                  <Link href={`/pack/${pack.id}`} className="group -my-2 -ml-3 block py-2 pl-3">
                     <h2 className="truncate font-display text-lg font-semibold underline-offset-4 group-hover:underline"
                       style={{ color: S.text }}>
                       {pack.title}
                     </h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                      <span className="label tnum">{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</span>
+                      <span className="label tnum">{formatDate(locale, pack.created_at)}</span>
+                      <ExamPill daysLeft={daysLeft} />
+                      {getDueCount(pack.id) > 0 && (
+                        <span className="tnum rounded-full px-2 py-0.5 text-xs font-medium"
+                          style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
+                          {t("dashboard.dueBadge", { count: getDueCount(pack.id) })}
+                        </span>
+                      )}
+                    </div>
                   </Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className="label tnum">{t("dashboard.flashcardsCount", { count: pack.flashcards.length })}</span>
-                    <span className="label tnum">{formatDate(locale, pack.created_at)}</span>
-                    <ExamPill daysLeft={daysLeft} />
-                    {getDueCount(pack.id) > 0 && (
-                      <span className="tnum rounded-full px-2 py-0.5 text-xs font-medium"
-                        style={{ background: "color-mix(in srgb, #38BDF8 14%, var(--bg))", border: "1px solid #38BDF8", color: "#38BDF8" }}>
-                        {t("dashboard.dueBadge", { count: getDueCount(pack.id) })}
-                      </span>
-                    )}
-                  </div>
                 </div>
 
                 <div className="w-full shrink-0 sm:w-64">
