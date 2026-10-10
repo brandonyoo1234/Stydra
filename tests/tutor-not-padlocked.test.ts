@@ -137,10 +137,16 @@ test(
       "the /pack tutor link is not among them — the scan missed the one this file was written for"
     );
 
+    // And the one drawn where the browser has no recogniser. It was a `<span>`
+    // with no href, found only by its label; since w52 it is a button that
+    // opens the typed tutor (tests/pack-tutor-entry.test.ts), so it has to be
+    // found both ways.
+    const typed = ([rel, el]: [string, string]) =>
+      rel.startsWith("app/pack/[id]/page.tsx") && el.startsWith("<button") && el.includes("open-ai-tutor");
     const labelled = tutorLabelled();
     assert.ok(
-      labelled.some(([rel, el]) => rel.startsWith("app/pack/[id]/page.tsx") && el.startsWith("<span")),
-      "the /pack badge for a browser with no recogniser was not found — the scan missed the one control with no href"
+      entrances.some(typed) && labelled.some(typed),
+      "the /pack button for a browser with no recogniser was not found — the scan missed the one control with no href"
     );
 
     const locked = [...entrances, ...labelled].filter(([, el]) => LOCK.test(el)).map(([rel]) => rel);
@@ -162,7 +168,11 @@ test("the home toolkit opens the tutor for free, and draws its padlock only on a
 });
 
 test("the /pack pill says what free comes with, off the table the route meters with, and only to free", () => {
-  const link = tutorEntrances().find(([rel, el]) => rel === "app/pack/[id]/page.tsx" && el.includes("pack.studyWithTutor"));
+  // The link to the spoken tutor — the typed one's button on the same toolbar
+  // carries the same label and a pill of its own.
+  const link = tutorEntrances().find(
+    ([rel, el]) => rel === "app/pack/[id]/page.tsx" && el.startsWith("<Link") && el.includes("pack.studyWithTutor")
+  );
   assert.ok(link, "the /pack tutor link is gone");
   const el = link[1];
   assert.match(

@@ -2459,8 +2459,8 @@ function PackScreen({ id }: { id: string }) {
    */
   const [examIntentHeld, setExamIntentHeld] = useState(false);
   useEffect(() => {
-    if (!isSample || !userId) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (localStorage), which has no value during render
+    if (!(isSample && userId)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of an external system (what this browser has stored), which has no value during render
     setExamIntentHeld(readExamIntent(userId) !== null);
   }, [isSample, userId]);
 

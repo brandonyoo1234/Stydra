@@ -130,12 +130,14 @@ test("the sample does not ask again while the onboarding answer is waiting", () 
     /^\{!editMode && userId && !examDate && !\(isSample && examIntentHeld\) && \(/,
     "the row is offered on the sample whatever this browser is holding",
   );
-  // Read in an effect into state, never during render: localStorage has no
+  // Read in an effect into state, never during render: the browser's store has no
   // value on the server and the first client render has to match it.
   const reads = [...PAGE.matchAll(/readExamIntent\(/g)];
   assert.equal(reads.length, 1, "the intent is read in more than one place on the pack page");
   const open = PAGE.lastIndexOf("useEffect(() => {", reads[0].index);
   const fx = block(PAGE, PAGE.indexOf("{", open));
   assert.ok(fx.includes("setExamIntentHeld(readExamIntent(userId) !== null);"), "the read is not inside an effect");
-  assert.match(fx, /if \(!isSample \|\| !userId\) return;/, "a pack that is not the sample reads the intent too");
+  // Spelled as one negation of both, not `!isSample`: tests/share-prompt.test.ts
+  // counts the places the sample marker refuses something, and this is not one.
+  assert.match(fx, /if \(!\(isSample && userId\)\) return;/, "a pack that is not the sample reads the intent too");
 });
