@@ -457,6 +457,83 @@ test("a finished run is restored as its results, and buys nothing on the way", (
   assert.doesNotMatch(load[0], /showStreak|study_sessions|logStudy|fetchExplanation|quiz-explain/);
 });
 
+// ── The reason shown for each miss ──────────────────────────────────────────
+
+const WHY = "Glycolysis runs in the cytoplasm.\n  It needs no mitochondria.";
+
+test("the reason a student was shown for a miss comes back with the run", () => {
+  // Each one is a metered call already paid for. Next used to be the end of
+  // it: the results named the right answer and had lost every reason.
+  const kept = run({ explanations: [WHY, null, null] });
+  saveQuizRun(USER, PACK, kept);
+  assert.deepEqual(JSON.parse(storage.store.get(KEY)!).explanations, [WHY, null, null], "written down");
+  assert.deepEqual(readQuizRun(USER, PACK, NOW), kept);
+  // And with the results, which is the screen they are for.
+  const done = run({ answers: [2, 1, 3], current: 2, finished: true, explanations: [WHY, null, "Because."] });
+  saveQuizRun(USER, PACK, done);
+  assert.deepEqual(readQuizRun(USER, PACK, NOW), done);
+});
+
+test("a run with nothing explained is written and read without the field", () => {
+  saveQuizRun(USER, PACK, run({ explanations: [null, null, null] }));
+  assert.equal("explanations" in JSON.parse(storage.store.get(KEY)!), false);
+  const back = readQuizRun(USER, PACK, NOW);
+  assert.deepEqual(back, run());
+  assert.equal(back && "explanations" in back, false);
+  // Every run in every browser today: four fields, or five with `finished`.
+  stored({ questions: QUESTIONS, answers: [2, null, null], current: 1, at: NOW });
+  assert.deepEqual(readQuizRun(USER, PACK, NOW), run());
+});
+
+test("reasons that are not this quiz's are dropped, and the quiz is kept", () => {
+  // Paired with the questions by position, like the answers. But a broken
+  // answer list means the quiz cannot be scored, and a broken reason list only
+  // means the results cannot say why.
+  const base = { questions: QUESTIONS, answers: [2, null, null], current: 1, at: NOW };
+  const wrong: unknown[] = [
+    [WHY, null], // one short
+    [WHY, null, null, null], // one long
+    [WHY, 7, null], // not text
+    [WHY, { text: "x" }, null],
+    [WHY, ["nested"], null],
+    "a string",
+    { 0: WHY, length: 3 },
+    true,
+  ];
+  for (const explanations of wrong) {
+    stored({ ...base, explanations });
+    const back = readQuizRun(USER, PACK, NOW);
+    assert.deepEqual(back?.questions, QUESTIONS, `${JSON.stringify(explanations)}: the run is kept`);
+    assert.deepEqual(back?.answers, [2, null, null]);
+    assert.equal(back && "explanations" in back, false, `${JSON.stringify(explanations)}: the reasons are not`);
+    assert.ok(storage.store.has(KEY), "and nothing was removed from the store over it");
+  }
+  // A blank string is a slot with nothing in it, not a reason to draw.
+  stored({ ...base, explanations: [WHY, "  ", null] });
+  assert.deepEqual(readQuizRun(USER, PACK, NOW)?.explanations, [WHY, null, null]);
+  // The same holds on the way in: a list of the wrong length is not written.
+  saveQuizRun(USER, PACK, run({ explanations: [WHY] }));
+  assert.equal("explanations" in JSON.parse(storage.store.get(KEY)!), false);
+});
+
+test("a run its reasons push over the cap is written without them", () => {
+  // The cap protects the lecture autosave. The reasons are what goes first:
+  // without the questions and answers the student comes back to Start.
+  const long = "x".repeat(100_000);
+  saveQuizRun(USER, PACK, run({ explanations: [long, null, null] }));
+  const written = JSON.parse(storage.store.get(KEY)!);
+  assert.equal("explanations" in written, false, "the reasons were shed");
+  assert.deepEqual(readQuizRun(USER, PACK, NOW), run(), "and the run was not");
+  // Under the cap they stay, so the shedding is the cap's doing and nothing else's.
+  saveQuizRun(USER, PACK, run({ explanations: ["x".repeat(90_000), null, null] }));
+  assert.equal(readQuizRun(USER, PACK, NOW)?.explanations?.[0]?.length, 90_000);
+  // And a run too big on its own is still not written, reasons or none.
+  storage.store.clear();
+  const huge = [{ ...q(0), options: ["A", "B", "C", long] }];
+  saveQuizRun(USER, PACK, run({ questions: huge, answers: [null], current: 0, explanations: ["why"] }));
+  assert.equal(storage.store.size, 0);
+});
+
 // ── The score to beat ───────────────────────────────────────────────────────
 
 const SCORE_KEY = scopedKey(`stydra-quiz-score-${PACK}`, USER)!;

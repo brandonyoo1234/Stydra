@@ -1312,7 +1312,7 @@ const de: Dictionary = {
     right3: "Richtig so.",
     right4: "Ja, genau.",
     wrong1: "Die nicht. Unten steht, warum.",
-    wrong2: "Fast. Der Grund steht unten.",
+    wrong2: "Leider nein. Der Grund steht unten.",
     wrong3: "Nicht ganz. Schau nach unten.",
     wrong4: "Daneben. Lies, warum.",
     halfway: "Halbzeit",

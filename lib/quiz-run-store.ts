@@ -23,6 +23,7 @@ import { scopedKey } from "@/lib/user-scope";
 import { sweepScoped } from "@/lib/store-sweep";
 import { arrayItems, objectFields } from "@/lib/model-json";
 import { coerceQuizQuestions, type QuizQuestion } from "@/lib/quiz-shape";
+import { coerceReasons } from "@/lib/quiz-reasons";
 
 const QUIZ_PREFIX = "stydra-quiz-run-";
 
@@ -73,6 +74,16 @@ export type StoredQuiz = {
    * would have been.
    */
   finished?: true;
+  /**
+   * One slot per question: the reason the student was shown for missing it,
+   * or null (lib/quiz-reasons.ts).
+   *
+   * Absent on a run written before this field existed and on a run with
+   * nothing explained, so both read exactly as they did. Each reason is a
+   * metered call already paid for; kept here, the results can still say why
+   * after Next, after a reload and after a phone discarded the tab.
+   */
+  explanations?: (string | null)[];
 };
 
 /**
@@ -127,6 +138,12 @@ function coerceRun(raw: string | null): StoredQuiz | null {
   // string, a 1 — is a run this module did not write, and reading it as
   // finished would show a results screen over a quiz with questions unanswered.
   if (o.finished === true) run.finished = true;
+  // The reasons are the one part of a run that can be wrong without the run
+  // being wrong: a list of another length, or one holding something that is
+  // not text, is dropped and the questions and answers are kept. The student
+  // loses the "why" and not the quiz.
+  const reasons = coerceReasons(o.explanations, questions.length);
+  if (reasons) run.explanations = reasons;
   return run;
 }
 
@@ -198,12 +215,19 @@ export function saveQuizRun(
     // is a component holding a whole pack, and the day somebody passes this the
     // wrong object the deck goes into the shared store with the quiz.
     //
-    // `finished` is written only when it is true, so an unfinished run is the
-    // same four fields it has always been. It costs fourteen characters and is
-    // held to the same cap and the same week as the rest.
-    const json = JSON.stringify(
-      run.finished === true ? { questions, answers, current, at, finished: true } : { questions, answers, current, at },
-    );
+    // `finished` is written only when it is true, and `explanations` only when
+    // one was kept, so an unfinished run with nothing explained is the same
+    // four fields it has always been. Both are held to the same cap and the
+    // same week as the rest.
+    const fields = run.finished === true ? { questions, answers, current, at, finished: true } : { questions, answers, current, at };
+    // The reasons count against the same cap, and they are what goes first.
+    // A run that a few long reasons push over it is written without them: the
+    // questions and the answers are the quiz, and a run that is not written
+    // at all comes back as Start. A list that is not one slot per question is
+    // not written either.
+    const explanations = coerceReasons(run.explanations, questions.length);
+    let json = JSON.stringify(explanations ? { ...fields, explanations } : fields);
+    if (explanations && json.length > MAX_QUIZ_CHARS) json = JSON.stringify(fields);
     if (json.length > MAX_QUIZ_CHARS) return;
     localStorage.setItem(key, json);
   } catch {

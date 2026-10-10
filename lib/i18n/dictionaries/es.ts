@@ -1313,7 +1313,7 @@ const es: Dictionary = {
     right3: "Exacto.",
     right4: "Sí, eso es.",
     wrong1: "Esta no. Mira por qué.",
-    wrong2: "Casi. La razón está abajo.",
+    wrong2: "Esa no era. La razón está abajo.",
     wrong3: "No del todo. Mira abajo.",
     wrong4: "Esta se escapó. Lee por qué.",
     halfway: "A la mitad",

@@ -1700,7 +1700,7 @@ const en = {
     right3: "Spot on.",
     right4: "Yes, exactly.",
     wrong1: "Not this one. Here’s why.",
-    wrong2: "Close. The reason is below.",
+    wrong2: "Not that one. The reason is below.",
     wrong3: "Not quite. See below.",
     wrong4: "Missed it. Read why.",
     halfway: "Halfway",

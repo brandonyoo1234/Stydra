@@ -1276,7 +1276,7 @@ const zh: Dictionary = {
     right3: "完全正确。",
     right4: "没错。",
     wrong1: "不是这个。看看原因。",
-    wrong2: "差一点。原因在下面。",
+    wrong2: "选错了。原因在下面。",
     wrong3: "不太对。看下面。",
     wrong4: "这题错了。读读原因。",
     halfway: "已过半",

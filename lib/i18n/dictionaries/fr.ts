@@ -1313,7 +1313,7 @@ const fr: Dictionary = {
     right3: "Exact.",
     right4: "Oui, tout à fait.",
     wrong1: "Pas celle-ci. Voici pourquoi.",
-    wrong2: "Presque. La raison est en dessous.",
+    wrong2: "Pas la bonne. La raison suit.",
     wrong3: "Pas tout à fait. Voyez en dessous.",
     wrong4: "Raté. Lisez pourquoi.",
     halfway: "À mi-chemin",

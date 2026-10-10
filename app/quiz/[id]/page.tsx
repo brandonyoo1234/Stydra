@@ -18,6 +18,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { logStudySession, getStreak } from "@/lib/streak";
 import { quizResult, quizProgress, bandKey, quizMilestone } from "@/lib/quiz-progress";
 import { verdictLineKey } from "@/lib/quiz-verdict";
+import { keepReason, noReasons, reasonAt, type QuizReasons } from "@/lib/quiz-reasons";
 import { focusIsFree, useFocusOnArrival, useFocusRescue } from "@/lib/focus-on-arrival";
 import { isShortcutBlocked, pressesAButton, quizAdvanceKey, quizOptionKey } from "@/lib/keyboard";
 import { ModelProse } from "@/components/ModelProse";
@@ -90,6 +91,10 @@ function QuizScreen({ id }: { id: string }) {
   // a student straight past the question they came back to read.
   const [answeredHere, setAnsweredHere] = useState(false);
   const [answers, setAnswers] = useState<(number | null)[]>([]);
+  // The reason shown for each missed question, one slot per question, kept
+  // after Next takes the panel away so the results can still say why. See
+  // lib/quiz-reasons.ts.
+  const [explanations, setExplanations] = useState<QuizReasons>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -354,10 +359,16 @@ function QuizScreen({ id }: { id: string }) {
         setAnswers(resumed.answers);
         setCurrent(resumed.current);
         // Their own answer to the question they were on, put back under them.
-        // The explanation of it is not: that is a second metered call, and
-        // buying one the student didn't ask for is the charge this whole change
-        // exists to stop.
+        // A new explanation of it is not bought: that is a second metered
+        // call, and buying one the student didn't ask for is the charge this
+        // whole change exists to stop. The reason they were already shown
+        // came back with the run and is put back under the answer, on a
+        // question still being taken; a miss whose reason never arrived has
+        // none, as before.
         setSelected(resumed.answers[resumed.current] ?? null);
+        const reasons = resumed.explanations ?? noReasons(resumed.questions.length);
+        setExplanations(reasons);
+        setExplanation(resumed.finished ? null : reasonAt(reasons, resumed.current));
         setGeneratedAt(resumed.at);
         // A run the student had already seen the results of comes back as its
         // results: the score and the list of what was missed, which is the
@@ -409,8 +420,9 @@ function QuizScreen({ id }: { id: string }) {
     saveQuizRun(userId, packId, {
       questions, answers, current, at: generatedAt,
       ...(finished ? { finished: true as const } : {}),
+      explanations,
     });
-  }, [userId, packId, questions, answers, current, finished, generatedAt]);
+  }, [userId, packId, questions, answers, current, finished, generatedAt, explanations]);
 
   // One at a time — see lib/single-flight.ts. `generating` disables the start
   // button a render after the click, which a double-tap fits through.
@@ -455,6 +467,7 @@ function QuizScreen({ id }: { id: string }) {
       questionDue.current = true;
       setQuestions(r.data.questions);
       setAnswers(new Array(r.data.questions.length).fill(null));
+      setExplanations(noReasons(r.data.questions.length));
       setGeneratedAt(Date.now());
     } catch (err) {
       setGenError(userMessage(err, t("quiz.generateFailed")));
@@ -572,6 +585,14 @@ function QuizScreen({ id }: { id: string }) {
           ? apiTextOr(r.data.explanation, t("quiz.explainFailed"))
           : apiErrorMessage(r, t, "quiz.explainFailed")
       );
+      // The model's own text, or nothing. Only this is a reason: the two
+      // sentences the panel can fall back to above are about the request, and
+      // so is the one in the catch.
+      const reason = r.ok ? apiTextOr(r.data.explanation, "") : "";
+      // Kept for the results, under the question this turn was asked about
+      // (`turnOf`), which is the row it will be drawn on. Next empties the
+      // panel above and leaves this where it is. See lib/quiz-reasons.ts.
+      if (reason) setExplanations((kept) => keepReason(kept, turnOf, reason));
       // The tightest ceiling in the app — 200 tokens — so this is the screen
       // most likely to need it.
       if (r.ok && r.data.truncated) setExplanationTruncated(true);
@@ -1061,9 +1082,10 @@ function QuizScreen({ id }: { id: string }) {
                 {t("quiz.correctLabel", { answer: plainAnswer(questions[current].options[questions[current].correct]) })}
               </p>
             )}
-            {/* `loadingExplanation || explanation` because a resumed quiz has
-                neither: the answer comes back with the run, the paid
-                explanation of it does not, and without this the student
+            {/* `loadingExplanation || explanation` because a resumed quiz can
+                have neither: the answer comes back with the run, and the
+                reason comes back only if it had arrived before the student
+                left. No second one is bought, and without this the student
                 returns to an empty red box. Every live path sets one or the
                 other, which is why this was never reachable before. */}
             {selected !== null && selected !== questions[current].correct && (loadingExplanation || explanation) && (
@@ -1252,6 +1274,11 @@ function QuizScreen({ id }: { id: string }) {
                 {questions.map((q, i) => {
                   const userAnswer = answers[i];
                   const isCorrect = userAnswer === q.correct;
+                  // The reason this student was shown when they missed it, if
+                  // one arrived. Nothing is fetched here: a miss whose Next
+                  // was pressed before the reply, or whose request failed,
+                  // has no reason and the row is the two lines it always was.
+                  const reason = isCorrect ? null : reasonAt(explanations, i);
                   return (
                     <div key={i} className="py-4">
                       <div className="flex items-start gap-3">
@@ -1271,6 +1298,22 @@ function QuizScreen({ id }: { id: string }) {
                               {t("quiz.correctLabel", { answer: plainAnswer(q.options[q.correct]) })}
                             </p>
                           )}
+                          {/* Under the panel's own label, and printed the way
+                              the panel prints it: `whitespace-pre-wrap` keeps
+                              the line breaks and a code block's indent, and
+                              the text arrived from the route already without
+                              markdown marks. */}
+                          {reason && (
+                            <div data-quiz-reason className="mt-2.5">
+                              <p className="label mb-1 flex items-center gap-1.5" style={{ color: S.muted }}>
+                                <Icon name="bulb" size={13} />
+                                {t("quiz.why")}
+                              </p>
+                              <p className="max-w-[var(--measure)] whitespace-pre-wrap text-sm leading-relaxed wrap-anywhere" style={{ color: S.prose }}>
+                                {reason}
+                              </p>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1284,7 +1327,7 @@ function QuizScreen({ id }: { id: string }) {
                   questions — otherwise the load effect restores it over the
                   start screen the moment this page is opened again. It is the
                   only thing that removes a finished run. */}
-              <button onClick={() => { setQuestions([]); setAnswers([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); setLastScore(null); clearQuizRun(userId, packId); }}
+              <button onClick={() => { setQuestions([]); setAnswers([]); setExplanations([]); setCurrent(0); setSelected(null); setFinished(false); setStreak(0); setGeneratedAt(null); setShareFailed(false); setLastScore(null); clearQuizRun(userId, packId); }}
                 className="btn-ghost px-5 py-2.5 text-sm">
                 {t("quiz.retakeQuiz")}
               </button>
