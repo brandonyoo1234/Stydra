@@ -22,6 +22,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { src, tag } from "./source-scan";
 import { withoutComments } from "./strip-comments";
+import { packWrite, writePack } from "../lib/notes-half-pack";
 
 const NOTES = withoutComments(src("app/notes/page.tsx"));
 
@@ -161,4 +162,216 @@ test("the question is asked by the button under the notice, and the erase waits 
     NOTES, /function discard\(\) \{\s*if \(asking && !confirmDiscard\) \{ setConfirmDiscard\(true\); return; \}\s*reset\(\);/,
     "the first tap reaches reset()",
   );
+});
+
+/* ───────────────────── Try again leaves one pack, not two ─────────────────────
+ *
+ * w52 gave the cut-off notice its Try again. Measured in headless Chrome on
+ * main after it (390x844, English, Pro): a stream cut after 2 cards saved a
+ * row, Try again streamed 12 cards and saved another, and the library held
+ * "Train pack" twice. Nothing remembered the row the half had gone into.
+ *
+ * The rule for which write a pack gets is lib/notes-half-pack.ts and is run
+ * here against a stand-in for PostgREST that records what it was asked; what
+ * the page holds, and when it lets go, is pinned against its source.
+ */
+
+type Row = { id: number; user_id: string; title: string; flashcards: unknown[] };
+type Call = { op: "insert" | "update"; filters: Record<string, unknown>; body: Record<string, unknown> };
+
+const ME = "user-a";
+
+/** Just enough of supabase-js for `writePack`: packs, insert, update, eq, select, single. */
+function library(rows: Row[], opts: { failUpdate?: boolean; failInsert?: boolean } = {}) {
+  const calls: Call[] = [];
+  let nextId = 900;
+  const db = {
+    from(table: string) {
+      assert.equal(table, "packs");
+      return {
+        insert(body: Record<string, unknown>) {
+          calls.push({ op: "insert", filters: {}, body });
+          const run = () => {
+            if (opts.failInsert) return { data: null, error: { message: "insert failed" } };
+            const row = { id: nextId++, ...(body as Omit<Row, "id">) };
+            rows.push(row);
+            return { data: { id: row.id }, error: null };
+          };
+          return { select: () => ({ single: async () => run() }) };
+        },
+        update(body: Record<string, unknown>) {
+          const call: Call = { op: "update", filters: {}, body };
+          calls.push(call);
+          const chain = {
+            eq(col: string, val: unknown) { call.filters[col] = val; return chain; },
+            async select(cols: string) {
+              assert.equal(cols, "id");
+              if (opts.failUpdate) return { data: null, error: { message: "update failed" } };
+              const hit = rows.filter((r) => Object.entries(call.filters).every(([k, v]) => (r as Record<string, unknown>)[k] === v));
+              for (const r of hit) Object.assign(r, body);
+              return { data: hit.map((r) => ({ id: r.id })), error: null };
+            },
+          };
+          return chain;
+        },
+      };
+    },
+  };
+  return { db: db as unknown as Parameters<typeof writePack>[0], calls, rows };
+}
+
+const pack = (cards: number, title = "Cell respiration") => ({
+  title,
+  study_guide: [{ step: 1 }],
+  key_concepts: [{ term: "ATP" }],
+  flashcards: Array.from({ length: cards }, (_, i) => ({ question: `q${i}`, answer: `a${i}` })),
+});
+
+test("which write a pack gets", () => {
+  assert.equal(packWrite(null, 12, true), "insert", "a lecture with no row yet");
+  assert.equal(packWrite(null, 2, false), "insert", "the first half");
+  assert.equal(packWrite({ id: 7, cards: 2 }, 12, true), "update", "the whole pack over its half");
+  assert.equal(packWrite({ id: 7, cards: 2 }, 5, false), "update", "a longer second half");
+  assert.equal(packWrite({ id: 7, cards: 5 }, 5, false), "update", "a second half of the same length is the newer one");
+  assert.equal(packWrite({ id: 7, cards: 5 }, 2, false), "keep", "a shorter second half must not shrink the row");
+  // A whole pack is the whole pack, however many cards the half had.
+  assert.equal(packWrite({ id: 7, cards: 9 }, 8, true), "update");
+});
+
+test("a stream cut, then Try again that finishes, is one row holding the whole pack", async () => {
+  const lib = library([]);
+  const half = await writePack(lib.db, ME, pack(2), null, false);
+  assert.ok(half);
+  assert.deepEqual(half.held, { id: half.id, cards: 2 }, "the half's row is not remembered");
+
+  const whole = await writePack(lib.db, ME, pack(12), half.held, true);
+  assert.ok(whole);
+  assert.deepEqual(lib.calls.map((c) => c.op), ["insert", "update"], "Try again inserted a second pack");
+  assert.deepEqual(
+    lib.calls[1].filters, { id: half.id, user_id: ME },
+    "the write over the half is not scoped to that row and its owner",
+  );
+  assert.deepEqual(
+    Object.keys(lib.calls[1].body).sort(), ["flashcards", "key_concepts", "study_guide", "title"],
+    "the update carries the four columns a generation fills and nothing else",
+  );
+  assert.equal(lib.rows.length, 1, "two packs of one lecture in the library");
+  assert.equal(lib.rows[0].flashcards.length, 12);
+  assert.equal(whole.id, half.id, "the saved link would open another row");
+  assert.equal(whole.held, null, "a finished lecture still holds a row for the next one to overwrite");
+});
+
+test("a half the student deleted in the meantime: the whole pack gets a row of its own", async () => {
+  const lib = library([]);
+  const whole = await writePack(lib.db, ME, pack(12), { id: 41, cards: 2 }, true);
+  assert.ok(whole, "an update that matched nothing was read as saved nowhere");
+  assert.deepEqual(lib.calls.map((c) => c.op), ["update", "insert"]);
+  assert.equal(lib.rows.length, 1);
+  assert.equal(lib.rows[0].user_id, ME);
+  assert.equal(whole.id, lib.rows[0].id, "the saved link points at the row that is gone");
+  assert.equal(whole.wrote, true);
+});
+
+test("another account's row is never written over", async () => {
+  const lib = library([{ id: 41, user_id: "user-b", title: "Theirs", flashcards: [1, 2, 3] }]);
+  const whole = await writePack(lib.db, ME, pack(12), { id: 41, cards: 2 }, true);
+  assert.ok(whole);
+  assert.equal(lib.rows[0].title, "Theirs");
+  assert.equal(lib.rows[0].flashcards.length, 3);
+  assert.notEqual(whole.id, 41);
+});
+
+test("cut off twice: one row, and it keeps the larger half", async () => {
+  // Five cards, then a retry that dropped after two.
+  let lib = library([]);
+  let first = await writePack(lib.db, ME, pack(5), null, false);
+  assert.ok(first);
+  let second = await writePack(lib.db, ME, pack(2), first.held, false);
+  assert.ok(second, "leaving the row alone is not a failed save");
+  assert.deepEqual(lib.calls.map((c) => c.op), ["insert"], "a shorter second half was written");
+  assert.equal(lib.rows.length, 1);
+  assert.equal(lib.rows[0].flashcards.length, 5, "the retry shrank the pack in the library");
+  assert.equal(second.id, first.id);
+  assert.equal(second.wrote, false);
+  assert.deepEqual(second.held, { id: first.id, cards: 5 }, "the row is still held, at the size it has");
+
+  // Two cards, then a retry that got to five.
+  lib = library([]);
+  first = await writePack(lib.db, ME, pack(2), null, false);
+  assert.ok(first);
+  second = await writePack(lib.db, ME, pack(5), first.held, false);
+  assert.ok(second);
+  assert.deepEqual(lib.calls.map((c) => c.op), ["insert", "update"]);
+  assert.equal(lib.rows.length, 1);
+  assert.equal(lib.rows[0].flashcards.length, 5);
+  assert.deepEqual(second.held, { id: first.id, cards: 5 }, "a third run would not know the row grew");
+
+  // And the third run, whole, still lands on it.
+  const third = await writePack(lib.db, ME, pack(12), second.held, true);
+  assert.ok(third);
+  assert.equal(lib.rows.length, 1);
+  assert.equal(lib.rows[0].flashcards.length, 12);
+});
+
+test("a write over the half that fails is not answered with a second row", async () => {
+  const rows: Row[] = [{ id: 41, user_id: ME, title: "Cell respiration", flashcards: [1, 2] }];
+  const lib = library(rows, { failUpdate: true });
+  assert.equal(await writePack(lib.db, ME, pack(12), { id: 41, cards: 2 }, true), null, "a failed save was reported as saved");
+  assert.deepEqual(lib.calls.map((c) => c.op), ["update"], "a failed update fell through to an insert");
+  assert.equal(rows.length, 1);
+  // And a first save that fails holds nothing.
+  const empty = library([], { failInsert: true });
+  assert.equal(await writePack(empty.db, ME, pack(2), null, false), null);
+});
+
+/** One function of the page, from its declaration to its closing brace. */
+function pageFn(name: string): string {
+  const at = NOTES.indexOf(`  ${name}(`);
+  assert.notEqual(at, -1, `${name} is gone from the page`);
+  const end = NOTES.indexOf("\n  }\n", at);
+  assert.notEqual(end, -1);
+  return NOTES.slice(at, end);
+}
+
+test("the page saves through that rule, with the row it is holding", () => {
+  const save = pageFn("async function savePack");
+  assert.match(
+    save, /const written = await writePack\(supabase, userData\.user\.id, pack, halfPackRef\.current, !half\);/,
+    "savePack no longer hands the held row to the write",
+  );
+  // Whole unless told otherwise: a caller that says nothing must not leave a
+  // finished lecture's row held for the next one to overwrite.
+  assert.match(save, /^ {2}async function savePack\(pack: GeneratedPack, half = false\)/, "a save is a half by default");
+  assert.match(
+    save, /if \(!written\) return false;\s*halfPackRef\.current = written\.held;\s*const savedData = \{ id: written\.id \};/,
+    "what the write hands back is not kept for the next run",
+  );
+  assert.match(save, /setPackId\(savedData\.id\);/, "the saved link is not the row written");
+  // No write to the library from this screen that the rule does not see.
+  assert.doesNotMatch(NOTES, /\.from\("packs"\)/, "the page writes a pack row on its own again");
+});
+
+test("each save says whether the stream finished", () => {
+  const run = pageFn("async function runGenerateFromTranscript");
+  assert.match(run, /stored = await savePack\(data\);/, "a finished pack is not saved as whole");
+  assert.match(run, /stored = await savePack\(partial, true\);/, "a cut-off pack is not saved as a half");
+  // Save again is the same save, of whatever is on screen.
+  assert.match(pageFn("async function runRetrySave"), /\}, cutOff\);/, "Save again forgets whether its pack was cut off");
+});
+
+test("Try again's run keeps the row, and New recording lets go of it", () => {
+  // The run empties the screen before it asks for anything. Clearing the held
+  // row there with the rest is the whole defect: the pack it then makes has
+  // nowhere to land but a second row.
+  const run = pageFn("async function runGenerateFromTranscript");
+  assert.doesNotMatch(run, /halfPackRef\.current\s*=/, "the retry forgets the half pack's row before it saves over it");
+  // Written in one place, by the save, and cleared in one place, by the reset.
+  const writes = NOTES.match(/halfPackRef\.current\s*=[^;]*;/g) ?? [];
+  assert.deepEqual(
+    writes.sort(), ["halfPackRef.current = null;", "halfPackRef.current = written.held;"],
+    "the held row is written somewhere this test does not know",
+  );
+  // A lecture thrown away takes its row's id with it, or the next lecture's
+  // pack would be written over the last one's half.
+  assert.match(pageFn("function reset"), /halfPackRef\.current = null;/, "New recording leaves the next lecture pointed at this one's row");
 });

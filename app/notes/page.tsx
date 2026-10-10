@@ -26,6 +26,7 @@ import { useSingleFlight } from "@/lib/single-flight";
 import { speechLang } from "@/lib/i18n/config";
 import { readDraft, persistDraft } from "@/lib/notes-draft";
 import { saveSourceText } from "@/lib/pack-source";
+import { writePack, type HeldHalf } from "@/lib/notes-half-pack";
 import { copyText, reportCopy, type CopyState } from "@/lib/clipboard";
 import { notesHint, canGenerate, nearingNotesLimit } from "@/lib/notes-limits";
 import { readAllowance, refundOne, spendOne, type Allowance } from "@/lib/usage-month";
@@ -223,6 +224,11 @@ export default function LiveNotesPage() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const transcriptRef = useRef("");
+  // The library row a cut-off pack went into, so Try again writes over it
+  // rather than beside it: see lib/notes-half-pack.ts. A ref, because it is
+  // read in the middle of a save and nothing is drawn from it. It outlives the
+  // run's own reset on purpose and ends with the lecture, in `reset`.
+  const halfPackRef = useRef<HeldHalf | null>(null);
   // Intent to keep recording. State can't be read from the recognition event
   // handlers — they close over the render they were created in — and reading a
   // stale `recording` there is why auto-restart never fired.
@@ -423,34 +429,27 @@ export default function LiveNotesPage() {
    * student regenerate would spend another pack from their quota to fix a
    * problem that isn't theirs.
    */
-  async function savePack(pack: GeneratedPack): Promise<boolean> {
+  async function savePack(pack: GeneratedPack, half = false): Promise<boolean> {
     // Bare getUser(), not sharedGetUser: this is a write long after mount,
     // and a fresh token check right before the insert is the point.
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return false;
 
-    const { data: savedData, error } = await supabase
-      .from("packs")
-      .insert({
-        user_id: userData.user.id,
-        title: pack.title,
-        study_guide: pack.study_guide,
-        key_concepts: pack.key_concepts,
-        flashcards: pack.flashcards,
-      })
-      // The id only. A bare select hands the row back, so the lecture that had
-      // just been written to the database was read out of it again before this
-      // function would return true — and true is what tells the student their
-      // notes are safe and clears the draft that was the only other copy.
-      .select("id")
-      .single();
-
-    // supabase-js returns { data: null, error } rather than throwing, so this
-    // used to read as "no row came back" and fall through silently.
-    if (error || !savedData) return false;
+    // `half` is a pack whose stream was cut. Its row is held, and the next save
+    // of this lecture goes over it: Try again used to insert a second row, and
+    // the library kept the half and the whole under one title. Null when
+    // nothing landed, as supabase-js answers rather than throws, and the held
+    // row stays held so Save again writes to the same place.
+    const written = await writePack(supabase, userData.user.id, pack, halfPackRef.current, !half);
+    if (!written) return false;
+    halfPackRef.current = written.held;
+    const savedData = { id: written.id };
 
     setPackId(savedData.id);
     setSaved(true);
+    // A second half shorter than the one in the library changed nothing there,
+    // and the lecture's transcript went in with the first.
+    if (!written.wrote) return true;
     // The transcript this pack was generated from, kept so the quiz and the
     // tutor can answer out of the lecture rather than out of its cards. From
     // the ref for the reason `copyTranscript` reads it: a phrase the mic
@@ -474,7 +473,7 @@ export default function LiveNotesPage() {
         study_guide: studyGuide,
         key_concepts: keyConcepts,
         flashcards,
-      });
+      }, cutOff);
       // Not after a cut-off pack. What just saved is half a lecture, and the
       // notice above it still says the transcript is here and offers to make
       // the rest again: the generation's own cut-off path keeps the draft when
@@ -640,6 +639,8 @@ export default function LiveNotesPage() {
     setStudyGuide([]); setKeyConcepts([]); setFlashcards([]);
     setTitle(""); setPackId(null); setSaved(false);
     setTruncated(false); setCutOff(false);
+    // `halfPackRef` is not cleared here. This is the run Try again starts, and
+    // the row the half went into is the one its pack has to land on.
 
     // Accumulated out here rather than inside the try, so the catch can see
     // what had arrived before the stream stopped. React state is async and
@@ -912,7 +913,7 @@ export default function LiveNotesPage() {
         say(null);
         let stored = false;
         try {
-          stored = await savePack(partial);
+          stored = await savePack(partial, true);
         } catch (e) {
           console.error("[notes] save after a cut-off generation failed:", e);
         }
@@ -967,6 +968,8 @@ export default function LiveNotesPage() {
     setSaved(false);
     setSaveFailed(false);
     setPackId(null);
+    // The next pack made here is of another lecture, and it gets its own row.
+    halfPackRef.current = null;
     setTimer(0);
     setRestored(false);
     transcriptRef.current = "";
