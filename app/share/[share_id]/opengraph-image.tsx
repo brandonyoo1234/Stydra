@@ -3,6 +3,7 @@ import { readSharedPack } from "@/lib/shared-pack";
 import { clampToWidth } from "@/lib/display-width";
 import { packName } from "@/lib/pack-name";
 import { needsScriptFallback } from "@/lib/og-script";
+import { PACK_CARD_PITCH, PACK_CARD_SIZE, PACK_HEADLINE_COLUMNS, packCard } from "@/lib/og-pack-card";
 
 /**
  * Dynamic link-preview image for a shared pack (1200×630). This is the picture
@@ -23,33 +24,14 @@ import { needsScriptFallback } from "@/lib/og-script";
  *    preview image at all, for every share link ever pasted. Strings that vary
  *    are built in JS above and rendered as a single child.
  *
- * The palette matches app/opengraph-image.tsx: these two cards land in the same
- * feeds and should look like the same product.
+ * The drawing itself is lib/og-pack-card.tsx, shared with the invite link's
+ * card next door (app/invite/[token]/opengraph-image.tsx): this file decides
+ * which pack and which three lines, that one puts them on the canvas — and
+ * keeps a title with no space in it inside the card.
  */
-
-// Forest, as literals: this renders in the OG image runtime with no document
-// and no CSS custom properties, and the card has no theme to read — whoever
-// pastes the link is not the person who picked one. tests/theme-contrast.test.ts
-// checks these four against the real palette.
-const BG = "#0A1510";
-const PRIMARY = "#10B981";
-const TEXT = "#F0FDF4";
-const MUTED = "#629F7A";
-
-/**
- * How much headline the card has room for, in Latin letters' worth of width.
- *
- * It was `headline.length`, which counts UTF-16 code units — see
- * lib/display-width.ts. A pack title is whatever a student called their
- * material, in whichever of the ten languages they study in, so the number that
- * decides where it gets cut has to be about the room it takes rather than about
- * how many code units it happened to be stored as. Ninety is the same number
- * this card was drawn around; what changed is what it counts.
- */
-const HEADLINE_COLUMNS = 90;
 
 export const alt = "Stydra study pack";
-export const size = { width: 1200, height: 630 };
+export const size = PACK_CARD_SIZE;
 export const contentType = "image/png";
 
 export default async function Image({ params }: { params: Promise<{ share_id: string }> }) {
@@ -77,75 +59,11 @@ export default async function Image({ params }: { params: Promise<{ share_id: st
   // the preview's title line, which the reader's own phone shapes.
   const pack = result.status === "ok" ? result.pack : null;
   const name = pack ? packName(pack.title) : null;
-  const headline = name && !needsScriptFallback(name) ? name : "Turn any notes into a study pack";
-  const clamped = clampToWidth(headline, HEADLINE_COLUMNS);
+  const headline = name && !needsScriptFallback(name) ? name : PACK_CARD_PITCH;
+  const clamped = clampToWidth(headline, PACK_HEADLINE_COLUMNS);
   const meta = pack
     ? `${pack.cardCount} flashcard${pack.cardCount === 1 ? "" : "s"} · quiz · spaced repetition`
     : "Flashcards · quiz · spaced repetition";
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          height: "100%",
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          background: BG,
-          backgroundImage:
-            "radial-gradient(720px 480px at 18% 0%, rgba(16,185,129,0.16), transparent 70%), radial-gradient(560px 420px at 92% 100%, rgba(16,185,129,0.10), transparent 70%)",
-          padding: "72px 80px",
-          fontFamily: "sans-serif",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 16,
-              background: PRIMARY,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: BG,
-              fontSize: 34,
-              fontWeight: 800,
-            }}
-          >
-            S
-          </div>
-          <div style={{ color: TEXT, fontSize: 40, fontWeight: 700 }}>Stydra</div>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ color: PRIMARY, fontSize: 26, fontWeight: 600, marginBottom: 14 }}>
-            Shared study pack
-          </div>
-          <div style={{ color: TEXT, fontSize: 68, fontWeight: 800, lineHeight: 1.08, letterSpacing: -2 }}>
-            {clamped}
-          </div>
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
-          <div style={{ color: MUTED, fontSize: 30 }}>{meta}</div>
-          <div
-            style={{
-              display: "flex",
-              color: BG,
-              background: PRIMARY,
-              fontSize: 26,
-              fontWeight: 700,
-              padding: "14px 28px",
-              borderRadius: 9999,
-            }}
-          >
-            Study free →
-          </div>
-        </div>
-      </div>
-    ),
-    size
-  );
+  return new ImageResponse(packCard({ eyebrow: "Shared study pack", headline: clamped, meta }), size);
 }

@@ -84,9 +84,9 @@ const themeNames = Object.keys(THEMES) as ThemeName[];
  * throws, so it can assume neither globals.css nor any module it would import
  * — a module that fails to evaluate is one of the reasons it is on screen.
  *
- * app/share/[share_id]/opengraph-image.tsx renders a PNG in the OG runtime,
- * where there is no document, no custom properties, and no reader whose theme
- * could be consulted anyway.
+ * lib/og-pack-card.tsx renders a PNG in the OG runtime for the share link and
+ * the invite link, where there is no document, no custom properties, and no
+ * reader whose theme could be consulted anyway.
  *
  * So they hold copies, and copies drift: both were still carrying the --muted
  * from before the contrast fix, a colour that no longer existed anywhere else
@@ -94,7 +94,7 @@ const themeNames = Object.keys(THEMES) as ThemeName[];
  */
 const HARDCODES_FOREST = {
   "app/global-error.tsx": ["bg", "text", "border", "primary", "muted"],
-  "app/share/[share_id]/opengraph-image.tsx": ["bg", "primary", "text", "muted"],
+  "lib/og-pack-card.tsx": ["bg", "primary", "text", "muted"],
   "lib/og-card.tsx": ["bg", "surface", "border", "primary", "text"],
 } as const;
 
@@ -702,7 +702,7 @@ const BACKGROUND_MAX = Math.max(
  * app/global-error.tsx replaces the root layout when the root layout throws,
  * so it can assume neither globals.css nor any module it would import.
  *
- * lib/og-card.tsx and app/share/[share_id]/opengraph-image.tsx render PNGs in
+ * lib/og-card.tsx and lib/og-pack-card.tsx render PNGs in
  * the OG runtime: no document, no custom properties, and no reader whose theme
  * could be consulted anyway.
  *
@@ -715,8 +715,8 @@ const BACKGROUND_MAX = Math.max(
  */
 const UNTHEMED = new Set([
   "app/global-error.tsx",
-  "app/share/[share_id]/opengraph-image.tsx",
   "lib/og-card.tsx",
+  "lib/og-pack-card.tsx",
   "lib/reminders.ts",
   "lib/unsub.ts",
   "lib/themes.ts",

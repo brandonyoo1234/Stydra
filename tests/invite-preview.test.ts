@@ -76,11 +76,13 @@ test("an invite nobody can read gets the neutral head, still fetchable and unind
     // `title` and `description` at the metadata level alone leaves the root
     // layout's openGraph in place, title and all — so a dead invite used to
     // unfurl as the homepage, and these words reached nobody who had not
-    // already clicked. The card comes with it: no segment here draws one, so
-    // shareMeta supplies the site's.
+    // already clicked. The card is the segment's own now
+    // (app/invite/[token]/opengraph-image.tsx draws the pitch for a dead
+    // link), so the head names no images and Next attaches that one —
+    // tests/invite-og-card.test.ts holds both halves.
     assert.equal(meta.openGraph?.title, "Study group invite");
     assert.equal(meta.openGraph?.url, "https://stydra.xyz/invite/tok_abc");
-    assert.equal((meta.openGraph as { images?: { url?: string }[] }).images?.[0]?.url, "/opengraph-image");
+    assert.ok(!Object.prototype.hasOwnProperty.call(meta.openGraph, "images"), "the neutral head states a card over the segment's");
     assert.equal((meta.twitter as { card?: string }).card, "summary_large_image");
   } finally {
     console.error = quiet;
@@ -98,5 +100,7 @@ test("neither head states a share block of its own", () => {
   // special enough to restate it.
   assert.doesNotMatch(LAYOUT, /openGraph: \{/, "the head writes its own openGraph block");
   assert.doesNotMatch(LAYOUT, /twitter: \{/, "the head writes its own twitter block");
-  assert.equal(LAYOUT.match(/\.\.\.shareMeta\(/g)?.length, 2, "both the live and the neutral head go through shareMeta");
+  // Wrapped in `ownCard`, which only takes `images` back out: this segment
+  // draws its own picture.
+  assert.equal(LAYOUT.match(/\.\.\.ownCard\(shareMeta\(/g)?.length, 2, "both the live and the neutral head go through shareMeta");
 });

@@ -60,8 +60,32 @@ function genericMeta(path: string): Metadata {
     title: GENERIC_TITLE,
     description: GENERIC_DESCRIPTION,
     robots: ROBOTS,
-    ...shareMeta({ path, title: GENERIC_TITLE, description: GENERIC_DESCRIPTION }),
+    ...ownCard(shareMeta({ path, title: GENERIC_TITLE, description: GENERIC_DESCRIPTION })),
   };
+}
+
+/**
+ * The share block for either head, with the picture left to this segment.
+ *
+ * app/invite/[token]/opengraph-image.tsx draws the invite's own card — the
+ * pack's name and count for a live link, the pitch for a dead one — and Next
+ * attaches a segment's generated image only to a head that names no `images`
+ * of its own. `shareMeta` cannot know that: its list of segments that draw a
+ * card is a list of fixed public paths, and `/invite/<token>` is not one, so it
+ * hands back the site's card ("Stop re-reading. Start remembering."), which is
+ * the picture every invite went out under while its title named the pack.
+ *
+ * Absent, not undefined. Next tests the key with `hasOwnProperty`, so
+ * `images: undefined` still reads as "this head states its images" and the
+ * drawn card is discarded. Everything else `shareMeta` decides — canonical,
+ * `og:url`, the site name, the large-card promise — passes through untouched.
+ */
+function ownCard(share: ReturnType<typeof shareMeta>) {
+  const { images: ogCard, ...openGraph } = share.openGraph;
+  const { images: twitterCard, ...twitter } = share.twitter;
+  void ogCard;
+  void twitterCard;
+  return { alternates: share.alternates, openGraph, twitter };
 }
 
 export async function generateMetadata({
@@ -88,25 +112,19 @@ export async function generateMetadata({
   const title = `Join “${name}” — ${count} flashcard${count === 1 ? "" : "s"}`;
   const description = `You’ve been invited to study “${name}” together on Stydra. Free to join.`;
   // Through `shareMeta`, not by hand. This block used to state `openGraph` and
-  // `twitter` itself and name no `images`, and Next replaces a duplicated
-  // `openGraph` key wholesale rather than merging into it — so the root
-  // layout's card was discarded and nothing put one back, and the one URL in
-  // this product whose whole job is turning one account into two unfurled in
-  // KakaoTalk, iMessage or Discord as a line of grey text. The perverse half
-  // was that a dead invite, which stated no `openGraph` at all, inherited the
-  // root's card and previewed with a picture: the broken link looked like a
-  // product and the working one looked like a typo.
+  // `twitter` itself, and Next replaces a duplicated `openGraph` key wholesale
+  // rather than merging into it — a hand-written block drops whatever it
+  // forgot to restate, which is how the one URL in this product whose whole
+  // job is turning one account into two once unfurled in KakaoTalk, iMessage
+  // or Discord as a line of grey text with no picture at all.
   //
-  // `shareMeta` is where the rule lives — a segment holding its own
-  // opengraph-image leaves `images` unset, everything else gets SITE_CARD —
-  // and `/invite/...` is not in that list, so it gets the card without this
-  // file deciding anything. See lib/public-pages.ts:271-280, which names both
-  // halves of getting it wrong in its own words.
+  // And through `ownCard`, so the picture is the one this segment draws: the
+  // pack's name and count on the card, under a title that says the same.
   return {
     title,
     description,
     robots: ROBOTS,
-    ...shareMeta({ path, title, description }),
+    ...ownCard(shareMeta({ path, title, description })),
   };
 }
 
