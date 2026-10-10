@@ -4,7 +4,7 @@ import { loadSupabase } from "@/lib/supabase-lazy";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { S } from "@/lib/theme-tokens";
 import { loginPath, signupPath } from "@/lib/auth-intent";
 import {
@@ -39,6 +39,7 @@ import { useFunnelOnce } from "@/lib/use-funnel";
 import { CAPABILITIES, RIVALS, capabilityKey, rivalHas } from "@/lib/comparison";
 import { LANDING_FAQ } from "@/lib/faq";
 import { playReel, REEL_BEATS, REEL_END, type ReelFrame } from "@/lib/preview-reel";
+import { reelGate } from "@/lib/reel-gate";
 import { Icon, type IconName } from "@/components/Icon";
 import { PLAN_CARDS, PRICE_USD } from "@/lib/plan";
 import { DISCOUNT_PERCENT } from "@/lib/checkout";
@@ -188,7 +189,33 @@ function AppPreview({ settled }: { settled: boolean | null }) {
   // Whether storage holds a token: the guess the stylesheet hides this page on.
   // Through the store, so the server and the first client render agree.
   const reader = useSyncExternalStore(subscribeAuthHint, readerNow, readerBeforeAsking);
-  const [{ phase, stepCount, cardCount }, show] = useState<ReelFrame>(REEL_BEATS[0].frame);
+  const [{ phase, stepCount, cardCount }, setFrame] = useState<ReelFrame>(REEL_BEATS[0].frame);
+  // The reel hands over a frame thirteen times every nine seconds for as long
+  // as the page is open, and this window is on the first screen of a page some
+  // 13,000 px long: read down to the pricing or the footer and it was still
+  // re-rendering, with Framer animating it, far above the screen. The frames go
+  // through lib/reel-gate.ts now, which lets them reach the state only while
+  // any of the window is in view and hands over the one it held back the moment
+  // it returns. `show` is what the reel is given, below; an effect event because
+  // that is the one function the effect may use without listing, and `[K]` there
+  // has to stay the only thing that restarts the reel.
+  const [gate] = useState(() => reelGate(setFrame));
+  const show = useEffectEvent((frame: ReelFrame) => gate.show(frame));
+  // A ref callback and not an effect on a ref: the still kit's window and the
+  // live kit's are two elements, because `K.Config` changes type when `motion`
+  // arrives and everything under it is mounted again. An observer set up once
+  // would be left watching the one that was taken out of the page, which is
+  // never in view, and the reel would not play at all.
+  const panel = useCallback(
+    (el: HTMLDivElement | null) => {
+      // No observer, no report: the gate stays open and the reel plays as it did.
+      if (!el || typeof IntersectionObserver === "undefined") return;
+      const io = new IntersectionObserver((entries) => gate.seen(entries[entries.length - 1].isIntersecting));
+      io.observe(el);
+      return () => io.disconnect();
+    },
+    [gate],
+  );
   // The window is drawn with the still kit until `motion` has arrived, which is
   // after the page's links work rather than before them — see
   // components/still-motion.tsx. The still kit draws the reel's first beat,
@@ -231,7 +258,7 @@ function AppPreview({ settled }: { settled: boolean | null }) {
 
   return (
     <K.Config reducedMotion="user" transition={{ duration: 0.24, ease: EASE }}>
-      <div aria-hidden className="overflow-hidden" style={{ background: S.surface, border: LINE, borderRadius: "var(--r-panel)" }}>
+      <div ref={panel} aria-hidden className="overflow-hidden" style={{ background: S.surface, border: LINE, borderRadius: "var(--r-panel)" }}>
         <div
           className="mono flex items-center justify-between px-4 py-2.5 text-[11px]"
           style={{ borderBottom: LINE, color: S.muted }}
