@@ -131,6 +131,9 @@ test("an emoji is taken out of the name and the words close up", () => {
     "several, with the title between": ["🔥 Chem 101 — week 3 🧪🔥", "Chem 101 — week 3"],
     "an emoji against its neighbours": ["Bio🧬logy", "Biology"],
     "a copyright sign told to be an emoji": ["AP©\uFE0F notes", "AP© notes"],
+    "a copyright sign told to be text": ["AP©\uFE0E notes", "AP© notes"],
+    "the plain heart of a Japanese keyboard": ["I \u2764\uFE0E chem", "I chem"],
+    "a card suit told to be text": ["\u2665\uFE0E hearts", "hearts"],
   };
   for (const [what, [title, plain]] of Object.entries(cases)) {
     assert.equal(withoutEmoji(title), plain, what);
@@ -170,8 +173,14 @@ test("everything the renderer would fetch a picture for is taken out", () => {
     if (cp >= 0xd800 && cp <= 0xdfff) continue;
     const c = String.fromCodePoint(cp);
     if (!/[\p{Emoji}\p{Extended_Pictographic}]/u.test(c)) continue;
-    const got = withoutEmoji(`a ${c} b`);
-    if (got !== (stays.has(cp) ? `a ${c} b` : "a b")) leaks.push(cp.toString(16));
+    const want = stays.has(cp) ? `a ${c} b` : "a b";
+    if (withoutEmoji(`a ${c} b`) !== want) leaks.push(cp.toString(16));
+    // And with either variation selector after it. A selector left behind is a
+    // box in the headline; one left on a sign that stays makes Satori read the
+    // pair as an emoji and fetch it (a9-fe0e.svg for "©" + U+FE0E).
+    for (const vs of ["\uFE0E", "\uFE0F"]) {
+      if (withoutEmoji(`a ${c}${vs} b`) !== want) leaks.push(`${cp.toString(16)}+${vs.codePointAt(0)!.toString(16)}`);
+    }
   }
   assert.deepEqual(leaks, []);
 });
@@ -208,6 +217,10 @@ const TITLES: Record<string, string> = {
   emoji: "Biology 🧬 finals",
   plain: "Biology finals",
   signs: "AP® Biology © 2026 — Pearson™ ↔ ↕ ↖ ↗ ↘ ↙ ↩ ↪ ▶ ◀",
+  textSign: "AP©\uFE0E notes",
+  textSignPlain: "AP© notes",
+  textHeart: "I \u2764\uFE0E chem",
+  textHeartPlain: "I chem",
 };
 
 const server: Server = createServer((req, res) => {
@@ -316,4 +329,19 @@ test("the signs that stay in a title are drawn as text, not fetched as pictures"
   assert.equal(signs.status, 200);
   assert.ok(signs.png.subarray(0, 4).equals(PNG_MAGIC));
   assert.deepEqual(otherAsks, [], "a sign withoutEmoji keeps was fetched as an emoji");
+});
+
+test("a text-presentation selector neither fetches a picture nor leaves a box", async () => {
+  // U+FE0E after a sign that stays made the card ask jsdelivr for a9-fe0e.svg
+  // and throw; after a heart that goes it stayed behind as a box, with a
+  // request to Google Fonts for a face to draw it in.
+  for (const [id, same] of [["textSign", "textSignPlain"], ["textHeart", "textHeartPlain"]]) {
+    const plain = await render(same);
+    otherAsks = [];
+    const card = await render(id);
+    assert.equal(card.status, 200, id);
+    assert.deepEqual(otherAsks, [], `${id}: the card asked another host for a picture`);
+    assert.deepEqual(card.fonts, [], `${id}: the card went looking for a glyph`);
+    assert.ok(card.png.equals(plain.png), `${id}: the card is not the one the same words draw`);
+  }
 });

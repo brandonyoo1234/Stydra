@@ -50,14 +50,20 @@ const TEXT_SIGN = String.raw`\u00A9\u00AE\u2122\u2194-\u2199\u21A9\u21AA\u25B6\u
 /**
  * Every character that is an emoji or part of one: the pictographs, the two
  * regional indicators that make a flag, the skin tones, the tag characters of
- * a subdivision flag, the variation selector that asks for the colour form,
- * the joiner that makes a family out of four people, and the keycap mark —
- * which goes while its digit stays, so "3️⃣" is "3". The joiner goes only where
- * it touches one of the others: between two letters it is Sinhala's and
- * Devanagari's own, and a name with no emoji must come back untouched.
+ * a subdivision flag, both variation selectors, the joiner that makes a family
+ * out of four people, and the keycap mark — which goes while its digit stays,
+ * so "3️⃣" is "3". The joiner goes only where it touches one of the others:
+ * between two letters it is Sinhala's and Devanagari's own, and a name with no
+ * emoji must come back untouched.
+ *
+ * Both selectors, U+FE0F (draw it in colour) and U+FE0E (draw it as text): the
+ * plain heart a Japanese or Korean keyboard offers is the heart + U+FE0E. Left
+ * behind after its heart, U+FE0E is a box in the headline and a request to
+ * Google Fonts; left after a sign that stays, "©" + U+FE0E is to Satori one
+ * emoji again and the card is back to asking jsdelivr for a9-fe0e.svg.
  */
 const EMOJI = new RegExp(
-  String.raw`\u200D*(?:(?![${TEXT_SIGN}])\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\uFE0F\u20E3])\u200D*`,
+  String.raw`\u200D*(?:(?![${TEXT_SIGN}])\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\uFE0E\uFE0F\u20E3])\u200D*`,
   "gu",
 );
 
