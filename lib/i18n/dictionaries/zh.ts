@@ -1197,6 +1197,10 @@ const zh: Dictionary = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { other: "现在没有到期待复习的卡。下次复习：{day} · {count} 张卡。你可以提前学一个学习包。" },
     emptyNoneScheduled: "现在没有到期待复习的卡。你可以提前学一个学习包。",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "还没有可复习的卡",
+    firstPackSub: "每日复习会在每张卡到期的那天把它带回来。创建你的第一个学习包，这里就会自动填满。",
     emptyQuiz: "做个测验",
     emptyWeakSpots: "薄弱点",
     studyAnyway: "仍然学习",

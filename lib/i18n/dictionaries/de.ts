@@ -1233,6 +1233,10 @@ const de: Dictionary = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { one: "Gerade sind keine Karten zum Wiederholen fällig. Nächste Wiederholung: {day} · {count} Karte. Du kannst ein Paket im Voraus lernen.", other: "Gerade sind keine Karten zum Wiederholen fällig. Nächste Wiederholung: {day} · {count} Karten. Du kannst ein Paket im Voraus lernen." },
     emptyNoneScheduled: "Gerade sind keine Karten zum Wiederholen fällig. Du kannst ein Paket im Voraus lernen.",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "Noch keine Karten zum Wiederholen",
+    firstPackSub: "Die tägliche Wiederholung bringt deine Karten an dem Tag zurück, an dem sie fällig sind. Erstelle dein erstes Paket, dann füllt sie sich von selbst.",
     emptyQuiz: "Quiz machen",
     emptyWeakSpots: "Schwachstellen",
     studyAnyway: "Trotzdem lernen",

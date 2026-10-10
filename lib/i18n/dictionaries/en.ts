@@ -1614,6 +1614,10 @@ const en = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { one: "No cards are due for review right now. Next review: {day} · {count} card. You can study a pack ahead of schedule.", other: "No cards are due for review right now. Next review: {day} · {count} cards. You can study a pack ahead of schedule." },
     emptyNoneScheduled: "No cards are due for review right now. You can study a pack ahead of schedule.",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "No cards to review yet",
+    firstPackSub: "Daily Review brings your cards back on the day each one is due. Create your first pack and it fills up by itself.",
     emptyQuiz: "Take a quiz",
     emptyWeakSpots: "Weak spots",
     studyAnyway: "Study anyway",

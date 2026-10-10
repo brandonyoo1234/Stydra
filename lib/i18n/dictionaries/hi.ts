@@ -1227,6 +1227,10 @@ const hi: Dictionary = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { one: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। अगली समीक्षा: {day} · {count} कार्ड। आप एक पैक पहले से पढ़ सकते हैं।", other: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। अगली समीक्षा: {day} · {count} कार्ड। आप एक पैक पहले से पढ़ सकते हैं।" },
     emptyNoneScheduled: "अभी समीक्षा के लिए कोई कार्ड बकाया नहीं। आप एक पैक पहले से पढ़ सकते हैं।",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "अभी समीक्षा के लिए कोई कार्ड नहीं है",
+    firstPackSub: "दैनिक समीक्षा आपके कार्ड उसी दिन वापस लाती है जिस दिन उन्हें दोहराना होता है। अपना पहला पैक बनाएँ और यह अपने आप भर जाएगी।",
     emptyQuiz: "क्विज़ लें",
     emptyWeakSpots: "कमज़ोर बिंदु",
     studyAnyway: "फिर भी पढ़ें",

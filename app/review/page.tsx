@@ -133,7 +133,7 @@ export default function ReviewPage() {
    * that shows the empty state and nothing below it moves afterwards.
    * lib/review-empty.ts.
    */
-  const [caughtUp, setCaughtUp] = useState<ReviewEmpty>({ next: null, weakSpots: false });
+  const [caughtUp, setCaughtUp] = useState<ReviewEmpty>({ next: null, weakSpots: false, noPacks: false });
   // Held here rather than inside the session, because the Retry below is
   // what destroys the session. See `useSessionWarnings`.
   const warnings = useSessionWarnings();
@@ -337,7 +337,7 @@ export default function ReviewPage() {
   // day to name, and then the sentence without one is drawn.
   const comeBackDay = caughtUp.next ? reviewDayLabel(locale, caughtUp.next.day) : "";
 
-  const emptyState = (
+  const caughtUpState = (
     <div className="panel mt-12 p-8 text-center sm:p-10">
       <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{t("review.allCaughtUp")}</h1>
       <p className="tnum mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
@@ -384,6 +384,48 @@ export default function ReviewPage() {
       </div>
     </div>
   );
+
+  /*
+   * An account with no pack, its own or joined. The second tab of the phone
+   * bar leads here from every signed-in screen, and a new student who pressed
+   * it before making anything was told "You're all caught up" with the one
+   * bright button going back to the dashboard. Nothing was ever scheduled, so
+   * the screen says what Daily Review is and the bright button is the upload
+   * form; /quiz answers its own empty list the same way.
+   *
+   * "You have no pack" is a claim about a read, and a read that failed or came
+   * back short cannot make it: a library that did not arrive is still there.
+   * The panel carries that condition itself, so no place that draws it can
+   * draw it over a failed load (tests/failed-read-study.test.ts sweeps every
+   * screen for exactly this invitation).
+   */
+  const firstPackState = (
+    <>
+      {!loadFailed && (
+        <div className="panel mt-12 p-8 text-center sm:p-10">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold" style={{ color: S.text }}>{t("review.firstPackTitle")}</h1>
+          <p className="mx-auto mt-3 max-w-[var(--measure)] text-sm leading-relaxed" style={{ color: S.prose }}>
+            {t("review.firstPackSub")}
+          </p>
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+            <Link href="/upload"
+              className="btn-glow inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+              {t("review.newPack")}
+            </Link>
+            <Link href="/dashboard"
+              className="btn-ghost inline-flex min-h-11 items-center justify-center px-5 py-2.5 text-sm">
+              {t("review.backToDashboard")}
+            </Link>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  // What an empty queue draws: the first pack for an account with none, the
+  // caught-up panel for everybody else. The could-not-load screen is chosen
+  // ahead of both, where this is passed.
+  const emptyState = caughtUp.noPacks ? firstPackState : caughtUpState;
 
   /*
    * A claim about the queue, so it belongs to the session and not to the page.

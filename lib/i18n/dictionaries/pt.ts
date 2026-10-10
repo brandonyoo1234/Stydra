@@ -1234,6 +1234,10 @@ const pt: Dictionary = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { one: "Nenhum cartão pendente para revisar agora. Próxima revisão: {day} · {count} cartão. Você pode estudar um pacote adiantado.", other: "Nenhum cartão pendente para revisar agora. Próxima revisão: {day} · {count} cartões. Você pode estudar um pacote adiantado." },
     emptyNoneScheduled: "Nenhum cartão pendente para revisar agora. Você pode estudar um pacote adiantado.",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "Ainda não há cartões para revisar",
+    firstPackSub: "A revisão diária traz seus cartões de volta no dia certo de cada um. Crie seu primeiro pacote e ela se enche sozinha.",
     emptyQuiz: "Fazer um quiz",
     emptyWeakSpots: "Pontos fracos",
     studyAnyway: "Estudar mesmo assim",

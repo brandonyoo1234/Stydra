@@ -550,6 +550,7 @@ test("no screen invites a first pack while it knows it couldn't read the library
     "app/dashboard/page.tsx",
     "app/deepdive/page.tsx",
     "app/knowledge/page.tsx",
+    "app/review/page.tsx",
     "app/signed-in-home.tsx",
   ], "the set of screens offering a first pack changed — if one dropped out, this scan is now looking at less than it thinks");
 

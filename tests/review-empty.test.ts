@@ -109,13 +109,39 @@ test("a Forgot row no session could deal does not open it", () => {
   assert.equal(reviewEmptyOf([pack(1, 4)], stale, TODAY).weakSpots, false);
 });
 
+// ── 2b. No pack at all ───────────────────────────────────────────────────
+//
+// w51 review-first-pack. The second tab of the phone bar leads to /review from
+// every signed-in screen, and an account that had never made a pack was told
+// "You're all caught up" with the one bright button going to the dashboard.
+
+test("an account with no pack is not caught up: it is told so apart", () => {
+  const got = reviewEmptyOf([], [], TODAY);
+  assert.equal(got.noPacks, true);
+  assert.equal(got.next, null);
+  assert.equal(got.weakSpots, false);
+  // Rows left behind by a pack that is gone do not make a pack.
+  assert.equal(reviewEmptyOf([], rows(9, 3, D3), TODAY).noPacks, true);
+});
+
+test("one pack is enough to be caught up, whatever is in it or scheduled", () => {
+  assert.equal(reviewEmptyOf([pack(1, 12)], rows(1, 12, D3), TODAY).noPacks, false);
+  assert.equal(reviewEmptyOf([pack(1, 12)], [], TODAY).noPacks, false);
+  // A pack with no cards has still been through /upload.
+  assert.equal(reviewEmptyOf([pack(1, 0)], [], TODAY).noPacks, false);
+  // A joined pack arrives in the same list (lib/study-packs.ts), carrying
+  // whose it is; the fold does not ask.
+  const joined = { ...pack(7, 3), user_id: "somebody-else" };
+  assert.equal(reviewEmptyOf([joined], [], TODAY).noPacks, false);
+});
+
 // ── 3. The screen ────────────────────────────────────────────────────────
 
 const REVIEW = withoutComments(src("app/review/page.tsx"));
 const emptyCard = () => {
-  const from = REVIEW.indexOf("const emptyState = (");
+  const from = REVIEW.indexOf("const caughtUpState = (");
   assert.ok(from > 0, "the empty state moved; this guard is reading the wrong screen");
-  const to = REVIEW.indexOf("const sessionBanner", from);
+  const to = REVIEW.indexOf("const firstPackState = (", from);
   assert.ok(to > from, "the end of the empty state moved");
   return REVIEW.slice(from, to);
 };
@@ -153,6 +179,48 @@ test("the quiz link needs a pack and the weak-spots link needs a Forgot card", (
   assert.ok(card.indexOf("review.studyAnyway") < card.indexOf("review.emptyQuiz"), "Study anyway is no longer first");
 });
 
+const firstPackCard = () => {
+  const from = REVIEW.indexOf("const firstPackState = (");
+  assert.ok(from > 0, "the first-pack panel is gone from /review");
+  const to = REVIEW.indexOf("const emptyState = ", from);
+  assert.ok(to > from, "the end of the first-pack panel moved");
+  return REVIEW.slice(from, to);
+};
+/** Every `<Link …>` opening tag in a stretch of the page, as [href, className]. */
+const linksOf = (card: string) =>
+  [...card.matchAll(/<Link href=("[^"]*"|\{`[^`]*`\})\s+className=("[^"]*"|\{`[^`]*`\})/g)].map((m) => [m[1], m[2]] as const);
+
+test("with no pack the one bright button is the upload form, and the dashboard is the quiet one", () => {
+  const card = firstPackCard();
+  const links = linksOf(card);
+  assert.deepEqual(links.map(([href]) => href), ['"/upload"', '"/dashboard"'], "the panel's links, in order");
+  const [upload, dashboard] = links;
+  assert.match(upload[1], /^"btn-glow /, "the upload link is not the bright one");
+  assert.match(dashboard[1], /^"btn-ghost /, "the dashboard link is not the quiet one");
+  assert.equal(card.split("btn-glow").length - 1, 1, "more than one bright button with no pack");
+  for (const [href, cls] of links) assert.match(cls, /\bmin-h-11\b/, `${href} is not a 44 px target by its own class`);
+  // Its own words, and none of the caught-up panel's.
+  assert.match(card, /<h1[^>]*>\{t\("review\.firstPackTitle"\)\}<\/h1>/);
+  assert.match(card, /t\("review\.firstPackSub"\)/);
+  assert.match(card, /t\("review\.newPack"\)/);
+  assert.doesNotMatch(card, /review\.allCaughtUp|review\.emptyNoneScheduled|review\.emptyNextOn|studyPack/);
+});
+
+test("the first-pack panel is drawn on no pack and nothing else, behind the could-not-load screen", () => {
+  assert.match(REVIEW, /const emptyState = caughtUp\.noPacks \? firstPackState : caughtUpState;/,
+    "the caught-up panel is drawn over an account with no pack");
+  assert.equal(REVIEW.split("firstPackState").length - 1, 2, "the first-pack panel is drawn from somewhere else too");
+  // A failed or short read is never "no packs": the could-not-load screen is
+  // chosen first, and the panel will not draw over a failed load by itself.
+  assert.match(REVIEW, /empty=\{loadFailed \? <LoadFailed onRetry=\{retry\} \/> : emptyState\}/);
+  assert.match(firstPackCard(), /^const firstPackState = \(\s*<>\s*\{!loadFailed && \(\s*<div className="panel /,
+    "the first-pack panel no longer asks whether the library was read");
+  // Until a read lands the answer is "not known", which must not be "none".
+  assert.match(REVIEW, /useState<ReviewEmpty>\(\{ next: null, weakSpots: false, noPacks: false \}\)/);
+  // The caught-up panel keeps its heading for everybody with a pack.
+  assert.match(emptyCard(), /<h1[^>]*>\{t\("review\.allCaughtUp"\)\}<\/h1>/);
+});
+
 test("`ease` is read with the same rows and narrowed before anything compares it", () => {
   assert.match(REVIEW, /\.select\("pack_id, card_index, review_count, next_review, ease"\)/);
   assert.match(REVIEW, /progressRes\.rows\.map\(\(row\) => \(\{ \.\.\.row, ease: toEase\(row\.ease\) \}\)\)/);
@@ -186,6 +254,30 @@ test("no language's caught-up sentence promises tomorrow, and each carries the h
     assert.doesNotMatch(none + translate(locale, "review.emptyNextOn", { count: 2, day }), /—/, `${locale}: a long dash`);
     assert.equal(translate(locale, "review.emptyQuiz"), translate(locale, "upload.takeQuiz"));
     assert.equal(translate(locale, "review.emptyWeakSpots"), translate(locale, "home.qaWeakSpots"));
+  }
+});
+
+test("every language has the first-pack words, and none of them says the student is caught up", async () => {
+  const seen = new Set<string>();
+  for (const locale of LOCALES) {
+    await loadDictionary(locale);
+    const title = translate(locale, "review.firstPackTitle");
+    const sub = translate(locale, "review.firstPackSub");
+    for (const [key, line] of [["firstPackTitle", title], ["firstPackSub", sub]] as const) {
+      assert.ok(line.length > 0 && !line.startsWith("review."), `${locale}: review.${key} does not resolve`);
+      assert.doesNotMatch(line, /[{}]/, `${locale}: review.${key} carries a placeholder nothing fills`);
+      assert.doesNotMatch(line, /—|–/, `${locale}: review.${key} has a long dash`);
+      assert.doesNotMatch(line, /trial/i, `${locale}: review.${key}`);
+      assert.doesNotMatch(line, TOMORROW_WORD[locale], `${locale}: review.${key} promises tomorrow`);
+    }
+    assert.notEqual(title, translate(locale, "review.allCaughtUp"), `${locale}: the title is the caught-up one`);
+    // Translated, not the English left in place.
+    if (locale !== "en") {
+      assert.notEqual(title, translate("en", "review.firstPackTitle"), `${locale}: the title is English`);
+      assert.notEqual(sub, translate("en", "review.firstPackSub"), `${locale}: the sentence is English`);
+    }
+    assert.ok(!seen.has(title + sub), `${locale}: the same words as another language`);
+    seen.add(title + sub);
   }
 });
 

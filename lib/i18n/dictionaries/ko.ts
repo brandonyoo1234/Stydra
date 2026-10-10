@@ -1322,6 +1322,10 @@ const ko: Dictionary = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { other: "지금 복습할 카드가 없습니다. 다음 복습: {day} · 카드 {count}장. 일정보다 앞서 팩을 공부할 수 있습니다." },
     emptyNoneScheduled: "지금 복습할 카드가 없습니다. 일정보다 앞서 팩을 공부할 수 있습니다.",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "아직 복습할 카드가 없습니다",
+    firstPackSub: "매일 복습은 카드마다 복습할 날이 되면 그 카드를 다시 보여 드립니다. 첫 팩을 만들면 여기가 저절로 채워집니다.",
     emptyQuiz: "퀴즈 풀기",
     emptyWeakSpots: "약점",
     studyAnyway: "그래도 공부하기",

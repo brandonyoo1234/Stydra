@@ -1239,6 +1239,10 @@ const si: Dictionary = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { one: "දැන් පුනරීක්ෂණයට කාඩ්පත් නියමිත නැත. ඊළඟ පුනරීක්ෂණය: {day} · කාඩ්පත් {count}ක්. ඔබට කලින් පැකේජයක් අධ්‍යයනය කළ හැකිය.", other: "දැන් පුනරීක්ෂණයට කාඩ්පත් නියමිත නැත. ඊළඟ පුනරීක්ෂණය: {day} · කාඩ්පත් {count}ක්. ඔබට කලින් පැකේජයක් අධ්‍යයනය කළ හැකිය." },
     emptyNoneScheduled: "දැන් පුනරීක්ෂණයට කාඩ්පත් නියමිත නැත. ඔබට කලින් පැකේජයක් අධ්‍යයනය කළ හැකිය.",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "තවම පුනරීක්ෂණයට කාඩ්පත් නැත",
+    firstPackSub: "දෛනික පුනරීක්ෂණය ඔබේ කාඩ්පත් නියමිත දිනයේ නැවත ගෙන එයි. ඔබේ පළමු පැකේජය හදන්න, එවිට මෙය තනිවම පිරේවි.",
     emptyQuiz: "ප්‍රශ්නාවලියක් කරන්න",
     emptyWeakSpots: "දුර්වල තැන්",
     studyAnyway: "කෙසේ වෙතත් අධ්‍යයනය කරන්න",

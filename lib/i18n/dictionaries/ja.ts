@@ -1199,6 +1199,10 @@ const ja: Dictionary = {
     // account with nothing scheduled, and the two labels are its extra doors.
     emptyNextOn: { other: "今、復習の期限が来ているカードはありません。次の復習：{day} · {count}枚。パックを先取りして学ぶこともできます。" },
     emptyNoneScheduled: "今、復習の期限が来ているカードはありません。パックを先取りして学ぶこともできます。",
+    // w51 review-first-pack: an account with no pack is not caught up. The
+    // screen says what the review is and its bright button is the upload form.
+    firstPackTitle: "復習するカードはまだありません",
+    firstPackSub: "毎日の復習では、カードがそれぞれの期限の日に戻ってきます。最初のパックを作成すると、ここに自動で並びます。",
     emptyQuiz: "クイズに挑戦",
     emptyWeakSpots: "弱点",
     studyAnyway: "それでも学習する",
