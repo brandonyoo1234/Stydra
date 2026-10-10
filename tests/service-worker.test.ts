@@ -29,12 +29,12 @@ const SOURCE = readFileSync(join(import.meta.dirname, "..", "public", "sw.js"), 
 const VERSION = /const CACHE_VERSION = "([^"]+)"/.exec(SOURCE)?.[1] ?? "";
 
 // ── a Cache Storage small enough to read ──────────────────────────────────
-type Body = { ok: boolean; body: string; clone: () => Body };
+type Body = { ok: boolean; body: string; clone: () => Body; text: () => Promise<string> };
 type Req = string | { url: string };
 type Fetcher = (request: Req) => Promise<Body>;
 
 function res(body: string, ok = true): Body {
-  const made: Body = { ok, body, clone: () => made };
+  const made: Body = { ok, body, clone: () => made, text: async () => body };
   return made;
 }
 
@@ -293,6 +293,69 @@ test("an install fetches the offline page and nothing that page does not draw", 
   assert.deepEqual(sw.requested, ["/offline"], "the install fetched more than the offline page");
   assert.ok(await sw.cache().match(`${ORIGIN}/offline`), "the page that matters is still there");
   assert.equal(await sw.cache().match(`${ORIGIN}/logo.png`), undefined);
+});
+
+test("an install fetches the files the offline page names, and keeps each under the key the asset rule reads", async () => {
+  // The page's own script is asked for by no other page, so nothing but the
+  // install can put it in the cache; a student whose one visit was their first
+  // had not even the stylesheet. One chunk is named twice below, as the HTML
+  // names a chunk once in a tag and again in the hydration data.
+  const html =
+    '<link rel="stylesheet" href="/_next/static/chunks/app.css"/>' +
+    '<script src="/_next/static/chunks/page-0ff.js" async=""></script>' +
+    '<script>self.__next_f.push([1,"[\\"/_next/static/chunks/page-0ff.js\\",\\"/_next/static/chunks/layout-1a2.js\\"]"])</script>' +
+    '<link rel="icon" href="/logo.png"/><a href="/_next/static/media/font.woff2">x</a>';
+  const sw = bootWorker({
+    ...BASE,
+    "/offline": res(html),
+    "/_next/static/chunks/app.css": res("css"),
+    "/_next/static/chunks/page-0ff.js": res("page"),
+    "/_next/static/chunks/layout-1a2.js": res("layout"),
+  });
+  await sw.install();
+  assert.deepEqual(
+    [...sw.requested].sort(),
+    ["/_next/static/chunks/app.css", "/_next/static/chunks/layout-1a2.js", "/_next/static/chunks/page-0ff.js", "/offline"],
+    "the install fetched something other than the page and the build files it names, or one of them twice",
+  );
+  // Served back by the build-asset rule with the network gone.
+  sw.requested.length = 0;
+  for (const path of ["/_next/static/chunks/page-0ff.js", "/_next/static/chunks/app.css"]) {
+    const answered = await sw.fire(ORIGIN + path);
+    assert.equal(answered?.ok, true, `${path} was not answered from the cache`);
+  }
+  assert.deepEqual(sw.requested, [], "a precached file went back to the network");
+});
+
+test("a file the offline page names that will not come does not fail the install", async () => {
+  const sw = bootWorker({
+    ...BASE,
+    "/offline": res('<script src="/_next/static/chunks/gone.js"></script><script src="/_next/static/chunks/missing.js"></script>'),
+    "/_next/static/chunks/missing.js": res("404", false),
+  });
+  await sw.install();
+  assert.ok(await sw.cache().match(`${ORIGIN}/offline`));
+  assert.equal(sw.flags.skipped, true);
+  assert.equal(
+    await sw.cache().match(`${ORIGIN}/_next/static/chunks/missing.js`),
+    undefined,
+    "a failed response was stored as the file",
+  );
+});
+
+test("eviction never takes a file the offline page names", async () => {
+  // They are written first and would be dropped first, and the page's own
+  // script is requested by nothing else, so nothing would ever put it back.
+  const routes = manyChunks();
+  routes["/offline"] = res('<script src="/_next/static/chunks/page-0ff.js"></script>');
+  routes["/_next/static/chunks/page-0ff.js"] = res("page");
+  const sw = bootWorker(routes);
+  await sw.install();
+  for (let i = 0; i < 200; i++) await sw.fire(`${ORIGIN}/_next/static/chunks/c${i}.js`);
+  const cache = sw.cache();
+  assert.ok(cache.entries.size <= 150, `grew to ${cache.entries.size}`);
+  assert.ok(await cache.match(`${ORIGIN}/_next/static/chunks/page-0ff.js`), "the offline page's script was evicted");
+  assert.equal(await cache.match(`${ORIGIN}/_next/static/chunks/c0.js`), undefined, "the oldest chunk nothing names still goes");
 });
 
 test("the offline page draws nothing from the precache but itself", () => {

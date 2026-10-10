@@ -314,7 +314,6 @@ export const FIXED_LANGUAGE_PATHS: Readonly<Record<string, Locale>> = {
   "/library": DEFAULT_LOCALE,
   "/privacy": DEFAULT_LOCALE,
   "/terms": DEFAULT_LOCALE,
-  "/offline": DEFAULT_LOCALE,
   // Each translated landing page states the language it is written in. Built
   // from the same list the pages are generated from, so a locale cannot get a
   // page without getting the `lang` that page has to carry.

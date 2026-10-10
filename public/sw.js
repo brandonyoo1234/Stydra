@@ -55,6 +55,36 @@ function isPinned(request) {
 }
 
 /**
+ * The build files the cached offline page names: its stylesheet and scripts.
+ *
+ * The page is a document like any other, and what it names it needs. Its
+ * styles, the scripts that put the tab bar and the reader's language around
+ * it, and the one small script that puts its own two lines into that language
+ * all live under /_next/static/, which the rule below only caches when a page
+ * the worker already controls asks for them. The last of those is asked for by
+ * no other page, so it was never there: the page could not say a word in
+ * Korean to a reader whose every other screen was Korean. And a student whose
+ * only visit was their first had none of them, the stylesheet included.
+ *
+ * So the install fetches what the page names (the browser has just downloaded
+ * nearly all of it for the page that registered this worker, so these come out
+ * of its HTTP cache), and `trim` keeps them: they are the first entries written
+ * and would be the first evicted, and a deploy later nothing can fetch them
+ * again. Read from the cached page each time rather than remembered, because a
+ * worker is stopped and started between events and remembers nothing.
+ */
+async function offlinePageFiles(cache) {
+  try {
+    const page = await cache.match(OFFLINE_URL);
+    if (!page) return [];
+    const named = (await page.text()).match(/\/_next\/static\/[A-Za-z0-9_\-.~%\/]+\.(?:js|css)/g);
+    return [...new Set(named ?? [])];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Drop the oldest entries once the cache is over the ceiling.
  *
  * `cache.keys()` resolves in insertion order, so the front of the list is the
@@ -65,7 +95,8 @@ async function trim(cache) {
   const keys = await cache.keys();
   const over = keys.length - MAX_ENTRIES;
   if (over <= 0) return;
-  const evictable = keys.filter((request) => !isPinned(request));
+  const drawn = new Set((await offlinePageFiles(cache)).map((path) => self.location.origin + path));
+  const evictable = keys.filter((request) => !isPinned(request) && !drawn.has(request.url));
   await Promise.all(evictable.slice(0, over).map((request) => cache.delete(request)));
 }
 
@@ -79,6 +110,18 @@ self.addEventListener("install", (event) => {
       // the icons it once held failed the whole install, and a failed install
       // leaves the previous worker in charge with nothing anywhere to say so.
       await cache.add(OFFLINE_URL);
+      // What that page names, each on its own and none of them able to fail
+      // the install: without one of these the reader gets a plainer page or
+      // the app's own error screen, and without the worker they get nothing.
+      // Stored under the key the build-asset rule below reads.
+      await Promise.allSettled(
+        (await offlinePageFiles(cache)).map(async (path) => {
+          const key = self.location.origin + path;
+          if (await cache.match(key)) return;
+          const response = await fetch(path);
+          if (response.ok) await cache.put(key, response);
+        }),
+      );
       await Promise.allSettled(
         PRECACHE.filter((path) => path !== OFFLINE_URL).map((path) => cache.add(path)),
       );

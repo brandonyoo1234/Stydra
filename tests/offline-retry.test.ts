@@ -31,10 +31,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { runInNewContext } from "node:vm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import en from "../lib/i18n/dictionaries/en";
+import { OFFLINE_MARKER, reloadWhenOnlineScript } from "../lib/offline-reload";
 import { routesOnDisk, src } from "./source-scan";
 import { withoutComments } from "./strip-comments";
 
 const page = withoutComments(src("app/offline/page.tsx"));
+const component = withoutComments(src("components/OfflineRetry.tsx"));
 const worker = withoutComments(src("public/sw.js"));
 
 const ORIGIN = "https://stydra.com";
@@ -186,4 +193,132 @@ test("the retry is a document navigation, not something the app has to be runnin
   assert.doesNotMatch(page, /"use client"/, "the fallback became a client component");
   assert.match(page, /<a\s+[\s\S]*?href="/, "the retry control is no longer an anchor");
   assert.doesNotMatch(page, /target=/, "a retry that opens a second tab leaves the first one on this page");
+});
+
+// ── w52: the page asks again by itself, and speaks the reader's language ────
+//
+// Two things the page above did not do. It waited for a press after the
+// connection came back, and it was the one English screen a Korean reader had,
+// drawn inside a Korean tab bar with the Korean dictionary in the worker's
+// cache. The first is an inline script (lib/offline-reload.ts), run here in a
+// window made of the four things it touches. The second is
+// components/OfflineRetry.tsx, held to the two keys every dictionary has and
+// to leaving the server's English alone until the reader's words are loaded.
+
+/** A window with just what the script reaches for, and a count of reloads. */
+function fakeWindow(options: { marker?: boolean } = {}) {
+  const target = new EventTarget();
+  const state = { reloads: 0, marker: options.marker ?? true, selectors: [] as string[] };
+  const sandbox = {
+    addEventListener: target.addEventListener.bind(target),
+    removeEventListener: target.removeEventListener.bind(target),
+    document: {
+      querySelector: (selector: string) => {
+        state.selectors.push(selector);
+        return state.marker ? {} : null;
+      },
+    },
+    location: { reload: () => void state.reloads++ },
+  };
+  return { state, sandbox, online: () => target.dispatchEvent(new Event("online")) };
+}
+
+function boot(win: ReturnType<typeof fakeWindow>) {
+  runInNewContext(reloadWhenOnlineScript(), win.sandbox);
+}
+
+test("the offline page reloads when the connection returns, and not before", () => {
+  const win = fakeWindow();
+  boot(win);
+  assert.equal(win.state.reloads, 0, "the page reloaded as it was drawn — that is a loop with the worker");
+  win.online();
+  assert.equal(win.state.reloads, 1, "the connection came back and the page went on waiting for a press");
+});
+
+test("a connection that flaps asks once", () => {
+  const win = fakeWindow();
+  boot(win);
+  for (let i = 0; i < 5; i++) win.online();
+  assert.equal(win.state.reloads, 1, "one document reloaded itself more than once");
+});
+
+test("the listener does not outlive the page it was written for", () => {
+  // A tap on the tab bar that succeeds is a navigation inside this document:
+  // the offline words are gone and the student is on a review. The next blip
+  // must not reload that.
+  const win = fakeWindow({ marker: false });
+  boot(win);
+  win.online();
+  assert.equal(win.state.reloads, 0, "a page that is no longer the offline page was reloaded");
+  assert.deepEqual(win.state.selectors, [`[${OFFLINE_MARKER}]`], "the script looked for something other than the page's marker");
+  // And it has stopped listening, not merely declined once.
+  win.state.marker = true;
+  win.online();
+  assert.equal(win.state.reloads, 0);
+});
+
+test("the script cannot throw into a page that has nothing to catch it", () => {
+  assert.doesNotThrow(() => runInNewContext(reloadWhenOnlineScript(), {}));
+});
+
+test("the page carries the script and the marker the script looks for", () => {
+  assert.match(
+    page,
+    /<script dangerouslySetInnerHTML=\{\{ __html: reloadWhenOnlineScript\(\) \}\} \/>/,
+    "app/offline/page.tsx no longer writes the reload script into its HTML",
+  );
+  const main = page.match(/<main\b[^>]*>/)?.[0] ?? "";
+  assert.ok(main.includes(`${OFFLINE_MARKER}=""`), `<main> does not carry ${OFFLINE_MARKER}: ${main}`);
+  // Inline for a reason: a component's effect is a chunk that has to arrive.
+  assert.doesNotMatch(component, /addEventListener|location\.reload/, "the reload moved into a component that may not load");
+});
+
+test("the reader's words are the two keys every dictionary has", () => {
+  assert.match(component, /^\s*"use client";/, "the words can only be swapped by a component that runs in the browser");
+  const keys = [...component.matchAll(/\bt\(\s*"([\w.]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(keys, ["common.retry", "errors.offline"]);
+  assert.equal(typeof en.errors.offline, "string");
+  assert.equal(typeof en.common.retry, "string");
+  // The translated line makes the claim tests/offline-claim.test.ts allows the
+  // English one: how it looks, not what is so.
+  assert.doesNotMatch(en.errors.offline, /(?:You['’]re|device is|internet is) offline/i);
+});
+
+test("the server's English is the page until a dictionary is in memory", async () => {
+  // Rendered the way the server renders it and the way the first client
+  // render repeats it: the provider's language is English and nothing is
+  // loaded. The children must come back untouched — `errors.offline` in
+  // English is a different sentence, and it would replace the one that says
+  // saved work is still on the server.
+  const { LanguageProvider } = await import("../app/language-provider");
+  const { OfflineCopy, OfflineRetryLabel } = await import("../components/OfflineRetry");
+  const html = renderToStaticMarkup(
+    createElement(
+      LanguageProvider,
+      null,
+      createElement(OfflineCopy, null, createElement("p", { id: "server" }, "We couldn’t reach Stydra.")),
+      createElement("a", { href: "" }, createElement(OfflineRetryLabel, null, "Try again")),
+    ),
+  );
+  assert.ok(html.includes('<p id="server">We couldn’t reach Stydra.</p>'), html);
+  assert.ok(html.includes('<a href="">Try again</a>'), html);
+  assert.ok(!html.includes(en.errors.offline), "the English dictionary's line replaced the server's");
+  assert.doesNotMatch(html, /errors\.offline|common\.retry/, "a raw key reached the page");
+});
+
+test("the swap waits for the provider to say the words are loaded, and is never English", () => {
+  const hook = component.match(/function useReaderWords[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(hook, /if \(!ready \|\| locale === DEFAULT_LOCALE\) return null;/);
+  assert.match(hook, /words && words !== key \? words : null/, "a key or an empty line can reach the page");
+});
+
+test("the page wraps its own words rather than handing them away", () => {
+  // The fallback sentence, the link and its empty href stay in the server
+  // component, so the page reads whole with no script.
+  assert.match(
+    page,
+    /<OfflineCopy>\s*<h1[\s\S]*?Stydra couldn&rsquo;t load this page\.[\s\S]*?<p[\s\S]*?We couldn&rsquo;t reach Stydra\.[\s\S]*?<\/p>\s*<\/OfflineCopy>/,
+  );
+  assert.match(page, /<a\s+href=""[^>]*>\s*<OfflineRetryLabel>Try again<\/OfflineRetryLabel>\s*<\/a>/);
+  assert.match(page, /robots: \{ index: false, follow: false \}/);
 });
