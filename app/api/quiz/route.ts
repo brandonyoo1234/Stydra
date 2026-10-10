@@ -15,7 +15,7 @@ import {
 } from "@/lib/ai-error";
 import { languageInstruction, outputTokens } from "@/lib/i18n/content-language";
 import { plainQuizQuestion } from "@/lib/math-plain";
-import { readQuizAnswer } from "@/lib/quiz-answer";
+import { QUIZ_QUESTION_COUNT, quizFloorForSource, readQuizAnswer } from "@/lib/quiz-answer";
 import { answerLengthRatio, shuffleOptions } from "@/lib/quiz-order";
 import { readSourceText, requestPackId } from "@/lib/pack-source";
 import { adminClient } from "@/lib/supabase-admin";
@@ -185,7 +185,15 @@ Put the correct answer first in "options" and set "correct" to 0; the options ar
       return aiUpstreamFailure("quiz", response);
     }
 
-    const answer = readQuizAnswer(await response.json());
+    // How few questions are still a quiz follows the pack: two cards that
+    // yield three questions are a short quiz, not "the AI came back empty".
+    // The cards are counted off the block the client sent: see
+    // `quizFloorForSource`.
+    const answer = readQuizAnswer(
+      await response.json(),
+      QUIZ_QUESTION_COUNT,
+      quizFloorForSource(flashcards),
+    );
 
     // Every ending that hands over no quiz hands the attempt back: it was
     // counted against a cap the student can hit before the model was called,

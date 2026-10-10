@@ -80,13 +80,49 @@ function candidates(clean: string): string[] {
 }
 
 /**
+ * The fewest questions that are a quiz for a pack of this many cards.
+ *
+ * `QUIZ_QUESTION_FLOOR` is a floor for a pack that could have filled a quiz. A
+ * pack of two cards that honestly yields three questions has not fallen short
+ * of anything, and refusing it is "try again" for a deck that gives the same
+ * few every time, on the first day, when a pack is smallest. So the floor
+ * follows the cards up to five and stays there, and is never below one: no
+ * questions is not a quiz for any pack.
+ */
+export function quizFloor(cards: number): number {
+  return Math.max(1, Math.min(QUIZ_QUESTION_FLOOR, cards));
+}
+
+/**
+ * `quizFloor` for the block of cards /api/quiz is sent, which is text.
+ *
+ * One `Q: ` line is one card: that is how `quizSource` in lib/quiz-source.ts
+ * writes them. A card with such a line inside its own text counts high, which
+ * only moves the floor back toward five. A block with no such line was not
+ * written that way and says nothing about how many cards it holds, so it gets
+ * no floor of its own: `undefined`, which `readQuizAnswer` reads as its usual
+ * one.
+ */
+export function quizFloorForSource(flashcards: unknown): number | undefined {
+  if (typeof flashcards !== "string") return undefined;
+  const cards = flashcards.match(/^Q: /gm)?.length ?? 0;
+  return cards > 0 ? quizFloor(cards) : undefined;
+}
+
+/**
  * The questions the model wrote, or why there are none to show.
  *
  * @param asked how many questions the model was asked for. No more than that
- *   are handed back, and fewer than half of it (never more than
- *   `QUIZ_QUESTION_FLOOR`) is not a quiz.
+ *   are handed back.
+ * @param floor the fewest that are a quiz. Left out, it is half of `asked`
+ *   and never more than `QUIZ_QUESTION_FLOOR`; /api/quiz passes `quizFloor`
+ *   of the pack's cards.
  */
-export function readQuizAnswer(data: unknown, asked: number = QUIZ_QUESTION_COUNT): QuizAnswer {
+export function readQuizAnswer(
+  data: unknown,
+  asked: number = QUIZ_QUESTION_COUNT,
+  floor: number = Math.min(QUIZ_QUESTION_FLOOR, Math.ceil(asked / 2)),
+): QuizAnswer {
   // Every text block, not `content[0]` — see `proseText`. The questions arrive
   // as one JSON wrapper, so this is the same reading for the case that happens
   // and a working one for the case where a block precedes it.
@@ -122,7 +158,7 @@ export function readQuizAnswer(data: unknown, asked: number = QUIZ_QUESTION_COUN
         // the freak case where the ceiling fell on the last brace — and
         // refusing a finished quiz over what the API says about room is the
         // same failure pointing the other way.
-        if (questions.length >= Math.min(QUIZ_QUESTION_FLOOR, Math.ceil(asked / 2))) {
+        if (questions.length >= floor) {
           return { ok: true, questions };
         }
         // Questions were found and there were too few of them. A later, wider

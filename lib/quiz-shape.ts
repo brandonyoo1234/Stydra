@@ -85,19 +85,34 @@ export function coerceQuizQuestions(value: unknown): QuizQuestion[] {
     .filter((q): q is QuizQuestion => q !== null);
 }
 
+/** A line as a student would read it: see `uniqueQuizQuestions`. */
+function folded(text: string): string {
+  return text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 /**
  * The same question asked twice is one question.
  *
- * Compared as a student would read it: surrounding space gone, runs of space
- * and line breaks as one space, capitals as small letters, and the two ways
- * Unicode can spell one accented letter as one. The first is kept, with its
- * own options and answer; a second copy would be scored a second time for
+ * "The same" is the same stem with the same right answer. The stem alone is
+ * not enough: a quiz may ask "Which statement is correct?" ten times about ten
+ * different things, and judged on the stem those ten were one question, one
+ * was under the floor, and a whole quiz was answered "the AI came back empty".
+ * The wrong options are left out of it, so a question asked again with other
+ * distractors is still the repeat it is.
+ *
+ * Both are compared as a student would read them: surrounding space gone, runs
+ * of space and line breaks as one space, capitals as small letters, and the
+ * ways Unicode can spell one letter (a composed accent or a letter plus its
+ * mark, a full-width form or the plain one) as one. The first is kept, with
+ * its own options and answer; a second copy would be scored a second time for
  * knowing the same thing, and ten copies were a ten-question quiz.
  */
 export function uniqueQuizQuestions(questions: QuizQuestion[]): QuizQuestion[] {
   const seen = new Set<string>();
   return questions.filter((q) => {
-    const key = q.question.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    // A line feed between the two: `folded` leaves none inside either half, so
+    // no stem and answer can be cut differently into the same key.
+    const key = `${folded(q.question)}\n${folded(q.options[q.correct] ?? "")}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
