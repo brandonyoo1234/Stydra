@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { serverFetch } from "@/lib/supabase-deadline";
 
 /**
  * The service-role Supabase client. Server-only, one home.
@@ -39,7 +40,12 @@ export function adminClient(context: string): SupabaseClient | null {
   // No session to persist and nothing to refresh: this client is one request
   // long. Left on, supabase-js starts a refresh timer per call in a serverless
   // function that is about to be frozen.
+  //
+  // A clock on every request, because nothing downstream has one: a read that
+  // stalls answers `{ error }` at 8 s, which every caller already treats as a
+  // failed read, instead of holding the response open. See serverFetch.
   return createClient(url, serviceKey, {
+    global: { fetch: serverFetch() },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }

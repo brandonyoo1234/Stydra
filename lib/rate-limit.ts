@@ -20,6 +20,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient } from "@/lib/supabase-admin";
+import { serverFetch } from "@/lib/supabase-deadline";
 import { NextResponse } from "next/server";
 import {
   planRank,
@@ -278,7 +279,9 @@ function callerClient(token: string) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     {
-      global: { headers: { Authorization: `Bearer ${token}` } },
+      // The clock sits beside the caller's token, not in place of it: a count
+      // that stalls answers `{ error }` at 8 s, as a failed count already did.
+      global: { headers: { Authorization: `Bearer ${token}` }, fetch: serverFetch() },
       auth: { persistSession: false, autoRefreshToken: false },
     }
   );

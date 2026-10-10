@@ -19,6 +19,7 @@ import {
   AUTH_TOKEN_DEADLINE_MS,
   REST_READ_DEADLINE_MS,
   REST_WRITE_DEADLINE_MS,
+  SERVER_REST_READ_DEADLINE_MS,
   SupabaseDeadlineError,
   deadlineFor,
   withDeadline,
@@ -185,6 +186,55 @@ test("through a real client, a stalled read is one request and an error at 15 s,
   assert.equal(data, null);
   assert.match(error?.message ?? "", /timed out/);
   assert.equal(inner.calls.length, 1, "postgrest-js retried the timeout");
+});
+
+test("a read budget handed in replaces the read budget and nothing else", () => {
+  const server = { read: SERVER_REST_READ_DEADLINE_MS };
+  assert.equal(SERVER_REST_READ_DEADLINE_MS, 8_000);
+  assert.equal(deadlineFor(READ, "GET", server), 8_000);
+  assert.equal(deadlineFor(READ, "head", server), 8_000);
+  for (const verb of ["POST", "PATCH", "PUT", "DELETE"]) {
+    assert.equal(deadlineFor(`${BASE}/rest/v1/packs`, verb, server), REST_WRITE_DEADLINE_MS, verb);
+  }
+  assert.equal(deadlineFor(`${BASE}/auth/v1/token?grant_type=refresh_token`, "POST", server), AUTH_TOKEN_DEADLINE_MS);
+  assert.equal(deadlineFor(`${BASE}/auth/v1/signup`, "POST", server), AUTH_EMAIL_DEADLINE_MS);
+  assert.equal(deadlineFor(`${BASE}/auth/v1/user`, "GET", server), AUTH_DEADLINE_MS);
+  assert.equal(deadlineFor(`${BASE}/storage/v1/object/avatars/a.png`, "GET", server), null);
+  // Nothing handed in, or an empty set, is the browser's clock as it was.
+  assert.equal(deadlineFor(READ), 15_000);
+  assert.equal(deadlineFor(READ, "GET", {}), 15_000);
+  assert.equal(deadlineFor(`${BASE}/rest/v1/packs`, "POST"), 30_000);
+});
+
+test("withDeadline with a read budget cuts a stalled read at that budget and a stalled write at 30 s", async (t) => {
+  const timers = clock(t);
+  const inner = stalled();
+  const f = withDeadline(inner.fetch, { read: 8_000 });
+  const read = f(READ);
+  const write = f(`${BASE}/rest/v1/packs`, { method: "POST", body: "{}" });
+  timers.tick(7_999);
+  assert.equal(await state(read), "pending");
+  timers.tick(1);
+  const r = await state(read);
+  assert.ok(r !== "pending" && "err" in r && r.err instanceof SupabaseDeadlineError);
+  assert.equal((r.err as SupabaseDeadlineError).ms, 8_000);
+  assert.equal((r.err as SupabaseDeadlineError).name, "AbortError");
+  timers.tick(REST_WRITE_DEADLINE_MS - 8_000 - 1);
+  assert.equal(await state(write), "pending", "the read budget leaked onto a write");
+  timers.tick(1);
+  const w = await state(write);
+  assert.ok(w !== "pending" && "err" in w && (w.err as SupabaseDeadlineError).ms === REST_WRITE_DEADLINE_MS);
+});
+
+test("withDeadline with no budgets is the browser's clock: a stalled read still gets 15 s", async (t) => {
+  const timers = clock(t);
+  const inner = stalled();
+  const read = withDeadline(inner.fetch)(READ);
+  timers.tick(8_000);
+  assert.equal(await state(read), "pending", "the server's budget reached the browser client");
+  timers.tick(REST_READ_DEADLINE_MS - 8_000);
+  const r = await state(read);
+  assert.ok(r !== "pending" && "err" in r && (r.err as SupabaseDeadlineError).ms === REST_READ_DEADLINE_MS);
 });
 
 test("the app's browser client is built with the deadline around the refresh fetch", () => {

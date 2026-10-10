@@ -597,9 +597,11 @@ test("a stall budget names itself when the caller doesn't", async () => {
 // ── The sweep ──────────────────────────────────────────────────────────────
 
 test("nothing calls fetch without a deadline", async () => {
-  // Two files are allowed to: the wrapper itself, and lib/ai-error.ts, which
-  // has carried its own AbortController since long before this one existed.
-  const exempt = new Set(["lib/fetch-deadline.ts", "lib/ai-error.ts"]);
+  // Three files are allowed to: the wrapper itself, lib/ai-error.ts, which
+  // has carried its own AbortController since long before this one existed,
+  // and lib/supabase-deadline.ts, whose one call is the server clients' fetch
+  // inside withDeadline: the clock is the line it is written on.
+  const exempt = new Set(["lib/fetch-deadline.ts", "lib/ai-error.ts", "lib/supabase-deadline.ts"]);
   const offenders: string[] = [];
 
   for (const [rel, code] of sources(["app", "components", "lib"])) {

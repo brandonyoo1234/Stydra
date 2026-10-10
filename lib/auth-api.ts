@@ -9,6 +9,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { isTokenRejected } from "@/lib/supabase-errors";
+import { serverFetch } from "@/lib/supabase-deadline";
 
 let cached: SupabaseClient | null = null;
 
@@ -31,8 +32,10 @@ export function authClient(): SupabaseClient {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
     // No session to persist and nothing to refresh: this client only ever
-    // verifies tokens it is handed.
-    { auth: { persistSession: false, autoRefreshToken: false } }
+    // verifies tokens it is handed. Its fetch has a clock: a GoTrue that takes
+    // the connection and never answers is a 503 from `requireAuth` at 15 s, not
+    // a request held open until the platform ends it.
+    { global: { fetch: serverFetch() }, auth: { persistSession: false, autoRefreshToken: false } }
   );
   return cached;
 }

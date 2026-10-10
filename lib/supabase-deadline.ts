@@ -73,6 +73,36 @@ export const AUTH_DEADLINE_MS = 15_000;
 export const REST_READ_DEADLINE_MS = 15_000;
 export const REST_WRITE_DEADLINE_MS = 30_000;
 
+/**
+ * The read budget on the server: lib/supabase-admin.ts, lib/auth-api.ts and
+ * lib/rate-limit.ts.
+ *
+ * Those three clients had no clock at all. `fetch` in Node waits as long as a
+ * page's does, so a Supabase that took the connection and said nothing held
+ * the whole response: a share or an invite link, opened on a phone by someone
+ * with no account, was a blank white tab for as long as the stall lasted (30 s
+ * measured against a fake that held every read that long) and then most likely
+ * the platform's own timeout page. /share and /invite both have a
+ * could-not-load screen with a retry, and the routes behind them a 503; a
+ * request that never answers is the one failure that never reached either.
+ *
+ * Shorter than the browser's 15 s because of who is waiting. In a page the
+ * read is behind a screen that is already drawn; here it is in front of the
+ * first byte, and nothing is on the screen until it settles. 8 s is still many
+ * times a healthy read.
+ *
+ * Only reads. A server write keeps the 30 s every write has, for the reason in
+ * the file comment (a write cut off may have landed), and the auth paths keep
+ * theirs.
+ */
+export const SERVER_REST_READ_DEADLINE_MS = 8_000;
+
+/** Budgets a caller of `withDeadline` may replace. Anything left out is the default. */
+export type DeadlineBudgets = {
+  /** `/rest/v1/` GET and HEAD, in milliseconds. */
+  read?: number;
+};
+
 const AUTH_EMAIL_PATHS = ["/signup", "/recover", "/otp", "/magiclink", "/resend"];
 
 /**
@@ -80,7 +110,7 @@ const AUTH_EMAIL_PATHS = ["/signup", "/recover", "/otp", "/magiclink", "/resend"
  * off the path, so a project URL on any host (or a local fake) is treated the
  * same way.
  */
-export function deadlineFor(url: string, method = "GET"): number | null {
+export function deadlineFor(url: string, method = "GET", budgets: DeadlineBudgets = {}): number | null {
   let path: string;
   try {
     path = new URL(url, "http://localhost").pathname;
@@ -96,7 +126,7 @@ export function deadlineFor(url: string, method = "GET"): number | null {
     return AUTH_DEADLINE_MS;
   }
   if (path.includes("/rest/v1/")) {
-    return verb === "GET" || verb === "HEAD" ? REST_READ_DEADLINE_MS : REST_WRITE_DEADLINE_MS;
+    return verb === "GET" || verb === "HEAD" ? (budgets.read ?? REST_READ_DEADLINE_MS) : REST_WRITE_DEADLINE_MS;
   }
   return null;
 }
@@ -121,11 +151,14 @@ function describe(input: RequestInfo | URL): { url: string; method?: string } {
  * worse bug than a hang. The returned promise settles on the deadline even if
  * `inner` ignores the signal, and the timer and the listener are cleared on
  * every path, so nothing outlives the request.
+ *
+ * `budgets` replaces the ones it names and no others; with none, this is the
+ * browser's clock exactly.
  */
-export function withDeadline(inner: typeof fetch): typeof fetch {
+export function withDeadline(inner: typeof fetch, budgets: DeadlineBudgets = {}): typeof fetch {
   return (input, init) => {
     const { url, method } = describe(input);
-    const ms = deadlineFor(url, init?.method ?? method ?? "GET");
+    const ms = deadlineFor(url, init?.method ?? method ?? "GET", budgets);
     if (ms === null) return inner(input, init);
 
     const caller = init?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -171,4 +204,17 @@ export function withDeadline(inner: typeof fetch): typeof fetch {
       );
     });
   };
+}
+
+/**
+ * The `global.fetch` of a server Supabase client: the same clock, with the
+ * server's read budget.
+ *
+ * `fetch` is looked up when a request is sent, not when the client is built.
+ * lib/auth-api.ts keeps one client for the life of a warm function, and a
+ * `fetch` captured at its first use would be the one from before anything
+ * (Next's own patch, a test's stub) replaced the global.
+ */
+export function serverFetch(read: number = SERVER_REST_READ_DEADLINE_MS): typeof fetch {
+  return withDeadline((input, init) => fetch(input, init), { read });
 }
